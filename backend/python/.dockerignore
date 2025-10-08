@@ -1,0 +1,22 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+.env
+.env.local
+*.log
+.git
+.gitignore
+*.md
+.vscode
+.idea
+*.DS_Store
+permits/
+restaurants list/
+*.csv
+*.json
+test_*.py
+

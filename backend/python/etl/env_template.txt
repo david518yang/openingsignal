@@ -1,0 +1,9 @@
+# Supabase Configuration
+# Copy this file to .env and fill in your actual values
+
+# Get these from your Supabase project settings
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_KEY=your-anon-or-service-role-key-here
+
+# Note: Use the service_role key for ETL pipeline (has write access)
+# Use the anon key for read-only frontend access
