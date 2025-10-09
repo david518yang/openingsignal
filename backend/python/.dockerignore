@@ -1,22 +1,46 @@
-__pycache__
-*.pyc
-*.pyo
-*.pyd
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
 .Python
 venv/
 env/
+ENV/
+.venv
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
 .env
 .env.local
-*.log
-.git
-.gitignore
-*.md
-.vscode
-.idea
-*.DS_Store
-permits/
-restaurants list/
-*.csv
-*.json
-test_*.py
+.env.*.local
 
+# Documentation
+README.md
+*.md
+
+# Git
+.git/
+.gitignore
+
+# ETL and data processing (not needed for API)
+etl/
+
+# Cache
+*.pyc
+.cache/

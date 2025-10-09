@@ -58,6 +58,9 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 # Copy application code
 COPY . .
 
+# Make startup script executable
+RUN chmod +x start-container.sh
+
 # Set environment variables
 ENV PYTHONUNBUFFERED=1
 ENV PORT=8000
@@ -69,6 +72,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"
 
-# Run the application
-CMD cd api && uvicorn main:app --host 0.0.0.0 --port ${PORT}
+# Run the application using the container startup script
+CMD ["./start-container.sh"]
 
