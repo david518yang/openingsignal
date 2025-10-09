@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 import hashlib
 import json
 from datetime import datetime
+import os
 
 # Load environment variables from .env file
 load_dotenv()
@@ -37,7 +38,6 @@ app = FastAPI(
 executor = ThreadPoolExecutor(max_workers=3)
 
 # Get allowed origins from environment variable or use defaults
-import os
 allowed_origins_str = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
 allowed_origins = [origin.strip() for origin in allowed_origins_str.split(",")]
 

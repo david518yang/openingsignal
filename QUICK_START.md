@@ -1,9 +1,11 @@
 # ⚡ Quick Start Deployment Guide
 
 ## 🎯 Goal
+
 Deploy your Restaurant Finder app for **$0-5/month**
 
 ## 📦 What You'll Deploy
+
 1. **Frontend** on Vercel (FREE ✅)
 2. **Backend** on Railway (FREE with $5 credit ✅)
 3. **Database** on Supabase (FREE tier ✅)
@@ -24,6 +26,7 @@ Deploy your Restaurant Finder app for **$0-5/month**
 5. Wait for project to be created
 6. Go to Settings → API
 7. Copy these values (you'll need them):
+
    - `Project URL` (e.g., https://xxxxx.supabase.co)
    - `anon public key` (starts with eyJ...)
 
@@ -52,6 +55,7 @@ PORT=8000
 ```
 
 8. Go to Settings:
+
    - **Root Directory:** `backend/python`
    - **Build Command:** `pip install -r requirements.txt && playwright install chromium`
    - **Start Command:** `cd api && uvicorn main:app --host 0.0.0.0 --port $PORT`
@@ -61,6 +65,7 @@ PORT=8000
 11. Copy your Railway URL (e.g., `https://restaurant-finder-production.up.railway.app`)
 
 12. Test it:
+
 ```bash
 curl https://your-railway-url.railway.app/
 # Should return: {"message": "Restaurant Finder API is running", "status": "healthy"}
@@ -76,16 +81,22 @@ curl https://your-railway-url.railway.app/
 2. Sign in with GitHub
 3. Click "Add New Project"
 4. Import your `restaurant-finder` repository
-5. Configure:
-   - **Framework Preset:** Next.js (auto-detected)
-   - **Root Directory:** `frontend`
-   - **Build Command:** `npm run build` (default)
+5. **IMPORTANT:** Configure the Root Directory:
+
+   - Click "Edit" next to Root Directory
+   - Set it to: **`frontend`** ⚠️ (This is critical!)
+   - Framework Preset will auto-detect as Next.js
+   - Build Command: `npm run build` (default)
+   - Output Directory: `.next` (default)
 
 6. Click "Environment Variables"
 7. Add:
+
    ```
    NEXT_PUBLIC_API_URL=<paste your Railway URL>
    ```
+
+   (Leave this blank for now if backend isn't deployed yet - you can add it later)
 
 8. Click "Deploy"
 9. Wait for deployment (2-3 minutes)
@@ -101,6 +112,7 @@ curl https://your-railway-url.railway.app/
 2. Click on your service
 3. Go to "Variables"
 4. Add new variable:
+
    ```
    ALLOWED_ORIGINS=https://your-app.vercel.app,http://localhost:3000
    ```
@@ -132,6 +144,7 @@ app.add_middleware(
 1. Visit your Vercel URL: `https://your-app.vercel.app`
 
 2. Check that:
+
    - [ ] Page loads ✅
    - [ ] Restaurants display ✅
    - [ ] Filters work ✅
@@ -147,6 +160,7 @@ app.add_middleware(
 ## 🎉 You're Done!
 
 Your app is now live at:
+
 - **Frontend:** https://your-app.vercel.app
 - **Backend:** https://your-api.railway.app
 - **Database:** Supabase
@@ -158,18 +172,21 @@ Your app is now live at:
 ## 📊 Free Tier Limits
 
 ### Vercel (Frontend)
+
 - ✅ Unlimited bandwidth
 - ✅ 100GB hours
 - ✅ Automatic SSL
 - ✅ Custom domains
 
 ### Railway (Backend)
+
 - ✅ $5 credit/month
 - ✅ ~500 hours runtime
 - ⚠️ Sleeps after inactivity
 - 💡 Wakes up in ~1-2 seconds
 
 ### Supabase (Database)
+
 - ✅ 500MB database
 - ✅ 2GB bandwidth
 - ✅ 50MB file storage
@@ -180,15 +197,19 @@ Your app is now live at:
 ## 🚨 Troubleshooting
 
 ### Frontend shows "Failed to fetch"
+
 **Solution:** Check CORS settings in backend. Make sure your Vercel URL is in allowed origins.
 
 ### Backend crashes on Railway
+
 **Solution:** Check logs in Railway dashboard. Usually a missing environment variable.
 
 ### Supabase connection fails
+
 **Solution:** Verify `SUPABASE_URL` and `SUPABASE_KEY` in Railway variables.
 
 ### "Playwright browser not found"
+
 **Solution:** Make sure build command includes `playwright install chromium`.
 
 ---
@@ -196,15 +217,18 @@ Your app is now live at:
 ## 💰 When You Outgrow Free Tier
 
 ### Option 1: Railway Pro ($5/month)
+
 - No sleep/cold starts
 - Better performance
 - More included hours
 
 ### Option 2: Vercel Pro ($20/month)
+
 - Usually not needed for frontend
 - Free tier is very generous
 
 ### Option 3: Supabase Pro ($25/month)
+
 - 8GB database
 - 50GB bandwidth
 - Only needed if you have lots of data
@@ -235,4 +259,3 @@ To update your deployment:
 ---
 
 **Questions?** Open an issue or check the full deployment guide!
-
