@@ -1,6 +1,6 @@
 "use client";
 
-import RestaurantLayout from "@/components/RestaurantLayout";
+import RestaurantLayout from "../components/RestaurantLayout";
 
 export default function RestaurantFinder() {
   return (

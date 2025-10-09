@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
-import { Restaurant, api } from "@/lib/api";
-import { formatDate } from "@/lib/utils";
+import { Restaurant, api } from "../lib/api";
+import { formatDate } from "../lib/utils";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 // Set the Mapbox access token

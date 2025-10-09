@@ -1,10 +1,10 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Restaurant, BusinessSearchResult, api } from "@/lib/api";
-import { formatDate } from "@/lib/utils";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Restaurant, BusinessSearchResult, api } from "../lib/api";
+import { formatDate } from "../lib/utils";
 import {
   MapPin,
   Calendar,

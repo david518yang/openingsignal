@@ -1,7 +1,7 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Statistics } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Statistics } from "../lib/api";
 import { TrendingUp, Building2, Wine, Clock } from "lucide-react";
 
 interface StatsDashboardProps {

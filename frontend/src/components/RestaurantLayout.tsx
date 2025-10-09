@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Restaurant, FilterOptions } from "@/lib/api";
+import { Restaurant, FilterOptions } from "../lib/api";
 import { RestaurantCard } from "./RestaurantCard";
 import { RestaurantMap } from "./RestaurantMap";
 import { FilterPanel } from "./FilterPanel";
