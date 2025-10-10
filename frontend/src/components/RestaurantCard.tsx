@@ -174,11 +174,11 @@ export function RestaurantCard({
       onClick={onClick}
     >
       <CardHeader className="pb-3">
-        <div className="flex justify-between items-start">
-          <CardTitle className="text-lg font-bold text-primary">
-            {displayName}
+        <div className="flex justify-between items-start gap-2">
+          <CardTitle className="text-lg font-bold text-primary flex-1 min-w-0">
+            <div className="truncate">{displayName}</div>
           </CardTitle>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col items-end gap-1 flex-shrink-0">
             {getConfidenceBadge(restaurant.confidence)}
             <div className="text-xs font-semibold text-muted-foreground">
               Score: {restaurant.confidence_score?.toFixed(0) || 0}/100

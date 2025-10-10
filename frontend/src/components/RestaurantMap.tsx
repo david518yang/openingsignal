@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import { Restaurant, api } from "../lib/api";
 import { formatDate } from "../lib/utils";
+import { useMobile } from "../hooks/useMobile";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 // Set the Mapbox access token
@@ -27,6 +28,7 @@ export function RestaurantMap({
   const map = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<mapboxgl.Marker[]>([]);
   const [mapLoaded, setMapLoaded] = useState(false);
+  const isMobile = useMobile();
   const [geocodingProgress, setGeocodingProgress] = useState<{
     total: number;
     completed: number;
@@ -226,7 +228,10 @@ export function RestaurantMap({
       container: mapContainer.current,
       style: "mapbox://styles/mapbox/light-v11",
       center: [-118.2437, 34.0522], // Los Angeles coordinates
-      zoom: 10,
+      zoom: isMobile ? 9 : 10, // Slightly zoomed out on mobile
+      touchZoomRotate: true, // Enable touch interactions
+      dragPan: true,
+      scrollZoom: true,
     });
 
     map.current.on("load", () => {
@@ -524,7 +529,11 @@ export function RestaurantMap({
           will-change: transform !important;
         }
       `}</style>
-      <div ref={mapContainer} className="w-full h-full rounded-lg" />
+      <div 
+        ref={mapContainer} 
+        className={`w-full h-full ${isMobile ? 'rounded-none' : 'rounded-lg'}`}
+        style={{ touchAction: 'pan-x pan-y' }}
+      />
 
       {!mapLoaded && (
         <div className="absolute inset-0 flex items-center justify-center bg-gray-100 rounded-lg">
