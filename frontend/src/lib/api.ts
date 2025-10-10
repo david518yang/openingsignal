@@ -1,14 +1,17 @@
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 if (!API_BASE_URL) {
-  console.error('NEXT_PUBLIC_API_URL is not set');
-  throw new Error('API URL not configured');
+  console.error("NEXT_PUBLIC_API_URL is not set");
+  throw new Error("API URL not configured");
 }
+
+// TypeScript assertion: we know API_BASE_URL is defined after the check above
+const API_URL = API_BASE_URL as string;
 
 // Debug function to check API connectivity
 const checkApiHealth = async () => {
   try {
-    const response = await fetch(`${API_BASE_URL}/`);
+    const response = await fetch(`${API_URL}/`);
     if (!response.ok) {
       console.error("API health check failed:", response.statusText);
       return false;
@@ -80,8 +83,8 @@ export interface Statistics {
 export class RestaurantAPI {
   private baseUrl: string;
 
-  constructor(baseUrl: string = API_BASE_URL) {
-    this.baseUrl = baseUrl;
+  constructor(baseUrl?: string) {
+    this.baseUrl = baseUrl || API_URL;
     console.log("RestaurantAPI initialized with baseUrl:", this.baseUrl);
   }
 
