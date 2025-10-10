@@ -1,4 +1,9 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
+if (!API_BASE_URL) {
+  console.error('NEXT_PUBLIC_API_URL is not set');
+  throw new Error('API URL not configured');
+}
 
 // Debug function to check API connectivity
 const checkApiHealth = async () => {
