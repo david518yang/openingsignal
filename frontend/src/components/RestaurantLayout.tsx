@@ -17,8 +17,8 @@ const RestaurantLayout = () => {
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  
+  const cardRefs = useRef(new Map<string, HTMLDivElement>());
+
   // Mobile state
   const isMobile = useMobile();
   const [showFilters, setShowFilters] = useState(false);
@@ -175,7 +175,11 @@ const RestaurantLayout = () => {
                   setShowList(!showMap);
                 }}
               >
-                {showMap ? <List className="w-4 h-4" /> : <Map className="w-4 h-4" />}
+                {showMap ? (
+                  <List className="w-4 h-4" />
+                ) : (
+                  <Map className="w-4 h-4" />
+                )}
               </Button>
             </div>
           </div>
@@ -190,11 +194,18 @@ const RestaurantLayout = () => {
 
         {/* Mobile Filters Drawer */}
         {showFilters && (
-          <div className="fixed inset-0 z-50 bg-black bg-opacity-50" onClick={() => setShowFilters(false)}>
+          <div
+            className="fixed inset-0 z-50 bg-black bg-opacity-50"
+            onClick={() => setShowFilters(false)}
+          >
             <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-lg p-4 max-h-[70vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-lg font-semibold">Filters</h2>
-                <Button variant="ghost" size="sm" onClick={() => setShowFilters(false)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowFilters(false)}
+                >
                   <X className="w-4 h-4" />
                 </Button>
               </div>

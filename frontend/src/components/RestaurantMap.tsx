@@ -529,10 +529,10 @@ export function RestaurantMap({
           will-change: transform !important;
         }
       `}</style>
-      <div 
-        ref={mapContainer} 
-        className={`w-full h-full ${isMobile ? 'rounded-none' : 'rounded-lg'}`}
-        style={{ touchAction: 'pan-x pan-y' }}
+      <div
+        ref={mapContainer}
+        className={`w-full h-full ${isMobile ? "rounded-none" : "rounded-lg"}`}
+        style={{ touchAction: "pan-x pan-y" }}
       />
 
       {!mapLoaded && (
