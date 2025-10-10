@@ -6,11 +6,7 @@ import { RestaurantMap } from "./RestaurantMap";
 import { FilterPanel } from "./FilterPanel";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { RestaurantAPI } from "../lib/api";
-
-const api = new RestaurantAPI(
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
-);
+import { api } from "../lib/api";
 
 const RestaurantLayout = () => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
