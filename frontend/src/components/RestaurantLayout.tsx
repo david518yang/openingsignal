@@ -322,7 +322,7 @@ const RestaurantLayout = () => {
                           // Scroll to the selected restaurant in the list
                           setTimeout(() => {
                             const restaurantElement = cardRefs.current.get(
-                              selectedRestaurant.id
+                              String(selectedRestaurant.id)
                             );
                             if (restaurantElement) {
                               restaurantElement.scrollIntoView({
