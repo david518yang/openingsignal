@@ -274,7 +274,9 @@ export function RestaurantMap({
     }
 
     // Add navigation control
-    map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
+    if (map.current) {
+      map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
+    }
 
     // Cleanup function
     return () => {
