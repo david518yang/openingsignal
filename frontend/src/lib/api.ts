@@ -48,6 +48,7 @@ export interface Restaurant {
   sos_search_results?: BusinessSearchResult;
   has_alcohol_license?: boolean;
   building_permit_number?: string;
+  construction_valuation?: number; // Construction value for scoring
 }
 
 export interface FilterOptions {

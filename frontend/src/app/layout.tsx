@@ -10,6 +10,13 @@ export const metadata: Metadata = {
     "Find upcoming restaurant openings in Los Angeles with POS sales opportunities",
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
 export default function RootLayout({
   children,
 }: {

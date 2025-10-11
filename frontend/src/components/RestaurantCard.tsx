@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useState } from "react";
+import { useMobile } from "../hooks/useMobile";
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
@@ -43,6 +44,7 @@ export function RestaurantCard({
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isConfidenceExpanded, setIsConfidenceExpanded] = useState(false);
+  const { isMobileOrTablet } = useMobile();
   const getConfidenceBadge = (confidence?: string) => {
     switch (confidence) {
       case "High":
@@ -77,67 +79,210 @@ export function RestaurantCard({
     (restaurant.llc_name ? removeLLCSuffix(restaurant.llc_name) : "Unknown");
   const entityName = restaurant.llc_name || restaurant.dba_name || "";
 
-  // Calculate confidence score breakdown
+  // Calculate confidence score breakdown for POS sales optimization
   const getConfidenceBreakdown = () => {
     const breakdown = [];
     const score = restaurant.confidence_score || 0;
     const sourceCount = restaurant.source_count || 0;
+    const now = new Date(); // Define now at function scope for use throughout
 
-    // Data sources (40 points max, 10 per source)
-    const sourcePoints = Math.min(sourceCount * 10, 40);
+    // 1. Timeline Confidence (40 points max) - More forgiving scoring
+    let timelineScore = 0;
+    let timelineDetail = "No opening date available";
+
+    if (restaurant.start_date) {
+      const startDate = new Date(restaurant.start_date);
+      const daysDiff = Math.ceil(
+        (startDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+      );
+
+      if (daysDiff > 0) {
+        // Future opening date - more forgiving scoring
+        if (daysDiff <= 30) {
+          timelineScore = Math.round(40 * (1 - (daysDiff / 30) * 0.15));
+          timelineDetail = `Opening in ${daysDiff} days - Very high confidence`;
+        } else if (daysDiff <= 90) {
+          timelineScore = Math.round(38 * Math.exp(-(daysDiff - 30) / 90));
+          timelineDetail = `Opening in ${daysDiff} days - High confidence`;
+        } else if (daysDiff <= 180) {
+          timelineScore = Math.round(30 * Math.exp(-(daysDiff - 90) / 120));
+          timelineDetail = `Opening in ${daysDiff} days - Moderate confidence`;
+        } else if (daysDiff <= 365) {
+          timelineScore = Math.round(20 * Math.exp(-(daysDiff - 180) / 200));
+          timelineDetail = `Opening in ${daysDiff} days - Lower confidence`;
+        } else if (daysDiff <= 730) {
+          timelineScore = Math.round(12 * Math.exp(-(daysDiff - 365) / 365));
+          timelineDetail = `Opening in ${daysDiff} days - Distant opening`;
+        } else {
+          timelineScore = Math.round(8 * Math.exp(-(daysDiff - 730) / 730));
+          timelineDetail = `Opening in ${daysDiff} days - Very distant opening`;
+        }
+      } else {
+        // Past opening date - more forgiving for recent openings
+        const daysPast = Math.abs(daysDiff);
+        if (daysPast <= 30) {
+          timelineScore = 38;
+          timelineDetail = `Opened ${daysPast} days ago - High confidence for immediate POS needs`;
+        } else if (daysPast <= 90) {
+          timelineScore = 30;
+          timelineDetail = `Opened ${daysPast} days ago - Good confidence`;
+        } else if (daysPast <= 180) {
+          timelineScore = 22;
+          timelineDetail = `Opened ${daysPast} days ago - Decent confidence`;
+        } else if (daysPast <= 365) {
+          timelineScore = 15;
+          timelineDetail = `Opened ${daysPast} days ago - Moderate confidence`;
+        } else if (daysPast <= 730) {
+          timelineScore = 10;
+          timelineDetail = `Opened ${daysPast} days ago - Some confidence`;
+        } else {
+          timelineScore = 6;
+          timelineDetail = `Opened ${daysPast} days ago - Minimal confidence`;
+        }
+      }
+    } else {
+      // No start date - give moderate score instead of zero
+      timelineScore = 20;
+      timelineDetail = "No opening date - Moderate confidence";
+    }
+
     breakdown.push({
-      label: "Data Sources",
-      points: sourcePoints,
+      label: "Timeline Confidence",
+      points: timelineScore,
       maxPoints: 40,
-      detail: `${sourceCount} source${
-        sourceCount !== 1 ? "s" : ""
-      } × 10 points`,
+      detail: timelineDetail,
+      hasIt: timelineScore > 0,
+    });
+
+    // 2. Data Quality (25 points max) - Multiple corroborated sources
+    let dataQualityScore = 0;
+    let dataQualityDetail = "";
+
+    if (sourceCount >= 4) {
+      dataQualityScore = 25;
+      dataQualityDetail = "Excellent corroboration from 4+ sources";
+    } else if (sourceCount === 3) {
+      dataQualityScore = 20;
+      dataQualityDetail = "Good corroboration from 3 sources";
+    } else if (sourceCount === 2) {
+      dataQualityScore = 15;
+      dataQualityDetail = "Moderate corroboration from 2 sources";
+    } else if (sourceCount === 1) {
+      dataQualityScore = 8;
+      dataQualityDetail = "Single source - limited verification";
+    } else {
+      dataQualityScore = 0;
+      dataQualityDetail = "No data sources";
+    }
+
+    breakdown.push({
+      label: "Data Quality",
+      points: dataQualityScore,
+      maxPoints: 25,
+      detail: dataQualityDetail,
       hasIt: sourceCount > 0,
     });
 
-    // Coordinates (20 points)
-    const hasCoords = restaurant.lat != null && restaurant.lon != null;
-    breakdown.push({
-      label: "Location Verified",
-      points: hasCoords ? 20 : 0,
-      maxPoints: 20,
-      detail: hasCoords ? "GPS coordinates available" : "No coordinates",
-      hasIt: hasCoords,
-    });
+    // 3. Business Signals (20 points max) - Permits, licenses, construction
+    let businessSignals = 0;
+    let businessDetails = [];
 
-    // Alcohol license (15 points)
+    // Alcohol license (8 points)
     const hasAlcohol = restaurant.has_alcohol_license || false;
-    breakdown.push({
-      label: "Alcohol License",
-      points: hasAlcohol ? 15 : 0,
-      maxPoints: 15,
-      detail: hasAlcohol ? "License on file" : "No license found",
-      hasIt: hasAlcohol,
-    });
+    if (hasAlcohol) {
+      businessSignals += 8;
+      businessDetails.push("Alcohol license");
+    }
 
-    // Building permit (15 points)
+    // Building permit (7 points)
     const hasPermit = !!restaurant.building_permit_number;
+    if (hasPermit) {
+      businessSignals += 7;
+      businessDetails.push("Building permit");
+
+      // Additional points for high-value construction
+      const constructionValue = restaurant.construction_valuation || 0;
+      if (constructionValue > 100000) {
+        businessSignals += 3;
+        businessDetails.push("High-value construction ($100k+)");
+      } else if (constructionValue > 50000) {
+        businessSignals += 2;
+        businessDetails.push("Medium-value construction ($50k+)");
+      } else if (constructionValue > 10000) {
+        businessSignals += 1;
+        businessDetails.push("Construction activity ($10k+)");
+      }
+    }
+
+    // Recent permit activity (5 points)
+    if (restaurant.latest_permit_date) {
+      const permitDate = new Date(restaurant.latest_permit_date);
+      const daysSincePermit = Math.ceil(
+        (now.getTime() - permitDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
+
+      if (daysSincePermit <= 90) {
+        businessSignals += 5;
+        businessDetails.push(
+          `Recent permit activity (${daysSincePermit} days ago)`
+        );
+      } else if (daysSincePermit <= 180) {
+        businessSignals += 3;
+        businessDetails.push(
+          `Moderate permit activity (${daysSincePermit} days ago)`
+        );
+      } else if (daysSincePermit <= 365) {
+        businessSignals += 1;
+        businessDetails.push(
+          `Older permit activity (${daysSincePermit} days ago)`
+        );
+      }
+    }
+
     breakdown.push({
-      label: "Building Permit",
-      points: hasPermit ? 15 : 0,
-      maxPoints: 15,
-      detail: hasPermit ? "Permit on file" : "No permit found",
-      hasIt: hasPermit,
+      label: "Business Signals",
+      points: Math.min(businessSignals, 20),
+      maxPoints: 20,
+      detail:
+        businessDetails.length > 0
+          ? businessDetails.join(", ")
+          : "No business signals",
+      hasIt: businessSignals > 0,
     });
 
-    // Recent data (10 points - within last 2 years)
-    const isRecent =
-      restaurant.start_date &&
-      new Date(restaurant.start_date) >
-        new Date(Date.now() - 2 * 365 * 24 * 60 * 60 * 1000);
+    // 4. Location Verification (15 points max) - Verified coordinates and address
+    let locationScore = 0;
+    let locationDetails = [];
+
+    // Verified coordinates (10 points)
+    const hasCoords = restaurant.lat != null && restaurant.lon != null;
+    if (hasCoords) {
+      locationScore += 10;
+      locationDetails.push("GPS coordinates verified");
+    }
+
+    // Complete address information (5 points)
+    const addressFields = [restaurant.address, restaurant.zip_code];
+    const completeAddressFields = addressFields.filter((field) => field).length;
+    const addressCompleteness =
+      (completeAddressFields / addressFields.length) * 5;
+    locationScore += addressCompleteness;
+
+    if (addressCompleteness > 0) {
+      locationDetails.push(
+        `${completeAddressFields}/${addressFields.length} address fields complete`
+      );
+    }
+
     breakdown.push({
-      label: "Recent Opening",
-      points: isRecent ? 10 : 0,
-      maxPoints: 10,
-      detail: isRecent
-        ? "Opened within last 2 years"
-        : "Older than 2 years or unknown",
-      hasIt: isRecent,
+      label: "Location Verification",
+      points: Math.round(locationScore),
+      maxPoints: 15,
+      detail:
+        locationDetails.length > 0
+          ? locationDetails.join(", ")
+          : "Incomplete location data",
+      hasIt: locationScore > 0,
     });
 
     return {
@@ -170,7 +315,7 @@ export function RestaurantCard({
     <Card
       className={`h-full hover:shadow-lg transition-all duration-200 cursor-pointer ${
         isSelected ? "ring-2 ring-blue-500 shadow-lg" : ""
-      }`}
+      } ${isMobileOrTablet ? "active:scale-95" : ""}`}
       onClick={onClick}
     >
       <CardHeader className="pb-3">

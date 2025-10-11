@@ -28,7 +28,7 @@ export function RestaurantMap({
   const map = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<mapboxgl.Marker[]>([]);
   const [mapLoaded, setMapLoaded] = useState(false);
-  const isMobile = useMobile();
+  const { isMobile, isMobileOrTablet } = useMobile();
   const [geocodingProgress, setGeocodingProgress] = useState<{
     total: number;
     completed: number;
@@ -224,19 +224,54 @@ export function RestaurantMap({
   useEffect(() => {
     if (!mapContainer.current || map.current) return;
 
-    map.current = new mapboxgl.Map({
+    console.log("Initializing map...", {
       container: mapContainer.current,
-      style: "mapbox://styles/mapbox/light-v11",
-      center: [-118.2437, 34.0522], // Los Angeles coordinates
-      zoom: isMobile ? 9 : 10, // Slightly zoomed out on mobile
-      touchZoomRotate: true, // Enable touch interactions
-      dragPan: true,
-      scrollZoom: true,
+      hasToken: !!mapboxgl.accessToken,
+      token: mapboxgl.accessToken?.substring(0, 20) + "...",
+      containerSize: {
+        width: mapContainer.current.offsetWidth,
+        height: mapContainer.current.offsetHeight,
+      },
     });
 
-    map.current.on("load", () => {
-      setMapLoaded(true);
-    });
+    // Check if we're on mobile by checking CSS media query
+    const isMobileScreen = window.innerWidth < 768;
+
+    try {
+      map.current = new mapboxgl.Map({
+        container: mapContainer.current,
+        style: "mapbox://styles/mapbox/light-v11",
+        center: [-118.2437, 34.0522], // Los Angeles coordinates
+        zoom: isMobileScreen ? 9 : 10, // Slightly zoomed out on mobile/tablet
+        touchZoomRotate: true, // Enable touch interactions
+        dragPan: true,
+        scrollZoom: true,
+      });
+
+      map.current.on("load", () => {
+        console.log("Map loaded successfully!");
+        setMapLoaded(true);
+      });
+
+      map.current.on("error", (e) => {
+        console.error("Map error:", e);
+      });
+
+      // Fallback timeout to detect if map fails to load
+      const timeout = setTimeout(() => {
+        if (!mapLoaded) {
+          console.error("Map failed to load within 10 seconds");
+          setMapLoaded(true); // Show map anyway to avoid infinite loading
+        }
+      }, 10000);
+
+      return () => {
+        clearTimeout(timeout);
+      };
+    } catch (error) {
+      console.error("Failed to initialize map:", error);
+      setMapLoaded(true); // Show map anyway to avoid infinite loading
+    }
 
     // Add navigation control
     map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
@@ -531,8 +566,12 @@ export function RestaurantMap({
       `}</style>
       <div
         ref={mapContainer}
-        className={`w-full h-full ${isMobile ? "rounded-none" : "rounded-lg"}`}
-        style={{ touchAction: "pan-x pan-y" }}
+        className="w-full h-full md:rounded-lg"
+        style={{
+          touchAction: "pan-x pan-y",
+          minHeight: "400px",
+          height: "100%",
+        }}
       />
 
       {!mapLoaded && (
@@ -540,6 +579,9 @@ export function RestaurantMap({
           <div className="text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
             <p className="text-sm text-gray-600">Loading map...</p>
+            <p className="text-xs text-gray-500 mt-2">
+              Token: {mapboxgl.accessToken ? "✓ Set" : "✗ Missing"}
+            </p>
           </div>
         </div>
       )}
