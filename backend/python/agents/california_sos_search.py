@@ -1,120 +1,15 @@
-# sos_search.py
+# sos_search.py - Railway Production Fix
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout, Page
 import re
 import time
 import json
 from typing import Optional, Dict, Any, List
 import logging
-import threading
-from queue import Queue, Empty
+import os
 
-# Configure logging
-logging.basicConfig(level=logging.INFO)
+# Configure logging for Railway
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
-
-# Thread-safe browser pool to reuse browsers and reduce overhead
-class BrowserPool:
-    """Manages a pool of Playwright browser instances"""
-    
-    def __init__(self, pool_size: int = 1):
-        self.pool_size = pool_size
-        self.pool: Queue = Queue(maxsize=pool_size)
-        self.lock = threading.Lock()
-        self.playwright = None
-        self.browsers = []
-        
-    def initialize(self):
-        """Initialize the browser pool"""
-        try:
-            self.playwright = sync_playwright().__enter__()
-            logger.info("✓ Playwright started")
-        except Exception as e:
-            logger.error(f"✗ Failed to start Playwright: {e}")
-            raise
-    
-    def create_browser(self):
-        """Create a new browser instance"""
-        if not self.playwright:
-            self.initialize()
-        
-        try:
-            browser_args = [
-                '--no-sandbox',
-                '--disable-setuid-sandbox',
-                '--disable-dev-shm-usage',
-                '--disable-accelerated-2d-canvas',
-                '--disable-gpu',
-                '--disable-web-security',
-                '--disable-extensions',
-                '--disable-plugins',
-                '--no-first-run',
-                '--no-zygote',
-                '--single-process',
-                '--disable-images',
-                '--disable-extensions',
-                '--disable-default-apps',
-            ]
-            
-            browser = self.playwright.chromium.launch(
-                headless=True,
-                args=browser_args
-            )
-            logger.info("✓ Browser instance created")
-            return browser
-        except Exception as e:
-            logger.error(f"✗ Failed to create browser: {e}")
-            raise
-    
-    def get_browser(self):
-        """Get a browser from the pool or create a new one"""
-        try:
-            browser = self.pool.get_nowait()
-            logger.info("✓ Retrieved browser from pool")
-            return browser
-        except Empty:
-            logger.info("Pool empty, creating new browser")
-            return self.create_browser()
-    
-    def return_browser(self, browser):
-        """Return a browser to the pool"""
-        try:
-            self.pool.put_nowait(browser)
-            logger.info("✓ Browser returned to pool")
-        except:
-            logger.warning("Pool full, closing browser")
-            try:
-                browser.close()
-            except:
-                pass
-    
-    def close_all(self):
-        """Close all browsers in the pool"""
-        while True:
-            try:
-                browser = self.pool.get_nowait()
-                try:
-                    browser.close()
-                except:
-                    pass
-            except Empty:
-                break
-        
-        if self.playwright:
-            try:
-                self.playwright.__exit__(None, None, None)
-            except:
-                pass
-
-# Global browser pool instance
-_browser_pool: Optional[BrowserPool] = None
-
-def get_browser_pool() -> BrowserPool:
-    """Get or initialize the global browser pool"""
-    global _browser_pool
-    if _browser_pool is None:
-        _browser_pool = BrowserPool(pool_size=1)
-        _browser_pool.initialize()
-    return _browser_pool
 
 def extract_details_from_drawer(drawer_text):
     """Extract structured details from the drawer text"""
@@ -189,14 +84,6 @@ def extract_details_from_drawer(drawer_text):
     
     return details
 
-def ensure_page_alive(page: Page) -> bool:
-    """Check if page is still alive and accessible"""
-    try:
-        page.url  # Simple check - if page is closed, this will raise
-        return True
-    except:
-        return False
-
 def search_llc_and_scrape(
     name_to_search: str, 
     headless: bool = True, 
@@ -206,33 +93,18 @@ def search_llc_and_scrape(
     use_browser_pool: bool = True
 ) -> Dict[str, Any]:
     """
-    Searches for a business on the California SOS website and scrapes its details.
-
-    Args:
-        name_to_search (str): The name of the business to search for.
-        headless (bool): Whether to run the browser in headless mode.
-        return_multiple (bool): Whether to return multiple results if found.
-        max_results (int): The maximum number of results to return.
-        page (Page, optional): An existing Playwright page to reuse.
-        use_browser_pool (bool): Whether to use the browser pool.
-
-    Returns:
-        dict: A dictionary containing the search results or an error message.
+    Railway-optimized search function with robust error handling
     """
     result = {"query": name_to_search, "results": []}
-    browser = None
-    context = None
-    new_page = None
+    
+    # Check if we're running on Railway
+    is_railway = os.getenv('RAILWAY_ENVIRONMENT') is not None
     
     try:
         def perform_scrape(scrape_page: Page) -> Dict[str, Any]:
             """Inner function to perform the scraping logic"""
             
-            # Verify page is alive
-            if not ensure_page_alive(scrape_page):
-                raise RuntimeError("Page has been closed or is inaccessible")
-            
-            # Block unnecessary resources
+            # Block unnecessary resources for Railway
             scrape_page.route(
                 "**/*",
                 lambda route: route.abort()
@@ -241,44 +113,44 @@ def search_llc_and_scrape(
             )
             
             url = "https://bizfileonline.sos.ca.gov/search/business"
-            logger.info(f"Navigating to: {url}")
+            logger.info(f"🌐 Navigating to: {url}")
             
             max_retries = 3
             for attempt in range(max_retries):
                 try:
-                    # Verify page is still alive before navigation
-                    if not ensure_page_alive(scrape_page):
-                        raise RuntimeError("Page has been closed before navigation")
+                    logger.info(f"🔄 Navigation attempt {attempt + 1}/{max_retries}")
                     
-                    logger.info(f"Navigation attempt {attempt + 1}/{max_retries}")
-                    scrape_page.goto(url, wait_until="load", timeout=45000)
-                    logger.info("✓ Page loaded successfully")
+                    # Railway-specific timeout
+                    timeout = 90000 if is_railway else 30000
+                    scrape_page.goto(url, wait_until="load", timeout=timeout)
+                    logger.info("✅ Page loaded successfully")
                     break
                     
                 except PlaywrightTimeout as e:
-                    logger.warning(f"Timeout on attempt {attempt + 1}: {e}")
+                    logger.warning(f"⏰ Timeout on attempt {attempt + 1}: {e}")
                     if attempt < max_retries - 1:
-                        time.sleep(3)  # Longer wait between retries
+                        time.sleep(5)
                     else:
                         raise RuntimeError(f"Failed to navigate after {max_retries} attempts: {e}")
                         
                 except Exception as e:
                     if "closed" in str(e).lower() or "browser" in str(e).lower():
                         raise RuntimeError(f"Browser/Page was closed: {e}")
-                    logger.warning(f"Navigation error on attempt {attempt + 1}: {e}")
+                    logger.warning(f"⚠️ Navigation error on attempt {attempt + 1}: {e}")
                     if attempt < max_retries - 1:
-                        time.sleep(3)
+                        time.sleep(5)
                     else:
                         raise RuntimeError(f"Navigation failed: {e}")
             
             # Wait for search input
             search_input_selector = 'input[placeholder*="Search by name"]'
-            logger.info(f"Looking for search input: {search_input_selector}")
+            logger.info(f"🔍 Looking for search input: {search_input_selector}")
             
             try:
-                scrape_page.wait_for_selector(search_input_selector, state='visible', timeout=15000)
+                timeout = 30000 if is_railway else 15000
+                scrape_page.wait_for_selector(search_input_selector, state='visible', timeout=timeout)
                 search_input = scrape_page.locator(search_input_selector).first
-                logger.info("✓ Search input found")
+                logger.info("✅ Search input found")
             except PlaywrightTimeout as e:
                 try:
                     scrape_page.screenshot(path="/tmp/debug_sos_search_failure.png", full_page=True)
@@ -287,7 +159,7 @@ def search_llc_and_scrape(
                 raise RuntimeError(f"Timeout waiting for search input: {e}")
             
             # Fill and submit
-            logger.info(f"Submitting search for: {name_to_search}")
+            logger.info(f"📝 Submitting search for: {name_to_search}")
             search_input.fill(name_to_search)
             search_input.press("Enter")
             
@@ -308,7 +180,8 @@ def search_llc_and_scrape(
             results_found = False
             for selector in results_container_selectors:
                 try:
-                    scrape_page.wait_for_selector(selector, state='visible', timeout=5000)
+                    timeout = 12000 if is_railway else 8000
+                    scrape_page.wait_for_selector(selector, state='visible', timeout=timeout)
                     results_found = True
                     break
                 except PlaywrightTimeout:
@@ -328,7 +201,7 @@ def search_llc_and_scrape(
                 for no_results_selector in no_results_selectors:
                     try:
                         no_results_element = scrape_page.locator(no_results_selector)
-                        if no_results_element.is_visible(timeout=2000):
+                        if no_results_element.is_visible(timeout=3000):
                             result["error"] = "No search results found for the given name."
                             return result
                     except:
@@ -340,7 +213,7 @@ def search_llc_and_scrape(
                 except:
                     pass
                 
-                time.sleep(5)
+                time.sleep(10 if is_railway else 5)
                 
                 # Fallback: check if there are many elements
                 fallback_selectors = ['tr', 'div', 'li']
@@ -425,11 +298,6 @@ def search_llc_and_scrape(
             results_to_process = sorted_matches[:max_results] if return_multiple else [sorted_matches[0]]
             
             for idx, match in enumerate(results_to_process):
-                # Verify page is still alive
-                if not ensure_page_alive(scrape_page):
-                    logger.error("Page became invalid during result processing")
-                    break
-                
                 element, text, score = match["element"], match["text"], match["score"]
                 
                 # Close previous drawer if needed
@@ -450,9 +318,9 @@ def search_llc_and_scrape(
                 try:
                     interactive_cell = element.query_selector(".div-table-cell.interactive")
                     if interactive_cell:
-                        interactive_cell.click(timeout=3000)
+                        interactive_cell.click(timeout=8000 if is_railway else 5000)
                     else:
-                        element.click(timeout=3000)
+                        element.click(timeout=8000 if is_railway else 5000)
                 except Exception as e:
                     try:
                         box = element.bounding_box()
@@ -490,13 +358,14 @@ def search_llc_and_scrape(
                     
                     for ds in detail_selectors:
                         try:
-                            scrape_page.wait_for_selector(ds, timeout=3000)
+                            timeout = 8000 if is_railway else 5000
+                            scrape_page.wait_for_selector(ds, timeout=timeout)
                             drawer = scrape_page.locator(ds).first
-                            drawer_text = drawer.inner_text(timeout=2000)
+                            drawer_text = drawer.inner_text(timeout=5000 if is_railway else 3000)
                             
                             if len(drawer_text) < 100:
-                                scrape_page.wait_for_timeout(1500)
-                                drawer_text = drawer.inner_text(timeout=2000)
+                                scrape_page.wait_for_timeout(3000 if is_railway else 2000)
+                                drawer_text = drawer.inner_text(timeout=5000 if is_railway else 3000)
                             
                             got = True
                             break
@@ -535,155 +404,142 @@ def search_llc_and_scrape(
         # Use provided page or create new one
         if page:
             logger.info("Using provided page")
-            perform_scrape(page)
+            return perform_scrape(page)
         else:
-            # Get browser from pool or create one
-            pool = get_browser_pool() if use_browser_pool else None
-            
-            if pool:
-                browser = pool.get_browser()
-            else:
-                from playwright.sync_api import sync_playwright as sp
-                p = sp()
+            # Create browser with Railway-optimized settings
+            with sync_playwright() as p:
+                browser_args = [
+                    '--no-sandbox',
+                    '--disable-setuid-sandbox',
+                    '--disable-dev-shm-usage',
+                    '--disable-accelerated-2d-canvas',
+                    '--disable-gpu',
+                    '--disable-web-security',
+                    '--disable-extensions',
+                    '--disable-plugins',
+                    '--no-first-run',
+                    '--no-zygote',
+                    '--single-process',
+                    '--disable-images',
+                ]
+                
+                # Add Railway-specific optimizations
+                if is_railway:
+                    browser_args.extend([
+                        '--disable-background-networking',
+                        '--disable-sync',
+                        '--disable-translate',
+                        '--hide-scrollbars',
+                        '--mute-audio',
+                        '--no-default-browser-check',
+                        '--no-pings',
+                        '--disable-default-apps',
+                        '--disable-background-timer-throttling',
+                        '--disable-backgrounding-occluded-windows',
+                        '--disable-renderer-backgrounding',
+                        '--disable-features=TranslateUI',
+                        '--disable-ipc-flooding-protection',
+                        '--memory-pressure-off',
+                        '--max_old_space_size=4096',
+                    ])
+                
                 browser = p.chromium.launch(
                     headless=True,
-                    args=[
-                        '--no-sandbox',
-                        '--disable-setuid-sandbox',
-                        '--disable-dev-shm-usage',
-                        '--disable-accelerated-2d-canvas',
-                        '--disable-gpu',
-                        '--disable-web-security',
-                        '--disable-extensions',
-                        '--disable-plugins',
-                        '--no-first-run',
-                        '--no-zygote',
-                        '--single-process',
-                        '--disable-images',
-                    ]
+                    args=browser_args
                 )
-            
-            try:
-                context = browser.new_context(
-                    user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    viewport={'width': 1920, 'height': 1080}
-                )
-                new_page = context.new_page()
-                new_page.set_default_timeout(30000)
-                new_page.set_default_navigation_timeout(40000)
-                
-                perform_scrape(new_page)
-                
-            finally:
-                # Cleanup: close context and page
-                try:
-                    if new_page:
-                        new_page.close()
-                except:
-                    pass
                 
                 try:
-                    if context:
+                    context = browser.new_context(
+                        user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                        viewport={'width': 1920, 'height': 1080}
+                    )
+                    page = context.new_page()
+                    
+                    # Railway-specific timeouts
+                    if is_railway:
+                        page.set_default_timeout(90000)
+                        page.set_default_navigation_timeout(120000)
+                    else:
+                        page.set_default_timeout(30000)
+                        page.set_default_navigation_timeout(45000)
+                    
+                    return perform_scrape(page)
+                    
+                finally:
+                    try:
+                        page.close()
+                    except:
+                        pass
+                    try:
                         context.close()
-                except:
-                    pass
-                
-                # Return browser to pool or close it
-                if pool and browser:
-                    pool.return_browser(browser)
-                elif browser:
+                    except:
+                        pass
                     try:
                         browser.close()
                     except:
                         pass
     
     except Exception as e:
-        logger.error(f"✗ Scraping error: {e}")
+        logger.error(f"❌ Railway scraping error: {e}")
         result["error"] = f"Failed to search for '{name_to_search}': {str(e)}"
-        
-        # Emergency cleanup
-        try:
-            if new_page:
-                new_page.close()
-        except:
-            pass
-        try:
-            if context:
-                context.close()
-        except:
-            pass
-        try:
-            if browser and not (use_browser_pool and get_browser_pool()):
-                browser.close()
-        except:
-            pass
-    
-    return result
+        return result
 
-def quick_test_search(name, debug=False):
+# Quick test function for debugging
+def quick_test_search():
     """Quick test function for debugging"""
+    test_name = "Yi Cha LLC"
+    logger.info(f"🧪 Testing search for: {test_name}")
+    
     try:
-        result = search_llc_and_scrape(name, headless=not debug)
+        result = search_llc_and_scrape(test_name, headless=True)
+        
         if "error" in result:
-            logger.error(f"Error: {result['error']}")
-            return None
+            logger.error(f"❌ Test failed: {result['error']}")
+            return False
+        
+        if "results" in result and len(result["results"]) > 0:
+            logger.info(f"✅ Test passed: Found {len(result['results'])} result(s)")
+            for i, res in enumerate(result["results"]):
+                logger.info(f"  Result {i+1}: {res.get('row_text', 'N/A')[:50]}...")
+            return True
         else:
-            if result.get("results"):
-                return result["results"][0]
-            else:
-                logger.info("No results found")
-                return None
+            logger.warning("⚠️ Test completed but no results found")
+            return False
+            
     except Exception as e:
-        logger.error(f"Exception occurred: {e}")
-        return None
+        logger.error(f"❌ Test error: {e}")
+        return False
 
-def debug_search(business_name, headless=False):
-    """Simple function to debug a specific business search"""
-    logger.info(f"=== Debug Search for: {business_name} ===")
-    result = search_llc_and_scrape(business_name, headless=headless, return_multiple=True, max_results=3)
+# Debug function for troubleshooting
+def debug_search(name: str = "Yi Cha LLC"):
+    """Debug function for troubleshooting"""
+    logger.info(f"🔍 Debug search for: {name}")
     
-    if "error" in result:
-        logger.error(f"Error: {result['error']}")
-        return None
-    
-    logger.info(f"Found {len(result.get('results', []))} results:")
-    for i, res in enumerate(result.get('results', [])):
-        logger.info(f"\nResult {i+1} (Score: {res.get('score', 'N/A')}):")
-        logger.info(f"Row Text: {res.get('row_text', 'N/A')}")
-        details = res.get('details', {})
-        if details:
-            for key, value in details.items():
-                if value:
-                    logger.info(f"  {key}: {value}")
-    return result
+    try:
+        result = search_llc_and_scrape(name, headless=True)
+        logger.info(f"📊 Debug result: {json.dumps(result, indent=2)}")
+        return result
+    except Exception as e:
+        logger.error(f"❌ Debug error: {e}")
+        import traceback
+        traceback.print_exc()
+        return {"error": str(e)}
 
 if __name__ == "__main__":
-    name = "tavlin llc"
+    # Test the search function
+    print("🚀 Testing California SOS Search")
+    print("="*50)
     
-    logger.info("=== Testing with single result ===")
-    out = search_llc_and_scrape(name, headless=False)
+    # Check environment
+    is_railway = os.getenv('RAILWAY_ENVIRONMENT') is not None
+    print(f"Environment: {'Railway' if is_railway else 'Local'}")
     
-    logger.info(f"Search Results for: {name}")
-    logger.info("=" * 50)
+    # Run test
+    success = quick_test_search()
     
-    if "error" in out:
-        logger.error(f"Error: {out['error']}")
+    if success:
+        print("✅ Test passed!")
     else:
-        for i, result in enumerate(out.get("results", [])):
-            logger.info(f"\nResult {i + 1}:")
-            logger.info(f"Row Text: {result.get('row_text', 'N/A')}")
-            if 'score' in result:
-                logger.info(f"Match Score: {result['score']}")
-            
-            details = result.get('details', {})
-            if details:
-                logger.info("Details:")
-                for key, value in details.items():
-                    if value:
-                        formatted_key = key.replace('_', ' ').title()
-                        logger.info(f"  {formatted_key}: {value}")
-            
-            if result.get('error'):
-                logger.error(f"  Error: {result['error']}")
-            
-            logger.info("-" * 30)
+        print("❌ Test failed!")
+        print("\n🔍 Running debug search...")
+        debug_search()

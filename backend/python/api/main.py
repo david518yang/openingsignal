@@ -486,15 +486,7 @@ async def get_statistics():
 @app.on_event("shutdown")
 async def shutdown_event():
     print("Application shutting down...")
-    # Clean up browser pool if it exists
-    try:
-        from agents.california_sos_search import get_browser_pool
-        pool = get_browser_pool()
-        if pool:
-            pool.close_all()
-            print("✓ Browser pool closed successfully")
-    except Exception as e:
-        print(f"Warning: Could not close browser pool: {e}")
+    # Browser cleanup is handled automatically by context managers
     executor.shutdown(wait=True)
 
 if __name__ == "__main__":
