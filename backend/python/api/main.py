@@ -25,7 +25,7 @@ from pathlib import Path
 
 # Add parent directory to path to import from agents
 sys.path.append(str(Path(__file__).parent.parent))
-gSOS_AVAILABLE = True
+SOS_AVAILABLE = True
 SOS_IMPORT_ERROR = None
 try:
     from agents.california_sos_search import search_llc_and_scrape_async, close_railway_browser
@@ -40,7 +40,6 @@ except Exception as _sos_import_exc:
         }
     async def close_railway_browser():
         return None
-from agents.google_maps_checker import geocode_address as google_geocode_address
 from api.google_maps_apify import search_place as search_place_apify
 
 app = FastAPI(
@@ -79,34 +78,10 @@ class GeocodeRequest(BaseModel):
 @app.post("/api/geocode")
 async def geocode_address_endpoint(request: GeocodeRequest):
     """
-    Geocode an address to get latitude and longitude coordinates
+    Geocode endpoint placeholder. Geocoding via Google Maps API was removed.
+    Returns 501 to indicate the operation is not currently implemented.
     """
-    try:
-        # Use the new Google Maps geocoder
-        coords = google_geocode_address(request.address)
-        if coords and coords[0] is not None and coords[1] is not None:
-            return {
-                "address": request.address,
-                "lat": coords[0],
-                "lon": coords[1],
-                "success": True
-            }
-        else:
-            return {
-                "address": request.address,
-                "lat": None,
-                "lon": None,
-                "success": False,
-                "error": "Could not geocode address"
-            }
-    except Exception as e:
-        return {
-            "address": request.address,
-            "lat": None,
-            "lon": None,
-            "success": False,
-            "error": str(e)
-        }
+    raise HTTPException(status_code=501, detail="Geocoding is currently disabled. Use Google Maps Apify search instead.")
 
 def get_supabase_service():
     """Get or initialize the Supabase service"""
