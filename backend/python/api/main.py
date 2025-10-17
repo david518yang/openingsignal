@@ -13,6 +13,7 @@ import hashlib
 import json
 from datetime import datetime
 import os
+import logging
 
 # Load environment variables from .env file
 load_dotenv()
@@ -24,7 +25,21 @@ from pathlib import Path
 
 # Add parent directory to path to import from agents
 sys.path.append(str(Path(__file__).parent.parent))
-from agents.california_sos_search import search_llc_and_scrape_async, close_railway_browser
+gSOS_AVAILABLE = True
+SOS_IMPORT_ERROR = None
+try:
+    from agents.california_sos_search import search_llc_and_scrape_async, close_railway_browser
+except Exception as _sos_import_exc:
+    SOS_AVAILABLE = False
+    SOS_IMPORT_ERROR = str(_sos_import_exc)
+    async def search_llc_and_scrape_async(name_to_search: str, headless: bool = True, return_multiple: bool = False, max_results: int = 5):
+        return {
+            "query": name_to_search,
+            "results": [],
+            "error": f"SOS scraper unavailable: {SOS_IMPORT_ERROR}"
+        }
+    async def close_railway_browser():
+        return None
 from agents.google_maps_checker import geocode_address as google_geocode_address
 from api.google_maps_apify import search_place as search_place_apify
 
@@ -33,6 +48,10 @@ app = FastAPI(
     description="API for finding new restaurant openings and sales opportunities",
     version="1.0.0"
 )
+
+# Basic startup logging (no secrets)
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # Get allowed origins from environment variable or use defaults
 allowed_origins_str = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
@@ -112,6 +131,16 @@ async def startup_event():
     """Initialize the Supabase service on startup"""
     print("Starting up - initializing Supabase connection...")
     try:
+        port = os.getenv("PORT", "8000")
+        print(f"Runtime PORT: {port}")
+        print(f"Railway environment detected: {bool(os.getenv('RAILWAY_ENVIRONMENT'))}")
+        print(f"SOS scraper available: {SOS_AVAILABLE}")
+        # Supabase env presence (do not print values)
+        has_sb = bool(os.getenv('SUPABASE_URL')) and bool(os.getenv('SUPABASE_ANON_KEY') or os.getenv('SUPABASE_KEY'))
+        print(f"Supabase env configured: {has_sb}")
+    except Exception as e:
+        print(f"Startup env log error: {e}")
+    try:
         get_supabase_service()
     except Exception as e:
         # Should not crash the app; healthcheck should still succeed
@@ -123,8 +152,9 @@ async def shutdown_event():
     """Clean up resources on shutdown"""
     print("Application shutting down...")
     try:
-        await close_railway_browser()
-        print("✓ Railway browser for SOS search closed successfully")
+        if SOS_AVAILABLE:
+            await close_railway_browser()
+            print("✓ Railway browser for SOS search closed successfully")
     except Exception as e:
         print(f"⚠️  Could not close Railway browser: {e}")
 
@@ -152,6 +182,33 @@ async def google_maps_search(restaurant_name: str, address: str):
 async def root():
     """Health check endpoint"""
     return {"message": "Restaurant Finder API is running", "status": "healthy"}
+
+@app.get("/healthz")
+async def detailed_healthcheck():
+    """Detailed health diagnostics (no secrets). Useful for checking deploy health."""
+    diagnostics = {
+        "status": "ok",
+        "port": os.getenv("PORT", "8000"),
+        "railway": bool(os.getenv("RAILWAY_ENVIRONMENT")),
+        "sos_available": SOS_AVAILABLE,
+        "supabase_env_configured": bool(os.getenv('SUPABASE_URL')) and bool(os.getenv('SUPABASE_ANON_KEY') or os.getenv('SUPABASE_KEY')),
+        "playwright_path": os.getenv('PLAYWRIGHT_BROWSERS_PATH', ''),
+    }
+    # Try a lightweight DB ping if available
+    try:
+        db = get_supabase_service()
+        if db is not None:
+            ok = db.test_connection()
+            diagnostics["supabase_connection_ok"] = ok
+        else:
+            diagnostics["supabase_connection_ok"] = False
+    except Exception as e:
+        diagnostics["supabase_connection_ok"] = False
+        diagnostics["supabase_error"] = str(e)
+    # SOS import error if any
+    if not SOS_AVAILABLE and SOS_IMPORT_ERROR:
+        diagnostics["sos_error"] = SOS_IMPORT_ERROR
+    return diagnostics
 
 @app.get("/api/restaurants")
 async def get_restaurants(
