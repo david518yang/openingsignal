@@ -19,22 +19,88 @@ def generate_lead_search_urls(entity_name: str, address: str) -> Dict[str, str]:
 
 def calculate_confidence_score(restaurant_data: dict) -> float:
     """
-    Calculate confidence score for restaurant opening likelihood optimized for POS sales.
+    Calculate confidence score for restaurant establishment likelihood.
+    
+    Optimized for POS sales leads with balanced, distributed scoring.
     
     Scoring Components:
-    1. Timeline Confidence (40 points max) - Nonlinear scoring based on proximity to opening date
-    2. Data Quality (25 points max) - Multiple corroborated sources
-    3. Business Signals (20 points max) - Permits, licenses, construction activity
-    4. Location Verification (15 points max) - Verified coordinates and address
+    1. Data Completeness (30 points) - Quality and completeness of data fields
+    2. Business Legitimacy (25 points) - Permits, licenses, established status
+    3. Timeline/Activity (25 points) - Recent activity and opening timeline
+    4. Location Verification (20 points) - Geographic accuracy and address quality
     
-    Returns: Confidence score 0-100 representing likelihood of restaurant opening soon
+    Returns: Confidence score 0-100 representing likelihood of a viable restaurant
     """
     import math
     from datetime import datetime, timedelta
     
     score = 0.0
     
-    # 1. Timeline Confidence (40 points max) - More forgiving scoring
+    # 1. DATA COMPLETENESS (30 points max) - More accessible scoring
+    completeness_score = 0.0
+    
+    # Core fields (required for any restaurant)
+    core_fields = ['business_name', 'street_address', 'city', 'zip_code']
+    core_complete = sum(1 for field in core_fields if restaurant_data.get(field)) / len(core_fields)
+    completeness_score += core_complete * 8  # 0-8 points
+    
+    # Enhanced info fields (better quality)
+    enhanced_fields = ['dba_name', 'mailing_address', 'location_account']
+    enhanced_complete = sum(1 for field in enhanced_fields if restaurant_data.get(field)) / len(enhanced_fields)
+    completeness_score += enhanced_complete * 6  # 0-6 points
+    
+    # Data source corroboration (0-16 points) - Multiple sources significantly boost confidence
+    source_count = restaurant_data.get('source_count', 0)
+    source_multiplier = min(source_count * 4, 16)
+    completeness_score += source_multiplier
+    
+    score += min(completeness_score, 30)
+    
+    # 2. BUSINESS LEGITIMACY (25 points max) - Permits and official registration
+    legitimacy_score = 0.0
+    
+    # Valid business registration (8 points) - All in database have this
+    if restaurant_data.get('location_account'):
+        legitimacy_score += 8
+    
+    # Alcohol license - strongest indicator of food service intent (10 points)
+    if restaurant_data.get('has_alcohol_license'):
+        legitimacy_score += 10
+        # Status matters
+        alcohol_status = restaurant_data.get('alcohol_license_status')
+        if alcohol_status == "active":
+            legitimacy_score += 3  # +3 for active status
+        elif alcohol_status == "issued":
+            legitimacy_score += 2
+    
+    # Building/construction permit - shows active development (7 points)
+    if restaurant_data.get('building_permit_number'):
+        legitimacy_score += 7
+        # Construction value indicates scale/seriousness
+        construction_value = restaurant_data.get('construction_valuation', 0)
+        if construction_value:
+            if construction_value > 500000:
+                legitimacy_score += 2  # Major renovation/new build
+            elif construction_value > 100000:
+                legitimacy_score += 1.5
+            elif construction_value > 50000:
+                legitimacy_score += 1
+    
+    # NAICS code validation (food service) - 2 bonus points for valid classification
+    naics_code = restaurant_data.get('naics_code')
+    naics_desc = restaurant_data.get('naics_description', '')
+    if naics_code and naics_desc:
+        # Check if it's food-related
+        food_keywords = ['food', 'restaurant', 'cafe', 'bakery', 'bar', 'beverage']
+        if any(keyword in naics_desc.lower() for keyword in food_keywords):
+            legitimacy_score += 2
+    
+    score += min(legitimacy_score, 25)
+    
+    # 3. TIMELINE & ACTIVITY (25 points max) - Recent activity boosts confidence
+    timeline_score = 0.0
+    
+    # Location start date scoring (0-15 points) - More generous distribution
     start_date = restaurant_data.get('location_start_date')
     if start_date:
         try:
@@ -44,123 +110,123 @@ def calculate_confidence_score(restaurant_data: dict) -> float:
             now = datetime.now(start_date.tzinfo) if start_date.tzinfo else datetime.now()
             days_diff = (start_date - now).days
             
-            if days_diff > 0:  # Future opening date
-                # More forgiving exponential boost as opening date approaches
-                # Peak confidence extends to 90 days before opening
+            if days_diff > 0:  # Future opening
                 if days_diff <= 30:
-                    # Very high confidence for imminent openings
-                    timeline_score = 40 * (1 - (days_diff / 30) * 0.15)  # 34-40 points
+                    timeline_score += 15  # Imminent opening
+                elif days_diff <= 60:
+                    timeline_score += 12
                 elif days_diff <= 90:
-                    # High confidence for near-term openings (more forgiving)
-                    timeline_score = 38 * math.exp(-(days_diff - 30) / 90)  # ~25-38 points
+                    timeline_score += 10
                 elif days_diff <= 180:
-                    # Moderate confidence for medium-term openings
-                    timeline_score = 30 * math.exp(-(days_diff - 90) / 120)  # ~18-30 points
+                    timeline_score += 7
                 elif days_diff <= 365:
-                    # Lower confidence for long-term openings (less penalty)
-                    timeline_score = 20 * math.exp(-(days_diff - 180) / 200)  # ~12-20 points
-                elif days_diff <= 730:
-                    # Distant openings still get some credit
-                    timeline_score = 12 * math.exp(-(days_diff - 365) / 365)  # ~6-12 points
+                    timeline_score += 5
                 else:
-                    # Very distant openings - minimal but not zero
-                    timeline_score = 8 * math.exp(-(days_diff - 730) / 730)  # ~3-8 points
-            else:
-                # Past opening date - more forgiving for recent openings
+                    timeline_score += 2
+            else:  # Past opening (already established)
                 days_past = abs(days_diff)
                 if days_past <= 30:
-                    # Recently opened - high confidence for immediate POS needs
-                    timeline_score = 38
+                    timeline_score += 14  # Very recently opened
                 elif days_past <= 90:
-                    # Recently opened - good confidence
-                    timeline_score = 30
+                    timeline_score += 12
                 elif days_past <= 180:
-                    # Moderately old - decent confidence
-                    timeline_score = 22
+                    timeline_score += 10
                 elif days_past <= 365:
-                    # Old opening - moderate confidence (less penalty)
-                    timeline_score = 15
+                    timeline_score += 8
                 elif days_past <= 730:
-                    # Older opening - some confidence
-                    timeline_score = 10
+                    timeline_score += 6
                 else:
-                    # Very old opening - minimal confidence
-                    timeline_score = 6
-            
-            score += max(0, min(timeline_score, 40))
-            
+                    timeline_score += 4  # Established for 2+ years
+                    
         except Exception:
-            # If date parsing fails, give reasonable timeline score instead of minimal
-            score += 15
+            timeline_score += 7  # Moderate if parse fails
     else:
-        # No start date - give moderate score instead of zero
-        score += 20
+        # No start date - still give decent score for other signals
+        timeline_score += 6
     
-    # 2. Data Quality (25 points max) - Multiple corroborated sources
-    source_count = restaurant_data.get('source_count', 0)
-    if source_count >= 4:
-        data_quality_score = 25  # Excellent corroboration
-    elif source_count == 3:
-        data_quality_score = 20  # Good corroboration
-    elif source_count == 2:
-        data_quality_score = 15  # Moderate corroboration
-    elif source_count == 1:
-        data_quality_score = 8   # Single source
-    else:
-        data_quality_score = 0   # No sources
-    
-    score += data_quality_score
-    
-    # 3. Business Signals (20 points max) - Permits, licenses, construction
-    business_signals = 0
-    
-    # Alcohol license (8 points) - Strong indicator of restaurant intent
-    if restaurant_data.get('has_alcohol_license'):
-        business_signals += 8
-    
-    # Building permit (7 points) - Construction activity
-    if restaurant_data.get('building_permit_number'):
-        business_signals += 7
-        
-        # Additional points for high-value construction
-        construction_value = restaurant_data.get('construction_valuation', 0)
-        if construction_value and construction_value > 100000:  # $100k+ construction
-            business_signals += 3
-        elif construction_value and construction_value > 50000:   # $50k+ construction
-            business_signals += 2
-        elif construction_value and construction_value > 10000:  # $10k+ construction
-            business_signals += 1
-    
-    # Recent permit activity (5 points) - Active development
+    # Recent permit activity (0-10 points) - Shows ongoing investment
     permit_date = restaurant_data.get('permit_issue_date')
     if permit_date:
         try:
             if isinstance(permit_date, str):
                 permit_date = datetime.fromisoformat(permit_date.replace('Z', '+00:00'))
             days_since_permit = (datetime.now(permit_date.tzinfo) - permit_date).days
-            if days_since_permit <= 90:  # Recent permit activity
-                business_signals += 5
+            if days_since_permit <= 30:
+                timeline_score += 10  # Very recent activity
+            elif days_since_permit <= 90:
+                timeline_score += 8
             elif days_since_permit <= 180:
-                business_signals += 3
+                timeline_score += 6
             elif days_since_permit <= 365:
-                business_signals += 1
+                timeline_score += 4
+            elif days_since_permit <= 730:
+                timeline_score += 2
         except Exception:
             pass
     
-    score += min(business_signals, 20)
+    # Last inspection date (0-5 bonus points) - Shows active operations
+    inspection_date = restaurant_data.get('last_inspection_date')
+    if inspection_date:
+        try:
+            if isinstance(inspection_date, str):
+                inspection_date = datetime.fromisoformat(inspection_date.replace('Z', '+00:00'))
+            days_since_inspection = (datetime.now(inspection_date.tzinfo) - inspection_date).days
+            if days_since_inspection <= 365:
+                timeline_score += 5
+            elif days_since_inspection <= 730:
+                timeline_score += 3
+            elif days_since_inspection <= 1095:
+                timeline_score += 1
+        except Exception:
+            pass
     
-    # 4. Location Verification (15 points max) - Verified coordinates and address
-    location_score = 0
+    score += min(timeline_score, 25)
     
-    # Verified coordinates (10 points)
-    if restaurant_data.get('latitude') and restaurant_data.get('longitude'):
-        location_score += 10
+    # 4. LOCATION VERIFICATION (20 points max) - Accuracy and completeness
+    location_score = 0.0
     
-    # Complete address information (5 points)
+    # Verified coordinates (12 points) - Critical for geo-targeting
+    latitude = restaurant_data.get('latitude')
+    longitude = restaurant_data.get('longitude')
+    if latitude and longitude:
+        location_score += 12
+        # Bonus for coordinates matching LA metro area (33.5 to 34.5 latitude)
+        if 33.5 <= latitude <= 34.5 and -118.8 <= longitude <= -117.5:
+            location_score += 3  # Valid LA location
+    else:
+        location_score += 2  # Even without coords, address exists
+    
+    # Complete address information (8 points)
     address_fields = ['street_address', 'city', 'zip_code']
     complete_address_fields = sum(1 for field in address_fields if restaurant_data.get(field))
-    location_score += (complete_address_fields / len(address_fields)) * 5
+    location_score += (complete_address_fields / len(address_fields)) * 8
     
-    score += location_score
+    score += min(location_score, 20)
     
-    return min(score, 100.0)
+    # BONUS: Consistency checks (up to 5 points)
+    # High-confidence restaurants show consistency across data
+    bonus = 0
+    
+    # Mailing address exists and is different from location (suggests established business)
+    mailing = restaurant_data.get('mailing_address')
+    street = restaurant_data.get('street_address')
+    if mailing and mailing != street:
+        bonus += 2
+    
+    # Has multiple data sources (already counted above but bonus for synergy)
+    if source_count >= 3:
+        bonus += 1
+    
+    # Has both permit and license (shows serious food operation)
+    if restaurant_data.get('has_alcohol_license') and restaurant_data.get('building_permit_number'):
+        bonus += 1
+    
+    # Has recognized restaurant type classification
+    restaurant_type = restaurant_data.get('restaurant_type', 'unknown')
+    if restaurant_type not in ['unknown', None]:
+        bonus += 1
+    
+    score += bonus
+    
+    final_score = min(score, 100.0)
+    return max(0.0, final_score)

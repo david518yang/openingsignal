@@ -4,11 +4,12 @@ import { Restaurant, FilterOptions } from "../lib/api";
 import { RestaurantCard } from "./RestaurantCard";
 import { RestaurantMap } from "./RestaurantMap";
 import { FilterPanel } from "./FilterPanel";
+import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { api } from "../lib/api";
 import { useMobile } from "../hooks/useMobile";
-import { Menu, Map as MapIcon, List, X } from "lucide-react";
+import { Menu, Map as MapIcon, List, X, ArrowUpDown } from "lucide-react";
 
 const RestaurantLayout = () => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -24,6 +25,7 @@ const RestaurantLayout = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [showMap, setShowMap] = useState(true); // Show map by default
   const [showList, setShowList] = useState(true);
+  const [showControlPanel, setShowControlPanel] = useState(false); // Unified control panel state
 
   const [selectedFilters, setSelectedFilters] = useState<{
     confidence: string[];
@@ -40,12 +42,30 @@ const RestaurantLayout = () => {
     zip_code_options: [],
   });
 
+  // Sort state
+  const [sortBy, setSortBy] = useState<string>("none");
+  const sortOptions = [
+    { value: "none", label: "No sorting" },
+    { value: "date_desc", label: "Most recent first" },
+    { value: "date_asc", label: "Oldest first" },
+    { value: "confidence_desc", label: "Highest confidence first" },
+    { value: "confidence_asc", label: "Lowest confidence first" },
+  ];
+
+  // Helper to check if any filters are active
+  const hasActiveFilters =
+    selectedFilters.confidence.length > 0 ||
+    selectedFilters.zip_code.length > 0;
+  const hasActiveSort = sortBy !== "none";
+
   useEffect(() => {
     const fetchRestaurants = async () => {
+      console.log("🔄 Starting to fetch restaurants...");
       setLoading(true);
       setError(null);
 
       try {
+        console.log("📡 Making API call...");
         const data = await api.getRestaurants({
           page: 1,
           per_page: 1000, // Load all restaurants
@@ -59,6 +79,13 @@ const RestaurantLayout = () => {
               : undefined,
         });
 
+        console.log("✅ API call successful:", data);
+        console.log("📊 Total restaurants:", data.total);
+        console.log(
+          "🍽️ First restaurant:",
+          data.restaurants[0]?.dba_name || data.restaurants[0]?.llc_name
+        );
+
         // Immediately set ALL restaurants - the map will handle showing what it can
         setRestaurants(data.restaurants);
 
@@ -70,11 +97,12 @@ const RestaurantLayout = () => {
         }
 
         setLoading(false);
+        console.log("🎉 Restaurant fetch completed successfully!");
       } catch (err) {
         const errorMessage =
           err instanceof Error ? err.message : "Unknown error";
+        console.error("❌ Error fetching restaurants:", err);
         setError(`Failed to fetch restaurants: ${errorMessage}`);
-        console.error("Error fetching restaurants:", err);
         setLoading(false);
       }
     };
@@ -143,12 +171,45 @@ const RestaurantLayout = () => {
     );
   });
 
+  // Sort restaurants based on selected sort option
+  const sortedRestaurants = [...filteredRestaurants].sort((a, b) => {
+    switch (sortBy) {
+      case "date_desc":
+        // Most recent first
+        const dateA = a.start_date ? new Date(a.start_date).getTime() : 0;
+        const dateB = b.start_date ? new Date(b.start_date).getTime() : 0;
+        return dateB - dateA;
+      case "date_asc":
+        // Oldest first
+        const dateA_asc = a.start_date ? new Date(a.start_date).getTime() : 0;
+        const dateB_asc = b.start_date ? new Date(b.start_date).getTime() : 0;
+        return dateA_asc - dateB_asc;
+      case "confidence_desc":
+        // Highest confidence first
+        const confA = a.confidence_score || 0;
+        const confB = b.confidence_score || 0;
+        return confB - confA;
+      case "confidence_asc":
+        // Lowest confidence first
+        const confA_asc = a.confidence_score || 0;
+        const confB_asc = b.confidence_score || 0;
+        return confA_asc - confB_asc;
+      default:
+        return 0; // No sorting
+    }
+  });
+
   // Debug logging
-  console.log("Restaurant State:", {
+  console.log("🔍 Restaurant State Debug:", {
     totalRestaurants: restaurants.length,
     filteredRestaurants: filteredRestaurants.length,
+    sortedRestaurants: sortedRestaurants.length,
+    sortBy,
     loading,
     error,
+    hasRestaurants: restaurants.length > 0,
+    firstRestaurant:
+      restaurants[0]?.dba_name || restaurants[0]?.llc_name || "No restaurants",
   });
 
   // Use CSS classes for responsive design instead of JS detection
@@ -156,45 +217,36 @@ const RestaurantLayout = () => {
     <>
       {/* Mobile Layout - Hidden on desktop */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">
-        {/* Mobile Header */}
+        {/* Mobile Header - Simple and clean */}
         <div className="p-3 border-b border-gray-200 bg-white shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <h1 className="text-lg font-bold text-gray-900">
               Restaurant Finder
             </h1>
-            <div className="flex gap-1">
-              <Button
-                variant={showFilters ? "default" : "outline"}
-                size="sm"
-                onClick={() => setShowFilters(!showFilters)}
-                className="px-3 py-2 text-xs"
-              >
-                <Menu className="w-4 h-4 mr-1" />
-                Filters
-              </Button>
-              <Button
-                variant={showMap ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  setShowMap(!showMap);
-                  setShowList(!showMap);
-                }}
-                className="px-3 py-2 text-xs"
-              >
-                {showMap ? (
-                  <>
-                    <List className="w-4 h-4 mr-1" />
-                    List
-                  </>
-                ) : (
-                  <>
-                    <MapIcon className="w-4 h-4 mr-1" />
-                    Map
-                  </>
-                )}
-              </Button>
-            </div>
+            <Button
+              variant={showMap ? "default" : "outline"}
+              size="sm"
+              onClick={() => {
+                setShowMap(!showMap);
+                setShowList(!showMap);
+              }}
+              className="px-3 py-2 text-xs"
+            >
+              {showMap ? (
+                <>
+                  <List className="w-4 h-4 mr-1" />
+                  List
+                </>
+              ) : (
+                <>
+                  <MapIcon className="w-4 h-4 mr-1" />
+                  Map
+                </>
+              )}
+            </Button>
           </div>
+
+          {/* Search Bar */}
           <Input
             type="text"
             placeholder="Search restaurants..."
@@ -204,38 +256,23 @@ const RestaurantLayout = () => {
           />
         </div>
 
-        {/* Mobile Filters Drawer */}
-        {showFilters && (
-          <div
-            className="fixed inset-0 z-50 bg-black bg-opacity-50"
-            onClick={() => setShowFilters(false)}
-          >
-            <div
-              className="absolute bottom-0 left-0 right-0 bg-white rounded-t-xl p-4 max-h-[80vh] overflow-y-auto shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200">
-                <h2 className="text-xl font-semibold text-gray-900">Filters</h2>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShowFilters(false)}
-                  className="p-2"
-                >
-                  <X className="w-5 h-5" />
-                </Button>
-              </div>
-              <div className="pb-4">
-                <FilterPanel
-                  filters={filterOptions}
-                  selectedFilters={selectedFilters}
-                  onFilterChange={handleFilterChange}
-                  onClearAllFilters={handleClearAllFilters}
-                />
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Control Panel - Unified Sort & Filter */}
+        <ControlPanel
+          isOpen={showControlPanel}
+          onToggle={() => setShowControlPanel(!showControlPanel)}
+          hasActiveFilters={hasActiveFilters}
+          confidence={selectedFilters.confidence}
+          onConfidenceChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, confidence: values }))
+          }
+          confidenceOptions={filterOptions.confidence_options}
+          zipCode={selectedFilters.zip_code}
+          onZipCodeChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
+          }
+          zipCodeOptions={filterOptions.zip_code_options}
+          onClearAll={handleClearAllFilters}
+        />
 
         {/* Mobile Content */}
         <div
@@ -245,7 +282,7 @@ const RestaurantLayout = () => {
           {showMap ? (
             <>
               <RestaurantMap
-                restaurants={filteredRestaurants}
+                restaurants={sortedRestaurants}
                 selectedRestaurant={selectedRestaurant}
                 onRestaurantSelect={handleRestaurantSelect}
                 onRestaurantsUpdate={handleRestaurantsUpdate}
@@ -344,26 +381,39 @@ const RestaurantLayout = () => {
             </>
           ) : (
             <div className="h-full overflow-y-auto">
-              {/* Results Header */}
+              {/* Results Header with Sort */}
               <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 z-10">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${filteredRestaurants.length} restaurant${
-                          filteredRestaurants.length !== 1 ? "s" : ""
+                      : `${sortedRestaurants.length} restaurant${
+                          sortedRestaurants.length !== 1 ? "s" : ""
                         }`}
                   </p>
-                  {selectedRestaurant && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedRestaurant(null)}
-                      className="text-xs"
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      className="px-2 py-1 text-xs border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      Clear Selection
-                    </Button>
-                  )}
+                      {sortOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    {selectedRestaurant && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setSelectedRestaurant(null)}
+                        className="text-xs"
+                      >
+                        Clear Selection
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -387,7 +437,7 @@ const RestaurantLayout = () => {
                       Retry
                     </Button>
                   </div>
-                ) : filteredRestaurants.length === 0 ? (
+                ) : sortedRestaurants.length === 0 ? (
                   <div className="text-center py-8">
                     <p className="text-gray-500 mb-4">
                       No restaurants found matching your criteria.
@@ -401,7 +451,7 @@ const RestaurantLayout = () => {
                     </Button>
                   </div>
                 ) : (
-                  filteredRestaurants.map((restaurant, index) => {
+                  sortedRestaurants.map((restaurant, index) => {
                     return (
                       <div
                         key={restaurant.id}
@@ -431,16 +481,16 @@ const RestaurantLayout = () => {
 
       {/* Desktop Layout - Hidden on mobile */}
       <div className="hidden md:flex h-screen bg-gray-100">
-        {/* Debug Banner */}
-        <div className="absolute top-0 left-0 right-0 bg-blue-500 text-white text-xs p-1 text-center z-50">
-          DESKTOP MODE
-        </div>
         <div className="flex flex-col w-1/3 bg-white shadow-lg overflow-y-auto">
           <div className="p-4 border-b">
-            <h1 className="text-2xl font-bold">Restaurant Finder</h1>
-            <p className="text-sm text-gray-500">
-              New Opportunities in Los Angeles
-            </p>
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h1 className="text-2xl font-bold">Restaurant Finder</h1>
+                <p className="text-sm text-gray-500">
+                  New Opportunities in Los Angeles
+                </p>
+              </div>
+            </div>
             <div className="mt-4">
               <Input
                 type="text"
@@ -451,28 +501,91 @@ const RestaurantLayout = () => {
               />
             </div>
           </div>
-          <FilterPanel
-            filters={filterOptions}
-            selectedFilters={selectedFilters}
-            onFilterChange={handleFilterChange}
-            onClearAllFilters={handleClearAllFilters}
-          />
+
+          {/* Desktop Unified Control Panel with Toggle */}
+          <div className="border-b border-gray-200">
+            <button
+              onClick={() => setShowControlPanel(!showControlPanel)}
+              className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-gray-900">
+                  Filters
+                </span>
+                {hasActiveFilters && (
+                  <span className="inline-flex items-center justify-center w-5 h-5 bg-blue-100 text-blue-700 text-xs rounded font-bold">
+                    {1}
+                  </span>
+                )}
+              </div>
+              <svg
+                className={`w-5 h-5 text-gray-400 transition-transform ${
+                  showControlPanel ? "rotate-180" : ""
+                }`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 14l-7 7m0 0l-7-7m7 7V3"
+                />
+              </svg>
+            </button>
+
+            {showControlPanel && (
+              <ControlPanel
+                isOpen={true}
+                onToggle={() => {}}
+                hasActiveFilters={hasActiveFilters}
+                confidence={selectedFilters.confidence}
+                onConfidenceChange={(values) =>
+                  setSelectedFilters((prev) => ({
+                    ...prev,
+                    confidence: values,
+                  }))
+                }
+                confidenceOptions={filterOptions.confidence_options}
+                zipCode={selectedFilters.zip_code}
+                onZipCodeChange={(values) =>
+                  setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
+                }
+                zipCodeOptions={filterOptions.zip_code_options}
+                onClearAll={handleClearAllFilters}
+              />
+            )}
+          </div>
           <div className="flex-1 p-4 overflow-y-auto">
             {loading ? (
               <p>Loading restaurants...</p>
             ) : error ? (
               <p className="text-red-500">{error}</p>
-            ) : filteredRestaurants.length === 0 ? (
+            ) : sortedRestaurants.length === 0 ? (
               <p className="text-gray-500">
                 No restaurants found matching your criteria.
               </p>
             ) : (
               <div className="space-y-4">
-                <p className="text-sm text-gray-600">
-                  Showing {filteredRestaurants.length} restaurant
-                  {filteredRestaurants.length !== 1 ? "s" : ""}
-                </p>
-                {filteredRestaurants.map((restaurant, index) => {
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-gray-600">
+                    Showing {sortedRestaurants.length} restaurant
+                    {sortedRestaurants.length !== 1 ? "s" : ""}
+                  </p>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="px-2 py-1 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {sortedRestaurants.map((restaurant, index) => {
                   console.log(
                     `Rendering restaurant ${index + 1}:`,
                     restaurant.dba_name || restaurant.llc_name
@@ -502,7 +615,7 @@ const RestaurantLayout = () => {
         </div>
         <div className="w-2/3">
           <RestaurantMap
-            restaurants={filteredRestaurants}
+            restaurants={sortedRestaurants}
             selectedRestaurant={selectedRestaurant}
             onRestaurantSelect={handleRestaurantSelect}
             onRestaurantsUpdate={handleRestaurantsUpdate}

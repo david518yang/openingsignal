@@ -240,7 +240,7 @@ export function RestaurantMap({
     try {
       map.current = new mapboxgl.Map({
         container: mapContainer.current,
-        style: "mapbox://styles/mapbox/light-v11",
+        style: "mapbox://styles/mapbox/streets-v12",
         center: [-118.2437, 34.0522], // Los Angeles coordinates
         zoom: isMobileScreen ? 9 : 10, // Slightly zoomed out on mobile/tablet
         touchZoomRotate: true, // Enable touch interactions

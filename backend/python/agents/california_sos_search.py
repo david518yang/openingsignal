@@ -118,17 +118,38 @@ def search_llc_and_scrape(name_to_search, headless=True, return_multiple=False, 
 
         url = "https://bizfileonline.sos.ca.gov/search/business"
         print(f"Navigating to: {url}")
-        try:
-            page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            print("Page loaded successfully")
-        except PlaywrightTimeout:
-            print("Timeout, trying again with load event...")
-            page.goto(url, wait_until="load", timeout=45000)
-            print("Page loaded with load event")
-        except Exception as e:
-            print(f"Navigation failed: {e}")
-            # No browser to close if we're reusing the page, just return error
-            result["error"] = f"Failed to navigate to California SOS website: {e}"
+        
+        max_retries = 3
+        retry_count = 0
+        last_error = None
+        
+        while retry_count < max_retries:
+            try:
+                print(f"Navigation attempt {retry_count + 1}/{max_retries}")
+                # Try with load event (more forgiving than domcontentloaded)
+                page.goto(url, wait_until="load", timeout=45000)
+                print("Page loaded successfully")
+                break
+            except PlaywrightTimeout as e:
+                retry_count += 1
+                last_error = e
+                print(f"Timeout on attempt {retry_count}: {e}")
+                if retry_count < max_retries:
+                    print(f"Retrying in 2 seconds... ({retry_count}/{max_retries})")
+                    time.sleep(2)
+            except Exception as e:
+                retry_count += 1
+                last_error = e
+                print(f"Navigation error on attempt {retry_count}: {e}")
+                if retry_count < max_retries:
+                    print(f"Retrying in 2 seconds... ({retry_count}/{max_retries})")
+                    time.sleep(2)
+                else:
+                    break
+        
+        if retry_count >= max_retries and last_error:
+            print(f"Failed to navigate after {max_retries} attempts")
+            result["error"] = f"Failed to navigate to California SOS website: {last_error}"
             return result
 
         # The page uses dynamic components, so we need to wait for the specific input to be ready.
@@ -444,24 +465,40 @@ def search_llc_and_scrape(name_to_search, headless=True, return_multiple=False, 
         perform_scrape(page)
     else:
         with sync_playwright() as p:
+            # Build args list with proper conditional handling
+            browser_args = [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-accelerated-2d-canvas',
+                '--disable-gpu',
+                '--disable-web-security',
+                '--disable-extensions',
+                '--disable-plugins',
+                '--no-first-run',
+                '--no-zygote',
+            ]
+            
+            # Add headless-specific args
+            if headless:
+                browser_args.extend([
+                    '--single-process',
+                    '--disable-images',
+                ])
+            
             browser = p.chromium.launch(
                 headless=headless,
-                args=[
-                    '--no-sandbox',
-                    '--disable-setuid-sandbox',
-                    '--disable-dev-shm-usage',
-                    '--disable-accelerated-2d-canvas',
-                    '--no-first-run',
-                    '--no-zygote',
-                    '--disable-gpu',
-                    '--disable-web-security'
-                ] if headless else []
+                args=browser_args
             )
             context = browser.new_context(
-                user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-                viewport={'width': 1366, 'height': 900}
+                user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                viewport={'width': 1920, 'height': 1080}
             )
             page = context.new_page()
+            
+            # Set default timeouts
+            page.set_default_timeout(30000)
+            page.set_default_navigation_timeout(40000)
             
             perform_scrape(page)
             

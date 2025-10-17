@@ -276,6 +276,71 @@ class BusinessRegistryLoader(DataLoader):
             return []
 
 
+class IncrementalCSVLoader(DataLoader):
+    """Loader for incremental restaurant CSV data"""
+    
+    def load(self, csv_file: str) -> List[BusinessRegistry]:
+        """
+        Load business registrations from an incremental CSV file
+        
+        Args:
+            csv_file: Path to the CSV file to load
+        
+        Returns:
+            List of BusinessRegistry objects
+        """
+        csv_path = Path(csv_file)
+        
+        logger.info(f"Loading business registry from {csv_path}")
+        
+        try:
+            df = pd.read_csv(csv_path)
+            logger.info(f"Loaded {len(df)} business registry records")
+            
+            registrations = []
+            for _, row in df.iterrows():
+                try:
+                    # Parse location coordinates if available
+                    location_str = self.clean_string(row.get('LOCATION'))
+                    lat, lon = None, None
+                    if location_str and 'POINT' in location_str:
+                        try:
+                            # Extract coordinates from "POINT (lon lat)" format
+                            coords = location_str.replace('POINT (', '').replace(')', '').split()
+                            if len(coords) == 2:
+                                lon = float(coords[0])
+                                lat = float(coords[1])
+                        except:
+                            pass
+                    
+                    registration = BusinessRegistry(
+                        location_account=self.clean_string(row.get('LOCATION ACCOUNT #', '')) or '',
+                        business_name=self.clean_string(row.get('BUSINESS NAME', '')) or '',
+                        dba_name=self.clean_string(row.get('DBA NAME')),
+                        street_address=self.clean_string(row.get('STREET ADDRESS', '')) or '',
+                        city=self.clean_string(row.get('CITY', '')) or '',
+                        zip_code=self.clean_string(row.get('ZIP CODE', '')) or '',
+                        naics_code=self.clean_string(row.get('NAICS')),
+                        naics_description=self.clean_string(row.get('PRIMARY NAICS DESCRIPTION')),
+                        council_district=pd.to_numeric(row.get('COUNCIL DISTRICT'), errors='coerce'),
+                        location_start_date=self.parse_date(row.get('LOCATION START DATE')),
+                        location_end_date=self.parse_date(row.get('LOCATION END DATE')),
+                        latitude=lat,
+                        longitude=lon
+                    )
+                    registrations.append(registration)
+                except Exception as e:
+                    logger.warning(f"Error parsing business registry row: {e}")
+                    continue
+            
+            logger.info(f"Successfully parsed {len(registrations)} business registrations")
+            return registrations
+            
+        except Exception as e:
+            logger.error(f"Error loading business registry: {e}")
+            return []
+
+
 class DataLoaderFactory:
     """Factory to create and manage all data loaders"""
     
