@@ -489,19 +489,20 @@ async def search_business_entity(request: BusinessSearchRequest):
     print(f"Cache miss for '{business_name}' - running async scraper...")
     
     try:
-        # Run the async playwright scraper directly
+        # Run the async playwright scraper directly with Railway-optimized timeout
         result = await search_llc_and_scrape_async(
             name_to_search=business_name.strip(),
-            headless=True
+            headless=True,
+            request_timeout=30000  # 30 second total timeout for Railway
         )
-        
+
         # Cache the successful result
         if result and 'results' in result:
             await cache_business_search(business_name, result)
-        
+
         # Add cache metadata
         result['cached'] = False
-        
+
         return result
     except Exception as e:
         # For now, return a helpful message with mock data to show integration is working
@@ -529,6 +530,7 @@ async def search_business_entity(request: BusinessSearchRequest):
             }
             return mock_result
         else:
+            logger.error(f"Business search error: {str(e)}")
             error_result = {
                 "query": business_name,
                 "results": [],

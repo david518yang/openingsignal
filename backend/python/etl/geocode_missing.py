@@ -50,6 +50,77 @@ def build_user_agent() -> str:
     return f"{base} ({email})" if email else base
 
 
+def _clean_street_address(street: str) -> str:
+    """Remove unit/suite/apartment markers that confuse geocoders."""
+    if not street:
+        return street
+    s = street.strip()
+    # Normalize spaces
+    while '  ' in s:
+        s = s.replace('  ', ' ')
+    # Remove common unit markers (case-insensitive)
+    markers = [
+        ' apt', ' apartment', ' unit', ' suite', ' ste', ' rm', ' room', ' fl', ' floor'
+    ]
+    s_lower = s.lower()
+    cut_idx = len(s)
+    for m in markers:
+        idx = s_lower.find(m + ' ')
+        if idx == -1:
+            idx = s_lower.find(m + '#')
+        if idx == -1 and m.strip() != '#':
+            idx = s_lower.find(m + '#')
+        if idx != -1:
+            cut_idx = min(cut_idx, idx)
+    # Also strip plain '#' unit markers
+    hash_idx = s.find('#')
+    if hash_idx != -1:
+        cut_idx = min(cut_idx, hash_idx)
+    s = s[:cut_idx].strip(' ,')
+    return s
+
+
+def _split_city_and_zip(city: Optional[str], zip_code: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    """If city field contains a ZIP at the end (e.g., 'LOS ANGELES 90034'), split it out."""
+    c = (city or '').strip()
+    z = (zip_code or '').strip()
+    if c:
+        parts = c.split()
+        if parts and parts[-1].isdigit() and len(parts[-1]) in (5, 9) and not z:
+            z = parts[-1]
+            c = ' '.join(parts[:-1]).strip()
+    return (c or None), (z or None)
+
+
+def _free_form_geocode(q: str, timeout_seconds: int = 15) -> Optional[Tuple[float, float, Dict[str, Any]]]:
+    params = {
+        'format': 'jsonv2',
+        'limit': 1,
+        'addressdetails': 0,
+        'q': q,
+        'countrycodes': 'us'
+    }
+    email = os.getenv('NOMINATIM_EMAIL', '').strip()
+    if email:
+        params['email'] = email
+    headers = {'User-Agent': build_user_agent()}
+    try:
+        resp = requests.get('https://nominatim.openstreetmap.org/search', params=params, headers=headers, timeout=timeout_seconds)
+        resp.raise_for_status()
+        data = resp.json()
+        if isinstance(data, list) and len(data) > 0:
+            top = data[0]
+            lat_str = top.get('lat')
+            lon_str = top.get('lon')
+            if lat_str is None or lon_str is None:
+                return None
+            return float(lat_str), float(lon_str), top
+        return None
+    except Exception as exc:
+        logger.warning(f"Nominatim free-form error for '{q}': {exc}")
+        return None
+
+
 def geocode_with_nominatim(
     street_address: str,
     city: Optional[str],
@@ -61,14 +132,20 @@ def geocode_with_nominatim(
     Use Nominatim structured search to geocode an address.
     Returns (lat, lon, raw_json) or None if not found.
     """
+    # Clean inputs
+    cleaned_street = _clean_street_address(street_address or '')
+    city, postal_code = _split_city_and_zip(city, postal_code)
+
     params = {
         'format': 'jsonv2',
         'limit': 1,
         'addressdetails': 0,
-        'street': street_address or '',
+        'street': cleaned_street,
         'city': city or '',
         'postalcode': postal_code or '',
+        'state': 'CA',
         'country': country or '',
+        'countrycodes': 'us',
     }
     email = os.getenv('NOMINATIM_EMAIL', '').strip()
     if email:
@@ -94,7 +171,16 @@ def geocode_with_nominatim(
             except (TypeError, ValueError):
                 return None
             return lat, lon, top
-        return None
+        # Fallback: free-form query
+        free_q_parts = [cleaned_street]
+        if city:
+            free_q_parts.append(city)
+        # Prefer state for disambiguation
+        free_q_parts.append('CA')
+        if postal_code:
+            free_q_parts.append(postal_code)
+        q = ', '.join([p for p in free_q_parts if p])
+        return _free_form_geocode(q, timeout_seconds=timeout_seconds)
     except Exception as exc:
         logger.warning(f"Nominatim error for '{street_address}, {city} {postal_code}': {exc}")
         return None

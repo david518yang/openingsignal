@@ -7,6 +7,15 @@ from typing import Optional, Dict, Any, List
 import logging
 import asyncio
 import os
+import sys
+from pathlib import Path
+
+# Add parent directory to import railway config
+sys.path.insert(0, str(Path(__file__).parent.parent))
+try:
+    from .railway_config import get_railway_config
+except:
+    from railway_config import get_railway_config
 
 # Configure logging for Railway
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -57,6 +66,12 @@ async def get_railway_browser():
                     ])
                 
                 _railway_browser = await _railway_playwright.chromium.launch(headless=True, args=browser_args)
+
+                # Add disconnect handler to detect crashes
+                def on_disconnect():
+                    logger.warning("⚠️ Railway browser disconnected!")
+
+                _railway_browser.once("disconnected", on_disconnect)
                 logger.info("✅ Railway browser created successfully")
                 
             except Exception as e:
@@ -167,31 +182,32 @@ async def ensure_page_alive(page: Page) -> bool:
         return False
 
 async def search_llc_and_scrape_async(
-    name_to_search: str, 
-    headless: bool = True, 
-    return_multiple: bool = False, 
-    max_results: int = 5
+    name_to_search: str,
+    headless: bool = True,
+    return_multiple: bool = False,
+    max_results: int = 5,
+    request_timeout: int = 30000
 ) -> Dict[str, Any]:
     """
-    Async Railway-optimized search function
+    Async Railway-optimized search function with better resource management
     """
     result = {"query": name_to_search, "results": []}
     browser = None
     context = None
     page = None
-    
+
     try:
         # Get Railway browser
         browser = await get_railway_browser()
-        
+
         # Create new context and page for this request
         context = await browser.new_context(
             user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            viewport={'width': 1920, 'height': 1080}
+            viewport={'width': 1280, 'height': 720}  # Smaller viewport to save memory
         )
         page = await context.new_page()
-        await page.set_default_timeout(60000)  # Railway timeout
-        await page.set_default_navigation_timeout(80000)  # Railway timeout
+        await page.set_default_timeout(request_timeout)  # Shorter timeout for Railway
+        await page.set_default_navigation_timeout(request_timeout)  # Shorter timeout for Railway
         
         # Block unnecessary resources
         await page.route(
@@ -203,61 +219,71 @@ async def search_llc_and_scrape_async(
         
         url = "https://bizfileonline.sos.ca.gov/search/business"
         logger.info(f"🌐 Navigating to: {url}")
-        
-        max_retries = 3
+
+        max_retries = 2
         for attempt in range(max_retries):
             try:
                 # Verify page is still alive before navigation
                 if not await ensure_page_alive(page):
                     raise RuntimeError("Page has been closed before navigation")
-                
+
                 logger.info(f"🔄 Navigation attempt {attempt + 1}/{max_retries}")
-                await page.goto(url, wait_until="load", timeout=60000)
+                await page.goto(url, wait_until="domcontentloaded", timeout=request_timeout)
                 logger.info("✅ Page loaded successfully")
                 break
-                
+
             except PlaywrightTimeout as e:
                 logger.warning(f"⏰ Timeout on attempt {attempt + 1}: {e}")
                 if attempt < max_retries - 1:
-                    await asyncio.sleep(5)  # Longer wait for Railway
+                    await asyncio.sleep(2)
                 else:
                     raise RuntimeError(f"Failed to navigate after {max_retries} attempts: {e}")
                     
             except Exception as e:
-                # Attempt recovery if page crashed
-                if 'crashed' in str(e).lower() or 'page crashed' in str(e).lower():
-                    logger.warning("⚠️ Page crashed, attempting browser restart and retry...")
+                error_str = str(e).lower()
+                if 'closed' in error_str or 'browser' in error_str or 'crashed' in error_str:
+                    logger.warning(f"⚠️ Browser context lost, attempting restart...")
+                    try:
+                        if page:
+                            await page.close()
+                        if context:
+                            await context.close()
+                    except:
+                        pass
+
+                    # Restart browser
                     try:
                         await close_railway_browser()
                     except Exception:
                         pass
+
+                    await asyncio.sleep(1)
                     browser = await get_railway_browser()
                     context = await browser.new_context(
                         user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                        viewport={'width': 1920, 'height': 1080}
+                        viewport={'width': 1280, 'height': 720}
                     )
                     page = await context.new_page()
-                    await page.set_default_timeout(60000)
-                    await page.set_default_navigation_timeout(80000)
+                    await page.set_default_timeout(request_timeout)
+                    await page.set_default_navigation_timeout(request_timeout)
                     await page.route(
                         "**/*",
                         lambda route: route.abort() if route.request.resource_type in ["image", "stylesheet", "font", "media"] else route.continue_(),
                     )
                 else:
-                    if "closed" in str(e).lower() or "browser" in str(e).lower():
-                        raise RuntimeError(f"Browser/Page was closed: {e}")
                     logger.warning(f"⚠️ Navigation error on attempt {attempt + 1}: {e}")
+
                 if attempt < max_retries - 1:
-                    await asyncio.sleep(5)
+                    await asyncio.sleep(1)
                 else:
                     raise RuntimeError(f"Navigation failed: {e}")
         
         # Wait for search input
         search_input_selector = 'input[placeholder*="Search by name"]'
         logger.info(f"🔍 Looking for search input: {search_input_selector}")
-        
+
         try:
-            await page.wait_for_selector(search_input_selector, state='visible', timeout=20000)
+            await page.wait_for_selector(search_input_selector, state='visible', timeout=15000)
             search_input = page.locator(search_input_selector).first
             logger.info("✅ Search input found")
         except PlaywrightTimeout as e:
@@ -285,11 +311,11 @@ async def search_llc_and_scrape_async(
             'div[class*="result"]',
             'div[class*="table"]'
         ]
-        
+
         results_found = False
         for selector in results_container_selectors:
             try:
-                await page.wait_for_selector(selector, state='visible', timeout=8000)
+                await page.wait_for_selector(selector, state='visible', timeout=5000)
                 results_found = True
                 break
             except PlaywrightTimeout:
@@ -315,14 +341,8 @@ async def search_llc_and_scrape_async(
                 except:
                     continue
             
-            # Try screenshot and wait
-            try:
-                await page.screenshot(path="/tmp/debug_sos_no_results.png", full_page=True)
-            except:
-                pass
-            
-            await asyncio.sleep(8)  # Longer wait for Railway
-            
+            await asyncio.sleep(3)  # Brief wait before fallback
+
             # Fallback: check if there are many elements
             fallback_selectors = ['tr', 'div', 'li']
             for fb_selector in fallback_selectors:
@@ -330,7 +350,7 @@ async def search_llc_and_scrape_async(
                 if len(elements) > 10:
                     results_found = True
                     break
-            
+
             if not results_found:
                 raise RuntimeError("Search results container not found")
         
@@ -472,14 +492,14 @@ async def search_llc_and_scrape_async(
                 
                 for ds in detail_selectors:
                     try:
-                        await page.wait_for_selector(ds, timeout=5000)
+                        await page.wait_for_selector(ds, timeout=3000)
                         drawer = page.locator(ds).first
-                        drawer_text = await drawer.inner_text(timeout=3000)
-                        
+                        drawer_text = await drawer.inner_text(timeout=2000)
+
                         if len(drawer_text) < 100:
-                            await page.wait_for_timeout(2000)
-                            drawer_text = await drawer.inner_text(timeout=3000)
-                        
+                            await page.wait_for_timeout(1000)
+                            drawer_text = await drawer.inner_text(timeout=2000)
+
                         got = True
                         break
                     except PlaywrightTimeout:
