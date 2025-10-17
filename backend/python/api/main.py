@@ -8,7 +8,6 @@ from typing import List, Optional, Dict, Any
 from pydantic import BaseModel
 from pathlib import Path
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
 from dotenv import load_dotenv
 import hashlib
 import json
@@ -25,7 +24,7 @@ from pathlib import Path
 
 # Add parent directory to path to import from agents
 sys.path.append(str(Path(__file__).parent.parent))
-from agents.california_sos_search import search_llc_and_scrape
+from agents.california_sos_search import search_llc_and_scrape_async, close_railway_browser
 from agents.google_maps_checker import geocode_address as google_geocode_address
 
 app = FastAPI(
@@ -33,9 +32,6 @@ app = FastAPI(
     description="API for finding new restaurant openings and sales opportunities",
     version="1.0.0"
 )
-
-# Thread pool executor for running sync playwright code
-executor = ThreadPoolExecutor(max_workers=3)
 
 # Get allowed origins from environment variable or use defaults
 allowed_origins_str = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
@@ -111,6 +107,16 @@ async def startup_event():
     print("Starting up - initializing Supabase connection...")
     get_supabase_service()
     print("Startup complete - ready to serve requests!")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Clean up resources on shutdown"""
+    print("Application shutting down...")
+    try:
+        await close_railway_browser()
+        print("✓ Railway browser for SOS search closed successfully")
+    except Exception as e:
+        print(f"⚠️  Could not close Railway browser: {e}")
 
 @app.get("/")
 async def root():
@@ -399,16 +405,13 @@ async def search_business_entity(request: BusinessSearchRequest):
         return cached_result
     
     # Not in cache, run the scraper
-    print(f"Cache miss for '{business_name}' - running scraper...")
+    print(f"Cache miss for '{business_name}' - running async scraper...")
     
     try:
-        # Run the synchronous playwright code in a thread pool
-        loop = asyncio.get_event_loop()
-        result = await loop.run_in_executor(
-            executor, 
-            search_llc_and_scrape, 
-            business_name.strip(), 
-            True  # headless=True
+        # Run the async playwright scraper directly
+        result = await search_llc_and_scrape_async(
+            name_to_search=business_name.strip(),
+            headless=True
         )
         
         # Cache the successful result
@@ -483,11 +486,6 @@ async def get_statistics():
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching statistics: {str(e)}")
 
-@app.on_event("shutdown")
-async def shutdown_event():
-    print("Application shutting down...")
-    # Browser cleanup is handled automatically by context managers
-    executor.shutdown(wait=True)
 
 if __name__ == "__main__":
     import uvicorn
