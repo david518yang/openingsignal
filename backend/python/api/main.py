@@ -92,21 +92,30 @@ async def geocode_address_endpoint(request: GeocodeRequest):
 def get_supabase_service():
     """Get or initialize the Supabase service"""
     global supabase_service
-    if supabase_service is None:
-        print("DEBUG: Initializing Supabase service...")
-        supabase_service = SupabaseService()
-        print("DEBUG: Testing Supabase connection...")
-        if supabase_service.test_connection():
-            print("DEBUG: Supabase service initialized successfully")
-        else:
-            print("ERROR: Supabase connection test failed")
-    return supabase_service
+    try:
+        if supabase_service is None:
+            print("DEBUG: Initializing Supabase service...")
+            supabase_service = SupabaseService()
+            print("DEBUG: Testing Supabase connection...")
+            if supabase_service.test_connection():
+                print("DEBUG: Supabase service initialized successfully")
+            else:
+                print("ERROR: Supabase connection test failed")
+        return supabase_service
+    except Exception as e:
+        # Do not crash startup if Supabase env vars are missing; return None and let endpoints handle gracefully
+        print(f"ERROR: Supabase initialization failed: {e}")
+        return None
 
 @app.on_event("startup")
 async def startup_event():
     """Initialize the Supabase service on startup"""
     print("Starting up - initializing Supabase connection...")
-    get_supabase_service()
+    try:
+        get_supabase_service()
+    except Exception as e:
+        # Should not crash the app; healthcheck should still succeed
+        print(f"WARNING: Supabase service not initialized on startup: {e}")
     print("Startup complete - ready to serve requests!")
 
 @app.on_event("shutdown")
@@ -271,6 +280,25 @@ async def get_restaurant(restaurant_id: str):
     """Get detailed information for a specific restaurant"""
     try:
         db = get_supabase_service()
+        if db is None:
+            # Return empty dataset but keep API responsive
+            confidence_levels = ['High (≥70)', 'Medium (40-69)', 'Low (<40)']
+            return {
+                "restaurants": [],
+                "total": 0,
+                "page": page,
+                "per_page": per_page,
+                "total_pages": 0,
+                "filters": {
+                    "confidence_options": confidence_levels,
+                    "concept_type_options": [],
+                    "alcohol_status_options": [],
+                    "zip_code_options": []
+                }
+            }
+        db = get_supabase_service()
+        if db is None:
+            raise HTTPException(status_code=503, detail="Database is not configured")
         r = db.get_restaurant_by_id(restaurant_id)
         
         if not r:
@@ -501,6 +529,14 @@ async def get_statistics():
     """Get overall statistics about the restaurant data"""
     try:
         db = get_supabase_service()
+        if db is None:
+            return {
+                'total_restaurants': 0,
+                'by_confidence': {},
+                'by_concept_type': {},
+                'by_alcohol_status': {},
+                'recent_additions': 0
+            }
         stats = db.get_statistics()
         return stats
         

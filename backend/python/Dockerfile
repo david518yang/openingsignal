@@ -104,10 +104,10 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 # Expose port
 EXPOSE 8000
 
-# Health check
+# Health check (use $PORT if provided)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"
+    CMD python -c "import os, urllib.request; url='http://localhost:%s/' % os.environ.get('PORT','8000'); urllib.request.urlopen(url)"
 
-# Run the application using the container startup script
-CMD ["/bin/bash", "./start-container.sh"]
+# Run the application using the container startup script (use POSIX sh)
+CMD ["/bin/sh", "./start-container.sh"]
 
