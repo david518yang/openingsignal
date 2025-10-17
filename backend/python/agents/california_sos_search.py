@@ -27,29 +27,19 @@ async def get_railway_browser():
                 logger.info("🚀 Initializing Railway Playwright...")
                 _railway_playwright = await async_playwright().start()
                 
-                # Railway-optimized browser arguments
+                # Railway-optimized browser arguments (minimal and stable)
                 browser_args = [
                     '--no-sandbox',
                     '--disable-setuid-sandbox',
                     '--disable-dev-shm-usage',
-                    '--disable-accelerated-2d-canvas',
                     '--disable-gpu',
-                    '--disable-web-security',
                     '--disable-extensions',
-                    '--disable-plugins',
-                    '--no-first-run',
                     '--no-zygote',
-                    '--single-process',
-                    '--disable-images',
-                    '--disable-extensions',
+                    '--disable-background-networking',
                     '--disable-default-apps',
-                    '--disable-background-timer-throttling',
-                    '--disable-backgrounding-occluded-windows',
-                    '--disable-renderer-backgrounding',
-                    '--disable-features=TranslateUI',
-                    '--disable-ipc-flooding-protection',
-                    '--memory-pressure-off',
-                    '--max_old_space_size=4096',
+                    '--disable-sync',
+                    '--hide-scrollbars',
+                    '--mute-audio'
                 ]
                 
                 # Add Railway-specific environment variables
@@ -66,10 +56,7 @@ async def get_railway_browser():
                         '--disable-default-apps',
                     ])
                 
-                _railway_browser = await _railway_playwright.chromium.launch(
-                    headless=True,
-                    args=browser_args
-                )
+                _railway_browser = await _railway_playwright.chromium.launch(headless=True, args=browser_args)
                 logger.info("✅ Railway browser created successfully")
                 
             except Exception as e:
@@ -237,9 +224,29 @@ async def search_llc_and_scrape_async(
                     raise RuntimeError(f"Failed to navigate after {max_retries} attempts: {e}")
                     
             except Exception as e:
-                if "closed" in str(e).lower() or "browser" in str(e).lower():
-                    raise RuntimeError(f"Browser/Page was closed: {e}")
-                logger.warning(f"⚠️ Navigation error on attempt {attempt + 1}: {e}")
+                # Attempt recovery if page crashed
+                if 'crashed' in str(e).lower() or 'page crashed' in str(e).lower():
+                    logger.warning("⚠️ Page crashed, attempting browser restart and retry...")
+                    try:
+                        await close_railway_browser()
+                    except Exception:
+                        pass
+                    browser = await get_railway_browser()
+                    context = await browser.new_context(
+                        user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                        viewport={'width': 1920, 'height': 1080}
+                    )
+                    page = await context.new_page()
+                    await page.set_default_timeout(60000)
+                    await page.set_default_navigation_timeout(80000)
+                    await page.route(
+                        "**/*",
+                        lambda route: route.abort() if route.request.resource_type in ["image", "stylesheet", "font", "media"] else route.continue_(),
+                    )
+                else:
+                    if "closed" in str(e).lower() or "browser" in str(e).lower():
+                        raise RuntimeError(f"Browser/Page was closed: {e}")
+                    logger.warning(f"⚠️ Navigation error on attempt {attempt + 1}: {e}")
                 if attempt < max_retries - 1:
                     await asyncio.sleep(5)
                 else:

@@ -47,9 +47,42 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Copy system dependencies from builder
-COPY --from=builder /usr/lib /usr/lib
-COPY --from=builder /usr/bin /usr/bin
+# Install system dependencies needed for Playwright (runtime)
+RUN apt-get update && apt-get install -y \
+    wget \
+    gnupg \
+    ca-certificates \
+    fonts-liberation \
+    libasound2 \
+    libatk-bridge2.0-0 \
+    libatk1.0-0 \
+    libatspi2.0-0 \
+    libcups2 \
+    libdbus-1-3 \
+    libdrm2 \
+    libgbm1 \
+    libgtk-3-0 \
+    libnspr4 \
+    libnss3 \
+    libwayland-client0 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxfixes3 \
+    libxkbcommon0 \
+    libxrandr2 \
+    xdg-utils \
+    libu2f-udev \
+    libvulkan1 \
+    libxshmfence1 \
+    libx11-xcb1 \
+    libx11-6 \
+    libxrender1 \
+    libxi6 \
+    libxcursor1 \
+    libxss1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Use browsers installed in the builder stage
 COPY --from=builder /root/.cache/ms-playwright /root/.cache/ms-playwright
 
 # Copy Python packages from builder
@@ -65,6 +98,8 @@ RUN chmod +x start-container.sh
 # Set environment variables
 ENV PYTHONUNBUFFERED=1
 ENV PORT=8000
+ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
 # Expose port
 EXPOSE 8000
