@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useMobile } from "../hooks/useMobile";
+import { GoogleMapsSearch } from "./GoogleMapsSearch";
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
@@ -470,7 +471,7 @@ export function RestaurantCard({
         )}
 
         {/* Action Buttons */}
-        <div className="flex gap-2 pt-2">
+        <div className="flex gap-2 pt-2 items-start">
           {entityName && (
             <Button
               variant="outline"
@@ -483,52 +484,11 @@ export function RestaurantCard({
               {isSearching ? "Searching..." : "Entity Info"}
             </Button>
           )}
-          {entityName && onGenerateLeads && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                onGenerateLeads(entityName, restaurant.address || "")
-              }
-              className="flex-1"
-            >
-              <ExternalLink className="w-4 h-4 mr-1" />
-              Research
-            </Button>
-          )}
+          <GoogleMapsSearch
+            restaurantName={displayName}
+            address={restaurant.address || ""}
+          />
         </div>
-
-        {/* Alcohol License Details */}
-        {restaurant.alcohol_license_details &&
-          restaurant.alcohol_license_details.length > 0 && (
-            <div className="border-t pt-3">
-              <div className="text-sm font-medium text-muted-foreground mb-2">
-                License Applications (
-                {restaurant.alcohol_license_details.length})
-              </div>
-              <div className="space-y-2 max-h-32 overflow-y-auto">
-                {restaurant.alcohol_license_details
-                  .slice(0, 2)
-                  .map((detail: any, index: number) => (
-                    <div
-                      key={index}
-                      className="text-xs bg-muted/50 p-2 rounded"
-                    >
-                      <div className="font-medium">{detail.dba_name}</div>
-                      <div className="text-muted-foreground">
-                        {detail.license_type} • {detail.status}
-                      </div>
-                    </div>
-                  ))}
-                {restaurant.alcohol_license_details.length > 2 && (
-                  <div className="text-xs text-muted-foreground">
-                    +{restaurant.alcohol_license_details.length - 2} more
-                    applications
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
 
         {/* California SOS Search Results */}
         {sosSearchResults && (

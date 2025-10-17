@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 from agents.california_sos_search import search_llc_and_scrape_async, close_railway_browser
 from agents.google_maps_checker import geocode_address as google_geocode_address
+from api.google_maps_apify import search_place as search_place_apify
 
 app = FastAPI(
     title="Restaurant Finder API",
@@ -117,6 +118,26 @@ async def shutdown_event():
         print("✓ Railway browser for SOS search closed successfully")
     except Exception as e:
         print(f"⚠️  Could not close Railway browser: {e}")
+
+@app.get("/api/google-maps-search")
+async def google_maps_search(restaurant_name: str, address: str):
+    """
+    Search for a restaurant on Google Maps using Apify.
+    """
+    if not restaurant_name or not address:
+        raise HTTPException(status_code=400, detail="Restaurant name and address are required")
+    
+    try:
+        # Using a placeholder for session as it's not used in the async version
+        result = await search_place_apify(None, restaurant_name, address)
+        if result:
+            return result
+        else:
+            raise HTTPException(status_code=404, detail="Restaurant not found on Google Maps")
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error during Google Maps search: {str(e)}")
 
 @app.get("/")
 async def root():

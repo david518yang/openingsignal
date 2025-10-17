@@ -9,7 +9,7 @@ const animationStyles = `
   /* No animations - instant rendering for performance */
 `;
 
- interface ControlPanelProps {
+interface ControlPanelProps {
   isOpen: boolean;
   onToggle: () => void;
   hasActiveFilters: boolean;

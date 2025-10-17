@@ -39,3 +39,4 @@ supabase==2.7.4
 pydantic==2.9.2
 python-dotenv==1.0.0
 rapidfuzz==3.10.0
+apify-client
