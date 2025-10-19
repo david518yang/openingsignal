@@ -160,23 +160,26 @@ export class RestaurantAPI {
     return response.json();
   }
 
-  async searchBusiness(businessName: string): Promise<BusinessSearchResult> {
-    const response = await fetch(`${this.baseUrl}/api/business-search`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ business_name: businessName }),
-    });
+  async searchGoogleMaps(
+    restaurantName: string,
+    address: string
+  ): Promise<any> {
+    const response = await fetch(
+      `${
+        this.baseUrl
+      }/api/google-maps-search?restaurant_name=${encodeURIComponent(
+        restaurantName
+      )}&address=${encodeURIComponent(address)}`
+    );
     if (!response.ok) {
-      throw new Error(`Failed to search business: ${response.statusText}`);
+      throw new Error(`Failed to search Google Maps: ${response.statusText}`);
     }
     return response.json();
   }
 
   async getLeadUrls(
     entityName: string,
-    address?: string
+    address: string = ""
   ): Promise<{ urls: Record<string, string> }> {
     const searchParams = new URLSearchParams({ entity_name: entityName });
     if (address) {

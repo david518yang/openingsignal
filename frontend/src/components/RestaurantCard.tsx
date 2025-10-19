@@ -2,19 +2,13 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
-import { Restaurant, BusinessSearchResult, api } from "../lib/api";
+import { Restaurant } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import {
   MapPin,
   Calendar,
   Building2,
   Wine,
-  ExternalLink,
-  Search,
-  FileText,
-  User,
-  Clock,
   ChevronDown,
   ChevronUp,
   Info,
@@ -29,21 +23,13 @@ interface RestaurantCardProps {
   restaurant: Restaurant;
   isSelected?: boolean;
   onClick?: () => void;
-  onBusinessSearch?: (businessName: string) => void;
-  onGenerateLeads?: (entityName: string, address: string) => void;
 }
 
 export function RestaurantCard({
   restaurant,
   isSelected = false,
   onClick,
-  onBusinessSearch,
-  onGenerateLeads,
 }: RestaurantCardProps) {
-  const [sosSearchResults, setSosSearchResults] =
-    useState<BusinessSearchResult | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
   const [isConfidenceExpanded, setIsConfidenceExpanded] = useState(false);
   const { isMobileOrTablet } = useMobile();
   const getConfidenceBadge = (confidence?: string) => {
@@ -295,23 +281,6 @@ export function RestaurantCard({
 
   const confidenceData = getConfidenceBreakdown();
 
-  const handleSosSearch = async (businessName: string) => {
-    if (!businessName || isSearching) return;
-
-    setIsSearching(true);
-    setSearchError(null);
-
-    try {
-      const results = await api.searchBusiness(businessName);
-      setSosSearchResults(results);
-    } catch (error) {
-      console.error("SOS search failed:", error);
-      setSearchError(error instanceof Error ? error.message : "Search failed");
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
   return (
     <Card
       className={`h-full hover:shadow-lg transition-all duration-200 cursor-pointer ${
@@ -466,106 +435,6 @@ export function RestaurantCard({
                     : restaurant.latest_permit_desc}
                 </div>
               )}
-            </div>
-          </div>
-        )}
-
-        {/* Action Buttons */}
-        <div className="flex gap-2 pt-2 items-start">
-          {entityName && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleSosSearch(entityName)}
-              disabled={isSearching}
-              className="flex-1"
-            >
-              <Search className="w-4 h-4 mr-1" />
-              {isSearching ? "Searching..." : "Entity Info"}
-            </Button>
-          )}
-          <GoogleMapsSearch
-            restaurantName={displayName}
-            address={restaurant.address || ""}
-          />
-        </div>
-
-        {/* California SOS Search Results */}
-        {sosSearchResults && (
-          <div className="border-t pt-3">
-            <div className="text-sm font-medium text-muted-foreground mb-2 flex items-center">
-              <FileText className="w-4 h-4 mr-1" />
-              California SOS Records
-            </div>
-            {sosSearchResults.error ? (
-              <div className="text-xs text-red-600 bg-red-50 p-2 rounded">
-                Error: {sosSearchResults.error}
-              </div>
-            ) : sosSearchResults.results &&
-              sosSearchResults.results.length > 0 ? (
-              <div className="space-y-2">
-                {sosSearchResults.results
-                  .slice(0, 1)
-                  .map((result: any, index: number) => (
-                    <div key={index} className="text-xs bg-blue-50 p-2 rounded">
-                      <div className="grid grid-cols-1 gap-1">
-                        {result.details?.agent && (
-                          <div className="flex items-center">
-                            <User className="w-3 h-3 mr-1 text-muted-foreground" />
-                            <span className="font-medium">Agent:</span>
-                            <span className="ml-1">{result.details.agent}</span>
-                          </div>
-                        )}
-                        {result.details?.initial_filing_date && (
-                          <div className="flex items-center">
-                            <Clock className="w-3 h-3 mr-1 text-muted-foreground" />
-                            <span className="font-medium">Filed:</span>
-                            <span className="ml-1">
-                              {result.details.initial_filing_date}
-                            </span>
-                          </div>
-                        )}
-                        {result.details?.entity_type && (
-                          <div className="flex items-center">
-                            <Building2 className="w-3 h-3 mr-1 text-muted-foreground" />
-                            <span className="font-medium">Type:</span>
-                            <span className="ml-1">
-                              {result.details.entity_type}
-                            </span>
-                          </div>
-                        )}
-                        {result.details?.status && (
-                          <div className="flex items-center">
-                            <span className="font-medium">Status:</span>
-                            <Badge
-                              variant={
-                                result.details.status === "Active"
-                                  ? "success"
-                                  : "secondary"
-                              }
-                              className="ml-1 text-xs"
-                            >
-                              {result.details.status}
-                            </Badge>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            ) : (
-              <div className="text-xs text-muted-foreground">
-                No California SOS records found
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Search Error Display */}
-        {searchError && (
-          <div className="border-t pt-3">
-            <div className="text-xs text-red-600 bg-red-50 p-2 rounded">
-              Search Error: {searchError}
             </div>
           </div>
         )}
