@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 
 export function useMobile() {
   const [isMobile, setIsMobile] = useState(false);
   const [isTablet, setIsTablet] = useState(false);
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const checkDevice = () => {
@@ -13,15 +14,7 @@ export function useMobile() {
         return;
       }
 
-      const userAgent = navigator.userAgent;
       const width = window.innerWidth;
-
-      // Debug logging
-      console.log("Device Detection:", {
-        userAgent,
-        width,
-        hasTouch: "ontouchstart" in window || navigator.maxTouchPoints > 0,
-      });
 
       // Simple screen size based detection
       const isSmallScreen = width < 768; // md breakpoint
@@ -31,27 +24,37 @@ export function useMobile() {
       const mobile = isSmallScreen;
       const tablet = isMediumScreen;
 
-      console.log("Detection Result:", {
-        mobile,
-        tablet,
-        isSmallScreen,
-        isMediumScreen,
-        isMobileOrTablet: mobile || tablet,
-      });
-
       setIsMobile(mobile);
       setIsTablet(tablet);
     };
 
+    // Initial check
     checkDevice();
-    window.addEventListener("resize", checkDevice);
+
+    // Debounced resize handler to avoid excessive recalculations
+    const handleResize = () => {
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+      debounceTimeoutRef.current = setTimeout(() => {
+        checkDevice();
+      }, 150); // 150ms debounce
+    };
+
+    window.addEventListener("resize", handleResize);
     window.addEventListener("orientationchange", checkDevice);
 
     return () => {
-      window.removeEventListener("resize", checkDevice);
+      window.removeEventListener("resize", handleResize);
       window.removeEventListener("orientationchange", checkDevice);
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
     };
   }, []);
 
-  return { isMobile, isTablet, isMobileOrTablet: isMobile || isTablet };
+  return useMemo(
+    () => ({ isMobile, isTablet, isMobileOrTablet: isMobile || isTablet }),
+    [isMobile, isTablet]
+  );
 }

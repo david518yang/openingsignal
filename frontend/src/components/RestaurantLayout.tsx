@@ -10,6 +10,8 @@ import { Input } from "./ui/input";
 import { api } from "../lib/api";
 import { useMobile } from "../hooks/useMobile";
 import { Menu, Map as MapIcon, List, X, ArrowUpDown } from "lucide-react";
+import { DeepDiveModal } from "./DeepDiveModal";
+import { PeopleDiveModal } from "./PeopleDiveModal";
 
 const RestaurantLayout = () => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -26,6 +28,22 @@ const RestaurantLayout = () => {
   const [showMap, setShowMap] = useState(true); // Show map by default
   const [showList, setShowList] = useState(true);
   const [showControlPanel, setShowControlPanel] = useState(false); // Unified control panel state
+
+  // Deep Dive State
+  const [isDeepDiveOpen, setIsDeepDiveOpen] = useState(false);
+  const [isDeepDiveLoading, setIsDeepDiveLoading] = useState(false);
+  const [deepDiveResults, setDeepDiveResults] = useState<any | null>(null);
+  const [deepDiveError, setDeepDiveError] = useState<string | null>(null);
+  const [selectedRestaurantForDive, setSelectedRestaurantForDive] =
+    useState<Restaurant | null>(null);
+
+  // People Deep Dive State
+  const [isPeopleDiveOpen, setIsPeopleDiveOpen] = useState(false);
+  const [isPeopleDiveLoading, setIsPeopleDiveLoading] = useState(false);
+  const [peopleDiveResults, setPeopleDiveResults] = useState<any | null>(null);
+  const [peopleDiveError, setPeopleDiveError] = useState<string | null>(null);
+  const [selectedRestaurantForPeopleDive, setSelectedRestaurantForPeopleDive] =
+    useState<Restaurant | null>(null);
 
   const [selectedFilters, setSelectedFilters] = useState<{
     confidence: string[];
@@ -110,6 +128,145 @@ const RestaurantLayout = () => {
     fetchRestaurants();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(selectedFilters)]);
+
+  const handleDeepDive = async (restaurant: Restaurant) => {
+    setSelectedRestaurantForDive(restaurant);
+    setIsDeepDiveOpen(true);
+    setIsDeepDiveLoading(true);
+    setDeepDiveError(null);
+    setDeepDiveResults(null);
+
+    const streamStartTime = Date.now();
+    console.log("🚀 DEEP_DIVE_START", {
+      timestamp: new Date().toISOString(),
+      restaurant: restaurant.dba_name || restaurant.llc_name,
+      address: restaurant.address,
+    });
+
+    try {
+      // Try streaming first, fall back to non-streaming if not available
+      try {
+        console.log("📡 INITIATING_STREAM", {
+          timestamp: new Date().toISOString(),
+          endpoint: "/api/deep_dive/stream",
+        });
+
+        const generator = api.deepDiveStream(
+          restaurant.dba_name || restaurant.llc_name || "",
+          restaurant.address || ""
+        );
+
+        let updateCount = 0;
+        for await (const streamData of generator) {
+          updateCount++;
+          const elapsedTime = Date.now() - streamStartTime;
+
+          console.log(`📊 STREAM_UPDATE_#${updateCount}`, {
+            timestamp: new Date().toISOString(),
+            step: streamData.step,
+            status: streamData.status,
+            elapsedTime: `${elapsedTime}ms`,
+            hasOpeningSignals: !!streamData.analysis?.opening_signals,
+            sourcesCount:
+              streamData.analysis?.opening_signals?.search_results?.results
+                ?.length,
+            hasMapsData: !!streamData.analysis?.google_maps_data,
+            hasSynthesis: !!streamData.analysis?.synthesis,
+          });
+
+          // Update results as each step completes
+          console.log(`🔄 SETTING_RESULTS_UPDATE_#${updateCount}`, {
+            timestamp: new Date().toISOString(),
+            step: streamData.step,
+          });
+
+          setDeepDiveResults(streamData.analysis);
+
+          if (
+            streamData.status === "complete" ||
+            streamData.status === "error"
+          ) {
+            console.log("✅ STREAM_COMPLETE_OR_ERROR", {
+              timestamp: new Date().toISOString(),
+              status: streamData.status,
+              totalTime: `${Date.now() - streamStartTime}ms`,
+              totalUpdates: updateCount,
+            });
+
+            setIsDeepDiveLoading(false);
+            break;
+          }
+        }
+      } catch (streamError) {
+        console.warn("⚠️ STREAMING_FALLBACK", {
+          timestamp: new Date().toISOString(),
+          error:
+            streamError instanceof Error
+              ? streamError.message
+              : String(streamError),
+        });
+        // Fall back to non-streaming API
+        const results = await api.performDeepDive(
+          restaurant.dba_name || restaurant.llc_name || "",
+          restaurant.address || ""
+        );
+        console.log("📥 NON_STREAMING_RESULT_RECEIVED", {
+          timestamp: new Date().toISOString(),
+          hasSynthesis: !!results.synthesis,
+          totalTime: `${Date.now() - streamStartTime}ms`,
+        });
+        setDeepDiveResults(results);
+        setIsDeepDiveLoading(false);
+      }
+    } catch (err) {
+      console.error("❌ DEEP_DIVE_ERROR", {
+        timestamp: new Date().toISOString(),
+        error: err instanceof Error ? err.message : "Deep dive failed",
+        totalTime: `${Date.now() - streamStartTime}ms`,
+      });
+      setDeepDiveError(err instanceof Error ? err.message : "Deep dive failed");
+      setIsDeepDiveLoading(false);
+    }
+  };
+
+  const handlePeopleDive = async (restaurant: Restaurant) => {
+    setSelectedRestaurantForPeopleDive(restaurant);
+    setIsPeopleDiveOpen(true);
+    setIsPeopleDiveLoading(true);
+    setPeopleDiveError(null);
+    setPeopleDiveResults(null);
+
+    const startTime = Date.now();
+    console.log("👥 PEOPLE_DIVE_START", {
+      timestamp: new Date().toISOString(),
+      entity_name: restaurant.llc_name || restaurant.dba_name,
+      address: restaurant.address,
+    });
+
+    try {
+      const results = await api.performPeopleDive(
+        restaurant.llc_name || restaurant.dba_name || "",
+        restaurant.address || ""
+      );
+      console.log("✅ PEOPLE_DIVE_SUCCESS", {
+        timestamp: new Date().toISOString(),
+        entity_name: results.entity_name,
+        totalTime: `${Date.now() - startTime}ms`,
+      });
+      setPeopleDiveResults(results);
+      setIsPeopleDiveLoading(false);
+    } catch (err) {
+      console.error("❌ PEOPLE_DIVE_ERROR", {
+        timestamp: new Date().toISOString(),
+        error: err instanceof Error ? err.message : "People dive failed",
+        totalTime: `${Date.now() - startTime}ms`,
+      });
+      setPeopleDiveError(
+        err instanceof Error ? err.message : "People dive failed"
+      );
+      setIsPeopleDiveLoading(false);
+    }
+  };
 
   const handleFilterChange = (type: string, values: string[]) => {
     setSelectedFilters((prev) => ({
@@ -468,6 +625,17 @@ const RestaurantLayout = () => {
                           restaurant={restaurant}
                           onClick={() => handleRestaurantSelect(restaurant)}
                           isSelected={selectedRestaurant?.id === restaurant.id}
+                          onDeepDive={() => handleDeepDive(restaurant)}
+                          isDeepDiving={
+                            isDeepDiveLoading &&
+                            selectedRestaurantForDive?.id === restaurant.id
+                          }
+                          onPeopleDive={() => handlePeopleDive(restaurant)}
+                          isPeopleDiving={
+                            isPeopleDiveLoading &&
+                            selectedRestaurantForPeopleDive?.id ===
+                              restaurant.id
+                          }
                         />
                       </div>
                     );
@@ -586,10 +754,6 @@ const RestaurantLayout = () => {
                   </select>
                 </div>
                 {sortedRestaurants.map((restaurant, index) => {
-                  console.log(
-                    `Rendering restaurant ${index + 1}:`,
-                    restaurant.dba_name || restaurant.llc_name
-                  );
                   return (
                     <div
                       key={restaurant.id}
@@ -605,6 +769,16 @@ const RestaurantLayout = () => {
                         restaurant={restaurant}
                         onClick={() => handleRestaurantSelect(restaurant)}
                         isSelected={selectedRestaurant?.id === restaurant.id}
+                        onDeepDive={() => handleDeepDive(restaurant)}
+                        isDeepDiving={
+                          isDeepDiveLoading &&
+                          selectedRestaurantForDive?.id === restaurant.id
+                        }
+                        onPeopleDive={() => handlePeopleDive(restaurant)}
+                        isPeopleDiving={
+                          isPeopleDiveLoading &&
+                          selectedRestaurantForPeopleDive?.id === restaurant.id
+                        }
                       />
                     </div>
                   );
@@ -622,6 +796,38 @@ const RestaurantLayout = () => {
           />
         </div>
       </div>
+
+      {selectedRestaurantForDive && (
+        <DeepDiveModal
+          isOpen={isDeepDiveOpen}
+          onClose={() => setIsDeepDiveOpen(false)}
+          restaurantName={
+            selectedRestaurantForDive.dba_name ||
+            selectedRestaurantForDive.llc_name ||
+            ""
+          }
+          address={selectedRestaurantForDive.address || ""}
+          results={deepDiveResults}
+          isLoading={isDeepDiveLoading}
+          error={deepDiveError}
+        />
+      )}
+
+      {selectedRestaurantForPeopleDive && (
+        <PeopleDiveModal
+          isOpen={isPeopleDiveOpen}
+          onClose={() => setIsPeopleDiveOpen(false)}
+          entityName={
+            selectedRestaurantForPeopleDive.llc_name ||
+            selectedRestaurantForPeopleDive.dba_name ||
+            ""
+          }
+          address={selectedRestaurantForPeopleDive.address || ""}
+          results={peopleDiveResults}
+          isLoading={isPeopleDiveLoading}
+          error={peopleDiveError || undefined}
+        />
+      )}
     </>
   );
 };

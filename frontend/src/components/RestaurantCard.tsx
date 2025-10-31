@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 import { Restaurant } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import {
@@ -14,21 +15,30 @@ import {
   Info,
   CheckCircle2,
   XCircle,
+  BrainCircuit,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { useMobile } from "../hooks/useMobile";
-import { GoogleMapsSearch } from "./GoogleMapsSearch";
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
   isSelected?: boolean;
   onClick?: () => void;
+  onDeepDive: () => void;
+  isDeepDiving: boolean;
+  onPeopleDive?: () => void;
+  isPeopleDiving?: boolean;
 }
 
 export function RestaurantCard({
   restaurant,
   isSelected = false,
   onClick,
+  onDeepDive,
+  isDeepDiving,
+  onPeopleDive,
+  isPeopleDiving = false,
 }: RestaurantCardProps) {
   const [isConfidenceExpanded, setIsConfidenceExpanded] = useState(false);
   const { isMobileOrTablet } = useMobile();
@@ -438,6 +448,36 @@ export function RestaurantCard({
             </div>
           </div>
         )}
+
+        {/* Action Buttons */}
+        <div className="flex gap-2 pt-2 items-start">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation(); // Prevent card click
+              onDeepDive();
+            }}
+            disabled={isDeepDiving}
+            className="flex-1"
+          >
+            <BrainCircuit className="w-4 h-4 mr-1" />
+            {isDeepDiving ? "Analyzing..." : "Deep Dive"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation(); // Prevent card click
+              onPeopleDive?.();
+            }}
+            disabled={isPeopleDiving}
+            className="flex-1"
+          >
+            <Users className="w-4 h-4 mr-1" />
+            People
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

@@ -160,6 +160,84 @@ export class RestaurantAPI {
     return response.json();
   }
 
+  async performDeepDive(restaurantName: string, address: string): Promise<any> {
+    console.log("🔍 DEEP_DIVE_REQUEST_START", {
+      timestamp: new Date().toISOString(),
+      restaurant_name: restaurantName,
+      address: address,
+      endpoint: `${this.baseUrl}/api/deep_dive`,
+    });
+
+    const requestPayload = {
+      restaurant_name: restaurantName,
+      address: address,
+    };
+
+    console.log("📤 DEEP_DIVE_REQUEST_PAYLOAD", requestPayload);
+
+    try {
+      const response = await fetch(`${this.baseUrl}/api/deep_dive`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestPayload),
+      });
+
+      console.log("📊 DEEP_DIVE_RESPONSE_STATUS", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        timestamp: new Date().toISOString(),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.error("❌ DEEP_DIVE_ERROR_RESPONSE", {
+          status: response.status,
+          error: errorBody,
+          timestamp: new Date().toISOString(),
+        });
+
+        // Provide a helpful error message if endpoint is not found
+        if (response.status === 404) {
+          throw new Error(
+            "Deep dive feature is not yet available on the production server. " +
+              "This feature requires additional dependencies to be deployed. " +
+              "Please contact the backend team to enable this feature."
+          );
+        }
+
+        throw new Error(`Failed to perform deep dive: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+
+      console.log("🎉 DEEP_DIVE_SUCCESS", {
+        timestamp: new Date().toISOString(),
+        restaurant_name: data.restaurant_name,
+        address: data.address,
+        summary_length: data.summary?.length || 0,
+        opening_date: data.opening_date,
+        ownership_type: data.ownership?.type,
+        google_maps_available: !!data.google_maps_data,
+        sources_count: data.sources?.length || 0,
+        performance_total_seconds: data.performance?.total_duration_seconds,
+      });
+
+      console.log("📋 DEEP_DIVE_FULL_RESPONSE", data);
+
+      return data;
+    } catch (error) {
+      console.error("🚨 DEEP_DIVE_EXCEPTION", {
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      throw error;
+    }
+  }
+
   async searchGoogleMaps(
     restaurantName: string,
     address: string
@@ -222,6 +300,259 @@ export class RestaurantAPI {
     }
     return response.json();
   }
+
+  async deepDive(
+    restaurantName: string,
+    address: string
+  ): Promise<DeepDiveResult> {
+    const response = await fetch(`${this.baseUrl}/api/deep_dive`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        restaurant_name: restaurantName,
+        address: address,
+      }),
+    });
+    if (!response.ok) {
+      const errorBody = await response.text();
+      console.error("Deep dive API error:", errorBody);
+
+      // Provide a helpful error message if endpoint is not found
+      if (response.status === 404) {
+        throw new Error(
+          "Deep dive feature is not yet available on the production server. " +
+            "This feature requires additional dependencies to be deployed. " +
+            "Please contact the backend team to enable this feature."
+        );
+      }
+
+      throw new Error(`Failed to perform deep dive: ${response.statusText}`);
+    }
+    return response.json();
+  }
+
+  async *deepDiveStream(
+    restaurantName: string,
+    address: string
+  ): AsyncGenerator<any, void, unknown> {
+    console.log("🌊 DEEP_DIVE_STREAM_START", {
+      timestamp: new Date().toISOString(),
+      restaurant_name: restaurantName,
+      address: address,
+      endpoint: `${this.baseUrl}/api/deep_dive/stream`,
+    });
+
+    const requestPayload = {
+      restaurant_name: restaurantName,
+      address: address,
+    };
+
+    try {
+      const response = await fetch(`${this.baseUrl}/api/deep_dive/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestPayload),
+      });
+
+      console.log("📊 DEEP_DIVE_STREAM_RESPONSE_STATUS", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        timestamp: new Date().toISOString(),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.error("❌ DEEP_DIVE_STREAM_ERROR_RESPONSE", {
+          status: response.status,
+          error: errorBody,
+          timestamp: new Date().toISOString(),
+        });
+
+        if (response.status === 404) {
+          throw new Error(
+            "Deep dive streaming feature is not yet available on the production server. " +
+              "This feature requires additional dependencies to be deployed. " +
+              "Please contact the backend team to enable this feature."
+          );
+        }
+
+        throw new Error(`Failed to stream deep dive: ${response.statusText}`);
+      }
+
+      if (!response.body) {
+        throw new Error("Response body is empty");
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+
+        // Process complete lines
+        for (let i = 0; i < lines.length - 1; i++) {
+          const line = lines[i];
+
+          if (line.startsWith("data: ")) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              console.log("📡 DEEP_DIVE_STREAM_UPDATE", {
+                step: data.step,
+                status: data.status,
+                timestamp: new Date().toISOString(),
+              });
+              yield data;
+            } catch (e) {
+              console.error("Failed to parse SSE data:", line, e);
+            }
+          }
+        }
+
+        // Keep the last incomplete line in buffer
+        buffer = lines[lines.length - 1];
+      }
+
+      // Process any remaining data
+      if (buffer.startsWith("data: ")) {
+        try {
+          const data = JSON.parse(buffer.slice(6));
+          console.log("📡 DEEP_DIVE_STREAM_FINAL", {
+            step: data.step,
+            status: data.status,
+            timestamp: new Date().toISOString(),
+          });
+          yield data;
+        } catch (e) {
+          console.error("Failed to parse final SSE data:", buffer, e);
+        }
+      }
+    } catch (error) {
+      console.error("🚨 DEEP_DIVE_STREAM_EXCEPTION", {
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      throw error;
+    }
+  }
+
+  async performPeopleDive(
+    entityName: string,
+    address: string = ""
+  ): Promise<any> {
+    console.log("👥 PEOPLE_DIVE_REQUEST_START", {
+      timestamp: new Date().toISOString(),
+      entity_name: entityName,
+      address: address,
+      endpoint: `${this.baseUrl}/api/people-deep-dive`,
+    });
+
+    const requestPayload = {
+      entity_name: entityName,
+      address: address,
+    };
+
+    console.log("📤 PEOPLE_DIVE_REQUEST_PAYLOAD", requestPayload);
+
+    try {
+      const response = await fetch(`${this.baseUrl}/api/people-deep-dive`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestPayload),
+      });
+
+      console.log("📊 PEOPLE_DIVE_RESPONSE_STATUS", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        timestamp: new Date().toISOString(),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.error("❌ PEOPLE_DIVE_ERROR_RESPONSE", {
+          status: response.status,
+          error: errorBody,
+          timestamp: new Date().toISOString(),
+        });
+
+        if (response.status === 404) {
+          throw new Error(
+            "People deep dive feature is not yet available on the production server. " +
+              "This feature requires additional dependencies to be deployed. " +
+              "Please contact the backend team to enable this feature."
+          );
+        }
+
+        throw new Error(
+          `Failed to perform people deep dive: ${response.statusText}`
+        );
+      }
+
+      const data = await response.json();
+
+      console.log("🎉 PEOPLE_DIVE_SUCCESS", {
+        timestamp: new Date().toISOString(),
+        entity_name: data.entity_name,
+        address: data.address,
+        status: data.status,
+        filing_agent: data.filing_agent?.name || "Not found",
+        performance_total_seconds: data.performance?.total_duration_seconds,
+      });
+
+      console.log("📋 PEOPLE_DIVE_FULL_RESPONSE", data);
+
+      return data;
+    } catch (error) {
+      console.error("🚨 PEOPLE_DIVE_EXCEPTION", {
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      throw error;
+    }
+  }
+}
+
+export interface DeepDiveResult {
+  aggregate_summary: string;
+  projected_opening_date: string | null;
+  google_maps: any;
+  findings: Array<{
+    title: string;
+    url: string;
+  }>;
+  favicon_map: Record<string, string>;
+  search_results?: Array<{
+    title: string;
+    url: string;
+    domain: string;
+    favicon?: string;
+  }>;
+  ownership?: {
+    ownership_type: "PRIVATE" | "FRANCHISE" | "CHAIN";
+    confidence: "HIGH" | "MEDIUM" | "LOW";
+    reasoning: string;
+  };
+  timing?: {
+    total_seconds: number;
+    search_seconds: number;
+    scrape_seconds: number;
+    maps_seconds: number;
+    aggregation_seconds: number;
+  };
 }
 
 export const api = new RestaurantAPI();
