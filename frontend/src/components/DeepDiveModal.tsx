@@ -23,6 +23,16 @@ interface ProgressStep {
   favicon?: string;
 }
 
+interface DeepDiveModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  restaurantName: string;
+  address: string;
+  results?: any;
+  isLoading: boolean;
+  error?: string | null;
+}
+
 export function DeepDiveModal({
   isOpen,
   onClose,
@@ -31,7 +41,7 @@ export function DeepDiveModal({
   results,
   isLoading,
   error,
-}) {
+}: DeepDiveModalProps) {
   const [progress, setProgress] = useState<ProgressStep[]>([]);
   const [startTime, setStartTime] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState<number>(0);
@@ -143,7 +153,7 @@ export function DeepDiveModal({
     const timeouts: NodeJS.Timeout[] = [];
     let cumulativeTime = 0;
 
-    sourcesWithFavicons.forEach((source, idx) => {
+    sourcesWithFavicons.forEach((source: any, idx: number) => {
       const sourceTiming = timingMap.get(idx) || 2000;
 
       // Schedule display
@@ -370,7 +380,11 @@ export function DeepDiveModal({
   const getHighlights = () => {
     if (!results) return [];
 
-    const highlights = [];
+    const highlights: Array<{
+      source: string;
+      snippet: string;
+      link: string;
+    }> = [];
 
     if (results.opening_signals?.search_results?.results) {
       for (const result of results.opening_signals.search_results.results) {
@@ -836,27 +850,29 @@ export function DeepDiveModal({
                     Sources Analyzed ({searchResults.length})
                   </h4>
                   <div className="space-y-2">
-                    {searchResults.slice(0, 5).map((source, idx) => (
-                      <div
-                        key={idx}
-                        className="text-xs text-gray-700 p-2 bg-white rounded border border-gray-100"
-                      >
-                        <p className="font-semibold truncate">
-                          {source.title || "Untitled"}
-                        </p>
-                        {source.url && (
-                          <a
-                            href={source.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 mt-1"
-                          >
-                            <ExternalLink className="w-3 h-3" />
-                            Visit Source
-                          </a>
-                        )}
-                      </div>
-                    ))}
+                    {searchResults
+                      .slice(0, 5)
+                      .map((source: any, idx: number) => (
+                        <div
+                          key={idx}
+                          className="text-xs text-gray-700 p-2 bg-white rounded border border-gray-100"
+                        >
+                          <p className="font-semibold truncate">
+                            {source.title || "Untitled"}
+                          </p>
+                          {source.url && (
+                            <a
+                              href={source.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 flex items-center gap-1 mt-1"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              Visit Source
+                            </a>
+                          )}
+                        </div>
+                      ))}
                     {searchResults.length > 5 && (
                       <p className="text-xs text-gray-500 italic">
                         +{searchResults.length - 5} more sources analyzed
