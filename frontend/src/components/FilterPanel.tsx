@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Input } from "./ui/input";
-import { X, ChevronDown, ChevronUp } from "lucide-react";
+import { X, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 
 interface FilterPanelProps {
   filters: {
@@ -29,6 +29,8 @@ export function FilterPanel({
   const [isConfidenceExpanded, setIsConfidenceExpanded] = useState(true);
   const [isZipCodeExpanded, setIsZipCodeExpanded] = useState(true);
   const [zipCodeSearch, setZipCodeSearch] = useState("");
+  const [zipCodePaste, setZipCodePaste] = useState("");
+  const [showPasteInput, setShowPasteInput] = useState(false);
 
   const toggleFilter = (type: string, value: string) => {
     const currentValues =
@@ -37,6 +39,28 @@ export function FilterPanel({
       ? currentValues.filter((v) => v !== value)
       : [...currentValues, value];
     onFilterChange(type, newValues);
+  };
+
+  const handlePasteZipCodes = () => {
+    const pasted = zipCodePaste
+      .split(/[\n,]/) // Split by newline or comma
+      .map((z) => z.trim())
+      .filter((z) => z.length > 0);
+
+    // Auto-select all pasted zip codes that exist in available list
+    const validZipCodes = pasted.filter((z) =>
+      filters.zip_code_options.includes(z)
+    );
+
+    const currentZipCodes = selectedFilters?.zip_code || [];
+    const newZipCodes = Array.from(
+      new Set([...currentZipCodes, ...validZipCodes])
+    );
+    onFilterChange("zip_code", newZipCodes);
+
+    // Clear paste input and hide
+    setZipCodePaste("");
+    setShowPasteInput(false);
   };
 
   const hasActiveFilters =
@@ -133,26 +157,72 @@ export function FilterPanel({
             </button>
             {isZipCodeExpanded && (
               <div className="p-3 pt-0 space-y-3">
-                {/* Search Input */}
-                <div className="relative">
-                  <Input
-                    type="text"
-                    placeholder="Search zip codes..."
-                    value={zipCodeSearch}
-                    onChange={(e) => setZipCodeSearch(e.target.value)}
-                    className="w-full"
-                  />
-                  {zipCodeSearch && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setZipCodeSearch("")}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
-                    >
-                      <X className="w-3 h-3" />
-                    </Button>
-                  )}
+                {/* Search/Filter Controls */}
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Input
+                      type="text"
+                      placeholder="Search zip codes..."
+                      value={zipCodeSearch}
+                      onChange={(e) => setZipCodeSearch(e.target.value)}
+                      className="w-full"
+                    />
+                    {zipCodeSearch && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setZipCodeSearch("")}
+                        className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
+                      >
+                        <X className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowPasteInput(!showPasteInput)}
+                    className="text-xs whitespace-nowrap"
+                  >
+                    📋 Paste
+                  </Button>
                 </div>
+
+                {/* Paste Zip Codes */}
+                {showPasteInput && (
+                  <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                    <p className="text-xs font-medium text-blue-900">
+                      Paste zip codes (separated by newlines or commas):
+                    </p>
+                    <textarea
+                      value={zipCodePaste}
+                      onChange={(e) => setZipCodePaste(e.target.value)}
+                      placeholder="90210&#10;90211&#10;90212"
+                      className="w-full h-24 p-2 text-sm border rounded resize-none"
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={handlePasteZipCodes}
+                        className="flex-1 text-xs"
+                      >
+                        Auto-Select
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setShowPasteInput(false);
+                          setZipCodePaste("");
+                        }}
+                        className="text-xs"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Selected Zip Codes */}
                 {selectedFilters?.zip_code?.length > 0 && (

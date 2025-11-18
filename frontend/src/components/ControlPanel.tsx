@@ -42,6 +42,8 @@ export function ControlPanel({
     zipCode: false,
   });
   const [isMounted, setIsMounted] = useState(false);
+  const [zipCodePaste, setZipCodePaste] = useState("");
+  const [showPasteInput, setShowPasteInput] = useState(false);
 
   // Track if component is mounted to avoid hydration mismatch
   useEffect(() => {
@@ -53,6 +55,21 @@ export function ControlPanel({
       ...prev,
       [section]: !prev[section],
     }));
+  };
+
+  const handlePasteZipCodes = () => {
+    const pasted = zipCodePaste
+      .split(/[\n,]/)
+      .map((z) => z.trim())
+      .filter((z) => z.length > 0);
+
+    const validZipCodes = pasted.filter((z) => zipCodeOptions.includes(z));
+
+    const newZipCodes = Array.from(new Set([...zipCode, ...validZipCodes]));
+    onZipCodeChange(newZipCodes);
+
+    setZipCodePaste("");
+    setShowPasteInput(false);
   };
 
   // Always render both mobile and desktop, let CSS handle visibility
@@ -192,29 +209,77 @@ export function ControlPanel({
                   />
                 </button>
                 {expandedSections.zipCode && (
-                  <div className="p-3 space-y-2 border-t border-gray-200 max-h-48 overflow-y-auto">
-                    {zipCodeOptions.map((option) => (
-                      <label
-                        key={option}
-                        className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={zipCode.includes(option)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              onZipCodeChange([...zipCode, option]);
-                            } else {
-                              onZipCodeChange(
-                                zipCode.filter((z) => z !== option)
-                              );
-                            }
-                          }}
-                          className="w-4 h-4"
+                  <div className="p-3 space-y-3 border-t border-gray-200">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowPasteInput(!showPasteInput)}
+                      className="w-full text-xs"
+                    >
+                      📋 Paste Zip Codes
+                    </Button>
+
+                    {showPasteInput && (
+                      <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                        <p className="text-xs font-medium text-blue-900">
+                          Paste zip codes (newlines or commas):
+                        </p>
+                        <textarea
+                          value={zipCodePaste}
+                          onChange={(e) => setZipCodePaste(e.target.value)}
+                          placeholder="90210&#10;90211&#10;90212"
+                          className="w-full h-20 p-2 text-sm border rounded resize-none"
                         />
-                        <span className="text-sm text-gray-700">{option}</span>
-                      </label>
-                    ))}
+                        <div className="flex gap-2">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={handlePasteZipCodes}
+                            className="flex-1 text-xs"
+                          >
+                            Auto-Select
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setShowPasteInput(false);
+                              setZipCodePaste("");
+                            }}
+                            className="text-xs"
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="max-h-48 overflow-y-auto space-y-2">
+                      {zipCodeOptions.map((option) => (
+                        <label
+                          key={option}
+                          className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={zipCode.includes(option)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                onZipCodeChange([...zipCode, option]);
+                              } else {
+                                onZipCodeChange(
+                                  zipCode.filter((z) => z !== option)
+                                );
+                              }
+                            }}
+                            className="w-4 h-4"
+                          />
+                          <span className="text-sm text-gray-700">
+                            {option}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -288,15 +353,61 @@ export function ControlPanel({
               </div>
 
               {/* Zip Code Filter Section */}
-              <div className="pt-3 border-t border-gray-200">
-                <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                  Zip Code
-                  {zipCode.length > 0 && (
-                    <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                      {zipCode.length} selected
-                    </span>
-                  )}
-                </h3>
+              <div className="pt-3 border-t border-gray-200 space-y-2">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Zip Code
+                    {zipCode.length > 0 && (
+                      <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                        {zipCode.length} selected
+                      </span>
+                    )}
+                  </h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowPasteInput(!showPasteInput)}
+                    className="text-xs"
+                  >
+                    📋 Paste
+                  </Button>
+                </div>
+
+                {showPasteInput && (
+                  <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-200 mb-2">
+                    <p className="text-xs font-medium text-blue-900">
+                      Paste zip codes (newlines or commas):
+                    </p>
+                    <textarea
+                      value={zipCodePaste}
+                      onChange={(e) => setZipCodePaste(e.target.value)}
+                      placeholder="90210&#10;90211&#10;90212"
+                      className="w-full h-20 p-2 text-sm border rounded resize-none"
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={handlePasteZipCodes}
+                        className="flex-1 text-xs"
+                      >
+                        Auto-Select
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setShowPasteInput(false);
+                          setZipCodePaste("");
+                        }}
+                        className="text-xs"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                   {zipCodeOptions.map((option) => (
                     <label

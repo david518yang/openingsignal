@@ -309,16 +309,6 @@ export function RestaurantMap({
         !(restaurant.lat === 0 && restaurant.lon === 0) // Exclude 0,0 coordinates
     );
 
-    // Debug: Check what data we're receiving
-    console.log("RestaurantMap Debug:", {
-      totalRestaurants: restaurants.length,
-      processedRestaurants: processedRestaurants.length,
-      validRestaurants: validRestaurants.length,
-      sampleRestaurant: restaurants[0],
-      firstValidRestaurant: validRestaurants[0],
-      geocodingProgress,
-    });
-
     if (validRestaurants.length === 0) return;
 
     // Add new markers

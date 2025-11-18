@@ -152,6 +152,32 @@ export class RestaurantAPI {
     }
   }
 
+  async getFilterOptions(): Promise<FilterOptions> {
+    const url = `${this.baseUrl}/api/filters`;
+    console.log("Fetching filter options from:", url);
+
+    try {
+      const response = await fetch(url);
+      console.log("Filter response status:", response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Filter API error:", response.status, errorText);
+        throw new Error(`Failed to fetch filters: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log("✅ Filter options fetched:", {
+        zip_codes: data.zip_code_options?.length || 0,
+        confidence: data.confidence_options?.length || 0,
+      });
+      return data;
+    } catch (error) {
+      console.error("Error fetching filters:", error);
+      throw error;
+    }
+  }
+
   async getRestaurant(id: string | number): Promise<Restaurant> {
     const response = await fetch(`${this.baseUrl}/api/restaurants/${id}`);
     if (!response.ok) {
@@ -524,6 +550,212 @@ export class RestaurantAPI {
       throw error;
     }
   }
+
+  async *performPeopleDiveStream(
+    entityName: string,
+    address: string = ""
+  ): AsyncGenerator<any, void, unknown> {
+    console.log("👥 PEOPLE_DIVE_STREAM_START", {
+      timestamp: new Date().toISOString(),
+      entity_name: entityName,
+      address: address,
+      endpoint: `${this.baseUrl}/api/ca-sos/search/stream`,
+    });
+
+    const requestPayload = {
+      business_name: entityName,
+    };
+
+    try {
+      const response = await fetch(`${this.baseUrl}/api/ca-sos/search/stream`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestPayload),
+      });
+
+      console.log("📊 PEOPLE_DIVE_STREAM_RESPONSE_STATUS", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        timestamp: new Date().toISOString(),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.error("❌ PEOPLE_DIVE_STREAM_ERROR_RESPONSE", {
+          status: response.status,
+          error: errorBody,
+          timestamp: new Date().toISOString(),
+        });
+
+        if (response.status === 404) {
+          throw new Error(
+            "People deep dive streaming feature is not yet available. " +
+              "Please ensure the backend endpoint is deployed."
+          );
+        }
+
+        throw new Error(
+          `Failed to stream people deep dive: ${response.statusText}`
+        );
+      }
+
+      if (!response.body) {
+        throw new Error("Response body is empty");
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+
+        // Process complete lines
+        for (let i = 0; i < lines.length - 1; i++) {
+          const line = lines[i];
+
+          if (line.startsWith("data: ")) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              console.log("📡 PEOPLE_DIVE_STREAM_UPDATE", {
+                step: data.step,
+                message: data.message,
+                timestamp: new Date().toISOString(),
+              });
+              yield data;
+            } catch (e) {
+              console.error("Failed to parse SSE data:", line, e);
+            }
+          }
+        }
+
+        // Keep the last incomplete line in buffer
+        buffer = lines[lines.length - 1];
+      }
+
+      // Process any remaining data
+      if (buffer.startsWith("data: ")) {
+        try {
+          const data = JSON.parse(buffer.slice(6));
+          console.log("📡 PEOPLE_DIVE_STREAM_FINAL", {
+            step: data.step,
+            message: data.message,
+            timestamp: new Date().toISOString(),
+          });
+          yield data;
+        } catch (e) {
+          console.error("Failed to parse final SSE data:", buffer, e);
+        }
+      }
+    } catch (error) {
+      console.error("🚨 PEOPLE_DIVE_STREAM_EXCEPTION", {
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      throw error;
+    }
+  }
+
+  async searchCASOSPeople(businessName: string): Promise<CASOSSearchResult> {
+    console.log("🔍 CA SOS PEOPLE_SEARCH_START", {
+      timestamp: new Date().toISOString(),
+      business_name: businessName,
+      endpoint: `/api/ca-sos`,
+    });
+
+    try {
+      const response = await fetch(`/api/ca-sos`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ business_name: businessName }),
+      });
+
+      console.log("📊 CA SOS SEARCH_RESPONSE_STATUS", {
+        status: response.status,
+        statusText: response.statusText,
+        ok: response.ok,
+        timestamp: new Date().toISOString(),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.error("❌ CA SOS SEARCH_ERROR_RESPONSE", {
+          status: response.status,
+          error: errorBody,
+          timestamp: new Date().toISOString(),
+        });
+
+        throw new Error(`Failed to search CA SOS: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+
+      console.log("🎉 CA SOS SEARCH_SUCCESS", {
+        timestamp: new Date().toISOString(),
+        query: data.query,
+        success: data.success,
+        entity_found: !!data.entity?.title,
+        people_count: data.people?.length || 0,
+      });
+
+      console.log("📋 CA SOS SEARCH_FULL_RESPONSE", data);
+
+      return data as CASOSSearchResult;
+    } catch (error) {
+      console.error("🚨 CA SOS SEARCH_EXCEPTION", {
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+      throw error;
+    }
+  }
+}
+
+export interface CASOSPerson {
+  name: string;
+  role: string;
+  confidence: "High" | "Medium" | "Low";
+  source_document: string;
+}
+
+export interface CASOSEntityInfo {
+  status?: string;
+  entity_type?: string;
+  entity_number?: string;
+  initial_filing_date?: string;
+  jurisdiction?: string;
+  standing?: string;
+  title?: string;
+  id?: string;
+}
+
+export interface CASOSFilingAgent {
+  name?: string | null;
+  type?: string | null;
+  address?: string | null;
+}
+
+export interface CASOSSearchResult {
+  query: string;
+  success: boolean;
+  entity: CASOSEntityInfo;
+  filing_agent: CASOSFilingAgent;
+  people?: CASOSPerson[];
+  history?: any;
+  raw_api_response?: any;
+  timestamp: string;
+  error?: string;
 }
 
 export interface DeepDiveResult {

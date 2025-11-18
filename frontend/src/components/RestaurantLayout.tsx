@@ -70,10 +70,18 @@ const RestaurantLayout = () => {
     { value: "confidence_asc", label: "Lowest confidence first" },
   ];
 
+  // Recently Added Filter State
+  const [showRecentlyAdded, setShowRecentlyAdded] = useState(false);
+  const [recentlyAddedIds, setRecentlyAddedIds] = useState<Set<string>>(
+    new Set()
+  );
+  const [mostRecentDate, setMostRecentDate] = useState<string | null>(null);
+
   // Helper to check if any filters are active
   const hasActiveFilters =
     selectedFilters.confidence.length > 0 ||
-    selectedFilters.zip_code.length > 0;
+    selectedFilters.zip_code.length > 0 ||
+    showRecentlyAdded;
   const hasActiveSort = sortBy !== "none";
 
   useEffect(() => {
@@ -107,12 +115,19 @@ const RestaurantLayout = () => {
         // Immediately set ALL restaurants - the map will handle showing what it can
         setRestaurants(data.restaurants);
 
-        if (data.filters) {
-          setFilterOptions({
-            confidence_options: data.filters.confidence_options,
-            zip_code_options: data.filters.zip_code_options,
-          });
-        }
+        // Extract unique zip codes from all restaurants
+        const allZipCodes = Array.from(
+          new Set(
+            data.restaurants
+              .map((r) => r.zip_code)
+              .filter((z) => z && z.trim() !== "")
+          )
+        ).sort() as string[];
+
+        setFilterOptions({
+          confidence_options: data.filters?.confidence_options || [],
+          zip_code_options: allZipCodes,
+        });
 
         setLoading(false);
         console.log("🎉 Restaurant fetch completed successfully!");
@@ -128,6 +143,30 @@ const RestaurantLayout = () => {
     fetchRestaurants();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(selectedFilters)]);
+
+  // Load recently added restaurants
+  useEffect(() => {
+    const loadRecentlyAddedRestaurants = async () => {
+      try {
+        console.log("[Recently Added] Loading...");
+        const response = await fetch(
+          "https://api.openingsignal.com/api/restaurants/recently-added"
+        );
+        if (response.ok) {
+          const data = await response.json();
+          console.log("[Recently Added] Data:", {
+            count: data.count,
+            mostRecentDate: data.most_recent_date,
+          });
+          setRecentlyAddedIds(new Set(data.restaurant_ids));
+          setMostRecentDate(data.most_recent_date);
+        }
+      } catch (err) {
+        console.error("[Recently Added] Error:", err);
+      }
+    };
+    loadRecentlyAddedRestaurants();
+  }, []);
 
   const handleDeepDive = async (restaurant: Restaurant) => {
     setSelectedRestaurantForDive(restaurant);
@@ -237,6 +276,9 @@ const RestaurantLayout = () => {
     setPeopleDiveResults(null);
 
     const startTime = Date.now();
+    const stepTimings: { [key: string]: number } = {};
+    let lastStepTime = startTime;
+
     console.log("👥 PEOPLE_DIVE_START", {
       timestamp: new Date().toISOString(),
       entity_name: restaurant.llc_name || restaurant.dba_name,
@@ -244,17 +286,200 @@ const RestaurantLayout = () => {
     });
 
     try {
-      const results = await api.performPeopleDive(
-        restaurant.llc_name || restaurant.dba_name || "",
-        restaurant.address || ""
-      );
-      console.log("✅ PEOPLE_DIVE_SUCCESS", {
-        timestamp: new Date().toISOString(),
-        entity_name: results.entity_name,
-        totalTime: `${Date.now() - startTime}ms`,
-      });
-      setPeopleDiveResults(results);
-      setIsPeopleDiveLoading(false);
+      const businessName = restaurant.llc_name || restaurant.dba_name || "";
+      let streamedPeople: any[] = [];
+      let currentStep = "";
+      let entityData: any = null;
+
+      // Use streaming API to get real-time updates
+      try {
+        console.log("📡 Using streaming CA SOS search...");
+        const generator = api.performPeopleDiveStream(
+          businessName,
+          restaurant.address || ""
+        );
+
+        let lastEventTime: number | null = null;
+        const timeoutDuration = 15000; // 15 seconds without events = stream complete
+        let streamEnded = false;
+        let firstEventReceived = false;
+
+        // Set up a timeout to detect stream end (only after first event)
+        let completionTimeout: NodeJS.Timeout | null = setInterval(() => {
+          if (!firstEventReceived) {
+            // Haven't received first event yet, keep waiting
+            return;
+          }
+
+          if (
+            lastEventTime &&
+            Date.now() - lastEventTime > timeoutDuration &&
+            !streamEnded
+          ) {
+            console.log(
+              "⏳ Stream timeout - no new events for 15 seconds, marking as complete"
+            );
+            streamEnded = true;
+            if (completionTimeout) {
+              clearInterval(completionTimeout);
+            }
+          }
+        }, 500);
+
+        for await (const streamData of generator) {
+          const now = Date.now();
+
+          // Mark first event received
+          if (!firstEventReceived) {
+            firstEventReceived = true;
+            console.log(
+              "📨 First stream event received, starting completion timeout..."
+            );
+          }
+
+          lastEventTime = now;
+          currentStep = streamData.step;
+
+          // Track timing for each step
+          if (streamData.step && streamData.step !== currentStep) {
+            const stepDuration = now - lastStepTime;
+            if (!stepTimings[currentStep]) {
+              stepTimings[currentStep] = stepDuration;
+            }
+            lastStepTime = now;
+          }
+
+          console.log(`👥 Stream Update: ${streamData.step}`, {
+            ...streamData,
+            elapsed: `${now - startTime}ms`,
+            stepTime: `${now - lastStepTime}ms`,
+          });
+
+          // If response has people array directly (complete response), use it
+          if (streamData.success && Array.isArray(streamData.people)) {
+            streamedPeople = streamData.people;
+            console.log(`✨ Found ${streamedPeople.length} people in response`);
+          }
+
+          // Handle person_found events - collect people as they arrive (for streaming responses)
+          if (streamData.step === "person_found" && streamData.person_found) {
+            const person = streamData.person_found;
+            streamedPeople.push(person);
+            console.log(`✨ Found person: ${person.name}`, {
+              totalPeopleFound: streamedPeople.length,
+              elapsed: `${now - startTime}ms`,
+            });
+          }
+
+          // Handle entity - from complete response or entity_found event
+          if (streamData.entity && !entityData) {
+            entityData = streamData.entity;
+            console.log(
+              `🏢 Entity found: ${streamData.query || businessName}`,
+              {
+                elapsed: `${now - startTime}ms`,
+              }
+            );
+          }
+
+          // Build result object incrementally and update UI in real-time
+          const partialResults = {
+            entity_name:
+              streamData.query || streamData.entity_name || businessName,
+            address: restaurant.address,
+            status: streamData.status || "processing",
+            step: currentStep,
+            message: streamData.message,
+            entity: streamData.entity || entityData || {},
+            filing_agent: streamData.filing_agent
+              ? {
+                  name: streamData.filing_agent.name,
+                  title: "Filing Agent",
+                }
+              : entityData?.filing_agent
+              ? {
+                  name: entityData.filing_agent,
+                  title: "Filing Agent",
+                }
+              : { name: "Information pending", title: "Filing Agent" },
+            people: streamedPeople,
+            total_people_found: streamedPeople.length,
+          };
+
+          setPeopleDiveResults(partialResults);
+
+          // When complete (explicit status or stream ends), mark as done
+          if (
+            streamData.status === "complete" ||
+            streamData.step === "complete" ||
+            streamEnded
+          ) {
+            if (completionTimeout) {
+              clearInterval(completionTimeout);
+            }
+            const totalTime = now - startTime;
+
+            // Log detailed timing breakdown
+            console.log("⏱️ TIMING BREAKDOWN", {
+              total: `${totalTime}ms`,
+              steps: stepTimings,
+              perPerson:
+                streamedPeople.length > 0
+                  ? `${(totalTime / streamedPeople.length).toFixed(0)}ms/person`
+                  : "N/A",
+            });
+
+            console.log("✅ PEOPLE_DIVE_STREAM_COMPLETE", {
+              timestamp: new Date().toISOString(),
+              totalTime: `${totalTime}ms`,
+              peopleFound: streamedPeople.length,
+              reason: streamData.status === "complete" ? "explicit" : "timeout",
+            });
+
+            // Set final results with complete status and mark loading as done
+            console.log("📝 Setting final results with isComplete: true");
+            setPeopleDiveResults({
+              ...partialResults,
+              status: "complete",
+              isComplete: true,
+            });
+            setIsPeopleDiveLoading(false);
+            console.log("✓ Loading state set to false");
+
+            break;
+          }
+        }
+
+        if (completionTimeout) {
+          clearInterval(completionTimeout);
+        }
+      } catch (streamErr) {
+        console.warn(
+          "⚠️ Streaming unavailable, falling back to CA SOS search",
+          streamErr
+        );
+
+        // Fallback: Search CA SOS for people
+        const caSOSResults = await api.searchCASOSPeople(businessName);
+
+        console.log("✅ PEOPLE_DIVE_SUCCESS (fallback)", {
+          timestamp: new Date().toISOString(),
+          entity_name: businessName,
+          ca_sos_success: caSOSResults.success,
+          ca_sos_people_count: caSOSResults.people?.length || 0,
+          totalTime: `${Date.now() - startTime}ms`,
+        });
+
+        // Combine results - prioritize CA SOS people data
+        const combinedResults = {
+          ...streamedPeople,
+          ca_sos: caSOSResults,
+          people: caSOSResults.people || [],
+        };
+
+        setPeopleDiveResults(combinedResults);
+        setIsPeopleDiveLoading(false);
+      }
     } catch (err) {
       console.error("❌ PEOPLE_DIVE_ERROR", {
         timestamp: new Date().toISOString(),
@@ -319,13 +544,22 @@ const RestaurantLayout = () => {
   };
 
   const filteredRestaurants = restaurants.filter((restaurant) => {
-    if (!searchTerm) return true;
-    const searchLower = searchTerm.toLowerCase();
-    return (
-      restaurant.dba_name?.toLowerCase().includes(searchLower) ||
-      restaurant.llc_name?.toLowerCase().includes(searchLower) ||
-      restaurant.address?.toLowerCase().includes(searchLower)
-    );
+    // Apply search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch =
+        restaurant.dba_name?.toLowerCase().includes(searchLower) ||
+        restaurant.llc_name?.toLowerCase().includes(searchLower) ||
+        restaurant.address?.toLowerCase().includes(searchLower);
+      if (!matchesSearch) return false;
+    }
+
+    // Apply recently added filter
+    if (showRecentlyAdded && recentlyAddedIds.size > 0) {
+      if (!recentlyAddedIds.has(String(restaurant.id))) return false;
+    }
+
+    return true;
   });
 
   // Sort restaurants based on selected sort option
@@ -753,6 +987,35 @@ const RestaurantLayout = () => {
                     ))}
                   </select>
                 </div>
+
+                {/* Recently Added Filter Checkbox */}
+                {mostRecentDate && recentlyAddedIds.size > 0 && (
+                  <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <input
+                      type="checkbox"
+                      id="recently-added"
+                      checked={showRecentlyAdded}
+                      onChange={(e) => setShowRecentlyAdded(e.target.checked)}
+                      className="w-5 h-5 text-blue-600 rounded cursor-pointer"
+                    />
+                    <label
+                      htmlFor="recently-added"
+                      className="flex-1 cursor-pointer"
+                    >
+                      <span className="font-medium text-gray-900">
+                        Recently Added
+                      </span>
+                      <span className="text-sm text-gray-600 block">
+                        {recentlyAddedIds.size} restaurants added on{" "}
+                        {new Date(mostRecentDate).toLocaleDateString("en-US", {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })}
+                      </span>
+                    </label>
+                  </div>
+                )}
                 {sortedRestaurants.map((restaurant, index) => {
                   return (
                     <div
