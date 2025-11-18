@@ -20,6 +20,10 @@ interface ControlPanelProps {
   onZipCodeChange: (values: string[]) => void;
   zipCodeOptions: string[];
   onClearAll: () => void;
+  showRecentlyAdded?: boolean;
+  onRecentlyAddedChange?: (value: boolean) => void;
+  recentlyAddedCount?: number;
+  mostRecentDate?: string | null;
 }
 
 export function ControlPanel({
@@ -33,6 +37,10 @@ export function ControlPanel({
   onZipCodeChange,
   zipCodeOptions,
   onClearAll,
+  showRecentlyAdded = false,
+  onRecentlyAddedChange,
+  recentlyAddedCount = 0,
+  mostRecentDate,
 }: ControlPanelProps) {
   const [expandedSections, setExpandedSections] = useState<{
     confidence: boolean;
@@ -57,19 +65,18 @@ export function ControlPanel({
     }));
   };
 
-  const handlePasteZipCodes = () => {
+  const handleAddZipCodes = () => {
     const pasted = zipCodePaste
-      .split(/[\n,]/)
+      .split(/[\s,]+/)
       .map((z) => z.trim())
       .filter((z) => z.length > 0);
 
-    const validZipCodes = pasted.filter((z) => zipCodeOptions.includes(z));
+    if (pasted.length === 0) return;
 
-    const newZipCodes = Array.from(new Set([...zipCode, ...validZipCodes]));
+    const newZipCodes = Array.from(new Set([...zipCode, ...pasted]));
     onZipCodeChange(newZipCodes);
 
     setZipCodePaste("");
-    setShowPasteInput(false);
   };
 
   // Always render both mobile and desktop, let CSS handle visibility
@@ -194,7 +201,7 @@ export function ControlPanel({
                 >
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-gray-900">
-                      Zip Code
+                      Zip Codes
                     </span>
                     {zipCode.length > 0 && (
                       <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
@@ -210,79 +217,97 @@ export function ControlPanel({
                 </button>
                 {expandedSections.zipCode && (
                   <div className="p-3 space-y-3 border-t border-gray-200">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowPasteInput(!showPasteInput)}
-                      className="w-full text-xs"
-                    >
-                      📋 Paste Zip Codes
-                    </Button>
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium text-gray-700">
+                        Enter Zip Codes
+                      </label>
+                      <input
+                        type="text"
+                        value={zipCodePaste}
+                        onChange={(e) => setZipCodePaste(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddZipCodes();
+                          }
+                        }}
+                        placeholder="e.g., 90210 90211 90212"
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={handleAddZipCodes}
+                          className="flex-1 text-xs"
+                        >
+                          Add
+                        </Button>
+                      </div>
+                    </div>
 
-                    {showPasteInput && (
-                      <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                        <p className="text-xs font-medium text-blue-900">
-                          Paste zip codes (newlines or commas):
+                    {zipCode.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-gray-700">
+                          Selected Zip Codes:
                         </p>
-                        <textarea
-                          value={zipCodePaste}
-                          onChange={(e) => setZipCodePaste(e.target.value)}
-                          placeholder="90210&#10;90211&#10;90212"
-                          className="w-full h-20 p-2 text-sm border rounded resize-none"
-                        />
-                        <div className="flex gap-2">
-                          <Button
-                            variant="default"
-                            size="sm"
-                            onClick={handlePasteZipCodes}
-                            className="flex-1 text-xs"
-                          >
-                            Auto-Select
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setShowPasteInput(false);
-                              setZipCodePaste("");
-                            }}
-                            className="text-xs"
-                          >
-                            Cancel
-                          </Button>
+                        <div className="flex flex-wrap gap-2">
+                          {zipCode.map((z) => (
+                            <div
+                              key={z}
+                              className="flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs"
+                            >
+                              <span>{z}</span>
+                              <button
+                                onClick={() =>
+                                  onZipCodeChange(
+                                    zipCode.filter((zc) => zc !== z)
+                                  )
+                                }
+                                className="ml-1 text-blue-600 hover:text-blue-800 font-semibold"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
-
-                    <div className="max-h-48 overflow-y-auto space-y-2">
-                      {zipCodeOptions.map((option) => (
-                        <label
-                          key={option}
-                          className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={zipCode.includes(option)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                onZipCodeChange([...zipCode, option]);
-                              } else {
-                                onZipCodeChange(
-                                  zipCode.filter((z) => z !== option)
-                                );
-                              }
-                            }}
-                            className="w-4 h-4"
-                          />
-                          <span className="text-sm text-gray-700">
-                            {option}
-                          </span>
-                        </label>
-                      ))}
-                    </div>
                   </div>
                 )}
               </div>
+
+              {/* Recently Added Filter Section - Mobile */}
+              {recentlyAddedCount > 0 && mostRecentDate && (
+                <div className="border border-gray-200 rounded-lg overflow-hidden">
+                  <label className="w-full flex items-center gap-2 p-3 hover:bg-gray-50 transition-colors bg-gray-50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showRecentlyAdded}
+                      onChange={(e) =>
+                        onRecentlyAddedChange?.(e.target.checked)
+                      }
+                      className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
+                    />
+                    <div className="flex-1">
+                      <span className="font-semibold text-gray-900 text-sm">
+                        Recently Added
+                      </span>
+                      <span className="text-xs text-gray-500 block mt-0.5">
+                        {recentlyAddedCount} restaurants added on{" "}
+                        {new Date(mostRecentDate).toLocaleDateString(
+                          "en-US",
+                          {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          }
+                        )}
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -354,85 +379,94 @@ export function ControlPanel({
 
               {/* Zip Code Filter Section */}
               <div className="pt-3 border-t border-gray-200 space-y-2">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-semibold text-gray-900">
-                    Zip Code
-                    {zipCode.length > 0 && (
-                      <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                        {zipCode.length} selected
-                      </span>
-                    )}
-                  </h3>
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Zip Codes
+                  {zipCode.length > 0 && (
+                    <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                      {zipCode.length} selected
+                    </span>
+                  )}
+                </h3>
+
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    value={zipCodePaste}
+                    onChange={(e) => setZipCodePaste(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddZipCodes();
+                      }
+                    }}
+                    placeholder="e.g., 90210 90211 90212"
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
                   <Button
-                    variant="outline"
+                    variant="default"
                     size="sm"
-                    onClick={() => setShowPasteInput(!showPasteInput)}
-                    className="text-xs"
+                    onClick={handleAddZipCodes}
+                    className="w-full text-xs"
                   >
-                    📋 Paste
+                    Add Zip Code(s)
                   </Button>
                 </div>
 
-                {showPasteInput && (
-                  <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-200 mb-2">
-                    <p className="text-xs font-medium text-blue-900">
-                      Paste zip codes (newlines or commas):
+                {zipCode.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-gray-700">
+                      Selected Zip Codes:
                     </p>
-                    <textarea
-                      value={zipCodePaste}
-                      onChange={(e) => setZipCodePaste(e.target.value)}
-                      placeholder="90210&#10;90211&#10;90212"
-                      className="w-full h-20 p-2 text-sm border rounded resize-none"
-                    />
-                    <div className="flex gap-2">
-                      <Button
-                        variant="default"
-                        size="sm"
-                        onClick={handlePasteZipCodes}
-                        className="flex-1 text-xs"
-                      >
-                        Auto-Select
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setShowPasteInput(false);
-                          setZipCodePaste("");
-                        }}
-                        className="text-xs"
-                      >
-                        Cancel
-                      </Button>
+                    <div className="flex flex-wrap gap-2">
+                      {zipCode.map((z) => (
+                        <div
+                          key={z}
+                          className="flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs"
+                        >
+                          <span>{z}</span>
+                          <button
+                            onClick={() =>
+                              onZipCodeChange(zipCode.filter((zc) => zc !== z))
+                            }
+                            className="ml-1 text-blue-600 hover:text-blue-800 font-semibold"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
-
-                <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
-                  {zipCodeOptions.map((option) => (
-                    <label
-                      key={option}
-                      className="flex items-center gap-1 px-2 py-1 rounded cursor-pointer text-xs hover:bg-gray-50 bg-gray-50"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={zipCode.includes(option)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            onZipCodeChange([...zipCode, option]);
-                          } else {
-                            onZipCodeChange(
-                              zipCode.filter((z) => z !== option)
-                            );
-                          }
-                        }}
-                        className="w-3 h-3"
-                      />
-                      <span className="text-gray-700">{option}</span>
-                    </label>
-                  ))}
-                </div>
               </div>
+
+              {/* Recently Added Filter Section */}
+              {recentlyAddedCount > 0 && mostRecentDate && (
+                <div className="pt-3 border-t border-gray-200 space-y-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showRecentlyAdded}
+                      onChange={(e) =>
+                        onRecentlyAddedChange?.(e.target.checked)
+                      }
+                      className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
+                    />
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-900">
+                        Recently Added
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {recentlyAddedCount} restaurants added on{" "}
+                        {new Date(mostRecentDate).toLocaleDateString("en-US", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </p>
+                    </div>
+                  </label>
+                </div>
+              )}
             </div>
           </div>
         </div>

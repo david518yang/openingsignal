@@ -1,8 +1,7 @@
 "use client";
 
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
 import { Restaurant } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import {
@@ -10,13 +9,9 @@ import {
   Calendar,
   Building2,
   Wine,
-  ChevronDown,
-  ChevronUp,
   Info,
   CheckCircle2,
   XCircle,
-  BrainCircuit,
-  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { useMobile } from "../hooks/useMobile";
@@ -25,20 +20,12 @@ interface RestaurantCardProps {
   restaurant: Restaurant;
   isSelected?: boolean;
   onClick?: () => void;
-  onDeepDive: () => void;
-  isDeepDiving: boolean;
-  onPeopleDive?: () => void;
-  isPeopleDiving?: boolean;
 }
 
 export function RestaurantCard({
   restaurant,
   isSelected = false,
   onClick,
-  onDeepDive,
-  isDeepDiving,
-  onPeopleDive,
-  isPeopleDiving = false,
 }: RestaurantCardProps) {
   const [isConfidenceExpanded, setIsConfidenceExpanded] = useState(false);
   const { isMobileOrTablet } = useMobile();
@@ -57,12 +44,27 @@ export function RestaurantCard({
 
   const getAlcoholBadge = (status?: string) => {
     if (!status || status === "None") {
-      return <Badge variant="outline">❌ No License</Badge>;
+      return (
+        <Badge variant="outline" className="flex items-center gap-1">
+          <Wine className="w-3.5 h-3.5" style={{ color: "inherit" }} />
+          No Liquor License
+        </Badge>
+      );
     }
     if (status.includes("Pending")) {
-      return <Badge variant="warning">🟡 {status}</Badge>;
+      return (
+        <Badge variant="warning" className="flex items-center gap-1">
+          <Wine className="w-3.5 h-3.5" style={{ color: "inherit" }} />
+          Pending Liquor License
+        </Badge>
+      );
     }
-    return <Badge variant="success">✅ {status}</Badge>;
+    return (
+      <Badge variant="success" className="flex items-center gap-1">
+        <Wine className="w-3.5 h-3.5" style={{ color: "inherit" }} />
+        Has Liquor License
+      </Badge>
+    );
   };
 
   // Helper function to remove LLC suffix from company names
@@ -292,193 +294,175 @@ export function RestaurantCard({
   const confidenceData = getConfidenceBreakdown();
 
   return (
-    <Card
-      className={`h-full hover:shadow-lg transition-all duration-200 cursor-pointer ${
-        isSelected ? "ring-2 ring-blue-500 shadow-lg" : ""
+    <div
+      className={`group relative overflow-hidden rounded-lg border transition-all duration-200 cursor-pointer ${
+        isSelected
+          ? "border-blue-400 bg-blue-100/50 shadow-sm"
+          : "border-gray-200 bg-white hover:border-blue-300 hover:shadow-sm"
       } ${isMobileOrTablet ? "active:scale-95" : ""}`}
       onClick={onClick}
     >
-      <CardHeader className="pb-3">
-        <div className="flex justify-between items-start gap-2">
-          <CardTitle className="text-lg font-bold text-primary flex-1 min-w-0">
-            <div className="truncate">{displayName}</div>
-          </CardTitle>
-          <div className="flex flex-col items-end gap-1 flex-shrink-0">
-            {getConfidenceBadge(restaurant.confidence)}
-            <div className="text-xs font-semibold text-muted-foreground">
-              Score: {restaurant.confidence_score?.toFixed(0) || 0}/100
+      {/* Accent bar on left */}
+      <div
+        className={`absolute top-0 left-0 w-0.5 h-full bg-blue-600 transition-all duration-300 ${
+          isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-50"
+        }`}
+      />
+
+      {/* Header Section - Compact */}
+      <div className="p-3 pb-2">
+        <div className="flex justify-between items-start gap-3 mb-2">
+          <div className="flex-1 min-w-0">
+            <CardTitle className="text-base font-bold truncate group-hover:text-blue-600 transition-colors" style={{ color: "#0B1215" }}>
+              {displayName}
+            </CardTitle>
+            {restaurant.address && (
+              <div className="flex items-center text-xs mt-1 truncate" style={{ color: "#020C1A" }}>
+                <MapPin className="w-3 h-3 mr-1 flex-shrink-0" />
+                <span className="truncate">{restaurant.address}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Score Badge - Compact */}
+          <div className="flex flex-col items-end flex-shrink-0 gap-1.5">
+            <div className="flex items-center gap-1 px-2 py-0.5 bg-blue-100 rounded-full">
+              <span className="text-xs font-bold text-blue-600">
+                {restaurant.confidence_score?.toFixed(0) || 0}
+              </span>
+              <span className="text-xs text-blue-500 font-mono">/100</span>
             </div>
+            {getConfidenceBadge(restaurant.confidence)}
           </div>
         </div>
-        {restaurant.address && (
-          <div className="flex items-center text-sm text-muted-foreground">
-            <MapPin className="w-4 h-4 mr-1" />
-            {restaurant.address}
-          </div>
-        )}
 
         {/* Confidence Score Explanation - Collapsible */}
-        <div className="mt-3 border rounded-lg">
+        <div className="mt-2 border border-gray-200 rounded-md overflow-hidden">
           <button
             onClick={(e) => {
               e.stopPropagation();
               setIsConfidenceExpanded(!isConfidenceExpanded);
             }}
-            className="w-full flex justify-between items-center p-2 hover:bg-accent/50 transition-colors rounded-lg text-left"
+            className="w-full flex justify-between items-center px-3 py-2 hover:bg-gray-50 transition-colors text-left group/btn"
           >
             <div className="flex items-center gap-2">
-              <Info className="w-4 h-4 text-blue-500" />
-              <span className="text-sm font-medium">
-                How is this score calculated?
+              <Info className="w-4 h-4 text-blue-500 group-hover/btn:text-blue-600 transition-colors" />
+              <span className="text-xs font-medium group-hover/btn:text-gray-900 transition-colors" style={{ color: "#020C1A" }}>
+                Score breakdown
               </span>
             </div>
-            {isConfidenceExpanded ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
+            <svg
+              className={`w-4 h-4 transition-all duration-300 ${
+                isConfidenceExpanded ? "rotate-180" : ""
+              }`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              style={{ color: "#0B0B0B" }}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+            </svg>
           </button>
 
           {isConfidenceExpanded && (
-            <div className="p-3 pt-0 space-y-2">
-              <p className="text-xs text-muted-foreground mb-3">
-                Confidence score is based on data completeness and verification
-                from multiple sources. Higher scores indicate more reliable
-                information.
+            <div className="px-3 py-3 pt-2 border-t border-gray-200 bg-gray-50 space-y-2 animate-slideInDown">
+              <p className="text-xs" style={{ color: "#020C1A" }}>
+                Based on data completeness, verification, and business signals.
               </p>
 
-              {confidenceData.breakdown.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-start justify-between text-xs py-1"
-                >
-                  <div className="flex items-start gap-2 flex-1">
-                    {item.hasIt ? (
-                      <CheckCircle2 className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
-                    ) : (
-                      <XCircle className="w-4 h-4 text-gray-300 flex-shrink-0 mt-0.5" />
-                    )}
-                    <div className="flex-1">
-                      <div className="font-medium">{item.label}</div>
-                      <div className="text-muted-foreground">{item.detail}</div>
+              <div className="space-y-1.5">
+                {confidenceData.breakdown.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-start justify-between text-xs gap-2"
+                  >
+                    <div className="flex items-start gap-2 flex-1">
+                      {item.hasIt ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-success flex-shrink-0 mt-0.5" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-muted-foreground/40 flex-shrink-0 mt-0.5" />
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="font-semibold text-foreground">{item.label}</div>
+                        <div className="text-muted-foreground text-xs">{item.detail}</div>
+                      </div>
+                    </div>
+                    <div
+                      className={`font-mono font-semibold flex-shrink-0 ${
+                        item.hasIt ? "text-success" : "text-muted-foreground/40"
+                      }`}
+                    >
+                      +{item.points}
                     </div>
                   </div>
-                  <div
-                    className={`font-semibold flex-shrink-0 ml-2 ${
-                      item.hasIt ? "text-green-600" : "text-gray-400"
-                    }`}
-                  >
-                    +{item.points}/{item.maxPoints}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
 
-              <div className="border-t pt-2 mt-2">
-                <div className="flex justify-between text-sm font-bold">
-                  <span>Total Score</span>
-                  <span className="text-primary">
-                    {confidenceData.totalScore.toFixed(0)}/
-                    {confidenceData.maxScore}
+              <div className="border-t border-gray-200 pt-2 mt-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-mono" style={{ color: "#020C1A" }}>Total</span>
+                  <span className="font-bold text-blue-600">
+                    {confidenceData.totalScore.toFixed(0)}/{confidenceData.maxScore}
                   </span>
                 </div>
               </div>
             </div>
           )}
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="space-y-4">
-        {/* Business Details */}
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <div className="flex items-center text-muted-foreground mb-1">
-              <Building2 className="w-4 h-4 mr-1" />
-              Legal Entity
+      {/* Content Section - Compact */}
+      <div className="px-3 py-2 border-t border-gray-200 space-y-2">
+        {/* Key Details Grid */}
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="min-w-0">
+            <div className="flex items-center mb-1 gap-1.5" style={{ color: "#020C1A" }}>
+              <Building2 className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="text-xs font-mono">Entity</span>
             </div>
-            <div className="font-medium">
-              {restaurant.llc_name || "Not specified"}
+            <div className="font-semibold truncate" style={{ color: "#0B1215" }}>
+              {restaurant.llc_name ? removeLLCSuffix(restaurant.llc_name) : "—"}
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center text-muted-foreground mb-1">
-              <Calendar className="w-4 h-4 mr-1" />
-              Start Date
+          <div className="min-w-0">
+            <div className="flex items-center mb-1 gap-1.5" style={{ color: "#020C1A" }}>
+              <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="text-xs font-mono">Opens</span>
             </div>
-            <div className="font-medium">
-              {formatDate(restaurant.start_date)}
+            <div className="font-semibold" style={{ color: "#0B1215" }}>
+              {formatDate(restaurant.start_date) || "—"}
             </div>
           </div>
         </div>
 
-        {/* Concept Type */}
-        {restaurant.concept_type && (
-          <div>
-            <Badge variant="outline">{restaurant.concept_type}</Badge>
-          </div>
-        )}
-
-        {/* Alcohol License */}
-        <div>
-          <div className="flex items-center text-muted-foreground mb-1">
-            <Wine className="w-4 h-4 mr-1" />
-            Alcohol License
-          </div>
+        {/* Concept & Alcohol */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {restaurant.concept_type &&
+            restaurant.concept_type.toLowerCase() !== "unknown" && (
+              <Badge variant="outline" className="text-xs">
+                {restaurant.concept_type}
+              </Badge>
+            )}
           {getAlcoholBadge(restaurant.alcohol_license_status)}
         </div>
 
-        {/* Permit Information */}
+        {/* Latest Permit */}
         {restaurant.latest_permit_date && (
-          <div className="border-t pt-3">
-            <div className="text-sm">
-              <div className="font-medium text-muted-foreground">
-                Latest Permit
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {formatDate(restaurant.latest_permit_date)} •{" "}
-                {restaurant.latest_permit_type}
-              </div>
-              {restaurant.latest_permit_desc && (
-                <div className="text-xs mt-1">
-                  {restaurant.latest_permit_desc.length > 100
-                    ? `${restaurant.latest_permit_desc.substring(0, 100)}...`
-                    : restaurant.latest_permit_desc}
-                </div>
-              )}
+          <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md text-xs">
+            <div className="font-semibold mb-1" style={{ color: "#0B1215" }}>Latest Permit</div>
+            <div style={{ color: "#020C1A" }}>
+              {formatDate(restaurant.latest_permit_date)} • {restaurant.latest_permit_type}
             </div>
+            {restaurant.latest_permit_desc && (
+              <div style={{ color: "#020C1A" }} className="mt-1 line-clamp-2">
+                {restaurant.latest_permit_desc}
+              </div>
+            )}
           </div>
         )}
 
-        {/* Action Buttons */}
-        <div className="flex gap-2 pt-2 items-start">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation(); // Prevent card click
-              onDeepDive();
-            }}
-            disabled={isDeepDiving}
-            className="flex-1"
-          >
-            <BrainCircuit className="w-4 h-4 mr-1" />
-            {isDeepDiving ? "Analyzing..." : "Deep Dive"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation(); // Prevent card click
-              onPeopleDive?.();
-            }}
-            disabled={isPeopleDiving}
-            className="flex-1"
-          >
-            <Users className="w-4 h-4 mr-1" />
-            People
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

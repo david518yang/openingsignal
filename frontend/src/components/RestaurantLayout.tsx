@@ -7,6 +7,14 @@ import { FilterPanel } from "./FilterPanel";
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { api } from "../lib/api";
 import { useMobile } from "../hooks/useMobile";
 import { Menu, Map as MapIcon, List, X, ArrowUpDown } from "lucide-react";
@@ -61,7 +69,7 @@ const RestaurantLayout = () => {
   });
 
   // Sort state
-  const [sortBy, setSortBy] = useState<string>("none");
+  const [sortBy, setSortBy] = useState<string>("date_desc");
   const sortOptions = [
     { value: "none", label: "No sorting" },
     { value: "date_desc", label: "Most recent first" },
@@ -859,17 +867,6 @@ const RestaurantLayout = () => {
                           restaurant={restaurant}
                           onClick={() => handleRestaurantSelect(restaurant)}
                           isSelected={selectedRestaurant?.id === restaurant.id}
-                          onDeepDive={() => handleDeepDive(restaurant)}
-                          isDeepDiving={
-                            isDeepDiveLoading &&
-                            selectedRestaurantForDive?.id === restaurant.id
-                          }
-                          onPeopleDive={() => handlePeopleDive(restaurant)}
-                          isPeopleDiving={
-                            isPeopleDiveLoading &&
-                            selectedRestaurantForPeopleDive?.id ===
-                              restaurant.id
-                          }
                         />
                       </div>
                     );
@@ -882,172 +879,201 @@ const RestaurantLayout = () => {
       </div>
 
       {/* Desktop Layout - Hidden on mobile */}
-      <div className="hidden md:flex h-screen bg-gray-100">
-        <div className="flex flex-col w-1/3 bg-white shadow-lg overflow-y-auto">
-          <div className="p-4 border-b">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h1 className="text-2xl font-bold">Restaurant Finder</h1>
-                <p className="text-sm text-gray-500">
-                  New Opportunities in Los Angeles
-                </p>
-              </div>
+      <div className="hidden md:flex h-screen bg-gray-50">
+        <div className="flex flex-col w-1/3 bg-white border-r border-gray-200 overflow-y-auto">
+          {/* Header Section with App Name, Search, and Controls */}
+          <div className="sticky top-0 bg-white z-10 border-b border-gray-200">
+            {/* App Name */}
+            <div className="px-6 pt-4 pb-3">
+              <h1 className="text-2xl font-bold" style={{ color: "#0B1215" }}>
+                OpeningSignal
+              </h1>
             </div>
-            <div className="mt-4">
-              <Input
-                type="text"
-                placeholder="Search by name or address..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full"
-              />
-            </div>
-          </div>
 
-          {/* Desktop Unified Control Panel with Toggle */}
-          <div className="border-b border-gray-200">
-            <button
-              onClick={() => setShowControlPanel(!showControlPanel)}
-              className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-gray-900">
-                  Filters
-                </span>
-                {hasActiveFilters && (
-                  <span className="inline-flex items-center justify-center w-5 h-5 bg-blue-100 text-blue-700 text-xs rounded font-bold">
-                    {1}
-                  </span>
-                )}
-              </div>
-              <svg
-                className={`w-5 h-5 text-gray-400 transition-transform ${
-                  showControlPanel ? "rotate-180" : ""
-                }`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 14l-7 7m0 0l-7-7m7 7V3"
+            {/* Search Bar - Clean with subtle focus */}
+            <div className="px-6 pb-4">
+              <div className="relative">
+                <svg
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  style={{ color: "#020C1A" }}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Search by name or address..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 transition-all focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  style={{ color: "#0B1215" }}
                 />
-              </svg>
-            </button>
+              </div>
+            </div>
 
-            {showControlPanel && (
-              <ControlPanel
-                isOpen={true}
-                onToggle={() => {}}
-                hasActiveFilters={hasActiveFilters}
-                confidence={selectedFilters.confidence}
-                onConfidenceChange={(values) =>
-                  setSelectedFilters((prev) => ({
-                    ...prev,
-                    confidence: values,
-                  }))
-                }
-                confidenceOptions={filterOptions.confidence_options}
-                zipCode={selectedFilters.zip_code}
-                onZipCodeChange={(values) =>
-                  setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
-                }
-                zipCodeOptions={filterOptions.zip_code_options}
-                onClearAll={handleClearAllFilters}
-              />
-            )}
-          </div>
-          <div className="flex-1 p-4 overflow-y-auto">
-            {loading ? (
-              <p>Loading restaurants...</p>
-            ) : error ? (
-              <p className="text-red-500">{error}</p>
-            ) : sortedRestaurants.length === 0 ? (
-              <p className="text-gray-500">
-                No restaurants found matching your criteria.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-gray-600">
-                    Showing {sortedRestaurants.length} restaurant
-                    {sortedRestaurants.length !== 1 ? "s" : ""}
-                  </p>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="px-2 py-1 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    {sortOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+            {/* Filter & Sort Controls - Full Width */}
+            <div className="px-4 pb-2 border-t border-gray-200 pt-1 space-y-1.5">
+              {/* Sort and Filter on same line - Full Width */}
+              <div className="flex items-center gap-2">
+                {/* Sort Dropdown */}
+                <div className="flex-1">
+                  <Select value={sortBy} onValueChange={setSortBy}>
+                    <SelectTrigger style={{ color: "#0B1215" }} className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sortOptions.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                {/* Recently Added Filter Checkbox */}
-                {mostRecentDate && recentlyAddedIds.size > 0 && (
-                  <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                    <input
-                      type="checkbox"
-                      id="recently-added"
-                      checked={showRecentlyAdded}
-                      onChange={(e) => setShowRecentlyAdded(e.target.checked)}
-                      className="w-5 h-5 text-blue-600 rounded cursor-pointer"
+                {/* Filter Popover */}
+                <Popover
+                  open={showControlPanel}
+                  onOpenChange={setShowControlPanel}
+                >
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 flex-1 border-gray-300 text-gray-700 hover:bg-gray-50 hover:text-gray-900 focus:ring-blue-500 justify-start h-9"
+                    >
+                      <svg
+                        className="w-4 h-4 flex-shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        style={{ color: "#0B1215" }}
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"
+                        />
+                      </svg>
+                      <span style={{ color: "#0B1215" }}>Filters</span>
+                      {hasActiveFilters && (
+                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
+                          {selectedFilters.confidence.length +
+                            selectedFilters.zip_code.length}
+                        </span>
+                      )}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-96 p-3 bg-white border-gray-300">
+                    <ControlPanel
+                      isOpen={true}
+                      onToggle={() => {}}
+                      hasActiveFilters={hasActiveFilters}
+                      confidence={selectedFilters.confidence}
+                      onConfidenceChange={(values) =>
+                        setSelectedFilters((prev) => ({
+                          ...prev,
+                          confidence: values,
+                        }))
+                      }
+                      confidenceOptions={filterOptions.confidence_options}
+                      zipCode={selectedFilters.zip_code}
+                      onZipCodeChange={(values) =>
+                        setSelectedFilters((prev) => ({
+                          ...prev,
+                          zip_code: values,
+                        }))
+                      }
+                      zipCodeOptions={filterOptions.zip_code_options}
+                      onClearAll={handleClearAllFilters}
+                      showRecentlyAdded={showRecentlyAdded}
+                      onRecentlyAddedChange={setShowRecentlyAdded}
+                      recentlyAddedCount={recentlyAddedIds.size}
+                      mostRecentDate={mostRecentDate}
                     />
-                    <label
-                      htmlFor="recently-added"
-                      className="flex-1 cursor-pointer"
-                    >
-                      <span className="font-medium text-gray-900">
-                        Recently Added
-                      </span>
-                      <span className="text-sm text-gray-600 block">
-                        {recentlyAddedIds.size} restaurants added on{" "}
-                        {new Date(mostRecentDate).toLocaleDateString("en-US", {
-                          year: "numeric",
-                          month: "long",
-                          day: "numeric",
-                        })}
-                      </span>
-                    </label>
-                  </div>
-                )}
-                {sortedRestaurants.map((restaurant, index) => {
-                  return (
-                    <div
-                      key={restaurant.id}
-                      ref={(el) => {
-                        if (el) {
-                          cardRefs.current.set(String(restaurant.id), el);
-                        } else {
-                          cardRefs.current.delete(String(restaurant.id));
-                        }
-                      }}
-                    >
-                      <RestaurantCard
-                        restaurant={restaurant}
-                        onClick={() => handleRestaurantSelect(restaurant)}
-                        isSelected={selectedRestaurant?.id === restaurant.id}
-                        onDeepDive={() => handleDeepDive(restaurant)}
-                        isDeepDiving={
-                          isDeepDiveLoading &&
-                          selectedRestaurantForDive?.id === restaurant.id
-                        }
-                        onPeopleDive={() => handlePeopleDive(restaurant)}
-                        isPeopleDiving={
-                          isPeopleDiveLoading &&
-                          selectedRestaurantForPeopleDive?.id === restaurant.id
-                        }
-                      />
-                    </div>
-                  );
-                })}
+                  </PopoverContent>
+                </Popover>
               </div>
-            )}
+            </div>
+          </div>
+
+          {/* Restaurant List */}
+          <div className="flex-1 overflow-y-auto bg-white">
+            <div className="px-6 py-4">
+              {loading ? (
+                <div className="flex flex-col items-center justify-center py-12">
+                  <div className="w-10 h-10 border-2 border-primary/20 border-t-primary rounded-full animate-spin mb-4"></div>
+                  <p className="text-muted-foreground text-sm font-medium">
+                    Loading...
+                  </p>
+                </div>
+              ) : error ? (
+                <div className="p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
+                  <p className="text-destructive text-sm font-medium">
+                    {error}
+                  </p>
+                </div>
+              ) : sortedRestaurants.length === 0 ? (
+                <div className="text-center py-12">
+                  <p className="text-muted-foreground text-sm">
+                    No restaurants found matching your criteria.
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  {/* Results Header - Simplified */}
+                  <div className=" border-b border-gray-200">
+                    <p
+                      className="text-lg font-semibold mt-1"
+                      style={{ color: "#0B1215" }}
+                    >
+                      {sortedRestaurants.length}{" "}
+                      <span className="text-blue-600">
+                        {sortedRestaurants.length !== 1 ? "leads" : "lead"}
+                      </span>
+                    </p>
+                  </div>
+
+                  {/* Restaurant Cards */}
+                  <div className="space-y-2">
+                    {sortedRestaurants.map((restaurant, index) => {
+                      return (
+                        <div
+                          key={restaurant.id}
+                          ref={(el) => {
+                            if (el) {
+                              cardRefs.current.set(String(restaurant.id), el);
+                            } else {
+                              cardRefs.current.delete(String(restaurant.id));
+                            }
+                          }}
+                          className="animate-slideInUp"
+                          style={{
+                            animationDelay: `${Math.min(index * 50, 300)}ms`,
+                          }}
+                        >
+                          <RestaurantCard
+                            restaurant={restaurant}
+                            onClick={() => handleRestaurantSelect(restaurant)}
+                            isSelected={
+                              selectedRestaurant?.id === restaurant.id
+                            }
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         <div className="w-2/3">

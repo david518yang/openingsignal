@@ -206,14 +206,14 @@ export default function TerritoryJobCreator() {
   const estimatedTimeMinutes = Math.ceil(estimatedTimeSeconds / 60);
 
   return (
-    <div className="bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-xl font-bold text-gray-900 mb-4">
-        Create Territory Job
+    <div className="glass rounded-lg p-6 md:p-8 border border-primary/20 animate-slideInUp">
+      <h2 className="text-2xl font-syne font-bold text-foreground mb-6">
+        Start Enrichment Job
       </h2>
 
       {/* ZIP Codes Input */}
-      <div className="mb-3">
-        <label className="block text-xs font-semibold text-gray-700 mb-1 uppercase tracking-wide">
+      <div className="mb-5">
+        <label className="block text-xs font-mono font-semibold text-muted-foreground mb-2 uppercase tracking-widest">
           ZIP Codes
         </label>
         <input
@@ -221,38 +221,54 @@ export default function TerritoryJobCreator() {
           value={zipCodes}
           onChange={(e) => setZipCodes(e.target.value)}
           placeholder="90001, 90002, 90210"
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none text-sm"
+          className="w-full px-4 py-2.5 bg-card border border-border/40 rounded-lg text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 outline-none text-sm font-syne transition-all"
           disabled={isLoading}
         />
+        <p className="text-xs text-muted-foreground mt-1.5">
+          Enter comma-separated ZIP codes to search
+        </p>
       </div>
 
       {/* Min Confidence Score */}
-      <div className="mb-3">
-        <div className="flex justify-between items-center mb-1">
-          <label className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
-            Confidence Score
+      <div className="mb-5">
+        <div className="flex justify-between items-center mb-3">
+          <label className="text-xs font-mono font-semibold text-muted-foreground uppercase tracking-widest">
+            Minimum Confidence
           </label>
-          <span className="text-sm font-medium text-blue-600">
+          <span className="text-sm font-syne font-bold text-primary">
             {minConfidence}%
           </span>
         </div>
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={minConfidence}
-          onChange={(e) => setMinConfidence(parseInt(e.target.value))}
-          className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-500"
-          disabled={isLoading}
-        />
+        <div className="px-1">
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={minConfidence}
+            onChange={(e) => setMinConfidence(parseInt(e.target.value))}
+            className="w-full h-2 bg-muted/30 rounded-full appearance-none cursor-pointer accent-primary"
+            disabled={isLoading}
+          />
+        </div>
+        <div className="flex justify-between text-xs text-muted-foreground/60 mt-2">
+          <span>Low confidence</span>
+          <span>High confidence</span>
+        </div>
       </div>
 
-      {/* Button */}
-      <div className="mb-3">
+      {/* Buttons */}
+      <div className="grid grid-cols-2 gap-3 mb-5">
+        <button
+          onClick={handleEstimate}
+          disabled={isLoading}
+          className="px-4 py-2.5 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
+        >
+          {isLoading ? "..." : "Estimate"}
+        </button>
         <button
           onClick={handleCreateJob}
           disabled={isLoading}
-          className="w-full px-4 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:bg-gray-400 disabled:cursor-not-allowed font-semibold text-sm transition-colors"
+          className="px-4 py-2.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
         >
           {isLoading ? "Processing..." : "Create Job"}
         </button>
@@ -260,13 +276,18 @@ export default function TerritoryJobCreator() {
 
       {/* Estimate Display */}
       {estimatedCount !== null && estimatedCount > 0 && (
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-3 text-xs">
-          <div className="flex justify-between items-center">
-            <span>
-              <strong>{estimatedCount}</strong> restaurants estimated
-            </span>
-            <span className="text-gray-600">
-              ~{estimatedTimeMinutes}s processing time
+        <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 mb-5 animate-slideInUp">
+          <div className="flex justify-between items-start gap-4">
+            <div>
+              <p className="text-sm font-syne font-bold text-foreground">
+                {estimatedCount} restaurants found
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                ~{estimatedTimeMinutes}s processing time expected
+              </p>
+            </div>
+            <span className="text-xs font-mono text-primary font-semibold px-2 py-1 bg-primary/20 rounded">
+              Ready
             </span>
           </div>
         </div>
@@ -274,59 +295,60 @@ export default function TerritoryJobCreator() {
 
       {/* Error Display */}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-3">
-          <p className="text-xs text-red-600">{error}</p>
+        <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 mb-5 animate-slideInUp">
+          <p className="text-xs text-destructive font-medium">{error}</p>
         </div>
       )}
 
       {/* Progress Display */}
       {progress && jobMetadata && (
-        <div className="bg-white rounded-lg shadow-md p-6 mt-6">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-lg font-bold text-gray-900">Job Progress</h3>
+        <div className="bg-card rounded-lg border border-border/40 p-6 mt-8 space-y-5 animate-slideInUp">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-syne font-bold text-foreground">Progress</h3>
             <div className="flex items-center gap-2">
               <div
-                className={`w-2 h-2 rounded-full ${
-                  isConnected ? "bg-green-500" : "bg-red-500"
+                className={`w-2.5 h-2.5 rounded-full transition-colors ${
+                  isConnected ? "bg-success animate-pulse" : "bg-destructive"
                 }`}
               />
-              <span className="text-xs text-gray-600">
-                {isConnected ? "Live" : "Reconnecting..."}
+              <span className="text-xs font-mono text-muted-foreground">
+                {isConnected ? "LIVE" : "RECONNECTING..."}
               </span>
             </div>
           </div>
 
           {/* Status Badge */}
-          <div className="mb-3">
+          <div>
             <span
-              className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 progress.status === "completed"
-                  ? "bg-green-100 text-green-800"
+                  ? "bg-success/20 text-success"
                   : progress.status === "failed"
-                  ? "bg-red-100 text-red-800"
-                  : "bg-blue-100 text-blue-800"
+                  ? "bg-destructive/20 text-destructive"
+                  : "bg-primary/20 text-primary"
               }`}
             >
+              <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
               {progress.status === "completed"
-                ? "✓ COMPLETED"
+                ? "COMPLETED"
                 : progress.status === "failed"
-                ? "✗ FAILED"
-                : "⟳ PROCESSING"}
+                ? "FAILED"
+                : "PROCESSING"}
             </span>
           </div>
 
           {/* Progress Bar */}
-          <div className="mb-3">
-            <div className="flex justify-between text-xs font-medium mb-1">
-              <span>Progress</span>
-              <span className="text-blue-600">
+          <div>
+            <div className="flex justify-between text-xs font-mono text-muted-foreground mb-2">
+              <span>PROGRESS</span>
+              <span className="text-primary font-bold">
                 {progress.progress_percentage.toFixed(0)}%
               </span>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+            <div className="w-full bg-muted/30 rounded-full h-2 overflow-hidden">
               <div
                 className={`h-2 rounded-full transition-all duration-300 ${
-                  progress.status === "failed" ? "bg-red-500" : "bg-blue-500"
+                  progress.status === "failed" ? "bg-destructive" : "bg-primary"
                 }`}
                 style={{ width: `${progress.progress_percentage}%` }}
               />
@@ -334,24 +356,24 @@ export default function TerritoryJobCreator() {
           </div>
 
           {/* Compact Stats */}
-          <div className="grid grid-cols-3 gap-2 text-center mb-3 bg-gray-50 rounded-lg p-3">
-            <div>
-              <p className="text-lg font-bold text-gray-900">
+          <div className="grid grid-cols-3 gap-3 bg-muted/10 rounded-lg p-4">
+            <div className="text-center">
+              <p className="text-2xl font-syne font-bold text-foreground">
                 {progress.total_restaurants}
               </p>
-              <p className="text-xs text-gray-600">Total</p>
+              <p className="text-xs text-muted-foreground mt-1">Total</p>
             </div>
-            <div>
-              <p className="text-lg font-bold text-blue-600">
+            <div className="text-center border-l border-r border-border/20">
+              <p className="text-2xl font-syne font-bold text-primary">
                 {progress.processed_restaurants}
               </p>
-              <p className="text-xs text-gray-600">Processed</p>
+              <p className="text-xs text-muted-foreground mt-1">Processed</p>
             </div>
-            <div>
-              <p className="text-lg font-bold text-green-600">
+            <div className="text-center">
+              <p className="text-2xl font-syne font-bold text-success">
                 {progress.successful_contacts}
               </p>
-              <p className="text-xs text-gray-600">With Contact</p>
+              <p className="text-xs text-muted-foreground mt-1">Found</p>
             </div>
           </div>
 
@@ -361,16 +383,17 @@ export default function TerritoryJobCreator() {
               onClick={() => {
                 window.location.href = `/territory/results/${jobMetadata.id}`;
               }}
-              className="w-full px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 font-semibold text-sm transition-colors"
+              className="w-full px-4 py-3 bg-gradient-to-r from-success to-success/80 text-white rounded-lg hover:shadow-lg font-semibold text-sm transition-all flex items-center justify-center gap-2"
             >
-              View Results on Map →
+              <span>View Results</span>
+              <span>→</span>
             </button>
           )}
 
           {/* Error Message */}
           {progress.status === "failed" && progress.error_message && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-2 mt-3">
-              <p className="text-xs text-red-600">{progress.error_message}</p>
+            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 mt-4">
+              <p className="text-xs text-destructive font-medium">{progress.error_message}</p>
             </div>
           )}
         </div>
