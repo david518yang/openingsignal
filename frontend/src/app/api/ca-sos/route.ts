@@ -40,12 +40,6 @@ export async function POST(request: NextRequest) {
 
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
-    console.log('🔍 CA SOS Search Request:', {
-      business_name,
-      backend_url: backendUrl,
-      timestamp: new Date().toISOString(),
-    });
-
     // Call the backend CA SOS endpoint
     const response = await fetch(`${backendUrl}/api/ca-sos/search`, {
       method: 'POST',
@@ -53,32 +47,13 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ business_name }),
-      // Disable SSL verification for self-signed certificates in development
-      // This is only safe because we trust the backend server
-      ...(process.env.NODE_ENV === 'development' && {
-        // @ts-ignore - Node.js fetch supports this in Node 18+
-        reject_unauthorized: false,
-      }),
     });
 
     const data = await response.json();
 
-    console.log('✅ CA SOS Search Success:', {
-      business_name,
-      success: data.success,
-      entity_found: !!data.entity?.title,
-      people_count: data.people?.length || 0,
-      timestamp: new Date().toISOString(),
-    });
-
     return NextResponse.json(data);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
-
-    console.error('❌ CA SOS Search Error:', {
-      error: errorMessage,
-      timestamp: new Date().toISOString(),
-    });
 
     return NextResponse.json(
       {

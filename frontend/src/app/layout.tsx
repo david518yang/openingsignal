@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import {
+  ClerkProvider,
+  SignedIn,
+} from "@clerk/nextjs";
+import BottomSidebar from "../components/BottomSidebar";
 import "./globals.css";
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -33,10 +38,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-sans antialiased">
-        <main className="min-h-screen bg-background">{children}</main>
-      </body>
-    </html>
+    <ClerkProvider>
+      <html lang="en" className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}>
+        <body className="font-sans antialiased">
+          <SignedIn>
+            <BottomSidebar />
+          </SignedIn>
+          <main className="bg-background">{children}</main>
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
