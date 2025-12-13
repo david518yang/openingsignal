@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -79,9 +77,25 @@
     @apply border-border;
   }
 
+  html {
+    overflow-x: hidden;
+  }
+
   body {
     @apply bg-background text-foreground font-sans;
-    font-family: "Roboto", sans-serif;
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* When the signed-in sidebar is visible, pad only the marketing landing page. */
+  .app-sidebar-open #landing-page {
+    padding-left: 5rem; /* 80px */
+  }
+
+  @media (max-width: 640px) {
+    .app-sidebar-open #landing-page {
+      padding-left: 0;
+    }
   }
 
   h1,
@@ -184,6 +198,26 @@
 
   .animate-pulse-subtle {
     animation: pulse-subtle 2s ease-in-out infinite;
+  }
+
+  /* Infinite logo marquee for landing page */
+  @keyframes os-marquee {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  .animate-os-marquee {
+    animation: os-marquee 22s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-os-marquee {
+      animation: none;
+    }
   }
 
   /* Stagger animations for sequences */

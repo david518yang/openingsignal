@@ -1,23 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { territoryJobsAPI } from '@/lib/api/territory-jobs';
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { zip_codes, filters } = body;
-
-    // Validate input
-    if (!zip_codes || !Array.isArray(zip_codes) || zip_codes.length === 0) {
-      return NextResponse.json(
-        { error: 'zip_codes is required and must be a non-empty array' },
-        { status: 400 }
-      );
-    }
-
-    // Create job
-    const job = await territoryJobsAPI.createJob({ zip_codes, filters });
-
-    return NextResponse.json(job);
+    // Backend removed: this endpoint previously created a long-running batch job.
+    // Placeholder until Modal container-based job runner is deployed.
+    await request.json().catch(() => null);
+    return NextResponse.json(
+      {
+        error:
+          "Territory job creation is temporarily disabled. Placeholder until Modal container runner is deployed.",
+      },
+      { status: 501 }
+    );
   } catch (error) {
     console.error('Error creating territory job:', error);
     return NextResponse.json(
@@ -29,13 +23,15 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const offset = parseInt(searchParams.get('offset') || '0');
-
-    const jobs = await territoryJobsAPI.listJobs(limit, offset);
-
-    return NextResponse.json(jobs);
+    // Backend removed: no job storage/listing yet.
+    void request;
+    return NextResponse.json(
+      {
+        error:
+          "Territory job listing is not available. Placeholder until Modal runner + storage is implemented.",
+      },
+      { status: 501 }
+    );
   } catch (error) {
     console.error('Error listing territory jobs:', error);
     return NextResponse.json(

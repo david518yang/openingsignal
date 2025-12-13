@@ -1,19 +1,44 @@
 "use client";
 
-import { useUser, useClerk } from "@clerk/nextjs";
-import { useState } from "react";
+import { supabase } from "@/lib/supabase-client";
+import { useEffect, useState } from "react";
 
 export default function TestPage() {
-  const { user, isLoaded } = useUser();
-  const { signOut } = useClerk();
+  const [user, setUser] = useState<any>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        setUser(session?.user || null);
+      } catch (error) {
+        console.error("Error checking auth:", error);
+      } finally {
+        setIsLoaded(true);
+      }
+    };
+
+    checkAuth();
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        setUser(session?.user || null);
+      }
+    );
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, []);
 
   const handleLogout = async () => {
     setLoading(true);
     try {
-      await signOut(() => {
-        window.location.href = "/";
-      });
+      await supabase.auth.signOut();
+      window.location.href = "/";
     } catch (error) {
       console.error("Logout error:", error);
       setLoading(false);
@@ -44,17 +69,11 @@ export default function TestPage() {
                 <>
                   <div>
                     <p className="text-sm text-muted-foreground">Email</p>
-                    <p className="font-semibold">{user.primaryEmailAddress?.emailAddress}</p>
+                    <p className="font-semibold">{user.email}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">User ID</p>
                     <p className="font-mono text-sm break-all">{user.id}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Paid Status</p>
-                    <p className="font-semibold text-lg">
-                      {user.publicMetadata?.paid === true ? "✅ PAID" : "❌ NOT PAID"}
-                    </p>
                   </div>
                 </>
               )}

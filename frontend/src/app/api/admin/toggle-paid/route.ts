@@ -1,41 +1,57 @@
-import { auth } from "@clerk/nextjs/server";
-import { clerkClient } from "@clerk/nextjs/server";
+import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 export async function POST(req: NextRequest) {
   try {
-    // Verify the request is authenticated
-    const { userId: authUserId } = await auth();
-
-    if (!authUserId) {
+    // Get auth token from Authorization header
+    const authHeader = req.headers.get("authorization");
+    if (!authHeader) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    const { userId, paid } = await req.json();
+    // Verify the token with Supabase
+    const supabase = createClient(supabaseUrl!, supabaseAnonKey!);
+    const token = authHeader.replace("Bearer ", "");
 
-    // Security: Users can only modify their own paid status
-    // For production, you'd want to add a proper admin check
-    if (userId !== authUserId) {
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
       return NextResponse.json(
-        { error: "Can only modify your own paid status" },
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const { userId, tier } = await req.json();
+
+    // Security: Users can only modify their own status
+    // For production, you'd want to add a proper admin check
+    if (userId !== user.id) {
+      return NextResponse.json(
+        { error: "Can only modify your own status" },
         { status: 403 }
       );
     }
 
-    // Update the user's public metadata
-    const client = await clerkClient();
-    await client.users.updateUser(userId, {
-      publicMetadata: {
-        paid: paid === true,
-      },
-    });
+    // Update the user's tier in Supabase
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .update({ tier: tier || null })
+      .eq("user_id", userId);
+
+    if (updateError) {
+      throw updateError;
+    }
 
     return NextResponse.json({
       success: true,
-      message: `User paid status updated to ${paid}`,
+      message: `User tier updated to ${tier}`,
     });
   } catch (error) {
     console.error("Error updating paid status:", error);

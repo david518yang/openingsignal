@@ -1,27 +1,41 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
 // Define public routes that don't require authentication
-const isPublicRoute = createRouteMatcher([
+const publicRoutes = [
   "/",
-  "/sign-in(.*)",
-  "/sign-up(.*)",
+  "/sign-in",
+  "/sign-up",
   "/paywall",
   "/test",
   "/success",
   "/checkout/success",
-  "/api(.*)", // API routes - don't protect but allow auth() to be called
-]);
+];
 
-export default clerkMiddleware(async (auth, req) => {
-  // If user is trying to access a protected route
-  if (!isPublicRoute(req)) {
-    // Protect the route - requires authentication
-    await auth.protect();
-    // Don't check paid status here - let the client component handle it
-    // This avoids caching issues and is more reliable
+export function middleware(req: NextRequest) {
+  const pathname = req.nextUrl.pathname;
+
+  // Check if the route is public
+  const isPublicRoute = publicRoutes.some(route => {
+    if (route === "/") return pathname === "/";
+    return pathname === route || pathname.startsWith(route + "/");
+  });
+
+  // Allow API routes and static files to pass through
+  if (pathname.startsWith("/api/") || pathname.startsWith("/_next/")) {
+    return NextResponse.next();
   }
-});
+
+  // Public routes don't require authentication
+  if (isPublicRoute) {
+    return NextResponse.next();
+  }
+
+  // Protected routes - middleware doesn't enforce auth here
+  // Instead, use client-side components to check auth state
+  // This avoids issues with redirects and SSR
+  return NextResponse.next();
+}
 
 export const config = {
   matcher: [

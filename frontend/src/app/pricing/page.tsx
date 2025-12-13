@@ -1,25 +1,43 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePaidStatus } from "@/hooks/usePaidStatus";
+import { supabase } from "@/lib/supabase-client";
 
 export default function PricingPage() {
-  const { user, isLoaded } = useUser();
   const router = useRouter();
+  const { isPaid, isLoaded } = usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const isPaid = user?.publicMetadata?.paid === true;
 
   const handleCheckout = async () => {
     setLoading(true);
     setError("");
 
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) {
+        setError("Please sign in to subscribe.");
+        setLoading(false);
+        return;
+      }
+
+      const appUrl =
+        typeof window !== "undefined"
+          ? window.location.origin
+          : process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
       const response = await fetch("/api/stripe/create-checkout-session", {
         method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
       });
 
       if (!response.ok) {

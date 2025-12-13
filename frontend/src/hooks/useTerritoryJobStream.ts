@@ -2,10 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-const BACKEND_API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL
-  ? `${process.env.NEXT_PUBLIC_BACKEND_URL}/api/territory-jobs`
-  : "https://api.openingsignal.com/api/territory-jobs";
-
 export interface JobProgress {
   job_id: string;
   status: "pending" | "processing" | "completed" | "failed" | "cancelled";
@@ -49,7 +45,7 @@ export function useTerritoryJobStream(
     const connect = () => {
       try {
         setIsConnected(false);
-        const streamUrl = `${BACKEND_API_BASE}/${jobId}/stream`;
+        const streamUrl = `/api/territory-jobs/${jobId}/stream`;
         console.log("[Stream] Attempting to connect to:", streamUrl);
         eventSource = new EventSource(streamUrl);
 

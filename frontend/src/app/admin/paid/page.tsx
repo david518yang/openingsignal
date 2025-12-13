@@ -1,12 +1,44 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
-import { useState } from "react";
+import { supabase } from "@/lib/supabase-client";
+import { useEffect, useState } from "react";
 
 export default function AdminPaidPage() {
-  const { user, isLoaded } = useUser();
+  const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    const loadUserData = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+
+        if (!session) {
+          setIsLoaded(true);
+          return;
+        }
+
+        setUser(session.user);
+
+        // Load user profile
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("tier")
+          .eq("user_id", session.user.id)
+          .single();
+
+        setProfile(prof);
+        setIsLoaded(true);
+      } catch (error) {
+        console.error("Error loading user data:", error);
+        setIsLoaded(true);
+      }
+    };
+
+    loadUserData();
+  }, []);
 
   if (!isLoaded) {
     return <div className="p-8">Loading...</div>;
@@ -16,21 +48,29 @@ export default function AdminPaidPage() {
     return <div className="p-8">Not authenticated</div>;
   }
 
-  const isPaid = user.publicMetadata?.paid === true;
+  const isPaid = !!profile?.tier;
 
   const togglePaidStatus = async () => {
     setLoading(true);
     setMessage("");
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setMessage("Error: Not authenticated");
+        setLoading(false);
+        return;
+      }
+
       const response = await fetch("/api/admin/toggle-paid", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
           userId: user.id,
-          paid: !isPaid,
+          tier: !isPaid ? null : "pro",
         }),
       });
 
@@ -38,11 +78,14 @@ export default function AdminPaidPage() {
         setMessage(
           `Successfully ${!isPaid ? "enabled" : "disabled"} paid access. Reloading...`
         );
-        // Reload user data multiple times to ensure sync
-        await user.reload();
-        // Wait a bit and reload again
+        // Reload user profile
         setTimeout(async () => {
-          await user.reload();
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("tier")
+            .eq("user_id", user.id)
+            .single();
+          setProfile(prof);
         }, 500);
       } else {
         const error = await response.json();
@@ -64,7 +107,7 @@ export default function AdminPaidPage() {
           <div className="space-y-4">
             <div>
               <p className="text-sm text-muted-foreground">Current User</p>
-              <p className="text-lg font-semibold">{user.primaryEmailAddress?.emailAddress}</p>
+              <p className="text-lg font-semibold">{user.email}</p>
             </div>
 
             <div>

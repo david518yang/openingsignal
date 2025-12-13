@@ -1,29 +1,6 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
-
-if (!API_BASE_URL) {
-  console.error("NEXT_PUBLIC_API_URL is not set");
-  throw new Error("API URL not configured");
-}
-
-// TypeScript assertion: we know API_BASE_URL is defined after the check above
-const API_URL = API_BASE_URL as string;
-
-// Debug function to check API connectivity
-const checkApiHealth = async () => {
-  try {
-    const response = await fetch(`${API_URL}/`);
-    if (!response.ok) {
-      console.error("API health check failed:", response.statusText);
-      return false;
-    }
-    const data = await response.json();
-    console.log("API health check successful:", data);
-    return true;
-  } catch (error) {
-    console.error("API health check error:", error);
-    return false;
-  }
-};
+// The app no longer depends on an external backend base URL.
+// All API calls should target Next.js Route Handlers (same-origin).
+const API_URL = "";
 
 export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
@@ -85,7 +62,7 @@ export class RestaurantAPI {
   private baseUrl: string;
 
   constructor(baseUrl?: string) {
-    this.baseUrl = baseUrl || API_URL;
+    this.baseUrl = baseUrl ?? API_URL;
     console.log("RestaurantAPI initialized with baseUrl:", this.baseUrl);
   }
 

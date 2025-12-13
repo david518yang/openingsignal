@@ -1,141 +1,105 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
+import HeroMap from "@/components/landing/HeroMap";
+import HeroCarousel from "@/components/landing/HeroCarousel";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useInitializeUserProfile } from "@/hooks/useInitializeUserProfile";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase-client";
+
+const focusStyle = {
+  position: "relative" as const,
+  padding: "0.15em 0.35em",
+  borderRadius: "0.5rem",
+  background: "rgba(240, 243, 248, 0.9)",
+  boxShadow:
+    "0 10px 30px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8)",
+};
 
 export default function LandingPage() {
-  const router = useRouter();
-  const { user, isLoaded } = useUser();
+  const [session, setSession] = useState<any>(null);
 
-  // Initialize user profile in Supabase on first load
-  useInitializeUserProfile();
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+    });
 
-  // Show a minimal loading state while Clerk is loading
-  if (!isLoaded) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
-        <div className="flex items-center gap-2">
-          <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
-          <p className="text-muted-foreground">Loading...</p>
-        </div>
-      </div>
-    );
-  }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
 
-  // Signed in state
-  if (user) {
-    return (
-      <div className="ml-20 flex min-h-screen flex-col items-center justify-center px-4 py-12">
-        <div className="text-center max-w-2xl space-y-8">
-          <div>
-            <h2 className="text-4xl font-bold">Welcome back! 👋</h2>
-            <p className="mt-4 text-lg text-muted-foreground">
-              What would you like to do today?
-            </p>
-          </div>
+    return () => subscription.unsubscribe();
+  }, []);
 
-          <div className="grid gap-4 sm:grid-cols-2 pt-6">
-            <button
-              onClick={() => router.push("/restaurantmap")}
-              className="rounded-lg bg-primary px-6 py-4 font-semibold text-primary-foreground hover:bg-primary/90 transition text-left space-y-1 cursor-pointer"
-            >
-              <div className="text-3xl">🗺️</div>
-              <div>View Restaurant Map</div>
-              <div className="text-sm font-normal text-primary-foreground/80">
-                Explore opportunities on interactive map
-              </div>
-            </button>
-            <button
-              onClick={() => router.push("/territory/search")}
-              className="rounded-lg border border-border px-6 py-4 font-semibold hover:bg-secondary transition text-left space-y-1 cursor-pointer"
-            >
-              <div className="text-3xl">🔍</div>
-              <div>Territory Search</div>
-              <div className="text-sm font-normal text-muted-foreground">
-                Find new restaurant openings
-              </div>
-            </button>
-          </div>
+  return (
+    <div className="flex flex-col bg-[#d4d7dd] text-slate-900">
+      <section className="pb-6 pt-4 w-full px-6 sm:px-10 lg:px-16">
+        <div className="mx-auto w-full max-w-5xl">
+          <header className="mb-8 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Link
+                href="/"
+                className="text-xl font-bold tracking-tight text-slate-900 transition hover:opacity-80"
+              >
+                OpeningSignal
+              </Link>
+            </div>
+            <div className="flex items-center gap-3">
+              <Link
+                href={session ? "/restaurantmap" : "/sign-in"}
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+              >
+                {session ? "Dashboard" : "Sign In"}
+              </Link>
+              <Link
+                href={session ? "/restaurantmap" : "/sign-up"}
+                className="inline-flex items-center gap-2 rounded-full bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg hover:shadow-[#3B82F6]/30"
+              >
+                Find Leads
+                <ArrowUpRight size={16} />
+              </Link>
+            </div>
+          </header>
 
-          <div className="border-t border-border pt-8 mt-8">
-            <p className="text-muted-foreground mb-4">Subscription Status</p>
-            <div className="inline-block rounded-lg border border-border bg-secondary/50 px-4 py-2">
-              <p className="text-sm">
-                Plan: <span className="font-semibold">Check Settings</span>
+          <div className="mt-10 flex flex-col items-center justify-center gap-4 text-center sm:mt-12">
+            <div className="space-y-3 max-w-3xl">
+              <h1 className="text-4xl font-semibold leading-tight sm:text-6xl">
+                Find New Restaurants
+                <br />
+                <span style={focusStyle} className="mt-1 inline-block">
+                  before they open
+                </span>
+              </h1>
+              <p className="mt-6 text-sm text-slate-600">
+                OpeningSignal surfaces early restaurant leads across LA by
+                <br />
+                tracking permits, licenses, inspections, and online signals.
               </p>
             </div>
-            <button
-              onClick={() => router.push("/settings")}
-              className="mt-4 block text-primary hover:underline text-sm cursor-pointer"
-            >
-              Manage Subscription →
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link
+                href={session ? "/restaurantmap" : "/sign-up"}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#10B981]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea568] hover:shadow-xl hover:shadow-[#10B981]/30"
+              >
+                Find leads in your territory
+                <ArrowUpRight size={16} />
+              </Link>
+            </div>
 
-  // Signed out state (default for unauthenticated users)
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
-      <div className="max-w-2xl space-y-12 text-center">
-        {/* Hero Section */}
-        <div className="space-y-6">
-          <h1 className="text-6xl font-bold tracking-tight">
-            Find Restaurant Opportunities
-          </h1>
-          <p className="text-xl text-muted-foreground">
-            Discover upcoming restaurant openings in Los Angeles and unlock POS sales opportunities.
-          </p>
+            <div className="mt-2 w-full max-w-4xl">
+              <HeroCarousel />
+            </div>
+          </div>
         </div>
+      </section>
 
-        {/* CTA Buttons */}
-        <div className="space-y-4">
-          <p className="text-lg font-medium">Get started today</p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <button
-              onClick={() => router.push("/sign-up")}
-              className="rounded-lg bg-primary px-8 py-4 font-semibold text-primary-foreground hover:bg-primary/90 transition cursor-pointer"
-            >
-              Sign Up Free
-            </button>
-            <button
-              onClick={() => router.push("/sign-in")}
-              className="rounded-lg border border-primary bg-transparent px-8 py-4 font-semibold text-primary hover:bg-primary/10 transition cursor-pointer"
-            >
-              Sign In
-            </button>
-          </div>
+      <section className="w-full px-6 pb-32 sm:px-10 lg:px-16">
+        <div className="mx-auto w-full max-w-5xl">
+          <HeroMap />
         </div>
-
-        {/* Features */}
-        <div className="grid gap-8 pt-8 sm:grid-cols-3">
-          <div className="space-y-2">
-            <div className="text-4xl">📊</div>
-            <h3 className="font-semibold">Real-time Data</h3>
-            <p className="text-sm text-muted-foreground">
-              Access live opening information
-            </p>
-          </div>
-          <div className="space-y-2">
-            <div className="text-4xl">🗺️</div>
-            <h3 className="font-semibold">Interactive Maps</h3>
-            <p className="text-sm text-muted-foreground">
-              Visualize opportunities by location
-            </p>
-          </div>
-          <div className="space-y-2">
-            <div className="text-4xl">🎯</div>
-            <h3 className="font-semibold">Territory Tools</h3>
-            <p className="text-sm text-muted-foreground">
-              Batch process and analyze areas
-            </p>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }

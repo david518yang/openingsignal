@@ -1,5 +1,7 @@
+'use client'
+
 import { useEffect } from "react";
-import { useUser } from "@clerk/nextjs";
+import { supabase } from "@/lib/supabase-client";
 
 /**
  * Hook: Initialize user profile in Supabase after signup
@@ -14,27 +16,47 @@ import { useUser } from "@clerk/nextjs";
  *   }
  */
 export function useInitializeUserProfile() {
-  const { user, isLoaded } = useUser();
-
   useEffect(() => {
-    if (!isLoaded || !user) {
-      return;
-    }
+    const initializeProfile = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
 
-    // Initialize profile in background
-    initializeUserProfile(user.id, user.primaryEmailAddress?.emailAddress);
-  }, [user?.id, isLoaded]);
+      if (!session) {
+        return;
+      }
+
+      const userId = session.user.id;
+      const email = session.user.email;
+
+      // Initialize profile in background
+      initializeUserProfile(userId, email);
+    };
+
+    initializeProfile();
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (event === "SIGNED_IN" && session) {
+          initializeUserProfile(session.user.id, session.user.email);
+        }
+      }
+    );
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, []);
 }
 
 /**
  * Create user profile in Supabase if it doesn't exist
  *
  * This should be called:
- * 1. After user completes signup (on ClerkProvider mount)
+ * 1. After user completes signup (on auth state change)
  * 2. On landing page for all signed-in users
  * 3. As a safety check on protected pages
  *
- * It's safe to call multiple times - uses INSERT ... ON CONFLICT DO NOTHING
+ * It's safe to call multiple times - uses upsert with on_conflict
  */
 async function initializeUserProfile(
   userId: string,
@@ -43,20 +65,26 @@ async function initializeUserProfile(
   try {
     console.log("[Profile Init] Checking profile for user:", userId);
 
-    // Call a new endpoint on your backend
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/users/init-profile`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          user_id: userId,
-          email: email,
-        }),
-      }
-    );
+    // Get Supabase session to get token
+    const { data: { session } } = await supabase.auth.getSession();
+
+    if (!session) {
+      console.error("[Profile Init] No session available");
+      return;
+    }
+
+    // Call Next.js Route Handler to initialize profile
+    const response = await fetch("/api/users/init-profile", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        email: email,
+      }),
+    });
 
     if (!response.ok) {
       console.error("[Profile Init] Error:", response.status, response.statusText);

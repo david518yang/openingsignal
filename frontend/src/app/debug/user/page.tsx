@@ -1,17 +1,49 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
+import { supabase } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 
 export default function DebugUserPage() {
-  const { user, isLoaded } = useUser();
+  const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [refreshCount, setRefreshCount] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isLoaded && user) {
-      user.reload();
-    }
-  }, [isLoaded, user]);
+    const loadUserData = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+
+        if (session) {
+          setUser(session.user);
+          console.log("User ID from auth:", session.user.id);
+
+          // Load user profile
+          const { data: prof, error: err } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("user_id", session.user.id)
+            .single();
+
+          if (err) {
+            console.error("Query error:", err);
+            setError(`Error loading profile: ${err.message}`);
+          } else {
+            console.log("Profile loaded:", prof);
+            setProfile(prof);
+          }
+        }
+      } catch (error) {
+        console.error("Error loading user data:", error);
+        setError(`Exception: ${error instanceof Error ? error.message : String(error)}`);
+      } finally {
+        setIsLoaded(true);
+      }
+    };
+
+    loadUserData();
+  }, [refreshCount]);
 
   if (!isLoaded) {
     return <div className="p-8">Loading...</div>;
@@ -26,9 +58,15 @@ export default function DebugUserPage() {
       <div className="mx-auto max-w-4xl space-y-8">
         <h1 className="text-3xl font-bold">User Debug Info</h1>
 
+        {error && (
+          <div className="rounded-lg border border-red-500 bg-red-500/10 p-4">
+            <p className="text-sm text-red-700">{error}</p>
+          </div>
+        )}
+
         <div className="rounded-lg border border-border bg-secondary/50 p-6">
           <h2 className="mb-4 text-xl font-semibold">User Email</h2>
-          <p className="font-mono text-sm">{user.primaryEmailAddress?.emailAddress}</p>
+          <p className="font-mono text-sm">{user.email}</p>
         </div>
 
         <div className="rounded-lg border border-border bg-secondary/50 p-6">
@@ -37,16 +75,9 @@ export default function DebugUserPage() {
         </div>
 
         <div className="rounded-lg border border-border bg-secondary/50 p-6">
-          <h2 className="mb-4 text-xl font-semibold">Public Metadata</h2>
+          <h2 className="mb-4 text-xl font-semibold">User Profile</h2>
           <pre className="overflow-auto rounded bg-black p-4 text-sm text-green-400">
-            {JSON.stringify(user.publicMetadata, null, 2)}
-          </pre>
-        </div>
-
-        <div className="rounded-lg border border-border bg-secondary/50 p-6">
-          <h2 className="mb-4 text-xl font-semibold">Unsafe Metadata</h2>
-          <pre className="overflow-auto rounded bg-black p-4 text-sm text-green-400">
-            {JSON.stringify(user.unsafeMetadata, null, 2)}
+            {JSON.stringify(profile, null, 2)}
           </pre>
         </div>
 
@@ -58,8 +89,7 @@ export default function DebugUserPage() {
         </div>
 
         <button
-          onClick={async () => {
-            await user.reload();
+          onClick={() => {
             setRefreshCount(refreshCount + 1);
           }}
           className="rounded-lg bg-primary px-6 py-3 font-semibold text-primary-foreground hover:bg-primary/90"

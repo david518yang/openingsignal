@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
-import {
-  ClerkProvider,
-  SignedIn,
-} from "@clerk/nextjs";
+import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import BottomSidebar from "../components/BottomSidebar";
+import { SupabaseProvider } from "../components/SupabaseProvider";
 import "./globals.css";
 
-const ibmPlexSans = IBM_Plex_Sans({
+const dmSans = DM_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
@@ -28,8 +25,6 @@ export const metadata: Metadata = {
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -38,15 +33,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ClerkProvider>
-      <html lang="en" className={`${ibmPlexSans.variable} ${jetbrainsMono.variable}`}>
-        <body className="font-sans antialiased">
-          <SignedIn>
-            <BottomSidebar />
-          </SignedIn>
-          <main className="bg-background">{children}</main>
+    <SupabaseProvider>
+      <html
+        lang="en"
+        className={`${dmSans.variable} ${jetbrainsMono.variable}`}
+      >
+        <body className="min-h-screen bg-background font-sans antialiased">
+          <BottomSidebar />
+          <main>{children}</main>
         </body>
       </html>
-    </ClerkProvider>
+    </SupabaseProvider>
   );
 }

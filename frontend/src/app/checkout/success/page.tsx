@@ -1,34 +1,63 @@
 "use client";
 
 import React, { Suspense } from "react";
-import { useUser } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabase-client";
 
 function CheckoutSuccessContent() {
-  const { user, isLoaded } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
+  const [isLoaded, setIsLoaded] = React.useState(false);
 
-  // Reload user data and redirect to restaurantmap
+  // Redirect to restaurantmap after payment
   React.useEffect(() => {
     const processSuccess = async () => {
-      if (user && isLoaded) {
-        try {
-          // Reload user data from Clerk to get updated subscription status
-          await user.reload();
-        } catch (err) {
-          console.error("Failed to reload user data:", err);
-          // Continue to redirect even if reload fails
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+
+        if (!session) {
+          router.push("/sign-in");
+          return;
         }
 
-        // Redirect to restaurantmap
+        // Fast-path: confirm checkout immediately (securely) instead of polling for webhook latency.
+        if (sessionId) {
+          try {
+            const confirmRes = await fetch(
+              "/api/stripe/confirm-checkout-session",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({ session_id: sessionId }),
+              }
+            );
+            if (!confirmRes.ok) {
+              console.warn(
+                "Checkout confirmation failed, falling back to webhook wait:",
+                await confirmRes.text()
+              );
+            }
+          } catch (e) {
+            console.warn("Checkout confirmation error:", e);
+          }
+        }
+
+        // Redirect to territory onboarding to set up zip codes
+        router.push("/territory/onboarding");
+      } catch (err) {
+        console.error("Error processing checkout success:", err);
         router.push("/restaurantmap");
+      } finally {
+        setIsLoaded(true);
       }
     };
 
     processSuccess();
-  }, [user, isLoaded, router]);
+  }, [router]);
 
   // Just show loading while redirecting
   if (!isLoaded) {

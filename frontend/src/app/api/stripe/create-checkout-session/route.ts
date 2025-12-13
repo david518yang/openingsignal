@@ -1,59 +1,122 @@
-import { auth, clerkClient } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { stripe } from "@/lib/stripe";
+import { supabaseServer } from "@/lib/supabase-server";
 
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await auth();
-
-    if (!userId) {
+    // Get auth token from Authorization header
+    const authHeader = req.headers.get("authorization");
+    if (!authHeader) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    const currentUser = await (await clerkClient()).users.getUser(userId);
-    const userEmail = currentUser.emailAddresses[0]?.emailAddress;
-
-    // Call backend API to create checkout session
-    // Backend endpoint: POST /api/stripe/create-checkout-session
-    const backendUrl = `${BACKEND_API_URL}/api/stripe/create-checkout-session`;
-
-    const response = await fetch(backendUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        user_id: userId,
-        email: userEmail,
-      }),
-    });
-
-    if (!response.ok) {
-      let error;
-      try {
-        error = await response.json();
-      } catch {
-        error = { detail: `Backend returned HTTP ${response.status}: ${response.statusText}` };
-      }
+    // Verify the token with Supabase (anon key is safe to use for verification)
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabaseAnonKey) {
       return NextResponse.json(
-        {
-          error: error?.detail || "Failed to create checkout session"
-        },
-        { status: response.status }
+        { error: "Supabase env not configured" },
+        { status: 500 }
       );
     }
 
-    const data = await response.json();
+    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+    const token = authHeader.replace("Bearer ", "");
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabaseAuth.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
+    const userId = user.id;
+    const userEmail = user.email;
+
+    // SECURITY: do not accept arbitrary redirect URLs or price IDs from the client.
+    const expectedPriceId =
+      process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+    if (!expectedPriceId) {
+      return NextResponse.json(
+        { error: "STRIPE_PRICE_ID (or NEXT_PUBLIC_STRIPE_PRICE_ID) is not set" },
+        { status: 500 }
+      );
+    }
+
+    const origin =
+      req.headers.get("origin") ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "http://localhost:3000";
+
+    const successUrl = `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${origin}/paywall`;
+
+    // Find or create Stripe customer, persist to Supabase.
+    let stripeCustomerId: string | null = null;
+    const { data: profile } = await supabaseServer
+      .from("profiles")
+      .select("stripe_customer_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    stripeCustomerId = (profile as any)?.stripe_customer_id ?? null;
+
+    if (!stripeCustomerId) {
+      const customer = await stripe.customers.create({
+        email: userEmail ?? undefined,
+        metadata: {
+          supabase_user_id: userId,
+        },
+      });
+      stripeCustomerId = customer.id;
+
+      await supabaseServer
+        .from("profiles")
+        .upsert(
+          {
+            user_id: userId,
+            email: userEmail ?? null,
+            stripe_customer_id: stripeCustomerId,
+          },
+          { onConflict: "user_id" }
+        );
+    }
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      customer: stripeCustomerId,
+      client_reference_id: userId,
+      line_items: [{ price: expectedPriceId, quantity: 1 }],
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      subscription_data: {
+        metadata: {
+          supabase_user_id: userId,
+        },
+      },
+      metadata: {
+        supabase_user_id: userId,
+      },
+      allow_promotion_codes: true,
+    });
 
     return NextResponse.json({
-      sessionId: data.session_id,
-      url: data.url,
+      session_id: session.id,
+      url: session.url,
     });
   } catch (error) {
+    console.error("Stripe checkout session error:", error);
     return NextResponse.json(
       { error: "Failed to create checkout session" },
       { status: 500 }

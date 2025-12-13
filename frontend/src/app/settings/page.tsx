@@ -1,10 +1,10 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
 import Link from "next/link";
+import { usePaidStatus } from "@/hooks/usePaidStatus";
 
 export default function SettingsPage() {
-  const { user, isLoaded } = useUser();
+  const { user, isPaid, isLoaded } = usePaidStatus();
 
   if (!isLoaded) {
     return <div className="ml-20 p-8">Loading...</div>;
@@ -22,7 +22,7 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <div>
                 <p className="text-sm text-muted-foreground">Email</p>
-                <p className="font-medium">{user?.primaryEmailAddress?.emailAddress}</p>
+                <p className="font-medium">{user?.email}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">User ID</p>
@@ -31,7 +31,7 @@ export default function SettingsPage() {
               <div>
                 <p className="text-sm text-muted-foreground">Subscription Status</p>
                 <p className="font-medium">
-                  {user?.publicMetadata?.paid ? "✓ Paid" : "Free"}
+                  {isPaid ? "✓ Paid" : "Free"}
                 </p>
               </div>
             </div>
@@ -43,12 +43,12 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <div>
                 <p className="text-sm text-muted-foreground">Plan Status</p>
-                <p className={`font-medium ${user?.publicMetadata?.paid ? 'text-green-500' : 'text-yellow-500'}`}>
-                  {user?.publicMetadata?.paid ? '✓ Pro (Paid)' : 'Free Plan'}
+                <p className={`font-medium ${isPaid ? 'text-green-500' : 'text-yellow-500'}`}>
+                  {isPaid ? '✓ Pro (Paid)' : 'Free Plan'}
                 </p>
               </div>
               <div className="flex gap-2 pt-2">
-                {!user?.publicMetadata?.paid && (
+                {!isPaid && (
                   <Link
                     href="/paywall"
                     className="flex-1 rounded-lg bg-primary px-4 py-2 font-semibold text-white hover:bg-primary/90 text-center"
@@ -75,12 +75,6 @@ export default function SettingsPage() {
                 className="block rounded-lg px-4 py-2 hover:bg-secondary"
               >
                 → Restaurant Map
-              </Link>
-              <Link
-                href="/territory/search"
-                className="block rounded-lg px-4 py-2 hover:bg-secondary"
-              >
-                → Territory Search
               </Link>
               <Link
                 href="/debug/user"

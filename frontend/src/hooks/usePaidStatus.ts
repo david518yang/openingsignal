@@ -1,13 +1,95 @@
-import { useUser } from "@clerk/nextjs";
+'use client'
+
+import { useEffect, useState } from 'react'
+import { supabase } from '@/lib/supabase-client'
 
 export function usePaidStatus() {
-  const { user, isLoaded } = useUser();
+  const [isPaid, setIsPaid] = useState(false)
+  const [isLoaded, setIsLoaded] = useState(false)
+  const [user, setUser] = useState<any>(null)
+  const [userId, setUserId] = useState<string | null>(null)
 
-  const isPaid = user?.publicMetadata?.paid === true;
+  useEffect(() => {
+    const checkPaidStatus = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+
+        if (!session) {
+          setIsLoaded(true)
+          return
+        }
+
+        setUser(session.user)
+        setUserId(session.user.id)
+
+        // Get user profile to check tier status
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('tier')
+          .eq('user_id', session.user.id)
+          .single()
+
+        setIsPaid(!!profile?.tier)
+      } catch (error) {
+        console.error('Error checking paid status:', error)
+      } finally {
+        setIsLoaded(true)
+      }
+    }
+
+    checkPaidStatus()
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (session) {
+          setUser(session.user)
+          setUserId(session.user.id)
+          checkPaidStatus()
+        } else {
+          setUser(null)
+          setUserId(null)
+          setIsPaid(false)
+          setIsLoaded(true)
+        }
+      }
+    )
+
+    return () => {
+      subscription?.unsubscribe()
+    }
+  }, [])
+
+  // Subscribe to real-time updates on profiles
+  useEffect(() => {
+    if (!userId) return
+
+    const channel = supabase
+      .channel(`profiles:${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'profiles',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload: any) => {
+          console.log('📡 Real-time update received:', payload)
+          const tier = payload.new?.tier
+          setIsPaid(!!tier)
+        }
+      )
+      .subscribe()
+
+    return () => {
+      channel.unsubscribe()
+    }
+  }, [userId])
 
   return {
     isPaid,
     isLoaded,
     user,
-  };
+  }
 }

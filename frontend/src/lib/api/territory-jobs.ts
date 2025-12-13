@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.openingsignal.com';
+// External backend removed; this client should use same-origin Next.js routes.
+const API_BASE_URL = '';
 
 // Types
 export interface TerritoryJobFilters {
