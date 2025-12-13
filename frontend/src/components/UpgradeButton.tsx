@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth, useUser } from "@clerk/nextjs";
+import { supabase } from "@/lib/supabase-client";
 import { useState } from "react";
 
 interface UpgradeButtonProps {
@@ -15,24 +15,22 @@ interface UpgradeButtonProps {
  * UpgradeButton Component
  *
  * Implements the spec:
- * 1. Gets Clerk token via getToken()
- * 2. Calls backend: POST /api/payments/create-checkout-session
+ * 1. Gets Supabase token via getSession()
+ * 2. Calls backend: POST /api/stripe/create-checkout-session
  * 3. Handles expired/invalid tokens with 401 errors
  * 4. Redirects to Stripe checkout URL
- *
- * Spec Reference: Frontend Specification (Next.js) - Component: CheckoutButton.tsx
  */
 export default function UpgradeButton({
+  // Price is selected server-side; this is now only used for UI copy or legacy callers.
   priceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID || "price_1Pxy...",
   buttonText = "💳 Upgrade Now - $29/month",
   className = "w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer transition",
   onError,
   onSuccess,
 }: UpgradeButtonProps) {
-  const { getToken, isLoaded, isSignedIn } = useAuth();
-  const { user } = useUser();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isLoaded, setIsLoaded] = useState(true);
 
   const handleSubscribe = async () => {
     // Reset state
@@ -40,77 +38,44 @@ export default function UpgradeButton({
     setLoading(true);
 
     try {
-      // Step 0: Wait for Clerk to fully load
-      if (!isLoaded) {
-        const errorMsg = "Please wait for authentication to load...";
-        setError(errorMsg);
-        setLoading(false);
-        return;
-      }
-
-      // Step 1: Get Clerk token
-      if (!isSignedIn) {
-        const errorMsg = "You must be signed in to subscribe";
-        setError(errorMsg);
-        onError?.(errorMsg);
-        setLoading(false);
-        return;
-      }
-
       console.log("\n========== UPGRADE BUTTON: Step 1 - Get Token ==========");
-      console.log("isSignedIn:", isSignedIn);
-      console.log("isLoaded:", isLoaded);
 
-      let token;
-      try {
-        // getToken() returns the Clerk session JWT
-        // It may return null if user is not signed in or token is not available
-        token = await getToken({
-          // Don't specify template - use default session token
-          // If you need a specific JWT, you can pass template here
-        });
-        console.log("✓ Token received:", token ? "YES" : "NO");
-        if (token) {
-          console.log("  - Token length:", token.length, "bytes");
-          console.log("  - Token header:", token.substring(0, 50) + "...");
-        }
-      } catch (err) {
-        console.error("✗ Error getting token:", err);
-        // Fallback: token might still work, continue to next step
-      }
+      // Step 1: Get Supabase session
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
 
-      if (!token) {
-        const errorMsg = "Failed to get authentication token. Please sign in again or refresh the page.";
-        console.error("✗ Token is null.", { isSignedIn, isLoaded, userId: user?.id });
+      if (sessionError || !session) {
+        const errorMsg = "You must be signed in to subscribe";
+        console.error("✗ No session found:", sessionError);
         setError(errorMsg);
         onError?.(errorMsg);
         setLoading(false);
         return;
       }
+
+      const token = session.access_token;
+      console.log("✓ Token received: YES");
+      console.log("  - Token length:", token.length, "bytes");
+      console.log("  - Token header:", token.substring(0, 50) + "...");
       console.log("✓ Token valid, proceeding...\n");
 
-      // Step 2: Call backend to create checkout session
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const backendUrl = `${apiUrl}/api/stripe/create-checkout-session`;
+      // Step 2: Call frontend API route (which forwards to backend)
+      const frontendUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+      const apiUrl = `${frontendUrl}/api/stripe/create-checkout-session`;
 
-      console.log("========== UPGRADE BUTTON: Step 2 - Call Backend ==========");
-      console.log("POST", backendUrl);
+      console.log("========== UPGRADE BUTTON: Step 2 - Call Frontend API ==========");
+      console.log("POST", apiUrl);
       console.log("Headers: {");
       console.log("  Authorization: Bearer [token]");
       console.log("  Content-Type: application/json");
       console.log("}");
 
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
-      const requestBody = {
-        price_id: priceId,
-        success_url: `${appUrl}/checkout/success`,
-        cancel_url: `${appUrl}/paywall`,
-      };
+      // Server builds success/cancel URLs + validates price ID; client sends no sensitive params.
+      const requestBody = {};
 
       console.log("Body:", JSON.stringify(requestBody, null, 2));
       console.log("Sending request...\n");
 
-      const response = await fetch(backendUrl, {
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${token}`,
@@ -156,7 +121,7 @@ export default function UpgradeButton({
       console.log("✓ HTTP 200 OK - Parsing response...");
       const data = await response.json();
       console.log("Response body:", data);
-      const { url, session_id } = data;
+      const { url, session_id } = data as { url?: string; session_id?: string };
 
       if (!url) {
         console.error("✗ No checkout URL in response");
@@ -193,19 +158,11 @@ export default function UpgradeButton({
     }
   };
 
-  if (!isLoaded) {
-    return (
-      <button disabled className={className}>
-        Loading...
-      </button>
-    );
-  }
-
   return (
     <div className="space-y-2">
       <button
         onClick={handleSubscribe}
-        disabled={loading || !isSignedIn}
+        disabled={loading}
         className={className}
       >
         {loading ? "Processing..." : buttonText}

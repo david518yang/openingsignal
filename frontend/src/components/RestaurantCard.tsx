@@ -12,23 +12,195 @@ import {
   Info,
   CheckCircle2,
   XCircle,
+  Eye,
+  EyeOff,
+  Phone,
+  User,
+  Loader2,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMobile } from "../hooks/useMobile";
+import { supabase } from "../lib/supabase-client";
+
+interface Contact {
+  name: string;
+  roles?: string[];
+  phone_number?: string;
+  phone_type?: string;
+}
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
   isSelected?: boolean;
   onClick?: () => void;
+  restaurantId?: string;
+  initialContacts?: Contact[];
 }
 
 export function RestaurantCard({
   restaurant,
   isSelected = false,
   onClick,
+  restaurantId,
+  initialContacts = [],
 }: RestaurantCardProps) {
   const [isConfidenceExpanded, setIsConfidenceExpanded] = useState(false);
+  const [contacts, setContacts] = useState<Contact[]>(initialContacts);
+  const [revealedPhones, setRevealedPhones] = useState<Set<number>>(new Set());
+  const [loadingPhones, setLoadingPhones] = useState<Set<number>>(new Set());
   const { isMobileOrTablet } = useMobile();
+
+  // Load initial contacts and subscribe to real-time updates
+  useEffect(() => {
+    if (!restaurantId) {
+      return;
+    }
+
+    const loadAndSubscribe = async () => {
+      try {
+        // Load existing contacts from the database
+        // The restaurant_contacts table has a contacts field which is a JSON array
+        const { data, error } = await supabase
+          .from("restaurant_contacts")
+          .select("contacts")
+          .eq("restaurant_id", restaurantId);
+
+        if (error) {
+          console.error("[RestaurantCard] Error loading contacts:", error);
+          return;
+        }
+
+        // data is an array of rows, get the first one if it exists
+        if (data && data.length > 0 && data[0].contacts && Array.isArray(data[0].contacts)) {
+          // The contacts array from the database already has name and roles
+          setContacts(data[0].contacts as Contact[]);
+        }
+      } catch (err) {
+        console.error("[RestaurantCard] Error fetching contacts:", err);
+      }
+    };
+
+    // Load initial data
+    loadAndSubscribe();
+
+    // Subscribe to real-time updates
+    const subscription = supabase
+      .channel(`restaurant_contacts:${restaurantId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "restaurant_contacts",
+          filter: `restaurant_id=eq.${restaurantId}`,
+        },
+        (payload) => {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            // payload.new contains the full row including the contacts array
+            const row = payload.new as any;
+            if (row.contacts && Array.isArray(row.contacts)) {
+              setContacts(row.contacts as Contact[]);
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [restaurantId]);
+
+  const handleRevealPhoneNumber = async (contactIndex: number) => {
+    const contact = contacts[contactIndex];
+    console.log("[handleRevealPhoneNumber] Called with:", { contactIndex, contact, restaurantId });
+
+    if (!contact || !restaurantId) {
+      console.error("[handleRevealPhoneNumber] Missing contact or restaurantId");
+      return;
+    }
+
+    // Already revealed
+    if (contact.phone_number) {
+      console.log("[handleRevealPhoneNumber] Phone already exists, just revealing");
+      setRevealedPhones((prev) => {
+        const next = new Set(prev);
+        next.add(contactIndex);
+        return next;
+      });
+      return;
+    }
+
+    console.log("[handleRevealPhoneNumber] Setting loading state");
+    setLoadingPhones((prev) => {
+      const next = new Set(prev);
+      next.add(contactIndex);
+      return next;
+    });
+
+    try {
+      const requestBody = {
+        restaurant_id: restaurantId,
+        name: contact.name,
+        city: restaurant.address?.split(",")[1]?.trim() || "Los Angeles",
+        state: "CA",
+      };
+
+      console.log("[handleRevealPhoneNumber] Calling API with:", requestBody);
+
+      // Call enrichment API
+      const response = await fetch("/api/enrichment/searchbug", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+      });
+
+      console.log("[handleRevealPhoneNumber] API response status:", response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("[handleRevealPhoneNumber] API error:", response.statusText, errorText);
+        return;
+      }
+
+      const enrichedData = await response.json();
+      console.log("[handleRevealPhoneNumber] API response data:", enrichedData);
+
+      // Update contact with phone number from API response
+      if (enrichedData.phone_number) {
+        console.log("[handleRevealPhoneNumber] Updating contact with phone:", enrichedData.phone_number);
+        setContacts((prev) => {
+          const updated = [...prev];
+          updated[contactIndex] = {
+            ...updated[contactIndex],
+            phone_number: enrichedData.phone_number,
+            phone_type: enrichedData.phone_type,
+          };
+          console.log("[handleRevealPhoneNumber] Updated contacts state:", updated[contactIndex]);
+          return updated;
+        });
+        // Immediately show the revealed phone number
+        setRevealedPhones((prev) => {
+          const next = new Set(prev);
+          next.add(contactIndex);
+          console.log("[handleRevealPhoneNumber] Added to revealed set:", next);
+          return next;
+        });
+      } else {
+        console.error("[handleRevealPhoneNumber] No phone_number in response");
+      }
+    } catch (error) {
+      console.error("[handleRevealPhoneNumber] Exception:", error);
+    } finally {
+      console.log("[handleRevealPhoneNumber] Clearing loading state");
+      setLoadingPhones((prev) => {
+        const next = new Set(prev);
+        next.delete(contactIndex);
+        return next;
+      });
+    }
+  };
+
   const getConfidenceBadge = (confidence?: string) => {
     switch (confidence) {
       case "High":
@@ -459,6 +631,73 @@ export function RestaurantCard({
                 {restaurant.latest_permit_desc}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Contacts Section */}
+        {contacts.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 mb-2">
+              <User className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "#020C1A" }} />
+              <span className="text-xs font-mono font-semibold text-muted-foreground uppercase tracking-widest">
+                Contacts ({contacts.length})
+              </span>
+            </div>
+            {contacts.map((contact, idx) => (
+              <div
+                key={idx}
+                className="p-2.5 bg-primary/5 border border-primary/20 rounded-md text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  {/* Left: Name and Role */}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-foreground">{contact.name}</p>
+                    {contact.roles && contact.roles.length > 0 && (
+                      <p className="text-primary/60 text-xs">
+                        {contact.roles[0]}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Right: Phone with Reveal Button */}
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="text-center">
+                      {contact.phone_type && (
+                        <p className="text-xs text-muted-foreground mb-1">
+                          {contact.phone_type}
+                        </p>
+                      )}
+                      {contact.phone_number && revealedPhones.has(idx) ? (
+                        <span className="font-mono text-primary font-semibold text-xs">
+                          {contact.phone_number}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground font-semibold text-xs">
+                          ••••••••••
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRevealPhoneNumber(idx);
+                      }}
+                      disabled={loadingPhones.has(idx)}
+                      className="p-1 rounded transition-all flex items-center justify-center flex-shrink-0 bg-primary/20 text-primary hover:bg-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
+                      title={revealedPhones.has(idx) ? "Hide phone" : "Reveal phone"}
+                    >
+                      {loadingPhones.has(idx) ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : revealedPhones.has(idx) ? (
+                        <EyeOff className="w-3 h-3" />
+                      ) : (
+                        <Eye className="w-3 h-3" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 

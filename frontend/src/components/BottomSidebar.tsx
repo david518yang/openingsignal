@@ -1,19 +1,65 @@
 "use client";
 
-import { UserButton } from "@clerk/nextjs";
-import { Settings } from "lucide-react";
+import { Settings, LogOut } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { supabase } from "@/lib/supabase-client";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 export default function BottomSidebar() {
-  const [showSettings, setShowSettings] = useState(false);
+  const [user, setUser] = useState<any>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        setUser(session?.user || null);
+      } catch (error) {
+        console.error("Error checking auth:", error);
+      } finally {
+        setIsLoaded(true);
+      }
+    };
+
+    checkAuth();
+
+    // Listen for auth changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user || null);
+    });
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, []);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+  };
+
+  // Don't show sidebar on landing page, sign-in, sign-up pages
+  const isPublicPage =
+    pathname === "/" ||
+    pathname?.startsWith("/sign-in") ||
+    pathname?.startsWith("/sign-up");
+
+  // Only show sidebar if user is signed in AND not on a public page
+  if (!isLoaded || !user || isPublicPage) {
+    return null;
+  }
 
   return (
     <div className="fixed bottom-0 left-0 top-0 w-20 border-r border-border bg-background flex flex-col items-center justify-between py-8 z-50">
       {/* Empty space at top */}
       <div></div>
 
-      {/* Settings and User Button at bottom */}
+      {/* Settings and Logout Button at bottom */}
       <div className="flex flex-col items-center gap-6">
         <Link
           href="/settings"
@@ -23,15 +69,13 @@ export default function BottomSidebar() {
           <Settings className="h-5 w-5" />
         </Link>
 
-        <div className="flex justify-center">
-          <UserButton
-            appearance={{
-              elements: {
-                userButtonAvatarBox: "h-10 w-10",
-              },
-            }}
-          />
-        </div>
+        <button
+          onClick={handleSignOut}
+          className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary transition-colors"
+          title="Sign Out"
+        >
+          <LogOut className="h-5 w-5" />
+        </button>
       </div>
     </div>
   );

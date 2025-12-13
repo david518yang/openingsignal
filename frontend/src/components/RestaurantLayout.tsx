@@ -157,9 +157,7 @@ const RestaurantLayout = () => {
     const loadRecentlyAddedRestaurants = async () => {
       try {
         console.log("[Recently Added] Loading...");
-        const response = await fetch(
-          "https://api.openingsignal.com/api/restaurants/recently-added"
-        );
+        const response = await fetch("/api/restaurants/recently-added");
         if (response.ok) {
           const data = await response.json();
           console.log("[Recently Added] Data:", {
@@ -865,6 +863,7 @@ const RestaurantLayout = () => {
                       >
                         <RestaurantCard
                           restaurant={restaurant}
+                          restaurantId={String(restaurant.id)}
                           onClick={() => handleRestaurantSelect(restaurant)}
                           isSelected={selectedRestaurant?.id === restaurant.id}
                         />
@@ -1062,6 +1061,7 @@ const RestaurantLayout = () => {
                         >
                           <RestaurantCard
                             restaurant={restaurant}
+                            restaurantId={String(restaurant.id)}
                             onClick={() => handleRestaurantSelect(restaurant)}
                             isSelected={
                               selectedRestaurant?.id === restaurant.id

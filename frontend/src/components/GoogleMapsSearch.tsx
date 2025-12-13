@@ -30,15 +30,10 @@ export function GoogleMapsSearch({
   const [result, setResult] = useState<SearchResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL;
 
   const handleSearch = async () => {
     if (!restaurantName || !address) {
       setError("Missing restaurant name or address.");
-      return;
-    }
-    if (!apiBaseUrl) {
-      setError("API base URL is not configured.");
       return;
     }
     setIsLoading(true);
@@ -47,7 +42,7 @@ export function GoogleMapsSearch({
 
     try {
       const response = await fetch(
-        `${apiBaseUrl}/api/google-maps-search?restaurant_name=${encodeURIComponent(
+        `/api/google-maps-search?restaurant_name=${encodeURIComponent(
           restaurantName
         )}&address=${encodeURIComponent(address)}`
       );

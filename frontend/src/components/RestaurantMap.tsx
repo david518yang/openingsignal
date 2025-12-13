@@ -598,62 +598,7 @@ export function RestaurantMap({
           </div>
         )}
 
-      {geocodingProgress.inProgress && (
-        <div className="absolute top-4 right-4 bg-white p-3 rounded-lg shadow-lg">
-          <div className="flex items-center space-x-2">
-            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-            <div className="text-sm">
-              <p className="text-gray-800 font-medium">Loading locations...</p>
-              <p className="text-gray-600 text-xs">
-                {geocodingProgress.completed} of {geocodingProgress.total}{" "}
-                completed
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* Load More Locations Button */}
-      {!geocodingProgress.inProgress &&
-        restaurants.filter(
-          (r) =>
-            hasInvalidCoordinates(r) &&
-            r.address &&
-            !geocodeCacheRef.current.has(r.address!)
-        ).length > 0 && (
-          <div className="absolute top-4 right-4 bg-white p-3 rounded-lg shadow-lg">
-            <button
-              onClick={() => geocodeSomeRestaurants(restaurants, 20)}
-              className="flex items-center space-x-2 px-3 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors"
-              disabled={isGeocoding}
-            >
-              <div className="w-4 h-4">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                </svg>
-              </div>
-              <span>Load More Locations</span>
-            </button>
-            <p className="text-xs text-gray-500 mt-1">
-              {
-                restaurants.filter((r) => hasInvalidCoordinates(r) && r.address)
-                  .length
-              }{" "}
-              more available
-            </p>
-          </div>
-        )}
 
       <div className="absolute bottom-4 left-4 bg-white p-2 rounded-lg shadow-lg">
         <div className="flex items-center space-x-4 text-xs">
