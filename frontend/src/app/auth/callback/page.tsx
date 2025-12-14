@@ -1,56 +1,22 @@
-"use client";
+import { Suspense } from "react";
+import AuthCallbackClient from "./AuthCallbackClient";
 
-import { useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { supabase } from "@/lib/supabase-client";
-
-export default function AuthCallbackPage() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  useEffect(() => {
-    const run = async () => {
-      // With PKCE + detectSessionInUrl, supabase-js will exchange automatically.
-      // This page just waits for the session and then redirects.
-      const errorDescription = searchParams.get("error_description");
-      const error = searchParams.get("error");
-      if (error || errorDescription) {
-        console.error("OAuth error:", { error, errorDescription });
-        router.replace("/sign-in");
-        return;
-      }
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (session) {
-        router.replace("/restaurantmap");
-        return;
-      }
-
-      // If session isn't ready yet, give it a moment and retry once.
-      setTimeout(async () => {
-        const {
-          data: { session: session2 },
-        } = await supabase.auth.getSession();
-        router.replace(session2 ? "/restaurantmap" : "/sign-in");
-      }, 750);
-    };
-
-    run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+function Loading() {
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="text-center space-y-2">
         <p className="text-lg font-semibold">Signing you in…</p>
-        <p className="text-sm text-muted-foreground">
-          Completing OAuth redirect.
-        </p>
+        <p className="text-sm text-muted-foreground">Completing OAuth redirect.</p>
       </div>
     </div>
+  );
+}
+
+export default function AuthCallbackPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <AuthCallbackClient />
+    </Suspense>
   );
 }
 

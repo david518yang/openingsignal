@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import BottomSidebar from "../components/BottomSidebar";
-import { SupabaseProvider } from "../components/SupabaseProvider";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -33,16 +32,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SupabaseProvider>
-      <html
-        lang="en"
-        className={`${dmSans.variable} ${jetbrainsMono.variable}`}
-      >
-        <body className="min-h-screen bg-background font-sans antialiased">
-          <BottomSidebar />
-          <main>{children}</main>
-        </body>
-      </html>
-    </SupabaseProvider>
+    <html lang="en" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
+      <body className="min-h-screen bg-background font-sans antialiased">
+        <BottomSidebar />
+        <main>{children}</main>
+      </body>
+    </html>
   );
 }

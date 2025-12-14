@@ -35,9 +35,9 @@ export default function LandingPage() {
 
   return (
     <div className="flex flex-col bg-[#d4d7dd] text-slate-900">
-      <section className="pb-6 pt-4 w-full px-6 sm:px-10 lg:px-16">
-        <div className="mx-auto w-full max-w-5xl">
-          <header className="mb-8 flex items-center justify-between">
+      <section className="pb-6 pt-10 w-full px-0 sm:px-10 lg:px-16">
+        <div className="w-full max-w-none sm:max-w-5xl mx-auto">
+          <header className="mb-8 flex items-center justify-between px-4">
             <div className="flex items-center gap-3">
               <Link
                 href="/"
@@ -49,32 +49,31 @@ export default function LandingPage() {
             <div className="flex items-center gap-3">
               <Link
                 href={session ? "/restaurantmap" : "/sign-in"}
-                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md whitespace-nowrap"
               >
                 {session ? "Dashboard" : "Sign In"}
               </Link>
               <Link
                 href={session ? "/restaurantmap" : "/sign-up"}
-                className="inline-flex items-center gap-2 rounded-full bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg hover:shadow-[#3B82F6]/30"
+                className="inline-flex items-center gap-1 rounded-full bg-[#3B82F6] px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg hover:shadow-[#3B82F6]/30 whitespace-nowrap"
               >
                 Find Leads
-                <ArrowUpRight size={16} />
+                <ArrowUpRight size={14} />
               </Link>
             </div>
           </header>
 
-          <div className="mt-10 flex flex-col items-center justify-center gap-4 text-center sm:mt-12">
-            <div className="space-y-3 max-w-3xl">
-              <h1 className="text-4xl font-semibold leading-tight sm:text-6xl">
-                Find New Restaurants
-                <br />
-                <span style={focusStyle} className="mt-1 inline-block">
+          <div className="mt-24 flex flex-col items-center justify-center gap-4 text-center sm:mt-12">
+            <div className="space-y-3 max-w-3xl px-4 sm:px-0">
+              <h1 className="text-3xl xs:text-4xl sm:text-6xl font-semibold leading-tight text-balance">
+                Find New Restaurants<br className="sm:hidden" />{" "}
+                <span style={focusStyle} className="sm:mt-2 inline-block">
                   before they open
                 </span>
               </h1>
-              <p className="mt-6 text-sm text-slate-600">
-                OpeningSignal surfaces early restaurant leads across LA by
-                <br />
+              <p className="mt-4 sm:mt-6 text-[11px] sm:text-base text-slate-600 max-w-[90%] mx-auto">
+                OpeningSignal surfaces early restaurant leads across LA by{" "}
+                <br className="hidden sm:block" />
                 tracking permits, licenses, inspections, and online signals.
               </p>
             </div>
@@ -88,16 +87,15 @@ export default function LandingPage() {
               </Link>
             </div>
 
+            {/* HeroMap inserted here */}
+            <div className="w-full max-w-none sm:max-w-5xl mt-4 px-0 ">
+              <HeroMap />
+            </div>
+
             <div className="mt-2 w-full max-w-4xl">
               <HeroCarousel />
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="w-full px-6 pb-32 sm:px-10 lg:px-16">
-        <div className="mx-auto w-full max-w-5xl">
-          <HeroMap />
         </div>
       </section>
     </div>

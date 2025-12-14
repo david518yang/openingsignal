@@ -14,7 +14,17 @@ export default function SignInPage() {
         data: { session },
       } = await supabase.auth.getSession();
       if (session) {
-        router.push("/restaurantmap");
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("tier")
+          .eq("user_id", session.user.id)
+          .single();
+
+        if (profile?.tier) {
+          router.push("/restaurantmap");
+        } else {
+          router.push("/pricing");
+        }
       }
     };
 
@@ -23,9 +33,19 @@ export default function SignInPage() {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session) {
-        router.push("/restaurantmap");
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("tier")
+          .eq("user_id", session.user.id)
+          .single();
+
+        if (profile?.tier) {
+          router.push("/restaurantmap");
+        } else {
+          router.push("/pricing");
+        }
       }
     });
 

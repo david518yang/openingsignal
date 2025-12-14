@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Map, { MapRef, Marker } from "react-map-gl/mapbox";
-import mapboxgl from "mapbox-gl";
 import { AnimatePresence } from "framer-motion";
 import LeadCard, { Lead } from "./LeadCard";
+import { useMobile } from "@/hooks/useMobile";
+import type { AnyLayer, Map as MapboxMap } from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 type LeadPin = Lead & {
@@ -18,10 +19,14 @@ type LeadPin = Lead & {
 // Slightly farther west so the hero view frames Westside pins better.
 const LA_COORDS = { latitude: 34.08, longitude: -118.33 };
 
-function add3DBuildings(map: mapboxgl.Map) {
-  const layers = map.getStyle().layers;
-  const labelLayerId = layers?.find(
-    (layer) => layer.type === "symbol" && (layer.layout as any)?.["text-field"]
+function add3DBuildings(map: MapboxMap) {
+  if (!map.isStyleLoaded()) return;
+
+  const layers = map.getStyle()?.layers as AnyLayer[] | undefined;
+  if (!layers) return;
+
+  const labelLayerId = layers.find(
+    (layer) => layer.type === "symbol" && (layer as any).layout?.["text-field"]
   )?.id;
 
   if (map.getLayer("opening-signal-3d")) return;
@@ -33,12 +38,12 @@ function add3DBuildings(map: mapboxgl.Map) {
       "source-layer": "building",
       filter: ["==", "extrude", "true"],
       type: "fill-extrusion",
-      minzoom: 12,
+      minzoom: 9,
       paint: {
         "fill-extrusion-color": "#cbd5e1",
         "fill-extrusion-height": ["get", "height"],
         "fill-extrusion-base": ["get", "min_height"],
-        "fill-extrusion-opacity": 0.9,
+        "fill-extrusion-opacity": 0.8,
       },
     },
     labelLayerId
@@ -50,6 +55,7 @@ export function HeroMap() {
   const [activeLeadIndex, setActiveLeadIndex] = useState(0);
   const [showCard, setShowCard] = useState(true);
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const { isMobile } = useMobile();
 
   const leads = useMemo<LeadPin[]>(
     () => [
@@ -147,58 +153,67 @@ export function HeroMap() {
   }
 
   return (
-    <div className="relative isolate h-[400px] w-full overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-black/5">
+    <div className="relative isolate w-full overflow-hidden sm:rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-black/5 select-none aspect-[1.8/1] sm:h-[400px] sm:aspect-auto">
       <div className="absolute inset-0">
-        <div className="pointer-events-none h-full w-full touch-none">
-          <Map
-            ref={mapRef}
-            reuseMaps
-            initialViewState={{
-              latitude: LA_COORDS.latitude,
-              longitude: LA_COORDS.longitude,
-              zoom: 10.2,
-              pitch: 60,
-              bearing: 0,
-            }}
-            mapStyle="mapbox://styles/mapbox/streets-v12"
-            mapboxAccessToken={token}
-            projection="globe"
-            style={{ width: "100%", height: "100%" }}
-            scrollZoom={false}
-            doubleClickZoom={false}
-            dragPan={false}
-            touchZoomRotate={false}
-            keyboard={false}
-            interactive={false}
-            onLoad={(event) => {
-              const map = event.target;
+        <Map
+          ref={mapRef}
+          mapboxAccessToken={token}
+          initialViewState={{
+            longitude: LA_COORDS.longitude,
+            latitude: LA_COORDS.latitude,
+            pitch: 60,
+            bearing: 0,
+          }}
+          zoom={isMobile ? 9.2 : 10.2}
+          style={{ width: "100%", height: "100%", cursor: "default" }}
+          mapStyle="mapbox://styles/mapbox/streets-v12"
+          interactive={false}
+          scrollZoom={false}
+          dragPan={false}
+          dragRotate={false}
+          doubleClickZoom={false}
+          touchZoomRotate={false}
+          touchPitch={false}
+          onLoad={(event) => {
+            const map = event.target;
+            map.once("styledata", () => {
               add3DBuildings(map);
-              map.getStyle().layers?.forEach((layer) => {
-                if (layer.type === "symbol" && map.getLayer(layer.id)) {
-                  map.removeLayer(layer.id);
-                }
-              });
-            }}
-          >
-            <AnimatePresence mode="wait">
-              {showCard && activeLead ? (
-                <Marker
-                  key={activeLead.id}
-                  longitude={activeLead.coordinates.longitude}
-                  latitude={activeLead.coordinates.latitude}
-                  anchor="bottom"
-                >
-                  <div className="translate-y-[-12px]">
-                    <LeadCard key={activeLead.id} lead={activeLead} />
-                  </div>
-                </Marker>
-              ) : null}
-            </AnimatePresence>
-          </Map>
-        </div>
+              const style = map.getStyle();
+              if (style && style.layers) {
+                style.layers.forEach((layer: AnyLayer) => {
+                  if (layer.type === "symbol") {
+                    if (map.getLayer(layer.id)) {
+                      map.removeLayer(layer.id);
+                    }
+                  }
+                });
+              }
+            });
+          }}
+        >
+          <AnimatePresence mode="wait">
+            {showCard && activeLead ? (
+              <Marker
+                key={activeLead.id}
+                longitude={activeLead.coordinates.longitude}
+                latitude={activeLead.coordinates.latitude}
+                anchor="bottom"
+              >
+                <div className="translate-y-[-12px] pointer-events-none cursor-default">
+                  <LeadCard key={activeLead.id} lead={activeLead} />
+                </div>
+              </Marker>
+            ) : null}
+          </AnimatePresence>
+        </Map>
       </div>
 
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-white/70" />
+      <style>{`
+        .mapboxgl-canvas-container, .mapboxgl-canvas-container * {
+          cursor: default !important;
+        }
+      `}</style>
     </div>
   );
 }

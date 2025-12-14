@@ -44,8 +44,25 @@ export function LoginForm({
         throw error;
       }
 
-      router.push("/restaurantmap");
-      router.refresh();
+      // Check user profile for tier
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("tier")
+          .eq("user_id", user.id)
+          .single();
+
+        if (profile?.tier) {
+          router.push("/restaurantmap");
+        } else {
+          router.push("/pricing");
+        }
+        router.refresh();
+      }
     } catch (err: any) {
       setError(err.message || "Failed to sign in");
     } finally {
