@@ -10,10 +10,7 @@ export async function POST(req: NextRequest) {
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
     if (!authHeader) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Verify the token with Supabase (anon key is safe to use for verification)
@@ -35,10 +32,7 @@ export async function POST(req: NextRequest) {
     } = await supabaseAuth.auth.getUser(token);
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const userId = user.id;
@@ -49,15 +43,19 @@ export async function POST(req: NextRequest) {
       process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
     if (!expectedPriceId) {
       return NextResponse.json(
-        { error: "STRIPE_PRICE_ID (or NEXT_PUBLIC_STRIPE_PRICE_ID) is not set" },
+        {
+          error: "STRIPE_PRICE_ID (or NEXT_PUBLIC_STRIPE_PRICE_ID) is not set",
+        },
         { status: 500 }
       );
     }
 
+    // Prefer the configured public app URL (stable in production environments),
+    // otherwise fall back to the request origin.
     const origin =
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
-      process.env.NEXT_PUBLIC_APP_URL ||
-      "http://localhost:3000";
+      req.nextUrl.origin;
 
     const successUrl = `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${origin}/paywall`;
@@ -81,16 +79,14 @@ export async function POST(req: NextRequest) {
       });
       stripeCustomerId = customer.id;
 
-      await supabaseServer
-        .from("profiles")
-        .upsert(
-          {
-            user_id: userId,
-            email: userEmail ?? null,
-            stripe_customer_id: stripeCustomerId,
-          },
-          { onConflict: "user_id" }
-        );
+      await supabaseServer.from("profiles").upsert(
+        {
+          user_id: userId,
+          email: userEmail ?? null,
+          stripe_customer_id: stripeCustomerId,
+        },
+        { onConflict: "user_id" }
+      );
     }
 
     const session = await stripe.checkout.sessions.create({

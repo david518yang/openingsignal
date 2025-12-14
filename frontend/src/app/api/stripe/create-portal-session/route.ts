@@ -10,10 +10,7 @@ export async function POST(req: NextRequest) {
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
     if (!authHeader) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Verify the token with Supabase
@@ -35,16 +32,16 @@ export async function POST(req: NextRequest) {
     } = await supabaseAuth.auth.getUser(token);
 
     if (authError || !user) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await req.json().catch(() => ({}));
+    const baseUrl =
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      req.headers.get("origin") ||
+      req.nextUrl.origin;
     const returnUrl =
-      (body?.return_url as string | undefined) ||
-      `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/settings`;
+      (body?.return_url as string | undefined) || `${baseUrl}/settings`;
 
     const { data: profile } = await supabaseServer
       .from("profiles")

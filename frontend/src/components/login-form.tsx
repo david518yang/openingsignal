@@ -16,6 +16,7 @@ import { supabase } from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { getPublicAppUrl } from "@/lib/utils";
 
 import Image from "next/image";
 
@@ -74,10 +75,12 @@ export function LoginForm({
     setLoading(true);
     setError(null);
     try {
+      const appUrl = getPublicAppUrl();
+      const redirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          ...(redirectTo ? { redirectTo } : {}),
         },
       });
       if (error) throw error;

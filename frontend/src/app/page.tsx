@@ -35,7 +35,7 @@ export default function LandingPage() {
 
   return (
     <div className="flex flex-col bg-[#d4d7dd] text-slate-900">
-      <section className="pb-6 pt-10 w-full px-0 sm:px-10 lg:px-16">
+      <section className="pb-6 pt-6 w-full px-0 sm:px-10 lg:px-16">
         <div className="w-full max-w-none sm:max-w-5xl mx-auto">
           <header className="mb-8 flex items-center justify-between px-4">
             <div className="flex items-center gap-3">
@@ -66,7 +66,8 @@ export default function LandingPage() {
           <div className="mt-24 flex flex-col items-center justify-center gap-4 text-center sm:mt-12">
             <div className="space-y-3 max-w-3xl px-4 sm:px-0">
               <h1 className="text-3xl xs:text-4xl sm:text-6xl font-semibold leading-tight text-balance">
-                Find New Restaurants<br className="sm:hidden" />{" "}
+                Find New Restaurants
+                <br className="sm:hidden" />{" "}
                 <span style={focusStyle} className="sm:mt-2 inline-block">
                   before they open
                 </span>

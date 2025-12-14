@@ -2,6 +2,7 @@
 
 import { supabase } from "@/lib/supabase-client";
 import { useState } from "react";
+import { getPublicAppUrl } from "@/lib/utils";
 
 interface UpgradeButtonProps {
   priceId?: string;
@@ -41,7 +42,10 @@ export default function UpgradeButton({
       console.log("\n========== UPGRADE BUTTON: Step 1 - Get Token ==========");
 
       // Step 1: Get Supabase session
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
 
       if (sessionError || !session) {
         const errorMsg = "You must be signed in to subscribe";
@@ -59,10 +63,12 @@ export default function UpgradeButton({
       console.log("✓ Token valid, proceeding...\n");
 
       // Step 2: Call frontend API route (which forwards to backend)
-      const frontendUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+      const frontendUrl = getPublicAppUrl();
       const apiUrl = `${frontendUrl}/api/stripe/create-checkout-session`;
 
-      console.log("========== UPGRADE BUTTON: Step 2 - Call Frontend API ==========");
+      console.log(
+        "========== UPGRADE BUTTON: Step 2 - Call Frontend API =========="
+      );
       console.log("POST", apiUrl);
       console.log("Headers: {");
       console.log("  Authorization: Bearer [token]");
@@ -78,14 +84,16 @@ export default function UpgradeButton({
       const response = await fetch(apiUrl, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${token}`,
+          Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(requestBody),
       });
 
       // Step 3: Handle response
-      console.log("========== UPGRADE BUTTON: Step 3 - Handle Response ==========");
+      console.log(
+        "========== UPGRADE BUTTON: Step 3 - Handle Response =========="
+      );
       console.log("Response status:", response.status, response.statusText);
       console.log("Content-Type:", response.headers.get("content-type"));
 
@@ -141,7 +149,9 @@ export default function UpgradeButton({
       }
 
       // Step 5: Redirect to Stripe checkout
-      console.log("\n========== UPGRADE BUTTON: Step 4 - Redirect to Stripe ==========");
+      console.log(
+        "\n========== UPGRADE BUTTON: Step 4 - Redirect to Stripe =========="
+      );
       console.log("Redirecting to:", url);
       console.log("=====================================\n");
       window.location.href = url;

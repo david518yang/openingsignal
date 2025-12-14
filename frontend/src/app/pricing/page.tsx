@@ -26,11 +26,6 @@ export default function PricingPage() {
         return;
       }
 
-      const appUrl =
-        typeof window !== "undefined"
-          ? window.location.origin
-          : process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-
       const response = await fetch("/api/stripe/create-checkout-session", {
         method: "POST",
         headers: {
@@ -59,7 +54,11 @@ export default function PricingPage() {
   };
 
   if (!isLoaded) {
-    return <div className="ml-20 flex justify-center items-center min-h-screen">Loading...</div>;
+    return (
+      <div className="ml-20 flex justify-center items-center min-h-screen">
+        Loading...
+      </div>
+    );
   }
 
   return (
@@ -153,7 +152,11 @@ export default function PricingPage() {
                   : "bg-primary hover:bg-primary/90 disabled:opacity-50"
               }`}
             >
-              {isPaid ? "Current Plan" : loading ? "Processing..." : "Subscribe Now"}
+              {isPaid
+                ? "Current Plan"
+                : loading
+                ? "Processing..."
+                : "Subscribe Now"}
             </button>
           </div>
         </div>
@@ -215,11 +218,14 @@ export default function PricingPage() {
             <div className="rounded-lg border border-border bg-secondary/50 p-6">
               <h4 className="font-semibold">Can I cancel anytime?</h4>
               <p className="mt-2 text-muted-foreground">
-                Yes! You can cancel your subscription at any time from your billing dashboard.
+                Yes! You can cancel your subscription at any time from your
+                billing dashboard.
               </p>
             </div>
             <div className="rounded-lg border border-border bg-secondary/50 p-6">
-              <h4 className="font-semibold">What payment methods do you accept?</h4>
+              <h4 className="font-semibold">
+                What payment methods do you accept?
+              </h4>
               <p className="mt-2 text-muted-foreground">
                 We accept all major credit cards via Stripe.
               </p>
@@ -227,7 +233,8 @@ export default function PricingPage() {
             <div className="rounded-lg border border-border bg-secondary/50 p-6">
               <h4 className="font-semibold">Is there a free trial?</h4>
               <p className="mt-2 text-muted-foreground">
-                Currently we don't offer a free trial, but you can explore the free tier first.
+                Currently we don't offer a free trial, but you can explore the
+                free tier first.
               </p>
             </div>
           </div>
@@ -237,7 +244,10 @@ export default function PricingPage() {
         <div className="mt-12 text-center">
           <p className="text-muted-foreground">
             Have questions?{" "}
-            <a href="mailto:support@openingsignal.com" className="text-primary hover:underline">
+            <a
+              href="mailto:support@openingsignal.com"
+              className="text-primary hover:underline"
+            >
               Contact us
             </a>
           </p>
