@@ -11,15 +11,17 @@ export async function POST(req: NextRequest) {
 
     const token = authHeader.replace("Bearer ", "");
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !supabaseAnonKey) {
+    const supabasePublishableKey =
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabasePublishableKey) {
       return NextResponse.json(
         { error: "Supabase env not configured" },
         { status: 500 }
       );
     }
 
-    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const {
       data: { user },
       error: authError,
@@ -47,15 +49,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { error: upsertError } = await supabaseServer
-      .from("profiles")
-      .upsert(
-        {
-          user_id: userId,
-          email: email ?? user.email ?? null,
-        },
-        { onConflict: "user_id" }
-      );
+    const { error: upsertError } = await supabaseServer.from("profiles").upsert(
+      {
+        user_id: userId,
+        email: email ?? user.email ?? null,
+      },
+      { onConflict: "user_id" }
+    );
 
     if (upsertError) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });
@@ -69,5 +69,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-
-

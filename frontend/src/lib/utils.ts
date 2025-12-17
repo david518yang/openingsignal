@@ -14,14 +14,23 @@ export function cn(...inputs: ClassValue[]) {
  * Note: returns "" if neither is available.
  */
 export function getPublicAppUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (envUrl) return envUrl.replace(/\/+$/, "");
+  const windowOrigin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "";
 
-  if (typeof window !== "undefined" && window.location?.origin) {
-    return window.location.origin;
+  // On the client, always prefer the current origin.
+  // This prevents dev/staging environments from being redirected to the production domain
+  // if a build accidentally bakes in the wrong NEXT_PUBLIC_APP_URL.
+  if (windowOrigin) return windowOrigin;
+
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envUrl) {
+    const cleaned = envUrl.replace(/\/+$/, "");
+    return cleaned;
   }
 
-  return "";
+  return windowOrigin;
 }
 
 /**

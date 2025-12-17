@@ -15,15 +15,17 @@ export async function POST(req: NextRequest) {
 
     // Verify the token with Supabase (anon key is safe to use for verification)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !supabaseAnonKey) {
+    const supabasePublishableKey =
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabasePublishableKey) {
       return NextResponse.json(
         { error: "Supabase env not configured" },
         { status: 500 }
       );
     }
 
-    const supabaseAuth = createClient(supabaseUrl, supabaseAnonKey);
+    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const token = authHeader.replace("Bearer ", "");
 
     const {

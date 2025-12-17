@@ -5,6 +5,7 @@ import mapboxgl from "mapbox-gl";
 import { Restaurant, api } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import { useMobile } from "../hooks/useMobile";
+import { Button } from "./ui/button";
 import "mapbox-gl/dist/mapbox-gl.css";
 
 // Set the Mapbox access token
@@ -15,6 +16,7 @@ interface RestaurantMapProps {
   restaurants: Restaurant[];
   selectedRestaurant?: Restaurant | null;
   onRestaurantSelect: (restaurant: Restaurant) => void;
+  onRestaurantDeselect?: () => void;
   onRestaurantsUpdate?: (restaurants: Restaurant[]) => void;
 }
 
@@ -22,6 +24,7 @@ export function RestaurantMap({
   restaurants,
   selectedRestaurant,
   onRestaurantSelect,
+  onRestaurantDeselect,
   onRestaurantsUpdate,
 }: RestaurantMapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
@@ -29,6 +32,8 @@ export function RestaurantMap({
   const markersRef = useRef<mapboxgl.Marker[]>([]);
   const [mapLoaded, setMapLoaded] = useState(false);
   const { isMobile, isMobileOrTablet } = useMobile();
+  const hoverPopupRef = useRef<mapboxgl.Popup | null>(null);
+  const hoverClearTimeoutRef = useRef<number | null>(null);
   const [geocodingProgress, setGeocodingProgress] = useState<{
     total: number;
     completed: number;
@@ -287,6 +292,35 @@ export function RestaurantMap({
     };
   }, []);
 
+  // Clicking on the map background should clear selection (so user can return to all dots)
+  useEffect(() => {
+    if (!map.current) return;
+
+    const handleMapClick = (e: any) => {
+      if (!selectedRestaurant) return;
+      if (!onRestaurantDeselect) return;
+
+      const target = e?.originalEvent?.target as HTMLElement | null;
+      if (target) {
+        // Ignore clicks on markers/popups so we don't immediately deselect after selecting.
+        if (
+          target.closest(".restaurant-marker") ||
+          target.closest(".mapboxgl-marker") ||
+          target.closest(".mapboxgl-popup")
+        ) {
+          return;
+        }
+      }
+
+      onRestaurantDeselect();
+    };
+
+    map.current.on("click", handleMapClick);
+    return () => {
+      map.current?.off("click", handleMapClick);
+    };
+  }, [selectedRestaurant, onRestaurantDeselect]);
+
   // Update markers when processed restaurants change
   useEffect(() => {
     if (!map.current || !mapLoaded) return;
@@ -294,6 +328,8 @@ export function RestaurantMap({
     // Clear existing markers
     markersRef.current.forEach((marker) => marker.remove());
     markersRef.current = [];
+    hoverPopupRef.current?.remove();
+    hoverPopupRef.current = null;
 
     // Filter restaurants with valid coordinates (excluding 0,0)
     const validRestaurants = processedRestaurants.filter(
@@ -359,11 +395,20 @@ export function RestaurantMap({
       const popupContent = `
         <div class="p-3 max-w-xs">
           <h3 class="font-bold text-sm mb-1">${
+            restaurant.restaurant_name ||
             restaurant.dba_name ||
             (restaurant.llc_name
               ? removeLLCSuffix(restaurant.llc_name)
               : "Unknown")
           }</h3>
+          ${
+            restaurant.business_entity_name || restaurant.llc_name
+              ? `<p class="text-[11px] text-gray-500 mb-1">${
+                  restaurant.business_entity_name ||
+                  removeLLCSuffix(restaurant.llc_name || "")
+                }</p>`
+              : ""
+          }
           <p class="text-xs text-gray-600 mb-2">${
             restaurant.address || "Address not available"
           }</p>
@@ -379,6 +424,13 @@ export function RestaurantMap({
                 )}</p>`
               : ""
           }
+          ${
+            restaurant.confidence_score != null
+              ? `<p class="text-xs text-gray-500 mt-1">Confidence: ${Number(
+                  restaurant.confidence_score
+                ).toFixed(0)}/100</p>`
+              : ""
+          }
         </div>
       `;
 
@@ -391,6 +443,102 @@ export function RestaurantMap({
 
       marker.setPopup(popup);
 
+      // Hover preview popup anchored above the dot (desktop only)
+      const openHoverPreview = () => {
+        if (isMobileOrTablet) return;
+        if (!map.current) return;
+        if (hoverClearTimeoutRef.current) {
+          window.clearTimeout(hoverClearTimeoutRef.current);
+          hoverClearTimeoutRef.current = null;
+        }
+
+        const previewHtml = `
+          <div class="p-3 max-w-xs">
+            <div class="flex items-start justify-between gap-3">
+              <div style="min-width:0">
+                <div class="font-bold text-sm text-gray-900" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${
+                    restaurant.restaurant_name ||
+                    restaurant.dba_name ||
+                    restaurant.llc_name ||
+                    "Unknown"
+                  }
+                </div>
+                ${
+                  restaurant.business_entity_name
+                    ? `<div class="text-xs text-gray-500" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">${restaurant.business_entity_name}</div>`
+                    : ""
+                }
+                ${
+                  restaurant.address
+                    ? `<div class="text-xs text-gray-600" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:4px;">${restaurant.address}</div>`
+                    : ""
+                }
+              </div>
+              <div style="flex-shrink:0; text-align:right;">
+                <div class="text-xs text-gray-500">Confidence</div>
+                <div class="text-sm font-semibold text-blue-600">
+                  ${
+                    restaurant.confidence_score != null
+                      ? Number(restaurant.confidence_score).toFixed(0)
+                      : "—"
+                  }<span class="text-xs text-blue-500" style="font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">/100</span>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
+              ${
+                restaurant.restaurant_type || restaurant.concept_type
+                  ? `<span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5" style="font-size:11px; color:#374151;">${String(
+                      restaurant.restaurant_type ||
+                        restaurant.concept_type ||
+                        ""
+                    ).replaceAll("_", " ")}</span>`
+                  : ""
+              }
+              ${
+                Array.isArray(restaurant.phone_numbers) &&
+                restaurant.phone_numbers.length > 0
+                  ? `<span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5" style="font-size:11px; color:#374151;">${
+                      restaurant.phone_numbers[0]
+                    }${
+                      restaurant.phone_numbers.length > 1
+                        ? ` (+${restaurant.phone_numbers.length - 1})`
+                        : ""
+                    }</span>`
+                  : ""
+              }
+            </div>
+          </div>
+        `;
+
+        hoverPopupRef.current?.remove();
+        hoverPopupRef.current = new mapboxgl.Popup({
+          closeButton: false,
+          closeOnClick: false,
+          maxWidth: "320px",
+          anchor: "bottom",
+          offset: 18,
+        })
+          .setLngLat([restaurant.lon!, restaurant.lat!])
+          .setHTML(previewHtml)
+          .addTo(map.current);
+      };
+
+      const closeHoverPreview = () => {
+        if (isMobileOrTablet) return;
+        if (hoverClearTimeoutRef.current) {
+          window.clearTimeout(hoverClearTimeoutRef.current);
+        }
+        hoverClearTimeoutRef.current = window.setTimeout(() => {
+          hoverPopupRef.current?.remove();
+          hoverPopupRef.current = null;
+        }, 120);
+      };
+
+      el.addEventListener("mouseenter", openHoverPreview);
+      el.addEventListener("mouseleave", closeHoverPreview);
+
       // Add click handler with better event handling
       const handleMarkerClick = (e: Event) => {
         e.preventDefault();
@@ -398,7 +546,10 @@ export function RestaurantMap({
 
         console.log("Marker clicked:", {
           id: restaurant.id,
-          name: restaurant.dba_name || restaurant.llc_name,
+          name:
+            restaurant.restaurant_name ||
+            restaurant.dba_name ||
+            restaurant.llc_name,
           lat: restaurant.lat,
           lon: restaurant.lon,
         });
@@ -566,6 +717,23 @@ export function RestaurantMap({
         }}
       />
 
+      {selectedRestaurant && onRestaurantDeselect && (
+        <div className="absolute top-4 left-4 z-50">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onRestaurantDeselect();
+            }}
+            className="bg-white"
+          >
+            Back to all results
+          </Button>
+        </div>
+      )}
+
       {!mapLoaded && (
         <div className="absolute inset-0 flex items-center justify-center bg-gray-100 rounded-lg">
           <div className="text-center">
@@ -597,8 +765,6 @@ export function RestaurantMap({
             </p>
           </div>
         )}
-
-
 
       <div className="absolute bottom-4 left-4 bg-white p-2 rounded-lg shadow-lg">
         <div className="flex items-center space-x-4 text-xs">

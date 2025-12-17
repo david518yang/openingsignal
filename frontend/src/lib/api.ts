@@ -4,6 +4,20 @@ const API_URL = "";
 
 export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
+  // New schema fields (Supabase)
+  restaurant_name?: string;
+  business_entity_name?: string;
+  restaurant_type?: string;
+  city?: string;
+  state?: string;
+  location_start_date?: string;
+  phone_numbers?: string[];
+  people?: any;
+  reasoning?: string | null;
+  created_at?: string;
+  updated_at?: string;
+
+  // Legacy/canonical fields (kept for backward compatibility across the UI)
   dba_name?: string;
   llc_name?: string;
   address?: string;

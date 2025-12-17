@@ -14,7 +14,21 @@ export default function SignUpPage() {
         data: { session },
       } = await supabase.auth.getSession();
       if (session) {
-        router.push("/restaurantmap");
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("tier, zipcodes")
+          .eq("user_id", session.user.id)
+          .single();
+
+        if (profile?.tier) {
+          if (!profile.zipcodes || profile.zipcodes.length === 0) {
+            router.push("/territory/onboarding");
+          } else {
+            router.push("/restaurantmap");
+          }
+        } else {
+          router.push("/paywall");
+        }
       }
     };
 
@@ -25,7 +39,22 @@ export default function SignUpPage() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) {
-        router.push("/restaurantmap");
+        supabase
+          .from("profiles")
+          .select("tier, zipcodes")
+          .eq("user_id", session.user.id)
+          .single()
+          .then(({ data: profile }) => {
+            if (profile?.tier) {
+              if (!profile.zipcodes || profile.zipcodes.length === 0) {
+                router.push("/territory/onboarding");
+              } else {
+                router.push("/restaurantmap");
+              }
+            } else {
+              router.push("/paywall");
+            }
+          });
       }
     });
 

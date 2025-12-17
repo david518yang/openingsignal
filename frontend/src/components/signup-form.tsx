@@ -38,7 +38,7 @@ export function SignUpForm({
     try {
       const appUrl = getPublicAppUrl();
       const emailRedirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -50,9 +50,14 @@ export function SignUpForm({
         throw error;
       }
 
-      // Check if email confirmation is required (Supabase default)
-      // Usually signUp returns a session if auto-confirm is on, or null if email confirm is needed.
-      // We can show a message or redirect.
+      // If auto-confirm is enabled, we may already have a session. In that case,
+      // treat them as a free user initially and send them to the paywall.
+      if (data?.session) {
+        router.push("/paywall");
+        return;
+      }
+
+      // Otherwise, email confirmation is required.
       alert("Check your email for the confirmation link!");
       router.push("/sign-in");
     } catch (err: any) {

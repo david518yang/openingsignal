@@ -53,14 +53,18 @@ export function LoginForm({
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier")
+          .select("tier, zipcodes")
           .eq("user_id", user.id)
           .single();
 
         if (profile?.tier) {
-          router.push("/restaurantmap");
+          if (!profile.zipcodes || profile.zipcodes.length === 0) {
+            router.push("/territory/onboarding");
+          } else {
+            router.push("/restaurantmap");
+          }
         } else {
-          router.push("/pricing");
+          router.push("/paywall");
         }
         router.refresh();
       }

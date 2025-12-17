@@ -11,6 +11,19 @@ function toNumberOrNull(value: unknown): number | null {
   return null;
 }
 
+function parseJsonSafe(value: unknown) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "object") return value;
+  if (typeof value !== "string") return null;
+  const s = value.trim();
+  if (!s) return null;
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+}
+
 function normalizeRestaurantRow(row: any) {
   const lat = toNumberOrNull(row.lat ?? row.latitude);
   const lon = toNumberOrNull(row.lon ?? row.longitude);
@@ -18,23 +31,99 @@ function normalizeRestaurantRow(row: any) {
   const street =
     (row.address ?? row.street_address ?? row.streetAddress ?? "") as string;
   const city = (row.city ?? "") as string;
+  const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
 
-  const addressParts = [street, city, zip].map((p) => String(p || "").trim());
-  const address = addressParts.filter(Boolean).join(", ");
+  const addressParts = [street, city, state, zip].map((p) =>
+    String(p || "").trim()
+  );
+  const computedAddress = addressParts.filter(Boolean).join(", ");
+
+  const evidence = parseJsonSafe(row.evidence) ?? row.evidence ?? null;
+  const people = parseJsonSafe(row.people) ?? row.people ?? null;
+  const phoneNumbers =
+    Array.isArray(row.phone_numbers) ? row.phone_numbers : row.phone_numbers ?? [];
+
+  const abcLicenses = Array.isArray((evidence as any)?.abc_licenses)
+    ? (evidence as any).abc_licenses
+    : [];
+  const buildingPermits = Array.isArray((evidence as any)?.building_permits)
+    ? (evidence as any).building_permits
+    : [];
+
+  const latestPermit =
+    buildingPermits
+      .map((p: any) => {
+        const d = p?.permit_issue_date ?? p?.issue_date ?? p?.date ?? null;
+        const ts = d ? new Date(d).getTime() : NaN;
+        return { p, ts };
+      })
+      .filter((x: any) => Number.isFinite(x.ts))
+      .sort((a: any, b: any) => b.ts - a.ts)[0]?.p ?? null;
 
   return {
     ...row,
-    llc_name: row.llc_name ?? row.business_name ?? row.businessName ?? null,
-    dba_name: row.dba_name ?? row.business_name ?? row.businessName ?? null,
-    address: (row.address || address || null) as string | null,
+    llc_name:
+      row.llc_name ??
+      row.business_entity_name ??
+      row.business_name ??
+      row.businessName ??
+      null,
+    dba_name:
+      row.dba_name ??
+      row.restaurant_name ??
+      row.business_name ??
+      row.businessName ??
+      null,
+    concept_type: row.concept_type ?? row.restaurant_type ?? null,
+    address: (computedAddress || street || null) as string | null,
     zip_code: (row.zip_code || zip || null) as string | null,
+    city: row.city ?? city ?? null,
+    state: row.state ?? state ?? null,
+    restaurant_name: row.restaurant_name ?? row.dba_name ?? null,
+    business_entity_name:
+      row.business_entity_name ?? row.llc_name ?? row.business_name ?? null,
+    restaurant_type: row.restaurant_type ?? row.concept_type ?? null,
     start_date:
       row.start_date ??
       row.location_start_date ??
       row.locationStartDate ??
       null,
-    latest_permit_date: row.latest_permit_date ?? row.permit_issue_date ?? null,
+    evidence,
+    people,
+    phone_numbers: phoneNumbers,
+    has_alcohol_license:
+      typeof row.has_alcohol_license === "boolean"
+        ? row.has_alcohol_license
+        : abcLicenses.length > 0,
+    alcohol_license_details:
+      Array.isArray(row.alcohol_license_details) && row.alcohol_license_details.length
+        ? row.alcohol_license_details
+        : abcLicenses,
+    alcohol_license_status:
+      row.alcohol_license_status ??
+      (abcLicenses.length > 0 ? "Active" : "None"),
+    latest_permit_date:
+      row.latest_permit_date ??
+      row.permit_issue_date ??
+      latestPermit?.permit_issue_date ??
+      latestPermit?.issue_date ??
+      null,
+    latest_permit_type:
+      row.latest_permit_type ??
+      latestPermit?.permit_type ??
+      latestPermit?.permit_category ??
+      null,
+    latest_permit_desc:
+      row.latest_permit_desc ??
+      latestPermit?.work_description ??
+      latestPermit?.description ??
+      null,
+    building_permit_number:
+      row.building_permit_number ??
+      latestPermit?.permit_number ??
+      latestPermit?.permit_id ??
+      null,
     lat,
     lon,
     confidence_score:

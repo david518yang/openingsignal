@@ -24,7 +24,7 @@ interface UpgradeButtonProps {
 export default function UpgradeButton({
   // Price is selected server-side; this is now only used for UI copy or legacy callers.
   priceId = process.env.NEXT_PUBLIC_STRIPE_PRICE_ID || "price_1Pxy...",
-  buttonText = "💳 Upgrade Now - $29/month",
+  buttonText = "💳 Upgrade Now - $49/month",
   className = "w-full rounded-lg bg-primary py-3 font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer transition",
   onError,
   onSuccess,

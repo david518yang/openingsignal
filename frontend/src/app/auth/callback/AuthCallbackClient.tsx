@@ -27,14 +27,19 @@ export default function AuthCallbackClient() {
       if (session) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier")
+          .select("tier, zipcodes")
           .eq("user_id", session.user.id)
           .single();
 
         if (profile?.tier) {
-          router.replace("/restaurantmap");
+          // Check if zipcodes are set
+          if (!profile.zipcodes || profile.zipcodes.length === 0) {
+             router.replace("/territory/onboarding");
+          } else {
+             router.replace("/restaurantmap");
+          }
         } else {
-          router.replace("/pricing");
+          router.replace("/paywall");
         }
         return;
       }
@@ -48,14 +53,19 @@ export default function AuthCallbackClient() {
         if (session2) {
           const { data: profile } = await supabase
             .from("profiles")
-            .select("tier")
+            .select("tier, zipcodes")
             .eq("user_id", session2.user.id)
             .single();
 
           if (profile?.tier) {
-            router.replace("/restaurantmap");
+            // Check if zipcodes are set
+            if (!profile.zipcodes || profile.zipcodes.length === 0) {
+              router.replace("/territory/onboarding");
+            } else {
+              router.replace("/restaurantmap");
+            }
           } else {
-            router.replace("/pricing");
+            router.replace("/paywall");
           }
         } else {
           router.replace("/sign-in");
@@ -71,10 +81,10 @@ export default function AuthCallbackClient() {
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="text-center space-y-2">
         <p className="text-lg font-semibold">Signing you in…</p>
-        <p className="text-sm text-muted-foreground">Completing OAuth redirect.</p>
+        <p className="text-sm text-muted-foreground">
+          Completing OAuth redirect.
+        </p>
       </div>
     </div>
   );
 }
-
-

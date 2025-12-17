@@ -47,7 +47,10 @@ export default function BottomSidebar() {
   const isPublicPage =
     pathname === "/" ||
     pathname?.startsWith("/sign-in") ||
-    pathname?.startsWith("/sign-up");
+    pathname?.startsWith("/sign-up") ||
+    pathname === "/paywall" ||
+    pathname?.startsWith("/restaurantmap") ||
+    pathname?.startsWith("/status");
 
   // Only show sidebar if user is signed in AND not on a public page
   if (!isLoaded || !user || isPublicPage) {

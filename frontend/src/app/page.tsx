@@ -6,6 +6,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase-client";
+import { useRouter } from "next/navigation";
 
 const focusStyle = {
   position: "relative" as const,
@@ -18,8 +19,17 @@ const focusStyle = {
 
 export default function LandingPage() {
   const [session, setSession] = useState<any>(null);
+  const router = useRouter();
 
   useEffect(() => {
+    // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
+    // This keeps the auth flow consistent and avoids getting stuck on the landing page.
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("code") && window.location.pathname === "/") {
+      router.replace(`/auth/callback?${params.toString()}`);
+      return;
+    }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
     });
@@ -31,7 +41,7 @@ export default function LandingPage() {
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [router]);
 
   return (
     <div className="flex flex-col bg-[#d4d7dd] text-slate-900">

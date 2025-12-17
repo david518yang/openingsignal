@@ -17,14 +17,29 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { api } from "../lib/api";
 import { useMobile } from "../hooks/useMobile";
-import { Menu, Map as MapIcon, List, X, ArrowUpDown } from "lucide-react";
+import {
+  Menu,
+  Map as MapIcon,
+  List,
+  X,
+  ArrowUpDown,
+  Settings,
+  LogOut,
+} from "lucide-react";
 import { DeepDiveModal } from "./DeepDiveModal";
 import { PeopleDiveModal } from "./PeopleDiveModal";
+import Link from "next/link";
+import { supabase } from "../lib/supabase-client";
+import { useRouter } from "next/navigation";
 
 const RestaurantLayout = () => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
+  const [page, setPage] = useState<number>(1);
+  const [totalPages, setTotalPages] = useState<number>(1);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -69,7 +84,7 @@ const RestaurantLayout = () => {
   });
 
   // Sort state
-  const [sortBy, setSortBy] = useState<string>("date_desc");
+  const [sortBy, setSortBy] = useState<string>("confidence_desc");
   const sortOptions = [
     { value: "none", label: "No sorting" },
     { value: "date_desc", label: "Most recent first" },
@@ -85,6 +100,118 @@ const RestaurantLayout = () => {
   );
   const [mostRecentDate, setMostRecentDate] = useState<string | null>(null);
 
+  // User menu (bottom-right)
+  const router = useRouter();
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isInitialZipcodesResolved, setIsInitialZipcodesResolved] =
+    useState(false);
+
+  useEffect(() => {
+    const resolveAvatarUrl = (user: any): string | null => {
+      if (!user) return null;
+
+      const meta = user.user_metadata ?? {};
+      const identity = Array.isArray(user.identities)
+        ? user.identities[0]
+        : null;
+      const identityData = identity?.identity_data ?? {};
+
+      const candidates = [
+        meta.avatar_url,
+        meta.picture,
+        meta.avatarUrl,
+        identityData.avatar_url,
+        identityData.picture,
+        identityData.avatarUrl,
+      ];
+
+      for (const c of candidates) {
+        if (typeof c === "string" && c.trim().length > 0) return c.trim();
+      }
+      return null;
+    };
+
+    const syncUser = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const user = session?.user;
+      setUserEmail(user?.email ?? null);
+      setUserAvatarUrl(resolveAvatarUrl(user));
+    };
+
+    syncUser();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      syncUser();
+    });
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, []);
+
+  // Resolve initial zip code filters from the user's profile (profiles.zipcodes).
+  // This avoids relying on URL params and ensures we only load restaurants in
+  // the user's saved territory on first load.
+  useEffect(() => {
+    const loadProfileZipcodes = async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
+
+        if (!userId) {
+          setIsInitialZipcodesResolved(true);
+          return;
+        }
+
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("zipcodes")
+          .eq("user_id", userId)
+          .single();
+
+        if (profileError) {
+          console.warn(
+            "[RestaurantMap] Failed to load profile zipcodes:",
+            profileError
+          );
+          setIsInitialZipcodesResolved(true);
+          return;
+        }
+
+        const raw = (profile as any)?.zipcodes;
+        const zips = Array.isArray(raw)
+          ? Array.from(
+              new Set(
+                raw
+                  .map((z: any) => String(z ?? "").trim())
+                  .filter((z: string) => z.length > 0)
+              )
+            )
+          : [];
+
+        if (zips.length > 0) {
+          setSelectedFilters((prev) => ({
+            ...prev,
+            zip_code: zips,
+          }));
+        }
+      } catch (e) {
+        console.warn("[RestaurantMap] Failed to resolve initial zipcodes:", e);
+      } finally {
+        setIsInitialZipcodesResolved(true);
+      }
+    };
+
+    loadProfileZipcodes();
+  }, []);
+
   // Helper to check if any filters are active
   const hasActiveFilters =
     selectedFilters.confidence.length > 0 ||
@@ -94,15 +221,24 @@ const RestaurantLayout = () => {
 
   useEffect(() => {
     const fetchRestaurants = async () => {
+      if (!isInitialZipcodesResolved) return;
       console.log("🔄 Starting to fetch restaurants...");
       setLoading(true);
       setError(null);
+      setPage(1);
 
       try {
-        console.log("📡 Making API call...");
+        const noZipFilter = selectedFilters.zip_code.length === 0;
+        const perPage = noZipFilter ? 1000 : 200;
+
+        console.log("📡 Making API call...", {
+          noZipFilter,
+          perPage,
+        });
+
         const data = await api.getRestaurants({
           page: 1,
-          per_page: 1000, // Load all restaurants
+          per_page: perPage,
           confidence:
             selectedFilters.confidence.length > 0
               ? selectedFilters.confidence
@@ -117,11 +253,35 @@ const RestaurantLayout = () => {
         console.log("📊 Total restaurants:", data.total);
         console.log(
           "🍽️ First restaurant:",
-          data.restaurants[0]?.dba_name || data.restaurants[0]?.llc_name
+          data.restaurants[0]?.restaurant_name ||
+            data.restaurants[0]?.dba_name ||
+            data.restaurants[0]?.llc_name
         );
 
         // Immediately set ALL restaurants - the map will handle showing what it can
         setRestaurants(data.restaurants);
+        setTotalRestaurants(data.total || 0);
+        setTotalPages(data.total_pages || 1);
+
+        // If no zip filter, load *all* pages in the background (still lightweight; no evidence/people).
+        if (noZipFilter && (data.total_pages || 1) > 1) {
+          for (let p = 2; p <= (data.total_pages || 1); p++) {
+            const next = await api.getRestaurants({
+              page: p,
+              per_page: perPage,
+            });
+            setRestaurants((prev) => {
+              const map = new Map(prev.map((r) => [String(r.id), r]));
+              for (const r of next.restaurants || []) {
+                map.set(String(r.id), r);
+              }
+              return Array.from(map.values());
+            });
+            setPage(p);
+            // Yield to the UI thread to avoid long tasks
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+        }
 
         // Extract unique zip codes from all restaurants
         const allZipCodes = Array.from(
@@ -150,7 +310,47 @@ const RestaurantLayout = () => {
 
     fetchRestaurants();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters)]);
+  }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved]);
+
+  const handleLoadMore = async () => {
+    if (loading || isLoadingMore) return;
+    if (page >= totalPages) return;
+
+    setIsLoadingMore(true);
+    setError(null);
+
+    try {
+      const nextPage = page + 1;
+      const data = await api.getRestaurants({
+        page: nextPage,
+        per_page: 200,
+        confidence:
+          selectedFilters.confidence.length > 0
+            ? selectedFilters.confidence
+            : undefined,
+        zip_code:
+          selectedFilters.zip_code.length > 0
+            ? selectedFilters.zip_code
+            : undefined,
+      });
+
+      setRestaurants((prev) => {
+        const map = new Map(prev.map((r) => [String(r.id), r]));
+        for (const r of data.restaurants || []) {
+          map.set(String(r.id), r);
+        }
+        return Array.from(map.values());
+      });
+      setTotalRestaurants(data.total || totalRestaurants);
+      setTotalPages(data.total_pages || totalPages);
+      setPage(nextPage);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Unknown error";
+      setError(`Failed to load more restaurants: ${errorMessage}`);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
 
   // Load recently added restaurants
   useEffect(() => {
@@ -184,7 +384,10 @@ const RestaurantLayout = () => {
     const streamStartTime = Date.now();
     console.log("🚀 DEEP_DIVE_START", {
       timestamp: new Date().toISOString(),
-      restaurant: restaurant.dba_name || restaurant.llc_name,
+      restaurant:
+        restaurant.restaurant_name ||
+        restaurant.dba_name ||
+        restaurant.llc_name,
       address: restaurant.address,
     });
 
@@ -197,7 +400,10 @@ const RestaurantLayout = () => {
         });
 
         const generator = api.deepDiveStream(
-          restaurant.dba_name || restaurant.llc_name || "",
+          restaurant.restaurant_name ||
+            restaurant.dba_name ||
+            restaurant.llc_name ||
+            "",
           restaurant.address || ""
         );
 
@@ -252,7 +458,10 @@ const RestaurantLayout = () => {
         });
         // Fall back to non-streaming API
         const results = await api.performDeepDive(
-          restaurant.dba_name || restaurant.llc_name || "",
+          restaurant.restaurant_name ||
+            restaurant.dba_name ||
+            restaurant.llc_name ||
+            "",
           restaurant.address || ""
         );
         console.log("📥 NON_STREAMING_RESULT_RECEIVED", {
@@ -287,12 +496,19 @@ const RestaurantLayout = () => {
 
     console.log("👥 PEOPLE_DIVE_START", {
       timestamp: new Date().toISOString(),
-      entity_name: restaurant.llc_name || restaurant.dba_name,
+      entity_name:
+        restaurant.business_entity_name ||
+        restaurant.llc_name ||
+        restaurant.dba_name,
       address: restaurant.address,
     });
 
     try {
-      const businessName = restaurant.llc_name || restaurant.dba_name || "";
+      const businessName =
+        restaurant.business_entity_name ||
+        restaurant.llc_name ||
+        restaurant.dba_name ||
+        "";
       let streamedPeople: any[] = [];
       let currentStep = "";
       let entityData: any = null;
@@ -554,6 +770,8 @@ const RestaurantLayout = () => {
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase();
       const matchesSearch =
+        restaurant.restaurant_name?.toLowerCase().includes(searchLower) ||
+        restaurant.business_entity_name?.toLowerCase().includes(searchLower) ||
         restaurant.dba_name?.toLowerCase().includes(searchLower) ||
         restaurant.llc_name?.toLowerCase().includes(searchLower) ||
         restaurant.address?.toLowerCase().includes(searchLower);
@@ -583,14 +801,16 @@ const RestaurantLayout = () => {
         return dateA_asc - dateB_asc;
       case "confidence_desc":
         // Highest confidence first
-        const confA = a.confidence_score || 0;
-        const confB = b.confidence_score || 0;
-        return confB - confA;
+        if (a.confidence_score == null && b.confidence_score == null) return 0;
+        if (a.confidence_score == null) return 1; // nulls last
+        if (b.confidence_score == null) return -1; // nulls last
+        return b.confidence_score - a.confidence_score;
       case "confidence_asc":
         // Lowest confidence first
-        const confA_asc = a.confidence_score || 0;
-        const confB_asc = b.confidence_score || 0;
-        return confA_asc - confB_asc;
+        if (a.confidence_score == null && b.confidence_score == null) return 0;
+        if (a.confidence_score == null) return 1; // nulls last even in asc
+        if (b.confidence_score == null) return -1;
+        return a.confidence_score - b.confidence_score;
       default:
         return 0; // No sorting
     }
@@ -606,7 +826,10 @@ const RestaurantLayout = () => {
     error,
     hasRestaurants: restaurants.length > 0,
     firstRestaurant:
-      restaurants[0]?.dba_name || restaurants[0]?.llc_name || "No restaurants",
+      restaurants[0]?.restaurant_name ||
+      restaurants[0]?.dba_name ||
+      restaurants[0]?.llc_name ||
+      "No restaurants",
   });
 
   // Use CSS classes for responsive design instead of JS detection
@@ -682,6 +905,7 @@ const RestaurantLayout = () => {
                 restaurants={sortedRestaurants}
                 selectedRestaurant={selectedRestaurant}
                 onRestaurantSelect={handleRestaurantSelect}
+                onRestaurantDeselect={() => setSelectedRestaurant(null)}
                 onRestaurantsUpdate={handleRestaurantsUpdate}
               />
 
@@ -692,7 +916,8 @@ const RestaurantLayout = () => {
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex-1 min-w-0">
                         <h3 className="text-lg font-bold text-gray-900 truncate">
-                          {selectedRestaurant.dba_name ||
+                          {selectedRestaurant.restaurant_name ||
+                            selectedRestaurant.dba_name ||
                             selectedRestaurant.llc_name}
                         </h3>
                         <p className="text-sm text-gray-600 mt-1">
@@ -786,7 +1011,7 @@ const RestaurantLayout = () => {
                       ? "Loading..."
                       : `${sortedRestaurants.length} restaurant${
                           sortedRestaurants.length !== 1 ? "s" : ""
-                        }`}
+                        } (of ${totalRestaurants})`}
                   </p>
                   <div className="flex items-center gap-2">
                     <select
@@ -848,28 +1073,44 @@ const RestaurantLayout = () => {
                     </Button>
                   </div>
                 ) : (
-                  sortedRestaurants.map((restaurant, index) => {
-                    return (
-                      <div
-                        key={restaurant.id}
-                        ref={(el) => {
-                          if (el) {
-                            cardRefs.current.set(String(restaurant.id), el);
-                          } else {
-                            cardRefs.current.delete(String(restaurant.id));
-                          }
-                        }}
-                        className="transform transition-transform duration-150 active:scale-95"
-                      >
-                        <RestaurantCard
-                          restaurant={restaurant}
-                          restaurantId={String(restaurant.id)}
-                          onClick={() => handleRestaurantSelect(restaurant)}
-                          isSelected={selectedRestaurant?.id === restaurant.id}
-                        />
+                  <>
+                    {sortedRestaurants.map((restaurant, index) => {
+                      return (
+                        <div
+                          key={restaurant.id}
+                          ref={(el) => {
+                            if (el) {
+                              cardRefs.current.set(String(restaurant.id), el);
+                            } else {
+                              cardRefs.current.delete(String(restaurant.id));
+                            }
+                          }}
+                          className="transform transition-transform duration-150 active:scale-95"
+                        >
+                          <RestaurantCard
+                            restaurant={restaurant}
+                            restaurantId={String(restaurant.id)}
+                            onClick={() => handleRestaurantSelect(restaurant)}
+                            isSelected={
+                              selectedRestaurant?.id === restaurant.id
+                            }
+                          />
+                        </div>
+                      );
+                    })}
+                    {page < totalPages && (
+                      <div className="pt-2">
+                        <Button
+                          variant="outline"
+                          className="w-full"
+                          onClick={handleLoadMore}
+                          disabled={isLoadingMore}
+                        >
+                          {isLoadingMore ? "Loading..." : "Load more"}
+                        </Button>
                       </div>
-                    );
-                  })
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -1038,6 +1279,10 @@ const RestaurantLayout = () => {
                       <span className="text-blue-600">
                         {sortedRestaurants.length !== 1 ? "leads" : "lead"}
                       </span>
+                      <span className="text-sm font-normal text-gray-500">
+                        {" "}
+                        (of {totalRestaurants})
+                      </span>
                     </p>
                   </div>
 
@@ -1070,6 +1315,18 @@ const RestaurantLayout = () => {
                         </div>
                       );
                     })}
+                    {page < totalPages && (
+                      <div className="pt-3">
+                        <Button
+                          variant="outline"
+                          className="w-full"
+                          onClick={handleLoadMore}
+                          disabled={isLoadingMore}
+                        >
+                          {isLoadingMore ? "Loading..." : "Load more"}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1081,6 +1338,7 @@ const RestaurantLayout = () => {
             restaurants={sortedRestaurants}
             selectedRestaurant={selectedRestaurant}
             onRestaurantSelect={handleRestaurantSelect}
+            onRestaurantDeselect={() => setSelectedRestaurant(null)}
             onRestaurantsUpdate={handleRestaurantsUpdate}
           />
         </div>
@@ -1091,6 +1349,7 @@ const RestaurantLayout = () => {
           isOpen={isDeepDiveOpen}
           onClose={() => setIsDeepDiveOpen(false)}
           restaurantName={
+            selectedRestaurantForDive.restaurant_name ||
             selectedRestaurantForDive.dba_name ||
             selectedRestaurantForDive.llc_name ||
             ""
@@ -1107,6 +1366,7 @@ const RestaurantLayout = () => {
           isOpen={isPeopleDiveOpen}
           onClose={() => setIsPeopleDiveOpen(false)}
           entityName={
+            selectedRestaurantForPeopleDive.business_entity_name ||
             selectedRestaurantForPeopleDive.llc_name ||
             selectedRestaurantForPeopleDive.dba_name ||
             ""
@@ -1117,6 +1377,95 @@ const RestaurantLayout = () => {
           error={peopleDiveError || undefined}
         />
       )}
+
+      {/* User menu (bottom-right) */}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent"
+            title="Account"
+          >
+            {userAvatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={userAvatarUrl}
+                alt="User avatar"
+                className="h-full w-full object-cover"
+                referrerPolicy="no-referrer"
+                onError={() => setUserAvatarUrl(null)}
+              />
+            ) : (
+              <span className="text-sm font-semibold text-foreground">
+                {(userEmail?.[0] || "U").toUpperCase()}
+              </span>
+            )}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" side="top" className="z-[80] w-44 p-1">
+          <Link
+            href="/settings"
+            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
+          >
+            <Settings className="h-4 w-4" />
+            Settings
+          </Link>
+          <button
+            type="button"
+            onClick={async () => {
+              const clearSupabaseAuthStorage = () => {
+                if (typeof window === "undefined") return;
+                const storages: Storage[] = [];
+                try {
+                  storages.push(window.localStorage);
+                } catch {}
+                try {
+                  storages.push(window.sessionStorage);
+                } catch {}
+
+                const patterns = [
+                  /^sb-.*-auth-token$/i,
+                  /^supabase\.auth\.token$/i,
+                ];
+
+                for (const storage of storages) {
+                  const keys: string[] = [];
+                  for (let i = 0; i < storage.length; i++) {
+                    const k = storage.key(i);
+                    if (k) keys.push(k);
+                  }
+                  for (const k of keys) {
+                    if (patterns.some((p) => p.test(k))) {
+                      storage.removeItem(k);
+                    }
+                  }
+                }
+              };
+
+              try {
+                // Clear session client-side, then hard-reload to ensure all state resets.
+                // (Some map/worker state can keep the UI feeling "logged in" without a reload.)
+                await supabase.auth.signOut({ scope: "local" });
+              } catch {
+                try {
+                  await supabase.auth.signOut();
+                } catch {
+                  // ignore
+                }
+              } finally {
+                setUserEmail(null);
+                setUserAvatarUrl(null);
+                clearSupabaseAuthStorage();
+                window.location.assign("/");
+              }
+            }}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
+          >
+            <LogOut className="h-4 w-4" />
+            Log out
+          </button>
+        </PopoverContent>
+      </Popover>
     </>
   );
 };
