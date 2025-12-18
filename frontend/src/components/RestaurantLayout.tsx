@@ -31,8 +31,13 @@ import { PeopleDiveModal } from "./PeopleDiveModal";
 import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
+import { JobProgressIndicator } from "./JobProgressIndicator";
 
-const RestaurantLayout = () => {
+interface RestaurantLayoutProps {
+  jobId?: string;
+}
+
+const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -847,6 +852,9 @@ const RestaurantLayout = () => {
   // Use CSS classes for responsive design instead of JS detection
   return (
     <>
+      {/* Job Progress Indicator - Shows when a job is active */}
+      {jobId && <JobProgressIndicator jobId={jobId} />}
+
       {/* Mobile Layout - Hidden on desktop */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">
         {/* Mobile Header - Simple and clean */}

@@ -17,6 +17,7 @@ import {
   Phone,
   User,
   Loader2,
+  ChevronDown,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useMobile } from "../hooks/useMobile";
@@ -27,6 +28,154 @@ interface Contact {
   roles?: string[];
   phone_number?: string;
   phone_type?: string;
+}
+
+function toNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed.replace(/[$,]/g, ""));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function formatCurrency(value: unknown): string | null {
+  const n = toNumberOrNull(value);
+  if (n === null) return null;
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0,
+    }).format(n);
+  } catch {
+    return `$${Math.round(n).toLocaleString("en-US")}`;
+  }
+}
+
+function normalizeInspectionType(raw: unknown): string | null {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  const lower = s.toLowerCase();
+
+  // Common buckets (best-effort; source data varies by county/city).
+  if (lower.includes("reinspect") || lower.includes("re-inspect"))
+    return "Reinspection";
+  if (lower.includes("follow") || lower.includes("follow-up"))
+    return "Follow-up";
+  if (lower.includes("complaint")) return "Complaint";
+  if (lower.includes("routine") || lower.includes("regular")) return "Routine";
+  if (lower.includes("opening") || lower.includes("pre-opening"))
+    return "Pre-opening";
+
+  // Title-case fallback.
+  return s.length <= 40 ? s : s.slice(0, 40);
+}
+
+function getInspectionVisual(inspection: any): {
+  label: string;
+  bgClass: string;
+  textClass: string;
+  ringClass: string;
+} {
+  const gradeRaw = String(
+    inspection?.grade ??
+      inspection?.result ??
+      inspection?.status ??
+      inspection?.rating ??
+      ""
+  )
+    .trim()
+    .toUpperCase();
+
+  const score =
+    toNumberOrNull(
+      inspection?.score ??
+        inspection?.inspection_score ??
+        inspection?.points ??
+        inspection?.numeric_score
+    ) ?? null;
+
+  // Determine label: prefer numeric score, else grade string.
+  const label = score !== null ? String(Math.round(score)) : gradeRaw || "—";
+
+  // Grade-based styling (fallback to score ranges).
+  const gradeFirst = gradeRaw ? gradeRaw[0] : "";
+  const gradeIsA = gradeFirst === "A" || gradeRaw.includes("PASS");
+  const gradeIsB = gradeFirst === "B";
+  const gradeIsC = gradeFirst === "C";
+  const gradeIsFail =
+    gradeFirst === "F" ||
+    gradeRaw.includes("FAIL") ||
+    gradeRaw.includes("CLOSED") ||
+    gradeRaw.includes("SUSPEND");
+
+  if (gradeIsA) {
+    return {
+      label,
+      bgClass: "bg-emerald-100",
+      textClass: "text-emerald-700",
+      ringClass: "ring-emerald-200",
+    };
+  }
+  if (gradeIsB) {
+    return {
+      label,
+      bgClass: "bg-amber-100",
+      textClass: "text-amber-700",
+      ringClass: "ring-amber-200",
+    };
+  }
+  if (gradeIsC) {
+    return {
+      label,
+      bgClass: "bg-orange-100",
+      textClass: "text-orange-700",
+      ringClass: "ring-orange-200",
+    };
+  }
+  if (gradeIsFail) {
+    return {
+      label,
+      bgClass: "bg-rose-100",
+      textClass: "text-rose-700",
+      ringClass: "ring-rose-200",
+    };
+  }
+
+  // Score fallback ranges (common 0-100 systems).
+  if (score !== null) {
+    if (score >= 90)
+      return {
+        label,
+        bgClass: "bg-emerald-100",
+        textClass: "text-emerald-700",
+        ringClass: "ring-emerald-200",
+      };
+    if (score >= 80)
+      return {
+        label,
+        bgClass: "bg-amber-100",
+        textClass: "text-amber-700",
+        ringClass: "ring-amber-200",
+      };
+    return {
+      label,
+      bgClass: "bg-rose-100",
+      textClass: "text-rose-700",
+      ringClass: "ring-rose-200",
+    };
+  }
+
+  return {
+    label,
+    bgClass: "bg-gray-100",
+    textClass: "text-gray-700",
+    ringClass: "ring-gray-200",
+  };
 }
 
 interface RestaurantCardProps {
@@ -46,201 +195,12 @@ export function RestaurantCard({
 }: RestaurantCardProps) {
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [isEvidenceExpanded, setIsEvidenceExpanded] = useState(false);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
-  const [detailsRestaurant, setDetailsRestaurant] = useState<Restaurant | null>(
-    null
-  );
-  const [contacts, setContacts] = useState<Contact[]>(initialContacts);
+
+  // Phone reveal state (loading/revealed)
   const [revealedPhones, setRevealedPhones] = useState<Set<number>>(new Set());
   const [loadingPhones, setLoadingPhones] = useState<Set<number>>(new Set());
+
   const { isMobileOrTablet } = useMobile();
-
-  // Load initial contacts and subscribe to real-time updates
-  useEffect(() => {
-    if (!restaurantId) {
-      return;
-    }
-
-    const loadAndSubscribe = async () => {
-      try {
-        const supabase = getSupabaseClient();
-        if (!supabase) return;
-
-        // Load existing contacts from the database
-        // The restaurant_contacts table has a contacts field which is a JSON array
-        const { data, error } = await supabase
-          .from("restaurant_contacts")
-          .select("contacts")
-          .eq("restaurant_id", restaurantId);
-
-        if (error) {
-          console.error("[RestaurantCard] Error loading contacts:", error);
-          return;
-        }
-
-        // data is an array of rows, get the first one if it exists
-        if (
-          data &&
-          data.length > 0 &&
-          data[0].contacts &&
-          Array.isArray(data[0].contacts)
-        ) {
-          // The contacts array from the database already has name and roles
-          setContacts(data[0].contacts as Contact[]);
-        }
-      } catch (err) {
-        console.error("[RestaurantCard] Error fetching contacts:", err);
-      }
-    };
-
-    // Load initial data
-    loadAndSubscribe();
-
-    // Subscribe to real-time updates
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
-
-    const subscription = supabase
-      .channel(`restaurant_contacts:${restaurantId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "restaurant_contacts",
-          filter: `restaurant_id=eq.${restaurantId}`,
-        },
-        (payload) => {
-          if (
-            payload.eventType === "INSERT" ||
-            payload.eventType === "UPDATE"
-          ) {
-            // payload.new contains the full row including the contacts array
-            const row = payload.new as any;
-            if (row.contacts && Array.isArray(row.contacts)) {
-              setContacts(row.contacts as Contact[]);
-            }
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [restaurantId]);
-
-  const handleRevealPhoneNumber = async (contactIndex: number) => {
-    const contact = contacts[contactIndex];
-    console.log("[handleRevealPhoneNumber] Called with:", {
-      contactIndex,
-      contact,
-      restaurantId,
-    });
-
-    if (!contact || !restaurantId) {
-      console.error(
-        "[handleRevealPhoneNumber] Missing contact or restaurantId"
-      );
-      return;
-    }
-
-    // Already revealed
-    if (contact.phone_number) {
-      console.log(
-        "[handleRevealPhoneNumber] Phone already exists, just revealing"
-      );
-      setRevealedPhones((prev) => {
-        const next = new Set(prev);
-        next.add(contactIndex);
-        return next;
-      });
-      return;
-    }
-
-    console.log("[handleRevealPhoneNumber] Setting loading state");
-    setLoadingPhones((prev) => {
-      const next = new Set(prev);
-      next.add(contactIndex);
-      return next;
-    });
-
-    try {
-      const requestBody = {
-        restaurant_id: restaurantId,
-        name: contact.name,
-        city: restaurant.address?.split(",")[1]?.trim() || "Los Angeles",
-        state: "CA",
-      };
-
-      console.log("[handleRevealPhoneNumber] Calling API with:", requestBody);
-
-      // Call enrichment API
-      const response = await fetch("/api/enrichment/searchbug", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
-      });
-
-      console.log(
-        "[handleRevealPhoneNumber] API response status:",
-        response.status
-      );
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error(
-          "[handleRevealPhoneNumber] API error:",
-          response.statusText,
-          errorText
-        );
-        return;
-      }
-
-      const enrichedData = await response.json();
-      console.log("[handleRevealPhoneNumber] API response data:", enrichedData);
-
-      // Update contact with phone number from API response
-      if (enrichedData.phone_number) {
-        console.log(
-          "[handleRevealPhoneNumber] Updating contact with phone:",
-          enrichedData.phone_number
-        );
-        setContacts((prev) => {
-          const updated = [...prev];
-          updated[contactIndex] = {
-            ...updated[contactIndex],
-            phone_number: enrichedData.phone_number,
-            phone_type: enrichedData.phone_type,
-          };
-          console.log(
-            "[handleRevealPhoneNumber] Updated contacts state:",
-            updated[contactIndex]
-          );
-          return updated;
-        });
-        // Immediately show the revealed phone number
-        setRevealedPhones((prev) => {
-          const next = new Set(prev);
-          next.add(contactIndex);
-          console.log("[handleRevealPhoneNumber] Added to revealed set:", next);
-          return next;
-        });
-      } else {
-        console.error("[handleRevealPhoneNumber] No phone_number in response");
-      }
-    } catch (error) {
-      console.error("[handleRevealPhoneNumber] Exception:", error);
-    } finally {
-      console.log("[handleRevealPhoneNumber] Clearing loading state");
-      setLoadingPhones((prev) => {
-        const next = new Set(prev);
-        next.delete(contactIndex);
-        return next;
-      });
-    }
-  };
 
   const getConfidenceBadge = (confidence?: string) => {
     switch (confidence) {
@@ -280,10 +240,22 @@ export function RestaurantCard({
     );
   };
 
-  // Helper function to remove LLC suffix from company names
   const removeLLCSuffix = (name: string): string => {
     if (!name) return "";
     return name.replace(/\s+(LLC|L\.L\.C\.|L\.L\.C)$/i, "").trim();
+  };
+
+  const safeParseJson = (data: any): any[] => {
+    if (Array.isArray(data)) return data;
+    if (typeof data === "string") {
+      try {
+        const parsed = JSON.parse(data);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
   };
 
   const displayName =
@@ -296,7 +268,8 @@ export function RestaurantCard({
     restaurant.dba_name ||
     "";
 
-  const effectiveRestaurant = detailsRestaurant ?? restaurant;
+  // Data is now pre-loaded
+  const effectiveRestaurant = restaurant;
   const evidence = (effectiveRestaurant as any).evidence as any;
   const healthInspections: any[] = Array.isArray(
     evidence?.health_inspection?.inspections
@@ -317,35 +290,68 @@ export function RestaurantCard({
         .filter(Boolean)
     : [];
 
-  const peopleList: any[] = Array.isArray((effectiveRestaurant as any).people)
-    ? (effectiveRestaurant as any).people
-    : [];
+  const peopleList: any[] = safeParseJson((effectiveRestaurant as any).people);
 
-  const hasDetailsLoaded =
-    (effectiveRestaurant as any).evidence !== undefined ||
-    (effectiveRestaurant as any).people !== undefined;
+  // Filter people by source for different sections
+  let sosOrganizers = peopleList.filter(
+    (p: any) =>
+      p?.source === "ca_sos" &&
+      (p?.role?.toLowerCase().includes("organizer") ||
+        p?.role?.toLowerCase().includes("manager") ||
+        p?.role?.toLowerCase().includes("member") ||
+        p?.role?.toLowerCase().includes("agent") ||
+        p?.role?.toLowerCase().includes("signatory"))
+  );
 
-  const fetchDetails = async () => {
-    const id = restaurantId || String(restaurant.id);
-    if (!id) return;
-    setDetailsLoading(true);
-    setDetailsError(null);
-    try {
-      const res = await fetch(`/api/restaurants/${encodeURIComponent(id)}`);
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(txt || res.statusText);
-      }
-      const full = (await res.json()) as Restaurant;
-      setDetailsRestaurant(full);
-    } catch (e) {
-      setDetailsError(
-        e instanceof Error ? e.message : "Failed to load details"
-      );
-    } finally {
-      setDetailsLoading(false);
+  // Fallback to sos_organizers column if it exists and has more data
+  const rawSosOrganizers = safeParseJson(
+    (effectiveRestaurant as any).sos_organizers
+  );
+  if (rawSosOrganizers.length > sosOrganizers.length) {
+    sosOrganizers = rawSosOrganizers;
+  }
+
+  // Use the best available list for contacts
+  const displayContacts: Contact[] = (
+    sosOrganizers.length > 0 ? sosOrganizers : peopleList
+  ).map((p: any) => ({
+    name: p.name || "Unknown",
+    roles: p.role ? [p.role] : [],
+    phone_number: p.phone_number,
+    phone_type: p.phone_type,
+  }));
+
+  const [contacts, setContacts] = useState<Contact[]>(initialContacts);
+
+  useEffect(() => {
+    if (displayContacts.length > 0) {
+      setContacts((prev) => {
+        const isSame =
+          prev.length === displayContacts.length &&
+          prev.every((c, i) => c.name === displayContacts[i].name);
+        return isSame ? prev : displayContacts;
+      });
     }
+  }, [JSON.stringify(displayContacts)]);
+
+  const handleRevealPhoneNumber = (contactIndex: number) => {
+    setRevealedPhones((prev) => {
+      const next = new Set(prev);
+      if (next.has(contactIndex)) {
+        next.delete(contactIndex);
+      } else {
+        next.add(contactIndex);
+      }
+      return next;
+    });
   };
+
+  const authorizedEmployees = safeParseJson(
+    effectiveRestaurant.authorized_employees
+  );
+
+  // Always true now
+  const hasDetailsLoaded = true;
 
   return (
     <div
@@ -436,15 +442,42 @@ export function RestaurantCard({
           </div>
         </div>
 
-        {/* Concept & Alcohol */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {restaurant.concept_type &&
-            restaurant.concept_type.toLowerCase() !== "unknown" && (
-              <Badge variant="outline" className="text-xs">
-                {restaurant.concept_type}
-              </Badge>
-            )}
-          {getAlcoholBadge(restaurant.alcohol_license_status)}
+        {/* Service Type & Specialty */}
+        <div className="space-y-2">
+          {/* Restaurant Type (Service Type) */}
+          {restaurant.restaurant_type && (
+            <div className="flex items-start gap-2 text-xs">
+              <span className="font-semibold text-gray-600 min-w-[90px]">
+                Service Type:
+              </span>
+              <span className="text-gray-900">
+                {restaurant.restaurant_type}
+              </span>
+            </div>
+          )}
+
+          {/* Business Description (Specialty) */}
+          {restaurant.business_description && (
+            <div className="flex items-start gap-2 text-xs">
+              <span className="font-semibold text-gray-600 min-w-[90px]">
+                Specialty:
+              </span>
+              <span className="text-gray-900">
+                {restaurant.business_description}
+              </span>
+            </div>
+          )}
+
+          {/* Concept Type & Alcohol License Badges */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {restaurant.concept_type &&
+              restaurant.concept_type.toLowerCase() !== "unknown" && (
+                <Badge variant="outline" className="text-xs">
+                  {restaurant.concept_type}
+                </Badge>
+              )}
+            {getAlcoholBadge(restaurant.alcohol_license_status)}
+          </div>
         </div>
 
         {/* Latest Permit */}
@@ -465,18 +498,15 @@ export function RestaurantCard({
           </div>
         )}
 
-        {/* Evidence + People (lazy-loaded) */}
+        {/* Evidence + People (pre-loaded) */}
         {(phoneNumbers.length > 0 || restaurant.reasoning) && (
           <details
             className="border border-gray-200 rounded-md bg-white overflow-hidden"
             open={isEvidenceExpanded}
-            onToggle={async (e) => {
+            onToggle={(e) => {
               e.stopPropagation();
               const el = e.currentTarget as HTMLDetailsElement;
               setIsEvidenceExpanded(el.open);
-              if (el.open && !hasDetailsLoaded && !detailsLoading) {
-                await fetchDetails();
-              }
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -486,21 +516,15 @@ export function RestaurantCard({
                 Evidence & people
               </span>
               <span className="text-gray-500 font-normal">
-                {detailsLoading
-                  ? "Loading…"
-                  : hasDetailsLoaded
-                  ? "Expand"
-                  : "Expand"}
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isEvidenceExpanded ? "rotate-180" : ""
+                  }`}
+                />
               </span>
             </summary>
 
             <div className="px-3 pb-3 pt-2 space-y-2 text-xs">
-              {detailsError && (
-                <div className="p-2 bg-red-50 border border-red-200 rounded text-red-700">
-                  {detailsError}
-                </div>
-              )}
-
               {restaurant.reasoning && (
                 <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md text-xs">
                   <div
@@ -607,6 +631,138 @@ export function RestaurantCard({
                 </details>
               )}
 
+              {/* SOS Business Information */}
+              {(sosOrganizers.length > 0 ||
+                authorizedEmployees.length > 0 ||
+                effectiveRestaurant.management_structure ||
+                effectiveRestaurant.sos_filing_date ||
+                effectiveRestaurant.sos_status) && (
+                <details
+                  className="border border-gray-200 rounded-md bg-white overflow-hidden"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold flex items-center justify-between hover:bg-gray-50">
+                    <span className="flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5" />
+                      SOS Business Filing
+                    </span>
+                  </summary>
+                  <div className="px-3 pb-3 pt-2 space-y-2 text-xs">
+                    {/* SOS Status & Filing Date */}
+                    {(effectiveRestaurant.sos_status ||
+                      effectiveRestaurant.sos_filing_date) && (
+                      <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md">
+                        {effectiveRestaurant.sos_status && (
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-semibold text-gray-600">
+                              Status:
+                            </span>
+                            <span className="text-gray-900">
+                              {effectiveRestaurant.sos_status}
+                            </span>
+                          </div>
+                        )}
+                        {effectiveRestaurant.sos_filing_date && (
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-gray-600">
+                              Filed:
+                            </span>
+                            <span className="text-gray-900">
+                              {formatDate(effectiveRestaurant.sos_filing_date)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Management Structure */}
+                    {effectiveRestaurant.management_structure && (
+                      <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md">
+                        <div className="font-semibold text-gray-600 mb-1">
+                          Management:
+                        </div>
+                        <div className="text-gray-900">
+                          {effectiveRestaurant.management_structure}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* SOS Organizers */}
+                    {sosOrganizers.length > 0 && (
+                      <div>
+                        <div className="font-semibold text-gray-600 mb-1">
+                          Organizers & Key People ({sosOrganizers.length})
+                        </div>
+                        <div className="space-y-1">
+                          {sosOrganizers
+                            .slice(0, 5)
+                            .map((org: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className="p-2 bg-gray-50 border border-gray-200 rounded"
+                              >
+                                <div className="font-semibold text-gray-900">
+                                  {org?.name || "Unknown"}
+                                </div>
+                                {org?.role && (
+                                  <div className="text-gray-700">
+                                    {org.role}
+                                  </div>
+                                )}
+                                {org?.address && (
+                                  <div className="text-gray-600 text-xs mt-0.5">
+                                    {org.address}
+                                  </div>
+                                )}
+                                {(org?.document_type || org?.document_date) && (
+                                  <div className="text-gray-500 text-xs mt-0.5">
+                                    {org?.document_type && (
+                                      <span>{org.document_type}</span>
+                                    )}
+                                    {org?.document_type &&
+                                      org?.document_date && <span> • </span>}
+                                    {org?.document_date && (
+                                      <span>{org.document_date}</span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Authorized Employees */}
+                    {authorizedEmployees.length > 0 && (
+                      <div>
+                        <div className="font-semibold text-gray-600 mb-1">
+                          Authorized Agents ({authorizedEmployees.length})
+                        </div>
+                        <div className="space-y-1">
+                          {authorizedEmployees
+                            .slice(0, 5)
+                            .map((emp: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className="p-2 bg-gray-50 border border-gray-200 rounded"
+                              >
+                                <div className="font-semibold text-gray-900">
+                                  {emp?.name || "Unknown"}
+                                </div>
+                                {emp?.address && (
+                                  <div className="text-gray-600 text-xs mt-0.5">
+                                    {emp.address}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
+
               {/* Health inspections */}
               {healthInspections.length > 0 && (
                 <details
@@ -625,25 +781,89 @@ export function RestaurantCard({
                     {healthInspections.slice(0, 10).map((ins, idx) => (
                       <div
                         key={idx}
-                        className="p-2 bg-gray-50 border border-gray-200 rounded"
+                        className="p-2.5 bg-gray-50 border border-gray-200 rounded"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="font-semibold text-gray-900">
-                            {ins?.inspection_date ||
-                              ins?.date ||
-                              ins?.performed_at ||
-                              "Inspection"}
-                          </div>
-                          <div className="text-gray-600">
-                            {ins?.grade || ins?.result || ins?.status || ""}
-                          </div>
-                        </div>
-                        {Array.isArray(ins?.violations) &&
-                          ins.violations.length > 0 && (
-                            <div className="mt-1 text-gray-700">
-                              Violations: {ins.violations.length}
+                        {(() => {
+                          const performedAt =
+                            ins?.inspection_date ??
+                            ins?.date ??
+                            ins?.performed_at ??
+                            ins?.performedAt ??
+                            null;
+                          const formattedDate =
+                            typeof performedAt === "string"
+                              ? formatDate(performedAt)
+                              : String(performedAt ?? "").trim();
+                          const gradeText = String(
+                            ins?.grade ??
+                              ins?.result ??
+                              ins?.status ??
+                              ins?.rating ??
+                              ""
+                          ).trim();
+                          const typeText =
+                            normalizeInspectionType(
+                              ins?.inspection_type ??
+                                ins?.type ??
+                                ins?.reason ??
+                                ins?.category
+                            ) ?? null;
+                          const visual = getInspectionVisual(ins);
+                          const violationsCount = Array.isArray(ins?.violations)
+                            ? ins.violations.length
+                            : toNumberOrNull(
+                                ins?.violations_count ?? ins?.violation_count
+                              ) ?? null;
+
+                          return (
+                            <div className="flex items-start gap-2.5">
+                              {/* Score/grade chip */}
+                              <div
+                                className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs ring-1 ${visual.bgClass} ${visual.textClass} ${visual.ringClass}`}
+                                title={gradeText || undefined}
+                              >
+                                {visual.label}
+                              </div>
+
+                              {/* Main content */}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-gray-900 truncate">
+                                      {formattedDate &&
+                                      formattedDate !== "Invalid Date"
+                                        ? formattedDate
+                                        : "Inspection"}
+                                    </div>
+                                    {typeText && (
+                                      <div className="mt-0.5">
+                                        <span className="inline-flex items-center rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-gray-700">
+                                          {typeText}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {(gradeText || violationsCount !== null) && (
+                                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                                      {gradeText && (
+                                        <span className="text-[11px] font-semibold text-gray-700">
+                                          {gradeText}
+                                        </span>
+                                      )}
+                                      {violationsCount !== null && (
+                                        <span className="inline-flex items-center rounded-full bg-gray-200/70 px-2 py-0.5 text-[11px] font-semibold text-gray-700">
+                                          {violationsCount} violation
+                                          {violationsCount === 1 ? "" : "s"}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          )}
+                          );
+                        })()}
                       </div>
                     ))}
                   </div>
@@ -714,7 +934,7 @@ export function RestaurantCard({
                     {buildingPermits.slice(0, 10).map((p, idx) => (
                       <div
                         key={idx}
-                        className="p-2 bg-gray-50 border border-gray-200 rounded"
+                        className="p-2.5 bg-gray-50 border border-gray-200 rounded"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="font-semibold text-gray-900">
@@ -724,6 +944,49 @@ export function RestaurantCard({
                             {p?.permit_status || p?.status || ""}
                           </div>
                         </div>
+                        {(() => {
+                          const issueDate =
+                            p?.permit_issue_date ??
+                            p?.issue_date ??
+                            p?.date ??
+                            p?.issued_at ??
+                            p?.issueDate ??
+                            null;
+                          const issueDateText =
+                            typeof issueDate === "string"
+                              ? formatDate(issueDate)
+                              : String(issueDate ?? "").trim();
+
+                          const valuation =
+                            formatCurrency(
+                              p?.valuation ??
+                                p?.project_valuation ??
+                                p?.estimated_valuation ??
+                                p?.estimated_value ??
+                                p?.estimated_cost ??
+                                p?.cost ??
+                                p?.job_value ??
+                                p?.construction_value
+                            ) ?? null;
+
+                          if (!issueDateText && !valuation) return null;
+
+                          return (
+                            <div className="mt-1 flex items-center gap-2 flex-wrap">
+                              {issueDateText &&
+                                issueDateText !== "Invalid Date" && (
+                                  <span className="inline-flex items-center rounded-full bg-white border border-gray-200 px-2 py-0.5 text-[11px] font-semibold text-gray-700">
+                                    {issueDateText}
+                                  </span>
+                                )}
+                              {valuation && (
+                                <span className="inline-flex items-center rounded-full bg-white border border-gray-200 px-2 py-0.5 text-[11px] font-semibold text-gray-700">
+                                  Valuation: {valuation}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                         {p?.work_description && (
                           <div className="mt-1 text-gray-700 line-clamp-3">
                             {p.work_description}
@@ -747,7 +1010,7 @@ export function RestaurantCard({
                 style={{ color: "#020C1A" }}
               />
               <span className="text-xs font-mono font-semibold text-muted-foreground uppercase tracking-widest">
-                Contacts ({contacts.length})
+                People ({contacts.length})
               </span>
             </div>
             {contacts.map((contact, idx) => (
@@ -769,43 +1032,44 @@ export function RestaurantCard({
                   </div>
 
                   {/* Right: Phone with Reveal Button */}
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <div className="text-center">
-                      {contact.phone_type && (
-                        <p className="text-xs text-muted-foreground mb-1">
-                          {contact.phone_type}
-                        </p>
-                      )}
-                      {contact.phone_number && revealedPhones.has(idx) ? (
-                        <span className="font-mono text-primary font-semibold text-xs">
-                          {contact.phone_number}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground font-semibold text-xs">
-                          ••••••••••
-                        </span>
-                      )}
+                  {contact.phone_number && (
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <div className="text-center">
+                        {contact.phone_type && (
+                          <p className="text-xs text-muted-foreground mb-1">
+                            {contact.phone_type}
+                          </p>
+                        )}
+                        {revealedPhones.has(idx) ? (
+                          <span className="font-mono text-primary font-semibold text-xs">
+                            {contact.phone_number}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground font-semibold text-xs">
+                            ••••••••••
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRevealPhoneNumber(idx);
+                        }}
+                        className="p-1 rounded transition-all flex items-center justify-center flex-shrink-0 bg-primary/20 text-primary hover:bg-primary/30"
+                        title={
+                          revealedPhones.has(idx)
+                            ? "Hide phone"
+                            : "Reveal phone"
+                        }
+                      >
+                        {revealedPhones.has(idx) ? (
+                          <EyeOff className="w-3 h-3" />
+                        ) : (
+                          <Eye className="w-3 h-3" />
+                        )}
+                      </button>
                     </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRevealPhoneNumber(idx);
-                      }}
-                      disabled={loadingPhones.has(idx)}
-                      className="p-1 rounded transition-all flex items-center justify-center flex-shrink-0 bg-primary/20 text-primary hover:bg-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
-                      title={
-                        revealedPhones.has(idx) ? "Hide phone" : "Reveal phone"
-                      }
-                    >
-                      {loadingPhones.has(idx) ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : revealedPhones.has(idx) ? (
-                        <EyeOff className="w-3 h-3" />
-                      ) : (
-                        <Eye className="w-3 h-3" />
-                      )}
-                    </button>
-                  </div>
+                  )}
                 </div>
               </div>
             ))}

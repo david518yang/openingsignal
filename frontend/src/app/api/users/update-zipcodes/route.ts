@@ -62,21 +62,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const serviceRoleKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY;
+    const secretKey =
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SERVICE_KEY;
 
-    if (!serviceRoleKey) {
+    if (!secretKey) {
       return NextResponse.json(
         {
           error:
-            "Server is not configured for profile writes. Set SUPABASE_SERVICE_ROLE_KEY (recommended) or SUPABASE_SERVICE_KEY in your environment.",
+            "Server is not configured for profile writes. Set SUPABASE_SECRET_KEY in your environment.",
         },
         { status: 500 }
       );
     }
 
-    // Use service role for writes so we can bypass RLS safely.
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+    // Use secret key for writes so we can bypass RLS safely.
+    const supabaseAdmin = createClient(supabaseUrl, secretKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 

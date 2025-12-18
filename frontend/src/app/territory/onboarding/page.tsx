@@ -66,9 +66,9 @@ export default function TerritoryOnboardingPage() {
 
     try {
       setIsLoading(true);
-      console.log("Saving zipcodes for user:", session.user.id);
+      console.log("Starting territory job for user:", session.user.id);
 
-      // Save zipcodes to profile using server-side upsert (avoids RLS issues).
+      // First, save zipcodes to user profile
       const accessToken = session?.access_token;
       if (!accessToken) {
         throw new Error("Missing access token - please sign in again");
@@ -85,14 +85,15 @@ export default function TerritoryOnboardingPage() {
 
       if (!saveResp.ok) {
         const msg = await saveResp.text();
-        throw new Error(
-          `Failed to save zipcodes to your profile (${saveResp.status}): ${msg}`
+        console.warn(
+          `Warning: Failed to save zipcodes to profile (${saveResp.status}): ${msg}`
         );
+        // Continue with job creation even if profile save fails
+      } else {
+        console.log("✅ Zipcodes saved to user profile");
       }
 
-      // TODO: Re-enable backend job creation when ready
-      // Uncomment the code below and remove the router.push("/restaurantmap") line
-      /*
+      // Then start the backend job
       const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/start_job';
 
       const response = await fetch(backendUrl, {
@@ -115,16 +116,12 @@ export default function TerritoryOnboardingPage() {
       } else {
         throw new Error("No job_id returned from backend");
       }
-      */
-
-      // Temporary: Skip backend job creation and go directly to map
-      router.push("/restaurantmap");
 
     } catch (err) {
       const errorMsg =
-        err instanceof Error ? err.message : "Failed to save zipcodes";
+        err instanceof Error ? err.message : "Failed to start territory job";
       setError(errorMsg);
-      console.error("Save zipcodes error:", err);
+      console.error("Territory job error:", err);
     } finally {
       setIsLoading(false);
     }
@@ -139,8 +136,8 @@ export default function TerritoryOnboardingPage() {
             Set Your Territory
           </h2>
           <p className="text-sm text-muted-foreground mb-6">
-            Enter the ZIP codes where you want to find restaurants. Contact info
-            will be enriched in the background.
+            Enter the ZIP codes where you want to find restaurants. We'll search
+            for restaurants and enrich their contact information.
           </p>
 
           {/* ZIP Codes Input */}
@@ -172,7 +169,7 @@ export default function TerritoryOnboardingPage() {
               disabled={isLoading || zipCodes.trim().length === 0}
               className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
             >
-              {isLoading ? "Saving..." : "Continue to Map"}
+              {isLoading ? "Starting Job..." : "Start Territory Search"}
             </button>
           </div>
         </div>

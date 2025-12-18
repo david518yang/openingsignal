@@ -44,6 +44,10 @@ function normalizeRestaurantRow(row: any) {
   const phoneNumbers =
     Array.isArray(row.phone_numbers) ? row.phone_numbers : row.phone_numbers ?? [];
 
+  // Parse SOS JSONB fields
+  const authorizedEmployees = parseJsonSafe(row.authorized_employees) ?? row.authorized_employees ?? [];
+  const sosOrganizers = parseJsonSafe(row.sos_organizers) ?? row.sos_organizers ?? [];
+
   const abcLicenses = Array.isArray((evidence as any)?.abc_licenses)
     ? (evidence as any).abc_licenses
     : [];
@@ -132,6 +136,9 @@ function normalizeRestaurantRow(row: any) {
         : typeof row.confidence_score === "string"
           ? Number(row.confidence_score)
           : row.confidence_score ?? null,
+    // SOS data fields - ensure they're properly parsed
+    authorized_employees: authorizedEmployees,
+    sos_organizers: sosOrganizers,
   };
 }
 

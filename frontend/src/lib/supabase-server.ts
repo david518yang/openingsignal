@@ -18,13 +18,14 @@ export function getSupabaseServer(): SupabaseClient {
 
   const supabaseUrl = requireAnyEnv(["NEXT_PUBLIC_SUPABASE_URL"]);
 
-  // Prefer service role for server-side writes; fall back to anon/publishable keys for read-only.
+  // Prefer secret key for server-side writes; fall back to publishable keys for read-only.
   const supabaseKey = requireAnyEnv([
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "SUPABASE_SERVICE_KEY",
+    "SUPABASE_SECRET_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY", // legacy
+    "SUPABASE_SERVICE_KEY", // legacy
     // user-provided key name (server-side only)
     "NEXT_SUPABASE_PUBLISHABLE_KEY",
-    // legacy/public fallbacks
+    // public fallbacks
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   ]);
 

@@ -1,12 +1,14 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import RestaurantLayout from "./RestaurantLayout";
 
 export default function RestaurantMapGuard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const jobId = searchParams.get("jobId");
   const [isAccessGranted, setIsAccessGranted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
@@ -114,5 +116,5 @@ export default function RestaurantMapGuard() {
     return <div className="flex h-screen items-center justify-center">Checking access...</div>;
   }
 
-  return <RestaurantLayout />;
+  return <RestaurantLayout jobId={jobId || undefined} />;
 }

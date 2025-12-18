@@ -51,19 +51,19 @@ function normalizeRestaurantRow(row: any) {
   );
   const computedAddress = addressParts.filter(Boolean).join(", ");
 
-  // For list requests we purposely don't select `evidence`/`people` to keep payload light.
+  // For list requests we now select `evidence`/`people` by default.
   // Preserve `undefined` (not loaded) vs `null` (loaded but empty).
   const evidenceRaw = (row as any)?.evidence;
   const peopleRaw = (row as any)?.people;
-  const evidence =
-    evidenceRaw === undefined
-      ? undefined
-      : (parseJsonSafe(evidenceRaw) ?? evidenceRaw ?? null);
-  const people =
-    peopleRaw === undefined ? undefined : (parseJsonSafe(peopleRaw) ?? peopleRaw ?? null);
+  const evidence = parseJsonSafe(evidenceRaw) ?? evidenceRaw ?? null;
+  const people = parseJsonSafe(peopleRaw) ?? peopleRaw ?? null;
   const phoneNumbers = Array.isArray(row.phone_numbers)
     ? row.phone_numbers
     : row.phone_numbers ?? [];
+
+  // Parse SOS JSONB fields
+  const authorizedEmployees = parseJsonSafe(row.authorized_employees) ?? row.authorized_employees ?? [];
+  const sosOrganizers = parseJsonSafe(row.sos_organizers) ?? row.sos_organizers ?? [];
 
   const abcLicenses = Array.isArray((evidence as any)?.abc_licenses)
     ? (evidence as any).abc_licenses
@@ -112,8 +112,8 @@ function normalizeRestaurantRow(row: any) {
       row.locationStartDate ??
       null,
     // Derived helpers from the new `evidence` blob
-    ...(evidenceRaw === undefined ? {} : { evidence }),
-    ...(peopleRaw === undefined ? {} : { people }),
+    evidence,
+    people,
     phone_numbers: phoneNumbers,
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
@@ -156,6 +156,9 @@ function normalizeRestaurantRow(row: any) {
         : typeof row.confidence_score === "string"
           ? Number(row.confidence_score)
           : row.confidence_score ?? null,
+    // SOS data fields - ensure they're properly parsed
+    authorized_employees: authorizedEmployees,
+    sos_organizers: sosOrganizers,
   };
 }
 
@@ -227,6 +230,16 @@ async function runRestaurantsQueryWithFallback(opts: {
     "latitude",
     "longitude",
     "reasoning",
+    "evidence",
+    "people",
+    // New SOS data fields
+    "business_description",
+    "authorized_employees",
+    "management_structure",
+    "sos_filing_date",
+    "sos_status",
+    "sos_last_updated",
+    "sos_organizers",
   ].join(",");
 
   const orderCandidates = [
