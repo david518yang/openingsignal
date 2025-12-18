@@ -1,22 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-function getEnv(key: string): string | undefined {
-  const v = process.env[key];
-  if (typeof v !== "string") return undefined;
-  const t = v.trim();
-  return t.length > 0 ? t : undefined;
-}
-
 function createSupabaseClientOrNull(): SupabaseClient | null {
   // Client-side env vars must be NEXT_PUBLIC_* to exist in the browser runtime.
-  const supabaseUrl = getEnv("NEXT_PUBLIC_SUPABASE_URL");
-  const supabaseKey =
-    // User-requested key name (will NOT be available in the browser unless you also
-    // define a NEXT_PUBLIC_ variant; kept here for SSR/build-time environments).
-    getEnv("NEXT_SUPABASE_PUBLISHABLE_KEY") ||
-    getEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") ||
-    undefined;
+  // IMPORTANT: Access env vars directly (not via dynamic keys) so Next.js can inline them at build time
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || undefined;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || undefined;
 
   if (!supabaseUrl || !supabaseKey) {
     // Do not hard-crash the entire app (white screen) on public pages.
