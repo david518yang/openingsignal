@@ -1,31 +1,29 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-function requireEnv(
-  primaryKey: "NEXT_PUBLIC_SUPABASE_URL" | "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-  fallbackKey?: "NEXT_PUBLIC_SUPABASE_ANON_KEY"
-): string {
-  const primary = process.env[primaryKey];
-  if (primary && primary.trim().length > 0) return primary;
-
-  if (fallbackKey) {
-    const fallback = process.env[fallbackKey];
-    if (fallback && fallback.trim().length > 0) return fallback;
+function requireAnyEnv(keys: string[]): { key: string; value: string } {
+  for (const key of keys) {
+    const v = process.env[key];
+    if (typeof v === "string" && v.trim().length > 0) return { key, value: v };
   }
-
-  if (fallbackKey) {
-    throw new Error(
-      `${primaryKey} is not set (legacy fallback: ${fallbackKey})`
-    );
-  }
-  throw new Error(`${primaryKey} is not set`);
+  throw new Error(`${keys.join(" / ")} is not set`);
 }
 
-const supabaseUrl = requireEnv("NEXT_PUBLIC_SUPABASE_URL");
-const supabasePublishableKey = requireEnv(
+const { value: supabaseUrl } = requireAnyEnv(["NEXT_PUBLIC_SUPABASE_URL"]);
+
+// Preferred key name moving forward:
+// - NEXT_SUPABASE_PUBLISHABLE_KEY (user requested)
+// Backwards-compatible fallbacks:
+// - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+// - NEXT_PUBLIC_SUPABASE_ANON_KEY
+//
+// IMPORTANT: any key used in *client-side* code must be prefixed with NEXT_PUBLIC_
+// to be available in the browser runtime.
+const { value: supabasePublishableKey } = requireAnyEnv([
+  "NEXT_SUPABASE_PUBLISHABLE_KEY",
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-  "NEXT_PUBLIC_SUPABASE_ANON_KEY"
-);
+  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+]);
 
 function createSupabaseClient(): SupabaseClient {
   return createClient(supabaseUrl, supabasePublishableKey, {
