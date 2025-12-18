@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabasePublishableKey =
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      process.env.NEXT_SUPABASE_PUBLISHABLE_KEY;
     if (!supabaseUrl || !supabasePublishableKey) {
       return NextResponse.json(
         { error: "Supabase env not configured" },
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify caller identity using the provided JWT (anon key is fine for verification).
+    // Verify caller identity using the provided JWT (publishable key is fine for verification).
     const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const {
       data: { user },

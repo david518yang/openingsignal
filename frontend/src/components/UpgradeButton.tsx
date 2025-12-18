@@ -45,7 +45,7 @@ export default function UpgradeButton({
       const supabase = getSupabaseClient();
       if (!supabase) {
         const errorMsg =
-          "Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.";
+          "Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.";
         setError(errorMsg);
         onError?.(errorMsg);
         setLoading(false);

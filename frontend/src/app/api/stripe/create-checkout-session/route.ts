@@ -13,11 +13,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify the token with Supabase (anon key is safe to use for verification)
+    // Verify the token with Supabase (publishable key is safe to use for verification)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabasePublishableKey =
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
     if (!supabaseUrl || !supabasePublishableKey) {
       return NextResponse.json(
         { error: "Supabase env not configured" },

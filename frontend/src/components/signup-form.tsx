@@ -39,7 +39,7 @@ export function SignUpForm({
       const supabase = getSupabaseClient();
       if (!supabase) {
         throw new Error(
-          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY."
+          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
         );
       }
 
@@ -81,7 +81,7 @@ export function SignUpForm({
       const supabase = getSupabaseClient();
       if (!supabase) {
         throw new Error(
-          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY."
+          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
         );
       }
 

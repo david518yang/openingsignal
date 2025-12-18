@@ -26,7 +26,6 @@ export function getSupabaseServer(): SupabaseClient {
     "NEXT_SUPABASE_PUBLISHABLE_KEY",
     // legacy/public fallbacks
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
   ]);
 
   cached = createClient(supabaseUrl, supabaseKey, {

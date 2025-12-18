@@ -16,14 +16,14 @@ function createSupabaseClientOrNull(): SupabaseClient | null {
     // define a NEXT_PUBLIC_ variant; kept here for SSR/build-time environments).
     getEnv("NEXT_SUPABASE_PUBLISHABLE_KEY") ||
     getEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") ||
-    getEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+    undefined;
 
   if (!supabaseUrl || !supabaseKey) {
     // Do not hard-crash the entire app (white screen) on public pages.
     // Components should treat null as "auth disabled / not configured".
     if (typeof window !== "undefined") {
       console.error(
-        "[Supabase] Client env missing. Expected NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_(PUBLISHABLE_KEY|ANON_KEY)."
+        "[Supabase] Client env missing. Expected NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
       );
     }
     return null;
