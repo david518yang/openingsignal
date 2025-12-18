@@ -66,7 +66,7 @@ export default function TerritoryOnboardingPage() {
 
     try {
       setIsLoading(true);
-      console.log("Starting onboarding for user:", session.user.id);
+      console.log("Saving zipcodes for user:", session.user.id);
 
       // Save zipcodes to profile using server-side upsert (avoids RLS issues).
       const accessToken = session?.access_token;
@@ -90,10 +90,11 @@ export default function TerritoryOnboardingPage() {
         );
       }
 
-      // Send request to backend
-      // Use env var or default to localhost for dev as requested
+      // TODO: Re-enable backend job creation when ready
+      // Uncomment the code below and remove the router.push("/restaurantmap") line
+      /*
       const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/start_job';
-      
+
       const response = await fetch(backendUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -108,19 +109,22 @@ export default function TerritoryOnboardingPage() {
       }
 
       const data = await response.json();
-      
+
       if (data.job_id) {
-        // Redirect to the Status Page
         router.push(`/status/${data.job_id}`);
       } else {
         throw new Error("No job_id returned from backend");
       }
+      */
+
+      // Temporary: Skip backend job creation and go directly to map
+      router.push("/restaurantmap");
 
     } catch (err) {
       const errorMsg =
-        err instanceof Error ? err.message : "Failed to create job";
+        err instanceof Error ? err.message : "Failed to save zipcodes";
       setError(errorMsg);
-      console.error("Create job error:", err);
+      console.error("Save zipcodes error:", err);
     } finally {
       setIsLoading(false);
     }
@@ -168,7 +172,7 @@ export default function TerritoryOnboardingPage() {
               disabled={isLoading || zipCodes.trim().length === 0}
               className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
             >
-              {isLoading ? "Starting Job..." : "Start Setup"}
+              {isLoading ? "Saving..." : "Continue to Map"}
             </button>
           </div>
         </div>
