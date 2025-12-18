@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getSupabaseServer } from "@/lib/supabase-server";
 import { stripe } from "@/lib/stripe";
 
 export const runtime = "nodejs";
@@ -50,6 +50,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const supabaseServer = getSupabaseServer();
     const { data: profile } = await supabaseServer
       .from("profiles")
       .select("stripe_customer_id")

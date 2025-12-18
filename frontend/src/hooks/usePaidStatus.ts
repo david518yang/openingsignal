@@ -1,95 +1,109 @@
-'use client'
+"use client";
 
-import { useEffect, useState } from 'react'
-import { supabase } from '@/lib/supabase-client'
+import { useEffect, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 export function usePaidStatus() {
-  const [isPaid, setIsPaid] = useState(false)
-  const [isLoaded, setIsLoaded] = useState(false)
-  const [user, setUser] = useState<any>(null)
-  const [userId, setUserId] = useState<string | null>(null)
+  const [isPaid, setIsPaid] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [user, setUser] = useState<any>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
     const checkPaidStatus = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession()
-
-        if (!session) {
-          setIsLoaded(true)
-          return
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          setIsLoaded(true);
+          return;
         }
 
-        setUser(session.user)
-        setUserId(session.user.id)
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (!session) {
+          setIsLoaded(true);
+          return;
+        }
+
+        setUser(session.user);
+        setUserId(session.user.id);
 
         // Get user profile to check tier status
         const { data: profile } = await supabase
-          .from('profiles')
-          .select('tier')
-          .eq('user_id', session.user.id)
-          .single()
+          .from("profiles")
+          .select("tier")
+          .eq("user_id", session.user.id)
+          .single();
 
-        setIsPaid(!!profile?.tier)
+        setIsPaid(!!profile?.tier);
       } catch (error) {
-        console.error('Error checking paid status:', error)
+        console.error("Error checking paid status:", error);
       } finally {
-        setIsLoaded(true)
+        setIsLoaded(true);
       }
-    }
+    };
 
-    checkPaidStatus()
+    checkPaidStatus();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (session) {
-          setUser(session.user)
-          setUserId(session.user.id)
-          checkPaidStatus()
-        } else {
-          setUser(null)
-          setUserId(null)
-          setIsPaid(false)
-          setIsLoaded(true)
-        }
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) {
+        setUser(session.user);
+        setUserId(session.user.id);
+        checkPaidStatus();
+      } else {
+        setUser(null);
+        setUserId(null);
+        setIsPaid(false);
+        setIsLoaded(true);
       }
-    )
+    });
 
     return () => {
-      subscription?.unsubscribe()
-    }
-  }, [])
+      subscription?.unsubscribe();
+    };
+  }, []);
 
   // Subscribe to real-time updates on profiles
   useEffect(() => {
-    if (!userId) return
+    if (!userId) return;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
 
     const channel = supabase
       .channel(`profiles:${userId}`)
       .on(
-        'postgres_changes',
+        "postgres_changes",
         {
-          event: '*',
-          schema: 'public',
-          table: 'profiles',
+          event: "*",
+          schema: "public",
+          table: "profiles",
           filter: `user_id=eq.${userId}`,
         },
         (payload: any) => {
-          console.log('📡 Real-time update received:', payload)
-          const tier = payload.new?.tier
-          setIsPaid(!!tier)
+          console.log("📡 Real-time update received:", payload);
+          const tier = payload.new?.tier;
+          setIsPaid(!!tier);
         }
       )
-      .subscribe()
+      .subscribe();
 
     return () => {
-      channel.unsubscribe()
-    }
-  }, [userId])
+      channel.unsubscribe();
+    };
+  }, [userId]);
 
   return {
     isPaid,
     isLoaded,
     user,
-  }
+  };
 }

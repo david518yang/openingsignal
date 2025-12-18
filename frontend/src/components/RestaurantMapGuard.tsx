@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import RestaurantLayout from "./RestaurantLayout";
@@ -14,6 +14,13 @@ export default function RestaurantMapGuard() {
   useEffect(() => {
     const checkAccess = async () => {
       try {
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          router.push("/sign-in");
+          setIsLoading(false);
+          return;
+        }
+
         // Get current session
         const { data: { session } } = await supabase.auth.getSession();
 
@@ -50,6 +57,9 @@ export default function RestaurantMapGuard() {
     checkAccess();
 
     // Listen for auth changes
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (!session) {
@@ -66,6 +76,9 @@ export default function RestaurantMapGuard() {
   // Subscribe to real-time updates on profiles
   useEffect(() => {
     if (!userId) return;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
 
     const channel = supabase
       .channel(`profiles:${userId}`)

@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 
 export default function AdminPaidPage() {
@@ -13,7 +13,15 @@ export default function AdminPaidPage() {
   useEffect(() => {
     const loadUserData = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          setIsLoaded(true);
+          return;
+        }
+
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
         if (!session) {
           setIsLoaded(true);
@@ -55,7 +63,16 @@ export default function AdminPaidPage() {
     setMessage("");
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        setMessage("Error: Supabase client not configured");
+        setLoading(false);
+        return;
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) {
         setMessage("Error: Not authenticated");
         setLoading(false);

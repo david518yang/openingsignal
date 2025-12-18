@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 
 export default function DebugUserPage() {
@@ -13,7 +13,12 @@ export default function DebugUserPage() {
   useEffect(() => {
     const loadUserData = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const supabase = getSupabaseClient();
+        if (!supabase) return;
+
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
         if (session) {
           setUser(session.user);

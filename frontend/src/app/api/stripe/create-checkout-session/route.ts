@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { stripe } from "@/lib/stripe";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getSupabaseServer } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
     const cancelUrl = `${origin}/paywall`;
 
     // Find or create Stripe customer, persist to Supabase.
+    const supabaseServer = getSupabaseServer();
     let stripeCustomerId: string | null = null;
     const { data: profile } = await supabaseServer
       .from("profiles")

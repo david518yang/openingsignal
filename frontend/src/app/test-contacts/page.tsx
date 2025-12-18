@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { api } from "@/lib/api";
 
 export default function TestContactsPage() {
@@ -13,6 +13,12 @@ export default function TestContactsPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          setError("Supabase client not configured");
+          return;
+        }
+
         console.log("Fetching restaurant_contacts from Supabase...");
         const { data: contactsResult, error: contactsErr } = await supabase
           .from("restaurant_contacts")

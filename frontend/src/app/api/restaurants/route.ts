@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getSupabaseServer } from "@/lib/supabase-server";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -239,6 +239,7 @@ async function runRestaurantsQueryWithFallback(opts: {
   ];
 
   for (const orderBy of orderCandidates) {
+    const supabaseServer = getSupabaseServer();
     let query = supabaseServer
       .from("restaurants")
       .select(LIST_SELECT, { count: "exact" })

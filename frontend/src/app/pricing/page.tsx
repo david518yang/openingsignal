@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 export default function PricingPage() {
   const router = useRouter();
@@ -17,6 +17,13 @@ export default function PricingPage() {
     setError("");
 
     try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        setError("Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+        setLoading(false);
+        return;
+      }
+
       const {
         data: { session },
       } = await supabase.auth.getSession();

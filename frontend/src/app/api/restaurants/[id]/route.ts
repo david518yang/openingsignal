@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getSupabaseServer } from "@/lib/supabase-server";
 
 function toNumberOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
@@ -143,6 +143,7 @@ export async function GET(
     const id = params.id;
 
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
+    const supabaseServer = getSupabaseServer();
     const { data, error } = await supabaseServer
       .from("restaurants")
       .select("*")

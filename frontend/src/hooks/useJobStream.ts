@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase-client';
+import { useEffect, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 export interface LogEntry {
   message: string;
   agent_id: number;
   timestamp: string;
-  status?: 'info' | 'success' | 'error';
+  status?: "info" | "success" | "error";
 }
 
 export interface JobState {
-  status: 'loading' | 'queued' | 'running' | 'completed' | 'failed';
+  status: "loading" | "queued" | "running" | "completed" | "failed";
   totalLeads: number;
   processedCount: number;
   logs: { [key: number]: LogEntry[] };
@@ -17,154 +17,123 @@ export interface JobState {
 
 export function useJobStream(jobId: string) {
   const [state, setState] = useState<JobState>({
-    status: 'loading',
+    status: "loading",
     totalLeads: 0,
     processedCount: 0,
-    logs: { 0: [], 1: [], 2: [], 3: [] }
+    logs: { 0: [], 1: [], 2: [], 3: [] },
   });
 
   useEffect(() => {
     if (!jobId) return;
 
-            // 1. Initial Status Check
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
 
-            supabase
+    // 1. Initial Status Check
 
-              .from('territory_jobs')
+    supabase
 
-              .select('status, restaurant_ids, total_restaurants')
+      .from("territory_jobs")
 
-              .eq('id', jobId)
+      .select("status, restaurant_ids, total_restaurants")
 
-              .single()
+      .eq("id", jobId)
 
-              .then(({ data, error }) => {
+      .single()
 
-                if (error) {
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[JobStream] Error fetching initial status:", error);
+        }
 
-                  console.error("[JobStream] Error fetching initial status:", error);
+        if (data) {
+          console.log("[JobStream] Initial status loaded:", data.status);
 
-                }
+          setState((prev) => ({
+            ...prev,
 
-                if (data) {
+            status: data.status,
 
-                  console.log("[JobStream] Initial status loaded:", data.status);
+            totalLeads: data.total_restaurants || 0,
 
-                  setState(prev => ({
+            // If completed, we can infer count from result array length
 
-                    ...prev,
+            processedCount: data.restaurant_ids?.length || 0,
+          }));
+        } else {
+          console.warn("[JobStream] No job found with ID:", jobId);
+        }
+      });
 
-                    status: data.status,
+    // 2. Real-time Subscription
 
-                    totalLeads: data.total_restaurants || 0,
+    const channel = supabase.channel(`job-logs:${jobId}`);
 
-                    // If completed, we can infer count from result array length
+    channel
 
-                    processedCount: data.restaurant_ids?.length || 0 
+      .on("broadcast", { event: "log" }, ({ payload }) => {
+        console.log("[JobStream] Received log:", payload);
 
-                  }));
+        // Normalize payload
 
-                } else {
+        const logEntry = {
+          ...payload,
 
-                  console.warn("[JobStream] No job found with ID:", jobId);
+          message:
+            payload.message ||
+            (payload.type === "restaurant_written"
+              ? `Saved ${payload.name}`
+              : payload.type),
+        };
 
-                }
+        setState((prev) => {
+          const agentLogs = prev.logs[payload.agent_id] || [];
 
-              });
+          return {
+            ...prev,
 
-    
+            logs: {
+              ...prev.logs,
 
-        // 2. Real-time Subscription
+              [payload.agent_id]: [...agentLogs, logEntry].slice(-50),
+            },
+          };
+        });
+      })
 
-        const channel = supabase.channel(`job-logs:${jobId}`);
+      .on("broadcast", { event: "discovery_complete" }, ({ payload }) => {
+        console.log("[JobStream] Discovery complete:", payload);
 
-    
+        setState((prev) => ({ ...prev, totalLeads: payload.count }));
+      })
 
-        channel
+      .on("broadcast", { event: "progress" }, ({ payload }) => {
+        console.log("[JobStream] Progress update:", payload);
 
-                    .on('broadcast', { event: 'log' }, ({ payload }) => {
+        setState((prev) => ({
+          ...prev,
 
-                      console.log("[JobStream] Received log:", payload);
+          processedCount: payload.processed,
 
-                      
+          totalLeads: payload.total,
+        }));
+      })
 
-                      // Normalize payload
+      .on("broadcast", { event: "job_status" }, ({ payload }) => {
+        console.log("[JobStream] Status update:", payload);
 
-                      const logEntry = {
+        setState((prev) => ({ ...prev, status: payload.status }));
 
-                        ...payload,
+        if (payload.status === "completed") supabase.removeChannel(channel);
+      })
 
-                        message: payload.message || (payload.type === 'restaurant_written' ? `Saved ${payload.name}` : payload.type)
+      .subscribe((status) => {
+        console.log("[JobStream] Subscription status:", status);
+      });
 
-                      };
-
-          
-
-                      setState(prev => {
-
-                        const agentLogs = prev.logs[payload.agent_id] || [];
-
-                        return {
-
-                          ...prev,
-
-                          logs: {
-
-                            ...prev.logs,
-
-                            [payload.agent_id]: [...agentLogs, logEntry].slice(-50)
-
-                          }
-
-                        };
-
-                      });
-
-                    })
-
-          .on('broadcast', { event: 'discovery_complete' }, ({ payload }) => {
-
-            console.log("[JobStream] Discovery complete:", payload);
-
-            setState(prev => ({ ...prev, totalLeads: payload.count }));
-
-          })
-
-                    .on('broadcast', { event: 'progress' }, ({ payload }) => {
-
-                      console.log("[JobStream] Progress update:", payload);
-
-                      setState(prev => ({ 
-
-                        ...prev, 
-
-                        processedCount: payload.processed,
-
-                        totalLeads: payload.total 
-
-                      }));
-
-                    })
-
-          .on('broadcast', { event: 'job_status' }, ({ payload }) => {
-
-            console.log("[JobStream] Status update:", payload);
-
-            setState(prev => ({ ...prev, status: payload.status }));
-
-            
-
-            if (payload.status === 'completed') supabase.removeChannel(channel);
-
-          })
-
-          .subscribe((status) => {
-
-            console.log("[JobStream] Subscription status:", status);
-
-          });
-
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [jobId]);
 
   return state;

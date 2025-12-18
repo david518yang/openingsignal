@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useMobile } from "../hooks/useMobile";
-import { supabase } from "../lib/supabase-client";
+import { getSupabaseClient } from "../lib/supabase-client";
 
 interface Contact {
   name: string;
@@ -64,6 +64,9 @@ export function RestaurantCard({
 
     const loadAndSubscribe = async () => {
       try {
+        const supabase = getSupabaseClient();
+        if (!supabase) return;
+
         // Load existing contacts from the database
         // The restaurant_contacts table has a contacts field which is a JSON array
         const { data, error } = await supabase
@@ -95,6 +98,9 @@ export function RestaurantCard({
     loadAndSubscribe();
 
     // Subscribe to real-time updates
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
     const subscription = supabase
       .channel(`restaurant_contacts:${restaurantId}`)
       .on(

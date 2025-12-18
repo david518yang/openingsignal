@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from "react";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 /**
  * Hook: Initialize user profile in Supabase after signup
@@ -18,7 +18,12 @@ import { supabase } from "@/lib/supabase-client";
 export function useInitializeUserProfile() {
   useEffect(() => {
     const initializeProfile = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
       if (!session) {
         return;
@@ -34,7 +39,12 @@ export function useInitializeUserProfile() {
     initializeProfile();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (event === "SIGNED_IN" && session) {
           initializeUserProfile(session.user.id, session.user.email);
@@ -66,7 +76,12 @@ async function initializeUserProfile(
     console.log("[Profile Init] Checking profile for user:", userId);
 
     // Get Supabase session to get token
-    const { data: { session } } = await supabase.auth.getSession();
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
 
     if (!session) {
       console.error("[Profile Init] No session available");

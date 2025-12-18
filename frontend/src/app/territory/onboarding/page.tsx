@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 export default function TerritoryOnboardingPage() {
   const router = useRouter();
@@ -14,6 +14,12 @@ export default function TerritoryOnboardingPage() {
   // Check authentication
   useEffect(() => {
     const checkAuth = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        router.push("/sign-in");
+        return;
+      }
+
       const {
         data: { session },
       } = await supabase.auth.getSession();

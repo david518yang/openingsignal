@@ -2,7 +2,7 @@
 
 import { Settings, LogOut } from "lucide-react";
 import Link from "next/link";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
@@ -12,6 +12,26 @@ export default function BottomSidebar() {
   const pathname = usePathname();
 
   useEffect(() => {
+    // Don't even touch Supabase on public pages (prevents hard crashes if env isn't configured).
+    const isPublicPageNow =
+      pathname === "/" ||
+      pathname?.startsWith("/sign-in") ||
+      pathname?.startsWith("/sign-up") ||
+      pathname === "/paywall" ||
+      pathname?.startsWith("/restaurantmap") ||
+      pathname?.startsWith("/status");
+
+    if (isPublicPageNow) {
+      setIsLoaded(true);
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setIsLoaded(true);
+      return;
+    }
+
     const checkAuth = async () => {
       try {
         const {
@@ -37,9 +57,11 @@ export default function BottomSidebar() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, []);
+  }, [pathname]);
 
   const handleSignOut = async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
     await supabase.auth.signOut();
   };
 

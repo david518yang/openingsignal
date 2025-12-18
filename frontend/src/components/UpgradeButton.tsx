@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useState } from "react";
 import { getPublicAppUrl } from "@/lib/utils";
 
@@ -42,6 +42,16 @@ export default function UpgradeButton({
       console.log("\n========== UPGRADE BUTTON: Step 1 - Get Token ==========");
 
       // Step 1: Get Supabase session
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        const errorMsg =
+          "Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.";
+        setError(errorMsg);
+        onError?.(errorMsg);
+        setLoading(false);
+        return;
+      }
+
       const {
         data: { session },
         error: sessionError,

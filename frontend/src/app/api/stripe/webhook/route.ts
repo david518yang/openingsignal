@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getSupabaseServer } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -13,6 +13,7 @@ function requireEnv(name: string): string {
 
 async function setTierByCustomerId(customerId: string, tier: string | null) {
   // We store stripe_customer_id on profiles, so we can update tier by customer.
+  const supabaseServer = getSupabaseServer();
   await supabaseServer
     .from("profiles")
     .update({ tier })

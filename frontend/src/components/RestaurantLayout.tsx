@@ -29,7 +29,7 @@ import {
 import { DeepDiveModal } from "./DeepDiveModal";
 import { PeopleDiveModal } from "./PeopleDiveModal";
 import Link from "next/link";
-import { supabase } from "../lib/supabase-client";
+import { getSupabaseClient } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
 
 const RestaurantLayout = () => {
@@ -133,6 +133,9 @@ const RestaurantLayout = () => {
     };
 
     const syncUser = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -142,6 +145,9 @@ const RestaurantLayout = () => {
     };
 
     syncUser();
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
 
     const {
       data: { subscription },
@@ -160,6 +166,12 @@ const RestaurantLayout = () => {
   useEffect(() => {
     const loadProfileZipcodes = async () => {
       try {
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          setIsInitialZipcodesResolved(true);
+          return;
+        }
+
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -1445,10 +1457,16 @@ const RestaurantLayout = () => {
               try {
                 // Clear session client-side, then hard-reload to ensure all state resets.
                 // (Some map/worker state can keep the UI feeling "logged in" without a reload.)
-                await supabase.auth.signOut({ scope: "local" });
+                const supabase = getSupabaseClient();
+                if (supabase) {
+                  await supabase.auth.signOut({ scope: "local" });
+                }
               } catch {
                 try {
-                  await supabase.auth.signOut();
+                  const supabase = getSupabaseClient();
+                  if (supabase) {
+                    await supabase.auth.signOut();
+                  }
                 } catch {
                   // ignore
                 }

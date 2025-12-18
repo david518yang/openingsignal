@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 export default function AuthCallbackClient() {
   const router = useRouter();
@@ -16,6 +16,13 @@ export default function AuthCallbackClient() {
       const error = searchParams.get("error");
       if (error || errorDescription) {
         console.error("OAuth error:", { error, errorDescription });
+        router.replace("/sign-in");
+        return;
+      }
+
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        // If Supabase isn't configured client-side, we can't complete OAuth exchange.
         router.replace("/sign-in");
         return;
       }

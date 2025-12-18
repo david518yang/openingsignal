@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 function CheckoutSuccessContent() {
   const router = useRouter();
@@ -14,7 +14,15 @@ function CheckoutSuccessContent() {
   React.useEffect(() => {
     const processSuccess = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          router.push("/sign-in");
+          return;
+        }
+
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
         if (!session) {
           router.push("/sign-in");

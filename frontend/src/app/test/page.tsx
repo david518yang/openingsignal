@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 
 export default function TestPage() {
@@ -11,7 +11,12 @@ export default function TestPage() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const supabase = getSupabaseClient();
+        if (!supabase) return;
+
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         setUser(session?.user || null);
       } catch (error) {
         console.error("Error checking auth:", error);
@@ -23,7 +28,12 @@ export default function TestPage() {
     checkAuth();
 
     // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
       (event, session) => {
         setUser(session?.user || null);
       }
@@ -37,6 +47,8 @@ export default function TestPage() {
   const handleLogout = async () => {
     setLoading(true);
     try {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
       await supabase.auth.signOut();
       window.location.href = "/";
     } catch (error) {

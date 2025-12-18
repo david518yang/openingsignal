@@ -5,7 +5,7 @@ import HeroCarousel from "@/components/landing/HeroCarousel";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
 
 const focusStyle = {
@@ -27,6 +27,12 @@ export default function LandingPage() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("code") && window.location.pathname === "/") {
       router.replace(`/auth/callback?${params.toString()}`);
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setSession(null);
       return;
     }
 

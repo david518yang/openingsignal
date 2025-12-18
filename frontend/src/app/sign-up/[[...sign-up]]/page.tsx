@@ -1,6 +1,6 @@
 "use client";
 
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
@@ -10,6 +10,9 @@ export default function SignUpPage() {
 
   useEffect(() => {
     const checkSession = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -35,6 +38,9 @@ export default function SignUpPage() {
     checkSession();
 
     // Listen for auth changes
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {

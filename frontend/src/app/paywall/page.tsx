@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import UpgradeButton from "@/components/UpgradeButton";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,12 @@ export default function PaywallPage() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          setIsSignedIn(false);
+          return;
+        }
+
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -37,6 +43,9 @@ export default function PaywallPage() {
     checkAuth();
 
     // Listen for auth changes
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {

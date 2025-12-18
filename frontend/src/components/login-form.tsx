@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
-import { supabase } from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -36,6 +36,13 @@ export function LoginForm({
     setError(null);
 
     try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        throw new Error(
+          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        );
+      }
+
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -79,6 +86,13 @@ export function LoginForm({
     setLoading(true);
     setError(null);
     try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        throw new Error(
+          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY."
+        );
+      }
+
       const appUrl = getPublicAppUrl();
       const redirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
