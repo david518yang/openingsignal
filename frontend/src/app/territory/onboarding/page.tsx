@@ -3,13 +3,36 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { useTerritoryJob } from "@/hooks/useTerritoryJob";
+import {
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  MapPin,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import { RestaurantSlideIn } from "@/components/RestaurantSlideIn";
 
 export default function TerritoryOnboardingPage() {
   const router = useRouter();
   const [zipCodes, setZipCodes] = useState<string>("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<any>(null);
+  const [showSlideIn, setShowSlideIn] = useState(false);
+  const [slideInDismissed, setSlideInDismissed] = useState(false);
+  const [showJobIdDetails, setShowJobIdDetails] = useState(false);
+
+  const {
+    jobId,
+    status,
+    logs,
+    progress,
+    totalRestaurants,
+    error,
+    isLoading,
+    startJob,
+    reset,
+  } = useTerritoryJob();
 
   // Check authentication
   useEffect(() => {
@@ -37,7 +60,7 @@ export default function TerritoryOnboardingPage() {
     const parts = input
       .split(/[\s,\n]+/)
       .map((zip) => zip.trim())
-      .filter((zip) => zip.length > 0);
+      .filter((zip) => /^\d{5}$/.test(zip)); // Only valid 5-digit zip codes
 
     // Dedupe while preserving order
     const seen = new Set<string>();
@@ -51,129 +74,343 @@ export default function TerritoryOnboardingPage() {
   };
 
   const handleStartOnboarding = async () => {
-    setError(null);
-
     const zips = parseZipCodes(zipCodes);
     if (zips.length === 0) {
-      setError("Please enter at least one ZIP code");
       return;
     }
 
     if (!session) {
-      setError("Authentication required");
       return;
     }
 
+    // Save zipcodes to user profile first
     try {
-      setIsLoading(true);
-      console.log("Starting territory job for user:", session.user.id);
-
-      // First, save zipcodes to user profile
       const accessToken = session?.access_token;
-      if (!accessToken) {
-        throw new Error("Missing access token - please sign in again");
+      if (accessToken) {
+        await fetch("/api/users/update-zipcodes", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ zipcodes: zips }),
+        });
       }
-
-      const saveResp = await fetch("/api/users/update-zipcodes", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ zipcodes: zips }),
-      });
-
-      if (!saveResp.ok) {
-        const msg = await saveResp.text();
-        console.warn(
-          `Warning: Failed to save zipcodes to profile (${saveResp.status}): ${msg}`
-        );
-        // Continue with job creation even if profile save fails
-      } else {
-        console.log("✅ Zipcodes saved to user profile");
-      }
-
-      // Then start the backend job
-      const backendUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/start_job';
-
-      const response = await fetch(backendUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          zipcodes: zips,
-          user_id: session.user.id
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error(`Backend error: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-
-      if (data.job_id) {
-        router.push(`/status/${data.job_id}`);
-      } else {
-        throw new Error("No job_id returned from backend");
-      }
-
     } catch (err) {
-      const errorMsg =
-        err instanceof Error ? err.message : "Failed to start territory job";
-      setError(errorMsg);
-      console.error("Territory job error:", err);
-    } finally {
-      setIsLoading(false);
+      console.warn("Warning: Failed to save zipcodes to profile:", err);
+      // Continue with job creation even if profile save fails
+    }
+
+    // Start the job using the hook (API validates pro tier)
+    await startJob(zips, session.user.id, session.access_token);
+  };
+
+  const handleReset = () => {
+    setZipCodes("");
+    reset();
+  };
+
+  const handleGoToMap = () => {
+    if (jobId) {
+      router.push(`/restaurantmap?jobId=${jobId}`);
     }
   };
 
-  // Show input screen
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-secondary/20 p-4">
-      <div className="w-full max-w-md">
-        <div className="glass rounded-lg p-8 border border-primary/20 animate-slideInUp">
-          <h2 className="text-2xl font-syne font-bold text-foreground mb-2">
-            Set Your Territory
-          </h2>
-          <p className="text-sm text-muted-foreground mb-6">
-            Enter the ZIP codes where you want to find restaurants. We'll search
-            for restaurants and enrich their contact information.
-          </p>
+  // Calculate progress percentage
+  const progressPercentage = progress
+    ? Math.round((progress.processed / progress.total) * 100)
+    : 0;
 
-          {/* ZIP Codes Input */}
-          <div className="mb-6">
-            <label className="block text-xs font-mono font-semibold text-muted-foreground mb-2 uppercase tracking-widest">
-              ZIP Codes (comma separated)
-            </label>
-            <textarea
-              value={zipCodes}
-              onChange={(e) => setZipCodes(e.target.value)}
-              placeholder="90001, 90002, 90210"
-              className="w-full px-4 py-3 bg-card border border-border/40 rounded-lg text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 outline-none text-sm font-syne transition-all resize-none"
-              rows={4}
-              disabled={isLoading}
-            />
+  // Auto-redirect on completion
+  useEffect(() => {
+    if (status === "completed" && jobId) {
+      const timer = setTimeout(() => {
+        router.push(`/restaurantmap?jobId=${jobId}`);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [status, jobId, router]);
+
+  // Trigger slide-in when restaurant count > 5
+  const currentCount = progress?.processed ?? 0;
+  useEffect(() => {
+    if (currentCount > 5 && !slideInDismissed && !showSlideIn) {
+      setShowSlideIn(true);
+    }
+  }, [currentCount, slideInDismissed, showSlideIn]);
+
+  const handleDismissSlideIn = () => {
+    setShowSlideIn(false);
+    setSlideInDismissed(true);
+  };
+
+  // Helper for relative time display
+  const getRelativeTime = (timestamp: string): string => {
+    const now = Date.now();
+    const time = new Date(timestamp).getTime();
+    const diff = Math.floor((now - time) / 1000);
+
+    if (diff < 5) return "just now";
+    if (diff < 60) return `${diff}s ago`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
+
+  // Show input screen
+  if (status === "idle") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-secondary/20 p-4">
+        <div className="w-full max-w-md">
+          <div className="glass rounded-lg p-8 border border-primary/20 animate-slideInUp">
+            <h2 className="text-2xl font-syne font-bold text-foreground mb-2">
+              Set Your Territory
+            </h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              Enter the ZIP codes where you want to find restaurants. We'll
+              search for restaurants and enrich their contact information.
+            </p>
+
+            {/* ZIP Codes Input */}
+            <div className="mb-6">
+              <label className="block text-xs font-mono font-semibold text-muted-foreground mb-2 uppercase tracking-widest">
+                ZIP Codes (comma separated)
+              </label>
+              <textarea
+                value={zipCodes}
+                onChange={(e) => setZipCodes(e.target.value)}
+                placeholder="90001, 90002, 90210"
+                className="w-full px-4 py-3 bg-card border border-border/40 rounded-lg text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 outline-none text-sm font-syne transition-all resize-none"
+                rows={4}
+                disabled={isLoading}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Enter one or more 5-digit US zip codes
+              </p>
+            </div>
+
+            {/* Buttons */}
+            <div className="flex gap-3">
+              <button
+                onClick={handleStartOnboarding}
+                disabled={isLoading || parseZipCodes(zipCodes).length === 0}
+                className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
+              >
+                Start Territory Search
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show progress/running screen
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background to-secondary/20 p-4 md:p-8">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="glass rounded-lg p-6 md:p-8 border border-primary/20">
+          <div className="flex items-start justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-syne font-bold text-foreground mb-2">
+                Territory Search
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                Finding restaurants in your territory
+              </p>
+            </div>
+            <div
+              className={`flex items-center gap-2 px-4 py-2 rounded-full ${
+                status === "completed"
+                  ? "bg-green-500/10 border-green-500/20"
+                  : status === "failed"
+                  ? "bg-destructive/10 border-destructive/20"
+                  : "bg-primary/10 border-primary/20"
+              } border`}
+            >
+              {status === "completed" ? (
+                <CheckCircle2 className="w-5 h-5 text-green-500" />
+              ) : status === "failed" ? (
+                <AlertCircle className="w-5 h-5 text-destructive" />
+              ) : (
+                <Loader2 className="w-5 h-5 text-primary animate-spin" />
+              )}
+              <span
+                className={`font-semibold text-sm capitalize ${
+                  status === "completed"
+                    ? "text-green-500"
+                    : status === "failed"
+                    ? "text-destructive"
+                    : "text-primary"
+                }`}
+              >
+                {status === "creating" ? "Starting..." : status}
+              </span>
+            </div>
           </div>
 
           {/* Error Display */}
           {error && (
-            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 mb-6 animate-slideInUp">
-              <p className="text-xs text-destructive font-medium">{error}</p>
+            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 mb-6">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="font-semibold text-destructive text-sm">
+                    Error
+                  </h3>
+                  <p className="text-destructive/80 text-sm mt-1">{error}</p>
+                </div>
+              </div>
+              <button
+                onClick={handleReset}
+                className="mt-4 px-4 py-2 bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90 text-sm font-medium"
+              >
+                Try Again
+              </button>
             </div>
           )}
 
-          {/* Buttons */}
-          <div className="flex gap-3">
+          {/* Job Info - Collapsible */}
+          {jobId && (
             <button
-              onClick={handleStartOnboarding}
-              disabled={isLoading || zipCodes.trim().length === 0}
-              className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
+              onClick={() => setShowJobIdDetails(!showJobIdDetails)}
+              className="w-full bg-card/30 border border-border/30 rounded-lg px-3 py-2 mb-6 flex items-center justify-between text-xs text-muted-foreground hover:bg-card/50 transition-colors"
             >
-              {isLoading ? "Starting Job..." : "Start Territory Search"}
+              <span className="font-mono">
+                {showJobIdDetails ? `Job ID: ${jobId}` : "Job details"}
+              </span>
+              {showJobIdDetails ? (
+                <ChevronUp className="w-3 h-3" />
+              ) : (
+                <ChevronDown className="w-3 h-3" />
+              )}
             </button>
-          </div>
+          )}
+
+          {/* Progress Bar */}
+          {progress && progress.total > 0 && (
+            <div className="mb-6">
+              <div className="flex justify-between text-sm mb-2">
+                <span className="font-medium text-foreground">
+                  Searching restaurants...
+                </span>
+                <span className="text-muted-foreground font-mono">
+                  {progress.processed}/{progress.total} ({progressPercentage}%)
+                </span>
+              </div>
+              <div className="w-full bg-secondary rounded-full h-2.5 overflow-hidden">
+                <div
+                  className="bg-gradient-to-r from-primary to-primary/80 h-full rounded-full transition-all duration-500 ease-out"
+                  style={{ width: `${progressPercentage}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Restaurant Count - Single Prominent Stat */}
+          {(totalRestaurants !== null || currentCount > 0) && (
+            <div className="bg-card/50 border border-border/40 rounded-lg p-5 mb-6 text-center">
+              <p className="text-3xl font-bold text-foreground font-syne">
+                {totalRestaurants ?? currentCount}
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                restaurant{(totalRestaurants ?? currentCount) !== 1 ? "s" : ""} found
+              </p>
+            </div>
+          )}
+
+          {/* Action Button - Only shown when complete or slide-in dismissed */}
+          {status === "completed" && (
+            <button
+              onClick={handleGoToMap}
+              className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-3 px-6 rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
+            >
+              <MapPin className="w-4 h-4" />
+              <span>View on Map</span>
+            </button>
+          )}
         </div>
+
+        {/* Status Updates - Streamlined */}
+        {logs.length > 0 && status !== "completed" && (
+          <div className="glass rounded-lg p-5 border border-primary/20">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+              <span className="text-sm font-medium text-foreground">Activity</span>
+            </div>
+            <div className="space-y-2">
+              {logs
+                .slice(-6)
+                .reverse()
+                .map((log, index) => {
+                  const timeAgo = getRelativeTime(log.timestamp);
+                  return (
+                    <div
+                      key={index}
+                      className={`flex items-start gap-3 text-sm ${
+                        index === 0 ? "opacity-100" : index === 1 ? "opacity-80" : "opacity-60"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${
+                          log.type === "error"
+                            ? "bg-destructive"
+                            : log.type === "warning"
+                            ? "bg-yellow-500"
+                            : log.type === "success"
+                            ? "bg-green-500"
+                            : "bg-primary/60"
+                        }`}
+                      />
+                      <span className="text-foreground/90 flex-1">{log.message}</span>
+                      <span className="text-muted-foreground/60 text-xs whitespace-nowrap">
+                        {timeAgo}
+                      </span>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+
+        {/* Success State */}
+        {status === "completed" && (
+          <div className="glass rounded-lg p-6 border border-green-500/20 bg-green-500/5">
+            <div className="flex items-start gap-4">
+              <CheckCircle2 className="w-8 h-8 text-green-500 flex-shrink-0" />
+              <div>
+                <h3 className="font-syne font-bold text-foreground text-lg">
+                  Research Complete!
+                </h3>
+                <p className="text-muted-foreground mt-1 text-sm">
+                  Successfully researched {totalRestaurants} restaurant
+                  {totalRestaurants !== 1 ? "s" : ""} in your territory.
+                  Redirecting to map...
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Info Box */}
+        {status === "running" && (
+          <div className="glass rounded-lg p-4 border border-border/30 flex items-center gap-3">
+            <Loader2 className="w-4 h-4 text-muted-foreground animate-spin flex-shrink-0" />
+            <p className="text-sm text-muted-foreground">
+              Running in background — you can navigate away safely
+            </p>
+          </div>
+        )}
       </div>
+
+      {/* Slide-in Notification */}
+      <RestaurantSlideIn
+        isVisible={showSlideIn}
+        restaurantCount={currentCount}
+        onDismiss={handleDismissSlideIn}
+        onViewMap={handleGoToMap}
+        isJobComplete={status === "completed"}
+      />
     </div>
   );
 }

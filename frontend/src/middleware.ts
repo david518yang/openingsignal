@@ -6,6 +6,7 @@ const publicRoutes = [
   "/",
   "/sign-in",
   "/sign-up",
+  "/auth/callback",
   "/paywall",
   "/test",
   "/success",

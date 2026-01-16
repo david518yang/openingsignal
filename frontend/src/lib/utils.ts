@@ -8,29 +8,24 @@ export function cn(...inputs: ClassValue[]) {
 /**
  * Public app base URL used for absolute redirects (OAuth/email links, etc).
  *
- * Prefers NEXT_PUBLIC_APP_URL (recommended for production), otherwise falls back
- * to the browser origin when running client-side.
- *
- * Note: returns "" if neither is available.
+ * ALWAYS prefers window.location.origin on the client to ensure local dev
+ * and staging environments work correctly without hardcoded production URLs.
+ * Only falls back to NEXT_PUBLIC_APP_URL for server-side rendering.
  */
 export function getPublicAppUrl(): string {
-  const windowOrigin =
-    typeof window !== "undefined" && window.location?.origin
-      ? window.location.origin
-      : "";
-
-  // On the client, always prefer the current origin.
-  // This prevents dev/staging environments from being redirected to the production domain
-  // if a build accidentally bakes in the wrong NEXT_PUBLIC_APP_URL.
-  if (windowOrigin) return windowOrigin;
-
-  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (envUrl) {
-    const cleaned = envUrl.replace(/\/+$/, "");
-    return cleaned;
+  // Always prefer the actual browser origin on the client
+  // This ensures localhost, staging, and production all work correctly
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin;
   }
 
-  return windowOrigin;
+  // Server-side fallback only
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, "");
+  }
+
+  return "";
 }
 
 /**

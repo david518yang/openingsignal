@@ -54,6 +54,8 @@ export function HeroMap() {
   const mapRef = useRef<MapRef | null>(null);
   const [activeLeadIndex, setActiveLeadIndex] = useState(0);
   const [showCard, setShowCard] = useState(true);
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const [mapError, setMapError] = useState<string | null>(null);
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   const { isMobile } = useMobile();
 
@@ -136,6 +138,16 @@ export function HeroMap() {
 
   const activeLead = leads[activeLeadIndex];
 
+  useEffect(() => {
+    if (!token || mapLoaded) return;
+    const timeout = window.setTimeout(() => {
+      setMapError((prev) =>
+        prev || "Map is taking longer than expected to load. Please wait or refresh the page."
+      );
+    }, 15000);
+    return () => window.clearTimeout(timeout);
+  }, [token, mapLoaded]);
+
   if (!token) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center rounded-3xl border border-black/10 bg-white text-black">
@@ -176,6 +188,8 @@ export function HeroMap() {
           touchPitch={false}
           onLoad={(event) => {
             const map = event.target;
+            setMapLoaded(true);
+            setMapError(null);
             map.once("styledata", () => {
               add3DBuildings(map);
               const style = map.getStyle();
@@ -189,6 +203,11 @@ export function HeroMap() {
                 });
               }
             });
+          }}
+          onError={(event) => {
+            setMapError(
+              event?.error?.message || "Map failed to load. Check Mapbox token."
+            );
           }}
         >
           <AnimatePresence mode="wait">
@@ -207,6 +226,18 @@ export function HeroMap() {
           </AnimatePresence>
         </Map>
       </div>
+
+      {!mapLoaded && !mapError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm text-slate-600">
+          Loading map...
+        </div>
+      )}
+
+      {mapError && (
+        <div className="absolute inset-0 flex items-center justify-center bg-white/85 text-sm text-red-600 px-6 text-center">
+          {mapError}
+        </div>
+      )}
 
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-white/70" />
       <style>{`

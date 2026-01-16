@@ -1,86 +1,87 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import type { Session } from "@supabase/supabase-js";
 
 export default function AuthCallbackClient() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const hasHandled = useRef(false);
 
   useEffect(() => {
-    const run = async () => {
-      // With PKCE + detectSessionInUrl, supabase-js will exchange automatically.
-      // This page just waits for the session and then redirects.
-      const errorDescription = searchParams.get("error_description");
-      const error = searchParams.get("error");
+    // Prevent double execution in React Strict Mode
+    if (hasHandled.current) return;
+    hasHandled.current = true;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      router.replace("/sign-in");
+      return;
+    }
+
+    const handleSessionRedirect = async (session: Session) => {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("tier, zipcodes")
+        .eq("user_id", session.user.id)
+        .single();
+
+      if (profile?.tier) {
+        if (!profile.zipcodes || profile.zipcodes.length === 0) {
+          router.replace("/territory/onboarding");
+        } else {
+          router.replace("/restaurantmap");
+        }
+      } else {
+        router.replace("/paywall");
+      }
+    };
+
+    const handleCallback = async () => {
+      const url = new URL(window.location.href);
+      const error = url.searchParams.get("error");
+      const errorDescription = url.searchParams.get("error_description");
+
       if (error || errorDescription) {
         console.error("OAuth error:", { error, errorDescription });
         router.replace("/sign-in");
         return;
       }
 
-      const supabase = getSupabaseClient();
-      if (!supabase) {
-        // If Supabase isn't configured client-side, we can't complete OAuth exchange.
-        router.replace("/sign-in");
-        return;
-      }
+      // Let Supabase's detectSessionInUrl handle the PKCE exchange automatically
+      // Just listen for auth state changes
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(
+        async (event, session) => {
+          if (event === "SIGNED_IN" && session) {
+            subscription.unsubscribe();
+            await handleSessionRedirect(session);
+          }
+        }
+      );
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
+      // Also check if session already exists (user already logged in)
+      const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("tier, zipcodes")
-          .eq("user_id", session.user.id)
-          .single();
-
-        if (profile?.tier) {
-          // Check if zipcodes are set
-          if (!profile.zipcodes || profile.zipcodes.length === 0) {
-             router.replace("/territory/onboarding");
-          } else {
-             router.replace("/restaurantmap");
-          }
-        } else {
-          router.replace("/paywall");
-        }
+        subscription.unsubscribe();
+        await handleSessionRedirect(session);
         return;
       }
 
-      // If session isn't ready yet, give it a moment and retry once.
-      setTimeout(async () => {
-        const {
-          data: { session: session2 },
-        } = await supabase.auth.getSession();
-
-        if (session2) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("tier, zipcodes")
-            .eq("user_id", session2.user.id)
-            .single();
-
-          if (profile?.tier) {
-            // Check if zipcodes are set
-            if (!profile.zipcodes || profile.zipcodes.length === 0) {
-              router.replace("/territory/onboarding");
-            } else {
-              router.replace("/restaurantmap");
-            }
+      // Timeout fallback - if no session after 10 seconds, redirect to sign-in
+      setTimeout(() => {
+        subscription.unsubscribe();
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          if (session) {
+            handleSessionRedirect(session);
           } else {
-            router.replace("/paywall");
+            router.replace("/sign-in");
           }
-        } else {
-          router.replace("/sign-in");
-        }
-      }, 750);
+        });
+      }, 10000);
     };
 
-    run();
+    handleCallback();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

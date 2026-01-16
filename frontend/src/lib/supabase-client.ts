@@ -5,14 +5,17 @@ function createSupabaseClientOrNull(): SupabaseClient | null {
   // Client-side env vars must be NEXT_PUBLIC_* to exist in the browser runtime.
   // IMPORTANT: Access env vars directly (not via dynamic keys) so Next.js can inline them at build time
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || undefined;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || undefined;
+  const supabaseKey =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    undefined;
 
   if (!supabaseUrl || !supabaseKey) {
     // Do not hard-crash the entire app (white screen) on public pages.
     // Components should treat null as "auth disabled / not configured".
     if (typeof window !== "undefined") {
       console.error(
-        "[Supabase] Client env missing. Expected NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
+        "[Supabase] Client env missing. Expected NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)."
       );
     }
     return null;

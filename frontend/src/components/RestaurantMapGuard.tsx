@@ -37,12 +37,19 @@ export default function RestaurantMapGuard() {
         // Get user data from profiles table
         const { data: profile, error } = await supabase
           .from("profiles")
-          .select("tier")
+          .select("tier, zipcodes")
           .eq("user_id", session.user.id)
           .single();
 
         if (error || !profile?.tier) {
           router.push("/paywall");
+          setIsLoading(false);
+          return;
+        }
+
+        // Check if user has zipcodes set - if not, redirect to onboarding
+        if (!profile.zipcodes || profile.zipcodes.length === 0) {
+          router.push("/territory/onboarding");
           setIsLoading(false);
           return;
         }
@@ -94,10 +101,14 @@ export default function RestaurantMapGuard() {
         },
         (payload: any) => {
           const tier = payload.new?.tier;
-          if (tier) {
-            setIsAccessGranted(true);
-          } else {
+          const zipcodes = payload.new?.zipcodes;
+
+          if (!tier) {
             router.push("/paywall");
+          } else if (!zipcodes || zipcodes.length === 0) {
+            router.push("/territory/onboarding");
+          } else {
+            setIsAccessGranted(true);
           }
         }
       )

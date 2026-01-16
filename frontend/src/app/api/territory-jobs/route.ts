@@ -1,17 +1,141 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
 export async function POST(request: NextRequest) {
   try {
-    // Backend removed: this endpoint previously created a long-running batch job.
-    // Placeholder until Modal container-based job runner is deployed.
-    await request.json().catch(() => null);
-    return NextResponse.json(
-      {
-        error:
-          "Territory job creation is temporarily disabled. Placeholder until Modal container runner is deployed.",
+    // 1. Validate authorization header
+    const authHeader = request.headers.get('authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return NextResponse.json(
+        { error: 'Unauthorized - missing or invalid authorization header' },
+        { status: 401 }
+      );
+    }
+
+    const token = authHeader.replace('Bearer ', '');
+
+    // 2. Verify user with Supabase
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey =
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return NextResponse.json(
+        { error: 'Server configuration error - missing Supabase credentials' },
+        { status: 500 }
+      );
+    }
+
+    // Create client with user's token for RLS to work
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       },
-      { status: 501 }
-    );
+    });
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Unauthorized - invalid token' },
+        { status: 401 }
+      );
+    }
+
+    // 3. Check user has pro tier
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('tier')
+      .eq('user_id', user.id)
+      .single();
+
+    if (profileError || !profile) {
+      return NextResponse.json(
+        { error: 'User profile not found' },
+        { status: 403 }
+      );
+    }
+
+    if (profile.tier !== 'pro') {
+      return NextResponse.json(
+        { error: 'Pro tier required to create territory jobs. Please upgrade your plan.' },
+        { status: 403 }
+      );
+    }
+
+    // 4. Parse and validate request payload
+    const payload = await request.json().catch(() => null);
+
+    if (!payload || typeof payload !== 'object') {
+      return NextResponse.json(
+        { error: 'Invalid request payload' },
+        { status: 400 }
+      );
+    }
+
+    const zipcodes = payload.zipcodes || payload.zip_codes || payload.zipCodes || [];
+    const userId = payload.user_id || payload.userId;
+
+    if (!Array.isArray(zipcodes) || zipcodes.length === 0) {
+      return NextResponse.json(
+        { error: 'zipcodes is required' },
+        { status: 400 }
+      );
+    }
+
+    // Ensure the user_id matches the authenticated user
+    if (userId !== user.id) {
+      return NextResponse.json(
+        { error: 'user_id does not match authenticated user' },
+        { status: 403 }
+      );
+    }
+
+    // 5. Call Modal endpoint
+    const modalEndpoint =
+      process.env.MODAL_API_ENDPOINT ||
+      process.env.NEXT_PUBLIC_MODAL_ENDPOINT;
+
+    if (!modalEndpoint) {
+      return NextResponse.json(
+        { error: 'Modal endpoint not configured' },
+        { status: 500 }
+      );
+    }
+
+    const response = await fetch(modalEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        zipcodes,
+        user_id: userId,
+      }),
+    });
+
+    const responseText = await response.text();
+
+    if (!response.ok) {
+      return NextResponse.json(
+        {
+          error: 'Failed to create territory job',
+          details: responseText || response.statusText,
+        },
+        { status: response.status }
+      );
+    }
+
+    try {
+      const data = responseText ? JSON.parse(responseText) : {};
+      return NextResponse.json(data);
+    } catch (parseError) {
+      console.error('Modal response parse error:', parseError);
+      return NextResponse.json(
+        { error: 'Invalid response from Modal backend' },
+        { status: 502 }
+      );
+    }
   } catch (error) {
     console.error('Error creating territory job:', error);
     return NextResponse.json(

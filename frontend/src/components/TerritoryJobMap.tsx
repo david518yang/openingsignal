@@ -59,7 +59,7 @@ export function TerritoryJobMap({
     try {
       map.current = new mapboxgl.Map({
         container: mapContainer.current,
-        style: "mapbox://styles/mapbox/streets-v12",
+        style: "mapbox://styles/mapbox/streets-v11",
         center: [-118.2437, 34.0522], // Los Angeles coordinates
         zoom: 11,
       });
@@ -120,7 +120,9 @@ export function TerritoryJobMap({
       const LALatMax = 35;
       const LALonMin = -119; // Extended slightly west for safety
       const LALonMax = -117;
-      return lat >= LALatMin && lat <= LALatMax && lon >= LALonMin && lon <= LALonMax;
+      return (
+        lat >= LALatMin && lat <= LALatMax && lon >= LALonMin && lon <= LALonMax
+      );
     };
 
     const validRestaurants = restaurants.filter((r) => {

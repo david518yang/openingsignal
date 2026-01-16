@@ -33,6 +33,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
+      <head>
+        {/* CSP is set in next.config.js headers */}
+      </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <BottomSidebar />
         <main>{children}</main>

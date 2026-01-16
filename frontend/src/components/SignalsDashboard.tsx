@@ -1,0 +1,370 @@
+"use client";
+
+import { useState } from "react";
+import { SignalSource } from "@/lib/signal-strength";
+import { cn } from "@/lib/utils";
+import {
+  MapPin,
+  Building2,
+  Wine,
+  HeartPulse,
+  HardHat,
+  Star,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+
+interface SignalsDashboardProps {
+  signals: SignalSource[];
+  compact?: boolean;
+  className?: string;
+}
+
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  MapPin,
+  Building2,
+  Wine,
+  HeartPulse,
+  HardHat,
+};
+
+function formatLicenseType(type: string | undefined): string {
+  if (!type) return "License";
+  // Common CA ABC license types
+  const typeMap: Record<string, string> = {
+    "20": "Off-Sale Beer & Wine",
+    "21": "Off-Sale General",
+    "40": "On-Sale Beer",
+    "41": "On-Sale Beer & Wine (Eating)",
+    "42": "On-Sale Beer & Wine (Public)",
+    "47": "On-Sale General (Eating)",
+    "48": "On-Sale General (Public)",
+    "58": "Caterer",
+    "61": "On-Sale Beer (Public Golf)",
+    "75": "Brewpub",
+  };
+  return typeMap[type] || type;
+}
+
+export function SignalsDashboard({
+  signals,
+  compact = false,
+  className,
+}: SignalsDashboardProps) {
+  const [expandedSignals, setExpandedSignals] = useState<Set<string>>(new Set());
+
+  const toggleExpand = (id: string) => {
+    setExpandedSignals((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className={cn("space-y-2", className)}>
+      {signals.map((signal) => {
+        const Icon = ICON_MAP[signal.icon] || MapPin;
+        const statusColor = signal.present
+          ? signal.score >= 70
+            ? "bg-emerald-500"
+            : signal.score >= 40
+              ? "bg-amber-500"
+              : "bg-rose-500"
+          : "bg-gray-300";
+
+        const isExpandable = (signal.id === "abcLicense" || signal.id === "healthInspection" || signal.id === "buildingPermit") && (signal.rawData?.length ?? 0) > 0;
+        const isExpanded = expandedSignals.has(signal.id);
+
+        return (
+          <div key={signal.id}>
+            <div
+              onClick={isExpandable ? () => toggleExpand(signal.id) : undefined}
+              className={cn(
+                "flex items-center gap-3",
+                compact ? "py-1" : "py-2 px-3 rounded-lg bg-gray-50",
+                isExpandable && "cursor-pointer hover:bg-gray-100 transition-colors"
+              )}
+            >
+              <div className="flex items-center gap-2 min-w-[120px]">
+                <Icon className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                <span className="text-sm font-medium text-gray-700">
+                  {signal.name}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 flex-1">
+                <span
+                  className={cn(
+                    "w-2 h-2 rounded-full flex-shrink-0",
+                    statusColor
+                  )}
+                />
+
+                {/* Google Maps - show rating with star and review count */}
+                {signal.id === "googleMaps" && signal.present ? (
+                  <div className="flex items-center gap-2 text-sm flex-wrap">
+                    <span className="text-gray-900">{signal.status}</span>
+                    {(signal.rating !== undefined && signal.rating !== null) && (
+                      <>
+                        <span className="text-gray-300">|</span>
+                        <span className="flex items-center gap-1">
+                          <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                          <span className="font-medium text-gray-900">{signal.rating}</span>
+                        </span>
+                        {(signal.reviewCount !== undefined && signal.reviewCount !== null) && (
+                          <span className="text-gray-500">({signal.reviewCount} reviews)</span>
+                        )}
+                      </>
+                    )}
+                    {/* Show review count from details if not in dedicated field */}
+                    {!signal.rating && signal.details && signal.details.includes('reviews') && (
+                      <>
+                        <span className="text-gray-300">|</span>
+                        <span className="text-gray-500">{signal.details}</span>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <span
+                    className={cn(
+                      "text-sm",
+                      signal.present ? "text-gray-900" : "text-gray-400"
+                    )}
+                  >
+                    {signal.status || "N/A"}
+                  </span>
+                )}
+
+                {/* Show details for non-Google Maps signals */}
+                {signal.id !== "googleMaps" && signal.details && (
+                  <>
+                    <span className="text-gray-300">|</span>
+                    <span className="text-sm text-gray-500">{signal.details}</span>
+                  </>
+                )}
+              </div>
+
+              {/* Expand/collapse indicator */}
+              {isExpandable && (
+                <div className="flex-shrink-0 text-gray-400">
+                  {isExpanded ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Expanded details for licenses */}
+            {isExpanded && signal.id === "abcLicense" && signal.rawData && (
+              <div className="ml-6 mt-1 space-y-1 border-l-2 border-gray-200 pl-4 py-2">
+                {signal.rawData.map((license: any, idx: number) => (
+                  <div key={idx} className="text-sm bg-white rounded border border-gray-100 p-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-gray-900">
+                        {formatLicenseType(license.license_type || license.type)}
+                      </span>
+                      <span className={cn(
+                        "px-2 py-0.5 rounded-full text-xs font-medium",
+                        (license.status || license.license_status)?.toLowerCase().includes("active")
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-amber-100 text-amber-700"
+                      )}>
+                        {license.status || license.license_status || "Unknown"}
+                      </span>
+                    </div>
+                    {license.license_number && (
+                      <div className="text-xs text-gray-500 mt-1">
+                        License #: {license.license_number}
+                      </div>
+                    )}
+                    {(license.issue_date || license.issued_date) && (
+                      <div className="text-xs text-gray-500">
+                        Issued: {new Date(license.issue_date || license.issued_date).toLocaleDateString()}
+                      </div>
+                    )}
+                    {(license.expiration_date || license.expires) && (
+                      <div className="text-xs text-gray-500">
+                        Expires: {new Date(license.expiration_date || license.expires).toLocaleDateString()}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Expanded details for health inspections */}
+            {isExpanded && signal.id === "healthInspection" && signal.rawData && (() => {
+              // Sort by date descending (most recent first)
+              const sorted = [...signal.rawData].sort((a: any, b: any) => {
+                const dateA = new Date(a.inspection_date || a.date || 0).getTime();
+                const dateB = new Date(b.inspection_date || b.date || 0).getTime();
+                return dateB - dateA;
+              });
+
+              // Get latest 2, and first one chronologically (last in sorted array)
+              const latest2 = sorted.slice(0, 2);
+              const firstChronologically = sorted.length > 2 ? sorted[sorted.length - 1] : null;
+              const middleCount = sorted.length - 3;
+
+              const renderInspection = (inspection: any, idx: number, label?: string) => (
+                <div key={idx} className="text-sm bg-white rounded border border-gray-100 p-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-gray-900">
+                      {inspection.inspection_date || inspection.date
+                        ? new Date(inspection.inspection_date || inspection.date).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric"
+                          })
+                        : "Inspection"
+                      }
+                      {label && <span className="text-xs text-gray-500 ml-2">({label})</span>}
+                    </span>
+                    <span className={cn(
+                      "px-2 py-0.5 rounded-full text-xs font-medium",
+                      (() => {
+                        const grade = (inspection.grade || inspection.result || "").toString().toUpperCase();
+                        if (grade.startsWith("A") || grade.includes("PASS")) return "bg-emerald-100 text-emerald-700";
+                        if (grade.startsWith("B")) return "bg-lime-100 text-lime-700";
+                        if (grade.startsWith("C")) return "bg-amber-100 text-amber-700";
+                        return "bg-gray-100 text-gray-700";
+                      })()
+                    )}>
+                      {inspection.grade || inspection.result || inspection.status || "Inspected"}
+                    </span>
+                  </div>
+                  {(inspection.score || inspection.inspection_score) && (
+                    <div className="text-xs text-gray-500 mt-1">
+                      Score: {inspection.score || inspection.inspection_score}
+                    </div>
+                  )}
+                  {inspection.type && (
+                    <div className="text-xs text-gray-500">
+                      Type: {inspection.type}
+                    </div>
+                  )}
+                  {(inspection.violations !== undefined && inspection.violations !== null && inspection.violations !== '') && (
+                    <div className="text-xs text-gray-500">
+                      Violations: {Array.isArray(inspection.violations) ? inspection.violations.length : inspection.violations}
+                    </div>
+                  )}
+                </div>
+              );
+
+              return (
+                <div className="ml-6 mt-1 space-y-1 border-l-2 border-gray-200 pl-4 py-2">
+                  {latest2.map((inspection: any, idx: number) =>
+                    renderInspection(inspection, idx, idx === 0 ? "Most recent" : undefined)
+                  )}
+                  {middleCount > 0 && (
+                    <div className="text-xs text-gray-400 italic py-1">
+                      ... {middleCount} more inspection{middleCount > 1 ? 's' : ''} ...
+                    </div>
+                  )}
+                  {firstChronologically && renderInspection(firstChronologically, sorted.length - 1, "First routine inspection")}
+                </div>
+              );
+            })()}
+
+            {/* Expanded details for building permits */}
+            {isExpanded && signal.id === "buildingPermit" && signal.rawData && (
+              <div className="ml-6 mt-1 space-y-1 border-l-2 border-gray-200 pl-4 py-2">
+                {signal.rawData.map((permit: any, idx: number) => (
+                  <div key={idx} className="text-sm bg-white rounded border border-gray-100 p-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-gray-900">
+                        {permit.permit_type || permit.type || "Permit"}
+                      </span>
+                      <span className={cn(
+                        "px-2 py-0.5 rounded-full text-xs font-medium",
+                        permit.status?.toLowerCase().includes("final") || permit.status?.toLowerCase().includes("complete")
+                          ? "bg-emerald-100 text-emerald-700"
+                          : permit.status?.toLowerCase().includes("issued")
+                          ? "bg-blue-100 text-blue-700"
+                          : "bg-amber-100 text-amber-700"
+                      )}>
+                        {permit.status || "Issued"}
+                      </span>
+                    </div>
+                    {permit.permit_number && (
+                      <div className="text-xs text-gray-500 mt-1">
+                        Permit #: {permit.permit_number}
+                      </div>
+                    )}
+                    {(permit.permit_issue_date || permit.issue_date) && (
+                      <div className="text-xs text-gray-500">
+                        Issued: {new Date(permit.permit_issue_date || permit.issue_date).toLocaleDateString()}
+                      </div>
+                    )}
+                    {(permit.valuation || permit.project_valuation || permit.estimated_value) && (
+                      <div className="text-xs text-gray-500">
+                        Valuation: ${Number(String(permit.valuation || permit.project_valuation || permit.estimated_value).replace(/[$,]/g, '')).toLocaleString()}
+                      </div>
+                    )}
+                    {(permit.work_description || permit.description) && (
+                      <div className="text-xs text-gray-600 mt-1 bg-gray-50 p-1.5 rounded">
+                        <span className="font-medium">Work: </span>
+                        {permit.work_description || permit.description}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+interface SignalsDashboardCompactProps {
+  signals: SignalSource[];
+  className?: string;
+}
+
+export function SignalsDashboardCompact({
+  signals,
+  className,
+}: SignalsDashboardCompactProps) {
+  return (
+    <div className={cn("flex items-center gap-2", className)}>
+      {signals.map((signal) => {
+        const Icon = ICON_MAP[signal.icon] || MapPin;
+        const statusColor = signal.present
+          ? signal.score >= 70
+            ? "text-emerald-600"
+            : signal.score >= 40
+              ? "text-amber-600"
+              : "text-rose-600"
+          : "text-gray-300";
+
+        // Special tooltip for Google Maps with star
+        const tooltip = signal.id === "googleMaps" && signal.present && signal.rating
+          ? `${signal.name}: ${signal.status} | ★ ${signal.rating} (${signal.reviewCount || 0} reviews)`
+          : `${signal.name}: ${signal.status || "N/A"}${signal.details ? ` | ${signal.details}` : ""}`;
+
+        return (
+          <div
+            key={signal.id}
+            className="flex items-center gap-0.5"
+            title={tooltip}
+          >
+            <Icon className={cn("w-3.5 h-3.5", statusColor)} />
+            {/* Show small star for Google Maps if has rating */}
+            {signal.id === "googleMaps" && signal.present && signal.rating && (
+              <Star className="w-2.5 h-2.5 text-amber-400 fill-amber-400" />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

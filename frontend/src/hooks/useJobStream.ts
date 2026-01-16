@@ -5,7 +5,7 @@ export interface LogEntry {
   message: string;
   agent_id: number;
   timestamp: string;
-  status?: "info" | "success" | "error";
+  status?: "info" | "success" | "warning" | "error";
 }
 
 export interface JobState {
@@ -32,13 +32,9 @@ export function useJobStream(jobId: string) {
     // 1. Initial Status Check
 
     supabase
-
       .from("territory_jobs")
-
-      .select("status, restaurant_ids, total_restaurants")
-
+      .select("*")
       .eq("id", jobId)
-
       .single()
 
       .then(({ data, error }) => {
@@ -49,16 +45,21 @@ export function useJobStream(jobId: string) {
         if (data) {
           console.log("[JobStream] Initial status loaded:", data.status);
 
+          const totalLeads =
+            data.total_restaurants ??
+            data.restaurant_count ??
+            data.total ??
+            0;
+          const processedCount =
+            (Array.isArray(data.restaurant_ids)
+              ? data.restaurant_ids.length
+              : data.processed_restaurants) ?? 0;
+
           setState((prev) => ({
             ...prev,
-
-            status: data.status,
-
-            totalLeads: data.total_restaurants || 0,
-
-            // If completed, we can infer count from result array length
-
-            processedCount: data.restaurant_ids?.length || 0,
+            status: data.status || prev.status,
+            totalLeads,
+            processedCount,
           }));
         } else {
           console.warn("[JobStream] No job found with ID:", jobId);
@@ -74,28 +75,31 @@ export function useJobStream(jobId: string) {
       .on("broadcast", { event: "log" }, ({ payload }) => {
         console.log("[JobStream] Received log:", payload);
 
-        // Normalize payload
+        const agentId =
+          typeof payload.agent_id === "number" ? payload.agent_id : 0;
+        const severity =
+          payload.type || payload.status || "info";
+        const message =
+          payload.message ||
+          (payload.type === "restaurant_written"
+            ? `Saved ${payload.name}`
+            : payload.type || "Update");
 
-        const logEntry = {
-          ...payload,
-
-          message:
-            payload.message ||
-            (payload.type === "restaurant_written"
-              ? `Saved ${payload.name}`
-              : payload.type),
+        const logEntry: LogEntry = {
+          message,
+          agent_id: agentId,
+          timestamp: payload.timestamp || new Date().toISOString(),
+          status: severity,
         };
 
         setState((prev) => {
-          const agentLogs = prev.logs[payload.agent_id] || [];
+          const agentLogs = prev.logs[agentId] || [];
 
           return {
             ...prev,
-
             logs: {
               ...prev.logs,
-
-              [payload.agent_id]: [...agentLogs, logEntry].slice(-50),
+              [agentId]: [...agentLogs, logEntry].slice(-50),
             },
           };
         });
@@ -104,7 +108,9 @@ export function useJobStream(jobId: string) {
       .on("broadcast", { event: "discovery_complete" }, ({ payload }) => {
         console.log("[JobStream] Discovery complete:", payload);
 
-        setState((prev) => ({ ...prev, totalLeads: payload.count }));
+        if (typeof payload?.count === "number") {
+          setState((prev) => ({ ...prev, totalLeads: payload.count }));
+        }
       })
 
       .on("broadcast", { event: "progress" }, ({ payload }) => {
@@ -112,17 +118,26 @@ export function useJobStream(jobId: string) {
 
         setState((prev) => ({
           ...prev,
-
-          processedCount: payload.processed,
-
-          totalLeads: payload.total,
+          processedCount:
+            typeof payload?.processed === "number"
+              ? payload.processed
+              : prev.processedCount,
+          totalLeads:
+            typeof payload?.total === "number" ? payload.total : prev.totalLeads,
         }));
       })
 
       .on("broadcast", { event: "job_status" }, ({ payload }) => {
         console.log("[JobStream] Status update:", payload);
 
-        setState((prev) => ({ ...prev, status: payload.status }));
+        setState((prev) => ({
+          ...prev,
+          status: payload.status || prev.status,
+          totalLeads:
+            typeof payload?.restaurant_count === "number"
+              ? payload.restaurant_count
+              : prev.totalLeads,
+        }));
 
         if (payload.status === "completed") supabase.removeChannel(channel);
       })

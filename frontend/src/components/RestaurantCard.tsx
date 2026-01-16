@@ -1031,7 +1031,7 @@ export function RestaurantCard({
                     )}
                   </div>
 
-                  {/* Right: Phone with Reveal Button */}
+                   {/* Right: Phone with Reveal Button */}
                   {contact.phone_number && (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <div className="text-center">

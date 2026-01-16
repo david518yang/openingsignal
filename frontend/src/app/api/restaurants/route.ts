@@ -159,6 +159,9 @@ function normalizeRestaurantRow(row: any) {
     // SOS data fields - ensure they're properly parsed
     authorized_employees: authorizedEmployees,
     sos_organizers: sosOrganizers,
+    // Pipeline stage - pass through as-is (defaults to 'new' if null)
+    pipeline_stage: row.pipeline_stage ?? 'new',
+    pipeline_stage_updated_at: row.pipeline_stage_updated_at ?? null,
   };
 }
 
@@ -211,39 +214,9 @@ async function runRestaurantsQueryWithFallback(opts: {
   alcoholStatus: string[];
   zipCode: string[];
 }) {
-  // Keep the list endpoint lightweight for latency: avoid fetching large JSON blobs
-  // like `evidence`/`people` unless explicitly needed (details endpoint handles that).
-  const LIST_SELECT = [
-    "id",
-    "restaurant_name",
-    "business_entity_name",
-    "restaurant_type",
-    "address",
-    "city",
-    "state",
-    "zip_code",
-    "confidence_score",
-    "location_start_date",
-    "created_at",
-    "updated_at",
-    "phone_numbers",
-    "latitude",
-    "longitude",
-    "reasoning",
-    "evidence",
-    "people",
-    // New SOS data fields
-    "business_description",
-    "authorized_employees",
-    "management_structure",
-    "sos_filing_date",
-    "sos_status",
-    "sos_last_updated",
-    "sos_organizers",
-  ].join(",");
-
+  // Use wildcard select to be resilient to schema differences.
+  // The normalization function will handle missing fields with defaults.
   const orderCandidates = [
-    "confidence_score",
     "location_start_date",
     "created_at",
     "updated_at",
@@ -255,16 +228,16 @@ async function runRestaurantsQueryWithFallback(opts: {
     const supabaseServer = getSupabaseServer();
     let query = supabaseServer
       .from("restaurants")
-      .select(LIST_SELECT, { count: "exact" })
+      .select("*", { count: "exact" })
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
       // can cause duplicates/missing rows across pages without a deterministic tie-breaker.
       .order("id", { ascending: false })
       .range(opts.from, opts.to);
 
-    // Confidence filter is derived from numeric confidence_score in this schema.
-    const confidenceOr = buildConfidenceOr(opts.confidence);
-    if (confidenceOr) query = query.or(confidenceOr);
+    // Confidence filter disabled - column may not exist in all schemas
+    // const confidenceOr = buildConfidenceOr(opts.confidence);
+    // if (confidenceOr) query = query.or(confidenceOr);
     if (opts.conceptType.length) query = query.in("concept_type", opts.conceptType);
     if (opts.alcoholStatus.length)
       query = query.in("alcohol_license_status", opts.alcoholStatus);

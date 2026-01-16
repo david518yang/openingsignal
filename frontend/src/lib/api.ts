@@ -49,6 +49,15 @@ export interface Restaurant {
   has_alcohol_license?: boolean;
   building_permit_number?: string;
   construction_valuation?: number; // Construction value for scoring
+
+  // Pipeline stage for sales tracking
+  pipeline_stage?: 'new' | 'contacted' | 'engaged' | 'meeting_set' | 'won' | 'lost';
+  pipeline_stage_updated_at?: string;
+
+  // Estimated opening date range
+  estimated_opening_start?: string;
+  estimated_opening_end?: string;
+  opening_estimate_method?: 'weak_signals' | 'review_based' | 'permit_based' | 'filing_based' | 'direct_source' | string;
 }
 
 export interface FilterOptions {
@@ -182,6 +191,24 @@ export class RestaurantAPI {
     const response = await fetch(`${this.baseUrl}/api/restaurants/${id}`);
     if (!response.ok) {
       throw new Error(`Failed to fetch restaurant: ${response.statusText}`);
+    }
+    return response.json();
+  }
+
+  async updatePipelineStage(
+    restaurantId: string | number,
+    stage: Restaurant['pipeline_stage']
+  ): Promise<Restaurant> {
+    const response = await fetch(
+      `${this.baseUrl}/api/restaurants/${restaurantId}/pipeline`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pipeline_stage: stage }),
+      }
+    );
+    if (!response.ok) {
+      throw new Error(`Failed to update pipeline stage: ${response.statusText}`);
     }
     return response.json();
   }
@@ -363,20 +390,25 @@ export class RestaurantAPI {
     restaurantName: string,
     address: string
   ): AsyncGenerator<any, void, unknown> {
+    const modalEndpoint = process.env.NEXT_PUBLIC_MODAL_API_ENDPOINT;
+    const endpoint = modalEndpoint || `${this.baseUrl}/api/deep_dive/stream`;
+    
     console.log("🌊 DEEP_DIVE_STREAM_START", {
       timestamp: new Date().toISOString(),
       restaurant_name: restaurantName,
       address: address,
-      endpoint: `${this.baseUrl}/api/deep_dive/stream`,
+      endpoint,
+      using_modal: !!modalEndpoint,
     });
 
     const requestPayload = {
+      job_type: "deep_dive",
       restaurant_name: restaurantName,
       address: address,
     };
 
     try {
-      const response = await fetch(`${this.baseUrl}/api/deep_dive/stream`, {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -555,19 +587,24 @@ export class RestaurantAPI {
     entityName: string,
     address: string = ""
   ): AsyncGenerator<any, void, unknown> {
+    const modalEndpoint = process.env.NEXT_PUBLIC_MODAL_API_ENDPOINT;
+    const endpoint = modalEndpoint || `${this.baseUrl}/api/ca-sos/search/stream`;
+
     console.log("👥 PEOPLE_DIVE_STREAM_START", {
       timestamp: new Date().toISOString(),
       entity_name: entityName,
       address: address,
-      endpoint: `${this.baseUrl}/api/ca-sos/search/stream`,
+      endpoint,
+      using_modal: !!modalEndpoint,
     });
 
     const requestPayload = {
+      job_type: "people_dive",
       business_name: entityName,
     };
 
     try {
-      const response = await fetch(`${this.baseUrl}/api/ca-sos/search/stream`, {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

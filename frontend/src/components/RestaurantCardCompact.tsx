@@ -1,0 +1,491 @@
+"use client";
+
+import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { calculateSignalStrength } from "@/lib/signal-strength";
+import { PipelineStage } from "@/types/pipeline";
+import { PipelineStageBadge } from "./PipelineStageBadge";
+import { Badge } from "./ui/badge";
+import {
+  MapPin,
+  Phone,
+  Building2,
+  Wine,
+  HeartPulse,
+  HardHat,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  CheckCircle2,
+  Clock,
+} from "lucide-react";
+import Image from "next/image";
+import { useState, useMemo } from "react";
+
+interface RestaurantCardCompactProps {
+  restaurant: Restaurant;
+  isSelected?: boolean;
+  onClick?: () => void;
+  onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
+  className?: string;
+}
+
+function formatOpeningRange(restaurant: Restaurant): {
+  text: string;
+  tooltip: string | null;
+  hasDate: boolean;
+} {
+  const formatOptions: Intl.DateTimeFormatOptions = {
+    month: "short",
+    year: "numeric",
+  };
+  const now = new Date();
+
+  // Helper to check if a date is in the future
+  const isFutureDate = (dateStr: string): boolean => {
+    try {
+      return new Date(dateStr) >= now;
+    } catch {
+      return false;
+    }
+  };
+
+  // Prefer estimated opening range if available
+  if (restaurant.estimated_opening_start || restaurant.estimated_opening_end) {
+    try {
+      // Only show future dates
+      const startDateStr = restaurant.estimated_opening_start;
+      const endDateStr = restaurant.estimated_opening_end;
+
+      const startIsFuture = startDateStr && isFutureDate(startDateStr);
+      const endIsFuture = endDateStr && isFutureDate(endDateStr);
+
+      // If both dates are in the past, show TBD
+      if (!startIsFuture && !endIsFuture) {
+        return { text: "TBD", tooltip: "Opening date has passed", hasDate: false };
+      }
+
+      const start = startIsFuture
+        ? new Date(startDateStr!).toLocaleDateString("en-US", formatOptions)
+        : null;
+      const end = endIsFuture
+        ? new Date(endDateStr!).toLocaleDateString("en-US", formatOptions)
+        : null;
+
+      let text = "";
+      if (start && end && start !== end) {
+        text = `${start} – ${end}`;
+      } else if (start) {
+        text = start;
+      } else if (end) {
+        text = end;
+      }
+
+      const methodLabels: Record<string, string> = {
+        weak_signals: "Based on weak signals",
+        review_based: "Based on review activity",
+        permit_based: "Based on permit dates",
+        filing_based: "Based on business filing",
+        direct_source: "From direct source",
+      };
+      const tooltip = restaurant.opening_estimate_method
+        ? methodLabels[restaurant.opening_estimate_method] ||
+          restaurant.opening_estimate_method.replace(/_/g, " ")
+        : null;
+
+      return { text: text || "TBD", tooltip, hasDate: !!text };
+    } catch {
+      return { text: "TBD", tooltip: null, hasDate: false };
+    }
+  }
+
+  // Fallback to location_start_date or start_date
+  const startDate = restaurant.location_start_date || restaurant.start_date;
+  if (!startDate) return { text: "TBD", tooltip: null, hasDate: false };
+
+  try {
+    // Only show if in the future
+    if (!isFutureDate(startDate)) {
+      return { text: "TBD", tooltip: "Opening date has passed", hasDate: false };
+    }
+
+    const start = new Date(startDate);
+    return {
+      text: start.toLocaleDateString("en-US", formatOptions),
+      tooltip: "From business registration",
+      hasDate: true,
+    };
+  } catch {
+    return { text: "TBD", tooltip: null, hasDate: false };
+  }
+}
+
+function truncateAddress(address: string | undefined): string {
+  if (!address) return "Address pending";
+  const streetOnly = address.split(",")[0].trim();
+  if (streetOnly.length > 40) {
+    return streetOnly.slice(0, 40) + "...";
+  }
+  return streetOnly;
+}
+
+function getFirstPhone(restaurant: Restaurant): string | null {
+  if (restaurant.phone_numbers && restaurant.phone_numbers.length > 0) {
+    return restaurant.phone_numbers[0];
+  }
+  const people = Array.isArray(restaurant.people) ? restaurant.people : [];
+  for (const person of people) {
+    if (person?.phone_number) return person.phone_number;
+  }
+  const organizers = Array.isArray(restaurant.sos_organizers)
+    ? restaurant.sos_organizers
+    : [];
+  for (const org of organizers) {
+    if (org?.phone_number) return org.phone_number;
+  }
+  return null;
+}
+
+function getDisplayName(restaurant: Restaurant): string {
+  return (
+    restaurant.restaurant_name ||
+    restaurant.dba_name ||
+    restaurant.business_entity_name ||
+    restaurant.llc_name ||
+    "Unknown Restaurant"
+  );
+}
+
+// Check if restaurant is operational based on Google Maps data
+function isRestaurantOperational(restaurant: Restaurant): boolean {
+  const gmaps = (restaurant.evidence as any)?.google_maps;
+  return gmaps?.business_status?.toUpperCase() === "OPERATIONAL";
+}
+
+// Compact signal icons using gmaps.png and other icons
+// Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Google Maps
+function SignalIconsCompact({
+  signals,
+  restaurant,
+}: {
+  signals: any[];
+  restaurant: Restaurant;
+}) {
+  const gmaps = (restaurant.evidence as any)?.google_maps;
+  const hasGmaps = gmaps?.found || !!gmaps?.rating;
+
+  // Define signal order from earliest to latest in the restaurant opening lifecycle
+  const signalOrder = ['caSos', 'buildingPermit', 'abcLicense', 'healthInspection'];
+
+  const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+    caSos: Building2,
+    abcLicense: Wine,
+    healthInspection: HeartPulse,
+    buildingPermit: HardHat,
+  };
+
+  // Sort signals by chronological order
+  const orderedSignals = signalOrder
+    .map(id => signals.find(s => s.id === id))
+    .filter(Boolean);
+
+  return (
+    <div className="flex items-center gap-1.5">
+      {/* Signal icons in chronological order: SOS → Permits → ABC → Health */}
+      {orderedSignals.map((signal) => {
+        const Icon = iconMap[signal.id];
+        if (!Icon) return null;
+
+        const statusColor = signal.present
+          ? signal.score >= 70
+            ? "text-emerald-600"
+            : signal.score >= 40
+            ? "text-amber-600"
+            : "text-rose-600"
+          : "text-gray-300";
+
+        return (
+          <div
+            key={signal.id}
+            title={`${signal.name}: ${signal.status || "N/A"}${
+              signal.details ? ` | ${signal.details}` : ""
+            }`}
+          >
+            <Icon className={cn("w-3.5 h-3.5", statusColor)} />
+          </div>
+        );
+      })}
+
+      {/* Google Maps last - indicates operational status */}
+      <div
+        className="relative w-4 h-4 flex-shrink-0"
+        title={
+          hasGmaps
+            ? `Google Maps: ${gmaps.business_status || "Found"}${
+                gmaps.rating ? ` | ★${gmaps.rating}` : ""
+              }${
+                gmaps.user_rating_count
+                  ? ` (${gmaps.user_rating_count} reviews)`
+                  : ""
+              }`
+            : "Google Maps: Not found"
+        }
+      >
+        <Image
+          src="/gmaps.png"
+          alt="Google Maps"
+          width={16}
+          height={16}
+          className={cn("w-4 h-4", !hasGmaps && "grayscale opacity-40")}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Signal strength badge with icon and label
+function SignalStrengthBadge({
+  strength,
+  score,
+}: {
+  strength: "strong" | "moderate" | "weak";
+  score: number;
+}) {
+  const config = {
+    strong: {
+      bg: "bg-emerald-50",
+      text: "text-emerald-700",
+      border: "border-emerald-300",
+      icon: TrendingUp,
+      label: "Strong",
+    },
+    moderate: {
+      bg: "bg-amber-50",
+      text: "text-amber-700",
+      border: "border-amber-300",
+      icon: Minus,
+      label: "Medium",
+    },
+    weak: {
+      bg: "bg-rose-50",
+      text: "text-rose-700",
+      border: "border-rose-300",
+      icon: TrendingDown,
+      label: "Weak",
+    },
+  };
+
+  const c = config[strength];
+  const Icon = c.icon;
+
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium border",
+        c.bg,
+        c.text,
+        c.border
+      )}
+      title={`Signal strength: ${score}%`}
+    >
+      <Icon className="w-3 h-3" />
+      <span>{c.label}</span>
+      <span className="text-[9px] opacity-70">{score}%</span>
+    </div>
+  );
+}
+
+export function RestaurantCardCompact({
+  restaurant,
+  isSelected = false,
+  onClick,
+  onPipelineChange,
+  className,
+}: RestaurantCardCompactProps) {
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [localStage, setLocalStage] = useState(restaurant.pipeline_stage);
+
+  const signalBreakdown = useMemo(
+    () => calculateSignalStrength(restaurant),
+    [restaurant]
+  );
+
+  const phone = getFirstPhone(restaurant);
+  const displayName = getDisplayName(restaurant);
+  const {
+    text: openingText,
+    tooltip: openingTooltip,
+    hasDate,
+  } = formatOpeningRange(restaurant);
+  const truncatedAddress = truncateAddress(restaurant.address);
+  const isOperational = isRestaurantOperational(restaurant);
+
+  const handlePipelineChange = async (newStage: PipelineStage) => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    const previousStage = localStage;
+    setLocalStage(newStage);
+
+    try {
+      const api = new RestaurantAPI();
+      await api.updatePipelineStage(restaurant.id, newStage);
+      onPipelineChange?.(restaurant, newStage);
+    } catch (error) {
+      console.error("Failed to update pipeline stage:", error);
+      setLocalStage(previousStage);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleCardClick = () => onClick?.();
+
+  return (
+    <div
+      onClick={handleCardClick}
+      className={cn(
+        "group relative rounded-xl border-2 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:shadow-lg",
+        isSelected
+          ? "border-blue-500 bg-blue-50/30 shadow-md ring-2 ring-blue-200"
+          : "border-gray-200 hover:border-gray-300",
+        className
+      )}
+    >
+      {/* Selection indicator */}
+      {isSelected && (
+        <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500 rounded-l-lg" />
+      )}
+
+      <div className="p-3">
+        {/* Header Section - Name + Status Badges */}
+        <div className="border-b border-gray-100 pb-2 mb-2">
+          {/* Row 1: Name */}
+          <div className="flex items-start justify-between gap-2 mb-1">
+            <h3
+              className="font-semibold text-gray-900 text-sm leading-tight line-clamp-1 flex-1"
+              title={displayName}
+            >
+              {displayName}
+            </h3>
+
+            {/* Now Open / Opening Date Badge */}
+            {isOperational ? (
+              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 flex-shrink-0">
+                <CheckCircle2 className="w-2.5 h-2.5" />
+                Open
+              </div>
+            ) : (
+              <div className="relative group/date flex-shrink-0">
+                <div
+                  className={cn(
+                    "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                    hasDate
+                      ? "bg-blue-50 text-blue-700 border border-blue-200"
+                      : "bg-gray-100 text-gray-500 border border-gray-200"
+                  )}
+                >
+                  <Clock className="w-2.5 h-2.5" />
+                  <span>{openingText}</span>
+                </div>
+                {openingTooltip && (
+                  <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
+                    {openingTooltip}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Row 2: Address */}
+          <div
+            className="flex items-center gap-1 text-xs text-gray-600 w-full"
+            title={restaurant.address || "Address pending"}
+          >
+            <MapPin className="w-3 h-3 flex-shrink-0 text-gray-400" />
+            <span className="truncate">{truncatedAddress}</span>
+          </div>
+        </div>
+
+        {/* Signal Strength Section */}
+        <div className="border-b border-gray-100 pb-2 mb-2">
+          <div className="flex items-center justify-between gap-2">
+            <SignalStrengthBadge
+              strength={signalBreakdown.overall}
+              score={signalBreakdown.score}
+            />
+            <SignalIconsCompact
+              signals={signalBreakdown.signals}
+              restaurant={restaurant}
+            />
+          </div>
+        </div>
+
+        {/* Details Section - Phone, Tags, Pipeline */}
+        <div className="space-y-1.5">
+          {/* Phone */}
+          {phone && (
+            <div className="flex items-center gap-1.5 text-xs text-gray-700">
+              <Phone className="w-3 h-3 text-gray-400" />
+              <span>{phone}</span>
+            </div>
+          )}
+
+          {/* Tags + Status + View Row */}
+          <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5 border-t border-gray-100">
+            <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
+              {restaurant.restaurant_type && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-gray-50"
+                >
+                  {restaurant.restaurant_type}
+                </Badge>
+              )}
+              {restaurant.concept_type &&
+                restaurant.concept_type !== restaurant.restaurant_type && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-gray-50"
+                  >
+                    {restaurant.concept_type}
+                  </Badge>
+                )}
+              {restaurant.city && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-gray-50"
+                >
+                  {restaurant.city}
+                </Badge>
+              )}
+              {restaurant.has_alcohol_license && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-purple-50 text-purple-700 border-purple-200"
+                >
+                  Serves Alcohol
+                </Badge>
+              )}
+              {restaurant.sos_status && restaurant.sos_status.toLowerCase() === 'active' && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-emerald-50 text-emerald-700 border-emerald-200"
+                >
+                  SOS Active
+                </Badge>
+              )}
+            </div>
+            <div className="flex items-center flex-shrink-0">
+              <PipelineStageBadge
+                stage={localStage}
+                onChange={handlePipelineChange}
+                disabled={isUpdating}
+                size="sm"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
