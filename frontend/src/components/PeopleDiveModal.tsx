@@ -652,16 +652,23 @@ export function PeopleDiveModal({
                                       person.phone_numbers ||
                                       enrichment.phone_numbers ||
                                       []
-                                    ).map((phone: string, pidx: number) => (
+                                    ).map((phone: any, pidx: number) => {
+                                      // Handle both string and object formats
+                                      const phoneStr = typeof phone === 'string'
+                                        ? phone
+                                        : (typeof phone === 'object' && phone?.number ? String(phone.number) : '');
+                                      if (!phoneStr) return null;
+                                      return (
                                       <a
                                         key={pidx}
-                                        href={`tel:${phone}`}
+                                        href={`tel:${phoneStr}`}
                                         className="text-green-600 hover:underline block"
-                                        title={phone}
+                                        title={phoneStr}
                                       >
-                                        {phone}
+                                        {phoneStr}
                                       </a>
-                                    ))}
+                                      );
+                                    })}
                                   </div>
                                 </div>
                               )}

@@ -129,19 +129,32 @@ function truncateAddress(address: string | undefined): string {
   return streetOnly;
 }
 
+function extractPhoneNumber(phone: any): string | null {
+  if (!phone) return null;
+  if (typeof phone === 'string') return phone;
+  // Handle object format with {notes, number, source, person_name}
+  if (typeof phone === 'object' && phone.number) {
+    return String(phone.number);
+  }
+  return null;
+}
+
 function getFirstPhone(restaurant: Restaurant): string | null {
   if (restaurant.phone_numbers && restaurant.phone_numbers.length > 0) {
-    return restaurant.phone_numbers[0];
+    const phone = extractPhoneNumber(restaurant.phone_numbers[0]);
+    if (phone) return phone;
   }
   const people = Array.isArray(restaurant.people) ? restaurant.people : [];
   for (const person of people) {
-    if (person?.phone_number) return person.phone_number;
+    const phone = extractPhoneNumber(person?.phone_number);
+    if (phone) return phone;
   }
   const organizers = Array.isArray(restaurant.sos_organizers)
     ? restaurant.sos_organizers
     : [];
   for (const org of organizers) {
-    if (org?.phone_number) return org.phone_number;
+    const phone = extractPhoneNumber(org?.phone_number);
+    if (phone) return phone;
   }
   return null;
 }

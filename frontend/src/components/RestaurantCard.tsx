@@ -290,7 +290,13 @@ export function RestaurantCard({
     effectiveRestaurant.phone_numbers
   )
     ? effectiveRestaurant.phone_numbers
-        .map((p) => String(p ?? "").trim())
+        .map((p: any) => {
+          if (!p) return "";
+          if (typeof p === "string") return p.trim();
+          // Handle object format with {notes, number, source, person_name}
+          if (typeof p === "object" && p.number) return String(p.number).trim();
+          return "";
+        })
         .filter(Boolean)
     : [];
 
@@ -315,13 +321,21 @@ export function RestaurantCard({
     sosOrganizers = rawSosOrganizers;
   }
 
+  // Helper to extract phone number from string or object format
+  const extractPhone = (phone: any): string | undefined => {
+    if (!phone) return undefined;
+    if (typeof phone === 'string') return phone;
+    if (typeof phone === 'object' && phone.number) return String(phone.number);
+    return undefined;
+  };
+
   // Use the best available list for contacts
   const displayContacts: Contact[] = (
     sosOrganizers.length > 0 ? sosOrganizers : peopleList
   ).map((p: any) => ({
     name: p.name || "Unknown",
     roles: p.role ? [p.role] : [],
-    phone_number: p.phone_number,
+    phone_number: extractPhone(p.phone_number),
     phone_type: p.phone_type,
   }));
 

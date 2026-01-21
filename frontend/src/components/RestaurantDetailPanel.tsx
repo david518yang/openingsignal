@@ -365,27 +365,34 @@ export function RestaurantDetailPanel({
                 <div className="flex items-start gap-2">
                   <span className="text-gray-500 min-w-[80px]">Phones:</span>
                   <div className="flex-1 space-y-1">
-                    {restaurant.phone_numbers.map((phone, idx) => (
+                    {restaurant.phone_numbers.map((phone: any, idx) => {
+                      // Handle both string and object formats for phone numbers
+                      const phoneStr = typeof phone === 'string'
+                        ? phone
+                        : (typeof phone === 'object' && phone?.number ? String(phone.number) : '');
+                      if (!phoneStr) return null;
+                      return (
                       <div key={idx} className="flex items-center gap-2">
                         <a
-                          href={`tel:${phone}`}
+                          href={`tel:${phoneStr}`}
                           className="text-blue-600 hover:underline"
                         >
-                          {phone}
+                          {phoneStr}
                         </a>
                         <button
-                          onClick={() => handleCopyPhone(phone)}
+                          onClick={() => handleCopyPhone(phoneStr)}
                           className="text-gray-400 hover:text-gray-600"
                           title="Copy phone"
                         >
-                          {copiedPhone === phone ? (
+                          {copiedPhone === phoneStr ? (
                             <Check className="w-3.5 h-3.5 text-emerald-500" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
                         </button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -463,17 +470,27 @@ export function RestaurantDetailPanel({
                           </div>
                         )}
                       </div>
-                      {person.phone_number && (
+                      {person.phone_number && (() => {
+                        // Handle both string and object formats for phone number
+                        const pn = person.phone_number as any;
+                        const phoneStr = typeof pn === 'string'
+                          ? pn
+                          : (typeof pn === 'object' && pn?.number
+                            ? String(pn.number)
+                            : '');
+                        if (!phoneStr) return null;
+                        return (
                         <div className="flex items-center gap-1">
                           <a
-                            href={`tel:${person.phone_number}`}
+                            href={`tel:${phoneStr}`}
                             className="text-xs text-blue-600 hover:underline flex items-center gap-1"
                           >
                             <Phone className="w-3 h-3" />
-                            {person.phone_number}
+                            {phoneStr}
                           </a>
                         </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   ))
                 ) : (
