@@ -714,15 +714,25 @@ export function PeopleDiveModal({
                         </p>
                         <ul className="space-y-1">
                           {synthesis.key_findings.map(
-                            (finding: string, idx: number) => (
-                              <li
-                                key={idx}
-                                className="text-sm text-pink-700 flex items-start gap-2"
-                              >
-                                <span className="text-pink-500 mt-0.5">•</span>
-                                {finding}
-                              </li>
-                            )
+                            (finding: any, idx: number) => {
+                              // Handle both string and object formats
+                              const text = typeof finding === 'string'
+                                ? finding
+                                : finding.notes || '';
+                              const attribution = typeof finding === 'object' && finding.person_name
+                                ? ` (${finding.person_name})`
+                                : '';
+
+                              return (
+                                <li
+                                  key={idx}
+                                  className="text-sm text-pink-700 flex items-start gap-2"
+                                >
+                                  <span className="text-pink-500 mt-0.5">•</span>
+                                  {text}{attribution}
+                                </li>
+                              );
+                            }
                           )}
                         </ul>
                       </div>

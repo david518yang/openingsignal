@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getSupabaseServer } from '@/lib/supabase-server';
 
 export async function POST(request: NextRequest) {
   try {
@@ -44,8 +45,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Check user has pro tier
-    const { data: profile, error: profileError } = await supabase
+    // 3. Check user has pro tier (use server client to bypass RLS)
+    const supabaseServer = getSupabaseServer();
+    const { data: profile, error: profileError } = await supabaseServer
       .from('profiles')
       .select('tier')
       .eq('user_id', user.id)
