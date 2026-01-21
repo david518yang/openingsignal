@@ -71,16 +71,16 @@ export default function ScannerAnimation() {
           </span>
         </div>
         <span className="text-sm font-mono text-emerald-600">
-          +{total} this week
+          +{total} signals this week
         </span>
       </div>
       <div className="px-5 py-5">
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           {county.signals.map((signal) => (
             <div key={signal.name} className="text-center">
               <div style={{ perspective: '400px' }}>
                 <p
-                  className={`text-3xl font-mono font-bold ${signal.color} transition-transform duration-250 ease-in-out`}
+                  className={`text-2xl sm:text-3xl font-mono font-bold ${signal.color} transition-transform duration-250 ease-in-out`}
                   style={{
                     transformStyle: 'preserve-3d',
                     transform: isFlipping ? 'rotateX(90deg)' : 'rotateX(0deg)',
@@ -90,7 +90,7 @@ export default function ScannerAnimation() {
                   {signal.count}
                 </p>
               </div>
-              <p className="text-xs text-slate-500 uppercase tracking-wide mt-2 whitespace-pre-line">{signal.name}</p>
+              <p className="text-[10px] sm:text-xs text-slate-500 uppercase tracking-wide mt-1 sm:mt-2 leading-tight whitespace-pre-line">{signal.name}</p>
             </div>
           ))}
         </div>

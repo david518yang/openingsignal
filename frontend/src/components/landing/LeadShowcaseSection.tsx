@@ -30,47 +30,47 @@ export default function LeadShowcaseSection() {
               </div>
 
               {/* Timeline */}
-              <div className="mt-4 flex items-center gap-0.5">
-                <div className="flex flex-col items-center gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center">
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-0.5">
+                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
+                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
                     <Check className="w-3 h-3 text-white" />
                   </div>
-                  <span className="text-[8px] text-slate-700 font-medium whitespace-nowrap text-center leading-tight">Business<br/>Registration</span>
+                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Business Registration</span>
                 </div>
-                <div className="flex-1 h-0.5 bg-emerald-500 -mt-6" />
-                <div className="flex flex-col items-center gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center">
+                <div className="hidden sm:block flex-1 h-0.5 bg-emerald-500 -mt-6" />
+                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
+                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
                     <Check className="w-3 h-3 text-white" />
                   </div>
-                  <span className="text-[8px] text-slate-700 font-medium whitespace-nowrap text-center leading-tight">Building<br/>Permit</span>
+                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Building Permit</span>
                 </div>
-                <div className="flex-1 h-0.5 bg-emerald-500 -mt-6" />
-                <div className="flex flex-col items-center gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center">
+                <div className="hidden sm:block flex-1 h-0.5 bg-emerald-500 -mt-6" />
+                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
+                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
                     <Check className="w-3 h-3 text-white" />
                   </div>
-                  <span className="text-[8px] text-slate-700 font-medium whitespace-nowrap text-center leading-tight">Health<br/>Inspection</span>
+                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Health Inspection</span>
                 </div>
-                <div className="flex-1 h-0.5 bg-emerald-500 -mt-6" />
-                <div className="flex flex-col items-center gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center">
+                <div className="hidden sm:block flex-1 h-0.5 bg-emerald-500 -mt-6" />
+                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
+                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
                     <Check className="w-3 h-3 text-white" />
                   </div>
-                  <span className="text-[8px] text-slate-700 font-medium whitespace-nowrap text-center leading-tight">Alcohol<br/>License</span>
+                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Alcohol License</span>
                 </div>
-                <div className="flex-1 h-0.5 bg-slate-200 -mt-6" />
-                <div className="flex flex-col items-center gap-1">
-                  <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center">
+                <div className="hidden sm:block flex-1 h-0.5 bg-slate-200 -mt-6" />
+                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
+                  <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
                     <Circle className="w-2 h-2 text-slate-400" />
                   </div>
-                  <span className="text-[8px] text-slate-500 font-medium whitespace-nowrap text-center leading-tight">Grand<br/>Opening</span>
+                  <span className="text-xs sm:text-[8px] text-slate-500 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Grand Opening</span>
                 </div>
               </div>
             </div>
 
             {/* Details */}
             <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <p className="text-xs text-slate-400">Entity</p>
                   <p className="text-sm text-slate-900">Sakura Kitchen LLC</p>

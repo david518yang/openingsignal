@@ -39,7 +39,7 @@ export default function WhatItDoesSection() {
                 className="grid grid-cols-1 md:grid-cols-[1fr_1fr] gap-6 md:gap-6 items-center"
               >
                 {/* Left side */}
-                <div className={`${isOdd ? "flex justify-end" : "flex justify-end"}`}>
+                <div className={`${isOdd ? "flex justify-center md:justify-end" : "flex justify-center md:justify-end"}`}>
                   {isOdd ? (
                     <>
                       {feature.visual === "scanner" && <ScannerAnimation />}
@@ -47,7 +47,7 @@ export default function WhatItDoesSection() {
                       {feature.visual === "enrichment" && <EnrichmentAnimation />}
                     </>
                   ) : (
-                    <div className="max-w-[400px] text-right">
+                    <div className="max-w-[400px] text-center md:text-right">
                       <h3 className="text-lg sm:text-xl font-semibold text-slate-900 mb-2 whitespace-pre-line">
                         {feature.title}
                       </h3>
@@ -59,9 +59,9 @@ export default function WhatItDoesSection() {
                 </div>
 
                 {/* Right side */}
-                <div className={`${isOdd ? "" : ""}`}>
+                <div className={`${isOdd ? "" : "flex justify-center md:justify-start"}`}>
                   {isOdd ? (
-                    <div className="max-w-[400px]">
+                    <div className="max-w-[400px] text-center md:text-left">
                       <h3 className="text-lg sm:text-xl font-semibold text-slate-900 mb-2 whitespace-pre-line">
                         {feature.title}
                       </h3>

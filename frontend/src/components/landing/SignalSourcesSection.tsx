@@ -3,12 +3,8 @@
 import {
   HardHat,
   Building2,
-  HeartPulse,
-  Wine,
-  MapPin,
   Instagram,
   Star,
-  Building,
 } from "lucide-react";
 import { useMemo } from "react";
 
@@ -18,97 +14,141 @@ export default function SignalSourcesSection() {
       {
         icon: HardHat,
         type: "Building Permit",
-        business: "Sakura Kitchen",
-        data: "Permit #B24-08742",
-        detail: "Commercial kitchen: $125K",
-        date: "Issued Jan 15, 2025",
+        business: "Panera Bread",
+        data: "Change of use to restaurant",
+        detail: "864 N Vermont Ave • $350K",
+        date: "Issued Apr 2025",
         color: "border-amber-500",
         bgColor: "bg-amber-50",
         iconBg: "bg-amber-500",
       },
       {
         icon: Building2,
-        type: "Business Filing",
-        business: "Horizon Bistro LLC",
-        data: "Entity #202503847291",
-        detail: "Domestic LLC - Active",
-        date: "Filed Feb 3, 2025",
+        type: "CA SOS Filing",
+        business: "Jaopaya Thai Restaurant Inc",
+        data: "New corporation registered",
+        detail: "7321 Reseda Blvd, Reseda",
+        date: "Filed Aug 2025",
         color: "border-slate-500",
         bgColor: "bg-slate-50",
         iconBg: "bg-slate-500",
       },
       {
-        icon: HeartPulse,
-        type: "Health Dept",
-        business: "Taco Libre",
-        data: "Facility #FA0092847",
-        detail: "Plan check approved",
-        date: "Scheduled Mar 10, 2025",
-        color: "border-emerald-500",
-        bgColor: "bg-emerald-50",
-        iconBg: "bg-emerald-500",
-      },
-      {
-        icon: Wine,
-        type: "ABC License",
-        business: "The Wine Bar",
-        data: "Type 47 - On-Sale General",
-        detail: "App #628491 pending",
-        date: "Filed Dec 20, 2024",
-        color: "border-purple-500",
-        bgColor: "bg-purple-50",
-        iconBg: "bg-purple-500",
-      },
-      {
-        icon: MapPin,
-        type: "Google Maps",
-        business: "Noodle House",
-        data: "8742 Wilshire Blvd",
-        detail: "Category: Restaurant",
-        date: "Added Jan 28, 2025",
-        color: "border-red-500",
-        bgColor: "bg-red-50",
-        iconBg: "bg-red-500",
-      },
-      {
         icon: Instagram,
         type: "Instagram",
-        business: "@horizonbistro_la",
-        data: '"Grand opening March 15th!"',
-        detail: "3,847 followers",
-        date: "Posted 2 days ago",
+        business: "@thenightwemetla",
+        data: '"Soft opening this weekend!"',
+        detail: "788 S La Brea Ave • 1.2K followers",
+        date: "Posted 3 days ago",
         color: "border-pink-500",
         bgColor: "bg-pink-50",
         iconBg: "bg-pink-500",
       },
       {
+        icon: HardHat,
+        type: "Building Permit",
+        business: "Eats Restaurants LLC",
+        data: "Retail to restaurant conversion",
+        detail: "18711 Ventura Blvd • $450K",
+        date: "CofO Jul 2024",
+        color: "border-amber-500",
+        bgColor: "bg-amber-50",
+        iconBg: "bg-amber-500",
+      },
+      {
         icon: Star,
         type: "Yelp",
-        business: "Craft Burger Co",
-        data: "4521 Venice Blvd",
-        detail: "Coming Soon • Burgers",
-        date: "Listed Jan 22, 2025",
+        business: "Mochinut Sherman Oaks",
+        data: "Coming Soon • Mochi Donuts",
+        detail: "4954 Van Nuys Blvd #109",
+        date: "Listed Jan 2024",
         color: "border-orange-500",
         bgColor: "bg-orange-50",
         iconBg: "bg-orange-500",
       },
       {
-        icon: Building,
-        type: "Lease Signed",
-        business: "3829 Pico Blvd",
-        data: "2,400 sq ft restaurant",
-        detail: "Former: Marco's Pizza",
-        date: "Signed Jan 5, 2025",
-        color: "border-blue-500",
-        bgColor: "bg-blue-50",
-        iconBg: "bg-blue-500",
+        icon: Building2,
+        type: "CA SOS Filing",
+        business: "Evo Hospitality Group Co",
+        data: "New corporation registered",
+        detail: "928 S Western Ave, LA",
+        date: "Filed Oct 2023",
+        color: "border-slate-500",
+        bgColor: "bg-slate-50",
+        iconBg: "bg-slate-500",
+      },
+      {
+        icon: HardHat,
+        type: "Building Permit",
+        business: "Paredes Tacos Mexico",
+        data: "Retail to take-out restaurant",
+        detail: "19301 Saticoy St, Reseda • $125K",
+        date: "CofO Jun 2024",
+        color: "border-amber-500",
+        bgColor: "bg-amber-50",
+        iconBg: "bg-amber-500",
+      },
+      {
+        icon: Instagram,
+        type: "Instagram",
+        business: "@mochinut_shermanoaks",
+        data: '"Now hiring! Grand opening soon"',
+        detail: "Sherman Oaks • 2.1K followers",
+        date: "Posted 1 week ago",
+        color: "border-pink-500",
+        bgColor: "bg-pink-50",
+        iconBg: "bg-pink-500",
+      },
+      {
+        icon: Building2,
+        type: "CA SOS Filing",
+        business: "Supreme Kai LLC",
+        data: "New LLC registered",
+        detail: "8548 Lankershim, Sun Valley",
+        date: "Filed Sep 2021",
+        color: "border-slate-500",
+        bgColor: "bg-slate-50",
+        iconBg: "bg-slate-500",
+      },
+      {
+        icon: Star,
+        type: "Yelp",
+        business: "The Night We Met",
+        data: "Coming Soon • Cocktail Bar",
+        detail: "788 S La Brea Ave, LA",
+        date: "Listed Mar 2025",
+        color: "border-orange-500",
+        bgColor: "bg-orange-50",
+        iconBg: "bg-orange-500",
+      },
+      {
+        icon: HardHat,
+        type: "Building Permit",
+        business: "Sodexo Cafe",
+        data: "Tenant improvement to cafe",
+        detail: "1245 Wilshire Blvd • $200K",
+        date: "Issued May 2025",
+        color: "border-amber-500",
+        bgColor: "bg-amber-50",
+        iconBg: "bg-amber-500",
+      },
+      {
+        icon: Instagram,
+        type: "Instagram",
+        business: "@paborito.la",
+        data: '"Menu sneak peek! Filipino fusion"',
+        detail: "East Hollywood • 847 followers",
+        date: "Posted 2 days ago",
+        color: "border-pink-500",
+        bgColor: "bg-pink-50",
+        iconBg: "bg-pink-500",
       },
     ],
     []
   );
 
   const SignalCard = ({ signal }: { signal: (typeof signals)[0] }) => (
-    <div className="shrink-0 w-[240px]">
+    <div className="shrink-0 w-[180px] sm:w-[240px]">
       <div className="flex flex-col rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden h-full">
         {/* Header */}
         <div className="px-3 py-2 border-b border-slate-100 flex items-center gap-2">
@@ -154,16 +194,16 @@ export default function SignalSourcesSection() {
           {/* Scrolling track */}
           <div className="animate-os-marquee-slow flex w-max will-change-transform">
             {/* First set */}
-            <div className="flex gap-3 pr-3">
-              {signals.map((signal) => (
-                <SignalCard key={signal.type} signal={signal} />
+            <div className="flex gap-2 sm:gap-3 pr-2 sm:pr-3">
+              {signals.map((signal, index) => (
+                <SignalCard key={`${signal.business}-${index}`} signal={signal} />
               ))}
             </div>
 
             {/* Duplicate set for seamless loop */}
-            <div className="flex gap-3 pr-3" aria-hidden="true">
-              {signals.map((signal) => (
-                <SignalCard key={`${signal.type}-dup`} signal={signal} />
+            <div className="flex gap-2 sm:gap-3 pr-2 sm:pr-3" aria-hidden="true">
+              {signals.map((signal, index) => (
+                <SignalCard key={`${signal.business}-${index}-dup`} signal={signal} />
               ))}
             </div>
           </div>
