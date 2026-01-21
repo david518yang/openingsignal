@@ -37,7 +37,7 @@ export function SignalStrengthIndicator({
       ? "Strong"
       : strength === "moderate"
         ? "Moderate"
-        : "Weak";
+        : "Early Signal";
 
   return (
     <div

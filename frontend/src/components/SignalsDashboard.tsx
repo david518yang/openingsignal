@@ -77,7 +77,7 @@ export function SignalsDashboard({
               : "bg-rose-500"
           : "bg-gray-300";
 
-        const isExpandable = (signal.id === "abcLicense" || signal.id === "healthInspection" || signal.id === "buildingPermit") && (signal.rawData?.length ?? 0) > 0;
+        const isExpandable = (signal.id === "abcLicense" || signal.id === "healthInspection" || signal.id === "buildingPermit" || signal.id === "caSos") && (signal.rawData?.length ?? 0) > 0;
         const isExpanded = expandedSignals.has(signal.id);
 
         return (
@@ -161,41 +161,78 @@ export function SignalsDashboard({
               )}
             </div>
 
-            {/* Expanded details for licenses */}
-            {isExpanded && signal.id === "abcLicense" && signal.rawData && (
+            {/* Expanded details for CA SOS */}
+            {isExpanded && signal.id === "caSos" && signal.rawData && (
               <div className="ml-6 mt-1 space-y-1 border-l-2 border-gray-200 pl-4 py-2">
-                {signal.rawData.map((license: any, idx: number) => (
-                  <div key={idx} className="text-sm bg-white rounded border border-gray-100 p-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium text-gray-900">
-                        {formatLicenseType(license.license_type || license.type)}
-                      </span>
-                      <span className={cn(
-                        "px-2 py-0.5 rounded-full text-xs font-medium",
-                        (license.status || license.license_status)?.toLowerCase().includes("active")
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "bg-amber-100 text-amber-700"
-                      )}>
-                        {license.status || license.license_status || "Unknown"}
-                      </span>
-                    </div>
-                    {license.license_number && (
-                      <div className="text-xs text-gray-500 mt-1">
-                        License #: {license.license_number}
+                {signal.rawData.map((sos: any, idx: number) => (
+                  <div key={idx} className="text-sm bg-white rounded border border-gray-100 p-2 space-y-1">
+                    {sos.entity_name && (
+                      <div className="font-medium text-gray-900">{sos.entity_name}</div>
+                    )}
+                    {sos.entity_number && (
+                      <div className="text-xs text-gray-500">Entity #: {sos.entity_number}</div>
+                    )}
+                    {sos.initial_filing_date && (
+                      <div className="text-xs text-gray-500">
+                        Filed: {new Date(sos.initial_filing_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                       </div>
                     )}
-                    {(license.issue_date || license.issued_date) && (
-                      <div className="text-xs text-gray-500">
-                        Issued: {new Date(license.issue_date || license.issued_date).toLocaleDateString()}
-                      </div>
+                    {sos.filing_agent && (
+                      <div className="text-xs text-gray-500">Agent: {sos.filing_agent}</div>
                     )}
-                    {(license.expiration_date || license.expires) && (
-                      <div className="text-xs text-gray-500">
-                        Expires: {new Date(license.expiration_date || license.expires).toLocaleDateString()}
+                    {sos.principal_address && (
+                      <div className="text-xs text-gray-600 mt-1 bg-gray-50 p-1.5 rounded">
+                        <span className="font-medium">Address: </span>
+                        {sos.principal_address}
                       </div>
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Expanded details for licenses */}
+            {isExpanded && signal.id === "abcLicense" && signal.rawData && (
+              <div className="ml-6 mt-1 space-y-1 border-l-2 border-gray-200 pl-4 py-2">
+                {signal.rawData.map((license: any, idx: number) => {
+                  // Parse license type - could be "47" or "47 - Full description"
+                  const typeStr = license.license_type || license.type || "";
+                  const typeNumber = typeStr.split(" ")[0]?.replace(/[^0-9]/g, "");
+                  const typeDescription = typeStr.includes(" - ") ? typeStr : formatLicenseType(typeNumber);
+
+                  return (
+                    <div key={idx} className="text-sm bg-white rounded border border-gray-100 p-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-gray-900 text-xs">
+                          {typeDescription}
+                        </span>
+                        <span className={cn(
+                          "px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0",
+                          (license.status || license.license_status)?.toLowerCase().includes("active")
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-700"
+                        )}>
+                          {license.status || license.license_status || "Unknown"}
+                        </span>
+                      </div>
+                      {license.license_number && (
+                        <div className="text-xs text-gray-500 mt-1">
+                          License #: {license.license_number}
+                        </div>
+                      )}
+                      {(license.issue_date || license.issued_date) && (
+                        <div className="text-xs text-gray-500">
+                          Issued: {new Date(license.issue_date || license.issued_date).toLocaleDateString()}
+                        </div>
+                      )}
+                      {(license.expiration_date || license.expires) && (
+                        <div className="text-xs text-gray-500">
+                          Expires: {new Date(license.expiration_date || license.expires).toLocaleDateString()}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -240,17 +277,18 @@ export function SignalsDashboard({
                       {inspection.grade || inspection.result || inspection.status || "Inspected"}
                     </span>
                   </div>
-                  {(inspection.score || inspection.inspection_score) && (
+                  {(inspection.inspection_type || inspection.type) && (
                     <div className="text-xs text-gray-500 mt-1">
+                      {inspection.inspection_type || inspection.type}
+                    </div>
+                  )}
+                  {(inspection.score || inspection.inspection_score) && (
+                    <div className="text-xs text-gray-500">
                       Score: {inspection.score || inspection.inspection_score}
                     </div>
                   )}
-                  {inspection.type && (
-                    <div className="text-xs text-gray-500">
-                      Type: {inspection.type}
-                    </div>
-                  )}
-                  {(inspection.violations !== undefined && inspection.violations !== null && inspection.violations !== '') && (
+                  {(inspection.violations !== undefined && inspection.violations !== null && inspection.violations !== '' &&
+                    (Array.isArray(inspection.violations) ? inspection.violations.length > 0 : true)) && (
                     <div className="text-xs text-gray-500">
                       Violations: {Array.isArray(inspection.violations) ? inspection.violations.length : inspection.violations}
                     </div>

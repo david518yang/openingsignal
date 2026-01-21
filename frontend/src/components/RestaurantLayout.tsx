@@ -1847,6 +1847,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         isOpen={isDetailPanelOpen}
         onClose={() => setIsDetailPanelOpen(false)}
         onPipelineChange={handlePipelineChange}
+        onFindContact={handlePeopleDive}
       />
 
       {/* User menu (bottom-right) */}

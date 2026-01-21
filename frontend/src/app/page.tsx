@@ -2,6 +2,12 @@
 
 import HeroMap from "@/components/landing/HeroMap";
 import HeroCarousel from "@/components/landing/HeroCarousel";
+import StatsSection from "@/components/landing/StatsSection";
+import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
+import SignalSourcesSection from "@/components/landing/SignalSourcesSection";
+import LeadShowcaseSection from "@/components/landing/LeadShowcaseSection";
+import FinalCTASection from "@/components/landing/FinalCTASection";
+import Footer from "@/components/landing/Footer";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -115,6 +121,14 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Additional Sections */}
+      <StatsSection />
+      <WhatItDoesSection />
+      <SignalSourcesSection />
+      <LeadShowcaseSection />
+      <FinalCTASection calendlyUrl="#" />
+      <Footer />
     </div>
   );
 }

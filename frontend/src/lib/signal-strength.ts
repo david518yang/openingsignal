@@ -1,6 +1,6 @@
 import { Restaurant } from './api';
 
-export type SignalStrength = 'strong' | 'moderate' | 'weak';
+export type SignalStrength = 'strong' | 'moderate' | 'early';
 
 export interface SignalSource {
   id: string;
@@ -113,7 +113,11 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateSos(restaurant: Restaurant): SignalSource {
-  const hasData = restaurant.sos_filing_date || restaurant.sos_status;
+  // Check dedicated columns first, then fall back to evidence.ca_sos
+  const evidenceSos = (restaurant.evidence as any)?.ca_sos;
+  const status = restaurant.sos_status || evidenceSos?.status;
+  const filingDate = restaurant.sos_filing_date || evidenceSos?.initial_filing_date;
+  const hasData = filingDate || status;
 
   if (!hasData) {
     return {
@@ -129,14 +133,24 @@ function evaluateSos(restaurant: Restaurant): SignalSource {
   let score = 60;
   const details: string[] = [];
 
-  if (restaurant.sos_status?.toLowerCase() === 'active') {
+  if (status?.toLowerCase() === 'active') {
     score += 40;
   }
 
-  if (restaurant.sos_filing_date) {
-    const date = new Date(restaurant.sos_filing_date);
+  if (filingDate) {
+    const date = new Date(filingDate);
     details.push(`Filed: ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`);
   }
+
+  // Include raw SOS data for expandable details
+  const rawSosData = evidenceSos ? {
+    status: evidenceSos.status,
+    initial_filing_date: evidenceSos.initial_filing_date,
+    filing_agent: evidenceSos.filing_agent,
+    principal_address: evidenceSos.principal_address,
+    entity_name: evidenceSos.entity_name,
+    entity_number: evidenceSos.entity_number,
+  } : null;
 
   return {
     id: 'caSos',
@@ -144,8 +158,9 @@ function evaluateSos(restaurant: Restaurant): SignalSource {
     icon: 'Building2',
     present: true,
     score,
-    status: restaurant.sos_status || 'Filed',
+    status: status || 'Filed',
     details: details.length > 0 ? details.join(' | ') : undefined,
+    rawData: rawSosData ? [rawSosData] : undefined,
   };
 }
 
@@ -310,7 +325,7 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
   } else if (roundedScore >= 40) {
     overall = 'moderate';
   } else {
-    overall = 'weak';
+    overall = 'early';
   }
 
   return {
@@ -330,7 +345,7 @@ export function getSignalStrengthColor(strength: SignalStrength): {
       return { dot: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50' };
     case 'moderate':
       return { dot: 'bg-amber-500', text: 'text-amber-700', bg: 'bg-amber-50' };
-    case 'weak':
-      return { dot: 'bg-rose-500', text: 'text-rose-700', bg: 'bg-rose-50' };
+    case 'early':
+      return { dot: 'bg-slate-400', text: 'text-slate-600', bg: 'bg-slate-50' };
   }
 }

@@ -248,7 +248,7 @@ function SignalStrengthBadge({
   strength,
   score,
 }: {
-  strength: "strong" | "moderate" | "weak";
+  strength: "strong" | "moderate" | "early";
   score: number;
 }) {
   const config = {
@@ -266,12 +266,12 @@ function SignalStrengthBadge({
       icon: Minus,
       label: "Medium",
     },
-    weak: {
-      bg: "bg-rose-50",
-      text: "text-rose-700",
-      border: "border-rose-300",
+    early: {
+      bg: "bg-slate-50",
+      text: "text-slate-600",
+      border: "border-slate-300",
       icon: TrendingDown,
-      label: "Weak",
+      label: "Early Signal",
     },
   };
 
@@ -424,9 +424,9 @@ export function RestaurantCardCompact({
         <div className="space-y-1.5">
           {/* Phone */}
           {phone && (
-            <div className="flex items-center gap-1.5 text-xs text-gray-700">
-              <Phone className="w-3 h-3 text-gray-400" />
-              <span>{phone}</span>
+            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
+              <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              <span className="text-sm font-medium text-blue-900">{phone}</span>
             </div>
           )}
 

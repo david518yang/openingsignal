@@ -23,13 +23,16 @@ import {
   ChevronUp,
   Calendar,
   X,
+  Search,
 } from "lucide-react";
+import { hasOnlyEntityContacts } from "../lib/entity-detection";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
   isOpen: boolean;
   onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
+  onFindContact?: (restaurant: Restaurant) => void;
 }
 
 interface Person {
@@ -79,6 +82,7 @@ export function RestaurantDetailPanel({
   isOpen,
   onClose,
   onPipelineChange,
+  onFindContact,
 }: RestaurantDetailPanelProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
@@ -183,6 +187,9 @@ export function RestaurantDetailPanel({
       }
     });
   }
+
+  // Check if we only have entity contacts (no human names)
+  const showFindContactButton = hasOnlyEntityContacts(allPeople);
 
   const SectionHeader = ({
     title,
@@ -422,7 +429,19 @@ export function RestaurantDetailPanel({
 
           {/* Contacts Section */}
           <div className="space-y-2">
-            <SectionHeader title="Contacts" icon={Users} section="contacts" />
+            <div className="flex items-center justify-between">
+              <SectionHeader title="Contacts" icon={Users} section="contacts" />
+              {showFindContactButton && onFindContact && (
+                <button
+                  onClick={() => onFindContact(restaurant)}
+                  className="px-2 py-1 text-xs font-medium bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200 transition-colors flex items-center gap-1"
+                  title="Find human contacts via enrichment"
+                >
+                  <Search className="w-3 h-3" />
+                  Find Contact
+                </button>
+              )}
+            </div>
             {expandedSections.contacts && (
               <div className="space-y-2 pl-2">
                 {allPeople.length > 0 ? (

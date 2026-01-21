@@ -1,0 +1,13 @@
+{
+  "name": "openingsignal",
+  "private": true,
+  "scripts": {
+    "dev": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build",
+    "start": "cd frontend && npm run start",
+    "lint": "cd frontend && npm run lint",
+    "lint:next": "cd frontend && npm run lint:next"
+  }
+}
+
+

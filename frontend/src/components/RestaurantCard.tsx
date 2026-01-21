@@ -18,10 +18,12 @@ import {
   User,
   Loader2,
   ChevronDown,
+  Search,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useMobile } from "../hooks/useMobile";
 import { getSupabaseClient } from "../lib/supabase-client";
+import { hasOnlyEntityContacts } from "../lib/entity-detection";
 
 interface Contact {
   name: string;
@@ -184,6 +186,7 @@ interface RestaurantCardProps {
   onClick?: () => void;
   restaurantId?: string;
   initialContacts?: Contact[];
+  onFindContact?: (restaurant: Restaurant) => void;
 }
 
 export function RestaurantCard({
@@ -192,6 +195,7 @@ export function RestaurantCard({
   onClick,
   restaurantId,
   initialContacts = [],
+  onFindContact,
 }: RestaurantCardProps) {
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [isEvidenceExpanded, setIsEvidenceExpanded] = useState(false);
@@ -320,6 +324,12 @@ export function RestaurantCard({
     phone_number: p.phone_number,
     phone_type: p.phone_type,
   }));
+
+  // Check if we only have entity contacts (no human names)
+  const showFindContactButton = useMemo(
+    () => hasOnlyEntityContacts(displayContacts),
+    [displayContacts]
+  );
 
   const [contacts, setContacts] = useState<Contact[]>(initialContacts);
 
@@ -555,46 +565,26 @@ export function RestaurantCard({
                 </div>
               )}
 
-              {/* Phone numbers */}
-              {phoneNumbers.length === 1 && (
-                <div className="p-2.5 bg-white border border-gray-200 rounded-md text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 font-semibold text-gray-900">
-                      <Phone className="w-3.5 h-3.5" />
-                      Phone number
-                    </div>
-                    <div className="font-mono text-gray-900">
-                      {phoneNumbers[0]}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {phoneNumbers.length > 1 && (
-                <details
-                  className="border border-gray-200 rounded-md bg-white overflow-hidden"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold flex items-center justify-between hover:bg-gray-50">
-                    <span className="flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5" />
-                      Phone numbers{" "}
-                      <span className="text-gray-500 font-normal">
-                        ({phoneNumbers.length})
-                      </span>
+              {/* Phone numbers - always visible with blue highlight */}
+              {phoneNumbers.length > 0 && (
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-md">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Phone className="w-4 h-4 text-blue-600" />
+                    <span className="text-sm font-semibold text-blue-900">
+                      Phone {phoneNumbers.length > 1 ? `Numbers (${phoneNumbers.length})` : "Number"}
                     </span>
-                  </summary>
-                  <div className="px-3 pb-3 pt-1 space-y-1 text-xs">
+                  </div>
+                  <div className="space-y-1.5">
                     {phoneNumbers.map((p, idx) => (
                       <div
                         key={`${p}-${idx}`}
-                        className="p-2 bg-gray-50 border border-gray-200 rounded font-mono text-gray-900"
+                        className="flex items-center gap-2 p-2 bg-white border border-blue-100 rounded font-mono text-sm text-blue-900 font-medium"
                       >
                         {p}
                       </div>
                     ))}
                   </div>
-                </details>
+                </div>
               )}
 
               {/* People */}
@@ -1004,14 +994,29 @@ export function RestaurantCard({
         {/* Contacts Section */}
         {contacts.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 mb-2">
-              <User
-                className="w-3.5 h-3.5 flex-shrink-0"
-                style={{ color: "#020C1A" }}
-              />
-              <span className="text-xs font-mono font-semibold text-muted-foreground uppercase tracking-widest">
-                People ({contacts.length})
-              </span>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5">
+                <User
+                  className="w-3.5 h-3.5 flex-shrink-0"
+                  style={{ color: "#020C1A" }}
+                />
+                <span className="text-xs font-mono font-semibold text-muted-foreground uppercase tracking-widest">
+                  People ({contacts.length})
+                </span>
+              </div>
+              {showFindContactButton && onFindContact && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onFindContact(restaurant);
+                  }}
+                  className="px-2 py-1 text-xs font-medium bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200 transition-colors flex items-center gap-1"
+                  title="Find human contacts via enrichment"
+                >
+                  <Search className="w-3 h-3" />
+                  Find Contact
+                </button>
+              )}
             </div>
             {contacts.map((contact, idx) => (
               <div

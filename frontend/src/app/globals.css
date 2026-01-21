@@ -224,8 +224,13 @@
     animation: os-marquee 22s linear infinite;
   }
 
+  .animate-os-marquee-slow {
+    animation: os-marquee 50s linear infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .animate-os-marquee {
+    .animate-os-marquee,
+    .animate-os-marquee-slow {
       animation: none;
     }
   }

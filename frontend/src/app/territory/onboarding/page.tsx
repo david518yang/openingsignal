@@ -79,13 +79,25 @@ export default function TerritoryOnboardingPage() {
       return;
     }
 
-    if (!session) {
+    // Get fresh session to ensure token is valid
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      router.push("/sign-in");
       return;
     }
 
+    const { data: { session: freshSession } } = await supabase.auth.getSession();
+    if (!freshSession) {
+      router.push("/sign-in");
+      return;
+    }
+
+    // Update local session state
+    setSession(freshSession);
+
     // Save zipcodes to user profile first
     try {
-      const accessToken = session?.access_token;
+      const accessToken = freshSession.access_token;
       if (accessToken) {
         await fetch("/api/users/update-zipcodes", {
           method: "POST",
@@ -102,7 +114,7 @@ export default function TerritoryOnboardingPage() {
     }
 
     // Start the job using the hook (API validates pro tier)
-    await startJob(zips, session.user.id, session.access_token);
+    await startJob(zips, freshSession.user.id, freshSession.access_token);
   };
 
   const handleReset = () => {

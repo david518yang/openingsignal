@@ -1,0 +1,100 @@
+"use client";
+
+import { useState, useEffect } from "react";
+
+const counties = [
+  {
+    name: "LA County",
+    signals: [
+      { name: "Businesses\nregistered", count: 47, color: "text-amber-600" },
+      { name: "Building\nPermits", count: 31, color: "text-slate-600" },
+      { name: "Health\nInspections", count: 23, color: "text-emerald-600" },
+      { name: "Alcohol\nLicense\nApplications", count: 18, color: "text-purple-600" },
+    ],
+  },
+  {
+    name: "Orange County",
+    signals: [
+      { name: "Businesses\nregistered", count: 28, color: "text-amber-600" },
+      { name: "Building\nPermits", count: 19, color: "text-slate-600" },
+      { name: "Health\nInspections", count: 14, color: "text-emerald-600" },
+      { name: "Alcohol\nLicense\nApplications", count: 11, color: "text-purple-600" },
+    ],
+  },
+  {
+    name: "San Diego County",
+    signals: [
+      { name: "Businesses\nregistered", count: 35, color: "text-amber-600" },
+      { name: "Building\nPermits", count: 22, color: "text-slate-600" },
+      { name: "Health\nInspections", count: 17, color: "text-emerald-600" },
+      { name: "Alcohol\nLicense\nApplications", count: 13, color: "text-purple-600" },
+    ],
+  },
+];
+
+export default function ScannerAnimation() {
+  const [countyIndex, setCountyIndex] = useState(0);
+  const [isFlipping, setIsFlipping] = useState(false);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setIsFlipping(true);
+
+      setTimeout(() => {
+        setCountyIndex((prev) => (prev + 1) % counties.length);
+      }, 250);
+
+      setTimeout(() => {
+        setIsFlipping(false);
+      }, 500);
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const county = counties[countyIndex];
+  const total = county.signals.reduce((sum, s) => sum + s.count, 0);
+
+  return (
+    <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden">
+      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div style={{ perspective: '400px' }}>
+          <span
+            className="text-base font-semibold text-slate-800 block transition-transform duration-250 ease-in-out"
+            style={{
+              transformStyle: 'preserve-3d',
+              transform: isFlipping ? 'rotateX(90deg)' : 'rotateX(0deg)',
+              transformOrigin: 'center center',
+            }}
+          >
+            {county.name}
+          </span>
+        </div>
+        <span className="text-sm font-mono text-emerald-600">
+          +{total} this week
+        </span>
+      </div>
+      <div className="px-5 py-5">
+        <div className="grid grid-cols-4 gap-4">
+          {county.signals.map((signal) => (
+            <div key={signal.name} className="text-center">
+              <div style={{ perspective: '400px' }}>
+                <p
+                  className={`text-3xl font-mono font-bold ${signal.color} transition-transform duration-250 ease-in-out`}
+                  style={{
+                    transformStyle: 'preserve-3d',
+                    transform: isFlipping ? 'rotateX(90deg)' : 'rotateX(0deg)',
+                    transformOrigin: 'center center',
+                  }}
+                >
+                  {signal.count}
+                </p>
+              </div>
+              <p className="text-xs text-slate-500 uppercase tracking-wide mt-2 whitespace-pre-line">{signal.name}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -33,8 +33,19 @@ export function RestaurantMapView({
   const mapId = useRef<number>(0);
   const popupRef = useRef<mapboxgl.Popup | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const mapReadyRef = useRef(false); // Ref to avoid stale closure in timeouts
   const [mapError, setMapError] = useState<string | null>(null);
   const { isMobileOrTablet } = useMobile();
+
+  // Cluster hover state
+  const [clusterHoverData, setClusterHoverData] = useState<{
+    restaurants: Restaurant[];
+    position: { x: number; y: number };
+    totalCount: number;
+    clusterId: number;
+    expanded: boolean;
+  } | null>(null);
+  const isHoveringClusterCardRef = useRef(false);
 
   // Refs for callbacks to avoid stale closures
   const onRestaurantSelectRef = useRef(onRestaurantSelect);
@@ -85,6 +96,19 @@ export function RestaurantMapView({
     return gmaps?.business_status?.toUpperCase() === "OPERATIONAL";
   };
 
+  // Normalize address to remove unit/suite/apt numbers and words
+  const normalizeAddress = (address: string | null | undefined): string => {
+    if (!address) return "";
+    return address
+      // Remove patterns like "#123", "Unit A", "Ste 100", "Suite 5B", etc.
+      .replace(/\s*,?\s*(#|unit|ste|suite|apt|apartment|space|bldg|building)\.?\s*[a-z0-9-]*/gi, "")
+      // Remove trailing commas
+      .replace(/,\s*$/, "")
+      // Normalize whitespace
+      .replace(/\s+/g, " ")
+      .trim();
+  };
+
   // Memoize GeoJSON data
   const geojsonData = useMemo(() => {
     return {
@@ -98,6 +122,7 @@ export function RestaurantMapView({
           openingDate: formatOpeningDate(r),
           isOpen: isOperational(r),
           phone: r.phone_numbers?.[0] || (r.people as any)?.[0]?.phone_number || "",
+          address: normalizeAddress(r.address),
           selected: selectedRestaurant?.id === r.id,
         },
         geometry: {
@@ -174,22 +199,20 @@ export function RestaurantMapView({
       )}ms)`
     );
 
-    // Debug: Check WebGL context
+    // Check WebGL context - show error if not available
     const canvas = mapInstance.getCanvas();
     const gl = canvas.getContext("webgl") || canvas.getContext("webgl2");
-    console.log(`[Map ${thisMapId}] WebGL context:`, gl ? "OK" : "FAILED");
-
-    // Debug: Log when map actually renders
-    mapInstance.on("render", () => {
-      console.log(`[Map ${thisMapId}] Render event`);
-    });
-
-    // Debug: Log tile loading
-    mapInstance.on("data", (e) => {
-      if (e.dataType === "source" && e.sourceId === "composite") {
-        console.log(`[Map ${thisMapId}] Tile data loaded`);
-      }
-    });
+    if (!gl) {
+      console.error(`[Map ${thisMapId}] WebGL context failed - map won't render`);
+      setMapError("WebGL is not supported by your browser. Please try a different browser or enable hardware acceleration.");
+      mapReadyRef.current = true;
+      setMapReady(true); // Set ready to hide loading spinner
+      return () => {
+        mapInstance.remove();
+        map.current = null;
+      };
+    }
+    console.log(`[Map ${thisMapId}] WebGL context: OK`);
 
     const setupLayers = () => {
       // Only check mapId to prevent stale closures - don't check isStyleLoaded()
@@ -202,21 +225,80 @@ export function RestaurantMapView({
       console.log(`[Map ${thisMapId}] Setting up layers...`);
 
       try {
-        // Add source
+        // Add source with clustering enabled
+        // clusterRadius: 25px means only very close/overlapping markers cluster
+        // clusterMaxZoom: 22 means keep clustering even at max zoom if overlapping
         if (!mapInstance.getSource("restaurants")) {
           mapInstance.addSource("restaurants", {
             type: "geojson",
             data: geojsonData,
+            cluster: true,
+            clusterMaxZoom: 22,
+            clusterRadius: 25,
           });
         }
 
-        // Add layers
+        // Add cluster circles layer
+        if (!mapInstance.getLayer("clusters")) {
+          mapInstance.addLayer({
+            id: "clusters",
+            type: "circle",
+            source: "restaurants",
+            filter: ["has", "point_count"],
+            paint: {
+              "circle-color": [
+                "step",
+                ["get", "point_count"],
+                "#60a5fa", // Blue-400 for small clusters
+                10,
+                "#3b82f6", // Blue-500 for medium
+                25,
+                "#2563eb", // Blue-600 for large
+              ],
+              "circle-radius": [
+                "step",
+                ["get", "point_count"],
+                18, // 18px for < 10 points
+                10,
+                24, // 24px for 10-24 points
+                25,
+                32, // 32px for 25+ points
+              ],
+              "circle-stroke-width": 3,
+              "circle-stroke-color": "#ffffff",
+            },
+          });
+        }
+
+        // Add cluster count labels
+        if (!mapInstance.getLayer("cluster-count")) {
+          mapInstance.addLayer({
+            id: "cluster-count",
+            type: "symbol",
+            source: "restaurants",
+            filter: ["has", "point_count"],
+            layout: {
+              "text-field": ["get", "point_count_abbreviated"],
+              "text-font": ["DIN Offc Pro Medium", "Arial Unicode MS Bold"],
+              "text-size": 14,
+            },
+            paint: {
+              "text-color": "#ffffff",
+            },
+          });
+        }
+
+        // Add layers for unclustered points
         if (!mapInstance.getLayer("restaurants-unselected")) {
           mapInstance.addLayer({
             id: "restaurants-unselected",
             type: "circle",
             source: "restaurants",
-            filter: ["!=", ["get", "selected"], true],
+            filter: [
+              "all",
+              ["!", ["has", "point_count"]],
+              ["!=", ["get", "selected"], true],
+            ],
             paint: {
               "circle-radius": 8,
               "circle-color": "#dc2626",
@@ -231,7 +313,11 @@ export function RestaurantMapView({
             id: "restaurants-selected",
             type: "circle",
             source: "restaurants",
-            filter: ["==", ["get", "selected"], true],
+            filter: [
+              "all",
+              ["!", ["has", "point_count"]],
+              ["==", ["get", "selected"], true],
+            ],
             paint: {
               "circle-radius": 12,
               "circle-color": "#2563eb",
@@ -254,7 +340,97 @@ export function RestaurantMapView({
         mapInstance.on("click", "restaurants-unselected", handleClick);
         mapInstance.on("click", "restaurants-selected", handleClick);
 
-        // Cursor
+        // Cluster click handler - zoom to expand
+        mapInstance.on("click", "clusters", (e) => {
+          const features = mapInstance.queryRenderedFeatures(e.point, {
+            layers: ["clusters"],
+          });
+          if (!features.length) return;
+          const clusterId = features[0].properties?.cluster_id;
+          const source = mapInstance.getSource(
+            "restaurants"
+          ) as mapboxgl.GeoJSONSource;
+
+          source.getClusterExpansionZoom(clusterId, (err, zoom) => {
+            if (err || zoom == null) return;
+            mapInstance.easeTo({
+              center: (features[0].geometry as GeoJSON.Point)
+                .coordinates as [number, number],
+              zoom,
+            });
+          });
+        });
+
+        // Cursor for clusters
+        mapInstance.on("mouseenter", "clusters", () => {
+          mapInstance.getCanvas().style.cursor = "pointer";
+        });
+        mapInstance.on("mouseleave", "clusters", () => {
+          mapInstance.getCanvas().style.cursor = "";
+          // Delay to allow cursor to move to card
+          setTimeout(() => {
+            if (!isHoveringClusterCardRef.current) {
+              setClusterHoverData(null);
+            }
+          }, 100);
+        });
+
+        // Cluster hover handler - show preview cards (desktop only)
+        if (!isMobileOrTablet) {
+          mapInstance.on("mouseenter", "clusters", (e) => {
+            if (!e.features?.[0]) return;
+            const feature = e.features[0];
+            const clusterId = feature.properties?.cluster_id;
+            const pointCount = feature.properties?.point_count || 0;
+            const source = mapInstance.getSource(
+              "restaurants"
+            ) as mapboxgl.GeoJSONSource;
+
+            // Get cluster center from geometry and project to screen coordinates
+            const clusterCoords = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+            const screenPos = mapInstance.project(clusterCoords);
+
+            // Calculate cluster radius based on point_count (matching the paint property)
+            let clusterRadius = 18; // default for < 10 points
+            if (pointCount >= 25) {
+              clusterRadius = 32;
+            } else if (pointCount >= 10) {
+              clusterRadius = 24;
+            }
+
+            // Get cluster leaves (limit to 3 for display)
+            source.getClusterLeaves(
+              clusterId,
+              Math.min(pointCount, 3),
+              0,
+              (err, leaves) => {
+                if (err || !leaves) return;
+
+                const restaurantIds = leaves.map(
+                  (f: any) => f.properties?.id
+                );
+                const restaurants = restaurantIds
+                  .map((id: string) =>
+                    validRestaurantsRef.current.find(
+                      (r) => String(r.id) === String(id)
+                    )
+                  )
+                  .filter(Boolean) as Restaurant[];
+
+                setClusterHoverData({
+                  restaurants,
+                  // Position at top of cluster circle (center.y - radius)
+                  position: { x: screenPos.x, y: screenPos.y - clusterRadius },
+                  totalCount: pointCount,
+                  clusterId,
+                  expanded: false,
+                });
+              }
+            );
+          });
+        }
+
+        // Cursor for individual points
         mapInstance.on("mouseenter", "restaurants-unselected", () => {
           mapInstance.getCanvas().style.cursor = "pointer";
         });
@@ -296,6 +472,7 @@ export function RestaurantMapView({
               .setLngLat(coords)
               .setHTML(
                 `<div style="padding:8px 10px;">
+                  ${props?.address ? `<div style="font-size:12px;color:#6b7280;margin-bottom:4px;">${props.address}</div>` : ""}
                   <div style="font-weight:600;font-size:12px;color:#111;margin-bottom:1px;">${props?.name || "Unknown"}</div>
                   ${props?.restaurantType ? `<div style="font-size:10px;color:#6b7280;margin-bottom:4px;">${props.restaurantType}</div>` : ""}
                   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -319,6 +496,7 @@ export function RestaurantMapView({
           ).toFixed(0)}ms)`
         );
         console.log(`[Map ${thisMapId}] Setting mapReady to true`);
+        mapReadyRef.current = true;
         setMapReady(true);
         setMapError(null);
 
@@ -356,17 +534,27 @@ export function RestaurantMapView({
       setMapError(e.error?.message || "Map error");
     });
 
-    // Fallback - force ready after 3s (increased to ensure style is loaded)
+    // Fallback - force ready after 5s
     const fallback = setTimeout(() => {
-      if (mapId.current === thisMapId && !mapReady) {
-        console.warn(`[Map ${thisMapId}] Fallback: forcing ready after 3s`);
+      if (mapId.current === thisMapId && !mapReadyRef.current) {
+        console.warn(`[Map ${thisMapId}] Fallback: forcing ready after 5s`);
         try {
           setupLayers();
         } catch (e) {
           console.error(`[Map ${thisMapId}] Fallback setupLayers error:`, e);
         }
       }
-    }, 3000);
+    }, 5000);
+
+    // Final fallback - if still not ready after 10s, show error with reload option
+    const finalFallback = setTimeout(() => {
+      if (mapId.current === thisMapId && !mapReadyRef.current) {
+        console.error(`[Map ${thisMapId}] Final fallback: map failed to load after 10s`);
+        setMapError("Map is taking too long to load. Please reload the page.");
+        mapReadyRef.current = true;
+        setMapReady(true); // Hide loading spinner
+      }
+    }, 10000);
 
     // Navigation control
     mapInstance.addControl(
@@ -376,6 +564,7 @@ export function RestaurantMapView({
 
     return () => {
       clearTimeout(fallback);
+      clearTimeout(finalFallback);
       popupRef.current?.remove();
       mapInstance.remove();
       map.current = null;
@@ -403,14 +592,30 @@ export function RestaurantMapView({
     const timeout = setTimeout(() => {
       // Double-check no selection happened during the timeout (use ref for current value)
       if (selectedRestaurantRef.current) return;
+
+      // Use tighter zoom for fewer restaurants
+      const count = validRestaurants.length;
+      let maxZoom = 13;
+      let padding = 50;
+      if (count === 1) {
+        maxZoom = 16;
+        padding = 100;
+      } else if (count <= 5) {
+        maxZoom = 15;
+        padding = 60;
+      } else if (count <= 20) {
+        maxZoom = 14;
+        padding = 50;
+      }
+
       map.current?.fitBounds(bounds, {
-        padding: 50,
-        maxZoom: 13,
+        padding,
+        maxZoom,
         duration: 300,
       });
     }, 100);
     return () => clearTimeout(timeout);
-  }, [bounds, mapReady, selectedRestaurant]);
+  }, [bounds, mapReady, selectedRestaurant, validRestaurants.length]);
 
   // Fly to selected - offset center to account for detail panel on right
   useEffect(() => {
@@ -496,9 +701,15 @@ export function RestaurantMapView({
       )}
 
       {mapError && (
-        <div className="absolute top-4 left-4 right-4 z-50 rounded-lg border border-red-200 bg-white p-3 shadow-lg">
+        <div className="absolute top-4 left-4 right-4 z-50 rounded-lg border border-red-200 bg-white p-4 shadow-lg">
           <p className="text-sm font-medium text-red-600">Map error</p>
           <p className="text-xs text-gray-600 mt-1">{mapError}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-3 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded hover:bg-blue-700 transition-colors"
+          >
+            Reload page
+          </button>
         </div>
       )}
 
@@ -507,6 +718,110 @@ export function RestaurantMapView({
           <p className="text-sm text-gray-600">
             No restaurants with location data
           </p>
+        </div>
+      )}
+
+      {/* Cluster hover preview - above marker with pointer */}
+      {clusterHoverData && (
+        <div
+          className="absolute z-50"
+          style={{
+            left: clusterHoverData.position.x,
+            top: clusterHoverData.position.y,
+            transform: "translate(-50%, -100%)",
+            paddingBottom: "12px", // Space for the pointer
+          }}
+          onMouseEnter={() => {
+            isHoveringClusterCardRef.current = true;
+          }}
+          onMouseLeave={() => {
+            isHoveringClusterCardRef.current = false;
+            setClusterHoverData(null);
+          }}
+        >
+          <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-2 relative">
+            {/* Address header */}
+            {clusterHoverData.restaurants[0]?.address && (
+              <div className="text-xs text-gray-500 mb-1.5 truncate max-w-[320px]">
+                {normalizeAddress(clusterHoverData.restaurants[0].address)}
+              </div>
+            )}
+            {/* Restaurant cards in rows of 3 */}
+            <div className="flex flex-col gap-1.5">
+              {(() => {
+                const displayRestaurants = clusterHoverData.expanded
+                  ? clusterHoverData.restaurants
+                  : clusterHoverData.restaurants.slice(0, 3);
+                const rows: Restaurant[][] = [];
+                for (let i = 0; i < displayRestaurants.length; i += 3) {
+                  rows.push(displayRestaurants.slice(i, i + 3));
+                }
+                return rows.map((row, rowIndex) => (
+                  <div key={rowIndex} className="flex gap-1.5">
+                    {row.map((r) => (
+                      <div
+                        key={r.id}
+                        className="w-[100px] p-1.5 border border-gray-100 rounded bg-gray-50 cursor-pointer hover:bg-blue-50 hover:border-blue-200 transition-colors"
+                        onClick={() => {
+                          onRestaurantSelectRef.current(r);
+                          setClusterHoverData(null);
+                        }}
+                      >
+                        <div className="font-medium text-[11px] truncate text-gray-900">
+                          {r.restaurant_name || r.dba_name || "Unknown"}
+                        </div>
+                        <div className="text-[9px] text-gray-500 truncate">
+                          {r.restaurant_type || "Restaurant"}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ));
+              })()}
+            </div>
+            {/* +X more button */}
+            {!clusterHoverData.expanded && clusterHoverData.totalCount > 3 && (
+              <button
+                className="w-full mt-1.5 py-1 text-[10px] font-medium text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
+                onClick={() => {
+                  // Fetch all restaurants and expand
+                  if (map.current) {
+                    const source = map.current.getSource("restaurants") as mapboxgl.GeoJSONSource;
+                    source.getClusterLeaves(
+                      clusterHoverData.clusterId,
+                      clusterHoverData.totalCount,
+                      0,
+                      (err, leaves) => {
+                        if (err || !leaves) return;
+                        const restaurantIds = leaves.map((f: any) => f.properties?.id);
+                        const allRestaurants = restaurantIds
+                          .map((id: string) =>
+                            validRestaurantsRef.current.find(
+                              (r) => String(r.id) === String(id)
+                            )
+                          )
+                          .filter(Boolean) as Restaurant[];
+                        setClusterHoverData((prev) =>
+                          prev ? { ...prev, restaurants: allRestaurants, expanded: true } : null
+                        );
+                      }
+                    );
+                  }
+                }}
+              >
+                +{clusterHoverData.totalCount - 3} more
+              </button>
+            )}
+            {/* Triangle pointer */}
+            <div
+              className="absolute left-1/2 bottom-0 w-0 h-0 border-l-[8px] border-r-[8px] border-t-[8px] border-l-transparent border-r-transparent border-t-white"
+              style={{ transform: "translate(-50%, 100%)" }}
+            />
+            <div
+              className="absolute left-1/2 bottom-0 w-0 h-0 border-l-[9px] border-r-[9px] border-t-[9px] border-l-transparent border-r-transparent border-t-gray-200"
+              style={{ transform: "translate(-50%, 100%)", zIndex: -1 }}
+            />
+          </div>
         </div>
       )}
 
@@ -519,6 +834,12 @@ export function RestaurantMapView({
           <div className="flex items-center">
             <div className="w-3 h-3 bg-blue-600 rounded-full mr-1" />
             <span>Selected</span>
+          </div>
+          <div className="flex items-center">
+            <div className="w-4 h-4 bg-blue-400 rounded-full mr-1 flex items-center justify-center text-[8px] text-white font-bold">
+              3
+            </div>
+            <span>Cluster</span>
           </div>
         </div>
       </div>
