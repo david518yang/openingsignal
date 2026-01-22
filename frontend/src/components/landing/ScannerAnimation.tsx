@@ -56,8 +56,8 @@ export default function ScannerAnimation() {
   const total = county.signals.reduce((sum, s) => sum + s.count, 0);
 
   return (
-    <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+    <div className="w-full max-w-xl lg:max-w-2xl bg-white border border-black/10 shadow-[0_1px_3px_rgba(0,0,0,0.05)] overflow-hidden">
+      <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
         <div style={{ perspective: '400px' }}>
           <span
             className="text-base font-semibold text-slate-800 block transition-transform duration-250 ease-in-out"
@@ -74,13 +74,13 @@ export default function ScannerAnimation() {
           +{total} signals this week
         </span>
       </div>
-      <div className="px-5 py-5">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div className="px-6 py-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
           {county.signals.map((signal) => (
             <div key={signal.name} className="text-center">
               <div style={{ perspective: '400px' }}>
                 <p
-                  className={`text-2xl sm:text-3xl font-mono font-bold ${signal.color} transition-transform duration-250 ease-in-out`}
+                  className={`text-3xl sm:text-4xl font-mono font-bold ${signal.color} transition-transform duration-250 ease-in-out`}
                   style={{
                     transformStyle: 'preserve-3d',
                     transform: isFlipping ? 'rotateX(90deg)' : 'rotateX(0deg)',
@@ -90,7 +90,7 @@ export default function ScannerAnimation() {
                   {signal.count}
                 </p>
               </div>
-              <p className="text-[10px] sm:text-xs text-slate-500 uppercase tracking-wide mt-1 sm:mt-2 leading-tight whitespace-pre-line">{signal.name}</p>
+              <p className="text-xs sm:text-sm text-slate-500 uppercase tracking-wide mt-1 sm:mt-2 leading-tight whitespace-pre-line">{signal.name}</p>
             </div>
           ))}
         </div>

@@ -1,21 +1,80 @@
 "use client";
 
+import { useRef } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Check, Circle } from "lucide-react";
 
 export default function LeadShowcaseSection() {
+  const ref = useRef<HTMLElement>(null);
+  const isInView = useInView(ref, { once: true, margin: "-100px" });
+  const prefersReducedMotion = useReducedMotion();
+
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: prefersReducedMotion ? 0 : 0.15,
+      },
+    },
+  };
+
+  const headerVariants = {
+    hidden: { opacity: 0, y: prefersReducedMotion ? 0 : 20 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.5,
+        ease: [0.25, 0.46, 0.45, 0.94] as const,
+      },
+    },
+  };
+
+  const cardVariants = {
+    hidden: { opacity: 0, scale: prefersReducedMotion ? 1 : 0.95, y: prefersReducedMotion ? 0 : 20 },
+    visible: {
+      opacity: 1,
+      scale: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.6,
+        ease: [0.25, 0.46, 0.45, 0.94] as const,
+      },
+    },
+  };
+
   return (
-    <section className="py-12 sm:py-16 px-4 sm:px-8">
+    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8">
       <div className="max-w-5xl mx-auto">
-        <div className="text-center mb-8">
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Lead Intelligence</p>
-          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+        <motion.div
+          className="text-center mb-8"
+          initial="hidden"
+          animate={isInView ? "visible" : "hidden"}
+          variants={containerVariants}
+        >
+          <motion.p
+            className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2"
+            variants={headerVariants}
+          >
+            Lead Intelligence
+          </motion.p>
+          <motion.h2
+            className="text-2xl sm:text-3xl font-bold text-slate-900"
+            variants={headerVariants}
+          >
             Everything you need to close
-          </h2>
-        </div>
+          </motion.h2>
+        </motion.div>
 
         {/* Lead Card */}
-        <div className="max-w-xl mx-auto">
-          <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <motion.div
+          className="max-w-xl mx-auto"
+          initial="hidden"
+          animate={isInView ? "visible" : "hidden"}
+          variants={cardVariants}
+        >
+          <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden transition-shadow duration-300 hover:shadow-lg">
             {/* Header */}
             <div className="px-5 py-4 border-b border-slate-100">
               <div className="flex items-center justify-between">
@@ -109,7 +168,7 @@ export default function LeadShowcaseSection() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

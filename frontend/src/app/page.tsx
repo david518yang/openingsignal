@@ -1,18 +1,18 @@
 "use client";
 
 import HeroMap from "@/components/landing/HeroMap";
-import HeroCarousel from "@/components/landing/HeroCarousel";
 import StatsSection from "@/components/landing/StatsSection";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import SignalSourcesSection from "@/components/landing/SignalSourcesSection";
 import LeadShowcaseSection from "@/components/landing/LeadShowcaseSection";
 import FinalCTASection from "@/components/landing/FinalCTASection";
 import Footer from "@/components/landing/Footer";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Calendar } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 
 const focusStyle = {
   position: "relative" as const,
@@ -25,7 +25,18 @@ const focusStyle = {
 
 export default function LandingPage() {
   const [session, setSession] = useState<any>(null);
+  const [scrolled, setScrolled] = useState(false);
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   useEffect(() => {
     // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
@@ -55,38 +66,87 @@ export default function LandingPage() {
     return () => subscription.unsubscribe();
   }, [router]);
 
+  // Hero animation variants
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: prefersReducedMotion ? 0 : 0.15,
+        delayChildren: prefersReducedMotion ? 0 : 0.1,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: prefersReducedMotion ? 0 : 20 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.5,
+        ease: [0.25, 0.46, 0.45, 0.94] as const,
+      },
+    },
+  };
+
   return (
     <div className="flex flex-col bg-[#d4d7dd] text-slate-900">
-      <section className="pb-6 pt-6 w-full px-0 sm:px-10 lg:px-16">
-        <div className="w-full max-w-none sm:max-w-5xl mx-auto">
-          <header className="mb-8 flex items-center justify-between px-4">
+      {/* Fixed Navbar */}
+      <header className="fixed z-50 top-0 left-0 right-0 pt-10 pb-6 px-6 sm:px-12">
+        <div className="w-full max-w-7xl mx-auto relative">
+          {/* Rounded background that appears on scroll */}
+          <div
+            className={`absolute -inset-x-8 -inset-y-5 sm:-inset-x-10 rounded-2xl transition-all duration-300 ${
+              scrolled
+                ? "bg-white/95 backdrop-blur-sm shadow-lg opacity-100"
+                : "opacity-0"
+            }`}
+          />
+          <div className="relative flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Link
                 href="/"
-                className="text-xl font-bold tracking-tight text-slate-900 transition hover:opacity-80"
+                className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
               >
                 OpeningSignal
               </Link>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-8">
+              <Link
+                href="/pricing"
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+              >
+                Pricing
+              </Link>
               <Link
                 href={session ? "/restaurantmap" : "/sign-in"}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md whitespace-nowrap"
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
               >
                 {session ? "Dashboard" : "Sign In"}
               </Link>
               <Link
                 href={session ? "/restaurantmap" : "/sign-up"}
-                className="inline-flex items-center gap-1 rounded-full bg-[#3B82F6] px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg hover:shadow-[#3B82F6]/30 whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg whitespace-nowrap"
               >
                 Find Leads
-                <ArrowUpRight size={14} />
+                <ArrowUpRight size={16} />
               </Link>
             </div>
-          </header>
+          </div>
+        </div>
+      </header>
 
-          <div className="mt-24 flex flex-col items-center justify-center gap-4 text-center sm:mt-12">
-            <div className="space-y-3 max-w-3xl px-4 sm:px-0">
+      <section className="pb-6 pt-20 w-full px-0 sm:px-10 lg:px-16">
+        <div className="w-full max-w-none sm:max-w-7xl mx-auto">
+
+          <motion.div
+            className="mt-24 flex flex-col items-center justify-center gap-4 text-center sm:mt-12"
+            initial="hidden"
+            animate="visible"
+            variants={containerVariants}
+          >
+            <motion.div className="space-y-3 max-w-3xl px-4 sm:px-0" variants={itemVariants}>
               <h1 className="text-3xl xs:text-4xl sm:text-6xl font-semibold leading-tight text-balance">
                 Find New Restaurants
                 <br className="sm:hidden" />{" "}
@@ -94,31 +154,42 @@ export default function LandingPage() {
                   before they open
                 </span>
               </h1>
-              <p className="mt-4 sm:mt-6 text-[11px] sm:text-base text-slate-600 max-w-[90%] mx-auto">
-                OpeningSignal surfaces early restaurant leads across LA by{" "}
-                <br className="hidden sm:block" />
-                tracking permits, licenses, inspections, and online signals.
-              </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-3">
+            </motion.div>
+            <motion.p
+              className="mt-4 sm:mt-6 text-[11px] sm:text-base text-slate-600 max-w-[90%] mx-auto"
+              variants={itemVariants}
+            >
+              OpeningSignal surfaces early restaurant leads across LA by{" "}
+              <br className="hidden sm:block" />
+              tracking permits, licenses, inspections, and online signals.
+            </motion.p>
+            <motion.div
+              className="flex flex-col sm:flex-row flex-wrap justify-center gap-3"
+              variants={itemVariants}
+            >
               <Link
                 href={session ? "/restaurantmap" : "/sign-up"}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#10B981]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea568] hover:shadow-xl hover:shadow-[#10B981]/30"
+                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#10B981]/25 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#0ea568] hover:shadow-xl hover:shadow-[#10B981]/30 animate-glow-pulse"
               >
-                Find leads in your territory
-                <ArrowUpRight size={16} />
+                Try Free for 30 Days
+                <ArrowUpRight size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
-            </div>
+              <a
+                href="https://calendly.com/david-openingsignal/30min"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
+              >
+                <Calendar size={16} />
+                Book a Demo
+              </a>
+            </motion.div>
 
             {/* HeroMap inserted here */}
-            <div className="w-full max-w-none sm:max-w-5xl mt-4 px-0 ">
+            <motion.div className="w-full mt-4 px-0" variants={itemVariants}>
               <HeroMap />
-            </div>
-
-            <div className="mt-2 w-full max-w-4xl">
-              <HeroCarousel />
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         </div>
       </section>
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { ArrowUpRight, Calendar } from "lucide-react";
 
@@ -8,36 +10,73 @@ interface FinalCTASectionProps {
 }
 
 export default function FinalCTASection({
-  calendlyUrl = "#",
+  calendlyUrl = "https://calendly.com/david-openingsignal/30min",
 }: FinalCTASectionProps) {
+  const ref = useRef<HTMLElement>(null);
+  const isInView = useInView(ref, { once: true, margin: "-50px" });
+  const prefersReducedMotion = useReducedMotion();
+
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: prefersReducedMotion ? 0 : 0.1,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: prefersReducedMotion ? 0 : 15 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.4,
+        ease: [0.25, 0.46, 0.45, 0.94] as const,
+      },
+    },
+  };
+
   return (
-    <section className="py-12 sm:py-16 px-4 sm:px-8">
-      <div className="max-w-3xl mx-auto text-center">
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mb-3">
+    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8">
+      <motion.div
+        className="max-w-3xl mx-auto text-center"
+        initial="hidden"
+        animate={isInView ? "visible" : "hidden"}
+        variants={containerVariants}
+      >
+        <motion.h2
+          className="text-xl sm:text-2xl font-bold text-slate-900 mb-3"
+          variants={itemVariants}
+        >
           Get early access to every new restaurant lead
-        </h2>
-        <p className="text-slate-600 mb-6 text-sm sm:text-base">
+        </motion.h2>
+        <motion.p className="text-slate-600 mb-6 text-sm sm:text-base" variants={itemVariants}>
           Stop losing deals to faster reps.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+        </motion.p>
+        <motion.div
+          className="flex flex-col sm:flex-row gap-3 justify-center"
+          variants={itemVariants}
+        >
           <Link
             href="/sign-up"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-2.5 text-sm font-semibold text-white transition-all hover:bg-emerald-400"
+            className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
           >
             Start Free
-            <ArrowUpRight size={16} />
+            <ArrowUpRight size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
           <a
             href={calendlyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-2.5 text-sm font-semibold text-slate-700 transition-all hover:border-slate-400"
+            className="group inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-2.5 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
           >
             Book Demo
-            <Calendar size={16} />
+            <Calendar size={16} className="transition-transform duration-200 group-hover:scale-110" />
           </a>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
     </section>
   );
 }

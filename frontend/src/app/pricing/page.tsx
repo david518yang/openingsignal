@@ -1,16 +1,29 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 export default function PricingPage() {
-  const router = useRouter();
   const { isPaid, isLoaded } = usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const checkSession = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        setIsLoggedIn(false);
+        return;
+      }
+      const { data: { session } } = await supabase.auth.getSession();
+      setIsLoggedIn(!!session);
+    };
+    checkSession();
+  }, []);
 
   const handleCheckout = async () => {
     setLoading(true);
@@ -19,16 +32,12 @@ export default function PricingPage() {
     try {
       const supabase = getSupabaseClient();
       if (!supabase) {
-        setError(
-          "Supabase is not configured. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
-        );
+        setError("Configuration error. Please try again later.");
         setLoading(false);
         return;
       }
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         setError("Please sign in to subscribe.");
         setLoading(false);
@@ -52,7 +61,6 @@ export default function PricingPage() {
       }
 
       const { url } = await response.json();
-
       if (url) {
         window.location.href = url;
       }
@@ -62,7 +70,52 @@ export default function PricingPage() {
     }
   };
 
-  if (!isLoaded) {
+  const handleManageSubscription = async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        setError("Configuration error. Please try again later.");
+        setLoading(false);
+        return;
+      }
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setError("Please sign in to manage your subscription.");
+        setLoading(false);
+        return;
+      }
+
+      const response = await fetch("/api/stripe/create-portal-session", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ return_url: window.location.href }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        setError(errorData.error || "Failed to open billing portal");
+        setLoading(false);
+        return;
+      }
+
+      const { url } = await response.json();
+      if (url) {
+        window.location.href = url;
+      }
+    } catch (err) {
+      setError("An error occurred. Please try again.");
+      setLoading(false);
+    }
+  };
+
+  if (!isLoaded || isLoggedIn === null) {
     return (
       <div className="ml-20 flex justify-center items-center min-h-screen">
         Loading...
@@ -70,197 +123,142 @@ export default function PricingPage() {
     );
   }
 
+  const features = [
+    "New leads updated daily",
+    "Comprehensive territory coverage",
+    "Interactive map",
+    "Advanced filters",
+    "Exportable leads and contacts",
+    "Priority support",
+  ];
+
   return (
-    <div className="ml-20 min-h-screen bg-background px-4 py-12">
-      <div className="mx-auto max-w-6xl">
-        {/* Header */}
-        <div className="mb-12 text-center">
-          <h1 className="text-4xl font-bold">Simple, Transparent Pricing</h1>
-          <p className="mt-4 text-xl text-muted-foreground">
-            Choose the plan that's right for you
-          </p>
-        </div>
-
-        {/* Pricing Cards */}
-        <div className="grid gap-8 md:grid-cols-2 mb-12">
-          {/* Free Plan */}
-          <div className="rounded-lg border border-border bg-secondary/50 p-8">
-            <h3 className="text-2xl font-bold">Free</h3>
-            <p className="mt-2 text-muted-foreground">Perfect to get started</p>
-            <div className="mt-6">
-              <p className="text-4xl font-bold">$0</p>
-              <p className="text-muted-foreground">/month</p>
-            </div>
-            <ul className="mt-8 space-y-4">
-              <li className="flex items-center gap-3">
-                <span className="text-green-500">✓</span>
-                <span>Territory Search</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="text-green-500">✓</span>
-                <span>Basic Filters</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="text-gray-400">✗</span>
-                <span className="text-gray-400">Interactive Map</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="text-gray-400">✗</span>
-                <span className="text-gray-400">Export Data</span>
-              </li>
-            </ul>
-            <button
-              disabled
-              className="mt-8 w-full rounded-lg border border-border px-6 py-3 font-semibold text-muted-foreground opacity-50 cursor-not-allowed"
+    <div className="min-h-screen bg-[#d4d7dd]">
+      {/* Fixed Navbar - matching landing page style */}
+      <header className="fixed z-50 top-0 left-0 right-0 pt-10 pb-6 px-6 sm:px-12">
+        <div className="w-full max-w-4xl mx-auto relative">
+          {/* Rounded background */}
+          <div className="absolute -inset-x-8 -inset-y-5 sm:-inset-x-10 rounded-2xl bg-white/95 backdrop-blur-sm shadow-lg" />
+          <div className="relative flex items-center justify-between">
+            <Link
+              href="/"
+              className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
             >
-              Current Plan
-            </button>
-          </div>
-
-          {/* Pro Plan */}
-          <div className="relative rounded-lg border-2 border-primary bg-secondary/50 p-8">
-            <div className="absolute -top-4 right-8 bg-primary text-primary-foreground px-4 py-1 rounded-full text-sm font-semibold">
-              Most Popular
+              OpeningSignal
+            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/"
+                className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md whitespace-nowrap"
+              >
+                Home
+              </Link>
+              <Link
+                href={isLoggedIn && isPaid ? "/restaurantmap" : "/sign-up"}
+                className="inline-flex items-center gap-1 rounded-full bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#2563eb] hover:shadow-lg hover:shadow-[#3B82F6]/30 whitespace-nowrap"
+              >
+                Find Leads
+                <ArrowUpRight size={16} />
+              </Link>
             </div>
-            <h3 className="text-2xl font-bold">Pro</h3>
-            <p className="mt-2 text-muted-foreground">
-              For serious restaurant hunters
+          </div>
+        </div>
+      </header>
+
+      <div className="px-4 pt-32 pb-16">
+        <div className="mx-auto max-w-4xl">
+          {/* Page Title */}
+          <div className="text-center mb-12">
+            <h1 className="text-3xl font-bold">Find new restaurant leads before anyone else</h1>
+            <p className="mt-3 text-muted-foreground">
+              Join hundreds of sales teams using OpeningSignal
             </p>
-            <div className="mt-6">
-              <p className="text-4xl font-bold">$29</p>
-              <p className="text-muted-foreground">/month</p>
+          </div>
+
+        <div className="flex flex-col md:flex-row gap-12 items-center justify-center">
+          {/* Pricing Card */}
+          <div className="w-full max-w-md rounded-xl border border-border bg-secondary/50 p-10 text-center">
+            <p className="text-sm text-muted-foreground tracking-wide">Pro</p>
+
+            <div className="mt-3">
+              <span className="text-5xl font-semibold">$49</span>
+              <span className="text-muted-foreground">/mo</span>
             </div>
-            <ul className="mt-8 space-y-4">
-              <li className="flex items-center gap-3">
-                <span className="text-green-500">✓</span>
-                <span>Territory Search</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="text-green-500">✓</span>
-                <span>Interactive Map</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="text-green-500">✓</span>
-                <span>Advanced Filters</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="text-green-500">✓</span>
-                <span>Export Data</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="text-green-500">✓</span>
-                <span>Priority Support</span>
-              </li>
+
+            <p className="mt-2 text-sm text-primary">
+              1 month free
+            </p>
+
+            <ul className="mt-8 space-y-2 text-left text-sm text-muted-foreground">
+              {features.map((feature) => (
+                <li key={feature} className="flex items-center gap-2">
+                  <span className="w-1 h-1 rounded-full bg-muted-foreground/50" />
+                  {feature}
+                </li>
+              ))}
             </ul>
-            <button
-              onClick={handleCheckout}
-              disabled={loading || isPaid}
-              className={`mt-8 w-full rounded-lg px-6 py-3 font-semibold text-white transition ${
-                isPaid
-                  ? "bg-gray-500 cursor-not-allowed opacity-50"
-                  : "bg-primary hover:bg-primary/90 disabled:opacity-50"
-              }`}
-            >
-              {isPaid
-                ? "Current Plan"
-                : loading
-                ? "Processing..."
-                : "Subscribe Now"}
-            </button>
-          </div>
-        </div>
 
-        {/* Features Comparison */}
-        <div className="rounded-lg border border-border bg-secondary/50 p-8">
-          <h3 className="mb-6 text-2xl font-bold">Feature Comparison</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-3 px-4">Feature</th>
-                  <th className="text-center py-3 px-4">Free</th>
-                  <th className="text-center py-3 px-4">Pro</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-border">
-                  <td className="py-3 px-4">Territory Search</td>
-                  <td className="text-center">✓</td>
-                  <td className="text-center">✓</td>
-                </tr>
-                <tr className="border-b border-border">
-                  <td className="py-3 px-4">Interactive Map</td>
-                  <td className="text-center text-gray-400">—</td>
-                  <td className="text-center">✓</td>
-                </tr>
-                <tr className="border-b border-border">
-                  <td className="py-3 px-4">Advanced Filters</td>
-                  <td className="text-center text-gray-400">—</td>
-                  <td className="text-center">✓</td>
-                </tr>
-                <tr className="border-b border-border">
-                  <td className="py-3 px-4">Export CSV/Excel</td>
-                  <td className="text-center text-gray-400">—</td>
-                  <td className="text-center">✓</td>
-                </tr>
-                <tr>
-                  <td className="py-3 px-4">Priority Support</td>
-                  <td className="text-center text-gray-400">—</td>
-                  <td className="text-center">✓</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+            <div className="mt-8">
+              {!isLoggedIn ? (
+                <Link
+                  href="/sign-up"
+                  className="block w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 transition"
+                >
+                  Sign Up
+                </Link>
+              ) : isPaid ? (
+                <div className="space-y-3">
+                  <p className="text-green-500 font-medium">You're already a paid subscriber</p>
+                  <button
+                    onClick={handleManageSubscription}
+                    disabled={loading}
+                    className="block w-full rounded-lg border border-border px-6 py-3 font-semibold text-muted-foreground hover:bg-secondary transition disabled:opacity-50"
+                  >
+                    {loading ? "Loading..." : "Manage Subscription"}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={handleCheckout}
+                  disabled={loading}
+                  className="w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 transition disabled:opacity-50"
+                >
+                  {loading ? "Processing..." : "Start Free Trial"}
+                </button>
+              )}
+            </div>
 
-        {/* Error Message */}
-        {error && (
-          <div className="mt-8 rounded-lg bg-red-500/20 p-4 text-red-700">
-            {error}
+            {error && (
+              <p className="mt-4 text-sm text-red-500">{error}</p>
+            )}
           </div>
-        )}
 
-        {/* FAQ */}
-        <div className="mt-12">
-          <h3 className="mb-6 text-2xl font-bold">FAQ</h3>
-          <div className="space-y-4">
-            <div className="rounded-lg border border-border bg-secondary/50 p-6">
-              <h4 className="font-semibold">Can I cancel anytime?</h4>
-              <p className="mt-2 text-muted-foreground">
-                Yes! You can cancel your subscription at any time from your
-                billing dashboard.
+          {/* Side Info */}
+          <div className="w-full max-w-xs space-y-6 text-sm">
+            <div>
+              <p className="font-medium">How it works</p>
+              <p className="mt-1 text-muted-foreground">
+                We scan permits, licenses, and public records daily to surface new restaurant projects in your territory.
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-secondary/50 p-6">
-              <h4 className="font-semibold">
-                What payment methods do you accept?
-              </h4>
-              <p className="mt-2 text-muted-foreground">
-                We accept all major credit cards via Stripe.
+            <div>
+              <p className="font-medium">Who it's for</p>
+              <p className="mt-1 text-muted-foreground">
+                Food & beverage distributors, equipment suppliers, POS vendors, and anyone selling to restaurants.
               </p>
             </div>
-            <div className="rounded-lg border border-border bg-secondary/50 p-6">
-              <h4 className="font-semibold">Is there a free trial?</h4>
-              <p className="mt-2 text-muted-foreground">
-                Currently we don't offer a free trial, but you can explore the
-                free tier first.
+            <div>
+              <p className="font-medium">Questions?</p>
+              <p className="mt-1 text-muted-foreground">
+                <a href="mailto:support@openingsignal.com" className="text-primary hover:underline">
+                  Email support@openingsignal.com
+                </a>
               </p>
+              <p className="mt-2 text-muted-foreground">Cancel anytime.</p>
             </div>
           </div>
         </div>
-
-        {/* Footer */}
-        <div className="mt-12 text-center">
-          <p className="text-muted-foreground">
-            Have questions?{" "}
-            <a
-              href="mailto:support@openingsignal.com"
-              className="text-primary hover:underline"
-            >
-              Contact us
-            </a>
-          </p>
-        </div>
+      </div>
       </div>
     </div>
   );

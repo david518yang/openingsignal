@@ -165,8 +165,8 @@ export function HeroMap() {
   }
 
   return (
-    <div className="relative isolate w-full overflow-hidden sm:rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-black/5 select-none aspect-[1.8/1] sm:h-[400px] sm:aspect-auto">
-      <div className="absolute inset-0">
+    <div className="relative isolate w-full overflow-hidden sm:rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-black/5 select-none aspect-[1.8/1] sm:h-[600px] sm:aspect-auto">
+      <div className="absolute inset-x-0 top-0 -bottom-8">
         <Map
           ref={mapRef}
           mapboxAccessToken={token}
@@ -190,6 +190,16 @@ export function HeroMap() {
             const map = event.target;
             setMapLoaded(true);
             setMapError(null);
+            // Force resize and recenter to handle larger container dimensions
+            setTimeout(() => {
+              map.resize();
+              map.jumpTo({
+                center: [LA_COORDS.longitude, LA_COORDS.latitude],
+                zoom: isMobile ? 9.2 : 10.2,
+                pitch: 60,
+                bearing: 0,
+              });
+            }, 100);
             map.once("styledata", () => {
               add3DBuildings(map);
               const style = map.getStyle();

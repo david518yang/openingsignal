@@ -85,6 +85,7 @@
 @layer base {
   * {
     @apply border-border;
+    cursor: default;
   }
 
   html {
@@ -95,6 +96,31 @@
     @apply bg-background text-foreground font-sans;
     font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
+  }
+
+  /* Restore pointer cursor for interactive elements */
+  a,
+  button,
+  [role="button"],
+  input[type="submit"],
+  input[type="button"],
+  select,
+  label[for],
+  .cursor-pointer {
+    cursor: pointer;
+  }
+
+  /* Restore text cursor for editable inputs */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="number"],
+  textarea,
+  [contenteditable="true"] {
+    cursor: text;
   }
 
   /* When the signed-in sidebar is visible, pad only the marketing landing page. */
@@ -232,6 +258,56 @@
     .animate-os-marquee,
     .animate-os-marquee-slow {
       animation: none;
+    }
+  }
+
+  /* CTA button glow pulse effect */
+  @keyframes glow-pulse {
+    0%, 100% {
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+    }
+    50% {
+      box-shadow: 0 4px 20px rgba(16, 185, 129, 0.4);
+    }
+  }
+
+  .animate-glow-pulse {
+    animation: glow-pulse 2s ease-in-out infinite;
+  }
+
+  /* Blue button glow */
+  @keyframes glow-pulse-blue {
+    0%, 100% {
+      box-shadow: 0 4px 14px rgba(59, 130, 246, 0.25);
+    }
+    50% {
+      box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+    }
+  }
+
+  .animate-glow-pulse-blue {
+    animation: glow-pulse-blue 2s ease-in-out infinite;
+  }
+
+  /* Card hover lift effect */
+  .card-hover-lift {
+    @apply transition-all duration-200 ease-out;
+  }
+
+  .card-hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+  }
+
+  /* Reduced motion preferences */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-glow-pulse,
+    .animate-glow-pulse-blue {
+      animation: none;
+    }
+
+    .card-hover-lift:hover {
+      transform: none;
     }
   }
 

@@ -6,7 +6,8 @@ import {
   Instagram,
   Star,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 
 export default function SignalSourcesSection() {
   const signals = useMemo(
@@ -149,7 +150,7 @@ export default function SignalSourcesSection() {
 
   const SignalCard = ({ signal }: { signal: (typeof signals)[0] }) => (
     <div className="shrink-0 w-[180px] sm:w-[240px]">
-      <div className="flex flex-col rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden h-full">
+      <div className="flex flex-col rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden h-full transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300">
         {/* Header */}
         <div className="px-3 py-2 border-b border-slate-100 flex items-center gap-2">
           <div className={`w-5 h-5 rounded ${signal.iconBg} flex items-center justify-center`}>
@@ -175,15 +176,36 @@ export default function SignalSourcesSection() {
     </div>
   );
 
+  const ref = useRef<HTMLElement>(null);
+  const isInView = useInView(ref, { once: true, margin: "-100px" });
+  const prefersReducedMotion = useReducedMotion();
+
+  const headerVariants = {
+    hidden: { opacity: 0, y: prefersReducedMotion ? 0 : 20 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: prefersReducedMotion ? 0 : 0.5,
+        ease: [0.25, 0.46, 0.45, 0.94] as const,
+      },
+    },
+  };
+
   return (
-    <section className="py-12 sm:py-16 px-4 sm:px-8">
+    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8">
       <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-8">
+        <motion.div
+          className="text-center mb-8"
+          initial="hidden"
+          animate={isInView ? "visible" : "hidden"}
+          variants={headerVariants}
+        >
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Data Pipeline</p>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
             Aggregating signals from many sources
           </h2>
-        </div>
+        </motion.div>
 
         {/* Marquee container */}
         <div className="relative overflow-hidden">

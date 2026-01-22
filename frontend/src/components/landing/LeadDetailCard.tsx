@@ -4,12 +4,12 @@ import { Check, Circle } from "lucide-react";
 
 export default function LeadDetailCard() {
   return (
-    <div className="w-full max-w-xl rounded-lg bg-white border border-slate-200 shadow-sm overflow-hidden">
+    <div className="w-full max-w-xl lg:max-w-2xl bg-white border border-black/10 shadow-[0_1px_3px_rgba(0,0,0,0.05)] overflow-hidden">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-100">
+      <div className="px-6 py-5 border-b border-slate-100">
         <div className="flex items-center justify-between">
           <div>
-            <p className="font-semibold text-slate-900">Coastal Brewing Co</p>
+            <p className="text-lg font-semibold text-slate-900">Coastal Brewing Co</p>
             <p className="text-sm text-slate-400">2847 Ocean Ave, Santa Monica</p>
           </div>
           <div className="text-right">
@@ -24,7 +24,7 @@ export default function LeadDetailCard() {
               <Check className="w-3.5 h-3.5 text-white" />
             </div>
             <div className="flex flex-col sm:items-center">
-              <span className="text-xs sm:text-[9px] text-slate-600 font-medium sm:text-center leading-tight">Business Registration</span>
+              <span className="text-xs sm:text-[10px] text-slate-600 font-medium sm:text-center leading-tight">Business Registration</span>
               <span className="text-[10px] sm:text-[8px] text-slate-400">1 year ago</span>
             </div>
           </div>
@@ -34,7 +34,7 @@ export default function LeadDetailCard() {
               <Check className="w-3.5 h-3.5 text-white" />
             </div>
             <div className="flex flex-col sm:items-center">
-              <span className="text-xs sm:text-[9px] text-slate-600 font-medium sm:text-center leading-tight">Building Permit</span>
+              <span className="text-xs sm:text-[10px] text-slate-600 font-medium sm:text-center leading-tight">Building Permit</span>
               <span className="text-[10px] sm:text-[8px] text-slate-400">7 mo ago</span>
             </div>
           </div>
@@ -44,7 +44,7 @@ export default function LeadDetailCard() {
               <Check className="w-3.5 h-3.5 text-white" />
             </div>
             <div className="flex flex-col sm:items-center">
-              <span className="text-xs sm:text-[9px] text-slate-600 font-medium sm:text-center leading-tight">Health Inspection</span>
+              <span className="text-xs sm:text-[10px] text-slate-600 font-medium sm:text-center leading-tight">Health Inspection</span>
               <span className="text-[10px] sm:text-[8px] text-slate-400">12 days ago</span>
             </div>
           </div>
@@ -54,7 +54,7 @@ export default function LeadDetailCard() {
               <Circle className="w-2.5 h-2.5 text-white fill-white" />
             </div>
             <div className="flex flex-col sm:items-center">
-              <span className="text-xs sm:text-[9px] text-slate-600 font-medium sm:text-center leading-tight">Alcohol License</span>
+              <span className="text-xs sm:text-[10px] text-slate-600 font-medium sm:text-center leading-tight">Alcohol License</span>
               <span className="text-[10px] sm:text-[8px] text-slate-400">9 days ago</span>
             </div>
           </div>
@@ -64,7 +64,7 @@ export default function LeadDetailCard() {
               <Circle className="w-2.5 h-2.5 text-slate-400" />
             </div>
             <div className="flex flex-col sm:items-center">
-              <span className="text-xs sm:text-[9px] text-slate-400 font-medium sm:text-center leading-tight">Grand Opening</span>
+              <span className="text-xs sm:text-[10px] text-slate-400 font-medium sm:text-center leading-tight">Grand Opening</span>
               <span className="text-[10px] sm:text-[8px] text-slate-400">&mdash;</span>
             </div>
           </div>
@@ -72,7 +72,7 @@ export default function LeadDetailCard() {
       </div>
 
       {/* Details */}
-      <div className="px-5 py-4 space-y-3">
+      <div className="px-6 py-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
           <div>
             <p className="text-xs text-slate-400">Business Entity</p>
