@@ -65,7 +65,7 @@ export default function RestaurantMapGuard() {
             .single();
 
           if (error || !profile?.tier) {
-            return { action: "redirect", to: "/paywall" };
+            return { action: "redirect", to: "/pricing" };
           }
 
           // Check if user has zipcodes set
@@ -97,7 +97,7 @@ export default function RestaurantMapGuard() {
         setIsLoading(false);
       } else {
         console.error("Error checking access:", error);
-        routerRef.current.push("/paywall");
+        routerRef.current.push("/pricing");
         setIsLoading(false);
       }
     }
@@ -149,7 +149,7 @@ export default function RestaurantMapGuard() {
           const zipcodes = payload.new?.zipcodes;
 
           if (!tier) {
-            routerRef.current.push("/paywall");
+            routerRef.current.push("/pricing");
           } else if (!zipcodes || zipcodes.length === 0) {
             routerRef.current.push("/territory/onboarding");
           } else {

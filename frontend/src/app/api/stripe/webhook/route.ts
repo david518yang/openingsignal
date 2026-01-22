@@ -46,7 +46,21 @@ export async function POST(req: NextRequest) {
         const session = event.data.object as Stripe.Checkout.Session;
         const customerId =
           typeof session.customer === "string" ? session.customer : null;
-        if (customerId) {
+        const userId = session.metadata?.supabase_user_id || session.client_reference_id;
+
+        if (customerId && userId) {
+          // Upsert profile with tier and stripe_customer_id (creates profile if missing)
+          const supabaseServer = getSupabaseServer();
+          await supabaseServer.from("profiles").upsert(
+            {
+              user_id: userId,
+              tier: "pro",
+              stripe_customer_id: customerId,
+            },
+            { onConflict: "user_id" }
+          );
+        } else if (customerId) {
+          // Fallback: update existing profile by customer_id
           await setTierByCustomerId(customerId, "pro");
         }
         break;

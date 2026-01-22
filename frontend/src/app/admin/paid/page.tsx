@@ -184,7 +184,7 @@ export default function AdminPaidPage() {
             <li>2. You'll see a confirmation message</li>
             <li>3. Try accessing /restaurantmap to see the difference</li>
             <li>4. If paid: you'll see the restaurant map</li>
-            <li>5. If not paid: you'll be redirected to /paywall</li>
+            <li>5. If not paid: you'll be redirected to /pricing</li>
           </ol>
         </div>
       </div>

@@ -11,8 +11,7 @@ import {
   Phone,
   Building2,
   Wine,
-  HeartPulse,
-  HardHat,
+  ClipboardCheck,
   TrendingUp,
   TrendingDown,
   Minus,
@@ -188,13 +187,17 @@ function SignalIconsCompact({
   const hasGmaps = gmaps?.found || !!gmaps?.rating;
 
   // Define signal order from earliest to latest in the restaurant opening lifecycle
-  const signalOrder = ['caSos', 'buildingPermit', 'abcLicense', 'healthInspection'];
+  const signalOrder = ['caSos', 'buildingPermit', 'abcLicense', 'healthInspection', 'instagram', 'yelp'];
 
-  const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
-    caSos: Building2,
-    abcLicense: Wine,
-    healthInspection: HeartPulse,
-    buildingPermit: HardHat,
+  // Signal configuration matching landing page MapSignalCard
+  // For image icons, we use CSS filter to apply amber tint when present
+  const signalIconConfig: Record<string, { icon?: React.ComponentType<{ className?: string }>; iconSrc?: string; amberFilter?: boolean }> = {
+    caSos: { icon: Building2 },
+    abcLicense: { icon: Wine },
+    healthInspection: { icon: ClipboardCheck },
+    buildingPermit: { iconSrc: "/icons/tools-icon.png", amberFilter: true },
+    instagram: { iconSrc: "/icons/Instagram_icon.png" },
+    yelp: { iconSrc: "/icons/yelp_icon.svg" },
   };
 
   // Sort signals by chronological order
@@ -204,10 +207,10 @@ function SignalIconsCompact({
 
   return (
     <div className="flex items-center gap-1.5">
-      {/* Signal icons in chronological order: SOS → Permits → ABC → Health */}
+      {/* Signal icons in chronological order: SOS → Permits → ABC → Health → Instagram → Yelp */}
       {orderedSignals.map((signal) => {
-        const Icon = iconMap[signal.id];
-        if (!Icon) return null;
+        const config = signalIconConfig[signal.id];
+        if (!config) return null;
 
         const statusColor = signal.present
           ? signal.score >= 70
@@ -224,7 +227,22 @@ function SignalIconsCompact({
               signal.details ? ` | ${signal.details}` : ""
             }`}
           >
-            <Icon className={cn("w-3.5 h-3.5", statusColor)} />
+            {config.iconSrc ? (
+              <img
+                src={config.iconSrc}
+                alt=""
+                className="w-3.5 h-3.5"
+                style={{
+                  filter: !signal.present
+                    ? "grayscale(100%) opacity(0.4)"
+                    : config.amberFilter
+                    ? "invert(55%) sepia(98%) saturate(456%) hue-rotate(360deg) brightness(103%) contrast(101%)"
+                    : undefined
+                }}
+              />
+            ) : config.icon ? (
+              <config.icon className={cn("w-3.5 h-3.5", statusColor)} />
+            ) : null}
           </div>
         );
       })}

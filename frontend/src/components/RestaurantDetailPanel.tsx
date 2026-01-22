@@ -239,6 +239,13 @@ export function RestaurantDetailPanel({
           </button>
         </div>
 
+        {/* Last updated indicator */}
+        {restaurant.updated_at && (
+          <p className="text-xs text-gray-400 mb-3">
+            Last updated {formatDate(restaurant.updated_at)}
+          </p>
+        )}
+
         <div className="flex items-center gap-2 flex-wrap">
           <SignalStrengthIndicator
             strength={signalBreakdown.overall}

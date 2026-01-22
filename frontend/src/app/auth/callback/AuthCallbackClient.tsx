@@ -21,11 +21,24 @@ export default function AuthCallbackClient() {
     }
 
     const handleSessionRedirect = async (session: Session) => {
+      // FIRST: Ensure profile exists (create if needed)
+      const { error: upsertError } = await supabase
+        .from("profiles")
+        .upsert(
+          { user_id: session.user.id, email: session.user.email },
+          { onConflict: "user_id" }
+        );
+
+      if (upsertError) {
+        console.error("Failed to create profile:", upsertError);
+      }
+
+      // THEN: Query profile for routing
       const { data: profile } = await supabase
         .from("profiles")
         .select("tier, zipcodes")
         .eq("user_id", session.user.id)
-        .single();
+        .maybeSingle();
 
       if (profile?.tier) {
         if (!profile.zipcodes || profile.zipcodes.length === 0) {
@@ -34,7 +47,7 @@ export default function AuthCallbackClient() {
           router.replace("/restaurantmap");
         }
       } else {
-        router.replace("/paywall");
+        router.replace("/pricing");
       }
     };
 

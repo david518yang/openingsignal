@@ -236,6 +236,22 @@
     animation: pulse-subtle 2s ease-in-out infinite;
   }
 
+  /* Map marker ping animation */
+  @keyframes marker-ping {
+    0% {
+      transform: scale(1);
+      opacity: 0.6;
+    }
+    100% {
+      transform: scale(2.5);
+      opacity: 0;
+    }
+  }
+
+  .animate-marker-ping {
+    animation: marker-ping 1.5s ease-out infinite;
+  }
+
   /* Infinite logo marquee for landing page */
   @keyframes os-marquee {
     0% {

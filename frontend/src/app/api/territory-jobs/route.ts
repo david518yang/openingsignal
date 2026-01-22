@@ -51,11 +51,19 @@ export async function POST(request: NextRequest) {
       .from('profiles')
       .select('tier')
       .eq('user_id', user.id)
-      .single();
+      .maybeSingle();
 
-    if (profileError || !profile) {
+    if (profileError) {
+      console.error('Error fetching profile:', profileError);
       return NextResponse.json(
-        { error: 'User profile not found' },
+        { error: 'Failed to fetch user profile' },
+        { status: 500 }
+      );
+    }
+
+    if (!profile) {
+      return NextResponse.json(
+        { error: 'User profile not found. Please sign out and sign in again to create your profile.' },
         { status: 403 }
       );
     }

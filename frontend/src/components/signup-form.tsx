@@ -58,9 +58,9 @@ export function SignUpForm({
       }
 
       // If auto-confirm is enabled, we may already have a session. In that case,
-      // treat them as a free user initially and send them to the paywall.
+      // treat them as a free user initially and send them to the pricing page.
       if (data?.session) {
-        router.push("/paywall");
+        router.push("/pricing");
         return;
       }
 

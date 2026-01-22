@@ -7,7 +7,7 @@ const publicRoutes = [
   "/sign-in",
   "/sign-up",
   "/auth/callback",
-  "/paywall",
+  "/pricing",
   "/test",
   "/success",
   "/checkout/success",

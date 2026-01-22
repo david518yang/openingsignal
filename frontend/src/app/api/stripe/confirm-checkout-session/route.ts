@@ -57,23 +57,22 @@ export async function POST(req: NextRequest) {
       .eq("user_id", user.id)
       .maybeSingle();
 
-    const stripeCustomerId = (profile as any)?.stripe_customer_id as
+    const stripeCustomerId = (profile as Record<string, unknown>)?.stripe_customer_id as
       | string
       | null
       | undefined;
-
-    if (!stripeCustomerId) {
-      return NextResponse.json(
-        { error: "No Stripe customer found for user" },
-        { status: 400 }
-      );
-    }
 
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     const sessionCustomerId =
       typeof session.customer === "string" ? session.customer : null;
 
-    if (!sessionCustomerId || sessionCustomerId !== stripeCustomerId) {
+    // Verify session belongs to user via metadata or existing stripe_customer_id
+    const sessionUserId = session.metadata?.supabase_user_id || session.client_reference_id;
+    const ownershipVerified =
+      (sessionCustomerId && sessionCustomerId === stripeCustomerId) ||
+      (sessionUserId && sessionUserId === user.id);
+
+    if (!ownershipVerified) {
       return NextResponse.json(
         { error: "Session does not belong to this user" },
         { status: 403 }
@@ -86,10 +85,18 @@ export async function POST(req: NextRequest) {
         session.payment_status === "no_payment_required");
 
     if (isPaid) {
+      // Upsert profile with tier and stripe_customer_id (creates profile if missing)
       await supabaseServer
         .from("profiles")
-        .update({ tier: "pro" })
-        .eq("user_id", user.id);
+        .upsert(
+          {
+            user_id: user.id,
+            email: user.email,
+            tier: "pro",
+            stripe_customer_id: sessionCustomerId,
+          },
+          { onConflict: "user_id" }
+        );
     }
 
     return NextResponse.json({ confirmed: isPaid });

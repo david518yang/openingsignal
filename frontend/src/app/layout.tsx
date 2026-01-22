@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import BottomSidebar from "../components/BottomSidebar";
+import { ProfileInitializer } from "../components/ProfileInitializer";
 import "./globals.css";
 
 const inter = Inter({
@@ -37,8 +38,10 @@ export default function RootLayout({
         {/* CSP is set in next.config.js headers */}
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
-        <BottomSidebar />
-        <main>{children}</main>
+        <ProfileInitializer>
+          <BottomSidebar />
+          <main>{children}</main>
+        </ProfileInitializer>
       </body>
     </html>
   );

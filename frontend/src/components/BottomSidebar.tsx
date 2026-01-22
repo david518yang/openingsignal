@@ -17,7 +17,7 @@ export default function BottomSidebar() {
       pathname === "/" ||
       pathname?.startsWith("/sign-in") ||
       pathname?.startsWith("/sign-up") ||
-      pathname === "/paywall" ||
+      pathname === "/pricing" ||
       pathname?.startsWith("/restaurantmap") ||
       pathname?.startsWith("/status");
 
@@ -70,7 +70,7 @@ export default function BottomSidebar() {
     pathname === "/" ||
     pathname?.startsWith("/sign-in") ||
     pathname?.startsWith("/sign-up") ||
-    pathname === "/paywall" ||
+    pathname === "/pricing" ||
     pathname?.startsWith("/restaurantmap") ||
     pathname?.startsWith("/status");
 

@@ -30,7 +30,7 @@ export default function SignUpPage() {
             router.push("/restaurantmap");
           }
         } else {
-          router.push("/paywall");
+          router.push("/pricing");
         }
       }
     };
@@ -58,7 +58,7 @@ export default function SignUpPage() {
                 router.push("/restaurantmap");
               }
             } else {
-              router.push("/paywall");
+              router.push("/pricing");
             }
           });
       }

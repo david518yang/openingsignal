@@ -71,7 +71,7 @@ export function LoginForm({
             router.push("/restaurantmap");
           }
         } else {
-          router.push("/paywall");
+          router.push("/pricing");
         }
         router.refresh();
       }

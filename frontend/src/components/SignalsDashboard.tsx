@@ -91,7 +91,20 @@ export function SignalsDashboard({
               )}
             >
               <div className="flex items-center gap-2 min-w-[120px]">
-                <Icon className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                {signal.id === "buildingPermit" ? (
+                  <img
+                    src="/icons/tools-icon.png"
+                    alt=""
+                    className="w-4 h-4 flex-shrink-0"
+                    style={{
+                      filter: signal.present
+                        ? "invert(55%) sepia(98%) saturate(456%) hue-rotate(360deg) brightness(103%) contrast(101%)"
+                        : "grayscale(100%) opacity(0.5)"
+                    }}
+                  />
+                ) : (
+                  <Icon className="w-4 h-4 text-gray-500 flex-shrink-0" />
+                )}
                 <span className="text-sm font-medium text-gray-700">
                   {signal.name}
                 </span>
