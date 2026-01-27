@@ -98,6 +98,10 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
     status = 'Claimed';
   }
 
+  // Extract closed businesses at address data
+  const closedBusinesses = gmaps.closed_businesses_at_address;
+  const hasClosedBusinessData = closedBusinesses?.found && closedBusinesses?.businesses?.length > 0;
+
   return {
     id: 'googleMaps',
     name: 'Google Maps',
@@ -109,6 +113,10 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
     rating: rating,
     reviewCount: reviewCount,
     isOperational: isOperational,
+    rawData: hasClosedBusinessData ? [{
+      type: 'closed_businesses',
+      ...closedBusinesses,
+    }] : undefined,
   };
 }
 

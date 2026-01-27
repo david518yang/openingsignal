@@ -4,14 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { useTerritoryJob } from "@/hooks/useTerritoryJob";
-import {
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  MapPin,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
+import { CheckCircle2, AlertCircle, Loader2, MapPin } from "lucide-react";
 import { RestaurantSlideIn } from "@/components/RestaurantSlideIn";
 
 export default function TerritoryOnboardingPage() {
@@ -20,7 +13,6 @@ export default function TerritoryOnboardingPage() {
   const [session, setSession] = useState<any>(null);
   const [showSlideIn, setShowSlideIn] = useState(false);
   const [slideInDismissed, setSlideInDismissed] = useState(false);
-  const [showJobIdDetails, setShowJobIdDetails] = useState(false);
 
   const {
     jobId,
@@ -34,7 +26,7 @@ export default function TerritoryOnboardingPage() {
     reset,
   } = useTerritoryJob();
 
-  // Check authentication
+  // Check authentication and tier
   useEffect(() => {
     const checkAuth = async () => {
       const supabase = getSupabaseClient();
@@ -50,6 +42,19 @@ export default function TerritoryOnboardingPage() {
         router.push("/sign-in");
         return;
       }
+
+      // CHECK TIER - must be pro to access onboarding
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("tier")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+
+      if (profile?.tier !== "pro") {
+        router.push("/pricing");
+        return;
+      }
+
       setSession(session);
     };
 
@@ -280,23 +285,6 @@ export default function TerritoryOnboardingPage() {
                 Try Again
               </button>
             </div>
-          )}
-
-          {/* Job Info - Collapsible */}
-          {jobId && (
-            <button
-              onClick={() => setShowJobIdDetails(!showJobIdDetails)}
-              className="w-full bg-card/30 border border-border/30 rounded-lg px-3 py-2 mb-6 flex items-center justify-between text-xs text-muted-foreground hover:bg-card/50 transition-colors"
-            >
-              <span className="font-mono">
-                {showJobIdDetails ? `Job ID: ${jobId}` : "Job details"}
-              </span>
-              {showJobIdDetails ? (
-                <ChevronUp className="w-3 h-3" />
-              ) : (
-                <ChevronDown className="w-3 h-3" />
-              )}
-            </button>
           )}
 
           {/* Progress Bar */}

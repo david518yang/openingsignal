@@ -1,6 +1,7 @@
 "use client";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
@@ -19,7 +20,7 @@ import {
   Clock,
 } from "lucide-react";
 import Image from "next/image";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 
 interface RestaurantCardCompactProps {
   restaurant: Restaurant;
@@ -33,6 +34,7 @@ function formatOpeningRange(restaurant: Restaurant): {
   text: string;
   tooltip: string | null;
   hasDate: boolean;
+  isPast: boolean;
 } {
   const formatOptions: Intl.DateTimeFormatOptions = {
     month: "short",
@@ -40,10 +42,10 @@ function formatOpeningRange(restaurant: Restaurant): {
   };
   const now = new Date();
 
-  // Helper to check if a date is in the future
-  const isFutureDate = (dateStr: string): boolean => {
+  // Helper to check if a date is in the past
+  const isPastDate = (dateStr: string): boolean => {
     try {
-      return new Date(dateStr) >= now;
+      return new Date(dateStr) < now;
     } catch {
       return false;
     }
@@ -52,24 +54,19 @@ function formatOpeningRange(restaurant: Restaurant): {
   // Prefer estimated opening range if available
   if (restaurant.estimated_opening_start || restaurant.estimated_opening_end) {
     try {
-      // Only show future dates
       const startDateStr = restaurant.estimated_opening_start;
       const endDateStr = restaurant.estimated_opening_end;
 
-      const startIsFuture = startDateStr && isFutureDate(startDateStr);
-      const endIsFuture = endDateStr && isFutureDate(endDateStr);
-
-      // If both dates are in the past, show TBD
-      if (!startIsFuture && !endIsFuture) {
-        return { text: "TBD", tooltip: "Opening date has passed", hasDate: false };
-      }
-
-      const start = startIsFuture
-        ? new Date(startDateStr!).toLocaleDateString("en-US", formatOptions)
+      const start = startDateStr
+        ? new Date(startDateStr).toLocaleDateString("en-US", formatOptions)
         : null;
-      const end = endIsFuture
-        ? new Date(endDateStr!).toLocaleDateString("en-US", formatOptions)
+      const end = endDateStr
+        ? new Date(endDateStr).toLocaleDateString("en-US", formatOptions)
         : null;
+
+      // Check if the latest date is in the past
+      const latestDate = endDateStr || startDateStr;
+      const isPast = latestDate ? isPastDate(latestDate) : false;
 
       let text = "";
       if (start && end && start !== end) {
@@ -92,30 +89,27 @@ function formatOpeningRange(restaurant: Restaurant): {
           restaurant.opening_estimate_method.replace(/_/g, " ")
         : null;
 
-      return { text: text || "TBD", tooltip, hasDate: !!text };
+      return { text: text || "TBD", tooltip, hasDate: !!text, isPast };
     } catch {
-      return { text: "TBD", tooltip: null, hasDate: false };
+      return { text: "TBD", tooltip: null, hasDate: false, isPast: false };
     }
   }
 
   // Fallback to location_start_date or start_date
   const startDate = restaurant.location_start_date || restaurant.start_date;
-  if (!startDate) return { text: "TBD", tooltip: null, hasDate: false };
+  if (!startDate) return { text: "TBD", tooltip: null, hasDate: false, isPast: false };
 
   try {
-    // Only show if in the future
-    if (!isFutureDate(startDate)) {
-      return { text: "TBD", tooltip: "Opening date has passed", hasDate: false };
-    }
-
     const start = new Date(startDate);
+    const isPast = isPastDate(startDate);
     return {
       text: start.toLocaleDateString("en-US", formatOptions),
       tooltip: "From business registration",
       hasDate: true,
+      isPast,
     };
   } catch {
-    return { text: "TBD", tooltip: null, hasDate: false };
+    return { text: "TBD", tooltip: null, hasDate: false, isPast: false };
   }
 }
 
@@ -336,6 +330,11 @@ export function RestaurantCardCompact({
   const [isUpdating, setIsUpdating] = useState(false);
   const [localStage, setLocalStage] = useState(restaurant.pipeline_stage);
 
+  // Sync localStage when the prop changes (e.g., from detail panel update)
+  useEffect(() => {
+    setLocalStage(restaurant.pipeline_stage);
+  }, [restaurant.pipeline_stage]);
+
   const signalBreakdown = useMemo(
     () => calculateSignalStrength(restaurant),
     [restaurant]
@@ -347,6 +346,7 @@ export function RestaurantCardCompact({
     text: openingText,
     tooltip: openingTooltip,
     hasDate,
+    isPast,
   } = formatOpeningRange(restaurant);
   const truncatedAddress = truncateAddress(restaurant.address);
   const isOperational = isRestaurantOperational(restaurant);
@@ -358,8 +358,12 @@ export function RestaurantCardCompact({
     setLocalStage(newStage);
 
     try {
+      // Get session token for authenticated API call
+      const supabase = getSupabaseClient();
+      const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+
       const api = new RestaurantAPI();
-      await api.updatePipelineStage(restaurant.id, newStage);
+      await api.updatePipelineStage(restaurant.id, newStage, session?.access_token);
       onPipelineChange?.(restaurant, newStage);
     } catch (error) {
       console.error("Failed to update pipeline stage:", error);
@@ -389,7 +393,7 @@ export function RestaurantCardCompact({
 
       <div className="p-3">
         {/* Header Section - Name + Status Badges */}
-        <div className="border-b border-gray-100 pb-2 mb-2">
+        <div className="pb-2 mb-2">
           {/* Row 1: Name */}
           <div className="flex items-start justify-between gap-2 mb-1">
             <h3
@@ -410,8 +414,10 @@ export function RestaurantCardCompact({
                 <div
                   className={cn(
                     "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                    hasDate
+                    hasDate && !isPast
                       ? "bg-blue-50 text-blue-700 border border-blue-200"
+                      : hasDate && isPast
+                      ? "bg-gray-100 text-gray-500 border border-gray-200"
                       : "bg-gray-100 text-gray-500 border border-gray-200"
                   )}
                 >
@@ -420,7 +426,7 @@ export function RestaurantCardCompact({
                 </div>
                 {openingTooltip && (
                   <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
-                    {openingTooltip}
+                    {openingTooltip}{isPast ? " (past)" : ""}
                   </div>
                 )}
               </div>
@@ -438,7 +444,7 @@ export function RestaurantCardCompact({
         </div>
 
         {/* Signal Strength Section */}
-        <div className="border-b border-gray-100 pb-2 mb-2">
+        <div className="pb-2 mb-2">
           <div className="flex items-center justify-between gap-2">
             <SignalStrengthBadge
               strength={signalBreakdown.overall}
@@ -462,7 +468,7 @@ export function RestaurantCardCompact({
           )}
 
           {/* Tags + Status + View Row */}
-          <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5 border-t border-gray-100">
+          <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
             <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
               {restaurant.restaurant_type && (
                 <Badge

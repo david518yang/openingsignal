@@ -64,7 +64,7 @@ export function LoginForm({
           .eq("user_id", user.id)
           .single();
 
-        if (profile?.tier) {
+        if (profile?.tier === "pro") {
           if (!profile.zipcodes || profile.zipcodes.length === 0) {
             router.push("/territory/onboarding");
           } else {
@@ -120,12 +120,10 @@ export function LoginForm({
             <div className="grid gap-6">
               <div className="flex flex-col gap-4">
                 <Button
+                  type="button"
                   variant="outline"
                   className="w-full"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleGoogleLogin();
-                  }}
+                  onClick={handleGoogleLogin}
                   disabled={loading}
                 >
                   <Image

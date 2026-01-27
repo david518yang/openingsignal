@@ -10,7 +10,7 @@ interface FinalCTASectionProps {
 }
 
 export default function FinalCTASection({
-  calendlyUrl = "https://calendly.com/matt-openingsignal/30min",
+  calendlyUrl = "https://calendly.com/matt-openingsignal",
 }: FinalCTASectionProps) {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });
@@ -52,7 +52,10 @@ export default function FinalCTASection({
         >
           Get early access to every new restaurant lead
         </motion.h2>
-        <motion.p className="text-slate-600 mb-6 text-sm sm:text-base" variants={itemVariants}>
+        <motion.p
+          className="text-slate-600 mb-6 text-sm sm:text-base"
+          variants={itemVariants}
+        >
           Stop losing deals to faster reps.
         </motion.p>
         <motion.div
@@ -64,7 +67,10 @@ export default function FinalCTASection({
             className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
           >
             Get My First Leads Free
-            <ArrowUpRight size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+            <ArrowUpRight
+              size={16}
+              className="transition-transform duration-200 group-hover:translate-x-0.5"
+            />
           </Link>
           <a
             href={calendlyUrl}
@@ -73,7 +79,10 @@ export default function FinalCTASection({
             className="group inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
           >
             Talk to Sales
-            <Calendar size={16} className="transition-transform duration-200 group-hover:scale-110" />
+            <Calendar
+              size={16}
+              className="transition-transform duration-200 group-hover:scale-110"
+            />
           </a>
         </motion.div>
       </motion.div>

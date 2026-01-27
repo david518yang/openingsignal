@@ -105,7 +105,7 @@ export class RestaurantAPI {
     zip_code?: string[];
     page?: number;
     per_page?: number;
-  }): Promise<RestaurantsResponse> {
+  }, accessToken?: string): Promise<RestaurantsResponse> {
     const searchParams = new URLSearchParams();
 
     if (params?.confidence) {
@@ -134,8 +134,13 @@ export class RestaurantAPI {
     const url = `${this.baseUrl}/api/restaurants?${searchParams}`;
     console.log("Fetching restaurants from:", url);
 
+    const headers: HeadersInit = {};
+    if (accessToken) {
+      headers['Authorization'] = `Bearer ${accessToken}`;
+    }
+
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { headers });
       console.log("Response status:", response.status, response.statusText);
 
       if (!response.ok) {
@@ -197,18 +202,25 @@ export class RestaurantAPI {
 
   async updatePipelineStage(
     restaurantId: string | number,
-    stage: Restaurant['pipeline_stage']
+    stage: Restaurant['pipeline_stage'],
+    accessToken?: string
   ): Promise<Restaurant> {
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (accessToken) {
+      headers['Authorization'] = `Bearer ${accessToken}`;
+    }
+
     const response = await fetch(
       `${this.baseUrl}/api/restaurants/${restaurantId}/pipeline`,
       {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ pipeline_stage: stage }),
       }
     );
     if (!response.ok) {
-      throw new Error(`Failed to update pipeline stage: ${response.statusText}`);
+      const errorText = await response.text();
+      throw new Error(`Failed to update pipeline stage: ${response.statusText} - ${errorText}`);
     }
     return response.json();
   }

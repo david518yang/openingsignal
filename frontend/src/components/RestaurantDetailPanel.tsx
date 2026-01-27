@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
 import { cn } from "@/lib/utils";
@@ -23,16 +24,13 @@ import {
   ChevronUp,
   Calendar,
   X,
-  Search,
 } from "lucide-react";
-import { hasOnlyEntityContacts } from "../lib/entity-detection";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
   isOpen: boolean;
   onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
-  onFindContact?: (restaurant: Restaurant) => void;
 }
 
 interface Person {
@@ -82,7 +80,6 @@ export function RestaurantDetailPanel({
   isOpen,
   onClose,
   onPipelineChange,
-  onFindContact,
 }: RestaurantDetailPanelProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
@@ -117,8 +114,12 @@ export function RestaurantDetailPanel({
 
     setIsUpdating(true);
     try {
+      // Get session token for authenticated API call
+      const supabase = getSupabaseClient();
+      const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+
       const api = new RestaurantAPI();
-      await api.updatePipelineStage(restaurant.id, newStage);
+      await api.updatePipelineStage(restaurant.id, newStage, session?.access_token);
       onPipelineChange?.(restaurant, newStage);
     } catch (error) {
       console.error("Failed to update pipeline stage:", error);
@@ -187,9 +188,6 @@ export function RestaurantDetailPanel({
       }
     });
   }
-
-  // Check if we only have entity contacts (no human names)
-  const showFindContactButton = hasOnlyEntityContacts(allPeople);
 
   const SectionHeader = ({
     title,
@@ -441,25 +439,13 @@ export function RestaurantDetailPanel({
             </div>
           </div>
 
-          {/* Contacts Section */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
+          {/* Contacts Section - only show if there are contacts */}
+          {allPeople.length > 0 && (
+            <div className="space-y-2">
               <SectionHeader title="Contacts" icon={Users} section="contacts" />
-              {showFindContactButton && onFindContact && (
-                <button
-                  onClick={() => onFindContact(restaurant)}
-                  className="px-2 py-1 text-xs font-medium bg-purple-100 text-purple-700 rounded-md hover:bg-purple-200 transition-colors flex items-center gap-1"
-                  title="Find human contacts via enrichment"
-                >
-                  <Search className="w-3 h-3" />
-                  Find Contact
-                </button>
-              )}
-            </div>
-            {expandedSections.contacts && (
-              <div className="space-y-2 pl-2">
-                {allPeople.length > 0 ? (
-                  allPeople.slice(0, 10).map((person, idx) => (
+              {expandedSections.contacts && (
+                <div className="space-y-2 pl-2">
+                  {allPeople.slice(0, 10).map((person, idx) => (
                     <div
                       key={idx}
                       className="flex items-start justify-between py-2 px-3 bg-white border rounded-lg"
@@ -499,19 +485,15 @@ export function RestaurantDetailPanel({
                         );
                       })()}
                     </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-gray-400 py-2 px-3">
-                    No contacts found
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Signals Dashboard Section */}
           <div className="space-y-2">
-            <SectionHeader title="Signals Dashboard" icon={MapPin} section="signals" />
+            <SectionHeader title="Signals" icon={MapPin} section="signals" />
             {expandedSections.signals && (
               <div className="pl-2">
                 <SignalsDashboard signals={signalBreakdown.signals} />
