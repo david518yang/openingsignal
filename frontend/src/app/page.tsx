@@ -7,7 +7,7 @@ import SignalSourcesSection from "@/components/landing/SignalSourcesSection";
 import LeadShowcaseSection from "@/components/landing/LeadShowcaseSection";
 import FinalCTASection from "@/components/landing/FinalCTASection";
 import Footer from "@/components/landing/Footer";
-import { ArrowUpRight, Calendar, Sparkles, MapPin } from "lucide-react";
+import { ArrowUpRight, Calendar, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -93,13 +93,13 @@ export default function LandingPage() {
   return (
     <div className="flex flex-col bg-[#d4d7dd] text-slate-900">
       {/* Launch Banner */}
-      <div className="fixed z-[60] top-0 left-0 right-0 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-center py-2 px-4">
+      <div className="fixed z-[60] top-0 left-0 right-0 bg-slate-800 text-white text-center py-2 px-4">
         <div className="flex items-center justify-center gap-2 text-sm font-medium">
-          <Sparkles size={16} className="animate-pulse" />
-          <span>
-            🚀 Launching This Week in Los Angeles, Orange County & San Diego!
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <Sparkles size={16} className="animate-pulse" />
+          <span>Live this week — Los Angeles · Orange County · San Diego</span>
         </div>
       </div>
 
