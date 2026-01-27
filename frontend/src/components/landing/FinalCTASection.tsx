@@ -10,7 +10,7 @@ interface FinalCTASectionProps {
 }
 
 export default function FinalCTASection({
-  calendlyUrl = "https://calendly.com/david-openingsignal/30min",
+  calendlyUrl = "https://calendly.com/matt-openingsignal/30min",
 }: FinalCTASectionProps) {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });
@@ -61,18 +61,18 @@ export default function FinalCTASection({
         >
           <Link
             href="/sign-up"
-            className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
+            className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
           >
-            Start Free
+            Get My First Leads Free
             <ArrowUpRight size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
           <a
             href={calendlyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-2.5 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
+            className="group inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
           >
-            Book Demo
+            Talk to Sales
             <Calendar size={16} className="transition-transform duration-200 group-hover:scale-110" />
           </a>
         </motion.div>
