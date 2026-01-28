@@ -12,6 +12,7 @@ import {
   Star,
   ChevronDown,
   ChevronUp,
+  Store,
 } from "lucide-react";
 
 interface SignalsDashboardProps {
@@ -77,7 +78,7 @@ export function SignalsDashboard({
               : "bg-rose-500"
           : "bg-gray-300";
 
-        const isExpandable = (signal.id === "abcLicense" || signal.id === "healthInspection" || signal.id === "buildingPermit" || signal.id === "caSos") && (signal.rawData?.length ?? 0) > 0;
+        const isExpandable = (signal.id === "abcLicense" || signal.id === "healthInspection" || signal.id === "buildingPermit" || signal.id === "caSos" || signal.id === "googleMaps") && (signal.rawData?.length ?? 0) > 0;
         const isExpanded = expandedSignals.has(signal.id);
 
         return (
@@ -111,15 +112,23 @@ export function SignalsDashboard({
               </div>
 
               <div className="flex items-center gap-2 flex-1">
-                <span
-                  className={cn(
-                    "w-2 h-2 rounded-full flex-shrink-0",
-                    statusColor
-                  )}
-                />
+                {/* Google Maps with closed business - show amber indicator */}
+                {signal.id === "googleMaps" && signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? (
+                  <>
+                    <span className="w-2 h-2 rounded-full flex-shrink-0 bg-amber-500" />
+                    <span className="text-xs text-amber-700">Prior closure</span>
+                  </>
+                ) : (
+                  <span
+                    className={cn(
+                      "w-2 h-2 rounded-full flex-shrink-0",
+                      statusColor
+                    )}
+                  />
+                )}
 
-                {/* Google Maps - show rating with star and review count */}
-                {signal.id === "googleMaps" && signal.present ? (
+                {/* Google Maps - show rating with star and review count (only if no closed business) */}
+                {signal.id === "googleMaps" && signal.present && !signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? (
                   <div className="flex items-center gap-2 text-sm flex-wrap">
                     <span className="text-gray-900">{signal.status}</span>
                     {(signal.rating !== undefined && signal.rating !== null) && (
@@ -142,7 +151,7 @@ export function SignalsDashboard({
                       </>
                     )}
                   </div>
-                ) : (
+                ) : signal.id === "googleMaps" && signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? null : (
                   <span
                     className={cn(
                       "text-sm",
@@ -201,6 +210,45 @@ export function SignalsDashboard({
                     )}
                   </div>
                 ))}
+              </div>
+            )}
+
+            {/* Expanded details for Google Maps - closed businesses */}
+            {isExpanded && signal.id === "googleMaps" && signal.rawData && (
+              <div className="ml-6 mt-1 space-y-1 border-l-2 border-amber-200 pl-4 py-2">
+                {signal.rawData.map((data: any, idx: number) => {
+                  if (data.type !== 'closed_businesses') return null;
+                  return (
+                    <div key={idx} className="text-sm bg-amber-50 rounded border border-amber-200 p-2 space-y-2">
+                      <div className="flex items-center gap-2 text-amber-700 font-medium">
+                        <Store className="w-4 h-4" />
+                        Previous Restaurant Closed
+                      </div>
+                      {data.businesses?.map((business: any, bizIdx: number) => (
+                        <div key={bizIdx} className="space-y-1 pl-1">
+                          <div className="font-medium text-gray-900">{business.name}</div>
+                          {business.estimated_close_date && (
+                            <div className="text-xs text-gray-600">
+                              Closed: {new Date(business.estimated_close_date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                            </div>
+                          )}
+                          {(business.rating || business.user_rating_count) && (
+                            <div className="text-xs text-gray-500">
+                              {business.rating && `${business.rating} stars`}
+                              {business.rating && business.user_rating_count && " · "}
+                              {business.user_rating_count && `${business.user_rating_count} reviews`}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                      {data.signal_interpretation && (
+                        <p className="text-xs text-amber-600 italic mt-1 border-t border-amber-200 pt-2">
+                          {data.signal_interpretation}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 

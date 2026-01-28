@@ -40,7 +40,7 @@ export default function AuthCallbackClient() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (profile?.tier) {
+      if (profile?.tier === "pro") {
         if (!profile.zipcodes || profile.zipcodes.length === 0) {
           router.replace("/territory/onboarding");
         } else {
@@ -62,36 +62,30 @@ export default function AuthCallbackClient() {
         return;
       }
 
-      // Let Supabase's detectSessionInUrl handle the PKCE exchange automatically
-      // Just listen for auth state changes
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(
-        async (event, session) => {
-          if (event === "SIGNED_IN" && session) {
-            subscription.unsubscribe();
-            await handleSessionRedirect(session);
-          }
+      // Check for authorization code (email confirmation or OAuth)
+      const code = url.searchParams.get("code");
+      if (code) {
+        const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+        if (exchangeError) {
+          console.error("Code exchange failed:", exchangeError);
+          router.replace("/sign-in");
+          return;
         }
-      );
+        if (data.session) {
+          await handleSessionRedirect(data.session);
+          return;
+        }
+      }
 
-      // Also check if session already exists (user already logged in)
+      // Fallback: check if session already exists
       const { data: { session } } = await supabase.auth.getSession();
       if (session) {
-        subscription.unsubscribe();
         await handleSessionRedirect(session);
         return;
       }
 
-      // Timeout fallback - if no session after 10 seconds, redirect to sign-in
-      setTimeout(() => {
-        subscription.unsubscribe();
-        supabase.auth.getSession().then(({ data: { session } }) => {
-          if (session) {
-            handleSessionRedirect(session);
-          } else {
-            router.replace("/sign-in");
-          }
-        });
-      }, 10000);
+      // No code and no session - redirect to sign-in
+      router.replace("/sign-in");
     };
 
     handleCallback();

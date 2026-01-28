@@ -319,6 +319,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       setRestaurants([]);
 
       try {
+        // Get session token for authenticated API calls
+        const supabase = getSupabaseClient();
+        const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+        const accessToken = session?.access_token;
+
         const noZipFilter = selectedFilters.zip_code.length === 0;
         const perPage = noZipFilter ? 1000 : 200;
 
@@ -326,6 +331,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           noZipFilter,
           perPage,
           zipFilters: selectedFilters.zip_code,
+          hasToken: !!accessToken,
         });
 
         const data = await api.getRestaurants({
@@ -339,7 +345,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             selectedFilters.zip_code.length > 0
               ? selectedFilters.zip_code
               : undefined,
-        });
+        }, accessToken);
 
         // Check if this fetch was cancelled (filters changed while fetching)
         if (isCancelled) {
@@ -374,7 +380,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             const next = await api.getRestaurants({
               page: p,
               per_page: perPage,
-            });
+            }, accessToken);
 
             // Check cancellation after each page fetch
             if (isCancelled) {
@@ -453,6 +459,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     setError(null);
 
     try {
+      // Get session token for authenticated API calls
+      const supabase = getSupabaseClient();
+      const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+      const accessToken = session?.access_token;
+
       const nextPage = page + 1;
       const data = await api.getRestaurants({
         page: nextPage,
@@ -465,7 +476,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           selectedFilters.zip_code.length > 0
             ? selectedFilters.zip_code
             : undefined,
-      });
+      }, accessToken);
 
       setRestaurants((prev) => {
         const map = new Map(prev.map((r) => [String(r.id), r]));
@@ -925,25 +936,44 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     setIsDetailPanelOpen(true);
   };
 
-  const handlePipelineChange = (restaurant: Restaurant, newStage: PipelineStage) => {
-    // Update the restaurant in our local state
+  const handlePipelineChange = async (restaurant: Restaurant, newStage: PipelineStage) => {
+    const updatedAt = new Date().toISOString();
+
+    // Optimistically update the restaurant in our local state
     setRestaurants((prevRestaurants) =>
       prevRestaurants.map((r) =>
         r.id === restaurant.id
-          ? { ...r, pipeline_stage: newStage, pipeline_stage_updated_at: new Date().toISOString() }
+          ? { ...r, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt }
           : r
       )
     );
     // Also update the detail panel restaurant if it's the same one
     if (detailPanelRestaurant?.id === restaurant.id) {
       setDetailPanelRestaurant((prev) =>
-        prev ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: new Date().toISOString() } : null
+        prev ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt } : null
       );
     }
     // Update selected restaurant if it's the same one
     if (selectedRestaurant?.id === restaurant.id) {
       setSelectedRestaurant((prev) =>
-        prev ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: new Date().toISOString() } : null
+        prev ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt } : null
+      );
+    }
+
+    // Persist to API with authentication
+    try {
+      const supabase = getSupabaseClient();
+      const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+      await api.updatePipelineStage(restaurant.id, newStage, session?.access_token);
+    } catch (err) {
+      console.error("Failed to update pipeline stage:", err);
+      // Revert optimistic update on error
+      setRestaurants((prevRestaurants) =>
+        prevRestaurants.map((r) =>
+          r.id === restaurant.id
+            ? { ...r, pipeline_stage: restaurant.pipeline_stage, pipeline_stage_updated_at: restaurant.pipeline_stage_updated_at }
+            : r
+        )
       );
     }
   };
@@ -1847,7 +1877,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         isOpen={isDetailPanelOpen}
         onClose={() => setIsDetailPanelOpen(false)}
         onPipelineChange={handlePipelineChange}
-        onFindContact={handlePeopleDive}
       />
 
       {/* User menu (bottom-right) */}

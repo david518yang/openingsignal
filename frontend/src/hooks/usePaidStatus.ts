@@ -37,7 +37,7 @@ export function usePaidStatus() {
           .eq("user_id", session.user.id)
           .single();
 
-        setIsPaid(!!profile?.tier);
+        setIsPaid(profile?.tier === "pro");
       } catch (error) {
         console.error("Error checking paid status:", error);
       } finally {
@@ -91,7 +91,7 @@ export function usePaidStatus() {
         (payload: any) => {
           console.log("📡 Real-time update received:", payload);
           const tier = payload.new?.tier;
-          setIsPaid(!!tier);
+          setIsPaid(tier === "pro");
         }
       )
       .subscribe();

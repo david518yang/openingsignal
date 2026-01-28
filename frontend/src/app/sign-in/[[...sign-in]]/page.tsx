@@ -1,17 +1,21 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 
 export default function SignInPage() {
   const router = useRouter();
+  const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
     const checkSession = async () => {
       const supabase = getSupabaseClient();
-      if (!supabase) return;
+      if (!supabase) {
+        setIsChecking(false);
+        return;
+      }
 
       const {
         data: { session },
@@ -23,15 +27,18 @@ export default function SignInPage() {
           .eq("user_id", session.user.id)
           .single();
 
-        if (profile?.tier) {
+        if (profile?.tier === "pro") {
           if (!profile.zipcodes || profile.zipcodes.length === 0) {
-            router.push("/territory/onboarding");
+            router.replace("/territory/onboarding");
           } else {
-            router.push("/restaurantmap");
+            router.replace("/restaurantmap");
           }
         } else {
-          router.push("/pricing");
+          router.replace("/pricing");
         }
+        // Don't set isChecking to false - keep showing loading while redirecting
+      } else {
+        setIsChecking(false);
       }
     };
 
@@ -45,20 +52,21 @@ export default function SignInPage() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session) {
+        setIsChecking(true);
         const { data: profile } = await supabase
           .from("profiles")
           .select("tier, zipcodes")
           .eq("user_id", session.user.id)
           .single();
 
-        if (profile?.tier) {
+        if (profile?.tier === "pro") {
           if (!profile.zipcodes || profile.zipcodes.length === 0) {
-            router.push("/territory/onboarding");
+            router.replace("/territory/onboarding");
           } else {
-            router.push("/restaurantmap");
+            router.replace("/restaurantmap");
           }
         } else {
-          router.push("/pricing");
+          router.replace("/pricing");
         }
       }
     });
@@ -67,6 +75,16 @@ export default function SignInPage() {
       subscription?.unsubscribe();
     };
   }, [router]);
+
+  if (isChecking) {
+    return (
+      <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
+        <div className="text-center space-y-2">
+          <p className="text-lg font-semibold">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">

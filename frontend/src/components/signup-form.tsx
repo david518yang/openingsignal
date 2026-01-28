@@ -60,6 +60,13 @@ export function SignUpForm({
       // If auto-confirm is enabled, we may already have a session. In that case,
       // treat them as a free user initially and send them to the pricing page.
       if (data?.session) {
+        // Create profile for the new user
+        await supabase
+          .from("profiles")
+          .upsert(
+            { user_id: data.session.user.id, email: data.session.user.email },
+            { onConflict: "user_id" }
+          );
         router.push("/pricing");
         return;
       }
@@ -114,12 +121,10 @@ export function SignUpForm({
             <div className="grid gap-6">
               <div className="flex flex-col gap-4">
                 <Button
+                  type="button"
                   variant="outline"
                   className="w-full"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleGoogleLogin();
-                  }}
+                  onClick={handleGoogleLogin}
                   disabled={loading}
                 >
                   <Image

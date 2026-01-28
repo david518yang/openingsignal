@@ -31,7 +31,9 @@ function parseJsonSafe(value: unknown) {
   }
 }
 
-function normalizeRestaurantRow(row: any) {
+function normalizeRestaurantRow(row: any, pipelineMap?: Map<string, { pipeline_stage: string; updated_at: string }>) {
+  // Get user-specific pipeline status if available
+  const userPipeline = pipelineMap?.get(String(row.id));
   // Some schemas store coordinates as strings in `latitude`/`longitude`.
   // Older schemas used `lat`/`lon`—guard with optional access.
   const lat = toNumberOrNull((row as any)?.lat ?? row.latitude);
@@ -159,9 +161,9 @@ function normalizeRestaurantRow(row: any) {
     // SOS data fields - ensure they're properly parsed
     authorized_employees: authorizedEmployees,
     sos_organizers: sosOrganizers,
-    // Pipeline stage - pass through as-is (defaults to 'new' if null)
-    pipeline_stage: row.pipeline_stage ?? 'new',
-    pipeline_stage_updated_at: row.pipeline_stage_updated_at ?? null,
+    // Pipeline stage - use per-user status if available, otherwise default to 'new'
+    pipeline_stage: userPipeline?.pipeline_stage ?? 'new',
+    pipeline_stage_updated_at: userPipeline?.updated_at ?? null,
   };
 }
 
@@ -298,7 +300,28 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const normalizedRestaurants = (restaurants || []).map(normalizeRestaurantRow);
+    // Get auth token and fetch user's pipeline statuses
+    const token = request.headers.get("authorization")?.replace("Bearer ", "");
+    const supabaseServer = getSupabaseServer();
+    let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();
+
+    if (token) {
+      const { data: { user } } = await supabaseServer.auth.getUser(token);
+      if (user) {
+        const { data: pipelineData } = await supabaseServer
+          .from('user_restaurant_pipeline')
+          .select('restaurant_id, pipeline_stage, updated_at')
+          .eq('user_id', user.id);
+
+        if (pipelineData) {
+          pipelineMap = new Map(
+            pipelineData.map(p => [p.restaurant_id, { pipeline_stage: p.pipeline_stage, updated_at: p.updated_at }])
+          );
+        }
+      }
+    }
+
+    const normalizedRestaurants = (restaurants || []).map(row => normalizeRestaurantRow(row, pipelineMap));
 
     // Filter options: keep the existing UI contract (confidence + zip),
     // but base confidence on numeric confidence_score buckets.

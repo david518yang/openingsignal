@@ -7,7 +7,7 @@ import SignalSourcesSection from "@/components/landing/SignalSourcesSection";
 import LeadShowcaseSection from "@/components/landing/LeadShowcaseSection";
 import FinalCTASection from "@/components/landing/FinalCTASection";
 import Footer from "@/components/landing/Footer";
-import { ArrowUpRight, Calendar, Sparkles, MapPin } from "lucide-react";
+import { ArrowUpRight, Calendar, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -93,11 +93,13 @@ export default function LandingPage() {
   return (
     <div className="flex flex-col bg-[#d4d7dd] text-slate-900">
       {/* Launch Banner */}
-      <div className="fixed z-[60] top-0 left-0 right-0 bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-center py-2 px-4">
+      <div className="fixed z-[60] top-0 left-0 right-0 bg-slate-800 text-white text-center py-2 px-4">
         <div className="flex items-center justify-center gap-2 text-sm font-medium">
-          <Sparkles size={16} className="animate-pulse" />
-          <span>🚀 Launching This Week in Los Angeles, Orange County & San Diego!</span>
-          <Sparkles size={16} className="animate-pulse" />
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span>Live this week — Los Angeles · Orange County · San Diego</span>
         </div>
       </div>
 
@@ -148,14 +150,16 @@ export default function LandingPage() {
 
       <section className="pb-6 pt-20 w-full px-0 sm:px-10 lg:px-16">
         <div className="w-full max-w-none sm:max-w-7xl mx-auto">
-
           <motion.div
             className="mt-24 flex flex-col items-center justify-center gap-4 text-center sm:mt-12"
             initial="hidden"
             animate="visible"
             variants={containerVariants}
           >
-            <motion.div className="space-y-3 max-w-3xl px-4 sm:px-0" variants={itemVariants}>
+            <motion.div
+              className="space-y-3 max-w-3xl px-4 sm:px-0"
+              variants={itemVariants}
+            >
               <h1 className="text-3xl xs:text-4xl sm:text-6xl font-semibold leading-tight text-balance">
                 Find New Restaurants
                 <br className="sm:hidden" />{" "}
@@ -169,16 +173,26 @@ export default function LandingPage() {
               variants={itemVariants}
             >
               Get to new restaurants first.{" "}
-              <span className="font-semibold text-slate-700">Close deals before your competitors even know they exist.</span>
+              <span className="font-semibold text-slate-700">
+                Close deals before your competitors even know they exist.
+              </span>
             </motion.p>
-            
+
             {/* Coverage Area Badge */}
-            <motion.div 
+            <motion.div
               className="flex items-center gap-2 mt-3 text-xs sm:text-sm text-slate-500"
               variants={itemVariants}
             >
               <MapPin size={14} className="text-emerald-500" />
-              <span>Now covering <span className="font-medium text-slate-700">Los Angeles</span> · <span className="font-medium text-slate-700">Orange County</span> · <span className="font-medium text-slate-700">San Diego</span></span>
+              <span>
+                Now covering{" "}
+                <span className="font-medium text-slate-700">Los Angeles</span>{" "}
+                ·{" "}
+                <span className="font-medium text-slate-700">
+                  Orange County
+                </span>{" "}
+                · <span className="font-medium text-slate-700">San Diego</span>
+              </span>
             </motion.div>
             <motion.div
               className="flex flex-col sm:flex-row flex-wrap justify-center gap-3"
@@ -189,10 +203,13 @@ export default function LandingPage() {
                 className="group inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#10B981]/25 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#0ea568] hover:shadow-xl hover:shadow-[#10B981]/30 animate-glow-pulse"
               >
                 See Leads in Your Territory
-                <ArrowUpRight size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+                <ArrowUpRight
+                  size={16}
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                />
               </Link>
               <a
-                href="https://calendly.com/matt-openingsignal/30min"
+                href="https://calendly.com/matt-openingsignal"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
@@ -215,7 +232,7 @@ export default function LandingPage() {
       <WhatItDoesSection />
       <SignalSourcesSection />
       <LeadShowcaseSection />
-      <FinalCTASection calendlyUrl="https://calendly.com/matt-openingsignal/30min" />
+      <FinalCTASection calendlyUrl="https://calendly.com/matt-openingsignal" />
       <Footer />
     </div>
   );

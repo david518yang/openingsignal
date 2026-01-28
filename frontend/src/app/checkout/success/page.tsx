@@ -29,7 +29,7 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        // Fast-path: confirm checkout immediately (securely) instead of polling for webhook latency.
+        // Confirm checkout - REQUIRED before allowing access to onboarding
         if (sessionId) {
           try {
             const confirmRes = await fetch(
@@ -44,21 +44,26 @@ function CheckoutSuccessContent() {
               }
             );
             if (!confirmRes.ok) {
-              console.warn(
-                "Checkout confirmation failed, falling back to webhook wait:",
-                await confirmRes.text()
-              );
+              console.error("Checkout confirmation failed:", await confirmRes.text());
+              router.push("/pricing");
+              return;
             }
           } catch (e) {
-            console.warn("Checkout confirmation error:", e);
+            console.error("Checkout confirmation error:", e);
+            router.push("/pricing");
+            return;
           }
+        } else {
+          // No session_id means invalid checkout flow
+          router.push("/pricing");
+          return;
         }
 
-        // Redirect to territory onboarding to set up zip codes
+        // Only redirect after successful confirmation
         router.push("/territory/onboarding");
       } catch (err) {
         console.error("Error processing checkout success:", err);
-        router.push("/restaurantmap");
+        router.push("/pricing");
       } finally {
         setIsLoaded(true);
       }
