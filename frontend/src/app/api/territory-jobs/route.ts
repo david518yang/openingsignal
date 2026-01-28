@@ -6,13 +6,8 @@ export async function POST(request: NextRequest) {
   console.log('=== Territory Jobs API ===');
   console.log('Method:', request.method);
   console.log('URL:', request.url);
-  console.log('Headers:', Object.fromEntries(request.headers.entries()));
   
   try {
-    console.log('Parsing request body...');
-    const body = await request.json();
-    console.log('Request body:', body);
-    
     // 1. Validate authorization header
     const authHeader = request.headers.get('authorization');
     console.log('Auth header:', authHeader ? '✓ Present' : '✗ Missing');
@@ -92,10 +87,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Parse and validate request payload
-    const payload = await request.json().catch(() => null);
+    // 4. Parse and validate request payload (ONLY ONCE)
+    console.log('Parsing request body...');
+    const payload = await request.json().catch((e) => {
+      console.error('JSON parse error:', e);
+      return null;
+    });
+
+    console.log('Request body:', payload);
 
     if (!payload || typeof payload !== 'object') {
+      console.error('Invalid payload:', payload);
       return NextResponse.json(
         { error: 'Invalid request payload' },
         { status: 400 }
