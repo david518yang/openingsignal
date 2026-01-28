@@ -85,18 +85,41 @@ export async function POST(req: NextRequest) {
         session.payment_status === "no_payment_required");
 
     if (isPaid) {
-      // Upsert profile with tier and stripe_customer_id (creates profile if missing)
-      await supabaseServer
+      // First, try to update existing profile
+      const { data: updateData, error: updateError } = await supabaseServer
         .from("profiles")
-        .upsert(
-          {
+        .update({
+          tier: "pro",
+          stripe_customer_id: sessionCustomerId,
+        })
+        .eq("user_id", user.id)
+        .select();
+
+      if (updateError) {
+        console.error("Error updating profile tier:", updateError);
+      }
+
+      // If no rows were updated (profile doesn't exist), insert it
+      if (!updateData || updateData.length === 0) {
+        const { error: insertError } = await supabaseServer
+          .from("profiles")
+          .insert({
             user_id: user.id,
             email: user.email,
             tier: "pro",
             stripe_customer_id: sessionCustomerId,
-          },
-          { onConflict: "user_id" }
-        );
+          });
+
+        if (insertError) {
+          console.error("Error inserting profile:", insertError);
+          return NextResponse.json(
+            { error: "Failed to update subscription status" },
+            { status: 500 }
+          );
+        }
+      }
+
+      console.log(`Successfully set tier=pro for user ${user.id}`);
     }
 
     return NextResponse.json({ confirmed: isPaid });

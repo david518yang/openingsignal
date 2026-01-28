@@ -48,17 +48,43 @@ export async function POST(req: NextRequest) {
           typeof session.customer === "string" ? session.customer : null;
         const userId = session.metadata?.supabase_user_id || session.client_reference_id;
 
+        console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}`);
+
         if (customerId && userId) {
-          // Upsert profile with tier and stripe_customer_id (creates profile if missing)
           const supabaseServer = getSupabaseServer();
-          await supabaseServer.from("profiles").upsert(
-            {
-              user_id: userId,
+          
+          // First try to update existing profile
+          const { data: updateData, error: updateError } = await supabaseServer
+            .from("profiles")
+            .update({
               tier: "pro",
               stripe_customer_id: customerId,
-            },
-            { onConflict: "user_id" }
-          );
+            })
+            .eq("user_id", userId)
+            .select();
+
+          if (updateError) {
+            console.error("Webhook: Error updating profile:", updateError);
+          }
+
+          // If no rows updated, try insert
+          if (!updateData || updateData.length === 0) {
+            const { error: insertError } = await supabaseServer
+              .from("profiles")
+              .insert({
+                user_id: userId,
+                tier: "pro",
+                stripe_customer_id: customerId,
+              });
+
+            if (insertError) {
+              console.error("Webhook: Error inserting profile:", insertError);
+            } else {
+              console.log(`Webhook: Inserted new profile with tier=pro for ${userId}`);
+            }
+          } else {
+            console.log(`Webhook: Updated existing profile to tier=pro for ${userId}`);
+          }
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
           await setTierByCustomerId(customerId, "pro");
