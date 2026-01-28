@@ -163,14 +163,34 @@ export default function TerritoryOnboardingPage() {
 
   // Helper for relative time display
   const getRelativeTime = (timestamp: string): string => {
-    const now = Date.now();
-    const time = new Date(timestamp).getTime();
-    const diff = Math.floor((now - time) / 1000);
+    try {
+      const now = Date.now();
+      // Parse ISO timestamp - handle both with and without timezone
+      let time: number;
+      
+      if (typeof timestamp === 'string') {
+        // Handle ISO format timestamps
+        const parsedDate = new Date(timestamp);
+        if (isNaN(parsedDate.getTime())) {
+          return "now";
+        }
+        time = parsedDate.getTime();
+      } else {
+        time = timestamp as number;
+      }
+      
+      const diff = Math.floor((now - time) / 1000);
 
-    if (diff < 5) return "just now";
-    if (diff < 60) return `${diff}s ago`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (diff < 0) return "now";
+      if (diff < 5) return "just now";
+      if (diff < 60) return `${diff}s ago`;
+      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+      
+      const date = new Date(time);
+      return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      return "now";
+    }
   };
 
   // Get parsed zip codes for display
