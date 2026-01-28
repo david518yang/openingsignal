@@ -138,15 +138,15 @@ export default function TerritoryOnboardingPage() {
     ? Math.round((progress.processed / progress.total) * 100)
     : 0;
 
-  // Auto-redirect on completion
+  // Auto-redirect on completion (with delay to show final results)
   useEffect(() => {
-    if (status === "completed" && jobId) {
+    if (status === "completed" && jobId && totalRestaurants !== null) {
       const timer = setTimeout(() => {
         router.push(`/restaurantmap?jobId=${jobId}`);
-      }, 2000);
+      }, 3500); // Give user time to see final count
       return () => clearTimeout(timer);
     }
-  }, [status, jobId, router]);
+  }, [status, jobId, totalRestaurants, router]);
 
   // Trigger slide-in when restaurant count > 5
   const currentCount = progress?.processed ?? 0;
@@ -353,14 +353,27 @@ export default function TerritoryOnboardingPage() {
             </div>
           )}
 
-          {/* Restaurant Count - Single Prominent Stat */}
-          {(totalRestaurants !== null || currentCount > 0) && (
+          {/* Restaurant Count - Only show final count, not discovery count */}
+          {status === "completed" && totalRestaurants !== null && totalRestaurants > 0 && (
             <div className="bg-card/50 border border-border/40 rounded-lg p-5 mb-6 text-center">
               <p className="text-3xl font-bold text-foreground font-syne">
-                {totalRestaurants ?? currentCount}
+                {totalRestaurants}
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                restaurant{(totalRestaurants ?? currentCount) !== 1 ? "s" : ""} found
+                restaurant{totalRestaurants !== 1 ? "s" : ""} researched
+              </p>
+            </div>
+          )}
+          
+          {/* Show processing status while running */}
+          {status !== "completed" && progress && progress.total > 0 && (
+            <div className="bg-card/50 border border-border/40 rounded-lg p-5 mb-6 text-center">
+              <p className="text-sm text-muted-foreground mb-2">Researching from</p>
+              <p className="text-2xl font-bold text-foreground font-syne">
+                {progress.total}
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                restaurant{progress.total !== 1 ? "s" : ""}
               </p>
             </div>
           )}
@@ -420,7 +433,7 @@ export default function TerritoryOnboardingPage() {
         )}
 
         {/* Success State */}
-        {status === "completed" && (
+        {status === "completed" && totalRestaurants !== null && (
           <div className="glass rounded-lg p-6 border border-green-500/20 bg-green-500/5">
             <div className="flex items-start gap-4">
               <CheckCircle2 className="w-8 h-8 text-green-500 flex-shrink-0" />
@@ -429,9 +442,11 @@ export default function TerritoryOnboardingPage() {
                   Research Complete!
                 </h3>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  Successfully researched {totalRestaurants} restaurant
-                  {totalRestaurants !== 1 ? "s" : ""} in your territory.
-                  Redirecting to map...
+                  {totalRestaurants > 0 ? (
+                    <>Successfully researched {totalRestaurants} restaurant{totalRestaurants !== 1 ? "s" : ""} in your territory. <br /> Redirecting to map...</>
+                  ) : (
+                    <>No restaurants found in the selected zip codes. <br /> Returning to map...</>
+                  )}
                 </p>
               </div>
             </div>
