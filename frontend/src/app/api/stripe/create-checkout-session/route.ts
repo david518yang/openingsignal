@@ -82,14 +82,33 @@ export async function POST(req: NextRequest) {
       });
       stripeCustomerId = customer.id;
 
-      await supabaseServer.from("profiles").upsert(
-        {
-          user_id: userId,
-          email: userEmail ?? null,
-          stripe_customer_id: stripeCustomerId,
-        },
-        { onConflict: "user_id" }
-      );
+      // First try to update existing profile
+      const { data: updateResult, error: updateError } = await supabaseServer
+        .from("profiles")
+        .update({ stripe_customer_id: stripeCustomerId })
+        .eq("user_id", userId)
+        .select();
+
+      if (updateError) {
+        console.error("Error updating profile with stripe_customer_id:", updateError);
+      }
+
+      // If no profile exists, create one
+      if (!updateResult || updateResult.length === 0) {
+        const { error: insertError } = await supabaseServer
+          .from("profiles")
+          .insert({
+            user_id: userId,
+            email: userEmail ?? null,
+            stripe_customer_id: stripeCustomerId,
+          });
+
+        if (insertError) {
+          console.error("Error inserting profile with stripe_customer_id:", insertError);
+        }
+      }
+      
+      console.log(`Set stripe_customer_id=${stripeCustomerId} for user ${userId}`);
     }
 
     const session = await stripe.checkout.sessions.create({
