@@ -66,13 +66,17 @@ export async function POST(req: NextRequest) {
     const sessionCustomerId =
       typeof session.customer === "string" ? session.customer : null;
 
-    // Verify session belongs to user via metadata or existing stripe_customer_id
+    // Verify session belongs to user via metadata, client_reference_id, or existing stripe_customer_id
     const sessionUserId = session.metadata?.supabase_user_id || session.client_reference_id;
-    const ownershipVerified =
-      (sessionCustomerId && sessionCustomerId === stripeCustomerId) ||
-      (sessionUserId && sessionUserId === user.id);
+    
+    // Check ownership - at least one must match
+    const customerMatch = sessionCustomerId && sessionCustomerId === stripeCustomerId;
+    const userIdMatch = sessionUserId && sessionUserId === user.id;
+    
+    console.log(`Ownership check: customerMatch=${customerMatch}, userIdMatch=${userIdMatch}, sessionUserId=${sessionUserId}, userId=${user.id}, sessionCustomerId=${sessionCustomerId}, stripeCustomerId=${stripeCustomerId}`);
 
-    if (!ownershipVerified) {
+    if (!customerMatch && !userIdMatch) {
+      console.error(`Ownership verification failed for user ${user.id}, session ${sessionId}`);
       return NextResponse.json(
         { error: "Session does not belong to this user" },
         { status: 403 }
