@@ -64,11 +64,22 @@ export default function RestaurantMapGuard() {
             .eq("user_id", session.user.id)
             .single();
 
-          if (error || !profile?.tier) {
+          if (error) {
+            console.error("Error fetching profile:", error);
             return { action: "redirect", to: "/pricing" };
           }
 
-          // Check if user has zipcodes set
+          // No profile or no tier set - need to upgrade
+          if (!profile?.tier) {
+            return { action: "redirect", to: "/pricing" };
+          }
+
+          // Free tier users need to upgrade to access the map
+          if (profile.tier === "free") {
+            return { action: "redirect", to: "/pricing" };
+          }
+
+          // Pro tier users without zipcodes need to set them up
           if (!profile.zipcodes || profile.zipcodes.length === 0) {
             return { action: "redirect", to: "/territory/onboarding" };
           }
