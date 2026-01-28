@@ -169,7 +169,7 @@ function isRestaurantOperational(restaurant: Restaurant): boolean {
 }
 
 // Compact signal icons using gmaps.png and other icons
-// Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Google Maps
+// Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Social → Google Maps
 function SignalIconsCompact({
   signals,
   restaurant,
@@ -181,17 +181,21 @@ function SignalIconsCompact({
   const hasGmaps = gmaps?.found || !!gmaps?.rating;
 
   // Define signal order from earliest to latest in the restaurant opening lifecycle
-  const signalOrder = ['caSos', 'buildingPermit', 'abcLicense', 'healthInspection', 'instagram', 'yelp'];
+  // Core business signals first, then web presence signals
+  const signalOrder = ['caSos', 'buildingPermit', 'abcLicense', 'healthInspection', 'instagram', 'yelp', 'website', 'facebook', 'phone'];
 
   // Signal configuration matching landing page MapSignalCard
   // For image icons, we use CSS filter to apply amber tint when present
-  const signalIconConfig: Record<string, { icon?: React.ComponentType<{ className?: string }>; iconSrc?: string; amberFilter?: boolean }> = {
+  const signalIconConfig: Record<string, { icon?: React.ComponentType<{ className?: string }>; iconSrc?: string; amberFilter?: boolean; emoji?: string }> = {
     caSos: { icon: Building2 },
     abcLicense: { icon: Wine },
     healthInspection: { icon: ClipboardCheck },
     buildingPermit: { iconSrc: "/icons/tools-icon.png", amberFilter: true },
     instagram: { iconSrc: "/icons/Instagram_icon.png" },
     yelp: { iconSrc: "/icons/yelp_icon.svg" },
+    website: { emoji: "🌐" },
+    facebook: { emoji: "f" },
+    phone: { icon: Phone },
   };
 
   // Sort signals by chronological order
@@ -201,7 +205,7 @@ function SignalIconsCompact({
 
   return (
     <div className="flex items-center gap-1.5">
-      {/* Signal icons in chronological order: SOS → Permits → ABC → Health → Instagram → Yelp */}
+      {/* Signal icons in chronological order: SOS → Permits → ABC → Health → Instagram → Yelp → Website → Facebook → Phone */}
       {orderedSignals.map((signal) => {
         const config = signalIconConfig[signal.id];
         if (!config) return null;
@@ -214,6 +218,8 @@ function SignalIconsCompact({
             : "text-rose-600"
           : "text-gray-300";
 
+        const inactiveStyle = !signal.present ? "opacity-40 grayscale" : "";
+
         return (
           <div
             key={signal.id}
@@ -221,7 +227,11 @@ function SignalIconsCompact({
               signal.details ? ` | ${signal.details}` : ""
             }`}
           >
-            {config.iconSrc ? (
+            {config.emoji ? (
+              <span className={cn("text-xs", inactiveStyle, signal.id === 'facebook' && signal.present && "text-blue-600 font-bold")}>
+                {config.emoji}
+              </span>
+            ) : config.iconSrc ? (
               <img
                 src={config.iconSrc}
                 alt=""

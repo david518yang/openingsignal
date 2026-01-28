@@ -24,11 +24,14 @@ export interface SignalBreakdown {
 }
 
 const WEIGHTS = {
-  googleMaps: 20,
-  caSos: 25,
-  abcLicense: 15,
-  healthInspection: 20,
-  buildingPermit: 20,
+  googleMaps: 15,
+  caSos: 20,
+  abcLicense: 10,
+  healthInspection: 15,
+  buildingPermit: 15,
+  instagram: 10,
+  yelp: 10,
+  website: 5,
 };
 
 function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
@@ -309,21 +312,213 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
   };
 }
 
+function evaluateInstagram(restaurant: Restaurant): SignalSource {
+  const social = (restaurant.evidence as any)?.social_media;
+  const instagram = social?.instagram;
+
+  if (!instagram?.url && !instagram?.handle) {
+    return {
+      id: 'instagram',
+      name: 'Instagram',
+      icon: 'Instagram',
+      present: false,
+      score: 0,
+      status: 'Not found',
+    };
+  }
+
+  return {
+    id: 'instagram',
+    name: 'Instagram',
+    icon: 'Instagram',
+    present: true,
+    score: 100,
+    status: instagram.handle || 'Found',
+    details: instagram.url ? new URL(instagram.url).pathname.replace(/\//g, '') : undefined,
+    rawData: instagram ? [instagram] : undefined,
+  };
+}
+
+function evaluateYelp(restaurant: Restaurant): SignalSource {
+  const social = (restaurant.evidence as any)?.social_media;
+  const yelp = social?.yelp;
+
+  if (!yelp?.url && !yelp?.handle) {
+    return {
+      id: 'yelp',
+      name: 'Yelp',
+      icon: 'Yelp',
+      present: false,
+      score: 0,
+      status: 'Not listed',
+    };
+  }
+
+  let score = 60;
+  const details: string[] = [];
+
+  // Check for rating/review info if available
+  if (yelp.rating) {
+    score = Math.min(100, score + 20);
+    details.push(`${yelp.rating}/5`);
+  }
+  if (yelp.review_count) {
+    score = Math.min(100, score + 20);
+    details.push(`${yelp.review_count} reviews`);
+  }
+
+  return {
+    id: 'yelp',
+    name: 'Yelp',
+    icon: 'Yelp',
+    present: true,
+    score,
+    status: 'Listed',
+    details: details.length > 0 ? details.join(' | ') : undefined,
+    rawData: yelp ? [yelp] : undefined,
+  };
+}
+
+function evaluateWebsite(restaurant: Restaurant): SignalSource {
+  const website = (restaurant.evidence as any)?.official_website;
+
+  if (!website?.url) {
+    return {
+      id: 'website',
+      name: 'Website',
+      icon: 'Globe',
+      present: false,
+      score: 0,
+      status: 'Not found',
+    };
+  }
+
+  let displayUrl = website.url;
+  try {
+    const url = new URL(website.url);
+    displayUrl = url.hostname.replace(/^www\./, '');
+  } catch {
+    // Keep original if parsing fails
+  }
+
+  return {
+    id: 'website',
+    name: 'Website',
+    icon: 'Globe',
+    present: true,
+    score: 100,
+    status: displayUrl,
+    details: website.url,
+    rawData: website ? [website] : undefined,
+  };
+}
+
+function evaluateFacebook(restaurant: Restaurant): SignalSource {
+  const social = (restaurant.evidence as any)?.social_media;
+  const facebook = social?.facebook;
+
+  if (!facebook?.url && !facebook?.handle) {
+    return {
+      id: 'facebook',
+      name: 'Facebook',
+      icon: 'Facebook',
+      present: false,
+      score: 0,
+      status: 'Not found',
+    };
+  }
+
+  return {
+    id: 'facebook',
+    name: 'Facebook',
+    icon: 'Facebook',
+    present: true,
+    score: 80,
+    status: facebook.handle || 'Found',
+    details: facebook.url,
+    rawData: facebook ? [facebook] : undefined,
+  };
+}
+
+function evaluatePhone(restaurant: Restaurant): SignalSource {
+  const phoneNumbers = restaurant.phone_numbers;
+  const people = Array.isArray(restaurant.people) ? restaurant.people : [];
+  
+  // Collect all phone numbers from various sources
+  const phones: string[] = [];
+  
+  if (phoneNumbers && phoneNumbers.length > 0) {
+    phoneNumbers.forEach((p: any) => {
+      if (typeof p === 'string' && p.trim()) {
+        phones.push(p.trim());
+      } else if (p?.number) {
+        phones.push(String(p.number));
+      }
+    });
+  }
+  
+  // Also check people for phones
+  for (const person of people) {
+    if (person?.phone_number) {
+      const num = typeof person.phone_number === 'string' 
+        ? person.phone_number 
+        : person.phone_number.number;
+      if (num && !phones.includes(num)) {
+        phones.push(num);
+      }
+    }
+  }
+
+  if (phones.length === 0) {
+    return {
+      id: 'phone',
+      name: 'Phone',
+      icon: 'Phone',
+      present: false,
+      score: 0,
+      status: 'Not found',
+    };
+  }
+
+  return {
+    id: 'phone',
+    name: 'Phone',
+    icon: 'Phone',
+    present: true,
+    score: 100,
+    status: phones[0],
+    details: phones.length > 1 ? `+${phones.length - 1} more` : undefined,
+    rawData: phones,
+  };
+}
+
 export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown {
   const googleMaps = evaluateGoogleMaps(restaurant);
   const caSos = evaluateSos(restaurant);
   const abcLicense = evaluateAbcLicense(restaurant);
   const healthInspection = evaluateHealthInspection(restaurant);
   const buildingPermit = evaluateBuildingPermit(restaurant);
+  const instagram = evaluateInstagram(restaurant);
+  const yelp = evaluateYelp(restaurant);
+  const website = evaluateWebsite(restaurant);
+  const facebook = evaluateFacebook(restaurant);
+  const phone = evaluatePhone(restaurant);
 
-  const signals = [googleMaps, caSos, abcLicense, healthInspection, buildingPermit];
+  // Core business signals (used for score calculation)
+  const coreSignals = [caSos, buildingPermit, abcLicense, healthInspection, instagram, yelp, googleMaps];
+  
+  // All signals including web presence (for display)
+  const signals = [caSos, buildingPermit, abcLicense, healthInspection, instagram, yelp, website, facebook, phone, googleMaps];
 
   const totalScore =
     (googleMaps.score * WEIGHTS.googleMaps +
       caSos.score * WEIGHTS.caSos +
       abcLicense.score * WEIGHTS.abcLicense +
       healthInspection.score * WEIGHTS.healthInspection +
-      buildingPermit.score * WEIGHTS.buildingPermit) / 100;
+      buildingPermit.score * WEIGHTS.buildingPermit +
+      instagram.score * WEIGHTS.instagram +
+      yelp.score * WEIGHTS.yelp +
+      website.score * WEIGHTS.website) / 100;
 
   const roundedScore = Math.round(totalScore);
 
