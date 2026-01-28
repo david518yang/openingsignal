@@ -6,7 +6,7 @@ import {
   SiFacebook, 
   SiYelp,
   SiTiktok,
-  SiTwitter,
+  SiX,
   SiDoordash,
   SiUbereats,
   SiGrubhub 
@@ -71,7 +71,7 @@ const SocialIcon = ({ platform }: { platform: string }) => {
     case 'tiktok':
       return <SiTiktok className="w-4 h-4" />;
     case 'twitter':
-      return <SiTwitter className="w-4 h-4" />;
+      return <SiX className="w-4 h-4" />;
     default:
       return <Globe className="w-4 h-4" />;
   }
@@ -182,7 +182,14 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
             className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-700 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity w-fit"
           >
             <Globe className="w-4 h-4" />
-            Official Website
+            {(() => {
+              try {
+                const url = new URL(website.url);
+                return url.hostname.replace(/^www\./, '');
+              } catch {
+                return 'Website';
+              }
+            })()}
             <ExternalLink className="w-3 h-3" />
           </a>
         </div>
