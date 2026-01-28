@@ -173,48 +173,74 @@ export default function TerritoryOnboardingPage() {
     return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
+  // Get parsed zip codes for display
+  const parsedZips = parseZipCodes(zipCodes);
+
   // Show input screen
   if (status === "idle") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-secondary/20 p-4">
         <div className="w-full max-w-md">
           <div className="glass rounded-lg p-8 border border-primary/20 animate-slideInUp">
-            <h2 className="text-2xl font-syne font-bold text-foreground mb-2">
-              Set Your Territory
-            </h2>
-            <p className="text-sm text-muted-foreground mb-6">
-              Enter the ZIP codes where you want to find restaurants. We'll
-              search for restaurants and enrich their contact information.
-            </p>
+            <div className="mb-8">
+              <h2 className="text-3xl font-syne font-bold text-foreground mb-2">
+                Define Your Territory
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Enter ZIP codes to discover new restaurants
+              </p>
+            </div>
 
             {/* ZIP Codes Input */}
             <div className="mb-6">
               <label className="block text-xs font-mono font-semibold text-muted-foreground mb-2 uppercase tracking-widest">
-                ZIP Codes (comma separated)
+                ZIP Codes
               </label>
               <textarea
                 value={zipCodes}
                 onChange={(e) => setZipCodes(e.target.value)}
-                placeholder="90001, 90002, 90210"
+                placeholder="90001 90002 90210"
                 className="w-full px-4 py-3 bg-card border border-border/40 rounded-lg text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 outline-none text-sm font-syne transition-all resize-none"
                 rows={4}
                 disabled={isLoading}
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Enter one or more 5-digit US zip codes
-              </p>
+              
+              {/* Detected ZIP Codes Display */}
+              {parsedZips.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {parsedZips.map((zip) => (
+                    <div
+                      key={zip}
+                      className="inline-flex items-center gap-1 px-3 py-1 bg-green-500/10 border border-green-500/30 rounded-full text-xs font-semibold text-green-600 dark:text-green-400"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                      {zip}
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {zipCodes.length > 0 && parsedZips.length === 0 && (
+                <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-2">
+                  No valid 5-digit ZIP codes detected
+                </p>
+              )}
+              
+              {parsedZips.length === 0 && zipCodes.length === 0 && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Space, comma, or newline separated
+                </p>
+              )}
             </div>
 
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={handleStartOnboarding}
-                disabled={isLoading || parseZipCodes(zipCodes).length === 0}
-                className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
-              >
-                Start Territory Search
-              </button>
-            </div>
+            {/* Button */}
+            <button
+              onClick={handleStartOnboarding}
+              disabled={isLoading || parsedZips.length === 0}
+              className="w-full px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
+            >
+              {isLoading ? "Starting..." : `Search ${parsedZips.length} ${parsedZips.length === 1 ? "Territory" : "Territories"}`}
+            </button>
           </div>
         </div>
       </div>
