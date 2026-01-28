@@ -14,7 +14,7 @@ import {
 import { Globe, Newspaper } from "lucide-react";
 
 interface SocialMediaLink {
-  url: string;
+  url?: string | null;
   handle?: string;
   score?: number;
 }
@@ -28,7 +28,7 @@ interface WebPresenceEvidence {
     yelp?: SocialMediaLink | null;
   };
   official_website?: {
-    url: string;
+    url?: string | null;
     title?: string;
   } | null;
   news_articles?: Array<{
@@ -46,6 +46,29 @@ interface WebPresenceEvidence {
 interface WebPresenceSectionProps {
   evidence?: WebPresenceEvidence;
 }
+
+/**
+ * Validates if a URL is valid and not empty/null/undefined
+ */
+const isValidUrl = (url: string | null | undefined): url is string => {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  // Check for valid URL format (must start with http:// or https://)
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Checks if a social media link has a valid URL
+ */
+const hasValidSocialLink = (link: SocialMediaLink | null | undefined): link is SocialMediaLink & { url: string } => {
+  return !!link && isValidUrl(link.url);
+};
 
 const DeliveryIcon = ({ platform }: { platform: string }) => {
   switch (platform.toLowerCase()) {
@@ -77,42 +100,44 @@ const SocialIcon = ({ platform }: { platform: string }) => {
   }
 };
 
-const SOCIAL_COLORS = {
-  instagram: "bg-gradient-to-r from-purple-500 to-pink-500 text-white",
-  facebook: "bg-blue-600 text-white",
-  yelp: "bg-red-600 text-white",
-  tiktok: "bg-black text-white",
-  twitter: "bg-blue-400 text-white",
-};
-
 export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
   const social = evidence?.social_media;
   const website = evidence?.official_website;
   const news = evidence?.news_articles || [];
   const delivery = evidence?.delivery_apps || [];
   
-  const hasAnyData = 
-    (social && Object.values(social).some(v => v)) ||
-    website ||
+  // Validate each social link individually
+  const validInstagram = hasValidSocialLink(social?.instagram);
+  const validFacebook = hasValidSocialLink(social?.facebook);
+  const validYelp = hasValidSocialLink(social?.yelp);
+  const validTiktok = hasValidSocialLink(social?.tiktok);
+  const validTwitter = hasValidSocialLink(social?.twitter);
+  const validWebsite = website && isValidUrl(website.url);
+  
+  // Filter delivery apps to only include valid URLs
+  const validDeliveryApps = delivery.filter(app => isValidUrl(app.url));
+  
+  // Check if we have ANY valid data to display
+  const hasValidSocialMedia = validInstagram || validFacebook || validYelp || validTiktok || validTwitter;
+  const hasAnyValidData = 
+    hasValidSocialMedia ||
+    validWebsite ||
     news.length > 0 ||
-    delivery.length > 0;
+    validDeliveryApps.length > 0;
 
-  if (!hasAnyData) {
-    return (
-      <div className="text-sm text-gray-400 py-2 px-3">
-        No web presence found (only high-confidence results shown)
-      </div>
-    );
+  // Don't render section at all if no valid data
+  if (!hasAnyValidData) {
+    return null;
   }
 
   return (
     <div className="space-y-3 pl-2">
-      {/* Social Media Links */}
-      {social && (
+      {/* Social Media Links - only render section if at least one valid link */}
+      {hasValidSocialMedia && (
         <div className="flex flex-wrap gap-2">
-          {social.instagram && (
+          {validInstagram && social?.instagram && (
             <a
-              href={social.instagram.url}
+              href={social.instagram.url!}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
@@ -122,9 +147,9 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
             </a>
           )}
           
-          {social.facebook && (
+          {validFacebook && social?.facebook && (
             <a
-              href={social.facebook.url}
+              href={social.facebook.url!}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
@@ -134,9 +159,9 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
             </a>
           )}
 
-          {social.yelp && (
+          {validYelp && social?.yelp && (
             <a
-              href={social.yelp.url}
+              href={social.yelp.url!}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-red-600 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
@@ -146,9 +171,9 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
             </a>
           )}
 
-          {social.tiktok && (
+          {validTiktok && social?.tiktok && (
             <a
-              href={social.tiktok.url}
+              href={social.tiktok.url!}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-black text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
@@ -158,9 +183,9 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
             </a>
           )}
 
-          {social.twitter && (
+          {validTwitter && social?.twitter && (
             <a
-              href={social.twitter.url}
+              href={social.twitter.url!}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-400 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
@@ -172,11 +197,11 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
         </div>
       )}
 
-      {/* Official Website */}
-      {website && (
+      {/* Official Website - only render if URL is valid */}
+      {validWebsite && website && (
         <div className="pt-1">
           <a
-            href={website.url}
+            href={website.url!}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-700 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity w-fit"
@@ -184,7 +209,7 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
             <Globe className="w-4 h-4" />
             {(() => {
               try {
-                const url = new URL(website.url);
+                const url = new URL(website.url!);
                 return url.hostname.replace(/^www\./, '');
               } catch {
                 return 'Website';
@@ -195,12 +220,12 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
         </div>
       )}
 
-      {/* Delivery Apps */}
-      {delivery.length > 0 && (
+      {/* Delivery Apps - only render valid URLs */}
+      {validDeliveryApps.length > 0 && (
         <div className="pt-1">
           <p className="text-xs text-gray-500 mb-1.5">Available on:</p>
           <div className="flex flex-wrap gap-2">
-            {delivery.map((app, idx) => (
+            {validDeliveryApps.map((app, idx) => (
               <a
                 key={idx}
                 href={app.url}
