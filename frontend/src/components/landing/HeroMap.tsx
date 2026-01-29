@@ -15,8 +15,8 @@ const LA_COORDS = { latitude: 34.05, longitude: -118.35 };
 function add3DBuildings(map: MapboxMap) {
   if (!map.isStyleLoaded()) return;
 
-  const layers = map.getStyle()?.layers as AnyLayer[] | undefined;
-  if (!layers) return;
+  const layers = map.getStyle()?.layers;
+  if (!layers || !Array.isArray(layers)) return;
 
   const labelLayerId = layers.find(
     (layer) => layer.type === "symbol" && (layer as any).layout?.["text-field"]
@@ -373,7 +373,7 @@ export function HeroMap() {
             map.once("styledata", () => {
               add3DBuildings(map);
               const style = map.getStyle();
-              if (style && style.layers) {
+              if (style && Array.isArray(style.layers)) {
                 style.layers.forEach((layer: AnyLayer) => {
                   if (layer.type === "symbol") {
                     if (map.getLayer(layer.id)) {

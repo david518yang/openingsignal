@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const path = require('path');
+const { withSentryConfig } = require("@sentry/nextjs");
 
 const nextConfig = {
   eslint: {
@@ -47,7 +48,7 @@ const nextConfig = {
               "child-src 'self' blob:",
               "style-src 'self' 'unsafe-inline' https://*.mapbox.com https://mapbox.com",
               "img-src 'self' data: blob: https://*.mapbox.com https://mapbox.com https://*.googleusercontent.com https://*.google.com",
-              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co",
+              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io",
               "font-src 'self' data: https://fonts.gstatic.com https://*.mapbox.com https://mapbox.com",
               "frame-src 'self' blob:",
             ].join('; ')
@@ -58,4 +59,30 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+module.exports = withSentryConfig(nextConfig, {
+  // For all available options, see:
+  // https://www.npmjs.com/package/@sentry/webpack-plugin#options
+
+  org: "openingsignal",
+  project: "openingsignal",
+
+  // Only print logs for uploading source maps in CI
+  silent: !process.env.CI,
+
+  // For all available options, see:
+  // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
+
+  // Upload a larger set of source maps for prettier stack traces (increases build time)
+  widenClientFileUpload: true,
+
+  // Automatically annotate React components to show their full name in breadcrumbs and session replay
+  reactComponentAnnotation: {
+    enabled: true,
+  },
+
+  // Hides source maps from generated client bundles
+  hideSourceMaps: true,
+
+  // Automatically tree-shake Sentry logger statements to reduce bundle size
+  disableLogger: true,
+});
