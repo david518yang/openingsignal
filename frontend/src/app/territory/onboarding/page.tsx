@@ -138,15 +138,15 @@ export default function TerritoryOnboardingPage() {
     ? Math.round((progress.processed / progress.total) * 100)
     : 0;
 
-  // Auto-redirect on completion
+  // Auto-redirect on completion (with delay to show final results)
   useEffect(() => {
-    if (status === "completed" && jobId) {
+    if (status === "completed" && jobId && totalRestaurants !== null) {
       const timer = setTimeout(() => {
         router.push(`/restaurantmap?jobId=${jobId}`);
-      }, 2000);
+      }, 3500); // Give user time to see final count
       return () => clearTimeout(timer);
     }
-  }, [status, jobId, router]);
+  }, [status, jobId, totalRestaurants, router]);
 
   // Trigger slide-in when restaurant count > 5
   const currentCount = progress?.processed ?? 0;
@@ -163,15 +163,38 @@ export default function TerritoryOnboardingPage() {
 
   // Helper for relative time display
   const getRelativeTime = (timestamp: string): string => {
-    const now = Date.now();
-    const time = new Date(timestamp).getTime();
-    const diff = Math.floor((now - time) / 1000);
+    try {
+      const now = Date.now();
+      // Parse ISO timestamp - handle both with and without timezone
+      let time: number;
+      
+      if (typeof timestamp === 'string') {
+        // Handle ISO format timestamps
+        const parsedDate = new Date(timestamp);
+        if (isNaN(parsedDate.getTime())) {
+          return "now";
+        }
+        time = parsedDate.getTime();
+      } else {
+        time = timestamp as number;
+      }
+      
+      const diff = Math.floor((now - time) / 1000);
 
-    if (diff < 5) return "just now";
-    if (diff < 60) return `${diff}s ago`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    return new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (diff < 0) return "now";
+      if (diff < 5) return "just now";
+      if (diff < 60) return `${diff}s ago`;
+      if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+      
+      const date = new Date(time);
+      return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch (e) {
+      return "now";
+    }
   };
+
+  // Get parsed zip codes for display
+  const parsedZips = parseZipCodes(zipCodes);
 
   // Show input screen
   if (status === "idle") {
@@ -179,42 +202,65 @@ export default function TerritoryOnboardingPage() {
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-secondary/20 p-4">
         <div className="w-full max-w-md">
           <div className="glass rounded-lg p-8 border border-primary/20 animate-slideInUp">
-            <h2 className="text-2xl font-syne font-bold text-foreground mb-2">
-              Set Your Territory
-            </h2>
-            <p className="text-sm text-muted-foreground mb-6">
-              Enter the ZIP codes where you want to find restaurants. We'll
-              search for restaurants and enrich their contact information.
-            </p>
+            <div className="mb-8">
+              <h2 className="text-3xl font-syne font-bold text-foreground mb-2">
+                Define Your Territory
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Enter ZIP codes to discover new restaurants
+              </p>
+            </div>
 
             {/* ZIP Codes Input */}
             <div className="mb-6">
               <label className="block text-xs font-mono font-semibold text-muted-foreground mb-2 uppercase tracking-widest">
-                ZIP Codes (comma separated)
+                ZIP Codes
               </label>
               <textarea
                 value={zipCodes}
                 onChange={(e) => setZipCodes(e.target.value)}
-                placeholder="90001, 90002, 90210"
+                placeholder="90001 90002 90210"
                 className="w-full px-4 py-3 bg-card border border-border/40 rounded-lg text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 outline-none text-sm font-syne transition-all resize-none"
                 rows={4}
                 disabled={isLoading}
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Enter one or more 5-digit US zip codes
-              </p>
+              
+              {/* Detected ZIP Codes Display */}
+              {parsedZips.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {parsedZips.map((zip) => (
+                    <div
+                      key={zip}
+                      className="inline-flex items-center gap-1 px-3 py-1 bg-green-500/10 border border-green-500/30 rounded-full text-xs font-semibold text-green-600 dark:text-green-400"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                      {zip}
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              {zipCodes.length > 0 && parsedZips.length === 0 && (
+                <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-2">
+                  No valid 5-digit ZIP codes detected
+                </p>
+              )}
+              
+              {parsedZips.length === 0 && zipCodes.length === 0 && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Space, comma, or newline separated
+                </p>
+              )}
             </div>
 
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={handleStartOnboarding}
-                disabled={isLoading || parseZipCodes(zipCodes).length === 0}
-                className="flex-1 px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
-              >
-                Start Territory Search
-              </button>
-            </div>
+            {/* Button */}
+            <button
+              onClick={handleStartOnboarding}
+              disabled={isLoading || parsedZips.length === 0}
+              className="w-full px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all"
+            >
+              {isLoading ? "Starting..." : `Search ${parsedZips.length} ${parsedZips.length === 1 ? "Territory" : "Territories"}`}
+            </button>
           </div>
         </div>
       </div>
@@ -307,14 +353,27 @@ export default function TerritoryOnboardingPage() {
             </div>
           )}
 
-          {/* Restaurant Count - Single Prominent Stat */}
-          {(totalRestaurants !== null || currentCount > 0) && (
+          {/* Restaurant Count - Only show final count, not discovery count */}
+          {status === "completed" && totalRestaurants !== null && totalRestaurants > 0 && (
             <div className="bg-card/50 border border-border/40 rounded-lg p-5 mb-6 text-center">
               <p className="text-3xl font-bold text-foreground font-syne">
-                {totalRestaurants ?? currentCount}
+                {totalRestaurants}
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                restaurant{(totalRestaurants ?? currentCount) !== 1 ? "s" : ""} found
+                restaurant{totalRestaurants !== 1 ? "s" : ""} researched
+              </p>
+            </div>
+          )}
+          
+          {/* Show processing status while running */}
+          {status !== "completed" && progress && progress.total > 0 && (
+            <div className="bg-card/50 border border-border/40 rounded-lg p-5 mb-6 text-center">
+              <p className="text-sm text-muted-foreground mb-2">Researching from</p>
+              <p className="text-2xl font-bold text-foreground font-syne">
+                {progress.total}
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                restaurant{progress.total !== 1 ? "s" : ""}
               </p>
             </div>
           )}
@@ -374,7 +433,7 @@ export default function TerritoryOnboardingPage() {
         )}
 
         {/* Success State */}
-        {status === "completed" && (
+        {status === "completed" && totalRestaurants !== null && (
           <div className="glass rounded-lg p-6 border border-green-500/20 bg-green-500/5">
             <div className="flex items-start gap-4">
               <CheckCircle2 className="w-8 h-8 text-green-500 flex-shrink-0" />
@@ -383,9 +442,11 @@ export default function TerritoryOnboardingPage() {
                   Research Complete!
                 </h3>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  Successfully researched {totalRestaurants} restaurant
-                  {totalRestaurants !== 1 ? "s" : ""} in your territory.
-                  Redirecting to map...
+                  {totalRestaurants > 0 ? (
+                    <>Successfully researched {totalRestaurants} restaurant{totalRestaurants !== 1 ? "s" : ""} in your territory. <br /> Redirecting to map...</>
+                  ) : (
+                    <>No restaurants found in the selected zip codes. <br /> Returning to map...</>
+                  )}
                 </p>
               </div>
             </div>

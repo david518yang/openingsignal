@@ -3,10 +3,17 @@ import { createClient } from '@supabase/supabase-js';
 import { getSupabaseServer } from '@/lib/supabase-server';
 
 export async function POST(request: NextRequest) {
+  console.log('=== Territory Jobs API ===');
+  console.log('Method:', request.method);
+  console.log('URL:', request.url);
+  
   try {
     // 1. Validate authorization header
     const authHeader = request.headers.get('authorization');
+    console.log('Auth header:', authHeader ? '✓ Present' : '✗ Missing');
+    
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      console.error('Auth validation failed');
       return NextResponse.json(
         { error: 'Unauthorized - missing or invalid authorization header' },
         { status: 401 }
@@ -14,6 +21,7 @@ export async function POST(request: NextRequest) {
     }
 
     const token = authHeader.replace('Bearer ', '');
+    console.log('Token extracted:', token.substring(0, 20) + '...');
 
     // 2. Verify user with Supabase
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -21,7 +29,11 @@ export async function POST(request: NextRequest) {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+    console.log('Supabase URL:', supabaseUrl ? '✓ Set' : '✗ Missing');
+    console.log('Supabase Key:', supabaseAnonKey ? '✓ Set' : '✗ Missing');
+
     if (!supabaseUrl || !supabaseAnonKey) {
+      console.error('Supabase config missing');
       return NextResponse.json(
         { error: 'Server configuration error - missing Supabase credentials' },
         { status: 500 }
@@ -75,10 +87,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Parse and validate request payload
-    const payload = await request.json().catch(() => null);
+    // 4. Parse and validate request payload (ONLY ONCE)
+    console.log('Parsing request body...');
+    const payload = await request.json().catch((e) => {
+      console.error('JSON parse error:', e);
+      return null;
+    });
+
+    console.log('Request body:', payload);
 
     if (!payload || typeof payload !== 'object') {
+      console.error('Invalid payload:', payload);
       return NextResponse.json(
         { error: 'Invalid request payload' },
         { status: 400 }
@@ -108,13 +127,18 @@ export async function POST(request: NextRequest) {
       process.env.MODAL_API_ENDPOINT ||
       process.env.NEXT_PUBLIC_MODAL_ENDPOINT;
 
+    console.log('Modal Endpoint:', modalEndpoint ? '✓ Set' : '✗ Missing');
+    console.log('Modal URL:', modalEndpoint);
+
     if (!modalEndpoint) {
+      console.error('Modal endpoint not configured');
       return NextResponse.json(
         { error: 'Modal endpoint not configured' },
         { status: 500 }
       );
     }
 
+    console.log('Calling Modal with:', { zipcodes, userId });
     const response = await fetch(modalEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -125,8 +149,11 @@ export async function POST(request: NextRequest) {
     });
 
     const responseText = await response.text();
+    console.log('Modal Response Status:', response.status);
+    console.log('Modal Response Text:', responseText.substring(0, 200));
 
     if (!response.ok) {
+      console.error('Modal request failed:', response.status, responseText);
       return NextResponse.json(
         {
           error: 'Failed to create territory job',
@@ -138,6 +165,7 @@ export async function POST(request: NextRequest) {
 
     try {
       const data = responseText ? JSON.parse(responseText) : {};
+      console.log('Modal Success - Job ID:', data.job_id);
       return NextResponse.json(data);
     } catch (parseError) {
       console.error('Modal response parse error:', parseError);
@@ -147,7 +175,9 @@ export async function POST(request: NextRequest) {
       );
     }
   } catch (error) {
-    console.error('Error creating territory job:', error);
+    console.error('=== TERRITORY JOB API ERROR ===');
+    console.error('Error:', error);
+    console.error('Stack:', error instanceof Error ? error.stack : 'N/A');
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to create job' },
       { status: 500 }

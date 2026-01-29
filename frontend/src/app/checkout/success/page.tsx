@@ -43,14 +43,23 @@ function CheckoutSuccessContent() {
                 body: JSON.stringify({ session_id: sessionId }),
               }
             );
+            
             if (!confirmRes.ok) {
-              console.error("Checkout confirmation failed:", await confirmRes.text());
-              router.push("/pricing");
+              const errorText = await confirmRes.text();
+              console.error("Checkout confirmation failed:", errorText);
+              router.push("/pricing?error=checkout_failed");
               return;
+            }
+
+            const confirmData = await confirmRes.json();
+            if (!confirmData.confirmed) {
+              console.warn("Payment not confirmed yet, waiting for webhook...");
+              // Payment not confirmed yet - wait a bit for webhook to process
+              await new Promise(resolve => setTimeout(resolve, 2000));
             }
           } catch (e) {
             console.error("Checkout confirmation error:", e);
-            router.push("/pricing");
+            router.push("/pricing?error=checkout_error");
             return;
           }
         } else {
@@ -58,6 +67,9 @@ function CheckoutSuccessContent() {
           router.push("/pricing");
           return;
         }
+
+        // Small delay to ensure DB updates are propagated
+        await new Promise(resolve => setTimeout(resolve, 500));
 
         // Only redirect after successful confirmation
         router.push("/territory/onboarding");
@@ -70,7 +82,7 @@ function CheckoutSuccessContent() {
     };
 
     processSuccess();
-  }, [router]);
+  }, [router, sessionId]);
 
   // Just show loading while redirecting
   if (!isLoaded) {

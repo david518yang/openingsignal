@@ -24,7 +24,11 @@ import {
   ChevronUp,
   Calendar,
   X,
+  Search,
+  Globe,
 } from "lucide-react";
+import { WebPresenceSection } from "./WebPresenceSection";
+import { hasOnlyEntityContacts } from "../lib/entity-detection";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
@@ -85,6 +89,7 @@ export function RestaurantDetailPanel({
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     contacts: true,
+    webPresence: true,
     signals: true,
     timeline: true,
     analysis: false,
@@ -490,6 +495,14 @@ export function RestaurantDetailPanel({
               )}
             </div>
           )}
+
+          {/* Web Presence Section */}
+          <div className="space-y-2">
+            <SectionHeader title="Web Presence" icon={Globe} section="webPresence" />
+            {expandedSections.webPresence && (
+              <WebPresenceSection evidence={restaurant.evidence} />
+            )}
+          </div>
 
           {/* Signals Dashboard Section */}
           <div className="space-y-2">

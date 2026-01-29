@@ -40,13 +40,17 @@ export default function AuthCallbackClient() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (profile?.tier === "pro") {
+      // Check if user has a paid tier (must be "pro", not "free" or null)
+      const hasPaidTier = profile?.tier === "pro";
+      
+      if (hasPaidTier) {
         if (!profile.zipcodes || profile.zipcodes.length === 0) {
           router.replace("/territory/onboarding");
         } else {
           router.replace("/restaurantmap");
         }
       } else {
+        // Free or no tier - need to upgrade
         router.replace("/pricing");
       }
     };

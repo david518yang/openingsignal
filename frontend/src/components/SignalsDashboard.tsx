@@ -224,7 +224,7 @@ export function SignalsDashboard({
                         <Store className="w-4 h-4" />
                         Previous Restaurant Closed
                       </div>
-                      {data.businesses?.map((business: any, bizIdx: number) => (
+                      {Array.isArray(data.businesses) && data.businesses.map((business: any, bizIdx: number) => (
                         <div key={bizIdx} className="space-y-1 pl-1">
                           <div className="font-medium text-gray-900">{business.name}</div>
                           {business.estimated_close_date && (
@@ -298,7 +298,7 @@ export function SignalsDashboard({
             )}
 
             {/* Expanded details for health inspections */}
-            {isExpanded && signal.id === "healthInspection" && signal.rawData && (() => {
+            {isExpanded && signal.id === "healthInspection" && signal.rawData && Array.isArray(signal.rawData) && (() => {
               // Sort by date descending (most recent first)
               const sorted = [...signal.rawData].sort((a: any, b: any) => {
                 const dateA = new Date(a.inspection_date || a.date || 0).getTime();
