@@ -825,24 +825,6 @@ export function RestaurantMapView({
         </div>
       )}
 
-      <div className="absolute bottom-4 left-4 bg-white p-2 rounded-lg shadow-lg text-xs">
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center">
-            <div className="w-3 h-3 bg-red-600 rounded-full mr-1" />
-            <span>Restaurant</span>
-          </div>
-          <div className="flex items-center">
-            <div className="w-3 h-3 bg-blue-600 rounded-full mr-1" />
-            <span>Selected</span>
-          </div>
-          <div className="flex items-center">
-            <div className="w-4 h-4 bg-blue-400 rounded-full mr-1 flex items-center justify-center text-[8px] text-white font-bold">
-              3
-            </div>
-            <span>Cluster</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

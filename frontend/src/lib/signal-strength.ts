@@ -15,6 +15,7 @@ export interface SignalSource {
   reviewCount?: number;
   rawData?: any[];
   isOperational?: boolean;
+  url?: string;
 }
 
 export interface SignalBreakdown {
@@ -105,6 +106,14 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   const closedBusinesses = gmaps.closed_businesses_at_address;
   const hasClosedBusinessData = closedBusinesses?.found && closedBusinesses?.businesses?.length > 0;
 
+  // Generate Google Maps URL - prefer place_id if available
+  let mapsUrl: string | undefined;
+  if (gmaps.place_id) {
+    mapsUrl = `https://www.google.com/maps/place/?q=place_id:${gmaps.place_id}`;
+  } else if (restaurant.address) {
+    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurant.address)}`;
+  }
+
   return {
     id: 'googleMaps',
     name: 'Google Maps',
@@ -116,6 +125,7 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
     rating: rating,
     reviewCount: reviewCount,
     isOperational: isOperational,
+    url: mapsUrl,
     rawData: hasClosedBusinessData ? [{
       type: 'closed_businesses',
       ...closedBusinesses,

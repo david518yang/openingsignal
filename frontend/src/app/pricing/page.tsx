@@ -1,16 +1,22 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import Header from "@/components/landing/Header";
+import Footer from "@/components/landing/Footer";
+import BillingToggle from "@/components/landing/BillingToggle";
+import PricingCard from "@/components/landing/PricingCard";
+import FAQSection from "@/components/landing/FAQSection";
 
 export default function PricingPage() {
   const { isPaid, isLoaded } = usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [session, setSession] = useState<any>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+  const [isAnnual, setIsAnnual] = useState(true);
+  const [teamSeats, setTeamSeats] = useState(8);
 
   useEffect(() => {
     const checkSession = async () => {
@@ -20,12 +26,13 @@ export default function PricingPage() {
         return;
       }
       const { data: { session } } = await supabase.auth.getSession();
+      setSession(session);
       setIsLoggedIn(!!session);
     };
     checkSession();
   }, []);
 
-  const handleCheckout = async () => {
+  const handleCheckout = async (tier: "pro" | "team") => {
     setLoading(true);
     setError("");
 
@@ -50,7 +57,11 @@ export default function PricingPage() {
           Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          tier,
+          billingCycle: isAnnual ? "annual" : "monthly",
+          seats: tier === "team" ? teamSeats : undefined,
+        }),
       });
 
       if (!response.ok) {
@@ -117,147 +128,79 @@ export default function PricingPage() {
 
   if (!isLoaded || isLoggedIn === null) {
     return (
-      <div className="ml-20 flex justify-center items-center min-h-screen">
-        Loading...
+      <div className="flex justify-center items-center min-h-screen bg-[#d4d7dd]">
+        <div className="animate-pulse text-slate-600">Loading...</div>
       </div>
     );
   }
 
-  const features = [
-    "New leads updated daily",
-    "Comprehensive territory coverage",
-    "Interactive map",
-    "Advanced filters",
-    "Exportable leads and contacts",
-    "Priority support",
-  ];
-
   return (
-    <div className="min-h-screen bg-[#d4d7dd]">
-      {/* Fixed Navbar - matching landing page style */}
-      <header className="fixed z-50 top-0 left-0 right-0 pt-10 pb-6 px-6 sm:px-12">
-        <div className="w-full max-w-7xl mx-auto relative">
-          <div className="relative flex items-center justify-between">
-            <Link
-              href="/"
-              className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
+    <div className="min-h-screen bg-[#d4d7dd] flex flex-col">
+      <Header session={session} hasBanner={false} />
+
+      <main className="flex-1 px-4 pt-24 pb-12">
+        <div className="max-w-lg mx-auto">
+          {/* Page Header */}
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-bold text-slate-900">
+              Choose your plan
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Find restaurant leads before anyone else
+            </p>
+          </div>
+
+          {/* Billing Toggle */}
+          <div className="mb-6">
+            <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
+          </div>
+
+          {/* Pricing Cards - Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <PricingCard
+              tier="pro"
+              isAnnual={isAnnual}
+              onCheckout={() => handleCheckout("pro")}
+              loading={loading}
+              isPaid={isPaid}
+              isLoggedIn={isLoggedIn}
+              onManageSubscription={handleManageSubscription}
+            />
+            <PricingCard
+              tier="team"
+              isAnnual={isAnnual}
+              seats={teamSeats}
+              onSeatsChange={setTeamSeats}
+              onCheckout={() => handleCheckout("team")}
+              loading={loading}
+              isPaid={isPaid}
+              isLoggedIn={isLoggedIn}
+              onManageSubscription={handleManageSubscription}
+            />
+          </div>
+
+          {error && (
+            <p className="mt-4 text-center text-sm text-red-500">{error}</p>
+          )}
+
+          {/* Talk to Sales */}
+          <div className="mt-6 text-center">
+            <a
+              href="https://calendly.com/matt-openingsignal"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-slate-600 hover:text-slate-900 underline"
             >
-              OpeningSignal
-            </Link>
-            <div className="flex items-center gap-8">
-              <Link
-                href="/"
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
-              >
-                Home
-              </Link>
-              <Link
-                href={isLoggedIn && isPaid ? "/restaurantmap" : "/sign-up"}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg whitespace-nowrap"
-              >
-                Find Leads
-                <ArrowUpRight size={16} />
-              </Link>
-            </div>
+              Questions? Talk to sales
+            </a>
           </div>
+
+          {/* FAQ Section */}
+          <FAQSection />
         </div>
-      </header>
+      </main>
 
-      <div className="px-4 pt-32 pb-16">
-        <div className="mx-auto max-w-4xl">
-          {/* Page Title */}
-          <div className="text-center mb-12">
-            <h1 className="text-3xl font-bold">Find new restaurant leads before anyone else</h1>
-            <p className="mt-3 text-muted-foreground">
-              Join hundreds of sales teams using OpeningSignal
-            </p>
-          </div>
-
-        <div className="flex flex-col md:flex-row gap-12 items-center justify-center">
-          {/* Pricing Card */}
-          <div className="w-full max-w-md rounded-xl border border-border bg-secondary/50 p-10 text-center">
-            <p className="text-sm text-muted-foreground tracking-wide">Pro</p>
-
-            <div className="mt-3">
-              <span className="text-5xl font-semibold">$49</span>
-              <span className="text-muted-foreground">/mo</span>
-            </div>
-
-            <p className="mt-2 text-sm text-primary">
-              1 month free
-            </p>
-
-            <ul className="mt-8 space-y-2 text-left text-sm text-muted-foreground">
-              {features.map((feature) => (
-                <li key={feature} className="flex items-center gap-2">
-                  <span className="w-1 h-1 rounded-full bg-muted-foreground/50" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8">
-              {!isLoggedIn ? (
-                <Link
-                  href="/sign-up"
-                  className="block w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 transition"
-                >
-                  Sign Up
-                </Link>
-              ) : isPaid ? (
-                <div className="space-y-3">
-                  <p className="text-green-500 font-medium">You're already a paid subscriber</p>
-                  <button
-                    onClick={handleManageSubscription}
-                    disabled={loading}
-                    className="block w-full rounded-lg border border-border px-6 py-3 font-semibold text-muted-foreground hover:bg-secondary transition disabled:opacity-50"
-                  >
-                    {loading ? "Loading..." : "Manage Subscription"}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={handleCheckout}
-                  disabled={loading}
-                  className="w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 transition disabled:opacity-50"
-                >
-                  {loading ? "Processing..." : "Start Free Trial"}
-                </button>
-              )}
-            </div>
-
-            {error && (
-              <p className="mt-4 text-sm text-red-500">{error}</p>
-            )}
-          </div>
-
-          {/* Side Info */}
-          <div className="w-full max-w-xs space-y-6 text-sm">
-            <div>
-              <p className="font-medium">How it works</p>
-              <p className="mt-1 text-muted-foreground">
-                We scan permits, licenses, and public records daily to surface new restaurant projects in your territory.
-              </p>
-            </div>
-            <div>
-              <p className="font-medium">Who it's for</p>
-              <p className="mt-1 text-muted-foreground">
-                Food & beverage distributors, equipment suppliers, POS vendors, and anyone selling to restaurants.
-              </p>
-            </div>
-            <div>
-              <p className="font-medium">Questions?</p>
-              <p className="mt-1 text-muted-foreground">
-                <a href="mailto:support@openingsignal.com" className="text-primary hover:underline">
-                  Email support@openingsignal.com
-                </a>
-              </p>
-              <p className="mt-2 text-muted-foreground">Cancel anytime.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-      </div>
+      <Footer />
     </div>
   );
 }

@@ -19,7 +19,8 @@ export default function BottomSidebar() {
       pathname?.startsWith("/sign-up") ||
       pathname === "/pricing" ||
       pathname?.startsWith("/restaurantmap") ||
-      pathname?.startsWith("/status");
+      pathname?.startsWith("/status") ||
+      pathname?.startsWith("/industry/");
 
     if (isPublicPageNow) {
       setIsLoaded(true);
@@ -72,7 +73,8 @@ export default function BottomSidebar() {
     pathname?.startsWith("/sign-up") ||
     pathname === "/pricing" ||
     pathname?.startsWith("/restaurantmap") ||
-    pathname?.startsWith("/status");
+    pathname?.startsWith("/status") ||
+    pathname?.startsWith("/industry/");
 
   // Only show sidebar if user is signed in AND not on a public page
   if (!isLoaded || !user || isPublicPage) {

@@ -288,20 +288,35 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, []);
 
   // Track when loading takes too long (3+ seconds)
-  useEffect(() => {
-    let timer: NodeJS.Timeout | null = null;
+  const loadingStartRef = useRef<number | null>(null);
 
+  useEffect(() => {
     if (loading) {
-      timer = setTimeout(() => {
-        setLoadingTooLong(true);
-      }, 3000);
+      // Only set start time if not already set (prevents reset on re-renders)
+      if (loadingStartRef.current === null) {
+        loadingStartRef.current = Date.now();
+      }
+
+      const checkIfTooLong = () => {
+        if (loadingStartRef.current && Date.now() - loadingStartRef.current >= 3000) {
+          setLoadingTooLong(true);
+        }
+      };
+
+      // Check immediately in case we're already past 3 seconds
+      checkIfTooLong();
+
+      // Set up interval to keep checking
+      const interval = setInterval(checkIfTooLong, 500);
+
+      return () => {
+        clearInterval(interval);
+      };
     } else {
+      // Reset when loading ends
+      loadingStartRef.current = null;
       setLoadingTooLong(false);
     }
-
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
   }, [loading]);
 
   // Helper to check if any filters are active

@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
   Store,
+  ExternalLink,
 } from "lucide-react";
 
 interface SignalsDashboardProps {
@@ -112,12 +113,77 @@ export function SignalsDashboard({
               </div>
 
               <div className="flex items-center gap-2 flex-1">
-                {/* Google Maps with closed business - show amber indicator */}
-                {signal.id === "googleMaps" && signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? (
-                  <>
-                    <span className="w-2 h-2 rounded-full flex-shrink-0 bg-amber-500" />
-                    <span className="text-xs text-amber-700">Prior closure</span>
-                  </>
+                {/* Google Maps - large clickable button */}
+                {signal.id === "googleMaps" && signal.present ? (
+                  signal.url ? (
+                    <a
+                      href={signal.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex-1 flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 hover:border-blue-300 transition-colors cursor-pointer"
+                    >
+                      {/* Left side - Status info */}
+                      <div className="flex items-center gap-2">
+                        {signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? (
+                          <>
+                            <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 bg-amber-500" />
+                            <span className="text-sm font-medium text-amber-700">Prior closure at address</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className={cn("w-2.5 h-2.5 rounded-full flex-shrink-0", statusColor)} />
+                            <span className="text-sm font-medium text-gray-900">{signal.status}</span>
+                            {(signal.rating !== undefined && signal.rating !== null) && (
+                              <>
+                                <span className="text-gray-300">|</span>
+                                <span className="flex items-center gap-1">
+                                  <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+                                  <span className="font-semibold text-gray-900">{signal.rating}</span>
+                                </span>
+                                {(signal.reviewCount !== undefined && signal.reviewCount !== null) && (
+                                  <span className="text-gray-600 text-sm">({signal.reviewCount} reviews)</span>
+                                )}
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
+                      {/* Right side - Google Maps link indicator */}
+                      <div className="flex items-center gap-1.5 text-blue-600 font-medium text-sm">
+                        <span>Open in Maps</span>
+                        <ExternalLink className="w-4 h-4" />
+                      </div>
+                    </a>
+                  ) : (
+                    <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-gray-50">
+                      {signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? (
+                        <>
+                          <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 bg-amber-500" />
+                          <span className="text-sm font-medium text-amber-700">Prior closure at address</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className={cn("w-2.5 h-2.5 rounded-full flex-shrink-0", statusColor)} />
+                          <span className="text-sm font-medium text-gray-900">{signal.status}</span>
+                          {(signal.rating !== undefined && signal.rating !== null) && (
+                            <>
+                              <span className="text-gray-300">|</span>
+                              <span className="flex items-center gap-1">
+                                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+                                <span className="font-semibold text-gray-900">{signal.rating}</span>
+                              </span>
+                              {(signal.reviewCount !== undefined && signal.reviewCount !== null) && (
+                                <span className="text-gray-600 text-sm">({signal.reviewCount} reviews)</span>
+                              )}
+                            </>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )
+                ) : signal.id === "googleMaps" ? (
+                  <span className="text-sm text-gray-400">{signal.status || "N/A"}</span>
                 ) : (
                   <span
                     className={cn(
@@ -127,31 +193,8 @@ export function SignalsDashboard({
                   />
                 )}
 
-                {/* Google Maps - show rating with star and review count (only if no closed business) */}
-                {signal.id === "googleMaps" && signal.present && !signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? (
-                  <div className="flex items-center gap-2 text-sm flex-wrap">
-                    <span className="text-gray-900">{signal.status}</span>
-                    {(signal.rating !== undefined && signal.rating !== null) && (
-                      <>
-                        <span className="text-gray-300">|</span>
-                        <span className="flex items-center gap-1">
-                          <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                          <span className="font-medium text-gray-900">{signal.rating}</span>
-                        </span>
-                        {(signal.reviewCount !== undefined && signal.reviewCount !== null) && (
-                          <span className="text-gray-500">({signal.reviewCount} reviews)</span>
-                        )}
-                      </>
-                    )}
-                    {/* Show review count from details if not in dedicated field */}
-                    {!signal.rating && signal.details && signal.details.includes('reviews') && (
-                      <>
-                        <span className="text-gray-300">|</span>
-                        <span className="text-gray-500">{signal.details}</span>
-                      </>
-                    )}
-                  </div>
-                ) : signal.id === "googleMaps" && signal.rawData?.some((d: any) => d.type === 'closed_businesses') ? null : (
+                {/* Non-Google Maps signals */}
+                {signal.id !== "googleMaps" && (
                   <span
                     className={cn(
                       "text-sm",
