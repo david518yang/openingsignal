@@ -198,10 +198,10 @@ function SignalIconsCompact({
     phone: { icon: Phone },
   };
 
-  // Sort signals by chronological order
+  // Sort signals by chronological order, only include present signals
   const orderedSignals = signalOrder
     .map(id => signals.find(s => s.id === id))
-    .filter(Boolean);
+    .filter((s): s is NonNullable<typeof s> => Boolean(s) && s.present);
 
   return (
     <div className="flex items-center gap-1.5">
@@ -210,15 +210,13 @@ function SignalIconsCompact({
         const config = signalIconConfig[signal.id];
         if (!config) return null;
 
-        const statusColor = signal.present
-          ? signal.score >= 70
+        // Since we only show present signals, determine color based on score
+        const statusColor =
+          signal.score >= 70
             ? "text-emerald-600"
             : signal.score >= 40
             ? "text-amber-600"
-            : "text-rose-600"
-          : "text-gray-300";
-
-        const inactiveStyle = !signal.present ? "opacity-40 grayscale" : "";
+            : "text-rose-600";
 
         return (
           <div
@@ -228,7 +226,7 @@ function SignalIconsCompact({
             }`}
           >
             {config.emoji ? (
-              <span className={cn("text-xs", inactiveStyle, signal.id === 'facebook' && signal.present && "text-blue-600 font-bold")}>
+              <span className={cn("text-xs", signal.id === 'facebook' && "text-blue-600 font-bold")}>
                 {config.emoji}
               </span>
             ) : config.iconSrc ? (
@@ -237,9 +235,7 @@ function SignalIconsCompact({
                 alt=""
                 className="w-3.5 h-3.5"
                 style={{
-                  filter: !signal.present
-                    ? "grayscale(100%) opacity(0.4)"
-                    : config.amberFilter
+                  filter: config.amberFilter
                     ? "invert(55%) sepia(98%) saturate(456%) hue-rotate(360deg) brightness(103%) contrast(101%)"
                     : undefined
                 }}
@@ -251,29 +247,27 @@ function SignalIconsCompact({
         );
       })}
 
-      {/* Google Maps last - indicates operational status */}
-      <div
-        className="relative w-4 h-4 flex-shrink-0"
-        title={
-          hasGmaps
-            ? `Google Maps: ${gmaps.business_status || "Found"}${
-                gmaps.rating ? ` | ★${gmaps.rating}` : ""
-              }${
-                gmaps.user_rating_count
-                  ? ` (${gmaps.user_rating_count} reviews)`
-                  : ""
-              }`
-            : "Google Maps: Not found"
-        }
-      >
-        <Image
-          src="/gmaps.png"
-          alt="Google Maps"
-          width={16}
-          height={16}
-          className={cn("w-4 h-4", !hasGmaps && "grayscale opacity-40")}
-        />
-      </div>
+      {/* Google Maps last - only show if present */}
+      {hasGmaps && (
+        <div
+          className="relative w-4 h-4 flex-shrink-0"
+          title={`Google Maps: ${gmaps.business_status || "Found"}${
+            gmaps.rating ? ` | ★${gmaps.rating}` : ""
+          }${
+            gmaps.user_rating_count
+              ? ` (${gmaps.user_rating_count} reviews)`
+              : ""
+          }`}
+        >
+          <Image
+            src="/gmaps.png"
+            alt="Google Maps"
+            width={16}
+            height={16}
+            className="w-4 h-4"
+          />
+        </div>
+      )}
     </div>
   );
 }

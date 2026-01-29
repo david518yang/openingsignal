@@ -1,21 +1,12 @@
 "use client";
 import { useState, useEffect } from "react";
-import { ChevronDown, X, Filter } from "lucide-react";
+import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2 } from "lucide-react";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-
-// Add animation styles
-const animationStyles = `
-  /* No animations - instant rendering for performance */
-`;
 
 interface ControlPanelProps {
   isOpen: boolean;
   onToggle: () => void;
   hasActiveFilters: boolean;
-  confidence: string[];
-  onConfidenceChange: (values: string[]) => void;
-  confidenceOptions: string[];
   zipCode: string[];
   onZipCodeChange: (values: string[]) => void;
   zipCodeOptions: string[];
@@ -24,15 +15,29 @@ interface ControlPanelProps {
   onRecentlyAddedChange?: (value: boolean) => void;
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
+  // Secondary quick filters
+  quickFilters?: {
+    nowOpen: boolean;
+    recentPermits: boolean;
+    recentFiling: boolean;
+    hasAlcoholLicense: boolean;
+    sosActive: boolean;
+  };
+  onQuickFilterChange?: (key: string, value: boolean) => void;
 }
+
+const secondaryFilterConfig = [
+  { key: 'nowOpen', label: 'Now Open', icon: Store, tooltip: 'Already operational per Google Maps' },
+  { key: 'recentPermits', label: 'Recent Permits', icon: HardHat, tooltip: 'Building permit issued in last 90 days' },
+  { key: 'recentFiling', label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
+  { key: 'hasAlcoholLicense', label: 'Alcohol License', icon: Wine, tooltip: 'Has an alcohol license' },
+  { key: 'sosActive', label: 'SOS Active', icon: Building2, tooltip: 'Active status with Secretary of State' },
+];
 
 export function ControlPanel({
   isOpen,
   onToggle,
   hasActiveFilters,
-  confidence,
-  onConfidenceChange,
-  confidenceOptions,
   zipCode,
   onZipCodeChange,
   zipCodeOptions,
@@ -41,24 +46,25 @@ export function ControlPanel({
   onRecentlyAddedChange,
   recentlyAddedCount = 0,
   mostRecentDate,
+  quickFilters,
+  onQuickFilterChange,
 }: ControlPanelProps) {
   const [expandedSections, setExpandedSections] = useState<{
-    confidence: boolean;
     zipCode: boolean;
+    moreFilters: boolean;
   }>({
-    confidence: false,
     zipCode: false,
+    moreFilters: true, // Show more filters by default
   });
   const [isMounted, setIsMounted] = useState(false);
   const [zipCodePaste, setZipCodePaste] = useState("");
-  const [showPasteInput, setShowPasteInput] = useState(false);
 
   // Track if component is mounted to avoid hydration mismatch
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  const toggleSection = (section: "confidence" | "zipCode") => {
+  const toggleSection = (section: "zipCode" | "moreFilters") => {
     setExpandedSections((prev) => ({
       ...prev,
       [section]: !prev[section],
@@ -79,6 +85,11 @@ export function ControlPanel({
     setZipCodePaste("");
   };
 
+  // Count active secondary filters
+  const activeSecondaryCount = quickFilters
+    ? Object.values(quickFilters).filter(Boolean).length
+    : 0;
+
   // Always render both mobile and desktop, let CSS handle visibility
   const isMobile = isMounted
     ? typeof window !== "undefined" && window.innerWidth < 768
@@ -86,9 +97,6 @@ export function ControlPanel({
 
   return (
     <div className="relative">
-      {/* Inject animation styles */}
-      <style>{animationStyles}</style>
-
       {/* Floating Control Button - Mobile Only */}
       <button
         onClick={onToggle}
@@ -118,7 +126,7 @@ export function ControlPanel({
               <div className="flex items-center gap-2">
                 <Filter className="w-5 h-5 text-blue-600" />
                 <h2 className="text-lg font-semibold text-gray-900">
-                  Sort & Filter
+                  More Filters
                 </h2>
               </div>
               <div className="flex items-center gap-2">
@@ -143,55 +151,29 @@ export function ControlPanel({
 
             {/* Content */}
             <div className="p-4 space-y-3">
-              {/* Confidence Filter Section */}
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <button
-                  onClick={() => toggleSection("confidence")}
-                  className="w-full flex items-center justify-between p-3 hover:bg-gray-50 transition-colors bg-gray-50"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-900">
-                      Confidence
-                    </span>
-                    {confidence.length > 0 && (
-                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                        {confidence.length} selected
-                      </span>
-                    )}
-                  </div>
-                  <ChevronDown
-                    className={`w-4 h-4 transition-transform ${
-                      expandedSections.confidence ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {expandedSections.confidence && (
-                  <div className="p-3 space-y-2 border-t border-gray-200">
-                    {confidenceOptions.map((option) => (
-                      <label
-                        key={option}
-                        className="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer"
+              {/* Secondary Quick Filters */}
+              {quickFilters && onQuickFilterChange && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-gray-900">Additional Filters</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
+                      <button
+                        key={key}
+                        onClick={() => onQuickFilterChange(key, !quickFilters[key as keyof typeof quickFilters])}
+                        title={tooltip}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors ${
+                          quickFilters[key as keyof typeof quickFilters]
+                            ? "bg-purple-100 border-purple-300 text-purple-700"
+                            : "bg-gray-50 border-gray-200 text-gray-600"
+                        }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={confidence.includes(option)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              onConfidenceChange([...confidence, option]);
-                            } else {
-                              onConfidenceChange(
-                                confidence.filter((c) => c !== option)
-                              );
-                            }
-                          }}
-                          className="w-4 h-4"
-                        />
-                        <span className="text-sm text-gray-700">{option}</span>
-                      </label>
+                        <Icon className="w-4 h-4" />
+                        {label}
+                      </button>
                     ))}
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Zip Code Filter Section */}
               <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -315,159 +297,140 @@ export function ControlPanel({
 
       {/* Desktop Collapsible Control Panel */}
       {isOpen && !isMobile && (
-        <div className="bg-white border-b border-gray-200">
-          <div className="p-4">
-            {/* Header with Toggle */}
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200">
-              <div className="flex items-center gap-2">
-                <Filter className="w-5 h-5 text-blue-600" />
-                <h2 className="text-base font-semibold text-gray-900">
-                  Filters
-                </h2>
-              </div>
-              <div className="flex items-center gap-2">
-                {hasActiveFilters && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={onClearAll}
-                    className="text-xs text-red-600 hover:bg-red-50"
-                  >
-                    Clear All
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* Content - Desktop always shows expanded sections with smooth animation */}
-            <div className="space-y-4">
-              {/* Confidence Filter Section */}
-              <div className="pt-3 border-t border-gray-200">
-                <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                  Confidence
-                  {confidence.length > 0 && (
-                    <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                      {confidence.length} selected
+        <div className="bg-white">
+          <div className="space-y-4">
+            {/* Secondary Quick Filters */}
+            {quickFilters && onQuickFilterChange && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Additional Filters
+                  {activeSecondaryCount > 0 && (
+                    <span className="ml-2 text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded">
+                      {activeSecondaryCount} active
                     </span>
                   )}
                 </h3>
-                <div className="flex flex-wrap gap-2">
-                  {confidenceOptions.map((option) => (
-                    <label
-                      key={option}
-                      className="flex items-center gap-1 px-2 py-1 rounded cursor-pointer text-xs hover:bg-gray-50 bg-gray-50"
+                <div className="flex flex-wrap gap-1.5">
+                  {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
+                    <button
+                      key={key}
+                      onClick={() => onQuickFilterChange(key, !quickFilters[key as keyof typeof quickFilters])}
+                      title={tooltip}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                        quickFilters[key as keyof typeof quickFilters]
+                          ? "bg-purple-100 border-purple-300 text-purple-700"
+                          : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
+                      }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={confidence.includes(option)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            onConfidenceChange([...confidence, option]);
-                          } else {
-                            onConfidenceChange(
-                              confidence.filter((c) => c !== option)
-                            );
-                          }
-                        }}
-                        className="w-3 h-3"
-                      />
-                      <span className="text-gray-700">{option}</span>
-                    </label>
+                      <Icon className="w-3.5 h-3.5" />
+                      {label}
+                    </button>
                   ))}
                 </div>
               </div>
+            )}
 
-              {/* Zip Code Filter Section */}
-              <div className="pt-3 border-t border-gray-200 space-y-2">
-                <h3 className="text-sm font-semibold text-gray-900">
-                  Zip Codes
-                  {zipCode.length > 0 && (
-                    <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                      {zipCode.length} selected
-                    </span>
-                  )}
-                </h3>
-
-                <div className="space-y-2">
-                  <input
-                    type="text"
-                    value={zipCodePaste}
-                    onChange={(e) => setZipCodePaste(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddZipCodes();
-                      }
-                    }}
-                    placeholder="e.g., 90210 90211 90212"
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
-                  />
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={handleAddZipCodes}
-                    className="w-full text-xs"
-                  >
-                    Add Zip Code(s)
-                  </Button>
-                </div>
-
+            {/* Zip Code Filter Section */}
+            <div className="pt-3 border-t border-gray-200 space-y-2">
+              <h3 className="text-sm font-semibold text-gray-900">
+                Territory (Zip Codes)
                 {zipCode.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium text-gray-700">
-                      Selected Zip Codes:
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {zipCode.map((z) => (
-                        <div
-                          key={z}
-                          className="flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs"
-                        >
-                          <span>{z}</span>
-                          <button
-                            onClick={() =>
-                              onZipCodeChange(zipCode.filter((zc) => zc !== z))
-                            }
-                            className="ml-1 text-blue-600 hover:text-blue-800 font-semibold"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                    {zipCode.length} selected
+                  </span>
                 )}
+              </h3>
+
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={zipCodePaste}
+                  onChange={(e) => setZipCodePaste(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddZipCodes();
+                    }
+                  }}
+                  placeholder="e.g., 90210 90211 90212"
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                />
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={handleAddZipCodes}
+                  className="w-full text-xs"
+                >
+                  Add Zip Code(s)
+                </Button>
               </div>
 
-              {/* Recently Added Filter Section */}
-              {recentlyAddedCount > 0 && mostRecentDate && (
-                <div className="pt-3 border-t border-gray-200 space-y-2">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showRecentlyAdded}
-                      onChange={(e) =>
-                        onRecentlyAddedChange?.(e.target.checked)
-                      }
-                      className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
-                    />
-                    <div>
-                      <h3 className="text-sm font-semibold text-gray-900">
-                        Recently Added
-                      </h3>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {recentlyAddedCount} restaurants added on{" "}
-                        {new Date(mostRecentDate).toLocaleDateString("en-US", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </p>
-                    </div>
-                  </label>
+              {zipCode.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {zipCode.map((z) => (
+                      <div
+                        key={z}
+                        className="flex items-center gap-1 px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs"
+                      >
+                        <span>{z}</span>
+                        <button
+                          onClick={() =>
+                            onZipCodeChange(zipCode.filter((zc) => zc !== z))
+                          }
+                          className="ml-1 text-blue-600 hover:text-blue-800 font-semibold"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
+
+            {/* Recently Added Filter Section */}
+            {recentlyAddedCount > 0 && mostRecentDate && (
+              <div className="pt-3 border-t border-gray-200 space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showRecentlyAdded}
+                    onChange={(e) =>
+                      onRecentlyAddedChange?.(e.target.checked)
+                    }
+                    className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
+                  />
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      Recently Added
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {recentlyAddedCount} restaurants added on{" "}
+                      {new Date(mostRecentDate).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </p>
+                  </div>
+                </label>
+              </div>
+            )}
+
+            {/* Clear All Button */}
+            {hasActiveFilters && (
+              <div className="pt-3 border-t border-gray-200">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onClearAll}
+                  className="w-full text-xs text-red-600 hover:bg-red-50"
+                >
+                  Clear All Filters
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       )}

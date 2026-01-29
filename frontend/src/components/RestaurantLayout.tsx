@@ -5,7 +5,6 @@ import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
 import { RestaurantMapView as RestaurantMap } from "./RestaurantMapView";
-import { FilterPanel } from "./FilterPanel";
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -38,8 +37,7 @@ import {
   HardHat,
   FileText,
   Building2,
-  ChevronDown,
-  ChevronUp,
+  RefreshCw,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { DeepDiveModal } from "./DeepDiveModal";
@@ -56,6 +54,7 @@ interface RestaurantLayoutProps {
 const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingTooLong, setLoadingTooLong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
@@ -94,17 +93,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [detailPanelRestaurant, setDetailPanelRestaurant] = useState<Restaurant | null>(null);
 
   const [selectedFilters, setSelectedFilters] = useState<{
-    confidence: string[];
     zip_code: string[];
   }>({
-    confidence: [],
     zip_code: [],
   });
   const [filterOptions, setFilterOptions] = useState<{
-    confidence_options: string[];
     zip_code_options: string[];
   }>({
-    confidence_options: [],
     zip_code_options: [],
   });
   // Track if we've loaded initial zip options (don't overwrite with filtered results)
@@ -123,7 +118,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Quick Filter State for Sales Reps
   const [quickFilters, setQuickFilters] = useState({
-    // Primary filters
+    // Primary filters (visible as buttons)
     notOpenYet: false, // Not yet operational - best leads
     openingThisWeek: false,
     openingThisMonth: false,
@@ -131,14 +126,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     hasPhone: false,
     strongSignal: false,
     newLeads: false,
-    // Secondary filters
+    // Secondary filters (in Filters popover)
     nowOpen: false,
     recentPermits: false,
     recentFiling: false,
     hasAlcoholLicense: false,
     sosActive: false,
   });
-  const [showSecondaryFilters, setShowSecondaryFilters] = useState(false);
 
   // Filter button configuration with explanations
   const primaryFilters = [
@@ -293,10 +287,26 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     loadProfileZipcodes();
   }, []);
 
+  // Track when loading takes too long (3+ seconds)
+  useEffect(() => {
+    let timer: NodeJS.Timeout | null = null;
+
+    if (loading) {
+      timer = setTimeout(() => {
+        setLoadingTooLong(true);
+      }, 3000);
+    } else {
+      setLoadingTooLong(false);
+    }
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [loading]);
+
   // Helper to check if any filters are active
   const hasActiveQuickFilters = Object.values(quickFilters).some(Boolean);
   const hasActiveFilters =
-    selectedFilters.confidence.length > 0 ||
     selectedFilters.zip_code.length > 0 ||
     showRecentlyAdded ||
     hasActiveQuickFilters;
@@ -337,10 +347,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         const data = await api.getRestaurants({
           page: 1,
           per_page: perPage,
-          confidence:
-            selectedFilters.confidence.length > 0
-              ? selectedFilters.confidence
-              : undefined,
           zip_code:
             selectedFilters.zip_code.length > 0
               ? selectedFilters.zip_code
@@ -418,16 +424,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             new Set([...allZipCodes, ...profileZipCodes])
           ).sort();
           setFilterOptions({
-            confidence_options: data.filters?.confidence_options || [],
             zip_code_options: combinedZipCodes,
           });
           setHasLoadedInitialZipOptions(true);
-        } else {
-          // Only update confidence options, keep existing zip options
-          setFilterOptions((prev) => ({
-            ...prev,
-            confidence_options: data.filters?.confidence_options || [],
-          }));
         }
 
         setLoading(false);
@@ -468,10 +467,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       const data = await api.getRestaurants({
         page: nextPage,
         per_page: 200,
-        confidence:
-          selectedFilters.confidence.length > 0
-            ? selectedFilters.confidence
-            : undefined,
         zip_code:
           selectedFilters.zip_code.length > 0
             ? selectedFilters.zip_code
@@ -868,7 +863,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   const handleClearAllFilters = () => {
     setSelectedFilters({
-      confidence: [],
       zip_code: [],
     });
     setQuickFilters({
@@ -888,7 +882,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       sosActive: false,
     });
     setShowRecentlyAdded(false);
-    setShowSecondaryFilters(false);
   };
 
   const handleRestaurantSelect = (restaurant: Restaurant) => {
@@ -1254,17 +1247,24 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           isOpen={showControlPanel}
           onToggle={() => setShowControlPanel(!showControlPanel)}
           hasActiveFilters={hasActiveFilters}
-          confidence={selectedFilters.confidence}
-          onConfidenceChange={(values) =>
-            setSelectedFilters((prev) => ({ ...prev, confidence: values }))
-          }
-          confidenceOptions={filterOptions.confidence_options}
           zipCode={selectedFilters.zip_code}
           onZipCodeChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
           }
           zipCodeOptions={filterOptions.zip_code_options}
           onClearAll={handleClearAllFilters}
+          showRecentlyAdded={showRecentlyAdded}
+          onRecentlyAddedChange={setShowRecentlyAdded}
+          recentlyAddedCount={recentlyAddedIds.size}
+          mostRecentDate={mostRecentDate}
+          quickFilters={{
+            nowOpen: quickFilters.nowOpen,
+            recentPermits: quickFilters.recentPermits,
+            recentFiling: quickFilters.recentFiling,
+            hasAlcoholLicense: quickFilters.hasAlcoholLicense,
+            sosActive: quickFilters.sosActive,
+          }}
+          onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
         />
 
         {/* Mobile Quick Filters */}
@@ -1286,39 +1286,16 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 {label}
               </button>
             ))}
-            {/* More filters toggle */}
-            <button
-              onClick={() => setShowSecondaryFilters(!showSecondaryFilters)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border whitespace-nowrap transition-colors ${
-                showSecondaryFilters || secondaryFilters.some(f => quickFilters[f.key])
-                  ? "bg-purple-100 border-purple-300 text-purple-700"
-                  : "bg-gray-50 border-gray-200 text-gray-600"
-              }`}
-            >
-              More
-              {showSecondaryFilters ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
+            {hasActiveQuickFilters && (
+              <button
+                onClick={handleClearAllFilters}
+                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border border-gray-200 text-gray-500 whitespace-nowrap transition-colors"
+              >
+                <X className="w-3 h-3" />
+                Clear
+              </button>
+            )}
           </div>
-          {/* Secondary Filters Row */}
-          {showSecondaryFilters && (
-            <div className="flex gap-1.5 min-w-max mt-2">
-              {secondaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
-                <button
-                  key={key}
-                  onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
-                  title={tooltip}
-                  className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border whitespace-nowrap transition-colors ${
-                    quickFilters[key]
-                      ? "bg-purple-100 border-purple-300 text-purple-700"
-                      : "bg-gray-50 border-gray-200 text-gray-600"
-                  }`}
-                >
-                  <Icon className="w-3 h-3" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Mobile Content */}
@@ -1469,11 +1446,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
               {/* Restaurant List */}
               <div className="p-3 space-y-3">
                 {loading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                    <span className="ml-3 text-gray-600">
-                      Loading restaurants...
-                    </span>
+                  <div className="flex flex-col items-center justify-center py-8">
+                    <div className="flex items-center">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                      <span className="ml-3 text-gray-600">
+                        Loading restaurants...
+                      </span>
+                    </div>
+                    {loadingTooLong && (
+                      <button
+                        onClick={() => window.location.reload()}
+                        className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700"
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        Taking too long? Refresh
+                      </button>
+                    )}
                   </div>
                 ) : error ? (
                   <div className="text-center py-8">
@@ -1634,10 +1622,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         />
                       </svg>
                       <span style={{ color: "#0B1215" }}>Filters</span>
-                      {(selectedFilters.confidence.length > 0 || selectedFilters.zip_code.length > 0) && (
+                      {(selectedFilters.zip_code.length > 0 || secondaryFilters.some(f => quickFilters[f.key]) || showRecentlyAdded) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
-                          {selectedFilters.confidence.length +
-                            selectedFilters.zip_code.length}
+                          {selectedFilters.zip_code.length +
+                            secondaryFilters.filter(f => quickFilters[f.key]).length +
+                            (showRecentlyAdded ? 1 : 0)}
                         </span>
                       )}
                     </Button>
@@ -1647,14 +1636,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       isOpen={true}
                       onToggle={() => {}}
                       hasActiveFilters={hasActiveFilters}
-                      confidence={selectedFilters.confidence}
-                      onConfidenceChange={(values) =>
-                        setSelectedFilters((prev) => ({
-                          ...prev,
-                          confidence: values,
-                        }))
-                      }
-                      confidenceOptions={filterOptions.confidence_options}
                       zipCode={selectedFilters.zip_code}
                       onZipCodeChange={(values) =>
                         setSelectedFilters((prev) => ({
@@ -1668,12 +1649,20 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       onRecentlyAddedChange={setShowRecentlyAdded}
                       recentlyAddedCount={recentlyAddedIds.size}
                       mostRecentDate={mostRecentDate}
+                      quickFilters={{
+                        nowOpen: quickFilters.nowOpen,
+                        recentPermits: quickFilters.recentPermits,
+                        recentFiling: quickFilters.recentFiling,
+                        hasAlcoholLicense: quickFilters.hasAlcoholLicense,
+                        sosActive: quickFilters.sosActive,
+                      }}
+                      onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
                     />
                   </PopoverContent>
                 </Popover>
               </div>
 
-              {/* Quick Filter Buttons - Primary Row */}
+              {/* Quick Filter Buttons */}
               <div className="flex flex-wrap gap-1.5 pt-2">
                 {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
                   <button
@@ -1690,18 +1679,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                     {label}
                   </button>
                 ))}
-                {/* More filters toggle */}
-                <button
-                  onClick={() => setShowSecondaryFilters(!showSecondaryFilters)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
-                    showSecondaryFilters || secondaryFilters.some(f => quickFilters[f.key])
-                      ? "bg-purple-100 border-purple-300 text-purple-700"
-                      : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
-                  }`}
-                >
-                  More
-                  {showSecondaryFilters ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                </button>
                 {hasActiveQuickFilters && (
                   <button
                     onClick={handleClearAllFilters}
@@ -1712,26 +1689,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   </button>
                 )}
               </div>
-              {/* Quick Filter Buttons - Secondary Row */}
-              {showSecondaryFilters && (
-                <div className="flex flex-wrap gap-1.5 pt-1.5">
-                  {secondaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
-                    <button
-                      key={key}
-                      onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
-                      title={tooltip}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
-                        quickFilters[key]
-                          ? "bg-purple-100 border-purple-300 text-purple-700"
-                          : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
-                      }`}
-                    >
-                      <Icon className="w-3 h-3" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
 
@@ -1744,6 +1701,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   <p className="text-muted-foreground text-sm font-medium">
                     Loading...
                   </p>
+                  {loadingTooLong && (
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      Taking too long? Refresh
+                    </button>
+                  )}
                 </div>
               ) : error ? (
                 <div className="p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
