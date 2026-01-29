@@ -59,11 +59,20 @@ const nextConfig = {
   },
 };
 
-module.exports = withSentryConfig(nextConfig, {
+// Only enable Sentry source map upload if auth token is set
+const sentryOptions = {
   org: "openingsignal",
-  project: "openingsignal",
-  silent: !process.env.CI,
+  project: "javascript-nextjs",
+  silent: true,
   widenClientFileUpload: true,
   hideSourceMaps: true,
   disableLogger: true,
-});
+  // Disable source map upload if no auth token (allows build to succeed)
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+  },
+};
+
+module.exports = process.env.SENTRY_AUTH_TOKEN 
+  ? withSentryConfig(nextConfig, sentryOptions)
+  : nextConfig;
