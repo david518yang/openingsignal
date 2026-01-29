@@ -447,7 +447,7 @@ function evaluatePhone(restaurant: Restaurant): SignalSource {
   // Collect all phone numbers from various sources
   const phones: string[] = [];
   
-  if (phoneNumbers && phoneNumbers.length > 0) {
+  if (Array.isArray(phoneNumbers) && phoneNumbers.length > 0) {
     phoneNumbers.forEach((p: any) => {
       if (typeof p === 'string' && p.trim()) {
         phones.push(p.trim());

@@ -371,7 +371,7 @@ export function RestaurantDetailPanel({
                 </div>
               </div>
 
-              {restaurant.phone_numbers && restaurant.phone_numbers.length > 0 && (
+              {Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0 && (
                 <div className="flex items-start gap-2">
                   <span className="text-gray-500 min-w-[80px]">Phones:</span>
                   <div className="flex-1 space-y-1">

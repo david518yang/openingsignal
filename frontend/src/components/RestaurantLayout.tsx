@@ -980,7 +980,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper function to check if restaurant has a phone number
   const hasPhoneNumber = (restaurant: Restaurant): boolean => {
-    if (restaurant.phone_numbers && restaurant.phone_numbers.length > 0) return true;
+    if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) return true;
     if (Array.isArray(restaurant.people)) {
       for (const person of restaurant.people) {
         if (person?.phone_number) return true;
