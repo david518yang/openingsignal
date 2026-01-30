@@ -393,19 +393,6 @@ export default function IndustryPageTemplate({
           </div>
         </section>
 
-        {/* Map Preview Section */}
-        <section className="px-4 sm:px-6 pb-16">
-          <div className="max-w-6xl mx-auto">
-            <h3 className="text-center text-lg font-semibold text-slate-900 mb-6">Everything you need to close</h3>
-            <div className="rounded-xl overflow-hidden shadow-2xl border border-slate-200">
-              <img
-                src="/images/restaurant-map-view.png"
-                alt="OpeningSignal restaurant map view"
-                className="w-full h-auto"
-              />
-            </div>
-          </div>
-        </section>
       </main>
 
       <Footer />
