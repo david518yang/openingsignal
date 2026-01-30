@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
-import { Check, Circle } from "lucide-react";
+import { Check, Circle, Globe } from "lucide-react";
 
 export default function LeadShowcaseSection() {
   const ref = useRef<HTMLElement>(null);
@@ -67,104 +67,137 @@ export default function LeadShowcaseSection() {
           </motion.h2>
         </motion.div>
 
-        {/* Lead Card */}
+        {/* Map with Floating Card */}
         <motion.div
-          className="max-w-xl mx-auto"
+          className="relative max-w-5xl mx-auto"
           initial="hidden"
           animate={isInView ? "visible" : "hidden"}
           variants={cardVariants}
         >
-          <div className="rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden transition-shadow duration-300 hover:shadow-lg">
-            {/* Header */}
-            <div className="px-5 py-4 border-b border-slate-100">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-semibold text-slate-900">Sakura Kitchen</h3>
-                  <p className="text-sm text-slate-400">4827 Melrose Ave, Los Angeles</p>
+          {/* Map Image */}
+          <div className="rounded-xl overflow-hidden shadow-lg border border-slate-200">
+            <img
+              src="/images/restaurant-map-view.png"
+              alt="OpeningSignal restaurant map view"
+              className="w-full h-auto"
+            />
+          </div>
+
+          {/* Floating Lead Card */}
+          <div className="absolute top-6 right-6 w-96 hidden lg:block">
+            <div className="rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+              {/* Header */}
+              <div className="px-5 py-4 border-b border-slate-100">
+                <div className="flex items-center justify-between mb-1">
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base">Boo&apos;s Silverlake</h3>
+                    <p className="text-sm text-slate-500">4501 Fountain Ave, Los Angeles, CA 90029</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-slate-900">Jan-Apr 2026</p>
+                    <p className="text-xs text-slate-400">Est. Opening</p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-medium text-slate-900">Apr-May 2026</p>
-                  <p className="text-xs text-slate-400">Est. Opening</p>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="text-[10px] font-medium text-amber-700 bg-amber-100 px-2 py-0.5 rounded">Early Signal 34%</span>
+                  <span className="text-[10px] font-medium text-blue-700 bg-blue-100 px-2 py-0.5 rounded">New</span>
+                </div>
+
+                {/* Timeline */}
+                <div className="mt-4 flex items-center gap-0.5">
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center">
+                      <Check className="w-3 h-3 text-white" />
+                    </div>
+                    <span className="text-[8px] text-slate-600 whitespace-nowrap">Business</span>
+                  </div>
+                  <div className="flex-1 h-0.5 bg-emerald-500 -mt-4" />
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center">
+                      <Check className="w-3 h-3 text-white" />
+                    </div>
+                    <span className="text-[8px] text-slate-600 whitespace-nowrap">Permit</span>
+                  </div>
+                  <div className="flex-1 h-0.5 bg-slate-200 -mt-4" />
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center">
+                      <Circle className="w-2 h-2 text-slate-400" />
+                    </div>
+                    <span className="text-[8px] text-slate-500 whitespace-nowrap">Health</span>
+                  </div>
+                  <div className="flex-1 h-0.5 bg-slate-200 -mt-4" />
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center">
+                      <Circle className="w-2 h-2 text-slate-400" />
+                    </div>
+                    <span className="text-[8px] text-slate-500 whitespace-nowrap">Alcohol</span>
+                  </div>
+                  <div className="flex-1 h-0.5 bg-slate-200 -mt-4" />
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center">
+                      <Circle className="w-2 h-2 text-slate-400" />
+                    </div>
+                    <span className="text-[8px] text-slate-500 whitespace-nowrap">Opening</span>
+                  </div>
                 </div>
               </div>
 
-              {/* Timeline */}
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-0.5">
-                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3 text-white" />
-                  </div>
-                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Business Registration</span>
-                </div>
-                <div className="hidden sm:block flex-1 h-0.5 bg-emerald-500 -mt-6" />
-                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3 text-white" />
-                  </div>
-                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Building Permit</span>
-                </div>
-                <div className="hidden sm:block flex-1 h-0.5 bg-emerald-500 -mt-6" />
-                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3 text-white" />
-                  </div>
-                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Health Inspection</span>
-                </div>
-                <div className="hidden sm:block flex-1 h-0.5 bg-emerald-500 -mt-6" />
-                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
-                  <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3 text-white" />
-                  </div>
-                  <span className="text-xs sm:text-[8px] text-slate-700 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Alcohol License</span>
-                </div>
-                <div className="hidden sm:block flex-1 h-0.5 bg-slate-200 -mt-6" />
-                <div className="flex items-center gap-3 sm:flex-col sm:items-center sm:gap-1">
-                  <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
-                    <Circle className="w-2 h-2 text-slate-400" />
-                  </div>
-                  <span className="text-xs sm:text-[8px] text-slate-500 font-medium sm:whitespace-nowrap sm:text-center leading-tight">Grand Opening</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Details */}
-            <div className="px-5 py-4 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div>
-                  <p className="text-xs text-slate-400">Entity</p>
-                  <p className="text-sm text-slate-900">Sakura Kitchen LLC</p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-400">Concept</p>
-                  <p className="text-sm text-slate-900">Fast Casual Japanese</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-xs text-slate-400">Building Permit</p>
-                <p className="text-sm text-slate-900">$125,000 - Commercial Kitchen Buildout</p>
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="text-xs text-slate-400">Alcohol License</p>
-                  <span className="text-[10px] font-medium text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">APPROVED</span>
-                </div>
-                <p className="text-sm text-slate-900">Type 41 - ON-SALE BEER AND WINE</p>
-              </div>
-            </div>
-
-            {/* Contact */}
-            <div className="px-5 py-4 bg-slate-50 border-t border-slate-100">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-white font-medium">
-                    MC
+              {/* Details */}
+              <div className="px-5 py-4 space-y-3 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-slate-400 mb-0.5">Entity</p>
+                    <p className="text-slate-900 font-medium">Boo&apos;s Silverlake, LLC</p>
                   </div>
                   <div>
-                    <p className="font-medium text-slate-900">Michael Chen</p>
-                    <p className="text-sm text-slate-500">Owner</p>
+                    <p className="text-xs text-slate-400 mb-0.5">Concept</p>
+                    <p className="text-slate-900 font-medium">Limited-Service Restaurant</p>
                   </div>
                 </div>
-                <span className="text-sm text-slate-700">(323) 555-0892</span>
+                <div>
+                  <p className="text-xs text-slate-400 mb-0.5">Building Permits</p>
+                  <p className="text-slate-900">$50,000 - Interior tenant improvement, hood & ansul removal</p>
+                  <p className="text-slate-900">$95,000 - Combine 3 kitchen bays at catering shop</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-400 mb-0.5">ABC License</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-slate-900">Type 14 - Public Warehouse</p>
+                    <span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">WITHDRAWN</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Web Presence */}
+              <div className="px-5 py-3 border-t border-slate-100 flex flex-wrap gap-2">
+                <a href="https://www.boosphilly.com/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-md hover:bg-blue-100 transition-colors">
+                  <Globe className="w-3.5 h-3.5" />
+                  boosphilly.com
+                </a>
+                <a href="https://www.yelp.com/biz/boos-philly-cheesesteaks-silverlake-los-angeles-2" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs text-red-600 bg-red-50 px-2.5 py-1.5 rounded-md hover:bg-red-100 transition-colors">
+                  <img src="/icons/yelp_icon.svg" alt="Yelp" className="w-3.5 h-3.5" />
+                  yelp.com
+                </a>
+                <a href="https://www.facebook.com/Boosphillysilverlake/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs text-blue-700 bg-blue-50 px-2.5 py-1.5 rounded-md hover:bg-blue-100 transition-colors">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                  facebook.com
+                </a>
+              </div>
+
+              {/* Contact */}
+              <div className="px-5 py-4 bg-slate-50 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center text-white text-sm font-medium">
+                      ZS
+                    </div>
+                    <div>
+                      <p className="font-semibold text-slate-900 text-sm">Zabrina Schultz</p>
+                      <p className="text-xs text-slate-500">Filing Agent</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-medium text-slate-700">(323) 661-1955</span>
+                </div>
               </div>
             </div>
           </div>

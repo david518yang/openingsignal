@@ -223,15 +223,20 @@ export default function IndustryPageTemplate({
                             index === 0 ? "bg-transparent" : index <= engageAt ? "bg-emerald-400" : "bg-slate-200"
                           }`}
                         />
-                        <div
-                          className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
-                            index === engageAt
-                              ? "bg-emerald-500"
-                              : index < engageAt
-                                ? "bg-emerald-400"
-                                : "bg-slate-300"
-                          }`}
-                        />
+                        <div className="relative flex-shrink-0">
+                          {index === engageAt && (
+                            <div className="absolute inset-0 w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping opacity-75" />
+                          )}
+                          <div
+                            className={`relative w-2.5 h-2.5 rounded-full ${
+                              index === engageAt
+                                ? "bg-emerald-500"
+                                : index < engageAt
+                                  ? "bg-emerald-400"
+                                  : "bg-slate-300"
+                            }`}
+                          />
+                        </div>
                         <div
                           className={`flex-1 h-0.5 ${
                             index === timelineSteps.length - 1 ? "bg-transparent" : index < engageAt ? "bg-emerald-400" : "bg-slate-200"
@@ -384,6 +389,20 @@ export default function IndustryPageTemplate({
                   <ArrowRight size={16} />
                 </Link>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Map Preview Section */}
+        <section className="px-4 sm:px-6 pb-16">
+          <div className="max-w-6xl mx-auto">
+            <h3 className="text-center text-lg font-semibold text-slate-900 mb-6">Everything you need to close</h3>
+            <div className="rounded-xl overflow-hidden shadow-2xl border border-slate-200">
+              <img
+                src="/images/restaurant-map-view.png"
+                alt="OpeningSignal restaurant map view"
+                className="w-full h-auto"
+              />
             </div>
           </div>
         </section>

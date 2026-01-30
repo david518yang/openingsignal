@@ -38,6 +38,10 @@ const WEIGHTS = {
 function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   const gmaps = (restaurant.evidence as any)?.google_maps;
 
+  // Extract closed businesses at address data (handle both singular and plural keys)
+  const closedBusinesses = gmaps?.closed_business_at_address || gmaps?.closed_businesses_at_address;
+  const hasClosedBusinessData = closedBusinesses?.detected && closedBusinesses?.businesses?.length > 0;
+
   if (!gmaps) {
     return {
       id: 'googleMaps',
@@ -57,6 +61,33 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   // Only consider it a real listing if there's actual Places API business data
   // (not just a place_id which could be residential)
   const hasRealListing = isOperational || rating || reviewCount;
+
+  // Generate Google Maps URL - prefer place_id if available
+  let mapsUrl: string | undefined;
+  if (gmaps.place_id) {
+    mapsUrl = `https://www.google.com/maps/place/?q=place_id:${gmaps.place_id}`;
+  } else if (restaurant.address) {
+    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurant.address)}`;
+  }
+
+  // If no real listing but has closed predecessor business - still valuable signal
+  if (!hasRealListing && hasClosedBusinessData) {
+    const closedBiz = closedBusinesses.businesses[0];
+    return {
+      id: 'googleMaps',
+      name: 'Google Maps',
+      icon: 'MapPin',
+      present: true, // Mark as present since we have useful data
+      score: 40, // Lower score since not yet on Maps, but still a signal
+      status: 'Prior closure',
+      details: closedBiz?.name ? `${closedBiz.name} closed` : 'Previous tenant closed',
+      url: mapsUrl,
+      rawData: [{
+        type: 'closed_businesses',
+        ...closedBusinesses,
+      }],
+    };
+  }
 
   if (!hasRealListing) {
     // No actual business data from Places API
@@ -95,18 +126,6 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   let status = 'Has reviews';
   if (isOperational) {
     status = 'Operational';
-  }
-
-  // Extract closed businesses at address data
-  const closedBusinesses = gmaps.closed_businesses_at_address;
-  const hasClosedBusinessData = closedBusinesses?.found && closedBusinesses?.businesses?.length > 0;
-
-  // Generate Google Maps URL - prefer place_id if available
-  let mapsUrl: string | undefined;
-  if (gmaps.place_id) {
-    mapsUrl = `https://www.google.com/maps/place/?q=place_id:${gmaps.place_id}`;
-  } else if (restaurant.address) {
-    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurant.address)}`;
   }
 
   return {
