@@ -1,7 +1,8 @@
 import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
 
 export const metadata = {
-  title: "New Restaurant Leads for Food & Beverage Distributors | OpeningSignal",
+  title:
+    "New Restaurant Leads for Food & Beverage Distributors | OpeningSignal",
   description:
     "Reach new restaurants before they've locked in their suppliers. Get leads during the permit and licensing phase.",
 };
@@ -11,66 +12,75 @@ export default function FoodDistributorsPage() {
     <IndustryPageTemplate
       headline="Land New Accounts Before They Open"
       badges={[
-        { value: "2-4 months", label: "before supplier lock-in" },
-        { value: "$30K-80K", label: "first-year purchases" },
-        { value: "15-25%", label: "margin opportunity" },
+        { value: "3-4 mo", label: "before opening" },
+        { value: "$30-80K", label: "first-year value" },
+        { value: "15-25%", label: "margin" },
       ]}
+      strikeZone={{
+        timing: "3-4 months pre-opening",
+        phase: "Menu Development",
+        uxHook: "Reach restaurants while they're choosing suppliers",
+        valueProposition:
+          "Chefs finalize menus and supplier relationships months before opening. We aggregate permits and filings into a single feed so you can find new restaurants during menu development—when supplier decisions are still being made.",
+        image: "/images/food-distributors.jpg",
+      }}
       timelineSteps={[
-        "Lease Signed",
-        "Menu Planning",
-        "Supplier Selection",
-        "Buildout",
-        "Soft Open",
+        { event: "Lease Signed", timing: "6-8 mo" },
+        { event: "Menu Planning", timing: "4-5 mo" },
+        { event: "Supplier Selection", timing: "3-4 mo" },
+        { event: "Buildout", timing: "1-3 mo" },
+        { event: "Soft Open" },
       ]}
       engageAt={1}
-      keyMetric={{ value: 25, suffix: "K+", label: "lifetime value per account" }}
+      insight={{
+        text: "Chefs build recipes around their suppliers. Once a menu is locked in with specific ingredients and portion specs, switching distributors means rewriting the playbook.",
+      }}
       painPoints={[
         {
           icon: "lock",
-          headline: "Once they have a supplier, switching is painful",
-          tooltip: "The best time to win an account is before habits form.",
+          headline: "Switching suppliers is painful once habits form",
         },
         {
           icon: "network",
-          headline: "Your referral network only goes so far",
-          tooltip: "Every gap in your network is a deal going to Sysco.",
+          headline: "Referral networks miss new concepts",
         },
         {
           icon: "chart",
-          headline: "You need more at-bats to hit your number",
-          tooltip: "Distribution is a volume game — more leads, more wins.",
+          headline: "Need more at-bats to hit quota",
         },
       ]}
       dataSources={[
-        "Health Dept Plan Reviews",
-        "ABC License Applications",
+        "Health Permits",
+        "ABC Licenses",
         "Business Filings",
         "Building Permits",
+        "Instagram",
+        "Food Blogs",
       ]}
       useCases={[
         { icon: "target", title: "New Account Prospecting" },
         { icon: "network", title: "Route Planning" },
-        { icon: "chart", title: "Concept Targeting" },
+        { icon: "chart", title: "Concept Filtering" },
       ]}
-      roiBreakeven={{ deals: 1, label: "account pays for years" }}
+      roiBreakeven={{ deals: 1, label: "account to break even" }}
       roiItems={[
-        { label: "First-year purchases", value: "$30K-$80K" },
-        { label: "Your margin", value: "15-25%" },
+        { label: "First-year purchases", value: "$30K-$80K+" },
+        { label: "Typical margin", value: "15-25%" },
         { label: "Lifetime value", value: "$25K-$100K+" },
       ]}
       faqs={[
         {
           question: "How do I know what kind of restaurant it is?",
           answer:
-            "We use concept indicators from business names and AI classification to help you understand what type of restaurant is opening.",
+            "We classify concepts using business names and permit data. You can filter by likely restaurant type.",
         },
         {
-          question: "We focus on a specific segment — can I filter?",
+          question: "Can I filter by segment?",
           answer:
-            "Yes, you can filter by concept type, geography, permit type, and more to find restaurants that match your specialty.",
+            "Yes—filter by geography, permit stage, and concept indicators to focus on your target accounts.",
         },
       ]}
-      finalHeadline="Your competitors are driving past new restaurants they don't know exist"
+      finalHeadline="Find new accounts earlier in the process"
     />
   );
 }

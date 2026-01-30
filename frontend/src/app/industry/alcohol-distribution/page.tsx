@@ -11,67 +11,76 @@ export default function AlcoholDistributionPage() {
     <IndustryPageTemplate
       headline="Reach Them While Building the Bar Program"
       badges={[
-        { value: "2-3 months", label: "before beverage lock-in" },
-        { value: "$20K-100K", label: "first-year purchases" },
-        { value: "10+ years", label: "account lifetime" },
+        { value: "4-6 mo", label: "before opening" },
+        { value: "$20-100K", label: "first-year value" },
+        { value: "Daily", label: "ABC updates" },
       ]}
+      strikeZone={{
+        timing: "4-6 months pre-opening",
+        phase: "ABC License Filed",
+        uxHook: "See liquor license applications as they're filed",
+        valueProposition:
+          "We scan Alcohol Beverage Control records daily and match them with other permit data, so you can see who's opening a bar or restaurant with an alcohol program and reach them early.",
+        image: "/images/alcohol-distribution.jpg",
+      }}
       timelineSteps={[
-        "Lease",
-        "ABC Application",
-        "Menu Planning",
-        "Bar Design",
-        "Inventory",
-        "Opening",
+        { event: "Lease", timing: "6-8 mo" },
+        { event: "ABC Filed", timing: "4-6 mo" },
+        { event: "Menu Planning", timing: "3-4 mo" },
+        { event: "Bar Design", timing: "2-3 mo" },
+        { event: "Inventory", timing: "2-4 wks" },
+        { event: "Opening" },
       ]}
       engageAt={1}
-      keyMetric={{ value: 10, suffix: "+", label: "year relationships" }}
+      insight={{
+        text: "Bar programs are built on relationships with reps who showed up early and helped curate the menu. The distributor who's there during tastings usually stays.",
+      }}
       painPoints={[
         {
           icon: "lock",
-          headline: "Once they have a distributor, you're the backup",
-          tooltip: "First relationship wins. Second place gets calls when there's a problem.",
+          headline: "First distributor often becomes the default",
         },
         {
           icon: "network",
           headline: "Word of mouth is slow and incomplete",
-          tooltip: "You're missing accounts daily that your network doesn't know about.",
         },
         {
           icon: "clock",
-          headline: "Liquor licenses are public but hard to track",
-          tooltip: "Manual searches don't scale — you need automation.",
+          headline: "Liquor licenses are public but scattered",
         },
       ]}
       dataSources={[
-        "ABC License Applications",
-        "Health Dept Plan Reviews",
+        "ABC Licenses",
+        "Health Permits",
         "Business Filings",
         "Building Permits",
+        "Instagram",
+        "Local News",
       ]}
       useCases={[
-        { icon: "calendar", title: "New License Alerts" },
-        { icon: "target", title: "Concept Targeting" },
+        { icon: "calendar", title: "New License Monitoring" },
+        { icon: "target", title: "Concept Filtering" },
         { icon: "chart", title: "Portfolio Matching" },
       ]}
-      roiBreakeven={{ deals: 1, label: "account covers years of cost" }}
+      roiBreakeven={{ deals: 1, label: "account to break even" }}
       roiItems={[
         { label: "First-year purchases", value: "$20K-$100K" },
-        { label: "Your margin", value: "15-25%" },
+        { label: "Typical margin", value: "15-25%" },
         { label: "First-year profit", value: "$3K-$25K" },
       ]}
       faqs={[
         {
           question: "Do you track all license types?",
           answer:
-            "Yes, we track Type 41, 47, 48, and other common restaurant liquor license types in California.",
+            "We track common restaurant liquor license types including Type 41, 47, and 48 in California.",
         },
         {
           question: "Can I filter by concept?",
           answer:
-            "Yes, you can filter for bar-forward concepts vs. restaurants-with-bar to match your portfolio focus.",
+            "Yes—filter for bar-forward concepts vs. restaurants-with-bar based on license type and other indicators.",
         },
       ]}
-      finalHeadline="Their first distributor usually becomes their only distributor"
+      finalHeadline="Get visibility into new accounts earlier"
     />
   );
 }

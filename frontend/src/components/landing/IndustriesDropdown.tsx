@@ -5,11 +5,11 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
 const industries = [
-  { label: "Point of Sale", route: "/industry/point-of-sale" },
   { label: "Food Distribution", route: "/industry/food-distributors" },
-  { label: "Equipment & Supplies", route: "/industry/equipment" },
-  { label: "Online Ordering & Delivery", route: "/industry/online-ordering" },
   { label: "Alcohol Distribution", route: "/industry/alcohol-distribution" },
+  { label: "Equipment & Supplies", route: "/industry/equipment" },
+  { label: "Point of Sale", route: "/industry/point-of-sale" },
+  { label: "Online Ordering & Delivery", route: "/industry/online-ordering" },
   { label: "Payroll", route: "/industry/payroll" },
   { label: "Loyalty", route: "/industry/loyalty" },
 ];

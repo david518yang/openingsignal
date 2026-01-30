@@ -11,66 +11,74 @@ export default function OnlineOrderingPage() {
     <IndustryPageTemplate
       headline="Sign Up Restaurants Before They Launch"
       badges={[
-        { value: "4-8 weeks", label: "before tech decisions" },
-        { value: "3-6", label: "sign-ups to break even" },
+        { value: "4-8 wks", label: "before tech decisions" },
+        { value: "3-6", label: "sign-ups to ROI" },
         { value: "Daily", label: "new filings" },
       ]}
+      strikeZone={{
+        timing: "Pre-opening to 3 months post",
+        phase: "Launch & Early Operations",
+        uxHook: "Find restaurants before and after they open",
+        valueProposition:
+          "Many restaurants add online ordering after opening once they've stabilized operations. We track both pre opening permits and recently opened locations, so you can reach them at either stage.",
+        image: "/images/online-ordering.jpg",
+      }}
       timelineSteps={[
-        "Permits",
-        "Buildout",
-        "Tech Stack Selection",
-        "Soft Launch",
-        "Grand Opening",
+        { event: "Permits", timing: "4-6 mo" },
+        { event: "Buildout", timing: "2-4 mo" },
+        { event: "Grand Opening" },
+        { event: "Stabilizing", timing: "1-2 mo" },
+        { event: "Adding Services" },
       ]}
-      engageAt={2}
-      keyMetric={{ value: 4, suffix: " weeks", label: "lead time on average" }}
+      engageAt={3}
+      insight={{
+        text: "New restaurants often wait until after opening to add delivery and online ordering, once they've nailed their in house operations. That's a second window most platforms miss.",
+      }}
       painPoints={[
         {
           icon: "calendar",
-          headline: "Miss the launch window, lose the account",
-          tooltip: "The first platform gets the default — switching is rare.",
+          headline: "Hard to know when a restaurant just opened",
         },
         {
           icon: "users",
-          headline: "Competing for attention after opening is brutal",
-          tooltip: "Overwhelmed owners don't have time for sales calls.",
+          headline: "Competing for attention with other platforms",
         },
         {
           icon: "clock",
-          headline: "No systematic way to find pre-opening restaurants",
-          tooltip: "You're reactive instead of proactive.",
+          headline: "No systematic way to find new restaurants",
         },
       ]}
       dataSources={[
         "Business Filings",
-        "Health Department Permits",
+        "Health Permits",
         "Building Permits",
         "ABC Licenses",
+        "Instagram",
+        "Food Blogs",
       ]}
       useCases={[
         { icon: "target", title: "Launch Partner Outreach" },
         { icon: "network", title: "Territory Coverage" },
-        { icon: "chart", title: "Concept Matching" },
+        { icon: "chart", title: "Concept Filtering" },
       ]}
       roiBreakeven={{ deals: 4, label: "sign-ups to break even" }}
       roiItems={[
         { label: "Commission per sign-up", value: "$200-$500" },
-        { label: "Monthly revenue", value: "$500-$2K" },
-        { label: "Annual cost", value: "$1,188" },
+        { label: "Monthly recurring", value: "$500-$2K" },
       ]}
       faqs={[
         {
           question: "How do I know if they'll do delivery?",
           answer:
-            "Concept indicators help filter. Most new restaurants plan for delivery from day one — it's expected now.",
+            "Most new restaurants plan for delivery from day one. You can filter by concept type to focus on best-fit accounts.",
         },
         {
-          question: "What's the lead time?",
+          question: "What's the typical lead time?",
           answer:
-            "Typically 4-12 weeks from permit to opening. Health permits are closest to opening, building permits are earliest.",
+            "4-12 weeks from permit to opening. Health permits are closest to opening; building permits are earliest.",
         },
       ]}
-      finalHeadline="Be their first delivery partner"
+      finalHeadline="Find new restaurants ready to add online ordering"
     />
   );
 }

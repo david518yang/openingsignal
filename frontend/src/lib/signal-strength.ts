@@ -53,14 +53,13 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   const reviewCount = gmaps.user_rating_count;
   const businessStatus = gmaps.business_status;
   const isOperational = businessStatus?.toUpperCase() === 'OPERATIONAL';
-  const hasPlaceId = !!gmaps.place_id;
-  const hasBusinessName = !!gmaps.name || !!gmaps.business_name;
 
-  // Determine if there's an actual business listing vs just address data
-  const hasRealListing = isOperational || hasPlaceId || hasBusinessName || rating || reviewCount;
+  // Only consider it a real listing if there's actual Places API business data
+  // (not just a place_id which could be residential)
+  const hasRealListing = isOperational || rating || reviewCount;
 
   if (!hasRealListing) {
-    // Just address data, no actual business listing
+    // No actual business data from Places API
     return {
       id: 'googleMaps',
       name: 'Google Maps',
@@ -93,13 +92,9 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   }
 
   // Determine status
-  let status = 'Pending';
+  let status = 'Has reviews';
   if (isOperational) {
     status = 'Operational';
-  } else if (rating || reviewCount) {
-    status = 'Has reviews';
-  } else if (hasPlaceId || hasBusinessName) {
-    status = 'Claimed';
   }
 
   // Extract closed businesses at address data

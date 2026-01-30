@@ -11,67 +11,75 @@ export default function PointOfSalePage() {
     <IndustryPageTemplate
       headline="Close More Deals by Getting There First"
       badges={[
-        { value: "4-6 weeks", label: "earlier than competitors" },
+        { value: "4-6 wks", label: "earlier access" },
         { value: "Daily", label: "permit updates" },
         { value: "1 deal", label: "to break even" },
       ]}
+      strikeZone={{
+        timing: "3 months pre-opening",
+        phase: "Operations Planning",
+        uxHook: "Find restaurants before they've chosen a POS",
+        valueProposition:
+          "POS decisions typically happen during buildout. We aggregate permit data so you can identify restaurants in your territory earlier, while they're still evaluating options.",
+        image: "/images/point-of-sale.jpg",
+      }}
       timelineSteps={[
-        "Business Filing",
-        "Permits",
-        "Buildout",
-        "POS Selection",
-        "Training",
-        "Opening",
+        { event: "Business Filing", timing: "5-6 mo" },
+        { event: "Permits", timing: "4-5 mo" },
+        { event: "Buildout", timing: "2-4 mo" },
+        { event: "POS Selection", timing: "1-2 mo" },
+        { event: "Training", timing: "2-4 wks" },
+        { event: "Opening" },
       ]}
       engageAt={3}
-      keyMetric={{ value: 5, suffix: "-10 hrs", label: "saved weekly on prospecting" }}
+      insight={{
+        text: "Owners research POS systems while waiting for permits, not during the chaos of opening week. The rep who demos during buildout is the one they remember.",
+      }}
       painPoints={[
         {
           icon: "clock",
-          headline: "5-10 hours/week on manual prospecting",
-          tooltip: "Googling, checking Yelp, driving around looking for construction signs.",
+          headline: "Manual prospecting takes hours each week",
         },
         {
           icon: "calendar",
-          headline: "By the time you find them, it's too late",
-          tooltip: "Grand opening = deal lost. They've already signed with someone else.",
+          headline: "By grand opening, many have already signed",
         },
         {
           icon: "users",
-          headline: "Someone else always gets there first",
-          tooltip: "3-5 reps competing for every new restaurant in your territory.",
+          headline: "Multiple reps competing for every new restaurant",
         },
       ]}
       dataSources={[
-        "Secretary of State Filings",
+        "Business Filings",
         "Building Permits",
-        "Health Department Permits",
-        "ABC Liquor Licenses",
+        "Health Permits",
+        "ABC Licenses",
+        "Instagram",
+        "Google Maps",
       ]}
       useCases={[
-        { icon: "chart", title: "Morning Check-In" },
-        { icon: "target", title: "Outreach Prep" },
-        { icon: "network", title: "Territory Planning" },
+        { icon: "chart", title: "Daily Territory Check" },
+        { icon: "target", title: "Outreach Planning" },
+        { icon: "network", title: "Territory Coverage" },
       ]}
       roiBreakeven={{ deals: 1, label: "deal to break even" }}
       roiItems={[
-        { label: "Commission per deal", value: "$400-$1,500" },
-        { label: "Annual cost", value: "$1,188" },
+        { label: "Commission per deal", value: "$400-$1,500+" },
         { label: "Time saved", value: "5-10 hrs/week" },
       ]}
       faqs={[
         {
           question: "How is this different from lead lists?",
           answer:
-            "Lead lists are stale the day you buy them. OpeningSignal updates daily from public records, so you see restaurants as soon as they file.",
+            "Lead lists are typically stale. We update daily from public records as permits are filed.",
         },
         {
           question: "What if the owner isn't listed?",
           answer:
-            "We pull from multiple enrichment sources including business filings, permit applications, and liquor license records to find owner and contact information.",
+            "We pull from multiple public sources. Contact availability varies by permit type and jurisdiction.",
         },
       ]}
-      finalHeadline="Your competitor is already looking for this tool"
+      finalHeadline="Spend less time finding leads, more time closing"
     />
   );
 }

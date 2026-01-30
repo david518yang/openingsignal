@@ -5,6 +5,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 
 export function usePaidStatus() {
   const [isPaid, setIsPaid] = useState(false);
+  const [userTier, setUserTier] = useState<"pro" | "team" | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -37,7 +38,9 @@ export function usePaidStatus() {
           .eq("user_id", session.user.id)
           .single();
 
-        setIsPaid(profile?.tier === "pro");
+        const tier = profile?.tier as "pro" | "team" | null;
+        setUserTier(tier);
+        setIsPaid(tier === "pro" || tier === "team");
       } catch (error) {
         console.error("Error checking paid status:", error);
       } finally {
@@ -62,6 +65,7 @@ export function usePaidStatus() {
         setUser(null);
         setUserId(null);
         setIsPaid(false);
+        setUserTier(null);
         setIsLoaded(true);
       }
     });
@@ -90,8 +94,9 @@ export function usePaidStatus() {
         },
         (payload: any) => {
           console.log("📡 Real-time update received:", payload);
-          const tier = payload.new?.tier;
-          setIsPaid(tier === "pro");
+          const tier = payload.new?.tier as "pro" | "team" | null;
+          setUserTier(tier);
+          setIsPaid(tier === "pro" || tier === "team");
         }
       )
       .subscribe();
@@ -103,6 +108,7 @@ export function usePaidStatus() {
 
   return {
     isPaid,
+    userTier,
     isLoaded,
     user,
   };

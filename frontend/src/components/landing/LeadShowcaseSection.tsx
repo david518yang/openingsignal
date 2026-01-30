@@ -45,7 +45,7 @@ export default function LeadShowcaseSection() {
   };
 
   return (
-    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8">
+    <section ref={ref} id="lead-showcase" className="py-12 sm:py-16 px-4 sm:px-8">
       <div className="max-w-5xl mx-auto">
         <motion.div
           className="text-center mb-8"

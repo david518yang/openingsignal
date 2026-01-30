@@ -10,13 +10,13 @@ import PricingCard from "@/components/landing/PricingCard";
 import FAQSection from "@/components/landing/FAQSection";
 
 export default function PricingPage() {
-  const { isPaid, isLoaded } = usePaidStatus();
+  const { isPaid, userTier, isLoaded } = usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [session, setSession] = useState<any>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [isAnnual, setIsAnnual] = useState(true);
-  const [teamSeats, setTeamSeats] = useState(8);
+  const [teamSeats, setTeamSeats] = useState(5);
 
   useEffect(() => {
     const checkSession = async () => {
@@ -25,7 +25,9 @@ export default function PricingPage() {
         setIsLoggedIn(false);
         return;
       }
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       setSession(session);
       setIsLoggedIn(!!session);
     };
@@ -44,7 +46,9 @@ export default function PricingPage() {
         return;
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) {
         setError("Please sign in to subscribe.");
         setLoading(false);
@@ -93,7 +97,9 @@ export default function PricingPage() {
         return;
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) {
         setError("Please sign in to manage your subscription.");
         setLoading(false);
@@ -141,14 +147,16 @@ export default function PricingPage() {
       <main className="flex-1 px-4 pt-24 pb-12">
         <div className="max-w-lg mx-auto">
           {/* Page Header */}
-          <div className="text-center mb-6">
+          <div className="text-center mb-2">
             <h1 className="text-2xl font-bold text-slate-900">
               Choose your plan
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Find restaurant leads before anyone else
-            </p>
           </div>
+
+          {/* Trust signal */}
+          <p className="text-center text-xs text-slate-500 mb-6">
+            First month free · Cancel anytime
+          </p>
 
           {/* Billing Toggle */}
           <div className="mb-6">
@@ -163,8 +171,10 @@ export default function PricingPage() {
               onCheckout={() => handleCheckout("pro")}
               loading={loading}
               isPaid={isPaid}
+              userTier={userTier}
               isLoggedIn={isLoggedIn}
               onManageSubscription={handleManageSubscription}
+              calendlyUrl="https://calendly.com/matt-openingsignal"
             />
             <PricingCard
               tier="team"
@@ -174,8 +184,10 @@ export default function PricingPage() {
               onCheckout={() => handleCheckout("team")}
               loading={loading}
               isPaid={isPaid}
+              userTier={userTier}
               isLoggedIn={isLoggedIn}
               onManageSubscription={handleManageSubscription}
+              calendlyUrl="https://calendly.com/matt-openingsignal"
             />
           </div>
 

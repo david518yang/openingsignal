@@ -11,47 +11,56 @@ export default function EquipmentPage() {
     <IndustryPageTemplate
       headline="Sell During the Buildout — Not After"
       badges={[
-        { value: "$50K-200K", label: "equipment decisions" },
-        { value: "3-6 months", label: "before opening" },
-        { value: "5-15%", label: "commission rate" },
+        { value: "$50-200K", label: "equipment spend" },
+        { value: "4-6 mo", label: "before opening" },
+        { value: "5-15%", label: "commission" },
       ]}
+      strikeZone={{
+        timing: "4-6 months pre-opening",
+        phase: "Construction Phase",
+        uxHook: "Find restaurants during kitchen buildout",
+        valueProposition:
+          "Equipment specs get locked in during construction. Building permits tell you who's building a commercial kitchen, and we aggregate them so you can find these opportunities earlier.",
+        image: "/images/equipment.jpg",
+      }}
       timelineSteps={[
-        "Building Permit",
-        "Design",
-        "Equipment Spec",
-        "Purchase",
-        "Install",
-        "Opening",
+        { event: "Permit", timing: "5-6 mo" },
+        { event: "Design", timing: "4-5 mo" },
+        { event: "Spec", timing: "3-4 mo" },
+        { event: "Purchase", timing: "2-3 mo" },
+        { event: "Install", timing: "1-2 mo" },
+        { event: "Opening" },
       ]}
       engageAt={2}
-      keyMetric={{ value: 1, suffix: " deal", label: "pays for years of access" }}
+      insight={{
+        text: "Kitchen layouts are designed around equipment specs. Once the architect draws the hood vents and floor drains, the equipment package is essentially locked.",
+      }}
       painPoints={[
         {
           icon: "target",
-          headline: "Equipment is a one-time purchase",
-          tooltip: "Miss the opening window, wait years for replacement cycle.",
+          headline: "Equipment is a one-time purchase window",
         },
         {
           icon: "clock",
-          headline: "Big-ticket sales take time",
-          tooltip: "You need 3-4 months runway to close equipment deals.",
+          headline: "Big-ticket sales need months of runway",
         },
         {
           icon: "network",
-          headline: "Waiting for contractor referrals isn't a strategy",
-          tooltip: "Referrals are inconsistent — you're leaving money on the table.",
+          headline: "Contractor referrals are inconsistent",
         },
       ]}
       dataSources={[
-        "Commercial Kitchen Permits",
-        "Tenant Improvement Permits",
-        "Health Dept Plan Reviews",
+        "Kitchen Permits",
+        "TI Permits",
+        "Health Permits",
         "Building Permits",
+        "Instagram",
+        "Local News",
       ]}
       useCases={[
-        { icon: "chart", title: "Early Pipeline Building" },
-        { icon: "target", title: "Permit Research" },
-        { icon: "network", title: "Competitive Intelligence" },
+        { icon: "chart", title: "Pipeline Building" },
+        { icon: "target", title: "Permit Monitoring" },
+        { icon: "network", title: "Territory Coverage" },
       ]}
       roiBreakeven={{ deals: 1, label: "deal to break even" }}
       roiItems={[
@@ -63,15 +72,15 @@ export default function EquipmentPage() {
         {
           question: "How early do you see building permits?",
           answer:
-            "We surface permits 3-6 months before opening, typically within 24-48 hours of filing.",
+            "Typically 3-6 months before opening, within 24-48 hours of public filing.",
         },
         {
           question: "Do you have contractor information?",
           answer:
-            "When contractor info is in the permit record, yes. We capture GC and architect details when available.",
+            "When it's included in the permit record, yes. Availability varies by jurisdiction.",
         },
       ]}
-      finalHeadline="The permit was filed yesterday. Do you know about it?"
+      finalHeadline="Find commercial kitchen projects earlier"
     />
   );
 }
