@@ -21,7 +21,7 @@ export default function AuthCallbackClient() {
     }
 
     const handleSessionRedirect = async (session: Session) => {
-      // FIRST: Ensure profile exists (create if needed)
+      // FIRST: Ensure profile exists (create if needed) - DO NOT set tier
       const { error: upsertError } = await supabase
         .from("profiles")
         .upsert(
@@ -36,21 +36,24 @@ export default function AuthCallbackClient() {
       // THEN: Query profile for routing
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier, zipcodes")
+        .select("tier, zipcodes, industry")
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      // Check if user has a paid tier (must be "pro", not "free" or null)
-      const hasPaidTier = profile?.tier === "pro";
-      
+      // Check if user has a paid tier (pro, team, or trial)
+      const hasPaidTier = profile?.tier === "pro" || profile?.tier === "team" || profile?.tier === "trial";
+
       if (hasPaidTier) {
-        if (!profile.zipcodes || profile.zipcodes.length === 0) {
-          router.replace("/territory/onboarding");
+        // Check onboarding progress
+        if (!profile.industry) {
+          router.replace("/onboarding/survey");
+        } else if (!profile.zipcodes || profile.zipcodes.length === 0) {
+          router.replace("/onboarding/territory");
         } else {
           router.replace("/restaurantmap");
         }
       } else {
-        // Free or no tier - need to upgrade
+        // Free or no tier - need to upgrade via Stripe
         router.replace("/pricing");
       }
     };

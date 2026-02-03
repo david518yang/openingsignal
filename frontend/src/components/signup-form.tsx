@@ -57,10 +57,9 @@ export function SignUpForm({
         throw error;
       }
 
-      // If auto-confirm is enabled, we may already have a session. In that case,
-      // treat them as a free user initially and send them to the pricing page.
+      // If auto-confirm is enabled, we may already have a session.
+      // Create profile and send them to pricing to complete checkout.
       if (data?.session) {
-        // Create profile for the new user
         await supabase
           .from("profiles")
           .upsert(
