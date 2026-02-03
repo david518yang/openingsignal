@@ -30,7 +30,7 @@ export default function OnlineOrderingPage() {
         { event: "Stabilizing", timing: "1-2 mo" },
         { event: "Adding Services" },
       ]}
-      engageAt={3}
+      engageAt={4}
       insight={{
         text: "New restaurants often wait until after opening to add delivery and online ordering, once they've nailed their in house operations. That's a second window most platforms miss.",
       }}

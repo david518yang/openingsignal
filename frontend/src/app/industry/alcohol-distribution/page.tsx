@@ -31,7 +31,7 @@ export default function AlcoholDistributionPage() {
         { event: "Inventory", timing: "2-4 wks" },
         { event: "Opening" },
       ]}
-      engageAt={1}
+      engageAt={4}
       insight={{
         text: "Bar programs are built on relationships with reps who showed up early and helped curate the menu. The distributor who's there during tastings usually stays.",
       }}

@@ -31,7 +31,7 @@ export default function FoodDistributorsPage() {
         { event: "Buildout", timing: "1-3 mo" },
         { event: "Soft Open" },
       ]}
-      engageAt={1}
+      engageAt={2}
       insight={{
         text: "Chefs build recipes around their suppliers. Once a menu is locked in with specific ingredients and portion specs, switching distributors means rewriting the playbook.",
       }}

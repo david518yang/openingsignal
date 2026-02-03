@@ -30,7 +30,7 @@ export default function PayrollPage() {
         { event: "Training", timing: "1-2 wks" },
         { event: "Opening" },
       ]}
-      engageAt={2}
+      engageAt={3}
       insight={{
         text: "Restaurant owners dread payroll setup. Whoever makes it painless during the hiring scramble earns loyalty—because they'll never want to migrate again.",
       }}

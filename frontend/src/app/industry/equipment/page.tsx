@@ -31,7 +31,7 @@ export default function EquipmentPage() {
         { event: "Install", timing: "1-2 mo" },
         { event: "Opening" },
       ]}
-      engageAt={2}
+      engageAt={3}
       insight={{
         text: "Kitchen layouts are designed around equipment specs. Once the architect draws the hood vents and floor drains, the equipment package is essentially locked.",
       }}
