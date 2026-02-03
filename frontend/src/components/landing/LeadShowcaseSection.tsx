@@ -162,8 +162,8 @@ export default function LeadShowcaseSection() {
                 <div>
                   <p className="text-xs text-slate-400 mb-0.5">ABC License</p>
                   <div className="flex items-center gap-2">
-                    <p className="text-slate-900">Type 14 - Public Warehouse</p>
-                    <span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">WITHDRAWN</span>
+                    <p className="text-slate-900">Type 47 - On-Sale General Eating Place</p>
+                    <span className="text-[10px] font-medium text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">PENDING</span>
                   </div>
                 </div>
               </div>
