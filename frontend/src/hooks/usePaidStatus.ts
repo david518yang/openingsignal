@@ -1,14 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
+
+export interface TeamInfo {
+  id: string;
+  name: string;
+  isOwner: boolean;
+  seatCount: number;
+  seatsUsed: number;
+  seatsAvailable: number;
+  inviteCode?: string;
+  inviteUrl?: string;
+  ownerUsesSeat: boolean;
+  members?: Array<{
+    user_id: string;
+    email: string;
+    created_at: string;
+  }>;
+}
 
 export function usePaidStatus() {
   const [isPaid, setIsPaid] = useState(false);
-  const [userTier, setUserTier] = useState<"pro" | "team" | null>(null);
+  const [userTier, setUserTier] = useState<"pro" | "team" | "trial" | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [teamInfo, setTeamInfo] = useState<TeamInfo | null>(null);
+
+  const fetchTeamInfo = useCallback(async (accessToken: string) => {
+    try {
+      const response = await fetch("/api/teams", {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setTeamInfo(data.team);
+      } else {
+        setTeamInfo(null);
+      }
+    } catch (error) {
+      console.error("Error fetching team info:", error);
+      setTeamInfo(null);
+    }
+  }, []);
 
   useEffect(() => {
     const checkPaidStatus = async () => {
@@ -31,16 +69,30 @@ export function usePaidStatus() {
         setUser(session.user);
         setUserId(session.user.id);
 
-        // Get user profile to check tier status
+        // Get user profile to check tier status and team_id
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier")
+          .select("tier, team_id")
           .eq("user_id", session.user.id)
           .single();
 
-        const tier = profile?.tier as "pro" | "team" | null;
+        const tier = profile?.tier as "pro" | "team" | "trial" | null;
+        const hasTeam = !!profile?.team_id;
         setUserTier(tier);
-        setIsPaid(tier === "pro" || tier === "team");
+
+        // User has paid access if:
+        // 1. They have pro tier (individual subscriber)
+        // 2. They have team tier (team owner)
+        // 3. They have trial tier (new user trial)
+        // 4. They have a team_id (team member via invite)
+        setIsPaid(tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
+
+        // Fetch team info if user has team access
+        if (tier === "team" || hasTeam) {
+          await fetchTeamInfo(session.access_token);
+        } else {
+          setTeamInfo(null);
+        }
       } catch (error) {
         console.error("Error checking paid status:", error);
       } finally {
@@ -66,6 +118,7 @@ export function usePaidStatus() {
         setUserId(null);
         setIsPaid(false);
         setUserTier(null);
+        setTeamInfo(null);
         setIsLoaded(true);
       }
     });
@@ -73,7 +126,7 @@ export function usePaidStatus() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, []);
+  }, [fetchTeamInfo]);
 
   // Subscribe to real-time updates on profiles
   useEffect(() => {
@@ -92,11 +145,22 @@ export function usePaidStatus() {
           table: "profiles",
           filter: `user_id=eq.${userId}`,
         },
-        (payload: any) => {
-          console.log("📡 Real-time update received:", payload);
-          const tier = payload.new?.tier as "pro" | "team" | null;
+        async (payload: any) => {
+          console.log("Real-time update received:", payload);
+          const tier = payload.new?.tier as "pro" | "team" | "trial" | null;
+          const hasTeam = !!payload.new?.team_id;
           setUserTier(tier);
-          setIsPaid(tier === "pro" || tier === "team");
+          setIsPaid(tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
+
+          // Refresh team info on profile change
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          if (session && (tier === "team" || hasTeam)) {
+            await fetchTeamInfo(session.access_token);
+          } else {
+            setTeamInfo(null);
+          }
         }
       )
       .subscribe();
@@ -104,12 +168,28 @@ export function usePaidStatus() {
     return () => {
       channel.unsubscribe();
     };
-  }, [userId]);
+  }, [userId, fetchTeamInfo]);
+
+  // Function to manually refresh team info
+  const refreshTeamInfo = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    if (session) {
+      await fetchTeamInfo(session.access_token);
+    }
+  }, [fetchTeamInfo]);
 
   return {
     isPaid,
     userTier,
     isLoaded,
     user,
+    teamInfo,
+    refreshTeamInfo,
   };
 }

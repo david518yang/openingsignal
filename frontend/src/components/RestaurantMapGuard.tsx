@@ -81,7 +81,7 @@ export default function RestaurantMapGuard() {
 
           // Pro tier users without zipcodes need to set them up
           if (!profile.zipcodes || profile.zipcodes.length === 0) {
-            return { action: "redirect", to: "/territory/onboarding" };
+            return { action: "redirect", to: "/onboarding/territory" };
           }
 
           return { action: "grant", userId: session.user.id };
@@ -162,7 +162,7 @@ export default function RestaurantMapGuard() {
           if (!tier) {
             routerRef.current.push("/pricing");
           } else if (!zipcodes || zipcodes.length === 0) {
-            routerRef.current.push("/territory/onboarding");
+            routerRef.current.push("/onboarding/territory");
           } else {
             setIsAccessGranted(true);
           }
