@@ -45,7 +45,7 @@ export default function LeadShowcaseSection() {
   };
 
   return (
-    <section ref={ref} id="lead-showcase" className="py-12 sm:py-16 px-4 sm:px-8">
+    <section ref={ref} id="lead-showcase" className="py-8 sm:py-12 px-4 sm:px-8">
       <div className="max-w-5xl mx-auto">
         <motion.div
           className="text-center mb-8"
@@ -83,7 +83,66 @@ export default function LeadShowcaseSection() {
             />
           </div>
 
-          {/* Floating Lead Card */}
+          {/* Mobile Lead Card Overlay */}
+          <div className="absolute bottom-2 right-2 w-44 lg:hidden">
+            <div className="rounded-lg border border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg overflow-hidden">
+              <div className="px-2.5 py-2">
+                <h3 className="font-bold text-slate-900 text-[11px] truncate">Boo&apos;s Silverlake</h3>
+                <p className="text-[9px] text-slate-500 truncate">4501 Fountain Ave, LA</p>
+                <div className="flex items-center gap-1 mt-1.5">
+                  <span className="text-[8px] font-medium text-amber-700 bg-amber-100 px-1 py-0.5 rounded">Early 34%</span>
+                  <span className="text-[8px] font-medium text-blue-700 bg-blue-100 px-1 py-0.5 rounded">New</span>
+                </div>
+
+                {/* Mini Timeline */}
+                <div className="flex items-center gap-0.5 mt-2">
+                  <div className="w-3 h-3 rounded-full bg-emerald-500 flex items-center justify-center">
+                    <Check className="w-2 h-2 text-white" />
+                  </div>
+                  <div className="flex-1 h-0.5 bg-emerald-500" />
+                  <div className="w-3 h-3 rounded-full bg-emerald-500 flex items-center justify-center">
+                    <Check className="w-2 h-2 text-white" />
+                  </div>
+                  <div className="flex-1 h-0.5 bg-slate-200" />
+                  <div className="w-3 h-3 rounded-full bg-slate-200" />
+                  <div className="flex-1 h-0.5 bg-slate-200" />
+                  <div className="w-3 h-3 rounded-full bg-slate-200" />
+                </div>
+                <div className="flex justify-between text-[7px] text-slate-400 mt-0.5">
+                  <span>Biz</span>
+                  <span>Permit</span>
+                  <span>Health</span>
+                  <span>Open</span>
+                </div>
+
+                <div className="mt-2 pt-2 border-t border-slate-100 space-y-1.5">
+                  <div>
+                    <p className="text-[8px] text-slate-400">Est. Opening</p>
+                    <p className="text-[10px] font-semibold text-slate-900">Jan-Apr 2026</p>
+                  </div>
+                  <div>
+                    <p className="text-[8px] text-slate-400">Building Permit</p>
+                    <p className="text-[10px] font-medium text-slate-700">Ventilation, $70K</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Contact */}
+              <div className="px-2.5 py-1.5 bg-slate-50 border-t border-slate-100">
+                <div className="flex items-center gap-1.5">
+                  <div className="w-5 h-5 rounded-full bg-slate-800 flex items-center justify-center text-white text-[8px] font-medium">
+                    ZS
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-slate-900 text-[9px] truncate">Zabrina Schultz</p>
+                    <p className="text-[8px] text-slate-500">(323) 661-1955</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop Floating Lead Card */}
           <div className="absolute top-6 right-6 w-96 hidden lg:block">
             <div className="rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
               {/* Header */}

@@ -39,7 +39,7 @@ export default function FinalCTASection({
   };
 
   return (
-    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8">
+    <section ref={ref} className="py-8 sm:py-12 px-4 sm:px-8">
       <motion.div
         className="max-w-3xl mx-auto text-center"
         initial="hidden"

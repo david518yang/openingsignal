@@ -8,7 +8,7 @@ import LeadShowcaseSection from "@/components/landing/LeadShowcaseSection";
 import FinalCTASection from "@/components/landing/FinalCTASection";
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
-import { ArrowUpRight, Calendar, MapPin } from "lucide-react";
+import { ArrowUpRight, Calendar } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -85,8 +85,8 @@ export default function LandingPage() {
     <div className="flex flex-col bg-[#d4d7dd] text-slate-900">
       {/* Launch Banner */}
       <div className="fixed z-[60] top-0 left-0 right-0 bg-slate-800 text-white text-center py-2 px-4">
-        <div className="flex items-center justify-center gap-2 text-sm font-medium">
-          <span className="relative flex h-2 w-2">
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm font-medium">
+          <span className="relative flex h-2 w-2 flex-shrink-0">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
@@ -127,44 +127,29 @@ export default function LandingPage() {
               </span>
             </motion.p>
 
-            {/* Coverage Area Badge */}
             <motion.div
-              className="flex items-center gap-2 mt-3 text-xs sm:text-sm text-slate-500"
-              variants={itemVariants}
-            >
-              <MapPin size={14} className="text-emerald-500" />
-              <span>
-                Now covering{" "}
-                <span className="font-medium text-slate-700">Los Angeles</span>{" "}
-                ·{" "}
-                <span className="font-medium text-slate-700">
-                  Orange County
-                </span>{" "}
-                · <span className="font-medium text-slate-700">San Diego</span>
-              </span>
-            </motion.div>
-            <motion.div
-              className="flex flex-col sm:flex-row flex-wrap justify-center gap-3"
+              className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3"
               variants={itemVariants}
             >
               <Link
                 href={session ? "/restaurantmap" : "/sign-up"}
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-[#10B981]/25 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#0ea568] hover:shadow-xl hover:shadow-[#10B981]/30 animate-glow-pulse"
+                className="group inline-flex items-center justify-center gap-1 sm:gap-2 rounded-xl bg-[#10B981] px-3 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-[#10B981]/25 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#0ea568] hover:shadow-xl hover:shadow-[#10B981]/30 animate-glow-pulse"
               >
                 See Leads in Your Territory
                 <ArrowUpRight
-                  size={16}
-                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                  size={14}
+                  className="transition-transform duration-200 group-hover:translate-x-0.5 sm:w-4 sm:h-4"
                 />
               </Link>
               <a
                 href="https://calendly.com/matt-openingsignal"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
+                className="inline-flex items-center justify-center gap-1 sm:gap-2 rounded-xl bg-white border border-slate-300 px-3 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
               >
-                <Calendar size={16} />
-                See How It Works — 15 min
+                <Calendar size={14} className="sm:w-4 sm:h-4" />
+                <span className="sm:hidden">Book Demo</span>
+                <span className="hidden sm:inline">See How It Works — 15 min</span>
               </a>
             </motion.div>
 

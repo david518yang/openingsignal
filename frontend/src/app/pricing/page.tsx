@@ -8,6 +8,9 @@ import Footer from "@/components/landing/Footer";
 import BillingToggle from "@/components/landing/BillingToggle";
 import PricingCard from "@/components/landing/PricingCard";
 import FAQSection from "@/components/landing/FAQSection";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Settings, LogOut } from "lucide-react";
+import Link from "next/link";
 
 export default function PricingPage() {
   const { isPaid, userTier, isLoaded } = usePaidStatus();
@@ -17,8 +20,25 @@ export default function PricingPage() {
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [isAnnual, setIsAnnual] = useState(true);
   const [teamSeats, setTeamSeats] = useState(5);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
 
   useEffect(() => {
+    const resolveAvatarUrl = (user: any): string | null => {
+      if (!user) return null;
+      const meta = user.user_metadata || {};
+      const identityData = user.identities?.[0]?.identity_data || {};
+      const candidates = [
+        meta.picture,
+        meta.avatar_url,
+        meta.avatarUrl,
+        identityData.avatar_url,
+        identityData.picture,
+        identityData.avatarUrl,
+      ];
+      return candidates.find((u) => typeof u === "string" && u.length > 0) ?? null;
+    };
+
     const checkSession = async () => {
       const supabase = getSupabaseClient();
       if (!supabase) {
@@ -30,6 +50,10 @@ export default function PricingPage() {
       } = await supabase.auth.getSession();
       setSession(session);
       setIsLoggedIn(!!session);
+      if (session?.user) {
+        setUserEmail(session.user.email || null);
+        setUserAvatarUrl(resolveAvatarUrl(session.user));
+      }
     };
     checkSession();
   }, []);
@@ -213,6 +237,62 @@ export default function PricingPage() {
       </main>
 
       <Footer />
+
+      {/* User menu (bottom-right) - only show when logged in */}
+      {isLoggedIn && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white shadow-lg transition hover:bg-slate-50"
+              title="Account"
+            >
+              {userAvatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={userAvatarUrl}
+                  alt="User avatar"
+                  className="h-full w-full object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={() => setUserAvatarUrl(null)}
+                />
+              ) : (
+                <span className="text-sm font-semibold text-slate-700">
+                  {(userEmail?.[0] || "U").toUpperCase()}
+                </span>
+              )}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" side="top" className="z-[80] w-44 p-1">
+            <Link
+              href="/settings"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-100"
+            >
+              <Settings className="h-4 w-4" />
+              Settings
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const supabase = getSupabaseClient();
+                  if (supabase) {
+                    await supabase.auth.signOut({ scope: "local" });
+                  }
+                } catch {
+                  // ignore
+                } finally {
+                  window.location.assign("/");
+                }
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-100"
+            >
+              <LogOut className="h-4 w-4" />
+              Log out
+            </button>
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 }
