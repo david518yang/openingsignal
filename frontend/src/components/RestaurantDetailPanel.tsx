@@ -79,6 +79,65 @@ function normalizePersonRole(person: Person): string[] {
   return ["Contact"];
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+const avatarColors = [
+  "bg-blue-600",
+  "bg-emerald-600",
+  "bg-purple-600",
+  "bg-amber-600",
+  "bg-rose-600",
+  "bg-cyan-600",
+  "bg-indigo-600",
+  "bg-teal-600",
+];
+
+function getAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return avatarColors[Math.abs(hash) % avatarColors.length];
+}
+
+function ExpandableAnalysis({ reasoning }: { reasoning: string }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  // Approximate characters that fit in 2 lines minus space for "read more"
+  const maxChars = 120;
+  const needsTruncation = reasoning.length > maxChars;
+
+  const getTruncatedText = () => {
+    if (!needsTruncation) return reasoning;
+    const truncated = reasoning.slice(0, maxChars);
+    const lastSpace = truncated.lastIndexOf(" ");
+    return lastSpace > maxChars * 0.7 ? truncated.slice(0, lastSpace) : truncated;
+  };
+
+  return (
+    <div className="text-xs">
+      <span className="text-blue-600 font-medium">Analysis: </span>
+      <span className="text-gray-600">
+        {isExpanded ? reasoning : getTruncatedText()}
+      </span>
+      {needsTruncation && (
+        <button
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="text-blue-500 hover:text-blue-600 ml-1"
+        >
+          {isExpanded ? "show less" : "... read more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function RestaurantDetailPanel({
   restaurant,
   isOpen,
@@ -229,7 +288,7 @@ export function RestaurantDetailPanel({
       )}
     >
       {/* Header */}
-      <div className="sticky top-0 bg-white rounded-t-2xl border-b border-gray-100 p-4 z-10">
+      <div className="sticky top-0 bg-white rounded-t-2xl p-4 pb-2 z-10">
         <div className="flex items-start justify-between gap-3 mb-3">
           <h2 className="text-lg font-semibold text-gray-900 leading-tight pr-8">
             {displayName}
@@ -244,37 +303,38 @@ export function RestaurantDetailPanel({
 
         {/* Last updated indicator */}
         {restaurant.updated_at && (
-          <p className="text-xs text-gray-400 mb-3">
+          <p className="text-xs text-gray-400">
             Last updated {formatDate(restaurant.updated_at)}
           </p>
         )}
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <SignalStrengthIndicator
-            strength={signalBreakdown.overall}
-            score={signalBreakdown.score}
-            showLabel
-            size="md"
-          />
-          <PipelineStageBadge
-            stage={restaurant.pipeline_stage}
-            onChange={handlePipelineChange}
-            disabled={isUpdating}
-            size="md"
-          />
-        </div>
       </div>
 
       {/* Scrollable Content */}
-      <div className="overflow-y-auto p-4" style={{ maxHeight: "calc(100% - 120px)" }}>
+      <div className="overflow-y-auto px-4 pb-4" style={{ maxHeight: "calc(100% - 90px)" }}>
 
-        <div className="py-4 space-y-4">
+        <div className="space-y-4">
           {/* Overview Section */}
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <Building2 className="w-4 h-4" />
-              Overview
-            </h4>
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                <Building2 className="w-4 h-4" />
+                Overview
+              </h4>
+              <div className="flex items-center gap-2">
+                <SignalStrengthIndicator
+                  strength={signalBreakdown.overall}
+                  score={signalBreakdown.score}
+                  showLabel
+                  size="sm"
+                />
+                <PipelineStageBadge
+                  stage={restaurant.pipeline_stage}
+                  onChange={handlePipelineChange}
+                  disabled={isUpdating}
+                  size="sm"
+                />
+              </div>
+            </div>
 
             <div className="space-y-2 text-sm">
               {restaurant.business_entity_name && (
@@ -321,26 +381,31 @@ export function RestaurantDetailPanel({
                     </div>
                   )}
 
+                  {/* Analysis - expandable, right after Est. Opening */}
+                  {restaurant.reasoning && (
+                    <ExpandableAnalysis reasoning={restaurant.reasoning} />
+                  )}
+
                   {/* Intended Opening from Business Registration */}
                   {restaurant.location_start_date && (
-                    <div className="flex items-start gap-2 text-sm">
+                    <div className="flex items-start gap-2 text-xs">
                       <span className="text-gray-500 min-w-[100px]">Intended:</span>
-                      <span className="text-gray-900">
+                      <span className="text-gray-700">
                         {new Date(restaurant.location_start_date).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                           year: "numeric"
                         })}
-                        <span className="text-xs text-gray-500 ml-2">(from registration)</span>
+                        <span className="text-gray-500 ml-1">(from registration)</span>
                       </span>
                     </div>
                   )}
 
                   {/* SOS Filing Date */}
                   {restaurant.sos_filing_date && (
-                    <div className="flex items-start gap-2 text-sm">
+                    <div className="flex items-start gap-2 text-xs">
                       <span className="text-gray-500 min-w-[100px]">Filed:</span>
-                      <span className="text-gray-900">
+                      <span className="text-gray-700">
                         {new Date(restaurant.sos_filing_date).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
@@ -447,50 +512,59 @@ export function RestaurantDetailPanel({
           {/* Contacts Section - only show if there are contacts */}
           {allPeople.length > 0 && (
             <div className="space-y-2">
-              <SectionHeader title="Contacts" icon={Users} section="contacts" />
+              <SectionHeader title={`Contacts (${allPeople.length})`} icon={Users} section="contacts" />
               {expandedSections.contacts && (
-                <div className="space-y-2 pl-2">
-                  {allPeople.slice(0, 10).map((person, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-start justify-between py-2 px-3 bg-white border rounded-lg"
-                    >
-                      <div>
-                        <div className="font-medium text-sm text-gray-900">
-                          {person.name}
+                <div className="space-y-1.5">
+                  {allPeople.slice(0, 10).map((person, idx) => {
+                    const phoneStr = (() => {
+                      if (!person.phone_number) return null;
+                      const pn = person.phone_number as any;
+                      return typeof pn === 'string'
+                        ? pn
+                        : (typeof pn === 'object' && pn?.number ? String(pn.number) : null);
+                    })();
+
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2.5 py-2 px-2.5 bg-white border border-gray-200 rounded-lg"
+                      >
+                        {/* Avatar */}
+                        <div className={cn(
+                          "w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0",
+                          getAvatarColor(person.name)
+                        )}>
+                          {getInitials(person.name)}
                         </div>
-                        <div className="text-xs text-gray-500">
-                          {normalizePersonRole(person).join(", ")}
-                        </div>
-                        {person.address && (
-                          <div className="text-xs text-gray-400 mt-0.5">
-                            {person.address}
+
+                        {/* Info */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="font-medium text-xs text-gray-900 truncate">
+                              {person.name}
+                            </div>
+                            {phoneStr && (
+                              <a
+                                href={`tel:${phoneStr}`}
+                                className="flex-shrink-0 text-[11px] text-blue-600 hover:underline"
+                              >
+                                {phoneStr}
+                              </a>
+                            )}
                           </div>
-                        )}
-                      </div>
-                      {person.phone_number && (() => {
-                        // Handle both string and object formats for phone number
-                        const pn = person.phone_number as any;
-                        const phoneStr = typeof pn === 'string'
-                          ? pn
-                          : (typeof pn === 'object' && pn?.number
-                            ? String(pn.number)
-                            : '');
-                        if (!phoneStr) return null;
-                        return (
-                        <div className="flex items-center gap-1">
-                          <a
-                            href={`tel:${phoneStr}`}
-                            className="text-xs text-blue-600 hover:underline flex items-center gap-1"
-                          >
-                            <Phone className="w-3 h-3" />
-                            {phoneStr}
-                          </a>
+                          <div className="text-[11px] text-gray-500 truncate">
+                            {normalizePersonRole(person).join(", ")}
+                            {person.address && ` · ${person.address}`}
+                          </div>
                         </div>
-                        );
-                      })()}
-                    </div>
-                  ))}
+                      </div>
+                    );
+                  })}
+                  {allPeople.length > 10 && (
+                    <p className="text-[11px] text-gray-400 text-center">
+                      +{allPeople.length - 10} more
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -524,40 +598,6 @@ export function RestaurantDetailPanel({
             )}
           </div>
 
-          {/* Analysis Section */}
-          <div className="space-y-2">
-            <SectionHeader title="Analysis" icon={FileText} section="analysis" />
-            {expandedSections.analysis && (
-              <div className="pl-2 space-y-3">
-                {restaurant.reasoning ? (
-                  <div className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg">
-                    {restaurant.reasoning}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-400">No AI analysis available</p>
-                )}
-
-                {restaurant.confidence_score !== undefined &&
-                  restaurant.confidence_score !== null && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <span className="text-gray-500">Legacy Confidence:</span>
-                      <Badge variant="outline">
-                        {restaurant.confidence_score}%
-                      </Badge>
-                    </div>
-                  )}
-
-                <div className="text-xs text-gray-400 space-y-1">
-                  {restaurant.created_at && (
-                    <div>Created: {formatDate(restaurant.created_at)}</div>
-                  )}
-                  {restaurant.updated_at && (
-                    <div>Updated: {formatDate(restaurant.updated_at)}</div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

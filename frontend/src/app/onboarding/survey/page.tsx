@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 
 // Industry options for Q2 (multi-select)
 const INDUSTRY_OPTIONS = [
+  { id: "point-of-sale", label: "Point of Sale" },
+  { id: "payment-tech", label: "Payment Tech" },
   { id: "food-distribution", label: "Food Distribution" },
   { id: "beverage-alcohol", label: "Beverage: Alcohol" },
   { id: "beverage-non-alc", label: "Beverage: Non-Alcoholic" },
