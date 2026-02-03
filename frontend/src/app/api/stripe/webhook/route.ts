@@ -20,6 +20,41 @@ async function setTierByCustomerId(customerId: string, tier: string | null) {
     .eq("stripe_customer_id", customerId);
 }
 
+async function createTeamForOwner(
+  ownerId: string,
+  subscriptionId: string,
+  customerId: string,
+  seatCount: number
+) {
+  const supabaseServer = getSupabaseServer();
+
+  // Create team
+  const { data: team, error } = await supabaseServer
+    .from("teams")
+    .insert({
+      owner_id: ownerId,
+      stripe_subscription_id: subscriptionId,
+      stripe_customer_id: customerId,
+      seat_count: seatCount,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error creating team:", error);
+    return null;
+  }
+
+  // Link owner's profile to team
+  await supabaseServer
+    .from("profiles")
+    .update({ team_id: team.id })
+    .eq("user_id", ownerId);
+
+  console.log(`Created team ${team.id} for owner ${ownerId} with ${seatCount} seats`);
+  return team;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const sig = req.headers.get("stripe-signature");
@@ -41,23 +76,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
     }
 
+    const supabaseServer = getSupabaseServer();
+
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+        const tier = session.metadata?.tier || "pro";
         const customerId =
           typeof session.customer === "string" ? session.customer : null;
+        const subscriptionId =
+          typeof session.subscription === "string" ? session.subscription : null;
         const userId = session.metadata?.supabase_user_id || session.client_reference_id;
 
-        console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}`);
+        console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}, tier=${tier}`);
 
         if (customerId && userId) {
-          const supabaseServer = getSupabaseServer();
-          
           // First try to update existing profile
           const { data: updateData, error: updateError } = await supabaseServer
             .from("profiles")
             .update({
-              tier: "pro",
+              tier: tier,
               stripe_customer_id: customerId,
             })
             .eq("user_id", userId)
@@ -73,41 +111,82 @@ export async function POST(req: NextRequest) {
               .from("profiles")
               .insert({
                 user_id: userId,
-                tier: "pro",
+                tier: tier,
                 stripe_customer_id: customerId,
               });
 
             if (insertError) {
               console.error("Webhook: Error inserting profile:", insertError);
             } else {
-              console.log(`Webhook: Inserted new profile with tier=pro for ${userId}`);
+              console.log(`Webhook: Inserted new profile with tier=${tier} for ${userId}`);
             }
           } else {
-            console.log(`Webhook: Updated existing profile to tier=pro for ${userId}`);
+            console.log(`Webhook: Updated existing profile to tier=${tier} for ${userId}`);
+          }
+
+          // Create team for team tier subscriptions
+          if (tier === "team" && subscriptionId && customerId) {
+            // Get seat count from subscription
+            const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+            const seatCount = subscription.items.data[0]?.quantity || 5;
+
+            await createTeamForOwner(userId, subscriptionId, customerId, seatCount);
           }
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
-          await setTierByCustomerId(customerId, "pro");
+          await setTierByCustomerId(customerId, tier);
         }
         break;
       }
       case "customer.subscription.created":
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
+        const tier = sub.metadata?.tier || "pro";
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
+        const seatCount = sub.items.data[0]?.quantity || 1;
+
         if (customerId) {
           const isActive = ["active", "trialing", "past_due"].includes(
             sub.status
           );
-          await setTierByCustomerId(customerId, isActive ? "pro" : null);
+
+          // Update team seat count if team subscription
+          if (tier === "team") {
+            await supabaseServer
+              .from("teams")
+              .update({ seat_count: seatCount, updated_at: new Date().toISOString() })
+              .eq("stripe_subscription_id", sub.id);
+          }
+
+          await setTierByCustomerId(customerId, isActive ? tier : null);
         }
         break;
       }
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
+        const tier = sub.metadata?.tier;
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
+
+        if (tier === "team") {
+          // Clear team_id from all members' profiles
+          const { data: team } = await supabaseServer
+            .from("teams")
+            .select("id")
+            .eq("stripe_subscription_id", sub.id)
+            .single();
+
+          if (team) {
+            await supabaseServer
+              .from("profiles")
+              .update({ team_id: null, tier: null })
+              .eq("team_id", team.id);
+
+            console.log(`Webhook: Cleared team_id for all members of team ${team.id}`);
+          }
+        }
+
         if (customerId) {
           await setTierByCustomerId(customerId, null);
         }

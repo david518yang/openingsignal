@@ -72,7 +72,7 @@ function CheckoutSuccessContent() {
         await new Promise(resolve => setTimeout(resolve, 500));
 
         // Only redirect after successful confirmation
-        router.push("/territory/onboarding");
+        router.push("/onboarding/survey");
       } catch (err) {
         console.error("Error processing checkout success:", err);
         router.push("/pricing");

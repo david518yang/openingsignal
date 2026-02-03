@@ -145,7 +145,7 @@ export default function PricingPage() {
       <Header session={session} hasBanner={false} />
 
       <main className="flex-1 px-4 pt-24 pb-12">
-        <div className="max-w-lg mx-auto">
+        <div className="max-w-2xl mx-auto">
           {/* Page Header */}
           <div className="text-center mb-2">
             <h1 className="text-2xl font-bold text-slate-900">
@@ -174,7 +174,7 @@ export default function PricingPage() {
               userTier={userTier}
               isLoggedIn={isLoggedIn}
               onManageSubscription={handleManageSubscription}
-              calendlyUrl="https://calendly.com/matt-openingsignal"
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
             />
             <PricingCard
               tier="team"
@@ -187,7 +187,7 @@ export default function PricingPage() {
               userTier={userTier}
               isLoggedIn={isLoggedIn}
               onManageSubscription={handleManageSubscription}
-              calendlyUrl="https://calendly.com/matt-openingsignal"
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-team-plan-inquiry"
             />
           </div>
 
@@ -198,7 +198,7 @@ export default function PricingPage() {
           {/* Talk to Sales */}
           <div className="mt-6 text-center">
             <a
-              href="https://calendly.com/matt-openingsignal"
+              href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm text-slate-600 hover:text-slate-900 underline"

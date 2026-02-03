@@ -89,11 +89,14 @@ export async function POST(req: NextRequest) {
         session.payment_status === "no_payment_required");
 
     if (isPaid) {
+      // Read tier from session metadata
+      const tier = session.metadata?.tier || "pro";
+
       // First, try to update existing profile
       const { data: updateData, error: updateError } = await supabaseServer
         .from("profiles")
         .update({
-          tier: "pro",
+          tier: tier,
           stripe_customer_id: sessionCustomerId,
         })
         .eq("user_id", user.id)
@@ -110,7 +113,7 @@ export async function POST(req: NextRequest) {
           .insert({
             user_id: user.id,
             email: user.email,
-            tier: "pro",
+            tier: tier,
             stripe_customer_id: sessionCustomerId,
           });
 
@@ -123,7 +126,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      console.log(`Successfully set tier=pro for user ${user.id}`);
+      console.log(`Successfully set tier=${tier} for user ${user.id}`);
     }
 
     return NextResponse.json({ confirmed: isPaid });

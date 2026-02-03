@@ -5,6 +5,18 @@ import { getSupabaseServer } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
+// Price ID mapping for multi-tier pricing
+const priceIdMap: Record<string, Record<string, string | undefined>> = {
+  pro: {
+    monthly: process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID,
+    annual: process.env.NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID,
+  },
+  team: {
+    monthly: process.env.NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID,
+    annual: process.env.NEXT_PUBLIC_STRIPE_TEAM_ANNUAL_PRICE_ID,
+  },
+};
+
 export async function POST(req: NextRequest) {
   try {
     // Get auth token from Authorization header
@@ -40,17 +52,33 @@ export async function POST(req: NextRequest) {
     const userId = user.id;
     const userEmail = user.email;
 
-    // SECURITY: do not accept arbitrary redirect URLs or price IDs from the client.
-    const expectedPriceId =
-      process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
-    if (!expectedPriceId) {
-      return NextResponse.json(
-        {
-          error: "STRIPE_PRICE_ID (or NEXT_PUBLIC_STRIPE_PRICE_ID) is not set",
-        },
-        { status: 500 }
-      );
+    // Parse tier, billing cycle, and seats from request body
+    const body = await req.json().catch(() => ({}));
+    const tier = body.tier === "team" ? "team" : "pro";
+    const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
+    const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
+
+    // Get price ID based on tier and billing cycle
+    const priceId = priceIdMap[tier][billingCycle];
+    if (!priceId) {
+      // Fallback to legacy env var for backwards compatibility
+      const legacyPriceId = process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+      if (!legacyPriceId) {
+        return NextResponse.json(
+          { error: "Price configuration not found for selected plan" },
+          { status: 500 }
+        );
+      }
+      // Only allow legacy price ID for pro tier
+      if (tier !== "pro") {
+        return NextResponse.json(
+          { error: "Team pricing not configured" },
+          { status: 500 }
+        );
+      }
     }
+
+    const finalPriceId = priceId || process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
 
     // Prefer the configured public app URL (stable in production environments),
     // otherwise fall back to the request origin.
@@ -107,25 +135,40 @@ export async function POST(req: NextRequest) {
           console.error("Error inserting profile with stripe_customer_id:", insertError);
         }
       }
-      
+
       console.log(`Set stripe_customer_id=${stripeCustomerId} for user ${userId}`);
     }
+
+    // Build line items - adjustable quantity for team tier
+    const lineItems = tier === "team"
+      ? [{
+          price: finalPriceId,
+          quantity: seats,
+          adjustable_quantity: {
+            enabled: true,
+            minimum: 5,
+            maximum: 99,
+          },
+        }]
+      : [{ price: finalPriceId, quantity: 1 }];
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
       client_reference_id: userId,
-      line_items: [{ price: expectedPriceId, quantity: 1 }],
+      line_items: lineItems,
       success_url: successUrl,
       cancel_url: cancelUrl,
       subscription_data: {
         trial_period_days: 30,
         metadata: {
           supabase_user_id: userId,
+          tier: tier,
         },
       },
       metadata: {
         supabase_user_id: userId,
+        tier: tier,
       },
       allow_promotion_codes: true,
     });
