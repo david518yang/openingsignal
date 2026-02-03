@@ -141,7 +141,7 @@ export default function IndustryPageTemplate({
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#d4d7dd] flex flex-col">
+    <div className="min-h-screen bg-white flex flex-col">
       <Header session={session} hasBanner={false} />
 
       <main className="flex-1">
@@ -166,7 +166,7 @@ export default function IndustryPageTemplate({
                   {strikeZone.valueProposition}
                 </p>
 
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <Link
                     href={session ? "/restaurantmap" : "/sign-up"}
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-600"
@@ -176,9 +176,10 @@ export default function IndustryPageTemplate({
                   </Link>
                   <Link
                     href="/#lead-showcase"
-                    className="inline-flex items-center gap-2 rounded-lg bg-white border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                    className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
                   >
                     See Sample Lead
+                    <ArrowRight size={14} />
                   </Link>
                 </div>
               </div>
@@ -201,13 +202,23 @@ export default function IndustryPageTemplate({
           </div>
         </section>
 
-        {/* Main Grid Section */}
+        {/* Main Grid Section - Bento Layout */}
         <section className="px-4 sm:px-6 pb-8">
           <div className="max-w-6xl mx-auto">
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/*
+              Desktop (lg) Layout - 3 columns, 3 rows:
+              +----------+----------+----------+
+              |  Timeline (2 cols)  | Insight  |
+              +----------+----------+----------+
+              | PainPts  | DataSrc  | UseCases |
+              +----------+----------+----------+
+              |      ROI (2 cols)   |   FAQ    |
+              +----------+----------+----------+
+            */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
-              {/* Timeline Card */}
-              <div className="bg-white rounded-xl p-5 border border-slate-200 lg:col-span-2">
+              {/* 1. Timeline Card - spans 2 cols */}
+              <div className="bg-white rounded-xl p-5 border border-[#E5E7EB] md:col-span-2 lg:col-span-2">
                 <h3 className="text-sm font-semibold text-slate-900 mb-4">Opening Timeline</h3>
                 <div className="flex items-start">
                   {timelineSteps.map((step, index) => (
@@ -253,19 +264,19 @@ export default function IndustryPageTemplate({
                 </div>
               </div>
 
-              {/* Insight Card */}
-              <div className="bg-emerald-500 rounded-xl p-4 text-white">
-                <h3 className="text-[10px] font-medium text-emerald-100 uppercase tracking-wide mb-2">Why It Matters</h3>
-                <p className="text-sm leading-relaxed">
+              {/* 2. Insight Card */}
+              <div className="bg-[#F0FDF4] rounded-xl p-5 border border-[#E5E7EB]">
+                <h3 className="text-[10px] font-semibold text-emerald-700 uppercase tracking-wide mb-2">Why It Matters</h3>
+                <p className="text-sm leading-relaxed text-slate-700">
                   {insight.text}
-                  {insight.highlight && (
-                    <span className="block mt-2 text-emerald-100 font-medium">{insight.highlight}</span>
-                  )}
                 </p>
+                {insight.highlight && (
+                  <span className="block mt-3 text-emerald-600 font-medium text-sm">{insight.highlight}</span>
+                )}
               </div>
 
-              {/* Pain Points, Data Sources, Use Cases - Compact Row */}
-              <div className="bg-white rounded-xl p-4 border border-slate-200">
+              {/* 3. Pain Points Card */}
+              <div className="bg-[#FEF2F2] rounded-xl p-4 border border-red-100">
                 <h3 className="text-xs font-semibold text-slate-900 mb-2">Without early data</h3>
                 <div className="space-y-1.5">
                   {painPoints.map((point, index) => {
@@ -280,30 +291,25 @@ export default function IndustryPageTemplate({
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl p-4 border border-slate-200">
-                <div className="flex items-center gap-1.5 mb-2">
-                  <Database className="w-3 h-3 text-slate-400" />
+              {/* 4. Data Sources Card */}
+              <div className="bg-white rounded-xl p-4 border border-[#E5E7EB]">
+                <div className="flex items-center gap-1.5 mb-3">
+                  <Database className="w-3.5 h-3.5 text-emerald-500" />
                   <h3 className="text-xs font-semibold text-slate-900">Data Sources</h3>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {dataSources.map((source, index) => (
-                    <span
-                      key={index}
-                      className="px-2.5 py-1.5 text-xs bg-slate-100 text-slate-600 rounded-md"
-                    >
-                      {source}
-                    </span>
-                  ))}
-                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  {dataSources.join(" · ")}
+                </p>
               </div>
 
-              <div className="bg-white rounded-xl p-4 border border-slate-200">
+              {/* 5. Use Cases Card */}
+              <div className="bg-white rounded-xl p-4 border border-[#E5E7EB]">
                 <h3 className="text-xs font-semibold text-slate-900 mb-2">Use Cases</h3>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   {useCases.map((useCase, index) => {
                     const IconComponent = iconMap[useCase.icon];
                     return (
-                      <div key={index} className="flex items-center gap-1.5">
+                      <div key={index} className="flex items-center gap-2">
                         <IconComponent className="w-3 h-3 text-emerald-500" />
                         <span className="text-[11px] text-slate-700">{useCase.title}</span>
                       </div>
@@ -312,10 +318,10 @@ export default function IndustryPageTemplate({
                 </div>
               </div>
 
-              {/* ROI Card - Spans 2 columns on lg */}
-              <div className="bg-slate-900 rounded-xl p-5 text-white md:col-span-2 lg:col-span-2">
-                <div className="flex items-end mb-4" style={{ display: 'grid', gridTemplateColumns: `repeat(${roiItems.length + 1}, 1fr)`, gap: '1rem' }}>
-                  <h3 className="text-sm font-semibold" style={{ gridColumn: `span ${roiItems.length}` }}>ROI Breakdown</h3>
+              {/* 6. ROI Card - spans 2 cols on desktop */}
+              <div className="bg-gradient-to-r from-slate-900 to-slate-800 rounded-xl p-5 text-white md:col-span-2 lg:col-span-2 border-t-2 border-t-emerald-500 shadow-sm hover:shadow-md transition-shadow duration-200">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-semibold">ROI Breakdown</h3>
                   <div className="flex items-center gap-1.5 text-[10px]">
                     <span className={isAnnual ? "text-slate-500" : "text-white"}>Monthly</span>
                     <button
@@ -333,7 +339,7 @@ export default function IndustryPageTemplate({
                     <span className={isAnnual ? "text-white" : "text-slate-500"}>Annually</span>
                   </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${roiItems.length + 1}, 1fr)`, gap: '1rem' }}>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   {roiItems.map((item, index) => (
                     <div key={index}>
                       <div className="text-lg font-bold text-white">{item.value}</div>
@@ -347,8 +353,8 @@ export default function IndustryPageTemplate({
                 </div>
               </div>
 
-              {/* FAQ Card */}
-              <div className="bg-white rounded-xl p-5 border border-slate-200">
+              {/* 7. FAQ Card */}
+              <div className="bg-white rounded-xl p-5 border border-[#E5E7EB]">
                 <h3 className="text-sm font-semibold text-slate-900 mb-3">FAQ</h3>
                 <Accordion type="single" collapsible className="space-y-1">
                   {faqs.slice(0, 2).map((faq, index) => (
@@ -375,7 +381,7 @@ export default function IndustryPageTemplate({
         {/* Bottom CTA */}
         <section className="px-4 sm:px-6 pb-12">
           <div className="max-w-6xl mx-auto">
-            <div className="bg-slate-100 rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="bg-white rounded-xl p-6 border border-[#E5E7EB] border-l-4 border-l-emerald-500 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{finalHeadline}</h2>
                 <p className="text-sm text-slate-500 mt-1">Start your 7-day free trial today.</p>

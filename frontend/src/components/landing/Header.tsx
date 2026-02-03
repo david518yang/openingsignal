@@ -61,7 +61,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             </Link>
             <Link
               href={session ? "/restaurantmap" : "/sign-up"}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-600 hover:shadow-lg whitespace-nowrap"
             >
               Find Leads
               <ArrowUpRight size={16} />
@@ -98,7 +98,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
               </Link>
               <Link
                 href={session ? "/restaurantmap" : "/sign-up"}
-                className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:bg-[#2563eb]"
+                className="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:bg-emerald-600"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Find Leads
