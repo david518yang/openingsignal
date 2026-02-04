@@ -91,6 +91,31 @@ export async function POST(req: NextRequest) {
     if (isPaid) {
       // Read tier from session metadata
       const tier = session.metadata?.tier || "pro";
+      const metadataBilling =
+        session.metadata?.billing_cycle === "annual"
+          ? "annual"
+          : session.metadata?.billing_cycle === "monthly"
+            ? "monthly"
+            : null;
+      const subscriptionId =
+        typeof session.subscription === "string" ? session.subscription : null;
+      let billingCycle = metadataBilling;
+      let subscriptionStatus: string | null = null;
+
+      if (subscriptionId) {
+        try {
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+          subscriptionStatus = subscription.status;
+          const interval = subscription.items.data[0]?.price?.recurring?.interval;
+          if (interval === "year") {
+            billingCycle = "annual";
+          } else if (interval === "month") {
+            billingCycle = "monthly";
+          }
+        } catch (err) {
+          console.error("Failed to fetch Stripe subscription:", err);
+        }
+      }
 
       // First, try to update existing profile
       const { data: updateData, error: updateError } = await supabaseServer
@@ -98,6 +123,9 @@ export async function POST(req: NextRequest) {
         .update({
           tier: tier,
           stripe_customer_id: sessionCustomerId,
+          stripe_subscription_id: subscriptionId,
+          billing_cycle: billingCycle,
+          subscription_status: subscriptionStatus,
         })
         .eq("user_id", user.id)
         .select();
@@ -115,6 +143,9 @@ export async function POST(req: NextRequest) {
             email: user.email,
             tier: tier,
             stripe_customer_id: sessionCustomerId,
+            stripe_subscription_id: subscriptionId,
+            billing_cycle: billingCycle,
+            subscription_status: subscriptionStatus,
           });
 
         if (insertError) {

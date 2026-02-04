@@ -11,12 +11,15 @@ function requireEnv(name: string): string {
   return v;
 }
 
-async function setTierByCustomerId(customerId: string, tier: string | null) {
-  // We store stripe_customer_id on profiles, so we can update tier by customer.
+async function updateProfileByCustomerId(
+  customerId: string,
+  updates: Record<string, unknown>
+) {
+  // We store stripe_customer_id on profiles, so we can update profiles by customer.
   const supabaseServer = getSupabaseServer();
   await supabaseServer
     .from("profiles")
-    .update({ tier })
+    .update(updates)
     .eq("stripe_customer_id", customerId);
 }
 
@@ -82,6 +85,12 @@ export async function POST(req: NextRequest) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const tier = session.metadata?.tier || "pro";
+        const metadataBilling =
+          session.metadata?.billing_cycle === "annual"
+            ? "annual"
+            : session.metadata?.billing_cycle === "monthly"
+              ? "monthly"
+              : null;
         const customerId =
           typeof session.customer === "string" ? session.customer : null;
         const subscriptionId =
@@ -90,14 +99,32 @@ export async function POST(req: NextRequest) {
 
         console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}, tier=${tier}`);
 
+        let subscription: Stripe.Subscription | null = null;
+        if (subscriptionId) {
+          subscription = await stripe.subscriptions.retrieve(subscriptionId);
+        }
+
+        const interval = subscription?.items.data[0]?.price?.recurring?.interval;
+        const billingCycle =
+          interval === "year"
+            ? "annual"
+            : interval === "month"
+              ? "monthly"
+              : metadataBilling;
+        const subscriptionStatus = subscription?.status ?? null;
+
         if (customerId && userId) {
           // First try to update existing profile
+          const profileUpdates: Record<string, unknown> = {
+            tier,
+            stripe_customer_id: customerId,
+            subscription_status: subscriptionStatus,
+            billing_cycle: billingCycle,
+            stripe_subscription_id: subscriptionId,
+          };
           const { data: updateData, error: updateError } = await supabaseServer
             .from("profiles")
-            .update({
-              tier: tier,
-              stripe_customer_id: customerId,
-            })
+            .update(profileUpdates)
             .eq("user_id", userId)
             .select();
 
@@ -111,8 +138,11 @@ export async function POST(req: NextRequest) {
               .from("profiles")
               .insert({
                 user_id: userId,
-                tier: tier,
+                tier,
                 stripe_customer_id: customerId,
+                stripe_subscription_id: subscriptionId,
+                billing_cycle: billingCycle,
+                subscription_status: subscriptionStatus,
               });
 
             if (insertError) {
@@ -126,15 +156,19 @@ export async function POST(req: NextRequest) {
 
           // Create team for team tier subscriptions
           if (tier === "team" && subscriptionId && customerId) {
-            // Get seat count from subscription
-            const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-            const seatCount = subscription.items.data[0]?.quantity || 5;
+            const seatCount = subscription?.items.data[0]?.quantity || 5;
 
             await createTeamForOwner(userId, subscriptionId, customerId, seatCount);
           }
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
-          await setTierByCustomerId(customerId, tier);
+          await updateProfileByCustomerId(customerId, {
+            tier,
+            stripe_customer_id: customerId,
+            stripe_subscription_id: subscriptionId,
+            billing_cycle: billingCycle,
+            subscription_status: subscriptionStatus,
+          });
         }
         break;
       }
@@ -145,6 +179,9 @@ export async function POST(req: NextRequest) {
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
         const seatCount = sub.items.data[0]?.quantity || 1;
+        const interval = sub.items.data[0]?.price?.recurring?.interval;
+        const billingCycle =
+          interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
 
         if (customerId) {
           const isActive = ["active", "trialing", "past_due"].includes(
@@ -159,7 +196,12 @@ export async function POST(req: NextRequest) {
               .eq("stripe_subscription_id", sub.id);
           }
 
-          await setTierByCustomerId(customerId, isActive ? tier : null);
+          await updateProfileByCustomerId(customerId, {
+            tier: isActive ? tier : null,
+            billing_cycle: isActive ? billingCycle : null,
+            subscription_status: sub.status,
+            stripe_subscription_id: sub.id,
+          });
         }
         break;
       }
@@ -188,7 +230,12 @@ export async function POST(req: NextRequest) {
         }
 
         if (customerId) {
-          await setTierByCustomerId(customerId, null);
+          await updateProfileByCustomerId(customerId, {
+            tier: null,
+            billing_cycle: null,
+            subscription_status: sub.status,
+            stripe_subscription_id: null,
+          });
         }
         break;
       }

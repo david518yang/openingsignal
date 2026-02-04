@@ -164,11 +164,13 @@ export async function POST(req: NextRequest) {
         metadata: {
           supabase_user_id: userId,
           tier: tier,
+          billing_cycle: billingCycle,
         },
       },
       metadata: {
         supabase_user_id: userId,
         tier: tier,
+        billing_cycle: billingCycle,
       },
       allow_promotion_codes: true,
     });

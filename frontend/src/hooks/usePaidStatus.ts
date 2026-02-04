@@ -27,6 +27,12 @@ export function usePaidStatus() {
   const [user, setUser] = useState<any>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [teamInfo, setTeamInfo] = useState<TeamInfo | null>(null);
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual" | null>(
+    null
+  );
+  const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(
+    null
+  );
 
   const fetchTeamInfo = useCallback(async (accessToken: string) => {
     try {
@@ -72,13 +78,17 @@ export function usePaidStatus() {
         // Get user profile to check tier status and team_id
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id")
+          .select("tier, team_id, billing_cycle, subscription_status")
           .eq("user_id", session.user.id)
           .single();
 
         const tier = profile?.tier as "pro" | "team" | "trial" | null;
         const hasTeam = !!profile?.team_id;
         setUserTier(tier);
+        setBillingCycle(
+          (profile?.billing_cycle as "monthly" | "annual" | null) ?? null
+        );
+        setSubscriptionStatus((profile?.subscription_status as string | null) ?? null);
 
         // User has paid access if:
         // 1. They have pro tier (individual subscriber)
@@ -119,6 +129,8 @@ export function usePaidStatus() {
         setIsPaid(false);
         setUserTier(null);
         setTeamInfo(null);
+        setBillingCycle(null);
+        setSubscriptionStatus(null);
         setIsLoaded(true);
       }
     });
@@ -150,6 +162,12 @@ export function usePaidStatus() {
           const tier = payload.new?.tier as "pro" | "team" | "trial" | null;
           const hasTeam = !!payload.new?.team_id;
           setUserTier(tier);
+          setBillingCycle(
+            (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null
+          );
+          setSubscriptionStatus(
+            (payload.new?.subscription_status as string | null) ?? null
+          );
           setIsPaid(tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
 
           // Refresh team info on profile change
@@ -189,6 +207,8 @@ export function usePaidStatus() {
     userTier,
     isLoaded,
     user,
+    billingCycle,
+    subscriptionStatus,
     teamInfo,
     refreshTeamInfo,
   };
