@@ -13,7 +13,8 @@ import { Settings, LogOut } from "lucide-react";
 import Link from "next/link";
 
 export default function PricingPage() {
-  const { isPaid, userTier, isLoaded } = usePaidStatus();
+  const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
+    usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [session, setSession] = useState<any>(null);
@@ -165,30 +166,30 @@ export default function PricingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#d4d7dd] flex flex-col">
+    <div className="min-h-screen bg-[#eceff4] flex flex-col">
       <Header session={session} hasBanner={false} />
 
-      <main className="flex-1 px-4 pt-24 pb-12">
-        <div className="max-w-2xl mx-auto">
+      <main className="flex-1 px-4 pt-24 pb-16">
+        <div className="mx-auto max-w-5xl">
           {/* Page Header */}
-          <div className="text-center mb-2">
-            <h1 className="text-2xl font-bold text-slate-900">
+          <div className="text-center">
+            <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
               Choose your plan
             </h1>
           </div>
 
-          {/* Trust signal */}
-          <p className="text-center text-xs text-slate-500 mb-6">
-            First month free · Cancel anytime
-          </p>
-
           {/* Billing Toggle */}
-          <div className="mb-6">
+          <div className="mt-8 flex justify-center">
             <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
           </div>
 
+          {/* Trust signal */}
+          <p className="mt-4 text-center text-xs text-slate-500">
+            First month free · Cancel anytime
+          </p>
+
           {/* Pricing Cards - Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
             <PricingCard
               tier="pro"
               isAnnual={isAnnual}
@@ -196,6 +197,8 @@ export default function PricingPage() {
               loading={loading}
               isPaid={isPaid}
               userTier={userTier}
+              currentBillingCycle={billingCycle}
+              subscriptionStatus={subscriptionStatus}
               isLoggedIn={isLoggedIn}
               onManageSubscription={handleManageSubscription}
               calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
@@ -209,6 +212,8 @@ export default function PricingPage() {
               loading={loading}
               isPaid={isPaid}
               userTier={userTier}
+              currentBillingCycle={billingCycle}
+              subscriptionStatus={subscriptionStatus}
               isLoggedIn={isLoggedIn}
               onManageSubscription={handleManageSubscription}
               calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-team-plan-inquiry"
@@ -216,11 +221,11 @@ export default function PricingPage() {
           </div>
 
           {error && (
-            <p className="mt-4 text-center text-sm text-red-500">{error}</p>
+            <p className="mt-6 text-center text-sm text-red-500">{error}</p>
           )}
 
           {/* Talk to Sales */}
-          <div className="mt-6 text-center">
+          <div className="mt-8 text-center">
             <a
               href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               target="_blank"
