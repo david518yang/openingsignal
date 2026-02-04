@@ -52,6 +52,7 @@ interface WebPresenceSectionProps {
 }
 
 type DeliveryApp = NonNullable<WebPresenceEvidence["delivery_apps"]>[number];
+type NewsArticle = NonNullable<WebPresenceEvidence["news_articles"]>[number];
 
 /**
  * Normalize URLs (accepts scheme-less URLs and prepends https://).
@@ -134,7 +135,7 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
   const webPresence = (evidence as any)?.web_presence ?? evidence ?? null;
   const social = webPresence?.social_media;
   const website = webPresence?.official_website;
-  const news = webPresence?.news_articles || [];
+  const news = (webPresence?.news_articles ?? []) as NewsArticle[];
   const delivery = (webPresence?.delivery_apps ?? []) as DeliveryApp[];
   
   // Validate each social link individually
