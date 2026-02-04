@@ -51,6 +51,8 @@ interface WebPresenceSectionProps {
   evidence?: WebPresenceEvidence | WebPresenceContainer | null;
 }
 
+type DeliveryApp = NonNullable<WebPresenceEvidence["delivery_apps"]>[number];
+
 /**
  * Normalize URLs (accepts scheme-less URLs and prepends https://).
  */
@@ -133,7 +135,7 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
   const social = webPresence?.social_media;
   const website = webPresence?.official_website;
   const news = webPresence?.news_articles || [];
-  const delivery = webPresence?.delivery_apps || [];
+  const delivery = (webPresence?.delivery_apps ?? []) as DeliveryApp[];
   
   // Validate each social link individually
   const instagram = normalizeSocialLink(social?.instagram);
@@ -153,7 +155,7 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
   
   // Filter delivery apps to only include valid URLs
   const validDeliveryApps = delivery
-    .map((app) => ({
+    .map((app: DeliveryApp) => ({
       ...app,
       url: normalizeUrl(app.url) ?? "",
     }))
