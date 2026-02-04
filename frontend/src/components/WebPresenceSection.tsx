@@ -43,31 +43,59 @@ interface WebPresenceEvidence {
   }>;
 }
 
+type WebPresenceContainer = WebPresenceEvidence & {
+  web_presence?: WebPresenceEvidence | null;
+};
+
 interface WebPresenceSectionProps {
-  evidence?: WebPresenceEvidence;
+  evidence?: WebPresenceEvidence | WebPresenceContainer | null;
 }
+
+/**
+ * Normalize URLs (accepts scheme-less URLs and prepends https://).
+ */
+const normalizeUrl = (url: string | null | undefined): string | null => {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+};
 
 /**
  * Validates if a URL is valid and not empty/null/undefined
  */
-const isValidUrl = (url: string | null | undefined): url is string => {
-  if (!url || typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (!trimmed) return false;
-  // Check for valid URL format (must start with http:// or https://)
+const isValidUrl = (url: string | null | undefined): boolean => {
+  const normalized = normalizeUrl(url);
+  if (!normalized) return false;
   try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    const parsed = new URL(normalized);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch {
     return false;
+  }
+};
+
+const getBaseUrl = (url: string | null | undefined): string | null => {
+  const normalized = normalizeUrl(url);
+  if (!normalized) return null;
+  try {
+    return new URL(normalized).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
   }
 };
 
 /**
  * Checks if a social media link has a valid URL
  */
-const hasValidSocialLink = (link: SocialMediaLink | null | undefined): link is SocialMediaLink & { url: string } => {
-  return !!link && isValidUrl(link.url);
+const normalizeSocialLink = (
+  link: SocialMediaLink | null | undefined
+): (SocialMediaLink & { url: string }) | null => {
+  if (!link) return null;
+  const normalized = normalizeUrl(link.url);
+  if (!normalized) return null;
+  return { ...link, url: normalized };
 };
 
 const DeliveryIcon = ({ platform }: { platform: string }) => {
@@ -101,21 +129,35 @@ const SocialIcon = ({ platform }: { platform: string }) => {
 };
 
 export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
-  const social = evidence?.social_media;
-  const website = evidence?.official_website;
-  const news = evidence?.news_articles || [];
-  const delivery = evidence?.delivery_apps || [];
+  const webPresence = (evidence as any)?.web_presence ?? evidence ?? null;
+  const social = webPresence?.social_media;
+  const website = webPresence?.official_website;
+  const news = webPresence?.news_articles || [];
+  const delivery = webPresence?.delivery_apps || [];
   
   // Validate each social link individually
-  const validInstagram = hasValidSocialLink(social?.instagram);
-  const validFacebook = hasValidSocialLink(social?.facebook);
-  const validYelp = hasValidSocialLink(social?.yelp);
-  const validTiktok = hasValidSocialLink(social?.tiktok);
-  const validTwitter = hasValidSocialLink(social?.twitter);
-  const validWebsite = website && isValidUrl(website.url);
+  const instagram = normalizeSocialLink(social?.instagram);
+  const facebook = normalizeSocialLink(social?.facebook);
+  const yelp = normalizeSocialLink(social?.yelp);
+  const tiktok = normalizeSocialLink(social?.tiktok);
+  const twitter = normalizeSocialLink(social?.twitter);
+  const websiteUrl = normalizeUrl(website?.url);
+  const websiteBase = getBaseUrl(website?.url);
+
+  const validInstagram = !!instagram;
+  const validFacebook = !!facebook;
+  const validYelp = !!yelp;
+  const validTiktok = !!tiktok;
+  const validTwitter = !!twitter;
+  const validWebsite = !!websiteUrl;
   
   // Filter delivery apps to only include valid URLs
-  const validDeliveryApps = delivery.filter(app => isValidUrl(app.url));
+  const validDeliveryApps = delivery
+    .map((app) => ({
+      ...app,
+      url: normalizeUrl(app.url) ?? "",
+    }))
+    .filter((app) => isValidUrl(app.url));
   
   // Check if we have ANY valid data to display
   const hasValidSocialMedia = validInstagram || validFacebook || validYelp || validTiktok || validTwitter;
@@ -135,33 +177,33 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
       {/* Social Media Links - only render section if at least one valid link */}
       {hasValidSocialMedia && (
         <div className="flex flex-wrap gap-2">
-          {validInstagram && social?.instagram && (
+          {validInstagram && instagram && (
             <a
-              href={social.instagram.url!}
+              href={instagram.url}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
             >
               <SocialIcon platform="instagram" />
-              {social.instagram.handle || "Instagram"}
+              {instagram.handle || "Instagram"}
             </a>
           )}
           
-          {validFacebook && social?.facebook && (
+          {validFacebook && facebook && (
             <a
-              href={social.facebook.url!}
+              href={facebook.url}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
             >
               <SocialIcon platform="facebook" />
-              {social.facebook.handle || "Facebook"}
+              {facebook.handle || "Facebook"}
             </a>
           )}
 
-          {validYelp && social?.yelp && (
+          {validYelp && yelp && (
             <a
-              href={social.yelp.url!}
+              href={yelp.url}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-red-600 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
@@ -171,51 +213,44 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
             </a>
           )}
 
-          {validTiktok && social?.tiktok && (
+          {validTiktok && tiktok && (
             <a
-              href={social.tiktok.url!}
+              href={tiktok.url}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-black text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
             >
               <SocialIcon platform="tiktok" />
-              {social.tiktok.handle || "TikTok"}
+              {tiktok.handle || "TikTok"}
             </a>
           )}
 
-          {validTwitter && social?.twitter && (
+          {validTwitter && twitter && (
             <a
-              href={social.twitter.url!}
+              href={twitter.url}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-400 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
             >
               <SocialIcon platform="twitter" />
-              {social.twitter.handle || "Twitter"}
+              {twitter.handle || "Twitter"}
             </a>
           )}
         </div>
       )}
 
       {/* Official Website - only render if URL is valid */}
-      {validWebsite && website && (
+      {validWebsite && websiteUrl && (
         <div className="pt-1">
           <a
-            href={website.url!}
+            href={websiteUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-700 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity w-fit"
+            className="inline-flex w-full max-w-full min-w-0 items-center px-2.5 py-1.5 bg-gray-700 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
           >
-            <Globe className="w-4 h-4" />
-            {(() => {
-              try {
-                const url = new URL(website.url!);
-                return url.hostname.replace(/^www\./, '');
-              } catch {
-                return 'Website';
-              }
-            })()}
-            <ExternalLink className="w-3 h-3" />
+            <span className="truncate max-w-full">
+              {websiteBase || "Website"}
+            </span>
           </a>
         </div>
       )}

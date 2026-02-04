@@ -2,6 +2,7 @@
 
 import { CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
+import { WebPresenceSection } from "./WebPresenceSection";
 import { Restaurant } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import {
@@ -270,11 +271,18 @@ export function RestaurantCard({
     restaurant.business_entity_name ||
     restaurant.llc_name ||
     restaurant.dba_name ||
+    (restaurant as any)?.evidence?.ca_sos?.entity_name ||
     "";
 
   // Data is now pre-loaded
   const effectiveRestaurant = restaurant;
   const evidence = (effectiveRestaurant as any).evidence as any;
+  const evidenceSos = evidence?.ca_sos;
+  const webResearch = evidence?.web_research ?? null;
+  const webPresence = evidence?.web_presence ?? evidence ?? null;
+  const sosStatus = effectiveRestaurant.sos_status ?? evidenceSos?.status;
+  const sosFilingDate =
+    effectiveRestaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
   const healthInspections: any[] = Array.isArray(
     evidence?.health_inspection?.inspections
   )
@@ -300,7 +308,37 @@ export function RestaurantCard({
         .filter(Boolean)
     : [];
 
-  const peopleList: any[] = safeParseJson((effectiveRestaurant as any).people);
+  const abcKeyPeople: any[] = Array.isArray(evidence?.abc_key_people)
+    ? evidence.abc_key_people
+    : [];
+  const rawPeopleList: any[] = safeParseJson((effectiveRestaurant as any).people);
+  const peopleList: any[] =
+    rawPeopleList.length > 0 ? rawPeopleList : abcKeyPeople;
+
+  const webResearchSources: any[] = Array.isArray(webResearch?.sources)
+    ? webResearch.sources
+    : [];
+  const openingDate = webResearch?.opening_date ?? null;
+  const openingDateText = (() => {
+    if (!openingDate) return null;
+    if (openingDate.exact_date) return formatDate(openingDate.exact_date);
+    const start = openingDate.date_range_start
+      ? formatDate(openingDate.date_range_start)
+      : null;
+    const end = openingDate.date_range_end
+      ? formatDate(openingDate.date_range_end)
+      : null;
+    if (start && end) return `${start} – ${end}`;
+    return start || end || null;
+  })();
+  const openingMeta = [openingDate?.date_type, openingDate?.confidence]
+    .filter(Boolean)
+    .join(" • ");
+  const hasWebResearch =
+    Boolean(webResearch?.summary) ||
+    Boolean(openingDateText) ||
+    webResearchSources.length > 0 ||
+    Boolean(webResearch?.sources_analyzed);
 
   // Filter people by source for different sections
   let sosOrganizers = peopleList.filter(
@@ -373,6 +411,40 @@ export function RestaurantCard({
   const authorizedEmployees = safeParseJson(
     effectiveRestaurant.authorized_employees
   );
+
+  const hasWebPresence = (() => {
+    if (!webPresence) return false;
+    const hasWebsite = Boolean(webPresence?.official_website?.url);
+    const hasNews =
+      Array.isArray(webPresence?.news_articles) &&
+      webPresence.news_articles.length > 0;
+    const hasDelivery =
+      Array.isArray(webPresence?.delivery_apps) &&
+      webPresence.delivery_apps.length > 0;
+    const social = webPresence?.social_media ?? {};
+    const hasSocial = Object.values(social).some(
+      (entry: any) => entry?.url || entry?.handle
+    );
+    return hasWebsite || hasNews || hasDelivery || hasSocial;
+  })();
+
+  const hasEvidencePanel =
+    phoneNumbers.length > 0 ||
+    Boolean(restaurant.reasoning) ||
+    peopleList.length > 0 ||
+    healthInspections.length > 0 ||
+    abcLicenses.length > 0 ||
+    buildingPermits.length > 0 ||
+    sosOrganizers.length > 0 ||
+    authorizedEmployees.length > 0 ||
+    Boolean(effectiveRestaurant.management_structure) ||
+    Boolean(sosStatus) ||
+    Boolean(sosFilingDate) ||
+    Boolean(evidenceSos?.entity_name) ||
+    Boolean(evidenceSos?.filing_agent) ||
+    Boolean(evidenceSos?.principal_address) ||
+    hasWebResearch ||
+    hasWebPresence;
 
   // Always true now
   const hasDetailsLoaded = true;
@@ -523,7 +595,7 @@ export function RestaurantCard({
         )}
 
         {/* Evidence + People (pre-loaded) */}
-        {(phoneNumbers.length > 0 || restaurant.reasoning) && (
+        {hasEvidencePanel && (
           <details
             className="border border-gray-200 rounded-md bg-white overflow-hidden"
             open={isEvidenceExpanded}
@@ -576,6 +648,52 @@ export function RestaurantCard({
                       {isNotesExpanded ? "Show less" : "Read more"}
                     </button>
                   )}
+                </div>
+              )}
+
+              {hasWebResearch && (
+                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-md text-xs">
+                  <div
+                    className="font-semibold mb-1"
+                    style={{ color: "#0B1215" }}
+                  >
+                    Web research
+                  </div>
+                  {webResearch?.summary && (
+                    <div className="text-xs text-gray-700 line-clamp-3">
+                      {webResearch.summary}
+                    </div>
+                  )}
+                  {openingDateText && (
+                    <div className="mt-1 text-gray-700">
+                      <span className="font-semibold text-gray-600">
+                        Opening date:
+                      </span>{" "}
+                      <span>{openingDateText}</span>
+                      {openingMeta && (
+                        <span className="text-gray-500"> ({openingMeta})</span>
+                      )}
+                    </div>
+                  )}
+                  {(webResearch?.sources_analyzed || webResearchSources.length > 0) && (
+                    <div className="mt-1 text-gray-600">
+                      Sources analyzed:{" "}
+                      {webResearch?.sources_analyzed ??
+                        webResearchSources.length}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {hasWebPresence && (
+                <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md text-xs">
+                  <div
+                    className="font-semibold mb-1"
+                    style={{ color: "#0B1215" }}
+                  >
+                    Web presence
+                  </div>
+                  <WebPresenceSection evidence={effectiveRestaurant.evidence} />
                 </div>
               )}
 
@@ -639,8 +757,11 @@ export function RestaurantCard({
               {(sosOrganizers.length > 0 ||
                 authorizedEmployees.length > 0 ||
                 effectiveRestaurant.management_structure ||
-                effectiveRestaurant.sos_filing_date ||
-                effectiveRestaurant.sos_status) && (
+                sosFilingDate ||
+                sosStatus ||
+                evidenceSos?.entity_name ||
+                evidenceSos?.filing_agent ||
+                evidenceSos?.principal_address) && (
                 <details
                   className="border border-gray-200 rounded-md bg-white overflow-hidden"
                   onClick={(e) => e.stopPropagation()}
@@ -653,26 +774,62 @@ export function RestaurantCard({
                   </summary>
                   <div className="px-3 pb-3 pt-2 space-y-2 text-xs">
                     {/* SOS Status & Filing Date */}
-                    {(effectiveRestaurant.sos_status ||
-                      effectiveRestaurant.sos_filing_date) && (
+                    {(sosStatus || sosFilingDate) && (
                       <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md">
-                        {effectiveRestaurant.sos_status && (
+                        {sosStatus && (
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-semibold text-gray-600">
                               Status:
                             </span>
                             <span className="text-gray-900">
-                              {effectiveRestaurant.sos_status}
+                              {sosStatus}
                             </span>
                           </div>
                         )}
-                        {effectiveRestaurant.sos_filing_date && (
+                        {sosFilingDate && (
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-gray-600">
                               Filed:
                             </span>
                             <span className="text-gray-900">
-                              {formatDate(effectiveRestaurant.sos_filing_date)}
+                              {formatDate(sosFilingDate)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(evidenceSos?.entity_name ||
+                      evidenceSos?.filing_agent ||
+                      evidenceSos?.principal_address) && (
+                      <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md space-y-1">
+                        {evidenceSos?.entity_name && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-gray-600">
+                              Entity:
+                            </span>
+                            <span className="text-gray-900">
+                              {evidenceSos.entity_name}
+                            </span>
+                          </div>
+                        )}
+                        {evidenceSos?.filing_agent && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-gray-600">
+                              Filing Agent:
+                            </span>
+                            <span className="text-gray-900">
+                              {evidenceSos.filing_agent}
+                            </span>
+                          </div>
+                        )}
+                        {evidenceSos?.principal_address && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-gray-600">
+                              Address:
+                            </span>
+                            <span className="text-gray-900">
+                              {evidenceSos.principal_address}
                             </span>
                           </div>
                         )}

@@ -35,6 +35,12 @@ const WEIGHTS = {
   website: 5,
 };
 
+function getWebPresence(restaurant: Restaurant) {
+  const evidence = restaurant.evidence as any;
+  if (!evidence) return null;
+  return evidence.web_presence ?? evidence;
+}
+
 function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   const gmaps = (restaurant.evidence as any)?.google_maps;
 
@@ -62,12 +68,16 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   // (not just a place_id which could be residential)
   const hasRealListing = isOperational || rating || reviewCount;
 
-  // Generate Google Maps URL - prefer place_id if available
+  // Generate Google Maps URL - prefer direct Maps URL or place_id if available
   let mapsUrl: string | undefined;
-  if (gmaps.place_id) {
+  if (gmaps.google_maps_url) {
+    mapsUrl = gmaps.google_maps_url;
+  } else if (gmaps.place_id) {
     mapsUrl = `https://www.google.com/maps/place/?q=place_id:${gmaps.place_id}`;
   } else if (restaurant.address) {
-    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurant.address)}`;
+    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      restaurant.address
+    )}`;
   }
 
   // If no real listing but has closed predecessor business - still valuable signal
@@ -337,7 +347,8 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateInstagram(restaurant: Restaurant): SignalSource {
-  const social = (restaurant.evidence as any)?.social_media;
+  const webPresence = getWebPresence(restaurant);
+  const social = webPresence?.social_media;
   const instagram = social?.instagram;
 
   if (!instagram?.url && !instagram?.handle) {
@@ -364,7 +375,8 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateYelp(restaurant: Restaurant): SignalSource {
-  const social = (restaurant.evidence as any)?.social_media;
+  const webPresence = getWebPresence(restaurant);
+  const social = webPresence?.social_media;
   const yelp = social?.yelp;
 
   if (!yelp?.url && !yelp?.handle) {
@@ -404,7 +416,8 @@ function evaluateYelp(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateWebsite(restaurant: Restaurant): SignalSource {
-  const website = (restaurant.evidence as any)?.official_website;
+  const webPresence = getWebPresence(restaurant);
+  const website = webPresence?.official_website;
 
   if (!website?.url) {
     return {
@@ -432,13 +445,14 @@ function evaluateWebsite(restaurant: Restaurant): SignalSource {
     present: true,
     score: 100,
     status: displayUrl,
-    details: website.url,
+    details: undefined,
     rawData: website ? [website] : undefined,
   };
 }
 
 function evaluateFacebook(restaurant: Restaurant): SignalSource {
-  const social = (restaurant.evidence as any)?.social_media;
+  const webPresence = getWebPresence(restaurant);
+  const social = webPresence?.social_media;
   const facebook = social?.facebook;
 
   if (!facebook?.url && !facebook?.handle) {
@@ -459,7 +473,7 @@ function evaluateFacebook(restaurant: Restaurant): SignalSource {
     present: true,
     score: 80,
     status: facebook.handle || 'Found',
-    details: facebook.url,
+    details: undefined,
     rawData: facebook ? [facebook] : undefined,
   };
 }

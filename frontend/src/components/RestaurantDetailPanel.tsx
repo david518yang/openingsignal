@@ -109,15 +109,15 @@ function getAvatarColor(name: string): string {
 function ExpandableAnalysis({ reasoning }: { reasoning: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // Approximate characters that fit in 2 lines minus space for "read more"
-  const maxChars = 120;
+  // Approximate characters that fit in 2 lines minus space for "... read more"
+  const maxChars = 110;
   const needsTruncation = reasoning.length > maxChars;
 
   const getTruncatedText = () => {
     if (!needsTruncation) return reasoning;
     const truncated = reasoning.slice(0, maxChars);
     const lastSpace = truncated.lastIndexOf(" ");
-    return lastSpace > maxChars * 0.7 ? truncated.slice(0, lastSpace) : truncated;
+    return lastSpace > maxChars * 0.6 ? truncated.slice(0, lastSpace) : truncated;
   };
 
   return (
@@ -129,9 +129,9 @@ function ExpandableAnalysis({ reasoning }: { reasoning: string }) {
       {needsTruncation && (
         <button
           onClick={() => setIsExpanded(!isExpanded)}
-          className="text-blue-500 hover:text-blue-600 ml-1"
+          className="text-blue-500 hover:text-blue-600"
         >
-          {isExpanded ? "show less" : "... read more"}
+          {isExpanded ? " show less" : "... read more"}
         </button>
       )}
     </div>
@@ -149,6 +149,7 @@ export function RestaurantDetailPanel({
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     contacts: true,
     webPresence: true,
+    webResearch: true,
     signals: true,
     timeline: true,
     analysis: false,
@@ -172,6 +173,52 @@ export function RestaurantDetailPanel({
   if (!restaurant || !signalBreakdown) return null;
 
   const displayName = getDisplayName(restaurant);
+  const evidence = restaurant.evidence as any;
+  const gmaps = evidence?.google_maps;
+  const placeId = gmaps?.place_id;
+  const mapsUrl =
+    gmaps?.google_maps_url ??
+    (placeId ? `https://www.google.com/maps/place/?q=place_id:${placeId}` : null);
+  const addressSearchUrl = restaurant.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        restaurant.address
+      )}`
+    : null;
+  const mapsLink = mapsUrl ?? addressSearchUrl;
+  const evidenceSos = evidence?.ca_sos;
+  const webResearch = evidence?.web_research ?? null;
+  const webResearchSources: any[] = Array.isArray(webResearch?.sources)
+    ? webResearch.sources
+    : [];
+  const webResearchOpening = webResearch?.opening_date ?? null;
+  const webResearchOpeningText = (() => {
+    if (!webResearchOpening) return null;
+    if (webResearchOpening.exact_date) return formatDate(webResearchOpening.exact_date);
+    const start = webResearchOpening.date_range_start
+      ? formatDate(webResearchOpening.date_range_start)
+      : null;
+    const end = webResearchOpening.date_range_end
+      ? formatDate(webResearchOpening.date_range_end)
+      : null;
+    if (start && end) return `${start} – ${end}`;
+    return start || end || null;
+  })();
+  const webResearchMeta = [webResearchOpening?.date_type, webResearchOpening?.confidence]
+    .filter(Boolean)
+    .join(" • ");
+  const sosStatus = restaurant.sos_status ?? evidenceSos?.status;
+  const sosFilingDate =
+    restaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
+  const entityName =
+    restaurant.business_entity_name ??
+    restaurant.llc_name ??
+    evidenceSos?.entity_name ??
+    undefined;
+  const hasWebResearch =
+    Boolean(webResearch?.summary) ||
+    Boolean(webResearchOpeningText) ||
+    webResearchSources.length > 0 ||
+    Boolean(webResearch?.sources_analyzed);
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -248,6 +295,25 @@ export function RestaurantDetailPanel({
           name: emp.name,
           role: "Authorized Agent",
           address: emp.address,
+        });
+      }
+    });
+  }
+
+  // ABC key people (from evidence)
+  const abcKeyPeople = Array.isArray(evidence?.abc_key_people)
+    ? evidence.abc_key_people
+    : [];
+  if (abcKeyPeople.length > 0) {
+    abcKeyPeople.forEach((person: any) => {
+      if (person?.name && !allPeople.some((p) => p.name === person.name)) {
+        allPeople.push({
+          name: person.name,
+          roles: person.roles,
+          role: person.role,
+          phone_number: person.phone_number,
+          phone_type: person.phone_type,
+          address: person.address,
         });
       }
     });
@@ -337,17 +403,17 @@ export function RestaurantDetailPanel({
             </div>
 
             <div className="space-y-2 text-sm">
-              {restaurant.business_entity_name && (
+              {entityName && (
                 <div className="flex items-start gap-2">
                   <span className="text-gray-500 min-w-[80px]">Entity:</span>
                   <span className="text-gray-900">
-                    {restaurant.business_entity_name}
+                    {entityName}
                   </span>
                 </div>
               )}
 
               {/* Key Dates Section */}
-              {(restaurant.estimated_opening_start || restaurant.estimated_opening_end || restaurant.location_start_date || restaurant.sos_filing_date) && (
+              {(restaurant.estimated_opening_start || restaurant.estimated_opening_end || restaurant.location_start_date || sosFilingDate) && (
                 <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 space-y-2">
                   <div className="flex items-center gap-2 text-blue-700 font-medium text-sm">
                     <Calendar className="w-4 h-4" />
@@ -402,11 +468,11 @@ export function RestaurantDetailPanel({
                   )}
 
                   {/* SOS Filing Date */}
-                  {restaurant.sos_filing_date && (
+                  {sosFilingDate && (
                     <div className="flex items-start gap-2 text-xs">
                       <span className="text-gray-500 min-w-[100px]">Filed:</span>
                       <span className="text-gray-700">
-                        {new Date(restaurant.sos_filing_date).toLocaleDateString("en-US", {
+                        {new Date(sosFilingDate).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                           year: "numeric"
@@ -420,9 +486,9 @@ export function RestaurantDetailPanel({
               <div className="flex items-start gap-2">
                 <span className="text-gray-500 min-w-[80px]">Address:</span>
                 <div className="flex-1">
-                  {restaurant.address ? (
+                  {restaurant.address && mapsLink ? (
                     <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurant.address)}`}
+                      href={mapsLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-blue-600 hover:underline flex items-center gap-1"
@@ -430,6 +496,8 @@ export function RestaurantDetailPanel({
                       {restaurant.address}
                       <ExternalLink className="w-3 h-3" />
                     </a>
+                  ) : restaurant.address ? (
+                    <span className="text-gray-700">{restaurant.address}</span>
                   ) : (
                     <span className="text-gray-400">Address pending</span>
                   )}
@@ -447,25 +515,25 @@ export function RestaurantDetailPanel({
                         : (typeof phone === 'object' && phone?.number ? String(phone.number) : '');
                       if (!phoneStr) return null;
                       return (
-                      <div key={idx} className="flex items-center gap-2">
-                        <a
-                          href={`tel:${phoneStr}`}
-                          className="text-blue-600 hover:underline"
-                        >
-                          {phoneStr}
-                        </a>
-                        <button
-                          onClick={() => handleCopyPhone(phoneStr)}
-                          className="text-gray-400 hover:text-gray-600"
-                          title="Copy phone"
-                        >
-                          {copiedPhone === phoneStr ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-500" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
+                        <div key={idx} className="flex items-center gap-2">
+                          <a
+                            href={`tel:${phoneStr}`}
+                            className="text-blue-600 hover:underline"
+                          >
+                            {phoneStr}
+                          </a>
+                          <button
+                            onClick={() => handleCopyPhone(phoneStr)}
+                            className="text-gray-400 hover:text-gray-600"
+                            title="Copy phone"
+                          >
+                            {copiedPhone === phoneStr ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -493,16 +561,16 @@ export function RestaurantDetailPanel({
                       {restaurant.concept_type}
                     </Badge>
                   )}
-                {restaurant.sos_status && (
+                {sosStatus && (
                   <Badge
                     variant={
-                      restaurant.sos_status.toLowerCase() === "active"
+                      sosStatus.toLowerCase() === "active"
                         ? "default"
                         : "secondary"
                     }
                     className="text-xs"
                   >
-                    SOS: {restaurant.sos_status}
+                    SOS: {sosStatus}
                   </Badge>
                 )}
               </div>
@@ -577,6 +645,67 @@ export function RestaurantDetailPanel({
               <WebPresenceSection evidence={restaurant.evidence} />
             )}
           </div>
+
+          {/* Web Research Section */}
+          {hasWebResearch && (
+            <div className="space-y-2">
+              <SectionHeader title="Web Research" icon={Search} section="webResearch" />
+              {expandedSections.webResearch && (
+                <div className="pl-2 space-y-2">
+                  {webResearch?.summary && (
+                    <p className="text-sm text-gray-700">{webResearch.summary}</p>
+                  )}
+                  {webResearchOpeningText && (
+                    <div className="text-xs text-gray-600">
+                      <span className="font-medium text-gray-700">Opening date:</span>{" "}
+                      <span>{webResearchOpeningText}</span>
+                      {webResearchMeta && (
+                        <span className="text-gray-500"> ({webResearchMeta})</span>
+                      )}
+                    </div>
+                  )}
+                  {(webResearch?.sources_analyzed || webResearchSources.length > 0) && (
+                    <div className="text-xs text-gray-500">
+                      Sources analyzed:{" "}
+                      {webResearch?.sources_analyzed ?? webResearchSources.length}
+                    </div>
+                  )}
+                  {webResearchSources.length > 0 && (
+                    <div className="space-y-1.5">
+                      {webResearchSources.slice(0, 3).map((source: any, idx: number) => (
+                        <a
+                          key={idx}
+                          href={source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block p-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium text-gray-900 line-clamp-2">
+                                {source.title || "Source"}
+                              </p>
+                              {source.snippet && (
+                                <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-2">
+                                  {source.snippet}
+                                </p>
+                              )}
+                            </div>
+                            <ExternalLink className="w-3 h-3 text-gray-400 flex-shrink-0 mt-0.5" />
+                          </div>
+                          {source.source_type && (
+                            <p className="text-[10px] text-gray-400 mt-1">
+                              {source.source_type}
+                            </p>
+                          )}
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Signals Dashboard Section */}
           <div className="space-y-2">
