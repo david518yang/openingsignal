@@ -267,6 +267,9 @@ export function RestaurantCard({
     restaurant.restaurant_name ||
     restaurant.dba_name ||
     (restaurant.llc_name ? removeLLCSuffix(restaurant.llc_name) : "Unknown");
+  const isPermanentlyClosed =
+    (restaurant as any).estimated_opening_start === "PERMANENTLY_CLOSED" ||
+    (restaurant as any).opening_estimate_method === "permanently_closed";
   const entityName =
     restaurant.business_entity_name ||
     restaurant.llc_name ||
@@ -475,6 +478,14 @@ export function RestaurantCard({
             >
               {displayName}
             </CardTitle>
+            {isPermanentlyClosed && (
+              <div className="flex items-center gap-1 mt-1">
+                <Badge variant="destructive" className="text-xs flex items-center gap-1">
+                  <XCircle className="w-3 h-3" />
+                  Permanently Closed
+                </Badge>
+              </div>
+            )}
             {restaurant.address && (
               <div
                 className="flex items-center text-xs mt-1 truncate"
@@ -527,13 +538,17 @@ export function RestaurantCard({
           <div className="min-w-0">
             <div
               className="flex items-center mb-1 gap-1.5"
-              style={{ color: "#020C1A" }}
+              style={{ color: isPermanentlyClosed ? "#dc2626" : "#020C1A" }}
             >
-              <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="text-xs font-mono">Opens</span>
+              {isPermanentlyClosed ? (
+                <XCircle className="w-3.5 h-3.5 flex-shrink-0 text-red-600" />
+              ) : (
+                <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
+              )}
+              <span className="text-xs font-mono">{isPermanentlyClosed ? "Status" : "Opens"}</span>
             </div>
-            <div className="font-semibold" style={{ color: "#0B1215" }}>
-              {formatDate(restaurant.start_date) || "—"}
+            <div className="font-semibold" style={{ color: isPermanentlyClosed ? "#dc2626" : "#0B1215" }}>
+              {isPermanentlyClosed ? "Closed" : (formatDate(restaurant.start_date) || "—")}
             </div>
           </div>
         </div>

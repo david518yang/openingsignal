@@ -98,6 +98,31 @@ const avatarColors = [
   "bg-teal-600",
 ];
 
+const getSourceIconAndDomain = (url: string): { icon: string | null; domain: string } => {
+  try {
+    const hostname = new URL(url).hostname.replace('www.', '');
+    const iconMap: Record<string, string> = {
+      'facebook.com': '/icons/facebook.png',
+      'instagram.com': '/icons/Instagram_icon.png',
+      'yelp.com': '/icons/yelp_icon.svg',
+      'google.com': '/icons/google.webp',
+      'maps.google.com': '/icons/google-maps.png',
+      'eater.com': '/icons/eater.svg',
+      'theinfatuation.com': '/icons/infatuation.png',
+      'whatnow.com': '/icons/whatnow.png',
+    };
+
+    // Find matching icon by checking if hostname contains the key
+    const matchedKey = Object.keys(iconMap).find(key => hostname.includes(key.replace('.com', '')));
+    return {
+      icon: matchedKey ? iconMap[matchedKey] : null,
+      domain: hostname
+    };
+  } catch {
+    return { icon: null, domain: url };
+  }
+};
+
 function getAvatarColor(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
@@ -173,6 +198,12 @@ export function RestaurantDetailPanel({
   if (!restaurant || !signalBreakdown) return null;
 
   const displayName = getDisplayName(restaurant);
+  const signalsForDashboard = signalBreakdown.signals.filter(
+    (signal) => !['instagram', 'yelp', 'website', 'facebook'].includes(signal.id)
+  );
+  const isPermanentlyClosed =
+    restaurant.estimated_opening_start === "PERMANENTLY_CLOSED" ||
+    restaurant.opening_estimate_method === "permanently_closed";
   const evidence = restaurant.evidence as any;
   const gmaps = evidence?.google_maps;
   const placeId = gmaps?.place_id;
@@ -190,6 +221,15 @@ export function RestaurantDetailPanel({
   const webResearchSources: any[] = Array.isArray(webResearch?.sources)
     ? webResearch.sources
     : [];
+
+  // Deduplicate: get Press Coverage URLs to filter from Web Research sources
+  const pressCoverageUrls = new Set(
+    (evidence?.web_presence?.news_articles ?? []).map((a: any) => a.url)
+  );
+  const filteredWebResearchSources = webResearchSources.filter(
+    (source: any) => !pressCoverageUrls.has(source.url)
+  );
+
   const webResearchOpening = webResearch?.opening_date ?? null;
   const webResearchOpeningText = (() => {
     if (!webResearchOpening) return null;
@@ -217,8 +257,7 @@ export function RestaurantDetailPanel({
   const hasWebResearch =
     Boolean(webResearch?.summary) ||
     Boolean(webResearchOpeningText) ||
-    webResearchSources.length > 0 ||
-    Boolean(webResearch?.sources_analyzed);
+    filteredWebResearchSources.length > 0;
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -356,9 +395,19 @@ export function RestaurantDetailPanel({
       {/* Header */}
       <div className="sticky top-0 bg-white rounded-t-2xl p-4 pb-2 z-10">
         <div className="flex items-start justify-between gap-3 mb-3">
-          <h2 className="text-lg font-semibold text-gray-900 leading-tight pr-8">
-            {displayName}
-          </h2>
+          <div className="flex-1 min-w-0 pr-8">
+            <h2 className="text-lg font-semibold text-gray-900 leading-tight">
+              {displayName}
+            </h2>
+            {isPermanentlyClosed && (
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-semibold rounded-full border border-red-200">
+                  <X className="w-3 h-3" />
+                  Permanently Closed
+                </span>
+              </div>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="absolute right-4 top-4 p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
@@ -414,41 +463,50 @@ export function RestaurantDetailPanel({
 
               {/* Key Dates Section */}
               {(restaurant.estimated_opening_start || restaurant.estimated_opening_end || restaurant.location_start_date || sosFilingDate) && (
-                <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-2 text-blue-700 font-medium text-sm">
+                <div className={`${isPermanentlyClosed ? "bg-red-50 border-red-100" : "bg-blue-50 border-blue-100"} border rounded-lg p-3 space-y-2`}>
+                  <div className={`flex items-center gap-2 ${isPermanentlyClosed ? "text-red-700" : "text-blue-700"} font-medium text-sm`}>
                     <Calendar className="w-4 h-4" />
-                    Key Dates
+                    {isPermanentlyClosed ? "Status" : "Key Dates"}
                   </div>
 
-                  {/* Estimated Opening Range */}
-                  {(restaurant.estimated_opening_start || restaurant.estimated_opening_end) && (
-                    <div className="flex items-start gap-2 text-sm">
-                      <span className="text-gray-500 min-w-[100px]">Est. Opening:</span>
-                      <div className="flex-1">
-                        <span className="text-gray-900 font-medium">
-                          {(() => {
-                            const formatOpts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
-                            const start = restaurant.estimated_opening_start
-                              ? new Date(restaurant.estimated_opening_start).toLocaleDateString("en-US", formatOpts)
-                              : null;
-                            const end = restaurant.estimated_opening_end
-                              ? new Date(restaurant.estimated_opening_end).toLocaleDateString("en-US", formatOpts)
-                              : null;
-                            if (start && end && start !== end) return `${start} – ${end}`;
-                            return start || end || "TBD";
-                          })()}
-                        </span>
-                        {restaurant.opening_estimate_method && (
-                          <span className="text-xs text-gray-500 ml-2">
-                            ({restaurant.opening_estimate_method.replace(/_/g, " ")})
-                          </span>
-                        )}
-                      </div>
+                  {/* Permanently Closed Notice */}
+                  {isPermanentlyClosed ? (
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-red-700 font-medium">
+                        This location is permanently closed according to Google Maps.
+                      </span>
                     </div>
+                  ) : (
+                    /* Estimated Opening Range */
+                    (restaurant.estimated_opening_start || restaurant.estimated_opening_end) && (
+                      <div className="flex items-start gap-2 text-sm">
+                        <span className="text-gray-500 min-w-[100px]">Est. Opening:</span>
+                        <div className="flex-1">
+                          <span className="text-gray-900 font-medium">
+                            {(() => {
+                              const formatOpts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
+                              const start = restaurant.estimated_opening_start
+                                ? new Date(restaurant.estimated_opening_start).toLocaleDateString("en-US", formatOpts)
+                                : null;
+                              const end = restaurant.estimated_opening_end
+                                ? new Date(restaurant.estimated_opening_end).toLocaleDateString("en-US", formatOpts)
+                                : null;
+                              if (start && end && start !== end) return `${start} – ${end}`;
+                              return start || end || "TBD";
+                            })()}
+                          </span>
+                          {restaurant.opening_estimate_method && (
+                            <span className="text-xs text-gray-500 ml-2">
+                              ({restaurant.opening_estimate_method.replace(/_/g, " ")})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
                   )}
 
-                  {/* Analysis - expandable, right after Est. Opening */}
-                  {restaurant.reasoning && (
+                  {/* Analysis - expandable, right after Est. Opening (hidden when permanently closed) */}
+                  {restaurant.reasoning && !isPermanentlyClosed && (
                     <ExpandableAnalysis reasoning={restaurant.reasoning} />
                   )}
 
@@ -664,42 +722,41 @@ export function RestaurantDetailPanel({
                       )}
                     </div>
                   )}
-                  {(webResearch?.sources_analyzed || webResearchSources.length > 0) && (
-                    <div className="text-xs text-gray-500">
-                      Sources analyzed:{" "}
-                      {webResearch?.sources_analyzed ?? webResearchSources.length}
-                    </div>
-                  )}
-                  {webResearchSources.length > 0 && (
+                  {filteredWebResearchSources.length > 0 && (
                     <div className="space-y-1.5">
-                      {webResearchSources.slice(0, 3).map((source: any, idx: number) => (
-                        <a
-                          key={idx}
-                          href={source.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block p-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-medium text-gray-900 line-clamp-2">
-                                {source.title || "Source"}
-                              </p>
-                              {source.snippet && (
-                                <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-2">
-                                  {source.snippet}
-                                </p>
-                              )}
+                      {filteredWebResearchSources.slice(0, 3).map((source: any, idx: number) => {
+                        const { icon, domain } = getSourceIconAndDomain(source.url);
+                        return (
+                          <a
+                            key={idx}
+                            href={source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block p-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 px-2 py-1 bg-white border border-gray-200 rounded-full">
+                                {icon && (
+                                  <img
+                                    src={icon}
+                                    alt=""
+                                    className="w-3.5 h-3.5 object-contain"
+                                  />
+                                )}
+                                <span className="text-[11px] font-medium text-gray-700">
+                                  {domain}
+                                </span>
+                              </div>
+                              <ExternalLink className="w-3 h-3 text-gray-400 flex-shrink-0" />
                             </div>
-                            <ExternalLink className="w-3 h-3 text-gray-400 flex-shrink-0 mt-0.5" />
-                          </div>
-                          {source.source_type && (
-                            <p className="text-[10px] text-gray-400 mt-1">
-                              {source.source_type}
-                            </p>
-                          )}
-                        </a>
-                      ))}
+                            {source.title && (
+                              <p className="text-xs text-gray-600 mt-1.5 line-clamp-2">
+                                {source.title}
+                              </p>
+                            )}
+                          </a>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -712,7 +769,7 @@ export function RestaurantDetailPanel({
             <SectionHeader title="Signals" icon={MapPin} section="signals" />
             {expandedSections.signals && (
               <div className="pl-2">
-                <SignalsDashboard signals={signalBreakdown.signals} />
+                <SignalsDashboard signals={signalsForDashboard} />
               </div>
             )}
           </div>

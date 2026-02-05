@@ -1865,7 +1865,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent"
+            className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent focus:outline-none focus:ring-0"
             title="Account"
           >
             {userAvatarUrl ? (

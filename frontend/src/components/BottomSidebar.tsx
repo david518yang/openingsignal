@@ -20,7 +20,8 @@ export default function BottomSidebar() {
       pathname === "/pricing" ||
       pathname?.startsWith("/restaurantmap") ||
       pathname?.startsWith("/status") ||
-      pathname?.startsWith("/industry/");
+      pathname?.startsWith("/industry/") ||
+      pathname?.startsWith("/onboarding");
 
     if (isPublicPageNow) {
       setIsLoaded(true);
@@ -66,7 +67,7 @@ export default function BottomSidebar() {
     await supabase.auth.signOut();
   };
 
-  // Don't show sidebar on landing page, sign-in, sign-up pages
+  // Don't show sidebar on landing page, sign-in, sign-up pages, onboarding
   const isPublicPage =
     pathname === "/" ||
     pathname?.startsWith("/sign-in") ||
@@ -74,7 +75,8 @@ export default function BottomSidebar() {
     pathname === "/pricing" ||
     pathname?.startsWith("/restaurantmap") ||
     pathname?.startsWith("/status") ||
-    pathname?.startsWith("/industry/");
+    pathname?.startsWith("/industry/") ||
+    pathname?.startsWith("/onboarding");
 
   // Only show sidebar if user is signed in AND not on a public page
   if (!isLoaded || !user || isPublicPage) {
