@@ -10,18 +10,35 @@ import {
   DiscoveryCompleteEvent,
 } from '@/types/territory';
 
+interface AgentLogEntry {
+  message: string;
+  timestamp: string;
+  status?: 'info' | 'success' | 'warning' | 'error';
+}
+
+interface RecentRestaurant {
+  name: string;
+  timestamp: string;
+  status?: 'researching' | 'found';
+}
+
 interface UseTerritoryJobState {
   jobId: string | null;
   status: 'idle' | 'creating' | 'running' | 'completed' | 'failed';
   logs: JobLogEvent[];
+  agentLogs: Record<number, AgentLogEntry[]>;
+  recentRestaurants: RecentRestaurant[];
+  activeAgents: Set<number>;
   progress: { processed: number; total: number } | null;
   totalRestaurants: number | null;
   error: string | null;
   isLoading: boolean;
+  startedAt: string | null; // ISO timestamp of when job started
 }
 
 interface UseTerritoryJobReturn extends UseTerritoryJobState {
   startJob: (zipcodes: string[], userId: string, accessToken: string) => Promise<void>;
+  subscribeToJob: (jobId: string) => void;
   reset: () => void;
 }
 
@@ -30,10 +47,14 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     jobId: null,
     status: 'idle',
     logs: [],
+    agentLogs: { 0: [], 1: [], 2: [], 3: [], 4: [] },
+    recentRestaurants: [],
+    activeAgents: new Set<number>(),
     progress: null,
     totalRestaurants: null,
     error: null,
     isLoading: false,
+    startedAt: null,
   });
 
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -73,10 +94,68 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     // Subscribe to log events
     channel.on('broadcast', { event: 'log' }, ({ payload }) => {
       const log = payload as JobLogEvent;
-      setState((prev) => ({
-        ...prev,
-        logs: [...prev.logs.slice(-99), log], // Keep last 100 logs
-      }));
+      const agentId = log.agent_id ?? 0;
+
+      setState((prev) => {
+        // Update flat logs array
+        const newLogs = [...prev.logs.slice(-99), log];
+
+        // Update per-agent logs
+        const agentLogs = { ...prev.agentLogs };
+        const currentAgentLogs = agentLogs[agentId] || [];
+        agentLogs[agentId] = [...currentAgentLogs.slice(-49), {
+          message: log.message,
+          timestamp: log.timestamp,
+          status: log.type,
+        }];
+
+        // Update active agents (mark agent as active when it logs)
+        const activeAgents = new Set(prev.activeAgents);
+        activeAgents.add(agentId);
+
+        // Track recent restaurants (look for restaurant-related logs)
+        let recentRestaurants = prev.recentRestaurants;
+        if (log.message) {
+          // Check for researching (in progress)
+          const researchingMatch = log.message.match(/Researching[:\s]+(.+)/i);
+          if (researchingMatch && researchingMatch[1]) {
+            const restaurantName = researchingMatch[1].trim();
+            recentRestaurants = [...prev.recentRestaurants, {
+              name: restaurantName,
+              timestamp: log.timestamp,
+              status: 'researching' as const,
+            }].slice(-20);
+          }
+          // Check for saved/found (complete)
+          const savedMatch = log.message.match(/(?:Saved|Found|Processing)[:\s]+(.+)/i);
+          if (savedMatch && savedMatch[1] && !researchingMatch) {
+            const restaurantName = savedMatch[1].trim();
+            // Update existing researching entry to found, or add new
+            const existingIdx = recentRestaurants.findIndex(r => r.name === restaurantName && r.status === 'researching');
+            if (existingIdx >= 0) {
+              recentRestaurants = [...recentRestaurants];
+              recentRestaurants[existingIdx] = {
+                ...recentRestaurants[existingIdx],
+                status: 'found' as const,
+              };
+            } else {
+              recentRestaurants = [...prev.recentRestaurants, {
+                name: restaurantName,
+                timestamp: log.timestamp,
+                status: 'found' as const,
+              }].slice(-20);
+            }
+          }
+        }
+
+        return {
+          ...prev,
+          logs: newLogs,
+          agentLogs,
+          activeAgents,
+          recentRestaurants,
+        };
+      });
     });
 
     // Subscribe to progress events
@@ -167,10 +246,14 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
         jobId: null,
         status: 'creating',
         logs: [],
+        agentLogs: { 0: [], 1: [], 2: [], 3: [], 4: [] },
+        recentRestaurants: [],
+        activeAgents: new Set<number>(),
         progress: null,
         totalRestaurants: null,
         error: null,
         isLoading: true,
+        startedAt: new Date().toISOString(),
       });
 
       try {
@@ -203,6 +286,74 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     [subscribeToJobUpdates]
   );
 
+  // Subscribe to an existing job (for job page)
+  const subscribeToJob = useCallback(async (jobId: string) => {
+    if (!jobId) return;
+
+    setState((prev) => ({
+      ...prev,
+      jobId,
+      status: 'running',
+      isLoading: true,
+    }));
+
+    // Fetch current job state from database
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        // Fetch job details
+        const { data: job, error: jobError } = await supabase
+          .from('territory_jobs')
+          .select('status, total_restaurants, processed_count, error, created_at')
+          .eq('id', jobId)
+          .single();
+
+        // Fetch recent restaurants for this job
+        const { data: restaurants, error: restaurantsError } = await supabase
+          .from('restaurants')
+          .select('restaurant_name, dba_name, llc_name, created_at')
+          .eq('job_id', jobId)
+          .order('created_at', { ascending: false })
+          .limit(20);
+
+        if (job && !jobError) {
+          const jobStatus = job.status as 'running' | 'completed' | 'failed';
+
+          // Build recent restaurants list from database
+          const recentRestaurants: RecentRestaurant[] = (restaurants || []).map((r: any) => ({
+            name: r.restaurant_name || r.dba_name || r.llc_name || 'Unknown',
+            timestamp: r.created_at,
+            status: 'found' as const,
+          })).reverse(); // Reverse so oldest is first (newest shows at top after slice)
+
+          setState((prev) => ({
+            ...prev,
+            status: jobStatus,
+            progress: job.total_restaurants ? {
+              processed: job.processed_count || 0,
+              total: job.total_restaurants,
+            } : prev.progress,
+            totalRestaurants: job.total_restaurants ?? prev.totalRestaurants,
+            error: job.error ?? prev.error,
+            isLoading: jobStatus === 'running',
+            startedAt: job.created_at ?? null,
+            recentRestaurants,
+          }));
+
+          // If job is already completed or failed, no need to subscribe
+          if (jobStatus === 'completed' || jobStatus === 'failed') {
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Failed to fetch job state:', err);
+      }
+    }
+
+    // Subscribe to real-time updates
+    subscribeToJobUpdates(jobId);
+  }, [subscribeToJobUpdates]);
+
   // Reset function
   const reset = useCallback(() => {
     cleanup();
@@ -210,10 +361,14 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
       jobId: null,
       status: 'idle',
       logs: [],
+      agentLogs: { 0: [], 1: [], 2: [], 3: [], 4: [] },
+      recentRestaurants: [],
+      activeAgents: new Set<number>(),
       progress: null,
       totalRestaurants: null,
       error: null,
       isLoading: false,
+      startedAt: null,
     });
   }, [cleanup]);
 
@@ -227,6 +382,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
   return {
     ...state,
     startJob,
+    subscribeToJob,
     reset,
   };
 }
