@@ -6,7 +6,6 @@ interface SurveyData {
   industry?: string;
   lead_timing?: string[];
   target_types?: string[];
-  weekly_lead_goal?: number;
   current_sourcing?: string[];
 }
 
@@ -91,11 +90,6 @@ export async function POST(req: NextRequest) {
       updateData.current_sourcing = body.current_sourcing;
     }
 
-    // Add optional numeric field
-    if (typeof body.weekly_lead_goal === "number" && body.weekly_lead_goal > 0) {
-      updateData.weekly_lead_goal = body.weekly_lead_goal;
-    }
-
     // Preserve email if exists
     if (user.email) {
       updateData.email = user.email;
@@ -104,7 +98,7 @@ export async function POST(req: NextRequest) {
     const { data, error: upsertError } = await supabaseAdmin
       .from("profiles")
       .upsert(updateData, { onConflict: "user_id" })
-      .select("user_id, company_name, industry, lead_timing, target_types, weekly_lead_goal, current_sourcing")
+      .select("user_id, company_name, industry, lead_timing, target_types, current_sourcing")
       .single();
 
     if (upsertError) {
