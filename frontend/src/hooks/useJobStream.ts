@@ -20,7 +20,7 @@ export function useJobStream(jobId: string) {
     status: "loading",
     totalLeads: 0,
     processedCount: 0,
-    logs: { 0: [], 1: [], 2: [], 3: [] },
+    logs: { 0: [], 1: [], 2: [], 3: [], 4: [] },
   });
 
   useEffect(() => {

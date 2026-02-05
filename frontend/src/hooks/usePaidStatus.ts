@@ -22,7 +22,7 @@ export interface TeamInfo {
 
 export function usePaidStatus() {
   const [isPaid, setIsPaid] = useState(false);
-  const [userTier, setUserTier] = useState<"pro" | "team" | "trial" | null>(null);
+  const [userTier, setUserTier] = useState<"basic" | "pro" | "team" | "trial" | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -82,7 +82,7 @@ export function usePaidStatus() {
           .eq("user_id", session.user.id)
           .single();
 
-        const tier = profile?.tier as "pro" | "team" | "trial" | null;
+        const tier = profile?.tier as "basic" | "pro" | "team" | "trial" | null;
         const hasTeam = !!profile?.team_id;
         setUserTier(tier);
         setBillingCycle(
@@ -91,11 +91,12 @@ export function usePaidStatus() {
         setSubscriptionStatus((profile?.subscription_status as string | null) ?? null);
 
         // User has paid access if:
-        // 1. They have pro tier (individual subscriber)
-        // 2. They have team tier (team owner)
-        // 3. They have trial tier (new user trial)
-        // 4. They have a team_id (team member via invite)
-        setIsPaid(tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
+        // 1. They have basic tier (basic subscriber)
+        // 2. They have pro tier (individual subscriber)
+        // 3. They have team tier (team owner)
+        // 4. They have trial tier (new user trial)
+        // 5. They have a team_id (team member via invite)
+        setIsPaid(tier === "basic" || tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
 
         // Fetch team info if user has team access
         if (tier === "team" || hasTeam) {
@@ -159,7 +160,7 @@ export function usePaidStatus() {
         },
         async (payload: any) => {
           console.log("Real-time update received:", payload);
-          const tier = payload.new?.tier as "pro" | "team" | "trial" | null;
+          const tier = payload.new?.tier as "basic" | "pro" | "team" | "trial" | null;
           const hasTeam = !!payload.new?.team_id;
           setUserTier(tier);
           setBillingCycle(
@@ -168,7 +169,7 @@ export function usePaidStatus() {
           setSubscriptionStatus(
             (payload.new?.subscription_status as string | null) ?? null
           );
-          setIsPaid(tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
+          setIsPaid(tier === "basic" || tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
 
           // Refresh team info on profile change
           const {
