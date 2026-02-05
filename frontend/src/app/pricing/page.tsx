@@ -59,7 +59,7 @@ export default function PricingPage() {
     checkSession();
   }, []);
 
-  const handleCheckout = async (tier: "pro" | "team") => {
+  const handleCheckout = async (tier: "basic" | "pro" | "team") => {
     setLoading(true);
     setError("");
 
@@ -169,27 +169,40 @@ export default function PricingPage() {
     <div className="min-h-screen bg-[#eceff4] flex flex-col">
       <Header session={session} hasBanner={false} />
 
-      <main className="flex-1 px-4 pt-24 pb-16">
+      <main className="flex-1 px-3 md:px-4 pt-16 md:pt-24 pb-10 md:pb-16">
         <div className="mx-auto max-w-5xl">
           {/* Page Header */}
           <div className="text-center">
-            <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
+            <h1 className="text-2xl md:text-4xl font-semibold text-slate-900">
               Choose your plan
             </h1>
           </div>
 
           {/* Billing Toggle */}
-          <div className="mt-8 flex justify-center">
+          <div className="mt-4 md:mt-8 flex justify-center">
             <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
           </div>
 
           {/* Trust signal */}
-          <p className="mt-4 text-center text-xs text-slate-500">
+          <p className="mt-2 md:mt-4 text-center text-[11px] md:text-xs text-slate-500">
             First month free · Cancel anytime
           </p>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="mt-5 md:mt-10 grid grid-cols-1 gap-4 md:gap-6 md:grid-cols-3">
+            <PricingCard
+              tier="basic"
+              isAnnual={isAnnual}
+              onCheckout={() => handleCheckout("basic")}
+              loading={loading}
+              isPaid={isPaid}
+              userTier={userTier}
+              currentBillingCycle={billingCycle}
+              subscriptionStatus={subscriptionStatus}
+              isLoggedIn={isLoggedIn}
+              onManageSubscription={handleManageSubscription}
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+            />
             <PricingCard
               tier="pro"
               isAnnual={isAnnual}
@@ -221,16 +234,16 @@ export default function PricingPage() {
           </div>
 
           {error && (
-            <p className="mt-6 text-center text-sm text-red-500">{error}</p>
+            <p className="mt-4 md:mt-6 text-center text-xs md:text-sm text-red-500">{error}</p>
           )}
 
           {/* Talk to Sales */}
-          <div className="mt-8 text-center">
+          <div className="mt-5 md:mt-8 text-center">
             <a
               href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-slate-600 hover:text-slate-900 underline"
+              className="text-xs md:text-sm text-slate-600 hover:text-slate-900 underline"
             >
               Questions? Talk to sales
             </a>
