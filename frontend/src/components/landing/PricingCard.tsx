@@ -287,7 +287,7 @@ export default function PricingCard({
                 href="/sign-up"
                 className={`flex-1 whitespace-nowrap ${primaryButton}`}
               >
-                Start Team Trial
+                Start 7-Day Trial
               </a>
             ) : isPaid && userTier === "team" ? (
               <button
@@ -303,7 +303,7 @@ export default function PricingCard({
                 disabled={loading}
                 className={`flex-1 whitespace-nowrap ${primaryButton}`}
               >
-                {loading ? "..." : "Start Team Trial"}
+                {loading ? "..." : "Start 7-Day Trial"}
               </button>
             )}
             <a
@@ -317,7 +317,7 @@ export default function PricingCard({
           </div>
         ) : !isLoggedIn ? (
           <a href="/sign-up" className={`w-full ${primaryButton}`}>
-            Start Free Trial
+            Start 7-Day Trial
           </a>
         ) : isPaid ? (
           <button
@@ -333,7 +333,7 @@ export default function PricingCard({
             disabled={loading}
             className={`w-full ${primaryButton}`}
           >
-            {loading ? "..." : "Start Free Trial"}
+            {loading ? "..." : "Start 7-Day Trial"}
           </button>
         )}
       </div>

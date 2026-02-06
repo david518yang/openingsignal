@@ -185,7 +185,7 @@ export default function PricingPage() {
 
           {/* Trust signal */}
           <p className="mt-2 md:mt-4 text-center text-[11px] md:text-xs text-slate-500">
-            First month free · Cancel anytime
+            7-day free trial · Cancel anytime
           </p>
 
           {/* Pricing Cards - Grid */}

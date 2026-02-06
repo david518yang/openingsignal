@@ -17,7 +17,7 @@ const faqs = [
   {
     question: "Can I try it before committing?",
     answer:
-      "Yes! We offer a pilot period so you can see the quality of leads in your territory before committing to a subscription. Book a demo to learn more about our pilot program.",
+      "Yes! We offer a 7-day free trial so you can see the quality of leads in your territory before committing to a subscription. No credit card required.",
   },
   {
     question: "Do you integrate with my CRM?",

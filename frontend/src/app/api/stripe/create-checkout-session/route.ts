@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
       success_url: successUrl,
       cancel_url: cancelUrl,
       subscription_data: {
-        trial_period_days: 30,
+        trial_period_days: 7,
         metadata: {
           supabase_user_id: userId,
           tier: tier,

@@ -171,7 +171,7 @@ export default function IndustryPageTemplate({
                     href={session ? "/restaurantmap" : "/sign-up"}
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-600"
                   >
-                    Start Free Trial
+                    Start 7-Day Trial
                     <ArrowUpRight size={16} />
                   </Link>
                   <Link
