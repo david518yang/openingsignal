@@ -229,7 +229,7 @@ export default function PricingPage() {
               subscriptionStatus={subscriptionStatus}
               isLoggedIn={isLoggedIn}
               onManageSubscription={handleManageSubscription}
-              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-team-plan-inquiry"
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
             />
           </div>
 

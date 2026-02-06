@@ -142,7 +142,7 @@ export default function LandingPage() {
                 />
               </Link>
               <a
-                href="https://calendly.com/matt-openingsignal"
+                href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-1 sm:gap-2 rounded-xl bg-white border border-slate-300 px-3 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
@@ -166,7 +166,7 @@ export default function LandingPage() {
       <WhatItDoesSection />
       <SignalSourcesSection />
       <LeadShowcaseSection />
-      <FinalCTASection calendlyUrl="https://calendly.com/matt-openingsignal" />
+      <FinalCTASection calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote" />
       <Footer />
     </div>
   );

@@ -10,7 +10,7 @@ interface FinalCTASectionProps {
 }
 
 export default function FinalCTASection({
-  calendlyUrl = "https://calendly.com/matt-openingsignal",
+  calendlyUrl = "https://calendly.com/matt-openingsignal/openingsignal-demo-remote",
 }: FinalCTASectionProps) {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });

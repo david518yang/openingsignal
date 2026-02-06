@@ -104,7 +104,7 @@ export default function PricingCard({
   subscriptionStatus,
   isLoggedIn,
   onManageSubscription,
-  calendlyUrl = "https://calendly.com/matt-openingsignal",
+  calendlyUrl = "https://calendly.com/matt-openingsignal/openingsignal-demo-remote",
 }: PricingCardProps) {
   const tierData = tiers[tier];
   const currentPrice = isAnnual ? tierData.annualPrice : tierData.monthlyPrice;
