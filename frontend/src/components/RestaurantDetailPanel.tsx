@@ -26,6 +26,9 @@ import {
   X,
   Search,
   Globe,
+  Landmark,
+  Gavel,
+  AlertTriangle,
 } from "lucide-react";
 import { WebPresenceSection } from "./WebPresenceSection";
 import { hasOnlyEntityContacts } from "../lib/entity-detection";
@@ -131,6 +134,34 @@ function getAvatarColor(name: string): string {
   return avatarColors[Math.abs(hash) % avatarColors.length];
 }
 
+const CUB_CASE_TYPE_LABELS: Record<string, string> = {
+  CUB: "Conditional Use Beverage",
+  RBPA: "Restaurant Beverage Program",
+  MPA: "Master Plan Approval",
+  SPPC: "Specific Plan Compliance",
+  OZA: "Office of Zoning Admin",
+};
+
+function getCaseTypeLabel(caseType: string | undefined): string {
+  if (!caseType) return "";
+  return CUB_CASE_TYPE_LABELS[caseType.toUpperCase()] || caseType;
+}
+
+function getCaseDeterminationStyle(determination: string | null | undefined): { bg: string; text: string; border: string } {
+  if (!determination) return { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" };
+  const d = determination.toUpperCase();
+  if (d === "AUTHORIZED" || d.includes("APPROVED")) {
+    return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
+  }
+  if (d === "PENDING") {
+    return { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" };
+  }
+  if (d === "DENIED" || d.includes("DISAPPROVED")) {
+    return { bg: "bg-red-50", text: "text-red-700", border: "border-red-200" };
+  }
+  return { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" };
+}
+
 function ExpandableAnalysis({ reasoning }: { reasoning: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -171,6 +202,7 @@ export function RestaurantDetailPanel({
 }: RestaurantDetailPanelProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
+  const [copiedAddress, setCopiedAddress] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     contacts: true,
     webPresence: true,
@@ -217,6 +249,9 @@ export function RestaurantDetailPanel({
     : null;
   const mapsLink = mapsUrl ?? addressSearchUrl;
   const evidenceSos = evidence?.ca_sos;
+  const cubEntitlement = evidence?.cub_entitlement ?? null;
+  const isCubOnlyLead = cubEntitlement && !evidence?.google_maps && !evidence?.ca_sos && !evidence?.web_presence && !evidence?.building_permits;
+  const isConsultantFiling = cubEntitlement?.is_consultant_filing === true;
   const webResearch = evidence?.web_research ?? null;
   const webResearchSources: any[] = Array.isArray(webResearch?.sources)
     ? webResearch.sources
@@ -285,6 +320,22 @@ export function RestaurantDetailPanel({
       setTimeout(() => setCopiedPhone(null), 2000);
     } catch (error) {
       console.error("Failed to copy phone:", error);
+    }
+  };
+
+  const handleCopyAddress = async () => {
+    if (!restaurant.address) return;
+    const fullAddress = [
+      restaurant.address,
+      [restaurant.city, restaurant.state].filter(Boolean).join(", "),
+      restaurant.zip_code,
+    ].filter(Boolean).join(", ");
+    try {
+      await navigator.clipboard.writeText(fullAddress);
+      setCopiedAddress(true);
+      setTimeout(() => setCopiedAddress(false), 2000);
+    } catch (error) {
+      console.error("Failed to copy address:", error);
     }
   };
 
@@ -455,9 +506,17 @@ export function RestaurantDetailPanel({
               {entityName && (
                 <div className="flex items-start gap-2">
                   <span className="text-gray-500 min-w-[80px]">Entity:</span>
-                  <span className="text-gray-900">
-                    {entityName}
-                  </span>
+                  <div className="flex-1">
+                    <span className="text-gray-900">
+                      {entityName}
+                    </span>
+                    {isConsultantFiling && (
+                      <span className="ml-1.5 inline-flex items-center gap-1 text-xs text-amber-600">
+                        <AlertTriangle className="w-3 h-3" />
+                        Consultant (not restaurant name)
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -541,26 +600,155 @@ export function RestaurantDetailPanel({
                 </div>
               )}
 
-              <div className="flex items-start gap-2">
-                <span className="text-gray-500 min-w-[80px]">Address:</span>
-                <div className="flex-1">
-                  {restaurant.address && mapsLink ? (
-                    <a
-                      href={mapsLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline flex items-center gap-1"
-                    >
-                      {restaurant.address}
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ) : restaurant.address ? (
-                    <span className="text-gray-700">{restaurant.address}</span>
-                  ) : (
-                    <span className="text-gray-400">Address pending</span>
+              {/* CUB Entitlement Section */}
+              {cubEntitlement && (
+                <div className="bg-violet-50 border border-violet-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 text-violet-700 font-medium text-sm">
+                    <Gavel className="w-4 h-4" />
+                    Zoning / Entitlement Filing
+                    {isCubOnlyLead && (
+                      <span className="ml-auto text-[10px] font-normal bg-violet-100 text-violet-600 px-1.5 py-0.5 rounded-full border border-violet-200">
+                        Early Lead
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Case Number + Type */}
+                  <div className="flex items-start gap-2 text-sm">
+                    <span className="text-gray-500 min-w-[100px]">Case:</span>
+                    <div className="flex-1 flex items-center gap-2 flex-wrap">
+                      <span className="text-gray-900 font-medium font-mono text-xs">
+                        {cubEntitlement.case_number || "N/A"}
+                      </span>
+                      {cubEntitlement.case_type && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-100 text-violet-700 border border-violet-200" title={getCaseTypeLabel(cubEntitlement.case_type)}>
+                          {cubEntitlement.case_type}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Status / Determination */}
+                  {(cubEntitlement.case_determination || !cubEntitlement.case_determination) && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <span className="text-gray-500 min-w-[100px]">Status:</span>
+                      <span className={cn(
+                        "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+                        getCaseDeterminationStyle(cubEntitlement.case_determination).bg,
+                        getCaseDeterminationStyle(cubEntitlement.case_determination).text,
+                        getCaseDeterminationStyle(cubEntitlement.case_determination).border,
+                      )}>
+                        {cubEntitlement.case_determination || "Pending"}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Filing Date */}
+                  {cubEntitlement.filing_date && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Filed:</span>
+                      <span className="text-gray-700">
+                        {formatDate(cubEntitlement.filing_date)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Case Type Description */}
+                  {cubEntitlement.case_type && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Type:</span>
+                      <span className="text-gray-700">
+                        {getCaseTypeLabel(cubEntitlement.case_type)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Community Plan Area */}
+                  {cubEntitlement.community_plan_area && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Area:</span>
+                      <span className="text-gray-700">
+                        {cubEntitlement.community_plan_area}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Short Description */}
+                  {cubEntitlement.short_description && (
+                    <div className="text-xs text-gray-600 pt-1 border-t border-violet-100">
+                      <ExpandableAnalysis reasoning={cubEntitlement.short_description} />
+                    </div>
                   )}
                 </div>
-              </div>
+              )}
+
+              {/* Address Block */}
+              {restaurant.address ? (
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-900">
+                        {restaurant.address}
+                      </p>
+                      {(restaurant.city || restaurant.state || restaurant.zip_code) && (
+                        <p className="text-sm text-gray-600">
+                          {[restaurant.city, restaurant.state].filter(Boolean).join(", ")}
+                          {restaurant.zip_code && ` ${restaurant.zip_code}`}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {/* Zoning Info */}
+                  {restaurant.address_details?.zoning && !restaurant.address_details.zoning.error && (
+                    <div className={cn(
+                      "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium",
+                      restaurant.address_details.zoning.allows_food_service
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                    )}>
+                      <Landmark className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>
+                        {restaurant.address_details.zoning.zone_code} · {restaurant.address_details.zoning.classification} · {restaurant.address_details.zoning.allows_food_service ? "Food Service Allowed" : "No Food Service"}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 pl-6">
+                    {mapsLink && (
+                      <a
+                        href={mapsLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition-colors"
+                      >
+                        <img src="/google-maps-icon.png" alt="" className="w-3.5 h-3.5 object-contain" />
+                        Open in Google Maps
+                      </a>
+                    )}
+                    <button
+                      onClick={handleCopyAddress}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-md hover:bg-gray-100 transition-colors"
+                    >
+                      {copiedAddress ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-500" />
+                          <span className="text-emerald-600">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          Copy Address
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <span className="text-gray-500 min-w-[80px]">Address:</span>
+                  <span className="text-gray-400">Address pending</span>
+                </div>
+              )}
 
               {Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0 && (
                 <div className="flex items-start gap-2">
@@ -608,7 +796,12 @@ export function RestaurantDetailPanel({
               )}
 
               <div className="flex items-center gap-2 flex-wrap pt-1">
-                {restaurant.restaurant_type && (
+                {cubEntitlement && (
+                  <Badge variant="outline" className="text-xs bg-violet-50 text-violet-700 border-violet-200">
+                    {cubEntitlement.case_type || "Zoning"} Filing
+                  </Badge>
+                )}
+                {restaurant.restaurant_type && restaurant.restaurant_type !== "unknown" && (
                   <Badge variant="outline" className="text-xs">
                     {restaurant.restaurant_type}
                   </Badge>

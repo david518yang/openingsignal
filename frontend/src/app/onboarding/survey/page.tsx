@@ -193,9 +193,7 @@ export default function SurveyPage() {
 
       if (
         !profile?.tier ||
-        (profile.tier !== "pro" &&
-          profile.tier !== "trial" &&
-          profile.tier !== "team")
+        !["basic", "pro", "trial", "team"].includes(profile.tier)
       ) {
         router.push("/pricing");
         return;

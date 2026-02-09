@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import Mixpanel from "mixpanel";
 import { stripe } from "@/lib/stripe";
 import { getSupabaseServer } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
+
+const mixpanelServer = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN
+  ? Mixpanel.init(process.env.NEXT_PUBLIC_MIXPANEL_TOKEN)
+  : null;
 
 function requireEnv(name: string): string {
   const v = process.env[name];
@@ -152,6 +157,17 @@ export async function POST(req: NextRequest) {
             }
           } else {
             console.log(`Webhook: Updated existing profile to tier=${tier} for ${userId}`);
+          }
+
+          // Track Subscription Created server-side
+          if (mixpanelServer) {
+            mixpanelServer.track("Subscription Created", {
+              distinct_id: userId,
+              plan_tier: tier,
+              billing_cycle: billingCycle,
+              ref: session.metadata?.ref || "organic",
+              is_trial: true,
+            });
           }
 
           // Create team for team tier subscriptions

@@ -50,6 +50,17 @@ export interface Restaurant {
   building_permit_number?: string;
   construction_valuation?: number; // Construction value for scoring
 
+  // Address details (zoning info)
+  address_details?: {
+    zoning?: {
+      zone_code: string;
+      classification: string;
+      allows_food_service: boolean;
+      lookup_at?: string;
+      error?: string | null;
+    };
+  };
+
   // Pipeline stage for sales tracking
   pipeline_stage?: 'new' | 'contacted' | 'engaged' | 'meeting_set' | 'won' | 'lost';
   pipeline_stage_updated_at?: string;

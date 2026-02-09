@@ -56,7 +56,7 @@ export function ProgressHeader({
   };
 
   return (
-    <div className="rounded-lg border border-border/50 bg-card p-5">
+    <div className="p-5 h-full flex flex-col">
       {/* Top Row: Title and Status */}
       <div className="flex items-center justify-between mb-5">
         <div>
@@ -95,7 +95,7 @@ export function ProgressHeader({
       </div>
 
       {/* Stats Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-auto">
         <div className="bg-muted/50 rounded-lg p-3">
           <div className="flex items-center gap-1.5 text-muted-foreground text-xs mb-1">
             <Clock className="w-3 h-3" />

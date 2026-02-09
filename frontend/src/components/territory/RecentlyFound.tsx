@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface RecentRestaurant {
@@ -13,12 +14,40 @@ interface RecentlyFoundProps {
 }
 
 export function RecentlyFound({ restaurants }: RecentlyFoundProps) {
-  const recentItems = restaurants.slice(-15).reverse();
+  const [displayed, setDisplayed] = useState<RecentRestaurant[]>([]);
+  const queueRef = useRef<RecentRestaurant[]>([]);
+  const processedCountRef = useRef(0);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // When new restaurants arrive, queue the ones we haven't processed yet
+  useEffect(() => {
+    const newItems = restaurants.slice(processedCountRef.current);
+    if (newItems.length > 0) {
+      queueRef.current.push(...newItems);
+      processedCountRef.current = restaurants.length;
+    }
+  }, [restaurants]);
+
+  // Process queue: drain 1 item per second
+  useEffect(() => {
+    intervalRef.current = setInterval(() => {
+      if (queueRef.current.length > 0) {
+        const next = queueRef.current.shift()!;
+        setDisplayed((prev) => [...prev, next].slice(-30));
+      }
+    }, 1000);
+
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  const recentItems = displayed.slice(-20).reverse();
 
   return (
-    <div className="rounded-lg border border-border/50 bg-card overflow-hidden h-full">
+    <div className="overflow-hidden h-full flex flex-col">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-border/30 bg-muted/30">
+      <div className="px-4 py-3 border-b border-border/30 bg-muted/30 flex-shrink-0">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold text-foreground">Recent Restaurants</span>
           {recentItems.length > 0 && (
@@ -28,7 +57,7 @@ export function RecentlyFound({ restaurants }: RecentlyFoundProps) {
       </div>
 
       {/* List */}
-      <div className="p-2 max-h-[400px] overflow-y-auto">
+      <div className="p-2 flex-1 overflow-y-auto min-h-0">
         {recentItems.length === 0 ? (
           <div className="flex items-center justify-center py-8 text-muted-foreground/50 text-xs">
             Waiting for discoveries...

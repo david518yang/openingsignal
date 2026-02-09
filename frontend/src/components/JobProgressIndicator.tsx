@@ -2,7 +2,7 @@
 
 import { useJobStream } from "@/hooks/useJobStream";
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface JobProgressIndicatorProps {
   jobId: string;
@@ -12,6 +12,31 @@ interface JobProgressIndicatorProps {
 export function JobProgressIndicator({ jobId, onDismiss }: JobProgressIndicatorProps) {
   const { status, totalLeads, processedCount } = useJobStream(jobId);
   const [isDismissed, setIsDismissed] = useState(false);
+  const [showEntryMessage, setShowEntryMessage] = useState(false);
+
+  // Check for job context from territory job page
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("os_job_context");
+      if (raw) {
+        const ctx = JSON.parse(raw);
+        if (ctx.jobId === jobId && ctx.status === "running") {
+          setShowEntryMessage(true);
+          // Auto-transition to normal display after 2s
+          const timer = setTimeout(() => setShowEntryMessage(false), 2000);
+          return () => clearTimeout(timer);
+        }
+        sessionStorage.removeItem("os_job_context");
+      }
+    } catch {}
+  }, [jobId]);
+
+  // Clean up sessionStorage once we've shown the entry message and it fades
+  useEffect(() => {
+    if (!showEntryMessage) {
+      try { sessionStorage.removeItem("os_job_context"); } catch {}
+    }
+  }, [showEntryMessage]);
 
   if (isDismissed || status === "completed") {
     return null;
@@ -28,7 +53,9 @@ export function JobProgressIndicator({ jobId, onDismiss }: JobProgressIndicatorP
     <div className="fixed top-4 right-4 z-50 bg-white rounded-lg shadow-xl border border-gray-200 p-4 w-80 animate-slideInDown">
       <div className="flex items-start justify-between mb-3">
         <div>
-          <h3 className="font-semibold text-sm text-gray-900">Processing Restaurants</h3>
+          <h3 className="font-semibold text-sm text-gray-900">
+            {showEntryMessage ? "Continuing your territory search..." : "Processing Restaurants"}
+          </h3>
           <p className="text-xs text-gray-500 mt-0.5">
             Job is running in the background
           </p>

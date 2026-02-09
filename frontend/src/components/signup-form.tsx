@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
+import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
 
 import Image from "next/image";
 
@@ -66,6 +67,19 @@ export function SignUpForm({
             { user_id: data.session.user.id, email: data.session.user.email },
             { onConflict: "user_id" }
           );
+
+        initMixpanel();
+        identifyUser(data.session.user.id, {
+          $email: data.session.user.email,
+        });
+        setOnceUserProps({
+          signup_date: new Date().toISOString(),
+        });
+        await trackEvent("Sign Up", {
+          method: "email",
+          email: data.session.user.email,
+        });
+
         router.push("/pricing");
         return;
       }

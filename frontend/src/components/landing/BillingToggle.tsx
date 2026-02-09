@@ -39,7 +39,7 @@ export default function BillingToggle({ isAnnual, onChange }: BillingToggleProps
             isAnnual ? "text-slate-900" : "text-slate-500 hover:text-slate-700"
           }`}
         >
-          Yearly
+          Annual
         </button>
       </div>
     </div>

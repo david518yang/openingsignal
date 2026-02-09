@@ -11,12 +11,7 @@ const MAPBOX_TOKEN =
   process.env.NEXT_PUBLIC_MAPBOX_TOKEN ||
   "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
 
-const MAP_STYLES = [
-  { id: "streets", label: "Streets", url: "mapbox://styles/mapbox/streets-v12" },
-  { id: "light", label: "Light", url: "mapbox://styles/mapbox/light-v11" },
-  { id: "dark", label: "Dark", url: "mapbox://styles/mapbox/dark-v11" },
-  { id: "satellite", label: "Satellite", url: "mapbox://styles/mapbox/satellite-streets-v12" },
-];
+const MAP_STYLE_URL = "mapbox://styles/mapbox/streets-v12";
 
 // Module-level flag to prevent multiple initializations across StrictMode remounts
 let globalMapId = 0;
@@ -94,10 +89,6 @@ export function RestaurantMapView({
   const mapReadyRef = useRef(false); // Ref to avoid stale closure in timeouts
   const [mapError, setMapError] = useState<string | null>(null);
   const { isMobileOrTablet } = useMobile();
-  const [mapStyleId, setMapStyleId] = useState<string>(MAP_STYLES[0].id);
-  const mapStyle =
-    MAP_STYLES.find((style) => style.id === mapStyleId) ?? MAP_STYLES[0];
-  const mapStyleRef = useRef<string>(mapStyle.url);
 
   // Cluster hover state
   const [clusterHoverData, setClusterHoverData] = useState<{
@@ -247,7 +238,7 @@ export function RestaurantMapView({
 
     const mapInstance = new mapboxgl.Map({
       container: mapContainer.current,
-      style: mapStyle.url,
+      style: MAP_STYLE_URL,
       center: [-118.2437, 34.0522],
       zoom: 10,
       pitch: 0,
@@ -255,7 +246,6 @@ export function RestaurantMapView({
     });
 
     map.current = mapInstance;
-    mapStyleRef.current = mapStyle.url;
     console.log(
       `[Map ${thisMapId}] Created (+${(performance.now() - startTime).toFixed(
         0
@@ -721,14 +711,6 @@ export function RestaurantMapView({
     }
   }, [geojsonData, mapReady]);
 
-  // Update map style
-  useEffect(() => {
-    if (!map.current) return;
-    if (mapStyleRef.current === mapStyle.url) return;
-    mapStyleRef.current = mapStyle.url;
-    map.current.setStyle(mapStyle.url);
-  }, [mapStyle.url]);
-
   // Fit bounds - only when no restaurant is selected
   useEffect(() => {
     if (!map.current || !mapReady || !bounds) return;
@@ -865,29 +847,6 @@ export function RestaurantMapView({
           </p>
         </div>
       )}
-
-      {/* Map style switcher */}
-      <div className="absolute bottom-4 left-16 z-40">
-        <div className="flex items-center gap-1 rounded-full border border-gray-200 bg-white/90 px-1.5 py-1 shadow-md backdrop-blur">
-          {MAP_STYLES.map((style) => {
-            const isActive = mapStyleId === style.id;
-            return (
-              <button
-                key={style.id}
-                type="button"
-                onClick={() => setMapStyleId(style.id)}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-full transition-colors ${
-                  isActive
-                    ? "bg-blue-600 text-white"
-                    : "text-gray-600 hover:bg-gray-100"
-                }`}
-              >
-                {style.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       {/* Cluster hover preview - above marker with pointer */}
       {clusterHoverData && (

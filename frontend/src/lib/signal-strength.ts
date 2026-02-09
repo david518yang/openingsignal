@@ -30,6 +30,7 @@ const WEIGHTS = {
   abcLicense: 10,
   healthInspection: 15,
   buildingPermit: 15,
+  cubEntitlement: 12,
   instagram: 10,
   yelp: 10,
   website: 5,
@@ -478,6 +479,51 @@ function evaluateFacebook(restaurant: Restaurant): SignalSource {
   };
 }
 
+function evaluateCubEntitlement(restaurant: Restaurant): SignalSource {
+  const cub = (restaurant.evidence as any)?.cub_entitlement;
+
+  if (!cub) {
+    return {
+      id: 'cubEntitlement',
+      name: 'Zoning Filing',
+      icon: 'Gavel',
+      present: false,
+      score: 0,
+      status: 'None found',
+    };
+  }
+
+  let score = 60;
+  const details: string[] = [];
+
+  const determination = cub.case_determination?.toUpperCase();
+  if (determination === 'AUTHORIZED' || determination?.includes('APPROVED')) {
+    score = 100;
+  } else if (determination === 'PENDING' || !determination) {
+    score = 70;
+  }
+
+  if (cub.case_number) {
+    details.push(cub.case_number);
+  }
+  if (cub.case_type) {
+    details.push(cub.case_type);
+  }
+
+  const statusText = determination || 'Filed';
+
+  return {
+    id: 'cubEntitlement',
+    name: 'Zoning Filing',
+    icon: 'Gavel',
+    present: true,
+    score,
+    status: statusText,
+    details: details.length > 0 ? details.join(' | ') : undefined,
+    rawData: [cub],
+  };
+}
+
 function evaluatePhone(restaurant: Restaurant): SignalSource {
   const phoneNumbers = restaurant.phone_numbers;
   const people = Array.isArray(restaurant.people) ? restaurant.people : [];
@@ -536,6 +582,7 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
   const abcLicense = evaluateAbcLicense(restaurant);
   const healthInspection = evaluateHealthInspection(restaurant);
   const buildingPermit = evaluateBuildingPermit(restaurant);
+  const cubEntitlement = evaluateCubEntitlement(restaurant);
   const instagram = evaluateInstagram(restaurant);
   const yelp = evaluateYelp(restaurant);
   const website = evaluateWebsite(restaurant);
@@ -543,10 +590,10 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
   const phone = evaluatePhone(restaurant);
 
   // Core business signals (used for score calculation)
-  const coreSignals = [caSos, buildingPermit, abcLicense, healthInspection, instagram, yelp, googleMaps];
-  
+  const coreSignals = [caSos, buildingPermit, abcLicense, healthInspection, cubEntitlement, instagram, yelp, googleMaps];
+
   // All signals including web presence (for display)
-  const signals = [caSos, buildingPermit, abcLicense, healthInspection, instagram, yelp, website, facebook, phone, googleMaps];
+  const signals = [caSos, buildingPermit, cubEntitlement, abcLicense, healthInspection, instagram, yelp, website, facebook, phone, googleMaps];
 
   const totalScore =
     (googleMaps.score * WEIGHTS.googleMaps +
@@ -554,6 +601,7 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
       abcLicense.score * WEIGHTS.abcLicense +
       healthInspection.score * WEIGHTS.healthInspection +
       buildingPermit.score * WEIGHTS.buildingPermit +
+      cubEntitlement.score * WEIGHTS.cubEntitlement +
       instagram.score * WEIGHTS.instagram +
       yelp.score * WEIGHTS.yelp +
       website.score * WEIGHTS.website) / 100;

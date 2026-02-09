@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
 
 export default function AuthCallbackClient() {
@@ -21,19 +22,37 @@ export default function AuthCallbackClient() {
     }
 
     const handleSessionRedirect = async (session: Session) => {
-      // FIRST: Ensure profile exists (create if needed) - DO NOT set tier
-      const { error: upsertError } = await supabase
-        .from("profiles")
-        .upsert(
-          { user_id: session.user.id, email: session.user.email },
-          { onConflict: "user_id" }
-        );
+      // Detect new user: on first sign-up, created_at and last_sign_in_at are
+      // set simultaneously. On subsequent logins only last_sign_in_at updates.
+      const createdAt = new Date(session.user.created_at).getTime();
+      const lastSignIn = new Date(
+        session.user.last_sign_in_at ?? session.user.created_at
+      ).getTime();
+      const isNewUser = Math.abs(lastSignIn - createdAt) < 2000;
 
-      if (upsertError) {
-        console.error("Failed to create profile:", upsertError);
+      // Ensure Mixpanel is initialized (may race with MixpanelProvider)
+      initMixpanel();
+
+      // Identify user in Mixpanel
+      identifyUser(session.user.id, {
+        $email: session.user.email,
+      });
+
+      // Only set signup_date once (never overwrite for returning users)
+      setOnceUserProps({
+        signup_date: new Date().toISOString(),
+      });
+
+      // Track sign-up for new users only — await so the request completes
+      // before we navigate away
+      if (isNewUser) {
+        await trackEvent("Sign Up", {
+          method: "google",
+          email: session.user.email,
+        });
       }
 
-      // THEN: Query profile for routing
+      // Query profile for routing (ProfileInitializer may have already created it)
       const { data: profile } = await supabase
         .from("profiles")
         .select("tier, zipcodes, industry")

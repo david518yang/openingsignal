@@ -290,10 +290,11 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
   const subscribeToJob = useCallback(async (jobId: string) => {
     if (!jobId) return;
 
+    // Set initial loading state
     setState((prev) => ({
       ...prev,
       jobId,
-      status: 'running',
+      status: 'creating',
       isLoading: true,
     }));
 
@@ -306,25 +307,29 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           .from('territory_jobs')
           .select('status, total_restaurants, processed_count, error, created_at')
           .eq('id', jobId)
-          .single();
+          .maybeSingle();
+
+        if (jobError) {
+          console.warn('Failed to fetch job:', jobError);
+        }
 
         // Fetch recent restaurants for this job
-        const { data: restaurants, error: restaurantsError } = await supabase
+        const { data: restaurants } = await supabase
           .from('restaurants')
           .select('restaurant_name, dba_name, llc_name, created_at')
           .eq('job_id', jobId)
           .order('created_at', { ascending: false })
           .limit(20);
 
-        if (job && !jobError) {
-          const jobStatus = job.status as 'running' | 'completed' | 'failed';
+        if (job) {
+          const jobStatus = (job.status || 'running') as 'running' | 'completed' | 'failed';
 
           // Build recent restaurants list from database
           const recentRestaurants: RecentRestaurant[] = (restaurants || []).map((r: any) => ({
             name: r.restaurant_name || r.dba_name || r.llc_name || 'Unknown',
             timestamp: r.created_at,
             status: 'found' as const,
-          })).reverse(); // Reverse so oldest is first (newest shows at top after slice)
+          })).reverse();
 
           setState((prev) => ({
             ...prev,
@@ -340,13 +345,27 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
             recentRestaurants,
           }));
 
-          // If job is already completed or failed, no need to subscribe
+          // If job is already completed or failed, no need to subscribe to realtime
           if (jobStatus === 'completed' || jobStatus === 'failed') {
             return;
           }
+        } else {
+          // Job not found in DB but we have an ID — still try to subscribe
+          // (job may not have been written yet)
+          setState((prev) => ({
+            ...prev,
+            status: 'running',
+            isLoading: true,
+          }));
         }
       } catch (err) {
         console.warn('Failed to fetch job state:', err);
+        // Still try to subscribe even if fetch failed
+        setState((prev) => ({
+          ...prev,
+          status: 'running',
+          isLoading: true,
+        }));
       }
     }
 

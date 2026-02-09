@@ -11,6 +11,7 @@ import FAQSection from "@/components/landing/FAQSection";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Settings, LogOut } from "lucide-react";
 import Link from "next/link";
+import { trackEvent } from "@/lib/mixpanel";
 
 export default function PricingPage() {
   const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
@@ -60,6 +61,11 @@ export default function PricingPage() {
   }, []);
 
   const handleCheckout = async (tier: "basic" | "pro" | "team") => {
+    trackEvent("Checkout Started", {
+      plan_tier: tier,
+      billing_cycle: isAnnual ? "annual" : "monthly",
+    });
+
     setLoading(true);
     setError("");
 
@@ -80,6 +86,10 @@ export default function PricingPage() {
         return;
       }
 
+      const ref = typeof window !== "undefined"
+        ? localStorage.getItem("os_ref") || undefined
+        : undefined;
+
       const response = await fetch("/api/stripe/create-checkout-session", {
         method: "POST",
         headers: {
@@ -90,6 +100,7 @@ export default function PricingPage() {
           tier,
           billingCycle: isAnnual ? "annual" : "monthly",
           seats: tier === "team" ? teamSeats : undefined,
+          ref,
         }),
       });
 

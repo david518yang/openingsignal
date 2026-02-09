@@ -5,18 +5,31 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { territoryService } from "@/services/territoryService";
-import { Settings, LogOut, Loader2 } from "lucide-react";
+import { useTransition } from "@/components/TransitionProvider";
+import { Settings, LogOut, Loader2, CheckCircle2 } from "lucide-react";
 
 export default function TerritoryEntryPage() {
   const router = useRouter();
+  const { navigateWithTransition } = useTransition();
   const [zipCodes, setZipCodes] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [session, setSession] = useState<any>(null);
+  const [userTier, setUserTier] = useState<string | null>(null);
+
+  // Zip code limits by tier
+  const ZIP_LIMITS: Record<string, number> = {
+    basic: 10,
+    pro: 25,
+    trial: 25,
+    team: 999, // effectively unlimited
+  };
+  const maxZips = ZIP_LIMITS[userTier ?? "basic"] ?? 10;
 
   // Check authentication and tier
   useEffect(() => {
@@ -42,11 +55,12 @@ export default function TerritoryEntryPage() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (profile?.tier !== "pro" && profile?.tier !== "trial" && profile?.tier !== "team") {
+      if (!profile?.tier || !["basic", "pro", "trial", "team"].includes(profile.tier)) {
         router.push("/pricing");
         return;
       }
 
+      setUserTier(profile.tier);
       setSession(session);
       setUserEmail(session.user.email || null);
       setUserAvatar(session.user.user_metadata?.avatar_url || null);
@@ -129,8 +143,9 @@ export default function TerritoryEntryPage() {
         throw new Error(result.error || "Failed to create job");
       }
 
-      // Redirect to job page
-      router.push(`/onboarding/territory/job?jobId=${result.job_id}`);
+      // Redirect to job page with smooth transition
+      setIsNavigating(true);
+      navigateWithTransition(`/onboarding/territory/job?jobId=${result.job_id}`);
     } catch (err) {
       console.error("Error starting job:", err);
       setError(err instanceof Error ? err.message : "Failed to start job");
@@ -195,16 +210,35 @@ export default function TerritoryEntryPage() {
               />
 
               {parsedZips.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {parsedZips.map((zip) => (
-                    <div
-                      key={zip}
-                      className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-xs font-semibold text-emerald-600 dark:text-emerald-400"
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      {zip}
-                    </div>
-                  ))}
+                <div className="mt-3">
+                  <div className="text-xs text-muted-foreground mb-2">
+                    {parsedZips.length} / {maxZips} zip codes
+                    {parsedZips.length > maxZips && (
+                      <span className="text-destructive ml-2">
+                        (exceeds {userTier} plan limit of {maxZips})
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {parsedZips.slice(0, maxZips).map((zip) => (
+                      <div
+                        key={zip}
+                        className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        {zip}
+                      </div>
+                    ))}
+                    {parsedZips.slice(maxZips).map((zip) => (
+                      <div
+                        key={zip}
+                        className="inline-flex items-center gap-1 px-3 py-1 bg-destructive/10 border border-destructive/30 rounded-full text-xs font-semibold text-destructive"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
+                        {zip}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -223,10 +257,15 @@ export default function TerritoryEntryPage() {
 
             <button
               onClick={handleStartOnboarding}
-              disabled={isLoading || parsedZips.length === 0}
+              disabled={isLoading || isNavigating || parsedZips.length === 0 || parsedZips.length > maxZips}
               className="w-full px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all flex items-center justify-center gap-2"
             >
-              {isLoading ? (
+              {isNavigating ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  Opening progress view...
+                </>
+              ) : isLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Starting...

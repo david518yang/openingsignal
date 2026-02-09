@@ -9,11 +9,11 @@ import FinalCTASection from "@/components/landing/FinalCTASection";
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
 import { ArrowUpRight, Calendar } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
+import { trackEvent } from "@/lib/mixpanel";
 
 const focusStyle = {
   position: "relative" as const,
@@ -131,8 +131,14 @@ export default function LandingPage() {
               className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3"
               variants={itemVariants}
             >
-              <Link
-                href={session ? "/restaurantmap" : "/sign-up"}
+              <button
+                onClick={() => {
+                  trackEvent("CTA Clicked", {
+                    cta_text: "See Leads in Your Territory",
+                    cta_location: "hero",
+                  });
+                  router.push(session ? "/restaurantmap" : "/sign-up");
+                }}
                 className="group inline-flex items-center justify-center gap-1 sm:gap-2 rounded-xl bg-[#10B981] px-3 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-[#10B981]/25 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#0ea568] hover:shadow-xl hover:shadow-[#10B981]/30 animate-glow-pulse"
               >
                 See Leads in Your Territory
@@ -140,11 +146,17 @@ export default function LandingPage() {
                   size={14}
                   className="transition-transform duration-200 group-hover:translate-x-0.5 sm:w-4 sm:h-4"
                 />
-              </Link>
+              </button>
               <a
                 href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => {
+                  trackEvent("CTA Clicked", {
+                    cta_text: "Book Demo",
+                    cta_location: "hero",
+                  });
+                }}
                 className="inline-flex items-center justify-center gap-1 sm:gap-2 rounded-xl bg-white border border-slate-300 px-3 sm:px-6 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
               >
                 <Calendar size={14} className="sm:w-4 sm:h-4" />

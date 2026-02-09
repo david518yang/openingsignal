@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2 } from "lucide-react";
+import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel } from "lucide-react";
 import { Button } from "./ui/button";
 
 interface ControlPanelProps {
@@ -22,6 +22,7 @@ interface ControlPanelProps {
     recentFiling: boolean;
     hasAlcoholLicense: boolean;
     sosActive: boolean;
+    zoningFiling: boolean;
   };
   onQuickFilterChange?: (key: string, value: boolean) => void;
 }
@@ -32,6 +33,7 @@ const secondaryFilterConfig = [
   { key: 'recentFiling', label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
   { key: 'hasAlcoholLicense', label: 'Alcohol License', icon: Wine, tooltip: 'Has an alcohol license' },
   { key: 'sosActive', label: 'SOS Active', icon: Building2, tooltip: 'Active status with Secretary of State' },
+  { key: 'zoningFiling', label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
 ];
 
 export function ControlPanel({

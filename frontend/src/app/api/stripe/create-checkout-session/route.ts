@@ -61,6 +61,7 @@ export async function POST(req: NextRequest) {
     const tier = body.tier === "team" ? "team" : body.tier === "basic" ? "basic" : "pro";
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
+    const ref = typeof body.ref === "string" ? body.ref : undefined;
 
     // Get price ID based on tier and billing cycle
     const priceId = priceIdMap[tier][billingCycle];
@@ -169,12 +170,14 @@ export async function POST(req: NextRequest) {
           supabase_user_id: userId,
           tier: tier,
           billing_cycle: billingCycle,
+          ...(ref && { ref }),
         },
       },
       metadata: {
         supabase_user_id: userId,
         tier: tier,
         billing_cycle: billingCycle,
+        ...(ref && { ref }),
       },
       allow_promotion_codes: true,
     });

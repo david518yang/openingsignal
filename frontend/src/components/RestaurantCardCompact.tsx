@@ -18,6 +18,7 @@ import {
   Minus,
   CheckCircle2,
   Clock,
+  Gavel,
 } from "lucide-react";
 import Image from "next/image";
 import { useState, useMemo, useEffect } from "react";
@@ -182,7 +183,7 @@ function SignalIconsCompact({
 
   // Define signal order from earliest to latest in the restaurant opening lifecycle
   // Core business signals first, then web presence signals
-  const signalOrder = ['caSos', 'buildingPermit', 'abcLicense', 'healthInspection', 'instagram', 'yelp', 'website', 'facebook', 'phone'];
+  const signalOrder = ['caSos', 'buildingPermit', 'cubEntitlement', 'abcLicense', 'healthInspection', 'instagram', 'yelp', 'website', 'facebook', 'phone'];
 
   // Signal configuration matching landing page MapSignalCard
   // For image icons, we use CSS filter to apply amber tint when present
@@ -191,6 +192,7 @@ function SignalIconsCompact({
     abcLicense: { icon: Wine },
     healthInspection: { icon: ClipboardCheck },
     buildingPermit: { iconSrc: "/icons/tools-icon.png", amberFilter: true },
+    cubEntitlement: { icon: Gavel },
     instagram: { iconSrc: "/icons/Instagram_icon.png" },
     yelp: { iconSrc: "/icons/yelp_icon.svg" },
     website: { emoji: "🌐" },
@@ -474,7 +476,15 @@ export function RestaurantCardCompact({
           {/* Tags + Status + View Row */}
           <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
             <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
-              {restaurant.restaurant_type && (
+              {(restaurant.evidence as any)?.cub_entitlement && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-violet-50 text-violet-700 border-violet-200"
+                >
+                  {(restaurant.evidence as any).cub_entitlement.case_type || "Zoning"} Filing
+                </Badge>
+              )}
+              {restaurant.restaurant_type && restaurant.restaurant_type !== "unknown" && (
                 <Badge
                   variant="outline"
                   className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-gray-50"

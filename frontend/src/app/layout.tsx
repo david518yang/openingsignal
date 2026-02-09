@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import BottomSidebar from "../components/BottomSidebar";
+import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
+import { TransitionProvider } from "../components/TransitionProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,10 +33,13 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
-        <ProfileInitializer>
-          <BottomSidebar />
-          <main>{children}</main>
-        </ProfileInitializer>
+        <MixpanelProvider />
+        <TransitionProvider>
+          <ProfileInitializer>
+            <BottomSidebar />
+            <main>{children}</main>
+          </ProfileInitializer>
+        </TransitionProvider>
       </body>
     </html>
   );

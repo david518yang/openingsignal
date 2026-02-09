@@ -122,6 +122,10 @@ export default function PricingCard({
     isPaid && userTier === tier && hasActiveSubscription && !hasBillingMismatch;
   const isSwitchingBillingCycle =
     isPaid && userTier === tier && hasActiveSubscription && hasBillingMismatch;
+  // Check if this is an upgrade scenario (basic user viewing pro card)
+  const isUpgradeScenario = isPaid && userTier === "basic" && tier === "pro" && hasActiveSubscription;
+  // Check if this is viewing a lower tier (pro user viewing basic card)
+  const isLowerTierScenario = isPaid && userTier === "pro" && tier === "basic" && hasActiveSubscription;
   const minSeats = tiers.team.minSeats ?? 1;
   const primaryButton =
     "inline-flex items-center justify-center rounded-lg md:rounded-xl bg-emerald-600 py-2 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50";
@@ -279,6 +283,16 @@ export default function PricingCard({
           >
             {loading ? "..." : `Switch to ${isAnnual ? "Annual" : "Monthly"}`}
           </button>
+        ) : isUpgradeScenario ? (
+          <button
+            onClick={onCheckout}
+            disabled={loading}
+            className={`w-full ${primaryButton}`}
+          >
+            {loading ? "..." : "Upgrade to Pro"}
+          </button>
+        ) : isLowerTierScenario ? (
+          <div className="h-[44px]" />
         ) : isTeam ? (
           <div className="flex items-center gap-2">
             {/* Team tier: show both checkout and sales buttons side by side */}

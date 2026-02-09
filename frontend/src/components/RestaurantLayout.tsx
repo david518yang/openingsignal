@@ -5,6 +5,7 @@ import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
 import { RestaurantMapView as RestaurantMap } from "./RestaurantMapView";
+import { motion } from "framer-motion";
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -38,6 +39,7 @@ import {
   FileText,
   Building2,
   RefreshCw,
+  Gavel,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { DeepDiveModal } from "./DeepDiveModal";
@@ -46,6 +48,7 @@ import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { JobProgressIndicator } from "./JobProgressIndicator";
+import { trackEvent } from "@/lib/mixpanel";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -132,6 +135,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     recentFiling: false,
     hasAlcoholLicense: false,
     sosActive: false,
+    zoningFiling: false,
   });
 
   // Filter button configuration with explanations
@@ -151,6 +155,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     { key: 'recentFiling' as const, label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
     { key: 'hasAlcoholLicense' as const, label: 'Alcohol', icon: Wine, tooltip: 'Has an alcohol license' },
     { key: 'sosActive' as const, label: 'SOS Active', icon: Building2, tooltip: 'Active status with Secretary of State' },
+    { key: 'zoningFiling' as const, label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
   ];
 
   // Recently Added Filter State
@@ -895,11 +900,17 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       recentFiling: false,
       hasAlcoholLicense: false,
       sosActive: false,
+      zoningFiling: false,
     });
     setShowRecentlyAdded(false);
   };
 
   const handleRestaurantSelect = (restaurant: Restaurant) => {
+    trackEvent("Restaurant Card Clicked", {
+      restaurant_name: restaurant.dba_name || restaurant.llc_name,
+      restaurant_id: restaurant.id,
+    });
+
     console.log("Restaurant selected:", {
       id: restaurant.id,
       name: restaurant.dba_name || restaurant.llc_name,
@@ -1164,6 +1175,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     if (quickFilters.recentFiling && !hasRecentFiling(restaurant)) return false;
     if (quickFilters.hasAlcoholLicense && !restaurant.has_alcohol_license) return false;
     if (quickFilters.sosActive && !isSosActive(restaurant)) return false;
+    if (quickFilters.zoningFiling && !(restaurant.evidence as any)?.cub_entitlement) return false;
 
     return true;
   });
@@ -1212,7 +1224,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Use CSS classes for responsive design instead of JS detection
   return (
-    <>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3 }}
+    >
       {/* Job Progress Indicator - Shows when a job is active */}
       {jobId && <JobProgressIndicator jobId={jobId} />}
 
@@ -1278,6 +1294,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             recentFiling: quickFilters.recentFiling,
             hasAlcoholLicense: quickFilters.hasAlcoholLicense,
             sosActive: quickFilters.sosActive,
+            zoningFiling: quickFilters.zoningFiling,
           }}
           onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
         />
@@ -1670,6 +1687,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         recentFiling: quickFilters.recentFiling,
                         hasAlcoholLicense: quickFilters.hasAlcoholLicense,
                         sosActive: quickFilters.sosActive,
+                        zoningFiling: quickFilters.zoningFiling,
                       }}
                       onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
                     />
@@ -1954,7 +1972,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           </button>
         </PopoverContent>
       </Popover>
-    </>
+    </motion.div>
   );
 };
 

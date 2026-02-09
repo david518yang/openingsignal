@@ -3,16 +3,19 @@
 import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { useTerritoryJob } from "@/hooks/useTerritoryJob";
 import { useElapsedTime } from "@/hooks/useElapsedTime";
 import { CheckCircle2, AlertCircle, MapPin, Loader2, Settings, LogOut } from "lucide-react";
+import { useTransition } from "@/components/TransitionProvider";
 import { ProgressHeader } from "@/components/territory/ProgressHeader";
 import { AgentGrid } from "@/components/territory/AgentGrid";
 import { RecentlyFound } from "@/components/territory/RecentlyFound";
 
 function TerritoryJobContent() {
   const router = useRouter();
+  const { navigateWithTransition } = useTransition();
   const searchParams = useSearchParams();
   const jobIdParam = searchParams.get("jobId");
 
@@ -20,6 +23,7 @@ function TerritoryJobContent() {
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isExiting, setIsExiting] = useState(false);
 
   const {
     jobId,
@@ -68,7 +72,7 @@ function TerritoryJobContent() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (profile?.tier !== "pro" && profile?.tier !== "trial" && profile?.tier !== "team") {
+      if (!profile?.tier || !["basic", "pro", "trial", "team"].includes(profile.tier)) {
         router.push("/pricing");
         return;
       }
@@ -141,7 +145,26 @@ function TerritoryJobContent() {
 
   const handleGoToMap = () => {
     if (jobIdParam) {
-      router.push(`/restaurantmap?jobId=${jobIdParam}`);
+      setIsExiting(true);
+
+      // Store job context for the map page to pick up
+      try {
+        sessionStorage.setItem(
+          "os_job_context",
+          JSON.stringify({
+            jobId: jobIdParam,
+            status,
+            totalRestaurants,
+            processed: progress?.processed ?? 0,
+            total: progress?.total ?? 0,
+          })
+        );
+      } catch {}
+
+      // Delay navigation slightly for exit animation
+      setTimeout(() => {
+        navigateWithTransition(`/restaurantmap?jobId=${jobIdParam}`);
+      }, 150);
     }
   };
 
@@ -151,18 +174,8 @@ function TerritoryJobContent() {
     router.push("/onboarding/territory");
   };
 
-  // Auto-redirect on completion (with delay)
-  useEffect(() => {
-    if (status === "completed" && jobIdParam && totalRestaurants !== null) {
-      const timer = setTimeout(() => {
-        router.push(`/restaurantmap?jobId=${jobIdParam}`);
-      }, 4000);
-      return () => clearTimeout(timer);
-    }
-  }, [status, jobIdParam, totalRestaurants, router]);
-
   const currentCount = progress?.processed ?? 0;
-  const showEarlyViewButton = currentCount >= 10 && status === "running";
+  const showMapButton = (currentCount >= 10 && status === "running") || status === "completed";
 
   // Show loading while checking auth
   if (!isAuthorized) {
@@ -204,9 +217,13 @@ function TerritoryJobContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <motion.div
+      className="h-screen bg-background flex flex-col overflow-hidden"
+      animate={isExiting ? { scale: 1.02, opacity: 0 } : { scale: 1, opacity: 1 }}
+      transition={{ duration: 0.15 }}
+    >
       {/* Header */}
-      <header className="pt-6 pb-4 px-6 sm:px-8">
+      <header className="pt-6 pb-4 px-6 sm:px-8 flex-shrink-0">
         <div className="max-w-7xl mx-auto">
           <Link
             href="/"
@@ -217,11 +234,12 @@ function TerritoryJobContent() {
         </div>
       </header>
 
-      <div className="px-6 sm:px-8 pb-8">
-        <div className="max-w-7xl mx-auto space-y-4">
-          {/* Top Row: Progress Header + Recent Restaurants side by side */}
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            <div className="lg:col-span-3">
+      {/* Main content - fills remaining viewport */}
+      <div className="flex-1 flex flex-col px-6 sm:px-8 pb-4 min-h-0">
+        <div className="max-w-7xl mx-auto flex-1 flex flex-col gap-4 min-h-0 w-full">
+          {/* Top Panel: Progress Header + Recent Restaurants in one card */}
+          <div className="flex-[2] rounded-lg border border-border/50 bg-card flex flex-col lg:flex-row overflow-hidden min-h-0">
+            <div className="lg:flex-[3] min-w-0 overflow-auto">
               <ProgressHeader
                 processed={progress?.processed ?? 0}
                 total={progress?.total ?? 0}
@@ -231,14 +249,14 @@ function TerritoryJobContent() {
                 restaurantsPerMinute={restaurantsPerMinute}
               />
             </div>
-            <div className="lg:col-span-1">
+            <div className="lg:flex-[2] min-w-0 border-t lg:border-t-0 lg:border-l border-border/30 overflow-hidden">
               <RecentlyFound restaurants={recentRestaurants} />
             </div>
           </div>
 
           {/* Error Display */}
           {error && (
-            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4">
+            <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 flex-shrink-0">
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
                 <div>
@@ -255,65 +273,68 @@ function TerritoryJobContent() {
             </div>
           )}
 
-          {/* Agent Grid - 5 side by side */}
-          <AgentGrid agentLogs={agentLogs} activeAgents={activeAgents} />
-
-          {/* Actions Row */}
-          <div className="flex items-center gap-4">
-            {/* Early View Button */}
-            {showEarlyViewButton && (
-              <button
-                onClick={handleGoToMap}
-                className="bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary font-semibold py-2.5 px-4 rounded-lg transition-all flex items-center gap-2"
-              >
-                <MapPin className="w-4 h-4" />
-                <span>View on Map</span>
-                <span className="text-xs opacity-70">({currentCount}+ found)</span>
-              </button>
-            )}
-
-            {/* Background Notice */}
-            {status === "running" && (
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <p className="text-xs">Running in background - safe to navigate away</p>
-              </div>
-            )}
+          {/* Agent Grid - fills remaining space */}
+          <div className="flex-[3] min-h-0">
+            <AgentGrid agentLogs={agentLogs} activeAgents={activeAgents} />
           </div>
-
-          {/* Success State */}
-          {status === "completed" && totalRestaurants !== null && (
-            <div className="rounded-lg p-5 border border-emerald-500/30 bg-emerald-500/5">
-              <div className="flex items-start gap-4">
-                <CheckCircle2 className="w-7 h-7 text-emerald-500 flex-shrink-0" />
-                <div className="flex-1">
-                  <h3 className="font-bold text-foreground text-lg">
-                    Research Complete!
-                  </h3>
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    {totalRestaurants > 0 ? (
-                      <>
-                        Successfully researched {totalRestaurants.toLocaleString()} restaurant{totalRestaurants !== 1 ? "s" : ""} in your territory. Redirecting to map...
-                      </>
-                    ) : (
-                      <>
-                        No restaurants found in the selected zip codes. Returning to map...
-                      </>
-                    )}
-                  </p>
-                </div>
-                <button
-                  onClick={handleGoToMap}
-                  className="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-4 rounded-lg transition-all flex items-center gap-2"
-                >
-                  <MapPin className="w-4 h-4" />
-                  View Map
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
+
+      {/* Slide-in View on Map button - top right */}
+      <AnimatePresence>
+        {showMapButton && (
+          <motion.button
+            initial={{ x: 300, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 300, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            onClick={handleGoToMap}
+            className="fixed top-20 right-6 z-50 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 px-5 rounded-lg shadow-lg transition-colors flex items-center gap-2"
+          >
+            <MapPin className="w-4 h-4" />
+            <span>View on Map</span>
+            <span className="text-xs opacity-80">({currentCount}+)</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* Success State - overlay */}
+      <AnimatePresence>
+        {status === "completed" && totalRestaurants !== null && (
+          <motion.div
+            initial={{ y: -100, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -100, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className="fixed top-20 right-6 z-50 rounded-lg p-4 border border-emerald-500/30 bg-card shadow-lg max-w-sm"
+          >
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="w-6 h-6 text-emerald-500 flex-shrink-0" />
+              <div className="flex-1">
+                <h3 className="font-bold text-foreground text-sm">
+                  Research Complete!
+                </h3>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  {totalRestaurants > 0 ? (
+                    <>
+                      {totalRestaurants.toLocaleString()} restaurant{totalRestaurants !== 1 ? "s" : ""} found.
+                    </>
+                  ) : (
+                    <>No restaurants found in the selected zip codes.</>
+                  )}
+                </p>
+              </div>
+              <button
+                onClick={handleGoToMap}
+                className="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-1.5 px-3 rounded-lg transition-all flex items-center gap-1.5 text-sm"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                View
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Profile menu - bottom right */}
       <div className="fixed bottom-6 right-6 z-50">
@@ -362,7 +383,7 @@ function TerritoryJobContent() {
           )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
