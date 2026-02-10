@@ -164,6 +164,7 @@ export async function POST(req: NextRequest) {
       line_items: lineItems,
       success_url: successUrl,
       cancel_url: cancelUrl,
+      automatic_tax: { enabled: true },
       subscription_data: {
         trial_period_days: 7,
         metadata: {

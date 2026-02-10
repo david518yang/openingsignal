@@ -61,6 +61,9 @@ export interface Restaurant {
     };
   };
 
+  // Tags
+  tags?: string[];
+
   // Pipeline stage for sales tracking
   pipeline_stage?: 'new' | 'contacted' | 'engaged' | 'meeting_set' | 'won' | 'lost';
   pipeline_stage_updated_at?: string;

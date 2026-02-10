@@ -473,7 +473,21 @@ export function RestaurantCardCompact({
             </div>
           )}
 
-          {/* Tags + Status + View Row */}
+          {/* Tags from DB */}
+          {Array.isArray(restaurant.tags) && restaurant.tags.length > 0 && (
+            <div className="flex items-center gap-1 flex-wrap">
+              {restaurant.tags.map((tag, idx) => (
+                <span
+                  key={idx}
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Type + Status + View Row */}
           <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
             <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
               {(restaurant.evidence as any)?.cub_entitlement && (

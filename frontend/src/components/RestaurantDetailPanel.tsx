@@ -824,6 +824,15 @@ export function RestaurantDetailPanel({
                     SOS: {sosStatus}
                   </Badge>
                 )}
+                {Array.isArray(restaurant.tags) && restaurant.tags.map((tag, idx) => (
+                  <Badge
+                    key={idx}
+                    variant="outline"
+                    className="text-xs bg-blue-50 text-blue-700 border-blue-200"
+                  >
+                    {tag}
+                  </Badge>
+                ))}
               </div>
             </div>
           </div>
