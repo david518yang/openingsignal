@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import Header from "@/components/landing/Header";
@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Settings, LogOut } from "lucide-react";
 import Link from "next/link";
 import { trackEvent } from "@/lib/mixpanel";
+import { useSearchParams } from "next/navigation";
 
 export default function PricingPage() {
   const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
@@ -24,6 +25,51 @@ export default function PricingPage() {
   const [teamSeats, setTeamSeats] = useState(5);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const isAnnualInitialRender = useRef(true);
+  const pageLoadTime = useRef(Date.now());
+
+  // Pricing Page Viewed — fires after auth resolves
+  useEffect(() => {
+    if (isLoggedIn === null) return;
+    trackEvent("Pricing Page Viewed", { is_authenticated: !!isLoggedIn });
+  }, [isLoggedIn]);
+
+  // Billing Cycle Toggled — skip initial render
+  useEffect(() => {
+    if (isAnnualInitialRender.current) {
+      isAnnualInitialRender.current = false;
+      return;
+    }
+    trackEvent("Billing Cycle Toggled", { billing_cycle: isAnnual ? "annual" : "monthly" });
+  }, [isAnnual]);
+
+  // Checkout Abandoned — beforeunload after 5s on page
+  useEffect(() => {
+    const handler = () => {
+      const timeOnPage = Date.now() - pageLoadTime.current;
+      if (timeOnPage > 5000) {
+        trackEvent("Checkout Abandoned", {
+          time_on_page_ms: timeOnPage,
+          is_authenticated: !!isLoggedIn,
+        });
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isLoggedIn]);
+
+  // Checkout Canceled — detect ?checkout_canceled=true
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout_canceled") === "true") {
+      trackEvent("Checkout Canceled");
+      params.delete("checkout_canceled");
+      const newUrl = params.toString()
+        ? `${window.location.pathname}?${params}`
+        : window.location.pathname;
+      window.history.replaceState({}, "", newUrl);
+    }
+  }, []);
 
   useEffect(() => {
     const resolveAvatarUrl = (user: any): string | null => {
@@ -113,6 +159,10 @@ export default function PricingPage() {
 
       const { url } = await response.json();
       if (url) {
+        await trackEvent("Checkout Redirected", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+        });
         window.location.href = url;
       }
     } catch (err) {

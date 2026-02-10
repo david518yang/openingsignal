@@ -3,6 +3,7 @@
 import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { trackEvent } from "@/lib/mixpanel";
 
 function CheckoutSuccessContent() {
   const router = useRouter();
@@ -13,6 +14,8 @@ function CheckoutSuccessContent() {
   // Redirect to restaurantmap after payment
   React.useEffect(() => {
     const processSuccess = async () => {
+      trackEvent("Checkout Success Page Loaded", { session_id: sessionId });
+
       try {
         const supabase = getSupabaseClient();
         if (!supabase) {
@@ -43,22 +46,26 @@ function CheckoutSuccessContent() {
                 body: JSON.stringify({ session_id: sessionId }),
               }
             );
-            
+
             if (!confirmRes.ok) {
               const errorText = await confirmRes.text();
               console.error("Checkout confirmation failed:", errorText);
+              trackEvent("Checkout Failed", { session_id: sessionId, error: "confirmation_response_not_ok" });
               router.push("/pricing?error=checkout_failed");
               return;
             }
 
             const confirmData = await confirmRes.json();
-            if (!confirmData.confirmed) {
+            if (confirmData.confirmed) {
+              trackEvent("Checkout Confirmed", { session_id: sessionId });
+            } else {
               console.warn("Payment not confirmed yet, waiting for webhook...");
               // Payment not confirmed yet - wait a bit for webhook to process
               await new Promise(resolve => setTimeout(resolve, 2000));
             }
           } catch (e) {
             console.error("Checkout confirmation error:", e);
+            trackEvent("Checkout Failed", { session_id: sessionId, error: e instanceof Error ? e.message : "confirmation_error" });
             router.push("/pricing?error=checkout_error");
             return;
           }
@@ -75,6 +82,7 @@ function CheckoutSuccessContent() {
         router.push("/onboarding/survey");
       } catch (err) {
         console.error("Error processing checkout success:", err);
+        trackEvent("Checkout Failed", { session_id: sessionId, error: err instanceof Error ? err.message : "processing_error" });
         router.push("/pricing");
       } finally {
         setIsLoaded(true);

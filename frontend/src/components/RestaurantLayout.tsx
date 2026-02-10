@@ -49,6 +49,7 @@ import { getSupabaseClient } from "../lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { JobProgressIndicator } from "./JobProgressIndicator";
 import { trackEvent } from "@/lib/mixpanel";
+import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -173,6 +174,34 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     useState(false);
   // Store profile zip codes separately so they're always available in filter options
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
+
+  // Analytics refs
+  const debouncedTrack = useDebouncedTrack(500);
+  const prevQuickFiltersRef = useRef(quickFilters);
+  const sortByInitialRender = useRef(true);
+
+  // Filter Applied — compare with previous quickFilters
+  useEffect(() => {
+    const prev = prevQuickFiltersRef.current;
+    for (const key of Object.keys(quickFilters) as (keyof typeof quickFilters)[]) {
+      if (quickFilters[key] !== prev[key]) {
+        trackEvent("Filter Applied", {
+          filter_name: key,
+          filter_value: quickFilters[key] ? "on" : "off",
+        });
+      }
+    }
+    prevQuickFiltersRef.current = quickFilters;
+  }, [quickFilters]);
+
+  // Sort Changed — skip initial render
+  useEffect(() => {
+    if (sortByInitialRender.current) {
+      sortByInitialRender.current = false;
+      return;
+    }
+    trackEvent("Sort Changed", { sort_option: sortBy });
+  }, [sortBy]);
 
   useEffect(() => {
     const resolveAvatarUrl = (user: any): string | null => {
@@ -534,6 +563,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, []);
 
   const handleDeepDive = async (restaurant: Restaurant) => {
+    trackEvent("Deep Dive Started", {
+      restaurant_id: restaurant.id,
+      restaurant_name: restaurant.restaurant_name || restaurant.dba_name || restaurant.llc_name,
+    });
     setSelectedRestaurantForDive(restaurant);
     setIsDeepDiveOpen(true);
     setIsDeepDiveLoading(true);
@@ -643,6 +676,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   };
 
   const handlePeopleDive = async (restaurant: Restaurant) => {
+    trackEvent("People Dive Started", {
+      restaurant_id: restaurant.id,
+      restaurant_name: restaurant.restaurant_name || restaurant.dba_name || restaurant.llc_name,
+    });
     setSelectedRestaurantForPeopleDive(restaurant);
     setIsPeopleDiveOpen(true);
     setIsPeopleDiveLoading(true);
@@ -956,6 +993,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   };
 
   const handlePipelineChange = async (restaurant: Restaurant, newStage: PipelineStage) => {
+    trackEvent("Pipeline Stage Changed", {
+      restaurant_id: restaurant.id,
+      old_stage: restaurant.pipeline_stage,
+      new_stage: newStage,
+    });
     const updatedAt = new Date().toISOString();
 
     // Optimistically update the restaurant in our local state
@@ -1179,6 +1221,17 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
     return true;
   });
+
+  // Search Performed — debounced on searchTerm changes
+  // Placed after filteredRestaurants so result_count is available
+  useEffect(() => {
+    if (searchTerm.trim().length > 0) {
+      debouncedTrack("Search Performed", {
+        search_term: searchTerm,
+        result_count: filteredRestaurants.length,
+      });
+    }
+  }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sort restaurants based on selected sort option
   const sortedRestaurants = [...filteredRestaurants].sort((a, b) => {

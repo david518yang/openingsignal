@@ -7,6 +7,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import { territoryService } from "@/services/territoryService";
 import { useTransition } from "@/components/TransitionProvider";
 import { Settings, LogOut, Loader2, CheckCircle2 } from "lucide-react";
+import { trackEvent } from "@/lib/mixpanel";
 
 export default function TerritoryEntryPage() {
   const router = useRouter();
@@ -65,6 +66,7 @@ export default function TerritoryEntryPage() {
       setUserEmail(session.user.email || null);
       setUserAvatar(session.user.user_metadata?.avatar_url || null);
       setIsAuthorized(true);
+      trackEvent("Territory Setup Started");
     };
 
     checkAuth();
@@ -103,6 +105,7 @@ export default function TerritoryEntryPage() {
       return;
     }
 
+    trackEvent("Territory Search Started", { zip_count: zips.length });
     setIsLoading(true);
     setError(null);
 

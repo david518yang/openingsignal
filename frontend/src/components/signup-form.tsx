@@ -18,6 +18,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
+import { useTrackOnMount } from "@/hooks/useTrackEvent";
 
 import Image from "next/image";
 
@@ -30,6 +31,8 @@ export function SignUpForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  useTrackOnMount("Signup Form Viewed");
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,6 +92,7 @@ export function SignUpForm({
       router.push("/sign-in");
     } catch (err: any) {
       setError(err.message || "Failed to sign up");
+      trackEvent("Signup Failed", { method: "email", error_type: err.message || "unknown" });
     } finally {
       setLoading(false);
     }
@@ -116,6 +120,7 @@ export function SignUpForm({
       if (error) throw error;
     } catch (err: any) {
       setError(err.message || "Failed to sign in with Google");
+      trackEvent("Signup Failed", { method: "google", error_type: err.message || "unknown" });
       setLoading(false);
     }
   };

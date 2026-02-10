@@ -218,6 +218,24 @@ export async function POST(req: NextRequest) {
             subscription_status: sub.status,
             stripe_subscription_id: sub.id,
           });
+
+          // Track Subscription Updated server-side
+          if (mixpanelServer && event.type === "customer.subscription.updated") {
+            const { data: profile } = await supabaseServer
+              .from("profiles")
+              .select("user_id")
+              .eq("stripe_customer_id", customerId)
+              .maybeSingle();
+            if (profile?.user_id) {
+              mixpanelServer.track("Subscription Updated", {
+                distinct_id: profile.user_id,
+                plan_tier: tier,
+                billing_cycle: billingCycle,
+                subscription_status: sub.status,
+                seat_count: seatCount,
+              });
+            }
+          }
         }
         break;
       }
@@ -246,6 +264,24 @@ export async function POST(req: NextRequest) {
         }
 
         if (customerId) {
+          // Track Subscription Canceled server-side
+          if (mixpanelServer) {
+            const { data: profile } = await supabaseServer
+              .from("profiles")
+              .select("user_id")
+              .eq("stripe_customer_id", customerId)
+              .maybeSingle();
+            if (profile?.user_id) {
+              const interval = sub.items.data[0]?.price?.recurring?.interval;
+              const billingCycle = interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
+              mixpanelServer.track("Subscription Canceled", {
+                distinct_id: profile.user_id,
+                plan_tier: tier,
+                billing_cycle: billingCycle,
+              });
+            }
+          }
+
           await updateProfileByCustomerId(customerId, {
             tier: null,
             billing_cycle: null,

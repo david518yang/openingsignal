@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
       req.nextUrl.origin;
 
     const successUrl = `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${origin}/pricing`;
+    const cancelUrl = `${origin}/pricing?checkout_canceled=true`;
 
     // Find or create Stripe customer, persist to Supabase.
     const supabaseServer = getSupabaseServer();

@@ -8,6 +8,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import { useTerritoryJob } from "@/hooks/useTerritoryJob";
 import { useElapsedTime } from "@/hooks/useElapsedTime";
 import { CheckCircle2, AlertCircle, MapPin, Loader2, Settings, LogOut } from "lucide-react";
+import { trackEvent } from "@/lib/mixpanel";
 import { useTransition } from "@/components/TransitionProvider";
 import { ProgressHeader } from "@/components/territory/ProgressHeader";
 import { AgentGrid } from "@/components/territory/AgentGrid";
@@ -90,6 +91,18 @@ function TerritoryJobContent() {
     checkAuth();
   }, [router, jobIdParam, subscribeToJob]);
 
+  // Track Territory Job Completed
+  useEffect(() => {
+    if (status === "completed") {
+      trackEvent("Territory Job Completed", {
+        job_id: jobIdParam,
+        restaurant_count: totalRestaurants,
+        processed: progress?.processed ?? 0,
+        total: progress?.total ?? 0,
+      });
+    }
+  }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Handle timer based on status and startedAt
   useEffect(() => {
     if (status === "running") {
@@ -144,6 +157,10 @@ function TerritoryJobContent() {
   }, [progress, restaurantsPerMinute]);
 
   const handleGoToMap = () => {
+    trackEvent("View Map Clicked", {
+      job_id: jobIdParam,
+      restaurant_count: totalRestaurants,
+    });
     if (jobIdParam) {
       setIsExiting(true);
 

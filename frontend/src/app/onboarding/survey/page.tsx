@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Check, Plus, X, Star, Settings, LogOut } from "lucide-react";
 import { FaGoogle, FaYelp, FaLinkedin, FaInstagram } from "react-icons/fa";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/mixpanel";
 
 // Industry options for Q2 (multi-select)
 const INDUSTRY_OPTIONS = [
@@ -200,6 +201,7 @@ export default function SurveyPage() {
       }
 
       setIsLoading(false);
+      trackEvent("Onboarding Started");
     };
 
     checkAuth();
@@ -388,6 +390,14 @@ export default function SurveyPage() {
         const data = await response.json();
         throw new Error(data.error || "Failed to save survey");
       }
+
+      trackEvent("Onboarding Survey Completed", {
+        industry_count: selectedIndustries.length + customIndustries.length,
+        timing_count: selectedTimings.length,
+        target_types_count: selectedTargetTypes.length + customTargetTypes.length,
+        sourcing_count: selectedSourcing.length + customSourcing.length,
+        priority_count: selectedPriorities.length + customPriorities.length,
+      });
 
       // Redirect to territory onboarding
       router.push("/onboarding/territory");
