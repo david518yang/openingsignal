@@ -850,4 +850,39 @@ export interface DeepDiveResult {
   };
 }
 
+export interface SearchBugLookupResult {
+  phones: Array<{ number: string; type: string; carrier_type: string; carrier: string; is_subject_phone: boolean }>;
+  emails: string[];
+  cached: boolean;
+  phone_number: string | null;
+  phone_type: string | null;
+  contact_info: { phone: string | null; email: string | null } | null;
+}
+
+export async function searchbugLookup(
+  params: { restaurantId: string | number; personName: string },
+  accessToken?: string
+): Promise<SearchBugLookupResult> {
+  const headers: HeadersInit = { "Content-Type": "application/json" };
+  if (accessToken) {
+    headers["Authorization"] = `Bearer ${accessToken}`;
+  }
+
+  const response = await fetch("/api/searchbug/lookup", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      restaurantId: params.restaurantId,
+      personName: params.personName,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    throw new Error(`SearchBug lookup failed: ${response.statusText} - ${errorBody}`);
+  }
+
+  return response.json();
+}
+
 export const api = new RestaurantAPI();
