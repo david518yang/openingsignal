@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { Restaurant, RestaurantAPI, searchbugLookup } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
@@ -29,9 +29,10 @@ import {
   Landmark,
   Gavel,
   AlertTriangle,
+  Loader2,
+  Mail,
 } from "lucide-react";
 import { WebPresenceSection } from "./WebPresenceSection";
-import { hasOnlyEntityContacts } from "../lib/entity-detection";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
@@ -47,6 +48,10 @@ interface Person {
   phone_number?: string;
   phone_type?: string;
   address?: string;
+  contact_info?: { phone?: string | null; email?: string | null } | null;
+  searchbug_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
+  searchbug_emails?: string[];
+  searchbug_lookup_at?: string;
 }
 
 function getDisplayName(restaurant: Restaurant): string {
@@ -70,6 +75,42 @@ function formatDate(dateStr: string | null | undefined): string {
   } catch {
     return "N/A";
   }
+}
+
+function formatPhoneForDisplay(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  if (digits.length === 11 && digits.startsWith("1")) {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  return phone;
+}
+
+function formatPhoneForTel(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  return digits.length > 0 ? digits : phone;
+}
+
+function getPrimaryEmail(person: Person): string | null {
+  const contactEmail = person.contact_info?.email?.trim();
+  if (contactEmail) return contactEmail;
+  const lookupEmail = person.searchbug_emails?.find((email) => email?.trim());
+  return lookupEmail?.trim() || null;
+}
+
+function getPrimaryPhone(person: Person): string | null {
+  const directPhone = person.phone_number?.trim();
+  if (directPhone) return directPhone;
+  const contactPhone = person.contact_info?.phone?.trim();
+  if (contactPhone) return contactPhone;
+  const lookupPhone = person.searchbug_phones?.find((entry) => entry?.number?.trim());
+  return lookupPhone?.number?.trim() || null;
 }
 
 function normalizePersonRole(person: Person): string[] {
@@ -203,6 +244,9 @@ export function RestaurantDetailPanel({
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const [searchingContacts, setSearchingContacts] = useState<Set<number>>(new Set());
+  const [searchErrors, setSearchErrors] = useState<Map<number, string>>(new Map());
+  const [contactOverrides, setContactOverrides] = useState<Map<number, Partial<Person>>>(new Map());
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     contacts: true,
     webPresence: true,
@@ -212,10 +256,19 @@ export function RestaurantDetailPanel({
     analysis: false,
   });
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   const signalBreakdown = useMemo(
     () => (restaurant ? calculateSignalStrength(restaurant) : null),
     [restaurant]
   );
+
+  // Reset scroll position and collapse expanded sections when restaurant changes
+  useEffect(() => {
+    if (restaurant && scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  }, [restaurant?.id]);
 
   // Close on escape key - must be before early return to maintain hook order
   useEffect(() => {
@@ -230,8 +283,9 @@ export function RestaurantDetailPanel({
   if (!restaurant || !signalBreakdown) return null;
 
   const displayName = getDisplayName(restaurant);
+  const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
   const signalsForDashboard = signalBreakdown.signals.filter(
-    (signal) => !['instagram', 'yelp', 'website', 'facebook'].includes(signal.id)
+    (signal) => !['instagram', 'yelp', 'website', 'facebook'].includes(signal.id) && signal.present
   );
   const isPermanentlyClosed =
     restaurant.estimated_opening_start === "PERMANENTLY_CLOSED" ||
@@ -250,6 +304,11 @@ export function RestaurantDetailPanel({
   const mapsLink = mapsUrl ?? addressSearchUrl;
   const evidenceSos = evidence?.ca_sos;
   const cubEntitlement = evidence?.cub_entitlement ?? null;
+  const abcLicenses: any[] = Array.isArray(evidence?.abc_licenses)
+    ? evidence.abc_licenses
+    : Array.isArray(restaurant.alcohol_license_details)
+    ? restaurant.alcohol_license_details
+    : [];
   const isCubOnlyLead = cubEntitlement && !evidence?.google_maps && !evidence?.ca_sos && !evidence?.web_presence && !evidence?.building_permits;
   const isConsultantFiling = cubEntitlement?.is_consultant_filing === true;
   const webResearch = evidence?.web_research ?? null;
@@ -349,16 +408,35 @@ export function RestaurantDetailPanel({
   // Collect all people from various sources
   const allPeople: Person[] = [];
 
+  // Helper to extract phone from person object (supports contact_info format)
+  const extractPersonPhone = (p: any): string | undefined => {
+    if (p?.phone_number) {
+      const pn = p.phone_number;
+      return typeof pn === 'string' ? pn : (typeof pn === 'object' && pn?.number ? String(pn.number) : undefined);
+    }
+    if (p?.contact_info?.phone) return String(p.contact_info.phone);
+    return undefined;
+  };
+
+  // Helper to normalize person to Person interface
+  const toPerson = (p: any, defaultRole?: string): Person => ({
+    name: p.name,
+    roles: Array.isArray(p.roles) ? p.roles : undefined,
+    role: p.role || defaultRole,
+    phone_number: extractPersonPhone(p),
+    phone_type: p.phone_type,
+    address: p.address,
+    contact_info: p.contact_info || null,
+    searchbug_phones: p.searchbug_phones,
+    searchbug_emails: p.searchbug_emails,
+    searchbug_lookup_at: p.searchbug_lookup_at,
+  });
+
   // SOS Organizers first (highest priority)
   if (Array.isArray(restaurant.sos_organizers)) {
     restaurant.sos_organizers.forEach((org: any) => {
       if (org?.name) {
-        allPeople.push({
-          name: org.name,
-          role: org.role || "Organizer",
-          phone_number: org.phone_number,
-          address: org.address,
-        });
+        allPeople.push(toPerson(org, "Organizer"));
       }
     });
   }
@@ -367,12 +445,7 @@ export function RestaurantDetailPanel({
   if (Array.isArray(restaurant.people)) {
     restaurant.people.forEach((person: any) => {
       if (person?.name && !allPeople.some((p) => p.name === person.name)) {
-        allPeople.push({
-          name: person.name,
-          roles: person.roles,
-          phone_number: person.phone_number,
-          phone_type: person.phone_type,
-        });
+        allPeople.push(toPerson(person));
       }
     });
   }
@@ -381,11 +454,7 @@ export function RestaurantDetailPanel({
   if (Array.isArray(restaurant.authorized_employees)) {
     restaurant.authorized_employees.forEach((emp: any) => {
       if (emp?.name && !allPeople.some((p) => p.name === emp.name)) {
-        allPeople.push({
-          name: emp.name,
-          role: "Authorized Agent",
-          address: emp.address,
-        });
+        allPeople.push(toPerson(emp, "Authorized Agent"));
       }
     });
   }
@@ -397,17 +466,75 @@ export function RestaurantDetailPanel({
   if (abcKeyPeople.length > 0) {
     abcKeyPeople.forEach((person: any) => {
       if (person?.name && !allPeople.some((p) => p.name === person.name)) {
-        allPeople.push({
-          name: person.name,
-          roles: person.roles,
-          role: person.role,
-          phone_number: person.phone_number,
-          phone_type: person.phone_type,
-          address: person.address,
-        });
+        allPeople.push(toPerson(person));
       }
     });
   }
+
+  const handleSearchBugLookup = async (personIndex: number) => {
+    const person = allPeople[personIndex];
+    if (!person || !restaurant || searchingContacts.has(personIndex)) return;
+
+    setSearchingContacts((prev) => new Set(prev).add(personIndex));
+    setSearchErrors((prev) => {
+      const next = new Map(prev);
+      next.delete(personIndex);
+      return next;
+    });
+
+    try {
+      const supabase = getSupabaseClient();
+      const session = supabase
+        ? (await supabase.auth.getSession()).data.session
+        : null;
+      const accessToken = session?.access_token;
+
+      const result = await searchbugLookup(
+        {
+          restaurantId: restaurant.id,
+          personName: person.name,
+        },
+        accessToken
+      );
+
+      // Store overrides in local state so UI updates immediately
+      setContactOverrides((prev) => {
+        const next = new Map(prev);
+        const resolvedPhone =
+          result.phone_number || result.contact_info?.phone || null;
+        const resolvedEmail =
+          result.contact_info?.email || result.emails?.[0] || null;
+        next.set(personIndex, {
+          phone_number: resolvedPhone || undefined,
+          phone_type: result.phone_type || undefined,
+          contact_info: {
+            phone: resolvedPhone,
+            email: resolvedEmail,
+          },
+          searchbug_phones: result.phones,
+          searchbug_emails: result.emails,
+          searchbug_lookup_at: new Date().toISOString(),
+        });
+        return next;
+      });
+    } catch (err) {
+      console.error("SearchBug lookup error:", err);
+      setSearchErrors((prev) => {
+        const next = new Map(prev);
+        next.set(
+          personIndex,
+          err instanceof Error ? err.message : "Lookup failed"
+        );
+        return next;
+      });
+    } finally {
+      setSearchingContacts((prev) => {
+        const next = new Set(prev);
+        next.delete(personIndex);
+        return next;
+      });
+    }
+  };
 
   const SectionHeader = ({
     title,
@@ -420,16 +547,16 @@ export function RestaurantDetailPanel({
   }) => (
     <button
       onClick={() => toggleSection(section)}
-      className="w-full flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+      className="w-full flex items-center justify-between rounded-lg bg-gray-50 px-2.5 py-1.5 transition-colors hover:bg-gray-100 md:px-3 md:py-2"
     >
       <div className="flex items-center gap-2">
-        <Icon className="w-4 h-4 text-gray-500" />
-        <span className="font-medium text-sm text-gray-700">{title}</span>
+        <Icon className="h-4 w-4 text-gray-500" />
+        <span className="text-sm font-medium text-gray-700">{title}</span>
       </div>
       {expandedSections[section] ? (
-        <ChevronUp className="w-4 h-4 text-gray-400" />
+        <ChevronUp className="h-4 w-4 text-gray-400" />
       ) : (
-        <ChevronDown className="w-4 h-4 text-gray-400" />
+        <ChevronDown className="h-4 w-4 text-gray-400" />
       )}
     </button>
   );
@@ -437,17 +564,18 @@ export function RestaurantDetailPanel({
   return (
     <div
       className={cn(
-        "fixed right-4 top-4 bottom-4 z-50 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-200 transition-all duration-300 ease-out",
+        "fixed z-50 flex flex-col border border-gray-200 bg-white shadow-2xl transition-all duration-300 ease-out",
+        "left-2 right-2 top-2 bottom-2 rounded-xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl",
         isOpen
           ? "translate-x-0 opacity-100"
           : "translate-x-full opacity-0 pointer-events-none"
       )}
     >
       {/* Header */}
-      <div className="sticky top-0 bg-white rounded-t-2xl p-4 pb-2 z-10">
-        <div className="flex items-start justify-between gap-3 mb-3">
+      <div className="z-10 rounded-t-xl bg-white p-3 pb-2 md:rounded-t-2xl md:p-4 md:pb-2">
+        <div className="mb-2 flex items-start justify-between gap-3 md:mb-3">
           <div className="flex-1 min-w-0 pr-8">
-            <h2 className="text-lg font-semibold text-gray-900 leading-tight">
+            <h2 className="text-base font-semibold leading-tight text-gray-900 md:text-lg">
               {displayName}
             </h2>
             {isPermanentlyClosed && (
@@ -461,7 +589,7 @@ export function RestaurantDetailPanel({
           </div>
           <button
             onClick={onClose}
-            className="absolute right-4 top-4 p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+            className="absolute right-3 top-3 rounded-lg p-1.5 transition-colors hover:bg-gray-100 md:right-4 md:top-4"
           >
             <X className="w-5 h-5 text-gray-500" />
           </button>
@@ -476,9 +604,9 @@ export function RestaurantDetailPanel({
       </div>
 
       {/* Scrollable Content */}
-      <div className="overflow-y-auto px-4 pb-4" style={{ maxHeight: "calc(100% - 90px)" }}>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 pb-3 md:px-4 md:pb-4">
 
-        <div className="space-y-4">
+        <div className="space-y-3 md:space-y-4">
           {/* Overview Section */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -566,7 +694,7 @@ export function RestaurantDetailPanel({
 
                   {/* Analysis - expandable, right after Est. Opening (hidden when permanently closed) */}
                   {restaurant.reasoning && !isPermanentlyClosed && (
-                    <ExpandableAnalysis reasoning={restaurant.reasoning} />
+                    <ExpandableAnalysis key={`analysis-${restaurant.id}`} reasoning={restaurant.reasoning} />
                   )}
 
                   {/* Intended Opening from Business Registration */}
@@ -676,14 +804,112 @@ export function RestaurantDetailPanel({
                   {/* Short Description */}
                   {cubEntitlement.short_description && (
                     <div className="text-xs text-gray-600 pt-1 border-t border-violet-100">
-                      <ExpandableAnalysis reasoning={cubEntitlement.short_description} />
+                      <ExpandableAnalysis key={`cub-${restaurant.id}`} reasoning={cubEntitlement.short_description} />
                     </div>
                   )}
                 </div>
               )}
 
+              {/* ABC License Section */}
+              {abcLicenses.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 text-amber-700 font-medium text-sm">
+                    <Gavel className="w-4 h-4" />
+                    ABC License
+                    <span className="text-[10px] font-normal text-amber-600">
+                      ({abcLicenses.length})
+                    </span>
+                  </div>
+
+                  {abcLicenses.slice(0, 3).map((lic: any, idx: number) => {
+                    const licenseNum = lic.license_number || lic.license_no || lic.number;
+                    const licenseType = lic.type || lic.license_type;
+                    const licenseStatus = lic.status || lic.license_status;
+                    const filedDate = lic.filed_date || lic.file_date || lic.filing_date;
+                    const decisionDate = lic.status_date || lic.decision_date;
+                    const issueDate = lic.issue_date || lic.issued_date;
+
+                    return (
+                      <div key={idx} className={idx > 0 ? "pt-2 border-t border-amber-100" : ""}>
+                        {/* License Number + Status */}
+                        <div className="flex items-start gap-2 text-sm">
+                          <span className="text-gray-500 min-w-[100px]">License:</span>
+                          <div className="flex-1 flex items-center gap-2 flex-wrap">
+                            {licenseNum && (
+                              <span className="text-gray-900 font-medium font-mono text-xs">
+                                {licenseNum}
+                              </span>
+                            )}
+                            {licenseStatus && (
+                              <span className={cn(
+                                "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+                                licenseStatus.toLowerCase().includes("active")
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : licenseStatus.toLowerCase().includes("pending")
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-gray-100 text-gray-700 border-gray-200",
+                              )}>
+                                {licenseStatus}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* License Type */}
+                        {licenseType && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Type:</span>
+                            <span className="text-gray-700">{licenseType}</span>
+                          </div>
+                        )}
+
+                        {/* Filed Date */}
+                        {filedDate && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Filed:</span>
+                            <span className="text-gray-700">{formatDate(filedDate)}</span>
+                          </div>
+                        )}
+
+                        {/* Decision / Status Date */}
+                        {decisionDate && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Decision:</span>
+                            <span className="text-gray-700">{formatDate(decisionDate)}</span>
+                          </div>
+                        )}
+
+                        {/* Issue Date (fallback if no filed/decision) */}
+                        {issueDate && !filedDate && !decisionDate && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Issued:</span>
+                            <span className="text-gray-700">{formatDate(issueDate)}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Address Block */}
-              {restaurant.address ? (
+              {homeBasedBusiness ? (
+                <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-orange-500 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-orange-800">
+                        Mobile / Home-Based Business
+                      </p>
+                      {restaurant.city && (
+                        <p className="text-sm text-orange-700">
+                          Serves {restaurant.city} area
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : restaurant.address ? (
                 <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
                   <div className="flex items-start gap-2.5">
                     <MapPin className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
@@ -760,13 +986,15 @@ export function RestaurantDetailPanel({
                         ? phone
                         : (typeof phone === 'object' && phone?.number ? String(phone.number) : '');
                       if (!phoneStr) return null;
+                      const phoneDisplay = formatPhoneForDisplay(phoneStr) || phoneStr;
+                      const phoneHref = formatPhoneForTel(phoneStr) || phoneStr;
                       return (
                         <div key={idx} className="flex items-center gap-2">
                           <a
-                            href={`tel:${phoneStr}`}
+                            href={`tel:${phoneHref}`}
                             className="text-blue-600 hover:underline"
                           >
-                            {phoneStr}
+                            {phoneDisplay}
                           </a>
                           <button
                             onClick={() => handleCopyPhone(phoneStr)}
@@ -844,45 +1072,95 @@ export function RestaurantDetailPanel({
               {expandedSections.contacts && (
                 <div className="space-y-1.5">
                   {allPeople.slice(0, 10).map((person, idx) => {
-                    const phoneStr = (() => {
-                      if (!person.phone_number) return null;
-                      const pn = person.phone_number as any;
-                      return typeof pn === 'string'
-                        ? pn
-                        : (typeof pn === 'object' && pn?.number ? String(pn.number) : null);
-                    })();
+                    // Merge any local overrides from SearchBug lookups
+                    const overrides = contactOverrides.get(idx);
+                    const mergedPerson = overrides ? { ...person, ...overrides } : person;
+                    const hasBeenLookedUp = Boolean(mergedPerson.searchbug_lookup_at);
+                    const primaryPhone = getPrimaryPhone(mergedPerson);
+                    const phoneDisplay = formatPhoneForDisplay(primaryPhone);
+                    const phoneHref = formatPhoneForTel(primaryPhone);
+                    const primaryEmail = getPrimaryEmail(mergedPerson);
 
                     return (
                       <div
                         key={idx}
-                        className="flex items-center gap-2.5 py-2 px-2.5 bg-white border border-gray-200 rounded-lg"
+                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-2"
                       >
-                        {/* Avatar */}
-                        <div className={cn(
-                          "w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0",
-                          getAvatarColor(person.name)
-                        )}>
-                          {getInitials(person.name)}
-                        </div>
-
-                        {/* Info */}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="font-medium text-xs text-gray-900 truncate">
-                              {person.name}
-                            </div>
-                            {phoneStr && (
-                              <a
-                                href={`tel:${phoneStr}`}
-                                className="flex-shrink-0 text-[11px] text-blue-600 hover:underline"
-                              >
-                                {phoneStr}
-                              </a>
-                            )}
+                        <div className="flex items-start gap-2.5">
+                          {/* Avatar */}
+                          <div className={cn(
+                            "mt-0.5 h-8 w-8 flex-shrink-0 rounded-full text-xs font-semibold text-white flex items-center justify-center",
+                            getAvatarColor(person.name)
+                          )}>
+                            {getInitials(person.name)}
                           </div>
-                          <div className="text-[11px] text-gray-500 truncate">
-                            {normalizePersonRole(person).join(", ")}
-                            {person.address && ` · ${person.address}`}
+
+                          {/* Info */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="font-medium text-xs text-gray-900 truncate">
+                                {person.name}
+                              </div>
+                              <button
+                                onClick={() => handleSearchBugLookup(idx)}
+                                disabled={searchingContacts.has(idx)}
+                                className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
+                                title="Look up phone number and email address"
+                              >
+                                {searchingContacts.has(idx) ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <Phone className="h-3 w-3" />
+                                    <Mail className="h-3 w-3" />
+                                  </>
+                                )}
+                                {searchingContacts.has(idx)
+                                  ? "Searching..."
+                                  : hasBeenLookedUp
+                                  ? "Refresh"
+                                  : "Lookup"}
+                              </button>
+                            </div>
+                            <div className="text-[11px] text-gray-500 truncate mt-0.5">
+                              {normalizePersonRole(mergedPerson).join(", ")}
+                              {mergedPerson.address && ` · ${mergedPerson.address}`}
+                            </div>
+
+                            {(phoneDisplay || primaryEmail || hasBeenLookedUp) && (
+                              <div className="mt-1.5 space-y-1">
+                                {phoneDisplay && phoneHref && (
+                                  <a
+                                    href={`tel:${phoneHref}`}
+                                    className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
+                                  >
+                                    <Phone className="h-3 w-3 flex-shrink-0 text-blue-500" />
+                                    <span>{phoneDisplay}</span>
+                                  </a>
+                                )}
+                                {primaryEmail && (
+                                  <a
+                                    href={`mailto:${primaryEmail}`}
+                                    className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
+                                  >
+                                    <Mail className="h-3 w-3 flex-shrink-0 text-blue-500" />
+                                    <span className="truncate">{primaryEmail}</span>
+                                  </a>
+                                )}
+                                {!phoneDisplay && !primaryEmail && hasBeenLookedUp && (
+                                  <p className="text-[11px] italic text-gray-400">
+                                    No direct phone or email found
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Search error */}
+                            {searchErrors.has(idx) && (
+                              <p className="mt-1 text-[11px] text-red-600">
+                                {searchErrors.get(idx)}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -966,15 +1244,17 @@ export function RestaurantDetailPanel({
             </div>
           )}
 
-          {/* Signals Dashboard Section */}
-          <div className="space-y-2">
-            <SectionHeader title="Signals" icon={MapPin} section="signals" />
-            {expandedSections.signals && (
-              <div className="pl-2">
-                <SignalsDashboard signals={signalsForDashboard} />
-              </div>
-            )}
-          </div>
+          {/* Signals Dashboard Section - only show if there are present signals */}
+          {signalsForDashboard.length > 0 && (
+            <div className="space-y-2">
+              <SectionHeader title="Signals" icon={MapPin} section="signals" />
+              {expandedSections.signals && (
+                <div className="pl-2">
+                  <SignalsDashboard signals={signalsForDashboard} />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Timeline Section */}
           <div className="space-y-2">

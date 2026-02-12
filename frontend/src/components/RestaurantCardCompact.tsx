@@ -114,7 +114,18 @@ function formatOpeningRange(restaurant: Restaurant): {
   }
 }
 
-function truncateAddress(address: string | undefined): string {
+function isHomeBased(restaurant: Restaurant): boolean {
+  return (restaurant.zip_code || "").includes(",");
+}
+
+function truncateAddress(address: string | undefined, restaurant?: Restaurant): string {
+  // Home-based businesses may not have a street address
+  if (restaurant && isHomeBased(restaurant)) {
+    if (!address || address.trim() === "") return "Mobile / Home-Based";
+    // If address is just city/state/zip with no street, show home-based label
+    const parts = address.split(",").map(p => p.trim()).filter(Boolean);
+    if (parts.length <= 2) return "Mobile / Home-Based";
+  }
   if (!address) return "Address pending";
   const streetOnly = address.split(",")[0].trim();
   if (streetOnly.length > 40) {
@@ -354,8 +365,14 @@ export function RestaurantCardCompact({
     hasDate,
     isPast,
   } = formatOpeningRange(restaurant);
-  const truncatedAddress = truncateAddress(restaurant.address);
+  const truncatedAddress = truncateAddress(restaurant.address, restaurant);
+  const homeBasedBusiness = isHomeBased(restaurant);
   const isOperational = isRestaurantOperational(restaurant);
+  const showUpcomingOpening = !isOperational && hasDate && !isPast;
+  const openingBadgeText = showUpcomingOpening ? openingText : "Unsure";
+  const openingBadgeTooltip = showUpcomingOpening
+    ? openingTooltip
+    : "Opening date is unconfirmed";
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -420,19 +437,17 @@ export function RestaurantCardCompact({
                 <div
                   className={cn(
                     "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                    hasDate && !isPast
+                    showUpcomingOpening
                       ? "bg-blue-50 text-blue-700 border border-blue-200"
-                      : hasDate && isPast
-                      ? "bg-gray-100 text-gray-500 border border-gray-200"
-                      : "bg-gray-100 text-gray-500 border border-gray-200"
+                      : "bg-amber-50 text-amber-700 border border-amber-200"
                   )}
                 >
                   <Clock className="w-2.5 h-2.5" />
-                  <span>{openingText}</span>
+                  <span>{openingBadgeText}</span>
                 </div>
-                {openingTooltip && (
+                {openingBadgeTooltip && (
                   <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
-                    {openingTooltip}{isPast ? " (past)" : ""}
+                    {openingBadgeTooltip}
                   </div>
                 )}
               </div>
@@ -490,6 +505,14 @@ export function RestaurantCardCompact({
           {/* Type + Status + View Row */}
           <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
             <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
+              {homeBasedBusiness && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-orange-50 text-orange-700 border-orange-200"
+                >
+                  Mobile / Home-Based
+                </Badge>
+              )}
               {(restaurant.evidence as any)?.cub_entitlement && (
                 <Badge
                   variant="outline"

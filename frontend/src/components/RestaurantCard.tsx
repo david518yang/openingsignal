@@ -3,7 +3,7 @@
 import { CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { WebPresenceSection } from "./WebPresenceSection";
-import { Restaurant } from "../lib/api";
+import { Restaurant, searchbugLookup } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import {
   MapPin,
@@ -20,6 +20,7 @@ import {
   Loader2,
   ChevronDown,
   Search,
+  Mail,
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useMobile } from "../hooks/useMobile";
@@ -31,6 +32,11 @@ interface Contact {
   roles?: string[];
   phone_number?: string;
   phone_type?: string;
+  email?: string;
+  searchbug_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
+  searchbug_emails?: string[];
+  searchbug_lookup_at?: string;
+  address?: string;
 }
 
 function toNumberOrNull(value: unknown): number | null {
@@ -205,6 +211,10 @@ export function RestaurantCard({
   const [revealedPhones, setRevealedPhones] = useState<Set<number>>(new Set());
   const [loadingPhones, setLoadingPhones] = useState<Set<number>>(new Set());
 
+  // SearchBug lookup state
+  const [searchingContacts, setSearchingContacts] = useState<Set<number>>(new Set());
+  const [searchErrors, setSearchErrors] = useState<Map<number, string>>(new Map());
+
   const { isMobileOrTablet } = useMobile();
 
   const getConfidenceBadge = (confidence?: string) => {
@@ -263,6 +273,7 @@ export function RestaurantCard({
     return [];
   };
 
+  const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
   const displayName =
     restaurant.restaurant_name ||
     restaurant.dba_name ||
@@ -280,6 +291,28 @@ export function RestaurantCard({
   // Data is now pre-loaded
   const effectiveRestaurant = restaurant;
   const evidence = (effectiveRestaurant as any).evidence as any;
+  const isOperational =
+    evidence?.google_maps?.business_status?.toUpperCase() === "OPERATIONAL";
+  const statusOpeningDate =
+    restaurant.estimated_opening_start ||
+    restaurant.estimated_opening_end ||
+    restaurant.location_start_date ||
+    restaurant.start_date ||
+    null;
+  const hasFutureOpeningDate = (() => {
+    if (!statusOpeningDate) return false;
+    const timestamp = new Date(statusOpeningDate).getTime();
+    return Number.isFinite(timestamp) && timestamp >= Date.now();
+  })();
+  const openingStatusLabel = isPermanentlyClosed
+    ? "Closed"
+    : isOperational
+    ? "Open"
+    : hasFutureOpeningDate
+    ? formatDate(statusOpeningDate)
+    : "Unsure";
+  const openingStatusHeading =
+    isPermanentlyClosed || isOperational ? "Status" : "Opens";
   const evidenceSos = evidence?.ca_sos;
   const webResearch = evidence?.web_research ?? null;
   const webPresence = evidence?.web_presence ?? evidence ?? null;
@@ -375,9 +408,17 @@ export function RestaurantCard({
     sosOrganizers.length > 0 ? sosOrganizers : peopleList
   ).map((p: any) => ({
     name: p.name || "Unknown",
-    roles: p.role ? [p.role] : [],
-    phone_number: extractPhone(p.phone_number),
+    roles: Array.isArray(p.roles) ? p.roles : p.role ? [p.role] : [],
+    phone_number: extractPhone(p.phone_number) || p.contact_info?.phone || undefined,
     phone_type: p.phone_type,
+    email: p.contact_info?.email
+      || (Array.isArray(p.searchbug_emails) && p.searchbug_emails.length > 0
+        ? p.searchbug_emails[0]
+        : undefined),
+    searchbug_phones: p.searchbug_phones,
+    searchbug_emails: p.searchbug_emails,
+    searchbug_lookup_at: p.searchbug_lookup_at,
+    address: p.address,
   }));
 
   // Check if we only have entity contacts (no human names)
@@ -409,6 +450,75 @@ export function RestaurantCard({
       }
       return next;
     });
+  };
+
+  const handleSearchBugLookup = async (contactIndex: number) => {
+    const contact = contacts[contactIndex];
+    if (!contact || searchingContacts.has(contactIndex)) return;
+
+    setSearchingContacts((prev) => new Set(prev).add(contactIndex));
+    setSearchErrors((prev) => {
+      const next = new Map(prev);
+      next.delete(contactIndex);
+      return next;
+    });
+
+    try {
+      const supabaseClient = getSupabaseClient();
+      const session = supabaseClient
+        ? (await supabaseClient.auth.getSession()).data.session
+        : null;
+      const accessToken = session?.access_token;
+
+      const result = await searchbugLookup(
+        {
+          restaurantId: restaurant.id,
+          personName: contact.name,
+        },
+        accessToken
+      );
+
+      // Update contact in local state
+      setContacts((prev) =>
+        prev.map((c, i) =>
+          i === contactIndex
+            ? {
+                ...c,
+                phone_number: result.phone_number || c.phone_number,
+                phone_type: result.phone_type || c.phone_type,
+                email:
+                  result.emails.length > 0
+                    ? result.emails[0]
+                    : c.email,
+                searchbug_phones: result.phones,
+                searchbug_emails: result.emails,
+                searchbug_lookup_at: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+
+      // Auto-reveal the phone if found
+      if (result.phone_number) {
+        setRevealedPhones((prev) => new Set(prev).add(contactIndex));
+      }
+    } catch (err) {
+      console.error("SearchBug lookup error:", err);
+      setSearchErrors((prev) => {
+        const next = new Map(prev);
+        next.set(
+          contactIndex,
+          err instanceof Error ? err.message : "Lookup failed"
+        );
+        return next;
+      });
+    } finally {
+      setSearchingContacts((prev) => {
+        const next = new Set(prev);
+        next.delete(contactIndex);
+        return next;
+      });
+    }
   };
 
   const authorizedEmployees = safeParseJson(
@@ -486,7 +596,19 @@ export function RestaurantCard({
                 </Badge>
               </div>
             )}
-            {restaurant.address && (
+            {homeBasedBusiness ? (
+              <div
+                className="flex items-center text-xs mt-1"
+                style={{ color: "#020C1A" }}
+              >
+                <MapPin className="w-3 h-3 mr-1 flex-shrink-0" />
+                <span className="inline-flex items-center gap-1">
+                  <span className="px-1.5 py-0.5 bg-orange-50 text-orange-700 border border-orange-200 rounded text-[10px] font-medium">
+                    Mobile / Home-Based
+                  </span>
+                </span>
+              </div>
+            ) : restaurant.address ? (
               <div
                 className="flex items-center text-xs mt-1 truncate"
                 style={{ color: "#020C1A" }}
@@ -494,7 +616,7 @@ export function RestaurantCard({
                 <MapPin className="w-3 h-3 mr-1 flex-shrink-0" />
                 <span className="truncate">{restaurant.address}</span>
               </div>
-            )}
+            ) : null}
           </div>
 
           {/* Score Badge - Compact */}
@@ -538,17 +660,36 @@ export function RestaurantCard({
           <div className="min-w-0">
             <div
               className="flex items-center mb-1 gap-1.5"
-              style={{ color: isPermanentlyClosed ? "#dc2626" : "#020C1A" }}
+              style={{
+                color: isPermanentlyClosed
+                  ? "#dc2626"
+                  : isOperational
+                  ? "#059669"
+                  : "#020C1A",
+              }}
             >
               {isPermanentlyClosed ? (
                 <XCircle className="w-3.5 h-3.5 flex-shrink-0 text-red-600" />
+              ) : isOperational ? (
+                <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-600" />
               ) : (
                 <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
               )}
-              <span className="text-xs font-mono">{isPermanentlyClosed ? "Status" : "Opens"}</span>
+              <span className="text-xs font-mono">{openingStatusHeading}</span>
             </div>
-            <div className="font-semibold" style={{ color: isPermanentlyClosed ? "#dc2626" : "#0B1215" }}>
-              {isPermanentlyClosed ? "Closed" : (formatDate(restaurant.start_date) || "—")}
+            <div
+              className="font-semibold"
+              style={{
+                color: isPermanentlyClosed
+                  ? "#dc2626"
+                  : isOperational
+                  ? "#059669"
+                  : hasFutureOpeningDate
+                  ? "#0B1215"
+                  : "#b45309",
+              }}
+            >
+              {openingStatusLabel}
             </div>
           </div>
         </div>
@@ -1222,8 +1363,8 @@ export function RestaurantCard({
                     )}
                   </div>
 
-                   {/* Right: Phone with Reveal Button */}
-                  {contact.phone_number && (
+                  {/* Right: Phone with Reveal Button, Lookup results, or Find Phone/Email Button */}
+                  {contact.phone_number ? (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <div className="text-center">
                         {contact.phone_type && (
@@ -1260,8 +1401,62 @@ export function RestaurantCard({
                         )}
                       </button>
                     </div>
+                  ) : contact.searchbug_lookup_at ? (
+                    <span className="text-xs text-muted-foreground italic">
+                      No phone found
+                    </span>
+                  ) : (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSearchBugLookup(idx);
+                      }}
+                      disabled={searchingContacts.has(idx)}
+                      className="px-2 py-1 text-xs font-medium bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 border border-blue-200 rounded-md hover:from-blue-100 hover:to-indigo-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      title="Look up phone number and email address"
+                    >
+                      {searchingContacts.has(idx) ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <>
+                          <Phone className="w-3 h-3" />
+                          <Mail className="w-3 h-3" />
+                        </>
+                      )}
+                      {searchingContacts.has(idx) ? "Searching..." : "Lookup"}
+                    </button>
                   )}
                 </div>
+
+                {/* Email display */}
+                {contact.email && (
+                  <div className="flex items-center gap-1.5 mt-1.5 text-xs text-muted-foreground">
+                    <Mail className="w-3 h-3" />
+                    <span className="font-mono">{contact.email}</span>
+                  </div>
+                )}
+
+                {/* Additional SearchBug emails */}
+                {contact.searchbug_emails && contact.searchbug_emails.length > 1 && (
+                  <div className="mt-1 space-y-0.5">
+                    {contact.searchbug_emails.slice(1).map((email, eIdx) => (
+                      <div
+                        key={eIdx}
+                        className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                      >
+                        <Mail className="w-3 h-3" />
+                        <span className="font-mono">{email}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Search error message */}
+                {searchErrors.has(idx) && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {searchErrors.get(idx)}
+                  </p>
+                )}
               </div>
             ))}
           </div>
