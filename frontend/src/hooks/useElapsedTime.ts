@@ -29,9 +29,10 @@ export function useElapsedTime(): UseElapsedTimeReturn {
   };
 
   const start = useCallback(() => {
-    if (isRunning) return;
+    // Use ref check instead of isRunning state to keep callback identity stable
+    if (intervalRef.current) return;
 
-    startTimeRef.current = Date.now() - elapsedMs;
+    startTimeRef.current = Date.now();
     setIsRunning(true);
 
     intervalRef.current = setInterval(() => {
@@ -39,7 +40,7 @@ export function useElapsedTime(): UseElapsedTimeReturn {
         setElapsedMs(Date.now() - startTimeRef.current);
       }
     }, 1000);
-  }, [isRunning, elapsedMs]);
+  }, []);
 
   // Start timer from a specific ISO timestamp (for resuming jobs)
   const startFrom = useCallback((isoTimestamp: string) => {

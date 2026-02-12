@@ -22,6 +22,13 @@ interface RecentRestaurant {
   status?: 'researching' | 'found';
 }
 
+interface RestaurantRow {
+  restaurant_name?: string | null;
+  dba_name?: string | null;
+  llc_name?: string | null;
+  created_at: string;
+}
+
 interface UseTerritoryJobState {
   jobId: string | null;
   status: 'idle' | 'creating' | 'running' | 'completed' | 'failed';
@@ -47,7 +54,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     jobId: null,
     status: 'idle',
     logs: [],
-    agentLogs: { 0: [], 1: [], 2: [], 3: [], 4: [] },
+    agentLogs: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, []])),
     recentRestaurants: [],
     activeAgents: new Set<number>(),
     progress: null,
@@ -93,6 +100,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
 
     // Subscribe to log events
     channel.on('broadcast', { event: 'log' }, ({ payload }) => {
+      console.log('[TerritoryJob] Received log:', payload);
       const log = payload as JobLogEvent;
       const agentId = log.agent_id ?? 0;
 
@@ -191,10 +199,26 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     // Subscribe to discovery complete events
     channel.on('broadcast', { event: 'discovery_complete' }, ({ payload }) => {
       const discovery = payload as DiscoveryCompleteEvent;
+      const totalDiscovered =
+        typeof discovery.total_discovered === 'number'
+          ? discovery.total_discovered
+          : typeof discovery.count === 'number'
+          ? discovery.count
+          : 0;
+      const leadsToProcess =
+        typeof discovery.leads_to_process === 'number'
+          ? discovery.leads_to_process
+          : typeof discovery.count === 'number'
+          ? discovery.count
+          : totalDiscovered;
+
       setState((prev) => ({
         ...prev,
-        progress: { processed: 0, total: discovery.count },
-        totalRestaurants: discovery.count,
+        progress: {
+          processed: prev.progress?.processed ?? 0,
+          total: leadsToProcess,
+        },
+        totalRestaurants: totalDiscovered || prev.totalRestaurants,
       }));
     });
 
@@ -246,7 +270,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
         jobId: null,
         status: 'creating',
         logs: [],
-        agentLogs: { 0: [], 1: [], 2: [], 3: [], 4: [] },
+        agentLogs: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, []])),
         recentRestaurants: [],
         activeAgents: new Set<number>(),
         progress: null,
@@ -302,30 +326,50 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     const supabase = getSupabaseClient();
     if (supabase) {
       try {
-        // Fetch job details
+        // Fetch job details using select('*') to avoid column-name mismatches
         const { data: job, error: jobError } = await supabase
           .from('territory_jobs')
-          .select('status, total_restaurants, processed_count, error, created_at')
+          .select('*')
           .eq('id', jobId)
           .maybeSingle();
 
         if (jobError) {
-          console.warn('Failed to fetch job:', jobError);
+          // Table doesn't exist or other DB error — skip DB fetch, just subscribe to realtime
+          console.warn('Failed to fetch job (table may not exist):', jobError.message);
+          setState((prev) => ({
+            ...prev,
+            status: 'running',
+            isLoading: true,
+          }));
+          subscribeToJobUpdates(jobId);
+          return;
         }
 
-        // Fetch recent restaurants for this job
+        // Fetch recent restaurants for this job (job_id column may not exist)
         const { data: restaurants } = await supabase
           .from('restaurants')
           .select('restaurant_name, dba_name, llc_name, created_at')
           .eq('job_id', jobId)
           .order('created_at', { ascending: false })
-          .limit(20);
+          .limit(20)
+          .then(res => {
+            // Silently ignore if job_id column doesn't exist
+            if (res.error) return { data: null, error: res.error };
+            return res;
+          });
 
         if (job) {
           const jobStatus = (job.status || 'running') as 'running' | 'completed' | 'failed';
 
+          // Flexible column name lookup (schema may vary)
+          const totalCount =
+            job.total_restaurants ?? job.restaurant_count ?? job.total ?? 0;
+          const processedCount =
+            (Array.isArray(job.restaurant_ids) ? job.restaurant_ids.length : null) ??
+            job.processed_count ?? job.processed_restaurants ?? 0;
+
           // Build recent restaurants list from database
-          const recentRestaurants: RecentRestaurant[] = (restaurants || []).map((r: any) => ({
+          const recentRestaurants: RecentRestaurant[] = ((restaurants || []) as RestaurantRow[]).map((r) => ({
             name: r.restaurant_name || r.dba_name || r.llc_name || 'Unknown',
             timestamp: r.created_at,
             status: 'found' as const,
@@ -334,11 +378,11 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           setState((prev) => ({
             ...prev,
             status: jobStatus,
-            progress: job.total_restaurants ? {
-              processed: job.processed_count || 0,
-              total: job.total_restaurants,
+            progress: totalCount ? {
+              processed: processedCount,
+              total: totalCount,
             } : prev.progress,
-            totalRestaurants: job.total_restaurants ?? prev.totalRestaurants,
+            totalRestaurants: totalCount || prev.totalRestaurants,
             error: job.error ?? prev.error,
             isLoading: jobStatus === 'running',
             startedAt: job.created_at ?? null,
@@ -380,7 +424,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
       jobId: null,
       status: 'idle',
       logs: [],
-      agentLogs: { 0: [], 1: [], 2: [], 3: [], 4: [] },
+      agentLogs: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, []])),
       recentRestaurants: [],
       activeAgents: new Set<number>(),
       progress: null,
