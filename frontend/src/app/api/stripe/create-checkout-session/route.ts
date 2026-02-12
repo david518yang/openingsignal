@@ -106,6 +106,19 @@ export async function POST(req: NextRequest) {
 
     stripeCustomerId = (profile as any)?.stripe_customer_id ?? null;
 
+    // Verify the stored customer exists in the current Stripe mode (test vs live).
+    // A customer created in test mode won't exist when using a live mode key.
+    if (stripeCustomerId) {
+      try {
+        await stripe.customers.retrieve(stripeCustomerId);
+      } catch (err: any) {
+        console.warn(
+          `Stored Stripe customer ${stripeCustomerId} not found (mode mismatch?), creating new one.`
+        );
+        stripeCustomerId = null;
+      }
+    }
+
     if (!stripeCustomerId) {
       const customer = await stripe.customers.create({
         email: userEmail ?? undefined,
@@ -160,6 +173,7 @@ export async function POST(req: NextRequest) {
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: stripeCustomerId,
+      customer_update: { address: "auto" },
       client_reference_id: userId,
       line_items: lineItems,
       success_url: successUrl,
