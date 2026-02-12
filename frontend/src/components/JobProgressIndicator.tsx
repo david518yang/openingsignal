@@ -38,6 +38,17 @@ export function JobProgressIndicator({ jobId, onDismiss }: JobProgressIndicatorP
     }
   }, [showEntryMessage]);
 
+  // When job completes, remove jobId from the URL to keep it clean
+  useEffect(() => {
+    if (status === "completed") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("jobId")) {
+        url.searchParams.delete("jobId");
+        window.history.replaceState({}, "", url.pathname + (url.search || ""));
+      }
+    }
+  }, [status]);
+
   if (isDismissed || status === "completed") {
     return null;
   }
