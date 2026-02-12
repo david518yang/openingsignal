@@ -48,8 +48,11 @@ function normalizeRestaurantRow(row: any, pipelineMap?: Map<string, { pipeline_s
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
 
-  const addressParts = [street, city, state, zip].map((p) =>
-    String(p || "").trim()
+  // For home-based businesses (comma-separated zip codes), exclude zip from the
+  // computed address to avoid displaying the raw "92646,92647,92648,92649" string.
+  const isMultiZip = zip.includes(",");
+  const addressParts = [street, city, state, ...(isMultiZip ? [] : [zip])].map(
+    (p) => String(p || "").trim()
   );
   const computedAddress = addressParts.filter(Boolean).join(", ");
 
@@ -243,7 +246,19 @@ async function runRestaurantsQueryWithFallback(opts: {
     if (opts.conceptType.length) query = query.in("concept_type", opts.conceptType);
     if (opts.alcoholStatus.length)
       query = query.in("alcohol_license_status", opts.alcoholStatus);
-    if (opts.zipCode.length) query = query.in("zip_code", opts.zipCode);
+    if (opts.zipCode.length) {
+      // Two-part strategy for zip filtering:
+      // 1) .in() for exact matches — fast, uses index on zip_code column
+      // 2) .like() for home-based businesses whose zip_code is comma-separated
+      //    (e.g. "92646,92647,92648,92649"). We use a simple LIKE %zip% pattern
+      //    to catch these rows. The .in() already handles exact matches, so
+      //    any overlap from LIKE is harmless (OR deduplicates).
+      const inClause = `zip_code.in.(${opts.zipCode.join(",")})`;
+      const likeClauses = opts.zipCode.map(
+        z => `zip_code.like.%${z}%`
+      );
+      query = query.or([inClause, ...likeClauses].join(","));
+    }
 
     const result = await query;
     if (!result.error) {
@@ -332,9 +347,12 @@ export async function GET(request: NextRequest) {
       zip_code_options: Array.from(
         new Set(
           normalizedRestaurants
-            .map((r: any) => r.zip_code as string | null | undefined)
-            .map((z) => (z ?? "").trim())
-            .filter((z) => z.length > 0)
+            .flatMap((r: any) => {
+              const raw = (r.zip_code as string | null | undefined ?? "").trim();
+              if (!raw) return [];
+              // Split comma-separated zip codes (home-based businesses) into individual values
+              return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
+            })
         )
       ).sort(),
     };
