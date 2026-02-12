@@ -68,7 +68,7 @@ const tiers: Record<"basic" | "pro" | "team", TierConfig> = {
     annualPrice: 79,
     features: [
       { label: "Daily lead updates", icon: Sparkles },
-      { label: "Up to 25 zip codes", icon: MapPin },
+      { label: "Up to 30 zip codes", icon: MapPin },
       { label: "Advanced filtering", icon: Filter },
       { label: "Export data", icon: Download },
     ],

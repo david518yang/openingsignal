@@ -5,8 +5,8 @@ import { Button } from "./ui/button";
 
 const ZIP_LIMITS: Record<string, number> = {
   basic: 10,
-  pro: 25,
-  trial: 25,
+  pro: 30,
+  trial: 30,
   team: Infinity,
 };
 

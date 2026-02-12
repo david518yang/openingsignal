@@ -50,8 +50,8 @@ export default function TerritoryEntryPage() {
   // Zip code limits by tier
   const ZIP_LIMITS: Record<string, number> = {
     basic: 10,
-    pro: 25,
-    trial: 25,
+    pro: 30,
+    trial: 30,
     team: 999, // effectively unlimited
   };
   const maxZips = ZIP_LIMITS[userTier ?? "basic"] ?? 10;
