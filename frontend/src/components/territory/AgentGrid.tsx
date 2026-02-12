@@ -13,7 +13,7 @@ interface AgentGridProps {
   activeAgents: Set<number>;
 }
 
-const AGENT_COUNT = 5;
+const AGENT_COUNT = 10;
 
 export function AgentGrid({ agentLogs, activeAgents }: AgentGridProps) {
   return (

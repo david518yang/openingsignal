@@ -317,9 +317,27 @@ export function AgentCard({ agentId, logs, isActive, index }: AgentCardProps) {
 
       {/* Content area */}
       <div ref={scrollRef} className="p-2 flex-1 overflow-y-auto min-h-0">
-        {restaurants.length === 0 ? (
+        {restaurants.length === 0 && logs.length === 0 ? (
           <div className="flex items-center justify-center h-full text-muted-foreground/40 text-xs">
             {isActive ? "Starting..." : "Waiting..."}
+          </div>
+        ) : restaurants.length === 0 && logs.length > 0 ? (
+          /* Fallback: show raw log messages when parseLogs can't extract restaurants */
+          <div className="space-y-0.5">
+            {logs.slice(-20).map((log, idx) => (
+              <div
+                key={idx}
+                className={`text-[10px] leading-tight truncate ${
+                  log.status === "error"
+                    ? "text-red-400"
+                    : log.status === "success"
+                    ? "text-emerald-400"
+                    : "text-muted-foreground/70"
+                }`}
+              >
+                {log.message}
+              </div>
+            ))}
           </div>
         ) : (
           <div className="space-y-1">
