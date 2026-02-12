@@ -1,13 +1,25 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { RealtimeChannel, Session } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { territoryService } from "@/services/territoryService";
 import { useTransition } from "@/components/TransitionProvider";
 import { Settings, LogOut, Loader2, CheckCircle2 } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
+
+type ZipCountState = {
+  status: "loading" | "loaded" | "error";
+  count?: number;
+};
+
+type DiscoverySummary = {
+  totalDiscovered: number;
+  leadsToProcess: number;
+  skippedFresh: number;
+};
 
 export default function TerritoryEntryPage() {
   const router = useRouter();
@@ -20,8 +32,20 @@ export default function TerritoryEntryPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [userTier, setUserTier] = useState<string | null>(null);
+  const [zipCounts, setZipCounts] = useState<Record<string, ZipCountState>>({});
+  const [discoverJobId, setDiscoverJobId] = useState<string | null>(null);
+  const [discoverJobZipKey, setDiscoverJobZipKey] = useState<string | null>(null);
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [discoverySummary, setDiscoverySummary] = useState<DiscoverySummary | null>(null);
+
+  const zipCountControllersRef = useRef<Record<string, AbortController>>({});
+  const zipCountCacheRef = useRef<Record<string, number>>({});
+  const activeZipSetRef = useRef<Set<string>>(new Set());
+  const discoverChannelRef = useRef<RealtimeChannel | null>(null);
+  const discoverAbortRef = useRef<AbortController | null>(null);
+  const discoverRequestIdRef = useRef(0);
 
   // Zip code limits by tier
   const ZIP_LIMITS: Record<string, number> = {
@@ -31,6 +55,106 @@ export default function TerritoryEntryPage() {
     team: 999, // effectively unlimited
   };
   const maxZips = ZIP_LIMITS[userTier ?? "basic"] ?? 10;
+
+  const parseZipCodes = (input: string): string[] => {
+    const parts = input
+      .split(/[\s,\n]+/)
+      .map((zip) => zip.trim())
+      .filter((zip) => /^\d{5}$/.test(zip));
+
+    const seen = new Set<string>();
+    const zips: string[] = [];
+    for (const z of parts) {
+      if (seen.has(z)) continue;
+      seen.add(z);
+      zips.push(z);
+    }
+    return zips;
+  };
+
+  const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
+  const parsedZipKey = useMemo(() => parsedZips.join(","), [parsedZips]);
+
+  const cleanupDiscoveryChannel = useCallback(() => {
+    const supabase = getSupabaseClient();
+    if (supabase && discoverChannelRef.current) {
+      supabase.removeChannel(discoverChannelRef.current);
+    }
+    discoverChannelRef.current = null;
+  }, []);
+
+  const subscribeToDiscoveryUpdates = useCallback(
+    (jobId: string) => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
+      cleanupDiscoveryChannel();
+
+      const channel = supabase.channel(`job-logs:${jobId}`, {
+        config: {
+          broadcast: { self: false },
+        },
+      });
+
+      channel.on("broadcast", { event: "discovery_complete" }, ({ payload }) => {
+        const data = payload as Record<string, unknown>;
+        const totalDiscoveredRaw = Number(data.total_discovered ?? data.count ?? 0);
+        const leadsToProcessRaw = Number(
+          data.leads_to_process ?? data.count ?? totalDiscoveredRaw
+        );
+        const skippedFreshRaw = Number(
+          data.skipped_fresh ?? Math.max(totalDiscoveredRaw - leadsToProcessRaw, 0)
+        );
+
+        const totalDiscovered = Number.isFinite(totalDiscoveredRaw)
+          ? Math.max(0, Math.floor(totalDiscoveredRaw))
+          : 0;
+        const leadsToProcess = Number.isFinite(leadsToProcessRaw)
+          ? Math.max(0, Math.floor(leadsToProcessRaw))
+          : totalDiscovered;
+        const skippedFresh = Number.isFinite(skippedFreshRaw)
+          ? Math.max(0, Math.floor(skippedFreshRaw))
+          : Math.max(totalDiscovered - leadsToProcess, 0);
+
+        const perZipRaw = data.per_zip;
+        if (perZipRaw && typeof perZipRaw === "object") {
+          setZipCounts((prev) => {
+            const next = { ...prev };
+            for (const [zip, rawCount] of Object.entries(
+              perZipRaw as Record<string, unknown>
+            )) {
+              const numericCount = Number(rawCount);
+              if (!Number.isFinite(numericCount)) continue;
+              if (!activeZipSetRef.current.has(zip)) continue;
+              const count = Math.max(0, Math.floor(numericCount));
+              zipCountCacheRef.current[zip] = count;
+              next[zip] = {
+                status: "loaded",
+                count,
+              };
+            }
+            return next;
+          });
+        }
+
+        setDiscoverySummary({
+          totalDiscovered,
+          leadsToProcess,
+          skippedFresh,
+        });
+        setIsDiscovering(false);
+      });
+
+      channel.subscribe((status) => {
+        if (status === "CHANNEL_ERROR") {
+          setIsDiscovering(false);
+        }
+      });
+
+      discoverChannelRef.current = channel;
+    },
+    [cleanupDiscoveryChannel]
+  );
 
   // Check authentication and tier
   useEffect(() => {
@@ -56,7 +180,10 @@ export default function TerritoryEntryPage() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (!profile?.tier || !["basic", "pro", "trial", "team"].includes(profile.tier)) {
+      if (
+        !profile?.tier ||
+        !["basic", "pro", "trial", "team"].includes(profile.tier)
+      ) {
         router.push("/pricing");
         return;
       }
@@ -72,6 +199,142 @@ export default function TerritoryEntryPage() {
     checkAuth();
   }, [router]);
 
+  // Fetch per-zip restaurant counts as soon as ZIPs become valid.
+  useEffect(() => {
+    activeZipSetRef.current = new Set(parsedZips);
+
+    setZipCounts((prev) => {
+      const next: Record<string, ZipCountState> = {};
+      for (const zip of parsedZips) {
+        const cached = zipCountCacheRef.current[zip];
+        if (typeof cached === "number") {
+          next[zip] = { status: "loaded", count: cached };
+        } else if (prev[zip]) {
+          next[zip] = prev[zip];
+        } else {
+          next[zip] = { status: "loading" };
+        }
+      }
+      return next;
+    });
+
+    // Cancel in-flight lookups for discarded ZIPs.
+    for (const [zip, controller] of Object.entries(zipCountControllersRef.current)) {
+      if (!activeZipSetRef.current.has(zip)) {
+        controller.abort();
+        delete zipCountControllersRef.current[zip];
+      }
+    }
+
+    if (!session?.access_token) return;
+
+    for (const zip of parsedZips) {
+      if (typeof zipCountCacheRef.current[zip] === "number") continue;
+      if (zipCountControllersRef.current[zip]) continue;
+
+      const controller = new AbortController();
+      zipCountControllersRef.current[zip] = controller;
+
+      territoryService
+        .getZipRestaurantCount(zip, session.access_token, controller.signal)
+        .then(({ count }) => {
+          zipCountCacheRef.current[zip] = count;
+          setZipCounts((prev) => {
+            if (!activeZipSetRef.current.has(zip)) return prev;
+            return {
+              ...prev,
+              [zip]: { status: "loaded", count },
+            };
+          });
+        })
+        .catch((countError) => {
+          if (controller.signal.aborted) return;
+          console.warn(`Failed to fetch count for ZIP ${zip}:`, countError);
+          setZipCounts((prev) => {
+            if (!activeZipSetRef.current.has(zip)) return prev;
+            return {
+              ...prev,
+              [zip]: { status: "error" },
+            };
+          });
+        })
+        .finally(() => {
+          delete zipCountControllersRef.current[zip];
+        });
+    }
+  }, [parsedZipKey, parsedZips, session?.access_token]);
+
+  // Debounced discovery call so workers can start immediately after user clicks Start.
+  useEffect(() => {
+    if (!session?.access_token || !session?.user?.id) return;
+
+    if (parsedZips.length === 0) {
+      discoverAbortRef.current?.abort();
+      cleanupDiscoveryChannel();
+      setDiscoverJobId(null);
+      setDiscoverJobZipKey(null);
+      setIsDiscovering(false);
+      setDiscoverySummary(null);
+      return;
+    }
+
+    const timeoutId = window.setTimeout(async () => {
+      const requestId = discoverRequestIdRef.current + 1;
+      discoverRequestIdRef.current = requestId;
+
+      discoverAbortRef.current?.abort();
+      cleanupDiscoveryChannel();
+      setIsDiscovering(true);
+      setDiscoverySummary(null);
+
+      const controller = new AbortController();
+      discoverAbortRef.current = controller;
+
+      const result = await territoryService.discoverJob(
+        parsedZips,
+        session.user.id,
+        session.access_token,
+        controller.signal
+      );
+
+      if (discoverRequestIdRef.current !== requestId || controller.signal.aborted) {
+        return;
+      }
+
+      if (result.error || !result.job_id) {
+        setDiscoverJobId(null);
+        setDiscoverJobZipKey(null);
+        setIsDiscovering(false);
+        return;
+      }
+
+      setDiscoverJobId(result.job_id);
+      setDiscoverJobZipKey(parsedZipKey);
+      subscribeToDiscoveryUpdates(result.job_id);
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [
+    cleanupDiscoveryChannel,
+    parsedZipKey,
+    parsedZips,
+    session?.access_token,
+    session?.user?.id,
+    subscribeToDiscoveryUpdates,
+  ]);
+
+  // Cleanup on unmount.
+  useEffect(() => {
+    const controllersRef = zipCountControllersRef;
+    return () => {
+      discoverAbortRef.current?.abort();
+      cleanupDiscoveryChannel();
+      for (const controller of Object.values(controllersRef.current)) {
+        controller.abort();
+      }
+    };
+  }, [cleanupDiscoveryChannel]);
+
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
@@ -83,24 +346,17 @@ export default function TerritoryEntryPage() {
     return email.charAt(0).toUpperCase();
   };
 
-  const parseZipCodes = (input: string): string[] => {
-    const parts = input
-      .split(/[\s,\n]+/)
-      .map((zip) => zip.trim())
-      .filter((zip) => /^\d{5}$/.test(zip));
-
-    const seen = new Set<string>();
-    const zips: string[] = [];
-    for (const z of parts) {
-      if (seen.has(z)) continue;
-      seen.add(z);
-      zips.push(z);
+  const getZipBubbleLabel = (zip: string) => {
+    const countState = zipCounts[zip];
+    if (countState?.status === "loaded" && typeof countState.count === "number") {
+      const noun = countState.count === 1 ? "restaurant" : "restaurants";
+      return `${zip} - ${countState.count.toLocaleString()} ${noun} found`;
     }
-    return zips;
+    return zip;
   };
 
   const handleStartOnboarding = async () => {
-    const zips = parseZipCodes(zipCodes);
+    const zips = parsedZips;
     if (zips.length === 0) {
       return;
     }
@@ -115,7 +371,9 @@ export default function TerritoryEntryPage() {
       return;
     }
 
-    const { data: { session: freshSession } } = await supabase.auth.getSession();
+    const {
+      data: { session: freshSession },
+    } = await supabase.auth.getSession();
     if (!freshSession) {
       router.push("/sign-in");
       return;
@@ -135,12 +393,16 @@ export default function TerritoryEntryPage() {
         });
       }
 
-      // Create the job
-      const result = await territoryService.createJob(
-        zips,
-        freshSession.user.id,
-        freshSession.access_token
-      );
+      // Start processing from a pre-discovery job when the current ZIP set matches.
+      const preDiscoveredJobId =
+        discoverJobId && discoverJobZipKey === parsedZipKey ? discoverJobId : null;
+
+      const result = await territoryService.startJob({
+        jobId: preDiscoveredJobId,
+        zipcodes: zips,
+        userId: freshSession.user.id,
+        accessToken: freshSession.access_token,
+      });
 
       if (result.error || !result.job_id) {
         throw new Error(result.error || "Failed to create job");
@@ -155,8 +417,6 @@ export default function TerritoryEntryPage() {
       setIsLoading(false);
     }
   };
-
-  const parsedZips = parseZipCodes(zipCodes);
 
   // Show loading while checking auth
   if (!isAuthorized) {
@@ -226,22 +486,36 @@ export default function TerritoryEntryPage() {
                     {parsedZips.slice(0, maxZips).map((zip) => (
                       <div
                         key={zip}
-                        className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-full text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+                        className="inline-flex items-center gap-1 px-3 py-1 max-w-full bg-emerald-500/10 border border-emerald-500/30 rounded-full text-xs font-semibold text-emerald-600 dark:text-emerald-400"
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        {zip}
+                        {getZipBubbleLabel(zip)}
                       </div>
                     ))}
                     {parsedZips.slice(maxZips).map((zip) => (
                       <div
                         key={zip}
-                        className="inline-flex items-center gap-1 px-3 py-1 bg-destructive/10 border border-destructive/30 rounded-full text-xs font-semibold text-destructive"
+                        className="inline-flex items-center gap-1 px-3 py-1 max-w-full bg-destructive/10 border border-destructive/30 rounded-full text-xs font-semibold text-destructive"
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-destructive" />
-                        {zip}
+                        {getZipBubbleLabel(zip)}
                       </div>
                     ))}
                   </div>
+
+                  {isDiscovering && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Preloading restaurants for your selected ZIP codes...
+                    </p>
+                  )}
+
+                  {!isDiscovering && discoverySummary && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Found {discoverySummary.totalDiscovered.toLocaleString()} restaurants (
+                      {discoverySummary.leadsToProcess.toLocaleString()} to research,{" "}
+                      {discoverySummary.skippedFresh.toLocaleString()} already up to date)
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -260,7 +534,12 @@ export default function TerritoryEntryPage() {
 
             <button
               onClick={handleStartOnboarding}
-              disabled={isLoading || isNavigating || parsedZips.length === 0 || parsedZips.length > maxZips}
+              disabled={
+                isLoading ||
+                isNavigating ||
+                parsedZips.length === 0 ||
+                parsedZips.length > maxZips
+              }
               className="w-full px-4 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm transition-all flex items-center justify-center gap-2"
             >
               {isNavigating ? (
@@ -274,7 +553,9 @@ export default function TerritoryEntryPage() {
                   Starting...
                 </>
               ) : (
-                `Search ${parsedZips.length} ${parsedZips.length === 1 ? "Territory" : "Territories"}`
+                `Search ${parsedZips.length} ${
+                  parsedZips.length === 1 ? "Territory" : "Territories"
+                }`
               )}
             </button>
           </div>
@@ -289,11 +570,7 @@ export default function TerritoryEntryPage() {
             className="w-10 h-10 rounded-full bg-slate-700 text-white flex items-center justify-center text-sm font-medium shadow-lg hover:bg-slate-600 transition-colors overflow-hidden"
           >
             {userAvatar ? (
-              <img
-                src={userAvatar}
-                alt=""
-                className="w-full h-full object-cover"
-              />
+              <img src={userAvatar} alt="" className="w-full h-full object-cover" />
             ) : userEmail ? (
               getInitials(userEmail)
             ) : (

@@ -104,25 +104,24 @@ function TerritoryJobContent() {
   }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle timer based on status and startedAt
+  // NOTE: elapsedMs is intentionally excluded from deps to avoid infinite re-render loop
+  // (startTimerFrom sets elapsedMs, which would retrigger this effect)
   useEffect(() => {
     if (status === "running") {
       if (startedAt) {
-        // Use the actual job start time for accurate elapsed time
         startTimerFrom(startedAt);
       } else {
         startTimer();
       }
     } else if (status === "completed" || status === "failed") {
-      // For completed jobs, show final elapsed time based on startedAt
-      if (startedAt && !elapsedMs) {
+      stopTimer();
+      // For direct navigation to a completed job, show final elapsed time
+      if (startedAt) {
         startTimerFrom(startedAt);
-        // Immediately stop to freeze the time
-        setTimeout(() => stopTimer(), 100);
-      } else {
-        stopTimer();
+        setTimeout(() => stopTimer(), 50);
       }
     }
-  }, [status, startedAt, startTimer, startTimerFrom, stopTimer, elapsedMs]);
+  }, [status, startedAt, startTimer, startTimerFrom, stopTimer]);
 
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
