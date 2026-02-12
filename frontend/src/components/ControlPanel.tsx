@@ -3,18 +3,25 @@ import { useState, useEffect } from "react";
 import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel } from "lucide-react";
 import { Button } from "./ui/button";
 
+const ZIP_LIMITS: Record<string, number> = {
+  basic: 10,
+  pro: 25,
+  trial: 25,
+  team: Infinity,
+};
+
 interface ControlPanelProps {
   isOpen: boolean;
   onToggle: () => void;
   hasActiveFilters: boolean;
   zipCode: string[];
   onZipCodeChange: (values: string[]) => void;
-  zipCodeOptions: string[];
   onClearAll: () => void;
   showRecentlyAdded?: boolean;
   onRecentlyAddedChange?: (value: boolean) => void;
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
+  userTier?: "basic" | "pro" | "team" | "trial" | null;
   // Secondary quick filters
   quickFilters?: {
     nowOpen: boolean;
@@ -25,6 +32,7 @@ interface ControlPanelProps {
     zoningFiling: boolean;
   };
   onQuickFilterChange?: (key: string, value: boolean) => void;
+  showMobileFloatingTrigger?: boolean;
 }
 
 const secondaryFilterConfig = [
@@ -42,14 +50,15 @@ export function ControlPanel({
   hasActiveFilters,
   zipCode,
   onZipCodeChange,
-  zipCodeOptions,
   onClearAll,
   showRecentlyAdded = false,
   onRecentlyAddedChange,
   recentlyAddedCount = 0,
   mostRecentDate,
+  userTier,
   quickFilters,
   onQuickFilterChange,
+  showMobileFloatingTrigger = true,
 }: ControlPanelProps) {
   const [expandedSections, setExpandedSections] = useState<{
     zipCode: boolean;
@@ -73,6 +82,9 @@ export function ControlPanel({
     }));
   };
 
+  const zipLimit = ZIP_LIMITS[userTier ?? ""] ?? ZIP_LIMITS.basic;
+  const isAtLimit = zipCode.length >= zipLimit;
+
   const handleAddZipCodes = () => {
     const pasted = zipCodePaste
       .split(/[\s,]+/)
@@ -81,7 +93,9 @@ export function ControlPanel({
 
     if (pasted.length === 0) return;
 
-    const newZipCodes = Array.from(new Set([...zipCode, ...pasted]));
+    const merged = Array.from(new Set([...zipCode, ...pasted]));
+    // Enforce plan limit - only keep up to the max allowed
+    const newZipCodes = merged.slice(0, zipLimit);
     onZipCodeChange(newZipCodes);
 
     setZipCodePaste("");
@@ -100,21 +114,23 @@ export function ControlPanel({
   return (
     <div className="relative">
       {/* Floating Control Button - Mobile Only */}
-      <button
-        onClick={onToggle}
-        className={`fixed bottom-6 right-6 md:hidden z-40 flex items-center justify-center w-14 h-14 rounded-full shadow-lg transition-all ${
-          hasActiveFilters
-            ? "bg-blue-600 text-white"
-            : "bg-white text-gray-700 border-2 border-gray-300"
-        } hover:shadow-xl`}
-      >
-        <Filter className="w-6 h-6" />
-        {hasActiveFilters && (
-          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-bold">
-            {1}
-          </span>
-        )}
-      </button>
+      {showMobileFloatingTrigger && (
+        <button
+          onClick={onToggle}
+          className={`fixed bottom-6 right-6 md:hidden z-40 flex items-center justify-center w-14 h-14 rounded-full shadow-lg transition-all ${
+            hasActiveFilters
+              ? "bg-blue-600 text-white"
+              : "bg-white text-gray-700 border-2 border-gray-300"
+          } hover:shadow-xl`}
+        >
+          <Filter className="w-6 h-6" />
+          {hasActiveFilters && (
+            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-bold">
+              {1}
+            </span>
+          )}
+        </button>
+      )}
 
       {/* Collapsible Control Panel - Mobile */}
       {isOpen && isMobile && (
@@ -202,9 +218,16 @@ export function ControlPanel({
                 {expandedSections.zipCode && (
                   <div className="p-3 space-y-3 border-t border-gray-200">
                     <div className="space-y-2">
-                      <label className="text-xs font-medium text-gray-700">
-                        Enter Zip Codes
-                      </label>
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-medium text-gray-700">
+                          Enter Zip Codes
+                        </label>
+                        {zipLimit !== Infinity && (
+                          <span className={`text-xs ${isAtLimit ? "text-amber-600 font-medium" : "text-gray-400"}`}>
+                            {zipCode.length}/{zipLimit}
+                          </span>
+                        )}
+                      </div>
                       <input
                         type="text"
                         value={zipCodePaste}
@@ -215,19 +238,26 @@ export function ControlPanel({
                             handleAddZipCodes();
                           }
                         }}
-                        placeholder="e.g., 90210 90211 90212"
-                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                        placeholder={isAtLimit ? `${userTier} plan limit reached` : "e.g., 90210 90211 90212"}
+                        disabled={isAtLimit}
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 disabled:bg-gray-50 disabled:text-gray-400"
                       />
                       <div className="flex gap-2">
                         <Button
                           variant="default"
                           size="sm"
                           onClick={handleAddZipCodes}
+                          disabled={isAtLimit}
                           className="flex-1 text-xs"
                         >
                           Add
                         </Button>
                       </div>
+                      {isAtLimit && (
+                        <p className="text-xs text-amber-600">
+                          Upgrade your plan for more zip codes.
+                        </p>
+                      )}
                     </div>
 
                     {zipCode.length > 0 && (
@@ -334,14 +364,21 @@ export function ControlPanel({
 
             {/* Zip Code Filter Section */}
             <div className="pt-3 border-t border-gray-200 space-y-2">
-              <h3 className="text-sm font-semibold text-gray-900">
-                Territory (Zip Codes)
-                {zipCode.length > 0 && (
-                  <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
-                    {zipCode.length} selected
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Territory (Zip Codes)
+                  {zipCode.length > 0 && (
+                    <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                      {zipCode.length} selected
+                    </span>
+                  )}
+                </h3>
+                {zipLimit !== Infinity && (
+                  <span className={`text-xs ${isAtLimit ? "text-amber-600 font-medium" : "text-gray-400"}`}>
+                    {zipCode.length}/{zipLimit}
                   </span>
                 )}
-              </h3>
+              </div>
 
               <div className="space-y-2">
                 <input
@@ -354,17 +391,24 @@ export function ControlPanel({
                       handleAddZipCodes();
                     }
                   }}
-                  placeholder="e.g., 90210 90211 90212"
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  placeholder={isAtLimit ? `${userTier} plan limit reached` : "e.g., 90210 90211 90212"}
+                  disabled={isAtLimit}
+                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 disabled:bg-gray-50 disabled:text-gray-400"
                 />
                 <Button
                   variant="default"
                   size="sm"
                   onClick={handleAddZipCodes}
+                  disabled={isAtLimit}
                   className="w-full text-xs"
                 >
                   Add Zip Code(s)
                 </Button>
+                {isAtLimit && (
+                  <p className="text-xs text-amber-600">
+                    Upgrade your plan for more zip codes.
+                  </p>
+                )}
               </div>
 
               {zipCode.length > 0 && (

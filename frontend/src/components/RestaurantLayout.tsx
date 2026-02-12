@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Restaurant, FilterOptions } from "../lib/api";
+import { Restaurant } from "../lib/api";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
@@ -20,11 +20,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { api } from "../lib/api";
 import { useMobile } from "../hooks/useMobile";
 import {
-  Menu,
+  ChevronDown,
+  ChevronUp,
   Map as MapIcon,
   List,
+  SlidersHorizontal,
   X,
-  ArrowUpDown,
   Settings,
   LogOut,
   Phone,
@@ -46,10 +47,10 @@ import { DeepDiveModal } from "./DeepDiveModal";
 import { PeopleDiveModal } from "./PeopleDiveModal";
 import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase-client";
-import { useRouter } from "next/navigation";
 import { JobProgressIndicator } from "./JobProgressIndicator";
 import { trackEvent } from "@/lib/mixpanel";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
+import { usePaidStatus } from "@/hooks/usePaidStatus";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -70,11 +71,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   // Mobile state
-  const { isMobile, isTablet, isMobileOrTablet } = useMobile();
-  const [showFilters, setShowFilters] = useState(false);
+  const { isMobile } = useMobile();
   const [showMap, setShowMap] = useState(true); // Show map by default
-  const [showList, setShowList] = useState(true);
   const [showControlPanel, setShowControlPanel] = useState(false); // Unified control panel state
+  const [isMobileLeadSheetExpanded, setIsMobileLeadSheetExpanded] =
+    useState(true);
 
   // Deep Dive State
   const [isDeepDiveOpen, setIsDeepDiveOpen] = useState(false);
@@ -167,13 +168,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [mostRecentDate, setMostRecentDate] = useState<string | null>(null);
 
   // User menu (bottom-right)
-  const router = useRouter();
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [isInitialZipcodesResolved, setIsInitialZipcodesResolved] =
     useState(false);
   // Store profile zip codes separately so they're always available in filter options
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
+
+  // Plan/tier info for zip code limits
+  const { userTier } = usePaidStatus();
 
   // Analytics refs
   const debouncedTrack = useDebouncedTrack(500);
@@ -363,6 +366,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Count active quick filters for badge
   const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length;
+  const activeFilterCount =
+    selectedFilters.zip_code.length +
+    activeQuickFilterCount +
+    (showRecentlyAdded ? 1 : 0);
 
   useEffect(() => {
     // Track if this effect should be cancelled (for cleanup when filters change)
@@ -457,11 +464,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         }
 
         // Extract unique zip codes from all restaurants
+        // Parse comma-separated zip codes (home-based businesses) into individual values
         const allZipCodes = Array.from(
           new Set(
             data.restaurants
-              .map((r) => r.zip_code)
-              .filter((z) => z && z.trim() !== "")
+              .flatMap((r) => {
+                const raw = (r.zip_code || "").trim();
+                if (!raw) return [];
+                return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
+              })
           )
         ).sort() as string[];
 
@@ -911,13 +922,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     }
   };
 
-  const handleFilterChange = (type: string, values: string[]) => {
-    setSelectedFilters((prev) => ({
-      ...prev,
-      [type]: values,
-    }));
-  };
-
   const handleClearAllFilters = () => {
     setSelectedFilters({
       zip_code: [],
@@ -1151,10 +1155,18 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper to get opening date timestamp for sorting
   const getOpeningTimestamp = (restaurant: Restaurant): number => {
-    const startDate = restaurant.location_start_date || restaurant.start_date;
-    if (!startDate) return Infinity; // No date = sort to end
+    const openingDate =
+      restaurant.estimated_opening_start ||
+      restaurant.estimated_opening_end ||
+      restaurant.location_start_date ||
+      restaurant.start_date;
+    if (!openingDate) return Infinity; // No date = sort to end
     try {
-      return new Date(startDate).getTime();
+      const timestamp = new Date(openingDate).getTime();
+      if (!Number.isFinite(timestamp)) return Infinity;
+      // Past dates are not "soonest upcoming" and should sort to the end.
+      if (timestamp < Date.now()) return Infinity;
+      return timestamp;
     } catch {
       return Infinity;
     }
@@ -1200,6 +1212,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     }
 
     // Apply quick filters - Primary
+    if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
     if (quickFilters.notOpenYet && isNowOpen(restaurant)) return false; // Filter OUT already open restaurants
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
@@ -1240,8 +1253,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         // Best leads first (not open yet, opening soon, strong signal, has phone)
         return getLeadPriorityScore(b) - getLeadPriorityScore(a);
       case "opening_soonest":
-        // Soonest opening first (closest future date)
-        return getOpeningTimestamp(a) - getOpeningTimestamp(b);
+        // Soonest upcoming opening first.
+        const openingA = getOpeningTimestamp(a);
+        const openingB = getOpeningTimestamp(b);
+        if (!Number.isFinite(openingA) && !Number.isFinite(openingB)) return 0;
+        if (!Number.isFinite(openingA)) return 1;
+        if (!Number.isFinite(openingB)) return -1;
+        return openingA - openingB;
       case "strongest_signal":
         // Strongest signal first
         const signalA = calculateSignalStrength(a).score;
@@ -1258,6 +1276,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return 0;
     }
   });
+  const mobileMapPreviewRestaurants = sortedRestaurants.slice(0, 6);
 
   // Debug logging
   console.log("🔍 Restaurant State Debug:", {
@@ -1287,43 +1306,70 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
       {/* Mobile Layout - Hidden on desktop via CSS */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">
-        {/* Mobile Header - Simple and clean */}
-        <div className="p-3 border-b border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <h1 className="text-lg font-bold text-gray-900">
-              Restaurant Finder
-            </h1>
+        {/* Mobile Header */}
+        <div className="border-b border-gray-200 bg-white px-3 pb-3 pt-2 shadow-sm">
+          <div className="mb-2 flex items-center justify-between">
+            <h1 className="text-lg font-bold text-gray-900">OpeningSignal</h1>
             <Button
               variant={showMap ? "default" : "outline"}
               size="sm"
-              onClick={() => {
-                setShowMap(!showMap);
-                setShowList(!showMap);
-              }}
-              className="px-3 py-2 text-xs"
+              onClick={() => setShowMap((prev) => !prev)}
+              className="h-8 px-2.5 text-xs"
             >
               {showMap ? (
                 <>
-                  <List className="w-4 h-4 mr-1" />
+                  <List className="mr-1 h-4 w-4" />
                   List
                 </>
               ) : (
                 <>
-                  <MapIcon className="w-4 h-4 mr-1" />
+                  <MapIcon className="mr-1 h-4 w-4" />
                   Map
                 </>
               )}
             </Button>
           </div>
 
-          {/* Search Bar */}
           <Input
             type="text"
-            placeholder="Search restaurants..."
+            placeholder="Search by name or address..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full text-base"
+            className="mb-2 w-full text-base"
           />
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant={hasActiveFilters ? "default" : "outline"}
+              size="sm"
+              onClick={() => setShowControlPanel(true)}
+              title={`${filterOptions.zip_code_options.length} zip codes available`}
+              className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-semibold">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className={`h-8 w-full rounded-md border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                hasActiveSort
+                  ? "border-blue-500 text-blue-700"
+                  : "border-gray-300 text-gray-700"
+              }`}
+            >
+              {sortOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  Sort: {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Control Panel - Unified Sort & Filter */}
@@ -1335,12 +1381,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           onZipCodeChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
           }
-          zipCodeOptions={filterOptions.zip_code_options}
           onClearAll={handleClearAllFilters}
           showRecentlyAdded={showRecentlyAdded}
           onRecentlyAddedChange={setShowRecentlyAdded}
           recentlyAddedCount={recentlyAddedIds.size}
           mostRecentDate={mostRecentDate}
+          userTier={userTier}
           quickFilters={{
             nowOpen: quickFilters.nowOpen,
             recentPermits: quickFilters.recentPermits,
@@ -1350,6 +1396,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             zoningFiling: quickFilters.zoningFiling,
           }}
           onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
+          showMobileFloatingTrigger={false}
         />
 
         {/* Mobile Quick Filters */}
@@ -1398,101 +1445,99 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 onRestaurantsUpdate={handleRestaurantsUpdate}
               />
 
-              {/* Mobile Restaurant Popup Card */}
-              {selectedRestaurant && (
-                <div className="absolute bottom-4 left-4 right-4 z-40">
-                  <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-4 mx-2">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-bold text-gray-900 truncate">
+              {/* Mobile Map Lead Sheet */}
+              <div className="absolute inset-x-2 bottom-2 z-40">
+                <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white/95 shadow-xl backdrop-blur">
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between border-b border-gray-100 px-3 py-2 text-left"
+                    onClick={() =>
+                      setIsMobileLeadSheetExpanded((prev) => !prev)
+                    }
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="h-1.5 w-7 rounded-full bg-gray-300" />
+                      <span className="truncate text-sm font-medium text-gray-900">
+                        {loading
+                          ? "Loading leads..."
+                          : `${sortedRestaurants.length} lead${
+                              sortedRestaurants.length !== 1 ? "s" : ""
+                            } on map`}
+                      </span>
+                    </div>
+                    {isMobileLeadSheetExpanded ? (
+                      <ChevronDown className="h-4 w-4 text-gray-500" />
+                    ) : (
+                      <ChevronUp className="h-4 w-4 text-gray-500" />
+                    )}
+                  </button>
+
+                  {isMobileLeadSheetExpanded && (
+                    <div className="max-h-[46vh] space-y-2 overflow-y-auto px-2 pb-2 pt-2">
+                      {selectedRestaurant && (
+                        <button
+                          type="button"
+                          onClick={() => handleViewDetails(selectedRestaurant)}
+                          className="w-full rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-left text-xs font-medium text-blue-700"
+                        >
+                          Selected:{" "}
                           {selectedRestaurant.restaurant_name ||
                             selectedRestaurant.dba_name ||
                             selectedRestaurant.llc_name}
-                        </h3>
-                        <p className="text-sm text-gray-600 mt-1">
-                          {selectedRestaurant.address}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setSelectedRestaurant(null)}
-                        className="p-1 h-8 w-8 flex-shrink-0"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-500">Confidence:</span>
-                        <span className="font-medium">
-                          {selectedRestaurant.confidence_score?.toFixed(0) || 0}
-                          /100
-                        </span>
-                      </div>
-
-                      {selectedRestaurant.concept_type && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-500">Type:</span>
-                          <span className="font-medium capitalize">
-                            {selectedRestaurant.concept_type.replace("_", " ")}
-                          </span>
-                        </div>
+                        </button>
                       )}
 
-                      {selectedRestaurant.start_date && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-500">Start Date:</span>
-                          <span className="font-medium">
-                            {new Date(
-                              selectedRestaurant.start_date
-                            ).toLocaleDateString()}
-                          </span>
+                      {loading ? (
+                        <div className="px-2 py-3 text-center text-sm text-gray-600">
+                          Loading restaurants...
                         </div>
-                      )}
-
-                      {selectedRestaurant.alcohol_license_status && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-500">Alcohol:</span>
-                          <span className="font-medium capitalize">
-                            {selectedRestaurant.alcohol_license_status}
-                          </span>
+                      ) : error ? (
+                        <div className="px-2 py-3 text-center text-sm text-red-500">
+                          {error}
                         </div>
+                      ) : mobileMapPreviewRestaurants.length === 0 ? (
+                        <div className="px-2 py-3 text-center text-sm text-gray-600">
+                          No restaurants match your current filters.
+                        </div>
+                      ) : (
+                        <>
+                          {mobileMapPreviewRestaurants.map((restaurant) => (
+                            <div
+                              key={restaurant.id}
+                              className="transform transition-transform duration-150 active:scale-[0.99]"
+                            >
+                              <RestaurantCardCompact
+                                restaurant={restaurant}
+                                onClick={() => {
+                                  handleRestaurantSelect(restaurant);
+                                  handleViewDetails(restaurant);
+                                }}
+                                onPipelineChange={handlePipelineChange}
+                                isSelected={selectedRestaurant?.id === restaurant.id}
+                              />
+                            </div>
+                          ))}
+                          {sortedRestaurants.length >
+                            mobileMapPreviewRestaurants.length && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => setShowMap(false)}
+                            >
+                              View Full List
+                            </Button>
+                          )}
+                        </>
                       )}
                     </div>
-
-                    <div className="mt-3 pt-3 border-t border-gray-200">
-                      <Button
-                        onClick={() => {
-                          setShowMap(false);
-                          setShowList(true);
-                          // Scroll to the selected restaurant in the list
-                          setTimeout(() => {
-                            const restaurantElement = cardRefs.current.get(
-                              String(selectedRestaurant.id)
-                            );
-                            if (restaurantElement) {
-                              restaurantElement.scrollIntoView({
-                                behavior: "smooth",
-                                block: "center",
-                              });
-                            }
-                          }, 100);
-                        }}
-                        className="w-full"
-                        size="sm"
-                      >
-                        View Details
-                      </Button>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              )}
+              </div>
             </>
           ) : (
             <div className="h-full overflow-y-auto">
-              {/* Results Header with Sort */}
+              {/* Results Header */}
               <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 z-10">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-gray-700">
@@ -1503,17 +1548,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         } (of ${totalRestaurants})`}
                   </p>
                   <div className="flex items-center gap-2">
-                    <select
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
-                      className="px-2 py-1 text-xs border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      {sortOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
                     {selectedRestaurant && (
                       <Button
                         variant="outline"
@@ -1574,7 +1608,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   </div>
                 ) : (
                   <>
-                    {sortedRestaurants.map((restaurant, index) => {
+                    {sortedRestaurants.map((restaurant) => {
                       return (
                         <div
                           key={restaurant.id}
@@ -1728,12 +1762,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                           zip_code: values,
                         }))
                       }
-                      zipCodeOptions={filterOptions.zip_code_options}
                       onClearAll={handleClearAllFilters}
                       showRecentlyAdded={showRecentlyAdded}
                       onRecentlyAddedChange={setShowRecentlyAdded}
                       recentlyAddedCount={recentlyAddedIds.size}
                       mostRecentDate={mostRecentDate}
+                      userTier={userTier}
                       quickFilters={{
                         nowOpen: quickFilters.nowOpen,
                         recentPermits: quickFilters.recentPermits,
@@ -1936,7 +1970,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent focus:outline-none focus:ring-0"
+            className={`fixed right-4 z-[60] flex items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent focus:outline-none focus:ring-0 ${
+              isMobile ? "bottom-24 h-11 w-11" : "bottom-6 h-12 w-12"
+            }`}
             title="Account"
           >
             {userAvatarUrl ? (
