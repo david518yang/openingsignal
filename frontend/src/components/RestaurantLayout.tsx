@@ -56,15 +56,17 @@ interface RestaurantLayoutProps {
   jobId?: string;
 }
 
+const LEADS_PER_PAGE = 200;
+
 const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingTooLong, setLoadingTooLong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
-  const [page, setPage] = useState<number>(1);
-  const [totalPages, setTotalPages] = useState<number>(1);
+  const [listPage, setListPage] = useState<number>(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isFetchingAllPages, setIsFetchingAllPages] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -380,7 +382,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       console.log("🔄 Starting to fetch restaurants...");
       setLoading(true);
       setError(null);
-      setPage(1);
+      setListPage(1);
+      setIsFetchingAllPages(false);
       // Clear existing restaurants immediately when filters change
       setRestaurants([]);
 
@@ -389,24 +392,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         const supabase = getSupabaseClient();
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
-
-        const noZipFilter = selectedFilters.zip_code.length === 0;
-        const perPage = noZipFilter ? 1000 : 200;
+        const zipFilters =
+          selectedFilters.zip_code.length > 0
+            ? selectedFilters.zip_code
+            : undefined;
+        const perPage = LEADS_PER_PAGE;
 
         console.log("📡 Making API call...", {
-          noZipFilter,
           perPage,
-          zipFilters: selectedFilters.zip_code,
+          zipFilters,
           hasToken: !!accessToken,
         });
 
         const data = await api.getRestaurants({
           page: 1,
           per_page: perPage,
-          zip_code:
-            selectedFilters.zip_code.length > 0
-              ? selectedFilters.zip_code
-              : undefined,
+          zip_code: zipFilters,
         }, accessToken);
 
         // Check if this fetch was cancelled (filters changed while fetching)
@@ -427,41 +428,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         // Set restaurants from the filtered response
         setRestaurants(data.restaurants);
         setTotalRestaurants(data.total || 0);
-        setTotalPages(data.total_pages || 1);
-
-        // Only load additional pages in background if no zip filter active
-        // This prevents mixing filtered and unfiltered results
-        if (noZipFilter && (data.total_pages || 1) > 1) {
-          for (let p = 2; p <= (data.total_pages || 1); p++) {
-            // Check cancellation before each page fetch
-            if (isCancelled) {
-              console.log("🚫 Background pagination cancelled");
-              return;
-            }
-
-            const next = await api.getRestaurants({
-              page: p,
-              per_page: perPage,
-            }, accessToken);
-
-            // Check cancellation after each page fetch
-            if (isCancelled) {
-              console.log("🚫 Background pagination cancelled after fetch");
-              return;
-            }
-
-            setRestaurants((prev) => {
-              const map = new Map(prev.map((r) => [String(r.id), r]));
-              for (const r of next.restaurants || []) {
-                map.set(String(r.id), r);
-              }
-              return Array.from(map.values());
-            });
-            setPage(p);
-            // Yield to the UI thread to avoid long tasks
-            await new Promise((resolve) => setTimeout(resolve, 0));
-          }
-        }
 
         // Extract unique zip codes from all restaurants
         // Parse comma-separated zip codes (home-based businesses) into individual values
@@ -490,13 +456,49 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         }
 
         setLoading(false);
-        console.log("🎉 Restaurant fetch completed successfully!");
+        console.log("🎉 Restaurant first page loaded successfully!");
+
+        // Hydrate remaining rows for map markers in a single background request.
+        // This avoids many sequential paginated calls and keeps first paint fast.
+        if ((data.total || 0) > data.restaurants.length) {
+          setIsFetchingAllPages(true);
+          try {
+            const hydrated = await api.getRestaurants(
+              {
+                page: 1,
+                per_page: 5000,
+                zip_code: zipFilters,
+              },
+              accessToken
+            );
+
+            if (isCancelled) {
+              console.log("🚫 Background hydration cancelled");
+              return;
+            }
+
+            setRestaurants((prev) => {
+              const map = new Map(prev.map((r) => [String(r.id), r]));
+              for (const r of hydrated.restaurants || []) {
+                map.set(String(r.id), r);
+              }
+              return Array.from(map.values());
+            });
+            setTotalRestaurants(hydrated.total || data.total || 0);
+            console.log("🗺️ Background hydration complete");
+          } catch (bgErr) {
+            console.warn("⚠️ Background hydration failed", bgErr);
+          } finally {
+            if (!isCancelled) setIsFetchingAllPages(false);
+          }
+        }
       } catch (err) {
         if (isCancelled) return; // Don't set error state if cancelled
         const errorMessage =
           err instanceof Error ? err.message : "Unknown error";
         console.error("❌ Error fetching restaurants:", err);
         setError(`Failed to fetch restaurants: ${errorMessage}`);
+        setIsFetchingAllPages(false);
         setLoading(false);
       }
     };
@@ -512,37 +514,44 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   const handleLoadMore = async () => {
     if (loading || isLoadingMore) return;
-    if (page >= totalPages) return;
+
+    if (hasBufferedNextPage) {
+      setListPage((prev) => prev + 1);
+      return;
+    }
+
+    if (!hasMoreOnServer) return;
 
     setIsLoadingMore(true);
     setError(null);
 
     try {
-      // Get session token for authenticated API calls
       const supabase = getSupabaseClient();
       const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
       const accessToken = session?.access_token;
 
-      const nextPage = page + 1;
-      const data = await api.getRestaurants({
-        page: nextPage,
-        per_page: 200,
-        zip_code:
-          selectedFilters.zip_code.length > 0
-            ? selectedFilters.zip_code
-            : undefined,
-      }, accessToken);
+      const nextServerPage = Math.floor(restaurants.length / LEADS_PER_PAGE) + 1;
+      const next = await api.getRestaurants(
+        {
+          page: nextServerPage,
+          per_page: LEADS_PER_PAGE,
+          zip_code:
+            selectedFilters.zip_code.length > 0
+              ? selectedFilters.zip_code
+              : undefined,
+        },
+        accessToken
+      );
 
       setRestaurants((prev) => {
         const map = new Map(prev.map((r) => [String(r.id), r]));
-        for (const r of data.restaurants || []) {
+        for (const r of next.restaurants || []) {
           map.set(String(r.id), r);
         }
         return Array.from(map.values());
       });
-      setTotalRestaurants(data.total || totalRestaurants);
-      setTotalPages(data.total_pages || totalPages);
-      setPage(nextPage);
+      setTotalRestaurants(next.total || totalRestaurants);
+      setListPage((prev) => prev + 1);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
       setError(`Failed to load more restaurants: ${errorMessage}`);
@@ -1276,6 +1285,24 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return 0;
     }
   });
+  const visibleRestaurants = sortedRestaurants.slice(
+    0,
+    Math.min(listPage * LEADS_PER_PAGE, sortedRestaurants.length)
+  );
+  const hasBufferedNextPage =
+    visibleRestaurants.length < sortedRestaurants.length;
+  const hasMoreOnServer = restaurants.length < totalRestaurants;
+  const showLoadMore = hasBufferedNextPage || hasMoreOnServer;
+  const waitingForNextPage = !hasBufferedNextPage && hasMoreOnServer;
+
+  useEffect(() => {
+    const maxPage = Math.max(
+      1,
+      Math.ceil(Math.max(sortedRestaurants.length, 1) / LEADS_PER_PAGE)
+    );
+    setListPage((prev) => Math.min(prev, maxPage));
+  }, [sortedRestaurants.length]);
+
   const mobileMapPreviewRestaurants = sortedRestaurants.slice(0, 6);
 
   // Debug logging
@@ -1543,9 +1570,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   <p className="text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${sortedRestaurants.length} restaurant${
-                          sortedRestaurants.length !== 1 ? "s" : ""
-                        } (of ${totalRestaurants})`}
+                      : `${visibleRestaurants.length.toLocaleString()} shown (page ${listPage}, ${LEADS_PER_PAGE}/page) of ${totalRestaurants.toLocaleString()}`}
                   </p>
                   <div className="flex items-center gap-2">
                     {selectedRestaurant && (
@@ -1608,7 +1633,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   </div>
                 ) : (
                   <>
-                    {sortedRestaurants.map((restaurant) => {
+                    {visibleRestaurants.map((restaurant) => {
                       return (
                         <div
                           key={restaurant.id}
@@ -1635,7 +1660,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         </div>
                       );
                     })}
-                    {page < totalPages && (
+                    {showLoadMore && (
                       <div className="pt-2">
                         <Button
                           variant="outline"
@@ -1643,7 +1668,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                           onClick={handleLoadMore}
                           disabled={isLoadingMore}
                         >
-                          {isLoadingMore ? "Loading..." : "Load more"}
+                          {isLoadingMore
+                            ? "Loading next page..."
+                            : waitingForNextPage
+                            ? `Load next ${LEADS_PER_PAGE} from server (${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()} loaded)`
+                            : `Load next ${LEADS_PER_PAGE}`}
                         </Button>
                       </div>
                     )}
@@ -1851,20 +1880,23 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       className="text-lg font-semibold mt-1"
                       style={{ color: "#0B1215" }}
                     >
-                      {sortedRestaurants.length}{" "}
-                      <span className="text-blue-600">
-                        {sortedRestaurants.length !== 1 ? "leads" : "lead"}
-                      </span>
+                      {visibleRestaurants.length.toLocaleString()}{" "}
+                      <span className="text-blue-600">shown</span>
                       <span className="text-sm font-normal text-gray-500">
                         {" "}
-                        (of {totalRestaurants})
+                        (of {totalRestaurants.toLocaleString()})
                       </span>
+                    </p>
+                    <p className="mb-1 text-xs text-gray-500">
+                      Page {listPage} · {LEADS_PER_PAGE} per page
+                      {isFetchingAllPages &&
+                        ` · map loading ${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()}`}
                     </p>
                   </div>
 
                   {/* Restaurant Cards */}
                   <div className="space-y-2">
-                    {sortedRestaurants.map((restaurant, index) => {
+                    {visibleRestaurants.map((restaurant, index) => {
                       return (
                         <div
                           key={restaurant.id}
@@ -1894,7 +1926,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         </div>
                       );
                     })}
-                    {page < totalPages && (
+                    {showLoadMore && (
                       <div className="pt-3">
                         <Button
                           variant="outline"
@@ -1902,7 +1934,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                           onClick={handleLoadMore}
                           disabled={isLoadingMore}
                         >
-                          {isLoadingMore ? "Loading..." : "Load more"}
+                          {isLoadingMore
+                            ? "Loading next page..."
+                            : waitingForNextPage
+                            ? `Load next ${LEADS_PER_PAGE} from server (${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()} loaded)`
+                            : `Load next ${LEADS_PER_PAGE}`}
                         </Button>
                       </div>
                     )}

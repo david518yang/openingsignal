@@ -12,14 +12,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Settings, LogOut } from "lucide-react";
 import Link from "next/link";
 import { trackEvent } from "@/lib/mixpanel";
-import { useSearchParams } from "next/navigation";
+import type { Session } from "@supabase/supabase-js";
 
 export default function PricingPage() {
   const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
     usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [isAnnual, setIsAnnual] = useState(true);
   const [teamSeats, setTeamSeats] = useState(5);
@@ -27,12 +27,18 @@ export default function PricingPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const isAnnualInitialRender = useRef(true);
   const pageLoadTime = useRef(Date.now());
+  const checkoutIntentStartedRef = useRef(false);
 
   // Pricing Page Viewed — fires after auth resolves
   useEffect(() => {
     if (isLoggedIn === null) return;
-    trackEvent("Pricing Page Viewed", { is_authenticated: !!isLoggedIn });
-  }, [isLoggedIn]);
+    trackEvent("Pricing Page Viewed", {
+      is_authenticated: !!isLoggedIn,
+      user_tier: userTier,
+      billing_cycle: billingCycle,
+      subscription_status: subscriptionStatus,
+    });
+  }, [isLoggedIn, userTier, billingCycle, subscriptionStatus]);
 
   // Billing Cycle Toggled — skip initial render
   useEffect(() => {
@@ -46,6 +52,9 @@ export default function PricingPage() {
   // Checkout Abandoned — beforeunload after 5s on page
   useEffect(() => {
     const handler = () => {
+      if (checkoutIntentStartedRef.current) return;
+      if (isPaid) return;
+
       const timeOnPage = Date.now() - pageLoadTime.current;
       if (timeOnPage > 5000) {
         trackEvent("Checkout Abandoned", {
@@ -56,7 +65,7 @@ export default function PricingPage() {
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [isLoggedIn]);
+  }, [isLoggedIn, isPaid]);
 
   // Checkout Canceled — detect ?checkout_canceled=true
   useEffect(() => {
@@ -72,10 +81,11 @@ export default function PricingPage() {
   }, []);
 
   useEffect(() => {
-    const resolveAvatarUrl = (user: any): string | null => {
+    const resolveAvatarUrl = (user: Session["user"] | null): string | null => {
       if (!user) return null;
-      const meta = user.user_metadata || {};
-      const identityData = user.identities?.[0]?.identity_data || {};
+      const meta = (user.user_metadata || {}) as Record<string, unknown>;
+      const identityData = (user.identities?.[0]?.identity_data ||
+        {}) as Record<string, unknown>;
       const candidates = [
         meta.picture,
         meta.avatar_url,
@@ -107,9 +117,12 @@ export default function PricingPage() {
   }, []);
 
   const handleCheckout = async (tier: "basic" | "pro" | "team") => {
+    checkoutIntentStartedRef.current = true;
+
     trackEvent("Checkout Started", {
       plan_tier: tier,
       billing_cycle: isAnnual ? "annual" : "monthly",
+      team_seats: tier === "team" ? teamSeats : 1,
     });
 
     setLoading(true);
@@ -119,6 +132,11 @@ export default function PricingPage() {
       const supabase = getSupabaseClient();
       if (!supabase) {
         setError("Configuration error. Please try again later.");
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "supabase_not_configured",
+        });
         setLoading(false);
         return;
       }
@@ -128,6 +146,11 @@ export default function PricingPage() {
       } = await supabase.auth.getSession();
       if (!session) {
         setError("Please sign in to subscribe.");
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "unauthenticated",
+        });
         setLoading(false);
         return;
       }
@@ -150,23 +173,59 @@ export default function PricingPage() {
         }),
       });
 
+      const responseData = await response.json().catch(() => ({}));
+
       if (!response.ok) {
-        const errorData = await response.json();
-        setError(errorData.error || "Failed to create checkout session");
+        const errorMessage =
+          typeof responseData.error === "string"
+            ? responseData.error
+            : "Failed to create checkout session";
+        setError(errorMessage);
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "checkout_session_create_failed",
+          error_message: errorMessage,
+        });
         setLoading(false);
         return;
       }
 
-      const { url } = await response.json();
+      const {
+        url,
+        session_id: sessionId,
+      } = responseData as { url?: string; session_id?: string };
+
+      await trackEvent("Checkout Session Created Client", {
+        plan_tier: tier,
+        billing_cycle: isAnnual ? "annual" : "monthly",
+        checkout_session_id: sessionId,
+      });
+
       if (url) {
         await trackEvent("Checkout Redirected", {
           plan_tier: tier,
           billing_cycle: isAnnual ? "annual" : "monthly",
+          checkout_session_id: sessionId,
         });
         window.location.href = url;
+      } else {
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "checkout_session_missing_url",
+          checkout_session_id: sessionId,
+        });
+        setError("Failed to redirect to checkout. Please try again.");
+        setLoading(false);
       }
     } catch (err) {
       setError("An error occurred. Please try again.");
+      trackEvent("Checkout Failed", {
+        plan_tier: tier,
+        billing_cycle: isAnnual ? "annual" : "monthly",
+        error: err instanceof Error ? err.message : "checkout_exception",
+      });
       setLoading(false);
     }
   };
@@ -212,7 +271,7 @@ export default function PricingPage() {
       if (url) {
         window.location.href = url;
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred. Please try again.");
       setLoading(false);
     }

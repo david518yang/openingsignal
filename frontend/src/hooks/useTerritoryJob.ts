@@ -10,6 +10,12 @@ import {
   DiscoveryCompleteEvent,
 } from '@/types/territory';
 
+const REALTIME_CONNECTION_ERROR = 'Failed to connect to real-time updates';
+
+function clearTransientRealtimeError(error: string | null): string | null {
+  return error === REALTIME_CONNECTION_ERROR ? null : error;
+}
+
 interface AgentLogEntry {
   message: string;
   timestamp: string;
@@ -87,7 +93,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
       console.error('Supabase client not available');
       setState((prev) => ({
         ...prev,
-        error: 'Failed to connect to real-time updates',
+        error: REALTIME_CONNECTION_ERROR,
       }));
       return;
     }
@@ -162,6 +168,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           agentLogs,
           activeAgents,
           recentRestaurants,
+          error: clearTransientRealtimeError(prev.error),
         };
       });
     });
@@ -175,6 +182,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           processed: progress.processed,
           total: progress.total,
         },
+        error: clearTransientRealtimeError(prev.error),
       }));
     });
 
@@ -186,7 +194,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
         ...prev,
         status: statusEvent.status,
         totalRestaurants: statusEvent.restaurant_count ?? prev.totalRestaurants,
-        error: statusEvent.error ?? prev.error,
+        error: statusEvent.error ?? clearTransientRealtimeError(prev.error),
         isLoading: statusEvent.status === 'running',
       }));
 
@@ -219,17 +227,28 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           total: leadsToProcess,
         },
         totalRestaurants: totalDiscovered || prev.totalRestaurants,
+        error: clearTransientRealtimeError(prev.error),
       }));
     });
 
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') {
         console.log(`[TerritoryJob] Subscribed to job updates: ${jobId}`);
-      } else if (status === 'CHANNEL_ERROR') {
-        console.error('[TerritoryJob] Error subscribing to job updates');
         setState((prev) => ({
           ...prev,
-          error: 'Failed to connect to real-time updates',
+          error: clearTransientRealtimeError(prev.error),
+        }));
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        console.warn('[TerritoryJob] Realtime channel not ready:', status);
+        setState((prev) => ({
+          // Avoid surfacing transient reconnect blips as hard errors once we have active data.
+          ...prev,
+          error:
+            prev.logs.length === 0 &&
+            (prev.progress?.processed ?? 0) === 0 &&
+            prev.recentRestaurants.length === 0
+              ? prev.error ?? REALTIME_CONNECTION_ERROR
+              : clearTransientRealtimeError(prev.error),
         }));
       }
     });
@@ -319,6 +338,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
       ...prev,
       jobId,
       status: 'creating',
+      error: null,
       isLoading: true,
     }));
 
@@ -339,6 +359,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           setState((prev) => ({
             ...prev,
             status: 'running',
+            error: clearTransientRealtimeError(prev.error),
             isLoading: true,
           }));
           subscribeToJobUpdates(jobId);
@@ -383,7 +404,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
               total: totalCount,
             } : prev.progress,
             totalRestaurants: totalCount || prev.totalRestaurants,
-            error: job.error ?? prev.error,
+            error: job.error ?? clearTransientRealtimeError(prev.error),
             isLoading: jobStatus === 'running',
             startedAt: job.created_at ?? null,
             recentRestaurants,
@@ -399,6 +420,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           setState((prev) => ({
             ...prev,
             status: 'running',
+            error: clearTransientRealtimeError(prev.error),
             isLoading: true,
           }));
         }
@@ -408,6 +430,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
         setState((prev) => ({
           ...prev,
           status: 'running',
+          error: clearTransientRealtimeError(prev.error),
           isLoading: true,
         }));
       }

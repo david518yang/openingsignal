@@ -7,6 +7,8 @@ const MIXPANEL_TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 let isInitialized = false;
 
 export function initMixpanel() {
+  if (isInitialized) return;
+
   if (!MIXPANEL_TOKEN) {
     console.warn("Mixpanel token not found — skipping init");
     return;
@@ -69,6 +71,7 @@ export function identifyUser(
 ) {
   if (!isInitialized) return;
   mixpanel.identify(userId);
+  mixpanel.register({ user_id: userId });
   if (traits) {
     mixpanel.people.set(traits);
   }
@@ -81,6 +84,14 @@ export function identifyUser(
 export function setOnceUserProps(props: Record<string, unknown>) {
   if (!isInitialized) return;
   mixpanel.people.set_once(props);
+}
+
+/**
+ * Clears local Mixpanel identity/device state (use on sign out).
+ */
+export function resetMixpanelIdentity() {
+  if (!isInitialized) return;
+  mixpanel.reset();
 }
 
 export default mixpanel;

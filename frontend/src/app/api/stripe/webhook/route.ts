@@ -6,8 +6,10 @@ import { getSupabaseServer } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
-const mixpanelServer = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN
-  ? Mixpanel.init(process.env.NEXT_PUBLIC_MIXPANEL_TOKEN)
+const mixpanelServerToken =
+  process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+const mixpanelServer = mixpanelServerToken
+  ? Mixpanel.init(mixpanelServerToken)
   : null;
 
 function requireEnv(name: string): string {
@@ -163,10 +165,14 @@ export async function POST(req: NextRequest) {
           if (mixpanelServer) {
             mixpanelServer.track("Subscription Created", {
               distinct_id: userId,
+              checkout_session_id: session.id,
+              stripe_subscription_id: subscriptionId,
+              stripe_customer_id: customerId,
               plan_tier: tier,
               billing_cycle: billingCycle,
+              subscription_status: subscriptionStatus,
               ref: session.metadata?.ref || "organic",
-              is_trial: true,
+              is_trial: subscriptionStatus === "trialing",
             });
           }
 
@@ -185,6 +191,27 @@ export async function POST(req: NextRequest) {
             billing_cycle: billingCycle,
             subscription_status: subscriptionStatus,
           });
+
+          if (mixpanelServer) {
+            const { data: profile } = await supabaseServer
+              .from("profiles")
+              .select("user_id")
+              .eq("stripe_customer_id", customerId)
+              .maybeSingle();
+            if (profile?.user_id) {
+              mixpanelServer.track("Subscription Created", {
+                distinct_id: profile.user_id,
+                checkout_session_id: session.id,
+                stripe_subscription_id: subscriptionId,
+                stripe_customer_id: customerId,
+                plan_tier: tier,
+                billing_cycle: billingCycle,
+                subscription_status: subscriptionStatus,
+                ref: session.metadata?.ref || "organic",
+                is_trial: subscriptionStatus === "trialing",
+              });
+            }
+          }
         }
         break;
       }

@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import Mixpanel from "mixpanel";
 import { stripe } from "@/lib/stripe";
 import { getSupabaseServer } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
+
+const mixpanelServerToken =
+  process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+const mixpanelServer = mixpanelServerToken
+  ? Mixpanel.init(mixpanelServerToken)
+  : null;
 
 // Price ID mapping for multi-tier pricing
 const priceIdMap: Record<string, Record<string, string | undefined>> = {
@@ -104,14 +111,17 @@ export async function POST(req: NextRequest) {
       .eq("user_id", userId)
       .maybeSingle();
 
-    stripeCustomerId = (profile as any)?.stripe_customer_id ?? null;
+    stripeCustomerId =
+      typeof profile?.stripe_customer_id === "string"
+        ? profile.stripe_customer_id
+        : null;
 
     // Verify the stored customer exists in the current Stripe mode (test vs live).
     // A customer created in test mode won't exist when using a live mode key.
     if (stripeCustomerId) {
       try {
         await stripe.customers.retrieve(stripeCustomerId);
-      } catch (err: any) {
+      } catch {
         console.warn(
           `Stored Stripe customer ${stripeCustomerId} not found (mode mismatch?), creating new one.`
         );
@@ -196,6 +206,17 @@ export async function POST(req: NextRequest) {
       },
       allow_promotion_codes: true,
     });
+
+    if (mixpanelServer) {
+      mixpanelServer.track("Checkout Session Created", {
+        distinct_id: userId,
+        checkout_session_id: session.id,
+        plan_tier: tier,
+        billing_cycle: billingCycle,
+        seat_count: seats,
+        ref: ref || "organic",
+      });
+    }
 
     return NextResponse.json({
       session_id: session.id,
