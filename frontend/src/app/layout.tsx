@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import BottomSidebar from "../components/BottomSidebar";
 import MixpanelProvider from "../components/MixpanelProvider";
@@ -33,7 +34,9 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
-        <MixpanelProvider />
+        <Suspense fallback={null}>
+          <MixpanelProvider />
+        </Suspense>
         <TransitionProvider>
           <ProfileInitializer>
             <BottomSidebar />

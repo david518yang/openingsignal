@@ -109,8 +109,10 @@ export default function PricingCard({
   hasReferral,
 }: PricingCardProps) {
   const tierData = tiers[tier];
-  const currentPrice = isAnnual ? tierData.annualPrice : tierData.monthlyPrice;
   const isTeam = tier === "team";
+  const showReferralPrice = hasReferral && !isTeam;
+  const currentPrice = isAnnual ? tierData.annualPrice : tierData.monthlyPrice;
+  const referralPrice = Math.round(currentPrice / 2);
   const totalPrice = isTeam ? currentPrice * seats : currentPrice;
   const annualTotal = tierData.annualPrice * 12 * (isTeam ? seats : 1);
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
@@ -186,11 +188,16 @@ export default function PricingCard({
 
           {/* Price section */}
           <div className="text-right shrink-0">
-            <div>
+            <div className="flex items-baseline justify-end gap-1.5">
+              {showReferralPrice && (
+                <span className="text-lg md:text-xl font-semibold text-slate-400 line-through">
+                  ${currentPrice}
+                </span>
+              )}
               <span className="text-2xl md:text-3xl font-bold text-slate-900">
-                ${currentPrice}
+                ${showReferralPrice ? referralPrice : currentPrice}
               </span>
-              <span className="ml-0.5 md:ml-1 text-xs md:text-sm font-medium text-slate-500">
+              <span className="text-xs md:text-sm font-medium text-slate-500">
                 {isTeam ? "/user/mo" : "/mo"}
               </span>
             </div>
@@ -222,6 +229,10 @@ export default function PricingCard({
                     ? `$${annualTotal.toLocaleString()}/yr`
                     : `$${totalPrice.toLocaleString()}/mo`}
                 </span>
+              </div>
+            ) : showReferralPrice ? (
+              <div className="mt-0.5 text-[11px] md:text-xs text-emerald-600 font-medium">
+                First month only, then ${currentPrice}/mo
               </div>
             ) : (
               <div className="mt-0.5 text-[11px] md:text-xs text-slate-500">
