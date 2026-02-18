@@ -111,7 +111,7 @@ export default function PricingPage() {
         identityData.picture,
         identityData.avatarUrl,
       ];
-      return candidates.find((u) => typeof u === "string" && u.length > 0) ?? null;
+      return (candidates.find((u): u is string => typeof u === "string" && u.length > 0) ?? null);
     };
 
     const checkSession = async () => {
