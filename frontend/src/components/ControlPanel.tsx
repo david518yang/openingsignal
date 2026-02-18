@@ -89,7 +89,7 @@ export function ControlPanel({
     const pasted = zipCodePaste
       .split(/[\s,]+/)
       .map((z) => z.trim())
-      .filter((z) => z.length > 0);
+      .filter((z) => /^\d{5}$/.test(z));
 
     if (pasted.length === 0) return;
 
