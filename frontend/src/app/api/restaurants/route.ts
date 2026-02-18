@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -69,6 +69,9 @@ function normalizeRestaurantRow(row: any, pipelineMap?: Map<string, { pipeline_s
   // Parse SOS JSONB fields
   const authorizedEmployees = parseJsonSafe(row.authorized_employees) ?? row.authorized_employees ?? [];
   const sosOrganizers = parseJsonSafe(row.sos_organizers) ?? row.sos_organizers ?? [];
+  const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
+  const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
+  const industryOpportunitiesJson = parseJsonSafe(row.industry_opportunities_json) ?? row.industry_opportunities_json ?? null;
 
   const abcLicenses = Array.isArray((evidence as any)?.abc_licenses)
     ? (evidence as any).abc_licenses
@@ -164,6 +167,11 @@ function normalizeRestaurantRow(row: any, pipelineMap?: Map<string, { pipeline_s
     // SOS data fields - ensure they're properly parsed
     authorized_employees: authorizedEmployees,
     sos_organizers: sosOrganizers,
+    opening_estimate_json: openingEstimateJson,
+    lead_analysis_json: leadAnalysisJson,
+    industry_opportunities_json: industryOpportunitiesJson,
+    analysis_pipeline_version: row.analysis_pipeline_version ?? null,
+    analysis_generated_at: row.analysis_generated_at ?? null,
     // Pipeline stage - use per-user status if available, otherwise default to 'new'
     pipeline_stage: userPipeline?.pipeline_stage ?? 'new',
     pipeline_stage_updated_at: userPipeline?.updated_at ?? null,
@@ -230,7 +238,7 @@ async function runRestaurantsQueryWithFallback(opts: {
   ];
 
   for (const orderBy of orderCandidates) {
-    const supabaseServer = getSupabaseServer();
+    const supabaseServer = createServerClient();
     let query = supabaseServer
       .from("restaurants")
       .select("*", { count: "exact" })
@@ -317,13 +325,13 @@ export async function GET(request: NextRequest) {
 
     // Get auth token and fetch user's pipeline statuses
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    const supabaseServer = getSupabaseServer();
     let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();
 
     if (token) {
-      const { data: { user } } = await supabaseServer.auth.getUser(token);
+      const supabaseAuth = createServerClient(token);
+      const { data: { user } } = await supabaseAuth.auth.getUser(token);
       if (user) {
-        const { data: pipelineData } = await supabaseServer
+        const { data: pipelineData } = await supabaseAuth
           .from('user_restaurant_pipeline')
           .select('restaurant_id, pipeline_stage, updated_at')
           .eq('user_id', user.id);

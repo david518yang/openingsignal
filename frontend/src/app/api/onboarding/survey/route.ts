@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@/lib/supabase-server";
 
 interface SurveyData {
   company_name?: string;
@@ -17,24 +17,13 @@ export async function POST(req: NextRequest) {
     }
 
     const token = authHeader.replace("Bearer ", "");
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey =
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_SUPABASE_PUBLISHABLE_KEY;
-
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
+    const supabase = createServerClient(token);
 
     // Verify caller identity using the provided JWT
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,26 +38,6 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-
-    const secretKey =
-      process.env.SUPABASE_SECRET_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_SERVICE_KEY;
-
-    if (!secretKey) {
-      return NextResponse.json(
-        {
-          error:
-            "Server is not configured for profile writes. Set SUPABASE_SECRET_KEY in your environment.",
-        },
-        { status: 500 }
-      );
-    }
-
-    // Use secret key for writes to bypass RLS
-    const supabaseAdmin = createClient(supabaseUrl, secretKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
 
     // Prepare update data
     const updateData: Record<string, unknown> = {
@@ -95,7 +64,7 @@ export async function POST(req: NextRequest) {
       updateData.email = user.email;
     }
 
-    const { data, error: upsertError } = await supabaseAdmin
+    const { data, error: upsertError } = await supabase
       .from("profiles")
       .upsert(updateData, { onConflict: "user_id" })
       .select("user_id, company_name, industry, lead_timing, target_types, current_sourcing")

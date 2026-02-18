@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -16,23 +15,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify the token with Supabase
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
-
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const token = authHeader.replace("Bearer ", "");
+    const supabase = createServerClient(token);
 
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,10 +38,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const supabaseServer = getSupabaseServer();
-
     // Check if user already has a team or is a team owner
-    const { data: profile } = await supabaseServer
+    const { data: profile } = await supabase
       .from("profiles")
       .select("team_id, tier")
       .eq("user_id", userId)
@@ -66,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if user owns a team
-    const { data: ownedTeam } = await supabaseServer
+    const { data: ownedTeam } = await supabase
       .from("teams")
       .select("id")
       .eq("owner_id", userId)
@@ -80,7 +67,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Find team by invite code
-    const { data: team, error: teamError } = await supabaseServer
+    const { data: team, error: teamError } = await supabase
       .from("teams")
       .select("*")
       .eq("invite_code", inviteCode)
@@ -94,7 +81,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Count current members (excluding owner unless owner_uses_seat)
-    const { count: memberCount } = await supabaseServer
+    const { count: memberCount } = await supabase
       .from("profiles")
       .select("*", { count: "exact", head: true })
       .eq("team_id", team.id)
@@ -112,14 +99,14 @@ export async function POST(req: NextRequest) {
     }
 
     // Join the team - update or insert profile
-    const { data: existingProfile } = await supabaseServer
+    const { data: existingProfile } = await supabase
       .from("profiles")
       .select("user_id")
       .eq("user_id", userId)
       .single();
 
     if (existingProfile) {
-      const { error: updateError } = await supabaseServer
+      const { error: updateError } = await supabase
         .from("profiles")
         .update({ team_id: team.id })
         .eq("user_id", userId);
@@ -132,7 +119,7 @@ export async function POST(req: NextRequest) {
         );
       }
     } else {
-      const { error: insertError } = await supabaseServer
+      const { error: insertError } = await supabase
         .from("profiles")
         .insert({
           user_id: userId,
@@ -183,10 +170,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const supabaseServer = getSupabaseServer();
+    const supabase = createServerClient();
 
     // Find team by invite code
-    const { data: team, error: teamError } = await supabaseServer
+    const { data: team, error: teamError } = await supabase
       .from("teams")
       .select("id, name, seat_count, owner_uses_seat")
       .eq("invite_code", inviteCode)
@@ -200,32 +187,32 @@ export async function GET(req: NextRequest) {
     }
 
     // Count current members
-    const { count: memberCount } = await supabaseServer
+    const { count: memberCount } = await supabase
       .from("profiles")
       .select("*", { count: "exact", head: true })
       .eq("team_id", team.id);
 
     // Subtract 1 if owner is counted (owner's profile has team_id set)
-    const { data: ownerProfile } = await supabaseServer
+    const { data: ownerProfile } = await supabase
       .from("profiles")
       .select("team_id")
       .eq("team_id", team.id)
       .limit(1);
 
     // Count members excluding owner
-    const { count: membersExcludingOwner } = await supabaseServer
+    const { count: membersExcludingOwner } = await supabase
       .from("profiles")
       .select("*", { count: "exact", head: true })
       .eq("team_id", team.id);
 
     // Get team owner to exclude from member count
-    const { data: teamWithOwner } = await supabaseServer
+    const { data: teamWithOwner } = await supabase
       .from("teams")
       .select("owner_id")
       .eq("id", team.id)
       .single();
 
-    const { count: nonOwnerMembers } = await supabaseServer
+    const { count: nonOwnerMembers } = await supabase
       .from("profiles")
       .select("*", { count: "exact", head: true })
       .eq("team_id", team.id)

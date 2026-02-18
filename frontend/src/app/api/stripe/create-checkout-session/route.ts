@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import Stripe from "stripe";
 import Mixpanel from "mixpanel";
 import { stripe } from "@/lib/stripe";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -36,25 +36,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify the token with Supabase (publishable key is safe to use for verification)
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey =
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
-
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const token = authHeader.replace("Bearer ", "");
+    const supabase = createServerClient(token);
 
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -69,6 +57,31 @@ export async function POST(req: NextRequest) {
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
     const ref = typeof body.ref === "string" ? body.ref : undefined;
+
+    // Check if ref is a valid 16-char hex referral token
+    let isReferral = false;
+    let referralToken: string | undefined;
+    if (ref && /^[0-9a-f]{16}$/.test(ref) && tier !== "team") {
+      try {
+        const serviceClient = createServiceRoleClient();
+        const { data: referral } = await serviceClient
+          .from("referrals")
+          .select("id, status, referrer_user_id")
+          .eq("referral_token", ref)
+          .maybeSingle();
+
+        if (
+          referral &&
+          referral.status === "pending" &&
+          referral.referrer_user_id !== userId
+        ) {
+          isReferral = true;
+          referralToken = ref;
+        }
+      } catch (e) {
+        console.error("Referral token lookup failed:", e);
+      }
+    }
 
     // Get price ID based on tier and billing cycle
     const priceId = priceIdMap[tier][billingCycle];
@@ -103,9 +116,8 @@ export async function POST(req: NextRequest) {
     const cancelUrl = `${origin}/pricing?checkout_canceled=true`;
 
     // Find or create Stripe customer, persist to Supabase.
-    const supabaseServer = getSupabaseServer();
     let stripeCustomerId: string | null = null;
-    const { data: profile } = await supabaseServer
+    const { data: profile } = await supabase
       .from("profiles")
       .select("stripe_customer_id")
       .eq("user_id", userId)
@@ -139,7 +151,7 @@ export async function POST(req: NextRequest) {
       stripeCustomerId = customer.id;
 
       // First try to update existing profile
-      const { data: updateResult, error: updateError } = await supabaseServer
+      const { data: updateResult, error: updateError } = await supabase
         .from("profiles")
         .update({ stripe_customer_id: stripeCustomerId })
         .eq("user_id", userId)
@@ -151,7 +163,7 @@ export async function POST(req: NextRequest) {
 
       // If no profile exists, create one
       if (!updateResult || updateResult.length === 0) {
-        const { error: insertError } = await supabaseServer
+        const { error: insertError } = await supabase
           .from("profiles")
           .insert({
             user_id: userId,
@@ -180,7 +192,15 @@ export async function POST(req: NextRequest) {
         }]
       : [{ price: finalPriceId, quantity: 1 }];
 
-    const session = await stripe.checkout.sessions.create({
+    const sharedMetadata = {
+      supabase_user_id: userId,
+      tier: tier,
+      billing_cycle: billingCycle,
+      ...(ref && { ref }),
+      ...(referralToken && { referral_token: referralToken }),
+    };
+
+    const baseParams: Stripe.Checkout.SessionCreateParams = {
       mode: "subscription",
       customer: stripeCustomerId,
       customer_update: { address: "auto" },
@@ -189,23 +209,24 @@ export async function POST(req: NextRequest) {
       success_url: successUrl,
       cancel_url: cancelUrl,
       automatic_tax: { enabled: true },
-      subscription_data: {
+      metadata: sharedMetadata,
+    };
+
+    if (isReferral) {
+      // Referral: 50% off first month, no trial
+      // discounts and allow_promotion_codes are mutually exclusive in Stripe API
+      baseParams.discounts = [{ coupon: process.env.STRIPE_REFERRAL_REFERRED_COUPON_ID! }];
+      baseParams.subscription_data = { metadata: sharedMetadata };
+    } else {
+      // Default: 7-day trial + allow promotion codes
+      baseParams.subscription_data = {
         trial_period_days: 7,
-        metadata: {
-          supabase_user_id: userId,
-          tier: tier,
-          billing_cycle: billingCycle,
-          ...(ref && { ref }),
-        },
-      },
-      metadata: {
-        supabase_user_id: userId,
-        tier: tier,
-        billing_cycle: billingCycle,
-        ...(ref && { ref }),
-      },
-      allow_promotion_codes: true,
-    });
+        metadata: sharedMetadata,
+      };
+      baseParams.allow_promotion_codes = true;
+    }
+
+    const session = await stripe.checkout.sessions.create(baseParams);
 
     if (mixpanelServer) {
       mixpanelServer.track("Checkout Session Created", {

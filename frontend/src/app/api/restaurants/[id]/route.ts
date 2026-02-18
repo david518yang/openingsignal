@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 function toNumberOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
@@ -47,6 +47,9 @@ function normalizeRestaurantRow(row: any) {
   // Parse SOS JSONB fields
   const authorizedEmployees = parseJsonSafe(row.authorized_employees) ?? row.authorized_employees ?? [];
   const sosOrganizers = parseJsonSafe(row.sos_organizers) ?? row.sos_organizers ?? [];
+  const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
+  const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
+  const industryOpportunitiesJson = parseJsonSafe(row.industry_opportunities_json) ?? row.industry_opportunities_json ?? null;
 
   const abcLicenses = Array.isArray((evidence as any)?.abc_licenses)
     ? (evidence as any).abc_licenses
@@ -139,6 +142,11 @@ function normalizeRestaurantRow(row: any) {
     // SOS data fields - ensure they're properly parsed
     authorized_employees: authorizedEmployees,
     sos_organizers: sosOrganizers,
+    opening_estimate_json: openingEstimateJson,
+    lead_analysis_json: leadAnalysisJson,
+    industry_opportunities_json: industryOpportunitiesJson,
+    analysis_pipeline_version: row.analysis_pipeline_version ?? null,
+    analysis_generated_at: row.analysis_generated_at ?? null,
   };
 }
 
@@ -150,7 +158,7 @@ export async function GET(
     const id = params.id;
 
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
-    const supabaseServer = getSupabaseServer();
+    const supabaseServer = createServerClient();
     const { data, error } = await supabaseServer
       .from("restaurants")
       .select("*")

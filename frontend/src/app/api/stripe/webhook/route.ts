@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import Mixpanel from "mixpanel";
 import { stripe } from "@/lib/stripe";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -23,7 +23,7 @@ async function updateProfileByCustomerId(
   updates: Record<string, unknown>
 ) {
   // We store stripe_customer_id on profiles, so we can update profiles by customer.
-  const supabaseServer = getSupabaseServer();
+  const supabaseServer = createServiceRoleClient();
   await supabaseServer
     .from("profiles")
     .update(updates)
@@ -36,7 +36,7 @@ async function createTeamForOwner(
   customerId: string,
   seatCount: number
 ) {
-  const supabaseServer = getSupabaseServer();
+  const supabaseServer = createServiceRoleClient();
 
   // Create team
   const { data: team, error } = await supabaseServer
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
     }
 
-    const supabaseServer = getSupabaseServer();
+    const supabaseServer = createServiceRoleClient();
 
     switch (event.type) {
       case "checkout.session.completed": {
@@ -174,6 +174,37 @@ export async function POST(req: NextRequest) {
               ref: session.metadata?.ref || "organic",
               is_trial: subscriptionStatus === "trialing",
             });
+          }
+
+          // Handle referral completion
+          const referralToken = session.metadata?.referral_token;
+          if (referralToken && customerId) {
+            try {
+              const { error: refError } = await supabaseServer
+                .from("referrals")
+                .update({
+                  status: "completed",
+                  completed_at: new Date().toISOString(),
+                  referred_stripe_customer_id: customerId,
+                  referred_subscription_id: subscriptionId,
+                })
+                .eq("referral_token", referralToken)
+                .eq("status", "pending");
+
+              if (refError) {
+                console.error("Webhook: Error updating referral:", refError);
+              } else {
+                console.log(`Webhook: Referral ${referralToken} marked completed`);
+                if (mixpanelServer && userId) {
+                  mixpanelServer.track("Referral Completed", {
+                    distinct_id: userId,
+                    referral_token: referralToken,
+                  });
+                }
+              }
+            } catch (refErr) {
+              console.error("Webhook: Referral completion error:", refErr);
+            }
           }
 
           // Create team for team tier subscriptions
@@ -315,6 +346,70 @@ export async function POST(req: NextRequest) {
             subscription_status: sub.status,
             stripe_subscription_id: null,
           });
+        }
+        break;
+      }
+      case "invoice.paid": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const amountPaid = invoice.amount_paid ?? 0;
+        const invoiceCustomerId =
+          typeof invoice.customer === "string" ? invoice.customer : null;
+
+        // Skip $0 invoices (e.g. trial starts)
+        if (amountPaid <= 0 || !invoiceCustomerId) break;
+
+        // Check if there's a completed referral for this customer (referred person paid)
+        const { data: referral } = await supabaseServer
+          .from("referrals")
+          .select("id, referrer_user_id, referral_token")
+          .eq("referred_stripe_customer_id", invoiceCustomerId)
+          .eq("status", "completed")
+          .maybeSingle();
+
+        if (referral) {
+          try {
+            // Get referrer's active subscription
+            const { data: referrerProfile } = await supabaseServer
+              .from("profiles")
+              .select("stripe_subscription_id, subscription_status")
+              .eq("user_id", referral.referrer_user_id)
+              .maybeSingle();
+
+            if (
+              referrerProfile?.stripe_subscription_id &&
+              referrerProfile.subscription_status === "active"
+            ) {
+              // Apply 50% off coupon to referrer's next renewal
+              await stripe.subscriptions.update(
+                referrerProfile.stripe_subscription_id,
+                { discounts: [{ coupon: process.env.STRIPE_REFERRAL_REFERRER_COUPON_ID! }] }
+              );
+
+              // Mark referral as rewarded
+              await supabaseServer
+                .from("referrals")
+                .update({ status: "rewarded" })
+                .eq("id", referral.id);
+
+              console.log(
+                `Webhook: Referral ${referral.referral_token} rewarded — coupon applied to referrer ${referral.referrer_user_id}`
+              );
+
+              if (mixpanelServer) {
+                mixpanelServer.track("Referral Rewarded", {
+                  distinct_id: referral.referrer_user_id,
+                  referral_token: referral.referral_token,
+                  referred_customer_id: invoiceCustomerId,
+                });
+              }
+            } else {
+              console.warn(
+                `Webhook: Referrer ${referral.referrer_user_id} has no active subscription — skipping reward`
+              );
+            }
+          } catch (rewardErr) {
+            console.error("Webhook: Referral reward error:", rewardErr);
+          }
         }
         break;
       }

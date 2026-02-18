@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@/lib/supabase-server";
 
 function normalizeZipcodes(input: unknown): string[] {
   const raw = Array.isArray(input)
@@ -30,23 +30,12 @@ export async function POST(req: NextRequest) {
     }
 
     const token = authHeader.replace("Bearer ", "");
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey =
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
+    const supabase = createServerClient(token);
 
-    // Verify caller identity using the provided JWT (publishable key is fine for verification).
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -62,28 +51,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const secretKey =
-      process.env.SUPABASE_SECRET_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_SERVICE_KEY;
-
-    if (!secretKey) {
-      return NextResponse.json(
-        {
-          error:
-            "Server is not configured for profile writes. Set SUPABASE_SECRET_KEY in your environment.",
-        },
-        { status: 500 }
-      );
-    }
-
-    // Use secret key for writes so we can bypass RLS safely.
-    const supabaseAdmin = createClient(supabaseUrl, secretKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
     // Fetch existing profile to preserve email (in case it's missing from auth.user)
-    const { data: existingProfile, error: fetchError } = await supabaseAdmin
+    const { data: existingProfile, error: fetchError } = await supabase
       .from("profiles")
       .select("email")
       .eq("user_id", user.id)
@@ -109,7 +78,7 @@ export async function POST(req: NextRequest) {
       upsertData.email = email;
     }
 
-    const { data, error: upsertError } = await supabaseAdmin
+    const { data, error: upsertError } = await supabase
       .from("profiles")
       .upsert(upsertData, { onConflict: "user_id" })
       .select("user_id, zipcodes, email")

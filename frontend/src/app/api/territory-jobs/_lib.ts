@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 type AuthSuccess = {
   ok: true;
@@ -74,28 +73,7 @@ export async function authenticateTerritoryRequest(
   }
 
   const token = authHeader.slice("Bearer ".length);
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Server configuration error - missing Supabase credentials" },
-        { status: 500 }
-      ),
-    };
-  }
-
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-    global: {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  });
+  const supabase = createServerClient(token);
 
   const {
     data: { user },
@@ -112,8 +90,7 @@ export async function authenticateTerritoryRequest(
     };
   }
 
-  const supabaseServer = getSupabaseServer();
-  const { data: profile, error: profileError } = await supabaseServer
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("tier")
     .eq("user_id", user.id)

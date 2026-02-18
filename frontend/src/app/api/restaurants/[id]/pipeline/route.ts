@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 import { isValidPipelineStage, PipelineStage } from "@/types/pipeline";
 
 export async function PATCH(
@@ -27,7 +27,7 @@ export async function PATCH(
 
     // Get auth token from header
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    const supabase = getSupabaseServer();
+    const supabase = createServerClient(token);
 
     // Verify user authentication
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
@@ -98,7 +98,7 @@ export async function GET(
 
     // Get auth token from header
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    const supabase = getSupabaseServer();
+    const supabase = createServerClient(token);
 
     // Verify user authentication
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);

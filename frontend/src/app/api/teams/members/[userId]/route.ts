@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -21,33 +20,22 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify the token with Supabase
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
-
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const token = authHeader.replace("Bearer ", "");
+    const supabase = createServerClient(token);
 
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const ownerId = user.id;
-    const supabaseServer = getSupabaseServer();
 
     // Find team owned by user
-    const { data: team, error: teamError } = await supabaseServer
+    const { data: team, error: teamError } = await supabase
       .from("teams")
       .select("id, owner_id")
       .eq("owner_id", ownerId)
@@ -69,7 +57,7 @@ export async function DELETE(
     }
 
     // Check if member belongs to this team
-    const { data: memberProfile } = await supabaseServer
+    const { data: memberProfile } = await supabase
       .from("profiles")
       .select("user_id, team_id")
       .eq("user_id", memberUserId)
@@ -84,7 +72,7 @@ export async function DELETE(
     }
 
     // Remove member from team
-    const { error: updateError } = await supabaseServer
+    const { error: updateError } = await supabase
       .from("profiles")
       .update({ team_id: null })
       .eq("user_id", memberUserId);

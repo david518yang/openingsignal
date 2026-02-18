@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = getSupabaseServer();
+    const supabase = createServerClient(token);
     const {
       data: { user },
     } = await supabase.auth.getUser(token);

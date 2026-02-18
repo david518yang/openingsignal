@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 import { authenticateTerritoryRequest } from "../_lib";
 
 export async function GET(request: NextRequest) {
@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "zip must be a 5-digit ZIP code" }, { status: 400 });
     }
 
-    const supabase = getSupabaseServer();
+    const supabase = createServerClient();
     const { count, error } = await supabase
       .from("restaurants")
       .select("*", { count: "exact", head: true })

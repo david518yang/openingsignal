@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -16,23 +15,13 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Verify the token with Supabase
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
-
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const token = authHeader.replace("Bearer ", "");
+    const supabase = createServerClient(token);
 
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -42,10 +31,8 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const { name, ownerUsesSeat } = body;
 
-    const supabaseServer = getSupabaseServer();
-
     // Find team owned by user
-    const { data: team, error: teamError } = await supabaseServer
+    const { data: team, error: teamError } = await supabase
       .from("teams")
       .select("*")
       .eq("owner_id", userId)
@@ -77,7 +64,7 @@ export async function PATCH(req: NextRequest) {
       // If turning on ownerUsesSeat, validate it won't exceed seat limit
       if (ownerUsesSeat && !team.owner_uses_seat) {
         // Count current members (excluding owner)
-        const { count: memberCount } = await supabaseServer
+        const { count: memberCount } = await supabase
           .from("profiles")
           .select("*", { count: "exact", head: true })
           .eq("team_id", team.id)
@@ -98,7 +85,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     // Update team
-    const { data: updatedTeam, error: updateError } = await supabaseServer
+    const { data: updatedTeam, error: updateError } = await supabase
       .from("teams")
       .update(updates)
       .eq("id", team.id)

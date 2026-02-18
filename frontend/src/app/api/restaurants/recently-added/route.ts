@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 type CandidateDateColumn = "created_at" | "latest_permit_date" | "start_date";
 
 async function pickRecentDateColumn(): Promise<CandidateDateColumn | null> {
-  const supabaseServer = getSupabaseServer();
+  const supabaseServer = createServerClient();
   const candidates: CandidateDateColumn[] = [
     "created_at",
     "latest_permit_date",
@@ -33,7 +33,7 @@ async function pickRecentDateColumn(): Promise<CandidateDateColumn | null> {
 
 export async function GET() {
   try {
-    const supabaseServer = getSupabaseServer();
+    const supabaseServer = createServerClient();
     const dateColumn = await pickRecentDateColumn();
     if (!dateColumn) {
       return NextResponse.json(
