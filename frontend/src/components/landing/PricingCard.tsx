@@ -27,6 +27,7 @@ interface PricingCardProps {
   isLoggedIn: boolean;
   onManageSubscription?: () => void;
   calendlyUrl?: string;
+  hasReferral?: boolean;
 }
 
 type Feature = {
@@ -105,6 +106,7 @@ export default function PricingCard({
   isLoggedIn,
   onManageSubscription,
   calendlyUrl = "https://calendly.com/matt-openingsignal/openingsignal-demo-remote",
+  hasReferral,
 }: PricingCardProps) {
   const tierData = tiers[tier];
   const currentPrice = isAnnual ? tierData.annualPrice : tierData.monthlyPrice;
@@ -128,9 +130,9 @@ export default function PricingCard({
   const isLowerTierScenario = isPaid && userTier === "pro" && tier === "basic" && hasActiveSubscription;
   const minSeats = tiers.team.minSeats ?? 1;
   const primaryButton =
-    "inline-flex items-center justify-center rounded-lg md:rounded-xl bg-emerald-600 py-2 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50";
+    "inline-flex items-center justify-center rounded-lg md:rounded-xl bg-emerald-600 py-1.5 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50";
   const secondaryButton =
-    "inline-flex items-center justify-center rounded-lg md:rounded-xl border border-slate-300 bg-white py-2 md:py-2.5 text-center text-xs md:text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50 disabled:opacity-50";
+    "inline-flex items-center justify-center rounded-lg md:rounded-xl border border-slate-300 bg-white py-1.5 md:py-2.5 text-center text-xs md:text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50 disabled:opacity-50";
   const tertiaryButton =
     "inline-flex items-center justify-center rounded-lg md:rounded-xl border border-slate-200 bg-white/90 py-2 md:py-2.5 text-center text-xs md:text-sm font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-white hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/40";
 
@@ -142,14 +144,14 @@ export default function PricingCard({
 
   return (
     <div
-      className={`relative w-full rounded-2xl border bg-white p-4 md:p-5 shadow-sm transition flex flex-col ${
+      className={`relative w-full rounded-xl md:rounded-2xl border bg-white p-3 md:p-5 shadow-sm transition flex flex-col ${
         isTeam
           ? "border-emerald-400 shadow-lg ring-1 ring-emerald-200/60"
           : "border-slate-300"
       }`}
     >
       {isTeam && (
-        <span className="absolute -top-3 left-4 md:left-6 rounded-full bg-emerald-600 px-2.5 md:px-3 py-1 text-xs font-semibold text-white shadow-sm">
+        <span className="absolute -top-3 left-3 md:left-6 rounded-full bg-emerald-600 px-2.5 md:px-3 py-1 text-xs font-semibold text-white shadow-sm">
           Best value
         </span>
       )}
@@ -157,7 +159,7 @@ export default function PricingCard({
       {/* Header section - fixed height for alignment on desktop */}
       <div className="md:h-[120px]">
         {/* Kicker badge */}
-        <div className="mb-1.5 md:mb-2">
+        <div className="mb-1 md:mb-2">
           <span
             className={`inline-flex items-center rounded-full px-2.5 md:px-3 py-0.5 md:py-1 text-xs font-semibold ${
               isTeam
@@ -173,11 +175,11 @@ export default function PricingCard({
         <div className="flex items-start justify-between gap-2 md:gap-3">
           {/* Plan name - with description on mobile only */}
           <div className="min-w-0">
-            <h3 className="text-xl md:text-[1.65rem] font-semibold text-slate-900 whitespace-nowrap leading-tight">
+            <h3 className="text-lg md:text-[1.65rem] font-semibold text-slate-900 whitespace-nowrap leading-tight">
               {tierData.name} Plan
             </h3>
             {/* Description on mobile - directly under plan name */}
-            <p className="md:hidden mt-0.5 text-xs text-slate-500">
+            <p className="md:hidden mt-0.5 text-[11px] text-slate-500 line-clamp-1">
               {tierData.description}
             </p>
           </div>
@@ -237,12 +239,12 @@ export default function PricingCard({
         </p>
       </div>
 
-      <div className="mt-4 md:mt-8 flex-1">
+      <div className="mt-2.5 md:mt-8 flex-1">
         <div className="text-[10px] md:text-xs font-semibold uppercase tracking-wide text-slate-400">
           What&apos;s included
         </div>
         {/* Mobile: 2x2 grid, Desktop: vertical list */}
-        <ul className="mt-2 md:mt-3 grid grid-cols-2 gap-x-2 gap-y-1.5 md:grid-cols-1 md:gap-y-2.5">
+        <ul className="mt-1.5 md:mt-3 grid grid-cols-2 gap-x-2 gap-y-1 md:grid-cols-1 md:gap-y-2.5">
           {tierData.features.map((feature) => {
             const Icon = feature.icon;
             return (
@@ -260,7 +262,7 @@ export default function PricingCard({
         </ul>
       </div>
 
-      <div className="mt-3 md:mt-5">
+      <div className="mt-2.5 md:mt-5">
         {isCurrentPlan ? (
           <div className="flex w-full items-center gap-2">
             <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg md:rounded-xl border border-emerald-200 bg-emerald-50 py-2 md:py-2.5 text-xs md:text-sm font-semibold text-emerald-700">
@@ -294,44 +296,17 @@ export default function PricingCard({
         ) : isLowerTierScenario ? (
           <div className="h-[44px]" />
         ) : isTeam ? (
-          <div className="flex items-center gap-2">
-            {/* Team tier: show both checkout and sales buttons side by side */}
-            {!isLoggedIn ? (
-              <a
-                href="/sign-up"
-                className={`flex-1 whitespace-nowrap ${primaryButton}`}
-              >
-                Start 7-Day Trial
-              </a>
-            ) : isPaid && userTier === "team" ? (
-              <button
-                onClick={onManageSubscription}
-                disabled={loading}
-                className={`flex-1 whitespace-nowrap ${secondaryButton}`}
-              >
-                {loading ? "..." : "Manage"}
-              </button>
-            ) : (
-              <button
-                onClick={onCheckout}
-                disabled={loading}
-                className={`flex-1 whitespace-nowrap ${primaryButton}`}
-              >
-                {loading ? "..." : "Start 7-Day Trial"}
-              </button>
-            )}
-            <a
-              href={calendlyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex-1 whitespace-nowrap ${tertiaryButton}`}
-            >
-              Talk to Sales
-            </a>
-          </div>
+          <a
+            href={calendlyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`w-full ${primaryButton}`}
+          >
+            Talk to Sales
+          </a>
         ) : !isLoggedIn ? (
           <a href="/sign-up" className={`w-full ${primaryButton}`}>
-            Start 7-Day Trial
+            {hasReferral && !isTeam ? "Select Plan" : "Start 7-Day Trial"}
           </a>
         ) : isPaid ? (
           <button
@@ -347,7 +322,7 @@ export default function PricingCard({
             disabled={loading}
             className={`w-full ${primaryButton}`}
           >
-            {loading ? "..." : "Start 7-Day Trial"}
+            {loading ? "..." : hasReferral && !isTeam ? "Get 50% Off" : "Start 7-Day Trial"}
           </button>
         )}
       </div>

@@ -12,7 +12,7 @@ export default function BillingToggle({ isAnnual, onChange }: BillingToggleProps
         <div
           role="tablist"
           aria-label="Billing cadence"
-          className="relative grid min-w-[200px] md:min-w-[260px] grid-cols-2 items-center rounded-full bg-slate-100 p-0.5 md:p-1 shadow-inner"
+          className="relative grid min-w-[200px] md:min-w-[260px] grid-cols-2 items-center rounded-full border border-slate-300 bg-slate-100 p-0.5 md:p-1 shadow-inner"
         >
           <span
             aria-hidden="true"
