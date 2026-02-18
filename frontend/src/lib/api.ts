@@ -2,6 +2,62 @@
 // All API calls should target Next.js Route Handlers (same-origin).
 const API_URL = "";
 
+export interface OpeningEstimateJson {
+  estimate_range_start: string | null;
+  estimate_range_end: string | null;
+  confidence: string;
+  primary_basis: string | null;
+  reasoning: string;
+  risk_factors: string[];
+  already_open: boolean;
+}
+
+export interface LeadAnalysisCase {
+  case_type: "CUB" | "RBPA" | "MPA" | "SPPC" | "ZV" | "MCUP" | string;
+  status: string;
+  interpretation: string;
+}
+
+export interface LeadAnalysisJson {
+  establishment_type: string;
+  establishment_type_label: string;
+  scale_scope: string;
+  scale_scope_label: string;
+  development_stage: string;
+  investment_level: string;
+  alcohol_program: string;
+  alcohol_detail: string | null;
+  prior_location_use: string;
+  operator_experience: string;
+  web_presence: string;
+  entitlement_cases: LeadAnalysisCase[];
+  notable_flags: string[];
+  brief: string;
+}
+
+export interface IndustryOpportunity {
+  industry: string;
+  industry_label: string;
+  signal_strength: "strong" | "moderate";
+  timing: "in_window" | "approaching" | "too_early" | "ongoing";
+  timing_label: string;
+  reason: string;
+}
+
+export interface IndustryOpportunitiesJson {
+  opportunities: IndustryOpportunity[];
+  total_strong: number;
+  total_moderate: number;
+  lead_summary: string;
+}
+
+export interface PhoneNumberRecord {
+  number: string;
+  source?: string;
+  person_name?: string | null;
+  notes?: string | null;
+}
+
 export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
   // New schema fields (Supabase)
@@ -11,11 +67,18 @@ export interface Restaurant {
   city?: string;
   state?: string;
   location_start_date?: string;
-  phone_numbers?: string[];
+  phone_numbers?: Array<string | PhoneNumberRecord>;
   people?: any;
   reasoning?: string | null;
   created_at?: string;
   updated_at?: string;
+
+  // Split prompt outputs
+  opening_estimate_json?: OpeningEstimateJson | null;
+  lead_analysis_json?: LeadAnalysisJson | null;
+  industry_opportunities_json?: IndustryOpportunitiesJson | null;
+  analysis_pipeline_version?: string | null;
+  analysis_generated_at?: string | null;
 
   // New SOS data fields
   business_description?: string; // SOS purpose statement

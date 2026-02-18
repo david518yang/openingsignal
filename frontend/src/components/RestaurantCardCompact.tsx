@@ -174,6 +174,30 @@ function getDisplayName(restaurant: Restaurant): string {
   );
 }
 
+function formatSnakeCaseLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const text = value.replace(/_/g, " ").trim();
+  if (!text) return null;
+  return text.replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+function shortenLabel(value: string | null | undefined, maxLength = 28): string | null {
+  if (!value) return null;
+  const normalized = value.trim();
+  if (!normalized) return null;
+  if (normalized.length <= maxLength) return normalized;
+  return `${normalized.slice(0, maxLength - 1)}…`;
+}
+
+function getStageBadgeClass(stage: string | null | undefined): string {
+  const stageKey = (stage || "").toLowerCase();
+  if (stageKey === "open") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (stageKey === "near_opening") return "bg-blue-50 text-blue-700 border-blue-200";
+  if (stageKey === "active_development") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (stageKey === "stalled") return "bg-rose-50 text-rose-700 border-rose-200";
+  return "bg-slate-50 text-slate-700 border-slate-200";
+}
+
 // Check if restaurant is operational based on Google Maps data
 function isRestaurantOperational(restaurant: Restaurant): boolean {
   const gmaps = (restaurant.evidence as any)?.google_maps;
@@ -373,6 +397,16 @@ export function RestaurantCardCompact({
   const openingBadgeTooltip = showUpcomingOpening
     ? openingTooltip
     : "Opening date is unconfirmed";
+  const leadAnalysis = restaurant.lead_analysis_json ?? null;
+  const opportunities = restaurant.industry_opportunities_json ?? null;
+  const developmentStageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
+  const establishmentShortLabel = shortenLabel(leadAnalysis?.establishment_type_label);
+  const strongOpportunityCount = Number(opportunities?.total_strong ?? 0);
+  const moderateOpportunityCount = Number(opportunities?.total_moderate ?? 0);
+  const hasOpportunitySummary =
+    Number.isFinite(strongOpportunityCount) &&
+    Number.isFinite(moderateOpportunityCount) &&
+    (strongOpportunityCount > 0 || moderateOpportunityCount > 0);
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -477,6 +511,41 @@ export function RestaurantCardCompact({
             />
           </div>
         </div>
+
+        {(developmentStageLabel || establishmentShortLabel || hasOpportunitySummary) && (
+          <div className="pb-2 mb-2">
+            <div className="flex items-center gap-1 flex-wrap">
+              {developmentStageLabel && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-[10px] px-1.5 py-0 h-[18px] font-normal",
+                    getStageBadgeClass(leadAnalysis?.development_stage)
+                  )}
+                >
+                  {developmentStageLabel}
+                </Badge>
+              )}
+              {establishmentShortLabel && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-slate-50 text-slate-700 border-slate-200"
+                  title={leadAnalysis?.establishment_type_label || undefined}
+                >
+                  {establishmentShortLabel}
+                </Badge>
+              )}
+              {hasOpportunitySummary && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-emerald-50 text-emerald-700 border-emerald-200"
+                >
+                  {`${strongOpportunityCount} strong / ${moderateOpportunityCount} moderate`}
+                </Badge>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Details Section - Phone, Tags, Pipeline */}
         <div className="space-y-1.5">

@@ -203,6 +203,31 @@ function getCaseDeterminationStyle(determination: string | null | undefined): { 
   return { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" };
 }
 
+function formatSnakeCaseLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const normalized = value.replace(/_/g, " ").trim();
+  if (!normalized) return null;
+  return normalized.replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+function getOpportunityStrengthClass(strength: string | null | undefined): string {
+  if ((strength || "").toLowerCase() === "strong") {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  }
+  return "bg-amber-50 text-amber-700 border-amber-200";
+}
+
+function getOpportunityTimingClass(timing: string | null | undefined): string {
+  const value = (timing || "").toLowerCase();
+  if (value === "in_window" || value === "ongoing") {
+    return "bg-blue-50 text-blue-700 border-blue-200";
+  }
+  if (value === "approaching") {
+    return "bg-violet-50 text-violet-700 border-violet-200";
+  }
+  return "bg-slate-50 text-slate-700 border-slate-200";
+}
+
 function ExpandableAnalysis({ reasoning }: { reasoning: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -251,9 +276,10 @@ export function RestaurantDetailPanel({
     contacts: true,
     webPresence: true,
     webResearch: true,
+    leadAnalysis: true,
+    industryOpportunities: true,
     signals: true,
     timeline: true,
-    analysis: false,
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -352,6 +378,17 @@ export function RestaurantDetailPanel({
     Boolean(webResearch?.summary) ||
     Boolean(webResearchOpeningText) ||
     filteredWebResearchSources.length > 0;
+  const leadAnalysis = restaurant.lead_analysis_json ?? null;
+  const leadEntitlementCases = Array.isArray(leadAnalysis?.entitlement_cases)
+    ? leadAnalysis.entitlement_cases
+    : [];
+  const leadNotableFlags = Array.isArray(leadAnalysis?.notable_flags)
+    ? leadAnalysis.notable_flags
+    : [];
+  const industryOpportunities = restaurant.industry_opportunities_json ?? null;
+  const opportunities = Array.isArray(industryOpportunities?.opportunities)
+    ? industryOpportunities.opportunities
+    : [];
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -892,6 +929,50 @@ export function RestaurantDetailPanel({
                 </div>
               )}
 
+              {/* Business License Section */}
+              {evidence?.business_license && (
+                <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 text-teal-700 font-medium text-sm">
+                    <FileText className="w-4 h-4" />
+                    Business License
+                  </div>
+
+                  {/* License Number + Status */}
+                  <div className="flex items-start gap-2 text-sm">
+                    <span className="text-gray-500 min-w-[100px]">License:</span>
+                    <div className="flex-1 flex items-center gap-2 flex-wrap">
+                      {evidence.business_license.license_number && (
+                        <span className="text-gray-900 font-medium font-mono text-xs">
+                          {evidence.business_license.license_number}
+                        </span>
+                      )}
+                      {evidence.business_license.status && (
+                        <span className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+                          evidence.business_license.status.toLowerCase().includes("active") || evidence.business_license.status.toLowerCase().includes("issued")
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : evidence.business_license.status.toLowerCase().includes("intake") || evidence.business_license.status.toLowerCase().includes("pending")
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-gray-100 text-gray-700 border-gray-200",
+                        )}>
+                          {evidence.business_license.status}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Alcohol */}
+                  {evidence.business_license.has_alcohol !== undefined && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Alcohol:</span>
+                      <span className={evidence.business_license.has_alcohol ? "text-purple-700 font-medium" : "text-gray-500"}>
+                        {evidence.business_license.has_alcohol ? "Yes" : "No"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Address Block */}
               {homeBasedBusiness ? (
                 <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 space-y-2">
@@ -1064,6 +1145,144 @@ export function RestaurantDetailPanel({
               </div>
             </div>
           </div>
+
+          {/* Lead Analysis Section */}
+          {leadAnalysis && (
+            <div className="space-y-2">
+              <SectionHeader title="Lead Analysis" icon={FileText} section="leadAnalysis" />
+              {expandedSections.leadAnalysis && (
+                <div className="pl-2 space-y-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {leadAnalysis.establishment_type_label && (
+                      <Badge variant="outline" className="text-xs bg-slate-50 text-slate-700 border-slate-200">
+                        {leadAnalysis.establishment_type_label}
+                      </Badge>
+                    )}
+                    {leadAnalysis.development_stage && (
+                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                        {formatSnakeCaseLabel(leadAnalysis.development_stage)}
+                      </Badge>
+                    )}
+                    {leadAnalysis.scale_scope_label && (
+                      <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+                        {leadAnalysis.scale_scope_label}
+                      </Badge>
+                    )}
+                    {leadAnalysis.investment_level && (
+                      <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
+                        {formatSnakeCaseLabel(leadAnalysis.investment_level)} investment
+                      </Badge>
+                    )}
+                    {leadAnalysis.operator_experience && (
+                      <Badge variant="outline" className="text-xs bg-violet-50 text-violet-700 border-violet-200">
+                        {formatSnakeCaseLabel(leadAnalysis.operator_experience)} operator
+                      </Badge>
+                    )}
+                  </div>
+
+                  {leadAnalysis.alcohol_detail && (
+                    <p className="text-xs text-gray-700">
+                      <span className="font-medium text-gray-800">Alcohol:</span> {leadAnalysis.alcohol_detail}
+                    </p>
+                  )}
+
+                  {leadAnalysis.brief && (
+                    <p className="text-sm text-gray-700">{leadAnalysis.brief}</p>
+                  )}
+
+                  {leadEntitlementCases.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-gray-600">Entitlement Cases</p>
+                      {leadEntitlementCases.map((item, idx: number) => (
+                        <div key={`${item.case_type || "case"}-${idx}`} className="rounded-lg border border-gray-200 bg-gray-50 p-2">
+                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                            <Badge variant="outline" className="text-[11px] h-5 bg-white">
+                              {item.case_type || "Case"}
+                            </Badge>
+                            {item.status && (
+                              <Badge variant="outline" className="text-[11px] h-5 bg-white">
+                                {formatSnakeCaseLabel(item.status)}
+                              </Badge>
+                            )}
+                          </div>
+                          {item.interpretation && (
+                            <p className="text-xs text-gray-700">{item.interpretation}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {leadNotableFlags.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-gray-600">Notable Flags</p>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {leadNotableFlags.map((flag: string, idx: number) => (
+                          <Badge key={`${flag}-${idx}`} variant="outline" className="text-[11px] h-5 bg-white">
+                            {formatSnakeCaseLabel(flag) || flag}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Industry Opportunities Section */}
+          {industryOpportunities && (
+            <div className="space-y-2">
+              <SectionHeader title="Industry Opportunities" icon={Gavel} section="industryOpportunities" />
+              {expandedSections.industryOpportunities && (
+                <div className="pl-2 space-y-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
+                      {Number(industryOpportunities.total_strong ?? 0)} strong
+                    </Badge>
+                    <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+                      {Number(industryOpportunities.total_moderate ?? 0)} moderate
+                    </Badge>
+                  </div>
+
+                  {industryOpportunities.lead_summary && (
+                    <p className="text-sm text-gray-700">{industryOpportunities.lead_summary}</p>
+                  )}
+
+                  {opportunities.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {opportunities.map((opp, idx: number) => (
+                        <div key={`${opp.industry || "opp"}-${idx}`} className="rounded-lg border border-gray-200 bg-gray-50 p-2.5">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <p className="text-sm font-medium text-gray-900">
+                              {opp.industry_label || formatSnakeCaseLabel(opp.industry) || "Opportunity"}
+                            </p>
+                            <div className="flex items-center gap-1">
+                              <Badge
+                                variant="outline"
+                                className={cn("text-[11px] h-5", getOpportunityStrengthClass(opp.signal_strength))}
+                              >
+                                {formatSnakeCaseLabel(opp.signal_strength) || "Moderate"}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className={cn("text-[11px] h-5", getOpportunityTimingClass(opp.timing))}
+                              >
+                                {opp.timing_label || formatSnakeCaseLabel(opp.timing) || "Timing unknown"}
+                              </Badge>
+                            </div>
+                          </div>
+                          {opp.reason && <p className="text-xs text-gray-700">{opp.reason}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500">No moderate or strong opportunities returned.</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Contacts Section - only show if there are contacts */}
           {allPeople.length > 0 && (
