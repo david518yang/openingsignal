@@ -86,10 +86,7 @@ export function ControlPanel({
   const isAtLimit = zipCode.length >= zipLimit;
 
   const handleAddZipCodes = () => {
-    const pasted = zipCodePaste
-      .split(/[\s,]+/)
-      .map((z) => z.trim())
-      .filter((z) => /^\d{5}$/.test(z));
+    const pasted = (zipCodePaste.match(/\d{5}/g) || []);
 
     if (pasted.length === 0) return;
 
