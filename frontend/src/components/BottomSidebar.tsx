@@ -21,7 +21,8 @@ export default function BottomSidebar() {
       pathname?.startsWith("/restaurantmap") ||
       pathname?.startsWith("/status") ||
       pathname?.startsWith("/industry/") ||
-      pathname?.startsWith("/onboarding");
+      pathname?.startsWith("/onboarding") ||
+    pathname?.startsWith("/referrals");
 
     if (isPublicPageNow) {
       setIsLoaded(true);
@@ -64,6 +65,7 @@ export default function BottomSidebar() {
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
+    localStorage.removeItem("os_ref");
     await supabase.auth.signOut();
   };
 
@@ -76,7 +78,8 @@ export default function BottomSidebar() {
     pathname?.startsWith("/restaurantmap") ||
     pathname?.startsWith("/status") ||
     pathname?.startsWith("/industry/") ||
-    pathname?.startsWith("/onboarding");
+    pathname?.startsWith("/onboarding") ||
+    pathname?.startsWith("/referrals");
 
   // Only show sidebar if user is signed in AND not on a public page
   if (!isLoaded || !user || isPublicPage) {

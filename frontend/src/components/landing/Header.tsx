@@ -53,6 +53,14 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             >
               Pricing
             </Link>
+            {session && (
+              <Link
+                href="/referrals"
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+              >
+                Referrals
+              </Link>
+            )}
             <Link
               href={session ? "/restaurantmap" : "/sign-in"}
               className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
@@ -89,6 +97,15 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
               >
                 Pricing
               </Link>
+              {session && (
+                <Link
+                  href="/referrals"
+                  className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  Referrals
+                </Link>
+              )}
               <Link
                 href={session ? "/restaurantmap" : "/sign-in"}
                 className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
