@@ -13,18 +13,19 @@ const mixpanelServer = mixpanelServerToken
   : null;
 
 // Price ID mapping for multi-tier pricing
+const env = (name: string) => process.env[name]?.trim() || undefined;
 const priceIdMap: Record<string, Record<string, string | undefined>> = {
   basic: {
-    monthly: process.env.NEXT_PUBLIC_STRIPE_BASIC_MONTHLY_PRICE_ID,
-    annual: process.env.NEXT_PUBLIC_STRIPE_BASIC_ANNUAL_PRICE_ID,
+    monthly: env("NEXT_PUBLIC_STRIPE_BASIC_MONTHLY_PRICE_ID"),
+    annual: env("NEXT_PUBLIC_STRIPE_BASIC_ANNUAL_PRICE_ID"),
   },
   pro: {
-    monthly: process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID,
-    annual: process.env.NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID,
+    monthly: env("NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID"),
+    annual: env("NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID"),
   },
   team: {
-    monthly: process.env.NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID,
-    annual: process.env.NEXT_PUBLIC_STRIPE_TEAM_ANNUAL_PRICE_ID,
+    monthly: env("NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID"),
+    annual: env("NEXT_PUBLIC_STRIPE_TEAM_ANNUAL_PRICE_ID"),
   },
 };
 
@@ -66,14 +67,15 @@ export async function POST(req: NextRequest) {
         const serviceClient = createServiceRoleClient();
         const { data: referral } = await serviceClient
           .from("referrals")
-          .select("id, status, referrer_user_id")
+          .select("id, status, referrer_user_id, referred_email")
           .eq("referral_token", ref)
           .maybeSingle();
 
         if (
           referral &&
           referral.status === "pending" &&
-          referral.referrer_user_id !== userId
+          referral.referrer_user_id !== userId &&
+          referral.referred_email === userEmail?.toLowerCase()
         ) {
           isReferral = true;
           referralToken = ref;
@@ -103,7 +105,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const finalPriceId = priceId || process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+    const finalPriceId = priceId || process.env.STRIPE_PRICE_ID?.trim() || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID?.trim();
+    console.log(`Checkout: tier=${tier}, billingCycle=${billingCycle}, priceId=${priceId}, finalPriceId=${finalPriceId}`);
 
     // Prefer the configured public app URL (stable in production environments),
     // otherwise fall back to the request origin.
@@ -213,11 +216,20 @@ export async function POST(req: NextRequest) {
     };
 
     if (isReferral) {
-      // Referral: 50% off first month, no trial
-      // discounts and allow_promotion_codes are mutually exclusive in Stripe API
-      baseParams.discounts = [{ coupon: process.env.STRIPE_REFERRAL_REFERRED_COUPON_ID! }];
-      baseParams.subscription_data = { metadata: sharedMetadata };
-    } else {
+      const referredCouponId = process.env.STRIPE_REFERRAL_REFERRED_COUPON_ID;
+      if (!referredCouponId) {
+        console.error("STRIPE_REFERRAL_REFERRED_COUPON_ID not configured");
+        // Fall back to non-referral flow (trial + promo codes)
+        isReferral = false;
+      } else {
+        // Referral: 50% off first month, no trial
+        // discounts and allow_promotion_codes are mutually exclusive in Stripe API
+        baseParams.discounts = [{ coupon: referredCouponId }];
+        baseParams.subscription_data = { metadata: sharedMetadata };
+      }
+    }
+
+    if (!isReferral) {
       // Default: 7-day trial + allow promotion codes
       baseParams.subscription_data = {
         trial_period_days: 7,
