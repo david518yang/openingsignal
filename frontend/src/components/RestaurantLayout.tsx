@@ -2068,6 +2068,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
               };
 
               try {
+                localStorage.removeItem("os_ref");
                 // Clear session client-side, then hard-reload to ensure all state resets.
                 // (Some map/worker state can keep the UI feeling "logged in" without a reload.)
                 const supabase = getSupabaseClient();

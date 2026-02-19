@@ -338,6 +338,7 @@ export default function TerritoryEntryPage() {
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
+    localStorage.removeItem("os_ref");
     await supabase.auth.signOut();
     router.push("/");
   };

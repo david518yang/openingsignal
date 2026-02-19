@@ -220,6 +220,9 @@ export default function PricingPage() {
       });
 
       if (url) {
+        // Clear referral token after successful checkout creation
+        localStorage.removeItem("os_ref");
+
         await trackEvent("Checkout Redirected", {
           plan_tier: tier,
           billing_cycle: isAnnual ? "annual" : "monthly",
@@ -443,6 +446,7 @@ export default function PricingPage() {
               type="button"
               onClick={async () => {
                 try {
+                  localStorage.removeItem("os_ref");
                   const supabase = getSupabaseClient();
                   if (supabase) {
                     await supabase.auth.signOut({ scope: "local" });

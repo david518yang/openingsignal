@@ -301,6 +301,7 @@ export default function SurveyPage() {
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
+    localStorage.removeItem("os_ref");
     await supabase.auth.signOut();
     router.push("/");
   };
