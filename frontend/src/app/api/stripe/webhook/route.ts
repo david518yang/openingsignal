@@ -314,7 +314,7 @@ export async function POST(req: NextRequest) {
           if (team) {
             await supabaseServer
               .from("profiles")
-              .update({ team_id: null, tier: null })
+              .update({ team_id: null, tier: "free" })
               .eq("team_id", team.id);
 
             console.log(`Webhook: Cleared team_id for all members of team ${team.id}`);
@@ -341,9 +341,9 @@ export async function POST(req: NextRequest) {
           }
 
           await updateProfileByCustomerId(customerId, {
-            tier: null,
+            tier: "free",
             billing_cycle: null,
-            subscription_status: sub.status,
+            subscription_status: "inactive",
             stripe_subscription_id: null,
           });
         }
@@ -357,6 +357,14 @@ export async function POST(req: NextRequest) {
 
         // Skip $0 invoices (e.g. trial starts)
         if (amountPaid <= 0 || !invoiceCustomerId) break;
+
+        // Mark subscription as active on real payment (trial→active conversion, renewals)
+        await updateProfileByCustomerId(invoiceCustomerId, {
+          subscription_status: "active",
+        });
+        console.log(
+          `Webhook: invoice.paid — set subscription_status=active for customer ${invoiceCustomerId}`
+        );
 
         // Atomic claim: update status to "rewarded" and return the row only if it was "completed".
         // This prevents double-reward when two invoice.paid webhooks fire concurrently.

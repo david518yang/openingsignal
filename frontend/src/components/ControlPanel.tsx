@@ -21,7 +21,7 @@ interface ControlPanelProps {
   onRecentlyAddedChange?: (value: boolean) => void;
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
-  userTier?: "basic" | "pro" | "team" | "trial" | null;
+  userTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
   // Secondary quick filters
   quickFilters?: {
     nowOpen: boolean;

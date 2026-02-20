@@ -22,7 +22,7 @@ export interface TeamInfo {
 
 export function usePaidStatus() {
   const [isPaid, setIsPaid] = useState(false);
-  const [userTier, setUserTier] = useState<"basic" | "pro" | "team" | "trial" | null>(null);
+  const [userTier, setUserTier] = useState<"basic" | "pro" | "team" | "trial" | "free" | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -82,7 +82,7 @@ export function usePaidStatus() {
           .eq("user_id", session.user.id)
           .single();
 
-        const tier = profile?.tier as "basic" | "pro" | "team" | "trial" | null;
+        const tier = profile?.tier as "basic" | "pro" | "team" | "trial" | "free" | null;
         const hasTeam = !!profile?.team_id;
         setUserTier(tier);
         setBillingCycle(
@@ -160,7 +160,7 @@ export function usePaidStatus() {
         },
         async (payload: any) => {
           console.log("Real-time update received:", payload);
-          const tier = payload.new?.tier as "basic" | "pro" | "team" | "trial" | null;
+          const tier = payload.new?.tier as "basic" | "pro" | "team" | "trial" | "free" | null;
           const hasTeam = !!payload.new?.team_id;
           setUserTier(tier);
           setBillingCycle(

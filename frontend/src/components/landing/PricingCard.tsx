@@ -21,7 +21,7 @@ interface PricingCardProps {
   onCheckout: () => void;
   loading: boolean;
   isPaid?: boolean;
-  userTier?: "basic" | "pro" | "team" | "trial" | null;
+  userTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
   currentBillingCycle?: "monthly" | "annual" | null;
   subscriptionStatus?: string | null;
   isLoggedIn: boolean;
