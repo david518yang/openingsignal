@@ -54,6 +54,7 @@ interface Person {
   searchbug_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
   searchbug_emails?: string[];
   searchbug_lookup_at?: string;
+  scored_phones?: Array<{ number: string; confidence: number; type: string; sources: string[] }>;
 }
 
 function getDisplayName(restaurant: Restaurant): string {
@@ -555,6 +556,7 @@ export function RestaurantDetailPanel({
           },
           searchbug_phones: result.phones,
           searchbug_emails: result.emails,
+          scored_phones: result.scored_phones,
           searchbug_lookup_at: new Date().toISOString(),
         });
         return next;
@@ -1309,6 +1311,8 @@ export function RestaurantDetailPanel({
                     const phoneDisplay = formatPhoneForDisplay(primaryPhone);
                     const phoneHref = formatPhoneForTel(primaryPhone);
                     const primaryEmail = getPrimaryEmail(mergedPerson);
+                    const topScored = mergedPerson.scored_phones?.[0];
+                    const confidence = topScored?.confidence;
 
                     return (
                       <div
@@ -1334,11 +1338,21 @@ export function RestaurantDetailPanel({
                                 phoneDisplay && phoneHref ? (
                                   <a
                                     href={`tel:${phoneHref}`}
-                                    className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-medium text-green-700 hover:bg-green-100 transition-all"
-                                    title={`Call ${phoneDisplay}`}
+                                    className={cn(
+                                      "flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-all",
+                                      confidence !== undefined && confidence >= 0.65
+                                        ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
+                                        : confidence !== undefined && confidence >= 0.35
+                                        ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                        : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
+                                    )}
+                                    title={`Call ${phoneDisplay}${confidence !== undefined ? ` (${Math.round(confidence * 100)}% confidence${topScored?.sources ? ` — ${topScored.sources.join(", ")}` : ""})` : ""}`}
                                   >
                                     <Phone className="h-3 w-3" />
                                     {phoneDisplay}
+                                    {confidence !== undefined && (
+                                      <span className="opacity-60">{Math.round(confidence * 100)}%</span>
+                                    )}
                                   </a>
                                 ) : (
                                   <span className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-400 italic">

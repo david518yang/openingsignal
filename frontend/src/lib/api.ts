@@ -913,9 +913,18 @@ export interface DeepDiveResult {
   };
 }
 
+export interface ScoredPhone {
+  number: string;
+  confidence: number;
+  type: string;
+  sources: string[];
+  isSubjectPhone: boolean;
+}
+
 export interface SearchBugLookupResult {
   phones: Array<{ number: string; type: string; carrier_type: string; carrier: string; is_subject_phone: boolean }>;
   emails: string[];
+  scored_phones?: ScoredPhone[];
   cached: boolean;
   phone_number: string | null;
   phone_type: string | null;
