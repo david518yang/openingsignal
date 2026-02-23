@@ -180,6 +180,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Plan/tier info for zip code limits
   const { userTier, lookupCount, lookupLimit, lookupLimitReached, refreshLookupCount } = usePaidStatus();
+  const [showLookupBanner, setShowLookupBanner] = useState(false);
 
   // Analytics refs
   const debouncedTrack = useDebouncedTrack(500);
@@ -1332,8 +1333,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       {/* Job Progress Indicator - Shows when a job is active */}
       {jobId && <JobProgressIndicator jobId={jobId} />}
 
-      {/* Lookup Usage Banner */}
-      <LookupUsageBanner lookupCount={lookupCount} lookupLimit={lookupLimit} />
+      {/* Lookup Usage Banner - only shown after a lookup is performed */}
+      {showLookupBanner && (
+        <LookupUsageBanner lookupCount={lookupCount} lookupLimit={lookupLimit} />
+      )}
 
       {/* Mobile Layout - Hidden on desktop via CSS */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">
@@ -2004,7 +2007,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         onClose={() => setIsDetailPanelOpen(false)}
         onPipelineChange={handlePipelineChange}
         lookupLimitReached={lookupLimitReached}
-        onLookupComplete={refreshLookupCount}
+        onLookupComplete={() => { setShowLookupBanner(true); refreshLookupCount(); }}
       />
 
       {/* User menu (bottom-right) */}

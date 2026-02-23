@@ -1330,26 +1330,26 @@ export function RestaurantDetailPanel({
                               <div className="font-medium text-xs text-gray-900 truncate">
                                 {person.name}
                               </div>
-                              <button
-                                onClick={() => handleSearchBugLookup(idx)}
-                                disabled={searchingContacts.has(idx) || !!lookupLimitReached}
-                                className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
-                                title={lookupLimitReached ? "Phone lookup limit reached" : "Look up phone number and email address"}
-                              >
-                                {searchingContacts.has(idx) ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <>
-                                    <Phone className="h-3 w-3" />
-                                    <Mail className="h-3 w-3" />
-                                  </>
-                                )}
-                                {searchingContacts.has(idx)
-                                  ? "Searching..."
-                                  : hasBeenLookedUp
-                                  ? "Refresh"
-                                  : "Lookup"}
-                              </button>
+                              {!hasBeenLookedUp && (
+                                <button
+                                  onClick={() => handleSearchBugLookup(idx)}
+                                  disabled={searchingContacts.has(idx) || !!lookupLimitReached}
+                                  className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
+                                  title={lookupLimitReached ? "Phone lookup limit reached" : "Look up phone number and email address"}
+                                >
+                                  {searchingContacts.has(idx) ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <Phone className="h-3 w-3" />
+                                      <Mail className="h-3 w-3" />
+                                    </>
+                                  )}
+                                  {searchingContacts.has(idx)
+                                    ? "Searching..."
+                                    : "Lookup"}
+                                </button>
+                              )}
                             </div>
                             <div className="text-[11px] text-gray-500 truncate mt-0.5">
                               {normalizePersonRole(mergedPerson).join(", ")}
