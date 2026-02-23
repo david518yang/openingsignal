@@ -153,6 +153,15 @@ export async function POST(request: NextRequest) {
     const person = people[personIndex];
     console.log("[SearchBug] Found person in column:", sourceColumn, "at index:", personIndex, "person:", person);
 
+    // Fetch lookup count for this user
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("searchbug_lookup_count")
+      .eq("user_id", user.id)
+      .single();
+    const currentCount = profile?.searchbug_lookup_count ?? 0;
+    const lookupLimit = 10;
+
     // Cache check
     if (person.searchbug_lookup_at) {
       console.log("[SearchBug] Returning cached result from", person.searchbug_lookup_at);
@@ -163,7 +172,17 @@ export async function POST(request: NextRequest) {
         phone_number: person.contact_info?.phone || person.phone_number || null,
         phone_type: person.phone_type || null,
         contact_info: person.contact_info || null,
+        lookupCount: currentCount,
+        lookupLimit,
       });
+    }
+
+    // Enforce lookup limit before making SearchBug API call
+    if (currentCount >= lookupLimit) {
+      return NextResponse.json(
+        { error: "Phone lookup limit reached", code: "LOOKUP_LIMIT_REACHED" },
+        { status: 429 }
+      );
     }
 
     // Parse name
@@ -318,6 +337,16 @@ export async function POST(request: NextRequest) {
       // Still return results even if cache update fails
     }
 
+    // Increment the user's lookup count
+    const { error: countError } = await supabase
+      .from("profiles")
+      .update({ searchbug_lookup_count: currentCount + 1 })
+      .eq("user_id", user.id);
+
+    if (countError) {
+      console.error("Failed to increment lookup count:", countError);
+    }
+
     return NextResponse.json({
       phones,
       emails,
@@ -325,6 +354,8 @@ export async function POST(request: NextRequest) {
       phone_number: bestPhone || null,
       phone_type: bestPhoneType || null,
       contact_info: contactInfo,
+      lookupCount: currentCount + 1,
+      lookupLimit,
     });
   } catch (e) {
     console.error("SearchBug lookup error:", e);

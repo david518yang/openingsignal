@@ -10,7 +10,6 @@ export interface TeamInfo {
   seatCount: number;
   seatsUsed: number;
   seatsAvailable: number;
-  inviteCode?: string;
   inviteUrl?: string;
   ownerUsesSeat: boolean;
   members?: Array<{
@@ -33,6 +32,9 @@ export function usePaidStatus() {
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(
     null
   );
+  const [lookupCount, setLookupCount] = useState(0);
+  const lookupLimit = 10;
+  const lookupLimitReached = lookupCount >= lookupLimit;
 
   const fetchTeamInfo = useCallback(async (accessToken: string) => {
     try {
@@ -78,17 +80,18 @@ export function usePaidStatus() {
         // Get user profile to check tier status and team_id
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id, billing_cycle, subscription_status")
+          .select("tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count")
           .eq("user_id", session.user.id)
           .single();
 
         const tier = profile?.tier as "basic" | "pro" | "team" | "trial" | "free" | null;
         const hasTeam = !!profile?.team_id;
-        setUserTier(tier);
+        setUserTier(tier ?? (hasTeam ? "team" : null));
         setBillingCycle(
           (profile?.billing_cycle as "monthly" | "annual" | null) ?? null
         );
         setSubscriptionStatus((profile?.subscription_status as string | null) ?? null);
+        setLookupCount(profile?.searchbug_lookup_count ?? 0);
 
         // User has paid access if:
         // 1. They have basic tier (basic subscriber)
@@ -162,7 +165,7 @@ export function usePaidStatus() {
           console.log("Real-time update received:", payload);
           const tier = payload.new?.tier as "basic" | "pro" | "team" | "trial" | "free" | null;
           const hasTeam = !!payload.new?.team_id;
-          setUserTier(tier);
+          setUserTier(tier ?? (hasTeam ? "team" : null));
           setBillingCycle(
             (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null
           );
@@ -170,6 +173,7 @@ export function usePaidStatus() {
             (payload.new?.subscription_status as string | null) ?? null
           );
           setIsPaid(tier === "basic" || tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
+          setLookupCount(payload.new?.searchbug_lookup_count ?? 0);
 
           // Refresh team info on profile change
           const {
@@ -203,6 +207,23 @@ export function usePaidStatus() {
     }
   }, [fetchTeamInfo]);
 
+  // Function to manually refresh lookup count
+  const refreshLookupCount = useCallback(async () => {
+    if (!userId) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const { data } = await supabase
+      .from("profiles")
+      .select("searchbug_lookup_count")
+      .eq("user_id", userId)
+      .single();
+
+    if (data) {
+      setLookupCount(data.searchbug_lookup_count ?? 0);
+    }
+  }, [userId]);
+
   return {
     isPaid,
     userTier,
@@ -212,5 +233,9 @@ export function usePaidStatus() {
     subscriptionStatus,
     teamInfo,
     refreshTeamInfo,
+    lookupCount,
+    lookupLimit,
+    lookupLimitReached,
+    refreshLookupCount,
   };
 }

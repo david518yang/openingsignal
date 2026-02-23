@@ -48,6 +48,7 @@ import { PeopleDiveModal } from "./PeopleDiveModal";
 import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase-client";
 import { JobProgressIndicator } from "./JobProgressIndicator";
+import { LookupUsageBanner } from "./LookupUsageBanner";
 import { trackEvent } from "@/lib/mixpanel";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
@@ -178,7 +179,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
 
   // Plan/tier info for zip code limits
-  const { userTier } = usePaidStatus();
+  const { userTier, lookupCount, lookupLimit, lookupLimitReached, refreshLookupCount } = usePaidStatus();
 
   // Analytics refs
   const debouncedTrack = useDebouncedTrack(500);
@@ -1331,6 +1332,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       {/* Job Progress Indicator - Shows when a job is active */}
       {jobId && <JobProgressIndicator jobId={jobId} />}
 
+      {/* Lookup Usage Banner */}
+      <LookupUsageBanner lookupCount={lookupCount} lookupLimit={lookupLimit} />
+
       {/* Mobile Layout - Hidden on desktop via CSS */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">
         {/* Mobile Header */}
@@ -1999,6 +2003,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         isOpen={isDetailPanelOpen}
         onClose={() => setIsDetailPanelOpen(false)}
         onPipelineChange={handlePipelineChange}
+        lookupLimitReached={lookupLimitReached}
+        onLookupComplete={refreshLookupCount}
       />
 
       {/* User menu (bottom-right) */}

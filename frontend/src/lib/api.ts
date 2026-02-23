@@ -920,6 +920,8 @@ export interface SearchBugLookupResult {
   phone_number: string | null;
   phone_type: string | null;
   contact_info: { phone: string | null; email: string | null } | null;
+  lookupCount?: number;
+  lookupLimit?: number;
 }
 
 export async function searchbugLookup(
@@ -942,6 +944,14 @@ export async function searchbugLookup(
 
   if (!response.ok) {
     const errorBody = await response.text();
+    try {
+      const parsed = JSON.parse(errorBody);
+      if (parsed.code === "LOOKUP_LIMIT_REACHED") {
+        throw new Error("LOOKUP_LIMIT_REACHED");
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message === "LOOKUP_LIMIT_REACHED") throw e;
+    }
     throw new Error(`SearchBug lookup failed: ${response.statusText} - ${errorBody}`);
   }
 

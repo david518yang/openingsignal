@@ -39,6 +39,8 @@ interface RestaurantDetailPanelProps {
   isOpen: boolean;
   onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
+  lookupLimitReached?: boolean;
+  onLookupComplete?: () => void;
 }
 
 interface Person {
@@ -265,6 +267,8 @@ export function RestaurantDetailPanel({
   isOpen,
   onClose,
   onPipelineChange,
+  lookupLimitReached,
+  onLookupComplete,
 }: RestaurantDetailPanelProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
@@ -511,6 +515,7 @@ export function RestaurantDetailPanel({
   const handleSearchBugLookup = async (personIndex: number) => {
     const person = allPeople[personIndex];
     if (!person || !restaurant || searchingContacts.has(personIndex)) return;
+    if (lookupLimitReached) return;
 
     setSearchingContacts((prev) => new Set(prev).add(personIndex));
     setSearchErrors((prev) => {
@@ -554,16 +559,21 @@ export function RestaurantDetailPanel({
         });
         return next;
       });
+      onLookupComplete?.();
     } catch (err) {
       console.error("SearchBug lookup error:", err);
+      const isLimitReached = err instanceof Error && err.message === "LOOKUP_LIMIT_REACHED";
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
           personIndex,
-          err instanceof Error ? err.message : "Lookup failed"
+          isLimitReached ? "Phone lookup limit reached" : (err instanceof Error ? err.message : "Lookup failed")
         );
         return next;
       });
+      if (isLimitReached) {
+        onLookupComplete?.();
+      }
     } finally {
       setSearchingContacts((prev) => {
         const next = new Set(prev);
@@ -1322,9 +1332,9 @@ export function RestaurantDetailPanel({
                               </div>
                               <button
                                 onClick={() => handleSearchBugLookup(idx)}
-                                disabled={searchingContacts.has(idx)}
+                                disabled={searchingContacts.has(idx) || !!lookupLimitReached}
                                 className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
-                                title="Look up phone number and email address"
+                                title={lookupLimitReached ? "Phone lookup limit reached" : "Look up phone number and email address"}
                               >
                                 {searchingContacts.has(idx) ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
