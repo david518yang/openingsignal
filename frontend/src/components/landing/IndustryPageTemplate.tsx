@@ -171,7 +171,7 @@ export default function IndustryPageTemplate({
                     href={session ? "/restaurantmap" : "/sign-up"}
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-600"
                   >
-                    Start 7-Day Trial
+                    Start Free Trial
                     <ArrowUpRight size={16} />
                   </Link>
                   <Link
@@ -384,7 +384,7 @@ export default function IndustryPageTemplate({
             <div className="bg-white rounded-xl p-6 border border-[#E5E7EB] border-l-4 border-l-emerald-500 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{finalHeadline}</h2>
-                <p className="text-sm text-slate-500 mt-1">Start your 7-day free trial today.</p>
+                <p className="text-sm text-slate-500 mt-1">Start your 30-day free trial today.</p>
               </div>
               <div className="flex gap-3">
                 <Link

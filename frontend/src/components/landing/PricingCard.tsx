@@ -317,7 +317,7 @@ export default function PricingCard({
           </a>
         ) : !isLoggedIn ? (
           <a href="/sign-up" className={`w-full ${primaryButton}`}>
-            {hasReferral && !isTeam ? "Select Plan" : "Start 7-Day Trial"}
+            {hasReferral && !isTeam ? "Select Plan" : "Start Free Trial"}
           </a>
         ) : isPaid ? (
           <button
@@ -333,7 +333,7 @@ export default function PricingCard({
             disabled={loading}
             className={`w-full ${primaryButton}`}
           >
-            {loading ? "..." : hasReferral && !isTeam ? "Get 50% Off" : "Start 7-Day Trial"}
+            {loading ? "..." : hasReferral && !isTeam ? "Get 50% Off" : "Start Free Trial"}
           </button>
         )}
       </div>

@@ -17,7 +17,7 @@ const faqs = [
   {
     question: "Can I try it before committing?",
     answer:
-      "Yes! We offer a 7-day free trial so you can see the quality of leads in your territory before committing to a subscription. No credit card required.",
+      "Yes! We offer a 30-day free trial so you can see the quality of leads in your territory before committing to a subscription. No credit card required.",
   },
   {
     question: "Do you integrate with my CRM?",

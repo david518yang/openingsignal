@@ -230,9 +230,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (!isReferral) {
-      // Default: 7-day trial + allow promotion codes
+      // Default: 30-day trial + allow promotion codes
       baseParams.subscription_data = {
-        trial_period_days: 7,
+        trial_period_days: 30,
         metadata: sharedMetadata,
       };
       baseParams.allow_promotion_codes = true;
