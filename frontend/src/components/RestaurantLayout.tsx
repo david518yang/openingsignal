@@ -48,7 +48,7 @@ import { PeopleDiveModal } from "./PeopleDiveModal";
 import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase-client";
 import { JobProgressIndicator } from "./JobProgressIndicator";
-import { LookupUsageBanner } from "./LookupUsageBanner";
+import { LookupUsageToast } from "./LookupUsageBanner";
 import { trackEvent } from "@/lib/mixpanel";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
@@ -1333,10 +1333,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       {/* Job Progress Indicator - Shows when a job is active */}
       {jobId && <JobProgressIndicator jobId={jobId} />}
 
-      {/* Lookup Usage Banner - only shown after a lookup is performed */}
-      {showLookupBanner && (
-        <LookupUsageBanner lookupCount={lookupCount} lookupLimit={lookupLimit} />
-      )}
+      {/* Lookup Usage Toast - slides in from top-right after a lookup */}
+      <LookupUsageToast
+        lookupCount={lookupCount}
+        lookupLimit={lookupLimit}
+        show={showLookupBanner}
+        onDismiss={() => setShowLookupBanner(false)}
+      />
 
       {/* Mobile Layout - Hidden on desktop via CSS */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">

@@ -1330,7 +1330,22 @@ export function RestaurantDetailPanel({
                               <div className="font-medium text-xs text-gray-900 truncate">
                                 {person.name}
                               </div>
-                              {!hasBeenLookedUp && (
+                              {hasBeenLookedUp ? (
+                                phoneDisplay && phoneHref ? (
+                                  <a
+                                    href={`tel:${phoneHref}`}
+                                    className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-medium text-green-700 hover:bg-green-100 transition-all"
+                                    title={`Call ${phoneDisplay}`}
+                                  >
+                                    <Phone className="h-3 w-3" />
+                                    {phoneDisplay}
+                                  </a>
+                                ) : (
+                                  <span className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-400 italic">
+                                    No phone found
+                                  </span>
+                                )
+                              ) : (
                                 <button
                                   onClick={() => handleSearchBugLookup(idx)}
                                   disabled={searchingContacts.has(idx) || !!lookupLimitReached}
@@ -1356,31 +1371,15 @@ export function RestaurantDetailPanel({
                               {mergedPerson.address && ` · ${mergedPerson.address}`}
                             </div>
 
-                            {(phoneDisplay || primaryEmail || hasBeenLookedUp) && (
-                              <div className="mt-1.5 space-y-1">
-                                {phoneDisplay && phoneHref && (
-                                  <a
-                                    href={`tel:${phoneHref}`}
-                                    className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
-                                  >
-                                    <Phone className="h-3 w-3 flex-shrink-0 text-blue-500" />
-                                    <span>{phoneDisplay}</span>
-                                  </a>
-                                )}
-                                {primaryEmail && (
-                                  <a
-                                    href={`mailto:${primaryEmail}`}
-                                    className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
-                                  >
-                                    <Mail className="h-3 w-3 flex-shrink-0 text-blue-500" />
-                                    <span className="truncate">{primaryEmail}</span>
-                                  </a>
-                                )}
-                                {!phoneDisplay && !primaryEmail && hasBeenLookedUp && (
-                                  <p className="text-[11px] italic text-gray-400">
-                                    No direct phone or email found
-                                  </p>
-                                )}
+                            {primaryEmail && (
+                              <div className="mt-1">
+                                <a
+                                  href={`mailto:${primaryEmail}`}
+                                  className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
+                                >
+                                  <Mail className="h-3 w-3 flex-shrink-0 text-blue-500" />
+                                  <span className="truncate">{primaryEmail}</span>
+                                </a>
                               </div>
                             )}
 
