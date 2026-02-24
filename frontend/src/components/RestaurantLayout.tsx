@@ -519,11 +519,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, []);
 
   const handleDeepDive = async (restaurant: Restaurant) => {
+    // Reset state BEFORE opening modal to prevent stale data from showing
+    setDeepDiveResults(null);
+    setDeepDiveError(null);
+    setIsDeepDiveLoading(true);
     setSelectedRestaurantForDive(restaurant);
     setIsDeepDiveOpen(true);
-    setIsDeepDiveLoading(true);
-    setDeepDiveError(null);
-    setDeepDiveResults(null);
 
     const streamStartTime = Date.now();
     console.log("🚀 DEEP_DIVE_START", {
@@ -628,11 +629,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   };
 
   const handlePeopleDive = async (restaurant: Restaurant) => {
+    // Reset state BEFORE opening modal to prevent stale data from showing
+    setPeopleDiveResults(null);
+    setPeopleDiveError(null);
+    setIsPeopleDiveLoading(true);
     setSelectedRestaurantForPeopleDive(restaurant);
     setIsPeopleDiveOpen(true);
-    setIsPeopleDiveLoading(true);
-    setPeopleDiveError(null);
-    setPeopleDiveResults(null);
 
     const startTime = Date.now();
     const stepTimings: { [key: string]: number } = {};
@@ -1826,7 +1828,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             </div>
           </div>
         </div>
-        <div className="flex-1 h-full overflow-hidden">
+        <div className="flex-1 h-full overflow-hidden relative">
           <RestaurantMap
             restaurants={sortedRestaurants}
             selectedRestaurant={selectedRestaurant}
@@ -1834,11 +1836,103 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             onRestaurantDeselect={() => setSelectedRestaurant(null)}
             onRestaurantsUpdate={handleRestaurantsUpdate}
           />
+
+          {/* Desktop Selected Restaurant Card - appears at bottom of map when restaurant selected */}
+          {selectedRestaurant && (
+            <div className="absolute bottom-4 left-4 right-4 z-40 hidden md:block">
+              <div className="bg-white rounded-lg shadow-xl border border-gray-200 p-4 max-w-2xl mx-auto hover:shadow-2xl transition-shadow duration-200">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-bold text-gray-900 truncate">
+                      {selectedRestaurant.restaurant_name ||
+                        selectedRestaurant.dba_name ||
+                        selectedRestaurant.llc_name}
+                    </h3>
+                    <p className="text-sm text-gray-600 mt-1">
+                      {selectedRestaurant.address}
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedRestaurant(null)}
+                    className="p-1 h-8 w-8 flex-shrink-0 hover:bg-gray-100 rounded-full"
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-500">Confidence:</span>
+                    <span className="font-medium">
+                      {selectedRestaurant.confidence_score?.toFixed(0) || 0}
+                      /100
+                    </span>
+                  </div>
+
+                  {selectedRestaurant.concept_type && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-500">Type:</span>
+                      <span className="font-medium capitalize">
+                        {selectedRestaurant.concept_type.replace("_", " ")}
+                      </span>
+                    </div>
+                  )}
+
+                  {selectedRestaurant.start_date && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-500">Start Date:</span>
+                      <span className="font-medium">
+                        {new Date(
+                          selectedRestaurant.start_date
+                        ).toLocaleDateString()}
+                      </span>
+                    </div>
+                  )}
+
+                  {selectedRestaurant.alcohol_license_status && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-500">Alcohol:</span>
+                      <span className="font-medium capitalize">
+                        {selectedRestaurant.alcohol_license_status}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-3 pt-3 border-t border-gray-200">
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => {
+                        handleViewDetails(selectedRestaurant);
+                      }}
+                      className="flex-1"
+                      size="sm"
+                    >
+                      View Details
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        handleDeepDive(selectedRestaurant);
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                    >
+                      Deep Dive
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {selectedRestaurantForDive && (
         <DeepDiveModal
+          key={`deep-dive-${selectedRestaurantForDive.id}`}
           isOpen={isDeepDiveOpen}
           onClose={() => setIsDeepDiveOpen(false)}
           restaurantName={
@@ -1856,6 +1950,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
       {selectedRestaurantForPeopleDive && (
         <PeopleDiveModal
+          key={`people-dive-${selectedRestaurantForPeopleDive.id}`}
           isOpen={isPeopleDiveOpen}
           onClose={() => setIsPeopleDiveOpen(false)}
           entityName={
