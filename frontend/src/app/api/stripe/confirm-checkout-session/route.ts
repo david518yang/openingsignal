@@ -147,7 +147,8 @@ export async function POST(req: NextRequest) {
       console.log(`Successfully set tier=${tier} for user ${user.id}`);
     }
 
-    return NextResponse.json({ confirmed: isPaid });
+    const tier = isPaid ? (session.metadata?.tier || "pro") : null;
+    return NextResponse.json({ confirmed: isPaid, tier });
   } catch (e) {
     console.error("Confirm checkout session error:", e);
     return NextResponse.json(

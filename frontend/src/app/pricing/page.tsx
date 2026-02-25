@@ -338,7 +338,7 @@ export default function PricingPage() {
           </p>
 
           {/* Pricing Cards - Grid */}
-          <div className={`mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:gap-6 ${hasReferral ? "md:grid-cols-2 max-w-3xl mx-auto" : "md:grid-cols-3"}`}>
+          <div className="mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:gap-6 md:grid-cols-3">
             <PricingCard
               tier="basic"
               isAnnual={isAnnual}
@@ -367,23 +367,22 @@ export default function PricingPage() {
               calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               hasReferral={hasReferral}
             />
-            {!hasReferral && (
-              <PricingCard
-                tier="team"
-                isAnnual={isAnnual}
-                seats={teamSeats}
-                onSeatsChange={setTeamSeats}
-                onCheckout={() => handleCheckout("team")}
-                loading={loading}
-                isPaid={isPaid}
-                userTier={userTier}
-                currentBillingCycle={billingCycle}
-                subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
-                onManageSubscription={handleManageSubscription}
-                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-              />
-            )}
+            <PricingCard
+              tier="team"
+              isAnnual={isAnnual}
+              seats={teamSeats}
+              onSeatsChange={setTeamSeats}
+              onCheckout={() => handleCheckout("team")}
+              loading={loading}
+              isPaid={isPaid}
+              userTier={userTier}
+              currentBillingCycle={billingCycle}
+              subscriptionStatus={subscriptionStatus}
+              isLoggedIn={isLoggedIn}
+              onManageSubscription={handleManageSubscription}
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+              hasReferral={hasReferral}
+            />
           </div>
 
           {error && (
