@@ -1,7 +1,12 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Restaurant, RestaurantAPI, searchbugLookup } from "@/lib/api";
+import {
+  Restaurant,
+  RestaurantAPI,
+  enrichContact,
+  PDLEnrichmentSummary,
+} from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
@@ -56,10 +61,11 @@ interface Person {
   phone_type?: string;
   address?: string;
   contact_info?: { phone?: string | null; email?: string | null } | null;
-  searchbug_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
-  searchbug_emails?: string[];
-  searchbug_lookup_at?: string;
+  pdl_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
+  pdl_emails?: string[];
   scored_phones?: Array<{ number: string; confidence: number; type: string; sources: string[] }>;
+  pdl_lookup_at?: string;
+  pdl_enrichment?: PDLEnrichmentSummary | null;
 }
 
 function getDisplayName(restaurant: Restaurant): string {
@@ -108,7 +114,7 @@ function formatPhoneForTel(phone: string | null | undefined): string | null {
 function getPrimaryEmail(person: Person): string | null {
   const contactEmail = person.contact_info?.email?.trim();
   if (contactEmail) return contactEmail;
-  const lookupEmail = person.searchbug_emails?.find((email) => email?.trim());
+  const lookupEmail = person.pdl_emails?.find((email) => email?.trim());
   return lookupEmail?.trim() || null;
 }
 
@@ -117,7 +123,7 @@ function getPrimaryPhone(person: Person): string | null {
   if (directPhone) return directPhone;
   const contactPhone = person.contact_info?.phone?.trim();
   if (contactPhone) return contactPhone;
-  const lookupPhone = person.searchbug_phones?.find((entry) => entry?.number?.trim());
+  const lookupPhone = person.pdl_phones?.find((entry) => entry?.number?.trim());
   return lookupPhone?.number?.trim() || null;
 }
 
@@ -137,6 +143,27 @@ function getInitials(name: string): string {
     return parts[0].slice(0, 2).toUpperCase();
   }
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function getConfidenceClasses(confidence: number): string {
+  if (confidence >= 0.75) {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  }
+  if (confidence >= 0.55) {
+    return "bg-blue-50 text-blue-700 border-blue-200";
+  }
+  if (confidence >= 0.35) {
+    return "bg-amber-50 text-amber-700 border-amber-200";
+  }
+  return "bg-gray-50 text-gray-700 border-gray-200";
+}
+
+function getConfidenceLabel(confidence: number | null | undefined): string {
+  if (typeof confidence !== "number") return "Pending";
+  if (confidence >= 0.75) return "High";
+  if (confidence >= 0.55) return "Medium";
+  if (confidence >= 0.35) return "Low";
+  return "Needs review";
 }
 
 const avatarColors = [
@@ -478,9 +505,11 @@ export function RestaurantDetailPanel({
     phone_type: p.phone_type,
     address: p.address,
     contact_info: p.contact_info || null,
-    searchbug_phones: p.searchbug_phones,
-    searchbug_emails: p.searchbug_emails,
-    searchbug_lookup_at: p.searchbug_lookup_at,
+    pdl_phones: p.pdl_phones,
+    pdl_emails: p.pdl_emails,
+    scored_phones: p.scored_phones,
+    pdl_lookup_at: p.pdl_lookup_at,
+    pdl_enrichment: p.pdl_enrichment,
   });
 
   // SOS Organizers first (highest priority)
@@ -522,7 +551,7 @@ export function RestaurantDetailPanel({
     });
   }
 
-  const handleSearchBugLookup = async (personIndex: number) => {
+  const handleContactEnrichment = async (personIndex: number) => {
     const person = allPeople[personIndex];
     if (!person || !restaurant || searchingContacts.has(personIndex)) return;
     if (lookupLimitReached) return;
@@ -541,7 +570,7 @@ export function RestaurantDetailPanel({
         : null;
       const accessToken = session?.access_token;
 
-      const result = await searchbugLookup(
+      const result = await enrichContact(
         {
           restaurantId: restaurant.id,
           personName: person.name,
@@ -556,6 +585,7 @@ export function RestaurantDetailPanel({
           result.phone_number || result.contact_info?.phone || null;
         const resolvedEmail =
           result.contact_info?.email || result.emails?.[0] || null;
+        const lookedUpAt = new Date().toISOString();
         next.set(personIndex, {
           phone_number: resolvedPhone || undefined,
           phone_type: result.phone_type || undefined,
@@ -563,22 +593,25 @@ export function RestaurantDetailPanel({
             phone: resolvedPhone,
             email: resolvedEmail,
           },
-          searchbug_phones: result.phones,
-          searchbug_emails: result.emails,
+          pdl_phones: result.phones,
+          pdl_emails: result.emails,
           scored_phones: result.scored_phones,
-          searchbug_lookup_at: new Date().toISOString(),
+          pdl_lookup_at: lookedUpAt,
+          pdl_enrichment: result.pdl_enrichment,
         });
         return next;
       });
       onLookupComplete?.();
     } catch (err) {
-      console.error("SearchBug lookup error:", err);
+      console.error("Contact enrichment error:", err);
       const isLimitReached = err instanceof Error && err.message === "LOOKUP_LIMIT_REACHED";
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
           personIndex,
-          isLimitReached ? "Phone lookup limit reached" : (err instanceof Error ? err.message : "Lookup failed")
+          isLimitReached
+            ? "Phone lookup limit reached"
+            : "Unable to load contact details right now."
         );
         return next;
       });
@@ -632,7 +665,7 @@ export function RestaurantDetailPanel({
       {/* Header */}
       <div className="z-10 rounded-t-xl bg-white p-3 pb-2 md:rounded-t-2xl md:p-4 md:pb-2">
         <div className="mb-2 flex items-start justify-between gap-3 md:mb-3">
-          <div className="flex-1 min-w-0 pr-8">
+          <div className="flex-1 min-w-0 pr-12">
             <h2 className="text-base font-semibold leading-tight text-gray-900 md:text-lg">
               {displayName}
             </h2>
@@ -645,12 +678,15 @@ export function RestaurantDetailPanel({
               </div>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="absolute right-3 top-3 rounded-lg p-1.5 transition-colors hover:bg-gray-100 md:right-4 md:top-4"
-          >
-            <X className="w-5 h-5 text-gray-500" />
-          </button>
+          <div className="absolute right-3 top-3 md:right-4 md:top-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+            >
+              <X className="w-5 h-5 text-gray-500" />
+            </button>
+          </div>
         </div>
 
         {/* Last updated indicator */}
@@ -1341,21 +1377,81 @@ export function RestaurantDetailPanel({
               {expandedSections.contacts && (
                 <div className="space-y-1.5">
                   {allPeople.slice(0, 10).map((person, idx) => {
-                    // Merge any local overrides from SearchBug lookups
+                    // Merge any local overrides from enrichment lookups.
                     const overrides = contactOverrides.get(idx);
                     const mergedPerson = overrides ? { ...person, ...overrides } : person;
-                    const hasBeenLookedUp = Boolean(mergedPerson.searchbug_lookup_at);
                     const primaryPhone = getPrimaryPhone(mergedPerson);
                     const phoneDisplay = formatPhoneForDisplay(primaryPhone);
                     const phoneHref = formatPhoneForTel(primaryPhone);
                     const primaryEmail = getPrimaryEmail(mergedPerson);
                     const topScored = mergedPerson.scored_phones?.[0];
-                    const confidence = topScored?.confidence;
+                    const pdl = mergedPerson.pdl_enrichment || null;
+                    const confidence =
+                      typeof pdl?.confidence === "number"
+                        ? pdl.confidence
+                        : topScored?.confidence;
+                    const confidencePercent =
+                      confidence !== undefined ? Math.round(confidence * 100) : null;
+                    const isLoading = searchingContacts.has(idx);
+                    const confidenceLabel = getConfidenceLabel(confidence);
+                    const lastEnrichedAt = mergedPerson.pdl_lookup_at
+                      ? formatDate(mergedPerson.pdl_lookup_at)
+                      : null;
+                    const primaryPhoneKey = primaryPhone
+                      ? primaryPhone.replace(/\D/g, "")
+                      : "";
+                    const additionalPhones = (mergedPerson.pdl_phones || [])
+                      .map((entry) => entry?.number?.trim() || "")
+                      .filter((value) => Boolean(value))
+                      .filter(
+                        (value, valueIndex, arr) =>
+                          arr.findIndex(
+                            (candidate) =>
+                              candidate.replace(/\D/g, "") === value.replace(/\D/g, "")
+                          ) === valueIndex
+                      )
+                      .filter(
+                        (value) =>
+                          !primaryPhoneKey ||
+                          value.replace(/\D/g, "") !== primaryPhoneKey
+                      )
+                      .slice(0, 2);
+                    const additionalEmails = (mergedPerson.pdl_emails || [])
+                      .map((email) => email?.trim() || "")
+                      .filter((email) => Boolean(email))
+                      .filter(
+                        (email, emailIndex, arr) =>
+                          arr.findIndex(
+                            (candidate) =>
+                              candidate.toLowerCase() === email.toLowerCase()
+                          ) === emailIndex
+                      )
+                      .filter(
+                        (email) =>
+                          !primaryEmail ||
+                          email.toLowerCase() !== primaryEmail.toLowerCase()
+                      )
+                      .slice(0, 2);
+                    const hasDirectContact = Boolean(phoneDisplay || primaryEmail);
+                    const hasAdditionalContact =
+                      additionalPhones.length > 0 || additionalEmails.length > 0;
+                    const hasConfidenceValue =
+                      confidencePercent !== null &&
+                      (confidencePercent > 0 || hasDirectContact || hasAdditionalContact);
+                    const statusText = isLoading
+                      ? "Finding contact details..."
+                      : hasDirectContact
+                      ? "Direct contact available"
+                      : pdl?.availability_only
+                      ? "Possible match found, but no direct phone/email."
+                      : mergedPerson.pdl_lookup_at
+                      ? "No direct contact details found."
+                      : "Not enriched yet.";
 
                     return (
                       <div
                         key={idx}
-                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-2"
+                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-2.5"
                       >
                         <div className="flex items-start gap-2.5">
                           {/* Avatar */}
@@ -1372,68 +1468,136 @@ export function RestaurantDetailPanel({
                               <div className="font-medium text-xs text-gray-900 truncate">
                                 {person.name}
                               </div>
-                              {hasBeenLookedUp ? (
-                                phoneDisplay && phoneHref ? (
-                                  <a
-                                    href={`tel:${phoneHref}`}
-                                    className={cn(
-                                      "flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-all",
-                                      confidence !== undefined && confidence >= 0.65
-                                        ? "border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
-                                        : confidence !== undefined && confidence >= 0.35
-                                        ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                        : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
-                                    )}
-                                    title={`Call ${phoneDisplay}${confidence !== undefined ? ` (${Math.round(confidence * 100)}% confidence${topScored?.sources ? ` — ${topScored.sources.join(", ")}` : ""})` : ""}`}
-                                  >
-                                    <Phone className="h-3 w-3" />
-                                    {phoneDisplay}
-                                    {confidence !== undefined && (
-                                      <span className="opacity-60">{Math.round(confidence * 100)}%</span>
-                                    )}
-                                  </a>
+                              <button
+                                onClick={() => handleContactEnrichment(idx)}
+                                disabled={isLoading || !!lookupLimitReached}
+                                className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
+                                title={
+                                  lookupLimitReached
+                                    ? "Phone lookup limit reached"
+                                    : "Find phone and email"
+                                }
+                              >
+                                {isLoading ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
                                 ) : (
-                                  <span className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-400 italic">
-                                    No phone found
-                                  </span>
-                                )
-                              ) : (
-                                <button
-                                  onClick={() => handleSearchBugLookup(idx)}
-                                  disabled={searchingContacts.has(idx) || !!lookupLimitReached}
-                                  className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
-                                  title={lookupLimitReached ? "Phone lookup limit reached" : "Look up phone number and email address"}
-                                >
-                                  {searchingContacts.has(idx) ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <>
-                                      <Phone className="h-3 w-3" />
-                                      <Mail className="h-3 w-3" />
-                                    </>
-                                  )}
-                                  {searchingContacts.has(idx)
-                                    ? "Searching..."
-                                    : "Lookup"}
-                                </button>
-                              )}
+                                  <>
+                                    <Phone className="h-3 w-3" />
+                                    <Mail className="h-3 w-3" />
+                                  </>
+                                )}
+                                {isLoading ? "Enriching..." : "Enrich"}
+                              </button>
                             </div>
                             <div className="text-[11px] text-gray-500 truncate mt-0.5">
                               {normalizePersonRole(mergedPerson).join(", ")}
                               {mergedPerson.address && ` · ${mergedPerson.address}`}
                             </div>
 
-                            {primaryEmail && (
-                              <div className="mt-1">
-                                <a
-                                  href={`mailto:${primaryEmail}`}
-                                  className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
-                                >
-                                  <Mail className="h-3 w-3 flex-shrink-0 text-blue-500" />
-                                  <span className="truncate">{primaryEmail}</span>
-                                </a>
+                            <div className="mt-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5">
+                              <div className="grid grid-cols-[70px_1fr] gap-x-2 gap-y-1 text-[11px]">
+                                <span className="text-gray-500">Phone</span>
+                                <div className="min-w-0">
+                                  {isLoading ? (
+                                    <div className="h-3.5 w-32 animate-pulse rounded bg-gray-200" />
+                                  ) : phoneDisplay && phoneHref ? (
+                                    <a
+                                      href={`tel:${phoneHref}`}
+                                      className="font-medium text-blue-700 hover:underline"
+                                      title={`Call ${phoneDisplay}`}
+                                    >
+                                      {phoneDisplay}
+                                    </a>
+                                  ) : (
+                                    <span className="text-gray-400">Not available</span>
+                                  )}
+                                </div>
+
+                                <span className="text-gray-500">Email</span>
+                                <div className="min-w-0">
+                                  {isLoading ? (
+                                    <div className="h-3.5 w-40 animate-pulse rounded bg-gray-200" />
+                                  ) : primaryEmail ? (
+                                    <a
+                                      href={`mailto:${primaryEmail}`}
+                                      className="truncate text-blue-700 hover:underline"
+                                    >
+                                      {primaryEmail}
+                                    </a>
+                                  ) : (
+                                    <span className="text-gray-400">Not available</span>
+                                  )}
+                                </div>
+
+                                <span className="text-gray-500">Confidence</span>
+                                <div className="min-w-0">
+                                  {isLoading ? (
+                                    <div className="h-3.5 w-24 animate-pulse rounded bg-gray-200" />
+                                  ) : (
+                                    <span
+                                      className={cn(
+                                        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                                        hasConfidenceValue
+                                          ? getConfidenceClasses(confidence || 0)
+                                          : "border-gray-200 bg-white text-gray-500"
+                                      )}
+                                    >
+                                      {hasConfidenceValue
+                                        ? `${confidencePercent}% ${confidenceLabel}`
+                                        : mergedPerson.pdl_lookup_at
+                                        ? "Pending"
+                                        : "Pending"}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            )}
+
+                              {hasAdditionalContact && !isLoading && (
+                                <div className="mt-1.5 space-y-1 border-t border-gray-200 pt-1.5 text-[11px] text-gray-600">
+                                  {additionalPhones.length > 0 && (
+                                    <div className="truncate">
+                                      More phones:{" "}
+                                      {additionalPhones.map((phone, phoneIndex) => {
+                                        const display = formatPhoneForDisplay(phone) || phone;
+                                        const href = formatPhoneForTel(phone) || phone;
+                                        return (
+                                          <span key={`${phone}-${phoneIndex}`}>
+                                            {phoneIndex > 0 ? ", " : ""}
+                                            <a
+                                              href={`tel:${href}`}
+                                              className="text-blue-600 hover:underline"
+                                            >
+                                              {display}
+                                            </a>
+                                          </span>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                  {additionalEmails.length > 0 && (
+                                    <div className="truncate">
+                                      More emails:{" "}
+                                      {additionalEmails.map((email, emailIndex) => (
+                                        <span key={`${email}-${emailIndex}`}>
+                                          {emailIndex > 0 ? ", " : ""}
+                                          <a
+                                            href={`mailto:${email}`}
+                                            className="text-blue-600 hover:underline"
+                                          >
+                                            {email}
+                                          </a>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <p className="mt-1 text-[11px] text-gray-500">
+                              {statusText}
+                              {lastEnrichedAt ? ` • Updated ${lastEnrichedAt}` : ""}
+                            </p>
 
                             {/* Search error */}
                             {searchErrors.has(idx) && (

@@ -362,10 +362,10 @@ export async function POST(req: NextRequest) {
         // Also reset phone lookup credits for the new billing cycle
         await updateProfileByCustomerId(invoiceCustomerId, {
           subscription_status: "active",
-          searchbug_lookup_count: 0,
+          pdl_enrichment_count: 0,
         });
         console.log(
-          `Webhook: invoice.paid — set subscription_status=active, reset searchbug_lookup_count for customer ${invoiceCustomerId}`
+          `Webhook: invoice.paid — set subscription_status=active, reset pdl_enrichment_count for customer ${invoiceCustomerId}`
         );
 
         // Atomic claim: update status to "rewarded" and return the row only if it was "completed".

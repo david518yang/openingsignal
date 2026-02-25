@@ -3,7 +3,7 @@
 import { CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { WebPresenceSection } from "./WebPresenceSection";
-import { Restaurant, searchbugLookup } from "../lib/api";
+import { Restaurant, enrichContact } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import {
   MapPin,
@@ -33,9 +33,9 @@ interface Contact {
   phone_number?: string;
   phone_type?: string;
   email?: string;
-  searchbug_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
-  searchbug_emails?: string[];
-  searchbug_lookup_at?: string;
+  pdl_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
+  pdl_emails?: string[];
+  pdl_lookup_at?: string;
   address?: string;
 }
 
@@ -211,7 +211,7 @@ export function RestaurantCard({
   const [revealedPhones, setRevealedPhones] = useState<Set<number>>(new Set());
   const [loadingPhones, setLoadingPhones] = useState<Set<number>>(new Set());
 
-  // SearchBug lookup state
+  // Contact enrichment state
   const [searchingContacts, setSearchingContacts] = useState<Set<number>>(new Set());
   const [searchErrors, setSearchErrors] = useState<Map<number, string>>(new Map());
 
@@ -412,12 +412,12 @@ export function RestaurantCard({
     phone_number: extractPhone(p.phone_number) || p.contact_info?.phone || undefined,
     phone_type: p.phone_type,
     email: p.contact_info?.email
-      || (Array.isArray(p.searchbug_emails) && p.searchbug_emails.length > 0
-        ? p.searchbug_emails[0]
+      || (Array.isArray(p.pdl_emails) && p.pdl_emails.length > 0
+        ? p.pdl_emails[0]
         : undefined),
-    searchbug_phones: p.searchbug_phones,
-    searchbug_emails: p.searchbug_emails,
-    searchbug_lookup_at: p.searchbug_lookup_at,
+    pdl_phones: p.pdl_phones,
+    pdl_emails: p.pdl_emails,
+    pdl_lookup_at: p.pdl_lookup_at,
     address: p.address,
   }));
 
@@ -452,7 +452,7 @@ export function RestaurantCard({
     });
   };
 
-  const handleSearchBugLookup = async (contactIndex: number) => {
+  const handleContactEnrichment = async (contactIndex: number) => {
     const contact = contacts[contactIndex];
     if (!contact || searchingContacts.has(contactIndex)) return;
 
@@ -470,7 +470,7 @@ export function RestaurantCard({
         : null;
       const accessToken = session?.access_token;
 
-      const result = await searchbugLookup(
+      const result = await enrichContact(
         {
           restaurantId: restaurant.id,
           personName: contact.name,
@@ -490,9 +490,9 @@ export function RestaurantCard({
                   result.emails.length > 0
                     ? result.emails[0]
                     : c.email,
-                searchbug_phones: result.phones,
-                searchbug_emails: result.emails,
-                searchbug_lookup_at: new Date().toISOString(),
+                pdl_phones: result.phones,
+                pdl_emails: result.emails,
+                pdl_lookup_at: new Date().toISOString(),
               }
             : c
         )
@@ -503,12 +503,12 @@ export function RestaurantCard({
         setRevealedPhones((prev) => new Set(prev).add(contactIndex));
       }
     } catch (err) {
-      console.error("SearchBug lookup error:", err);
+      console.error("Contact enrichment error:", err);
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
           contactIndex,
-          err instanceof Error ? err.message : "Lookup failed"
+          "Unable to load contact details right now."
         );
         return next;
       });
@@ -1363,7 +1363,7 @@ export function RestaurantCard({
                     )}
                   </div>
 
-                  {/* Right: Phone with Reveal Button, Lookup results, or Find Phone/Email Button */}
+                  {/* Right: Phone with reveal button, enrichment results, or enrich button */}
                   {contact.phone_number ? (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <div className="text-center">
@@ -1401,7 +1401,7 @@ export function RestaurantCard({
                         )}
                       </button>
                     </div>
-                  ) : contact.searchbug_lookup_at ? (
+                  ) : contact.pdl_lookup_at ? (
                     <span className="text-xs text-muted-foreground italic">
                       No phone found
                     </span>
@@ -1409,11 +1409,11 @@ export function RestaurantCard({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleSearchBugLookup(idx);
+                        handleContactEnrichment(idx);
                       }}
                       disabled={searchingContacts.has(idx)}
                       className="px-2 py-1 text-xs font-medium bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 border border-blue-200 rounded-md hover:from-blue-100 hover:to-indigo-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
-                      title="Look up phone number and email address"
+                      title="Enrich phone number and email address"
                     >
                       {searchingContacts.has(idx) ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
@@ -1423,7 +1423,7 @@ export function RestaurantCard({
                           <Mail className="w-3 h-3" />
                         </>
                       )}
-                      {searchingContacts.has(idx) ? "Searching..." : "Lookup"}
+                      {searchingContacts.has(idx) ? "Enriching..." : "Enrich"}
                     </button>
                   )}
                 </div>
@@ -1436,10 +1436,10 @@ export function RestaurantCard({
                   </div>
                 )}
 
-                {/* Additional SearchBug emails */}
-                {contact.searchbug_emails && contact.searchbug_emails.length > 1 && (
+                {/* Additional enrichment emails */}
+                {contact.pdl_emails && contact.pdl_emails.length > 1 && (
                   <div className="mt-1 space-y-0.5">
-                    {contact.searchbug_emails.slice(1).map((email, eIdx) => (
+                    {contact.pdl_emails.slice(1).map((email, eIdx) => (
                       <div
                         key={eIdx}
                         className="flex items-center gap-1.5 text-xs text-muted-foreground"

@@ -306,7 +306,6 @@ export class RestaurantAPI {
     return response.json();
   }
 
-
   async updateSavedStatus(
     restaurantId: string | number,
     saved: boolean,
@@ -331,6 +330,7 @@ export class RestaurantAPI {
     }
     return response.json();
   }
+
   async performDeepDive(restaurantName: string, address: string): Promise<any> {
     console.log("🔍 DEEP_DIVE_REQUEST_START", {
       timestamp: new Date().toISOString(),
@@ -950,28 +950,91 @@ export interface ScoredPhone {
   isSubjectPhone: boolean;
 }
 
-export interface SearchBugLookupResult {
+export interface PDLEnrichmentSignal {
+  label: string;
+  strength: "high" | "medium" | "low";
+  weight: number;
+}
+
+export interface PDLEnrichmentContactPresence {
+  mobile_phone: boolean;
+  phone_numbers: boolean;
+  emails: boolean;
+  personal_emails: boolean;
+  recommended_personal_email: boolean;
+  work_email: boolean;
+  linkedin_url: boolean;
+}
+
+export interface PDLEnrichmentSummary {
+  provider: "peopledatalabs";
+  status: "matched" | "not_found";
+  attempted_strategies: string[];
+  selected_strategy: string | null;
+  likelihood: number | null;
+  matched_fields: string[];
+  confidence: number;
+  confidence_breakdown: {
+    likelihood: number;
+    matched: number;
+    corroboration: number;
+    recency: number;
+    availability: number;
+  };
+  strongest_signals: PDLEnrichmentSignal[];
+  contact_presence: PDLEnrichmentContactPresence;
+  availability_only: boolean;
+  diagnostics?: {
+    provider_outcome: "matched" | "not_found";
+    contact_outcome: "direct_contact" | "availability_only" | "none";
+    attempted_strategy_count: number;
+    matched_field_count: number;
+    decision?: "accepted" | "no_provider_match" | "rejected_by_quality";
+    rejection_reason?: string | null;
+    response_200_count?: number;
+    response_404_count?: number;
+    selected_strategy_pass?: "strict_contact" | "identity_recall" | null;
+    selected_min_likelihood?: number | null;
+    local_match_mode?: "exact_name" | "fuzzy_name" | "no_local_record";
+    local_source?: "people" | "sos_organizers" | "authorized_employees" | null;
+  };
+  person: {
+    id: string | null;
+    full_name: string | null;
+    job_title: string | null;
+    job_company_name: string | null;
+    linkedin_url: string | null;
+    location_name: string | null;
+    job_last_verified: string | null;
+    job_last_changed: string | null;
+  };
+}
+
+export interface ContactEnrichmentResult {
   phones: Array<{ number: string; type: string; carrier_type: string; carrier: string; is_subject_phone: boolean }>;
   emails: string[];
   scored_phones?: ScoredPhone[];
   cached: boolean;
+  matched?: boolean;
+  provider?: "peopledatalabs";
   phone_number: string | null;
   phone_type: string | null;
   contact_info: { phone: string | null; email: string | null } | null;
+  pdl_enrichment?: PDLEnrichmentSummary;
   lookupCount?: number;
   lookupLimit?: number;
 }
 
-export async function searchbugLookup(
+export async function enrichContact(
   params: { restaurantId: string | number; personName: string },
   accessToken?: string
-): Promise<SearchBugLookupResult> {
+): Promise<ContactEnrichmentResult> {
   const headers: HeadersInit = { "Content-Type": "application/json" };
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
 
-  const response = await fetch("/api/searchbug/lookup", {
+  const response = await fetch("/api/pdl/enrich", {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -990,7 +1053,7 @@ export async function searchbugLookup(
     } catch (e) {
       if (e instanceof Error && e.message === "LOOKUP_LIMIT_REACHED") throw e;
     }
-    throw new Error(`SearchBug lookup failed: ${response.statusText} - ${errorBody}`);
+    throw new Error(`Contact enrichment failed: ${response.statusText} - ${errorBody}`);
   }
 
   return response.json();

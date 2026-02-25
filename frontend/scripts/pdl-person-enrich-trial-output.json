@@ -1,0 +1,410 @@
+[
+  {
+    "input": {
+      "restaurant": "Cafe de Leche Highland Park",
+      "person": "Matthew Schodorf",
+      "phone": "+1 (323) 356-4820"
+    },
+    "best_strategy": "name_plus_phone",
+    "best_confidence": 0.77,
+    "attempts": [
+      {
+        "strategy": "phone_only",
+        "request": {
+          "phone": "+13233564820"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 7,
+        "confidence": {
+          "score": 0.58,
+          "matchedCount": 1,
+          "matchedTotal": 1,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "DI8nU83GcQbrpgkMCqnQmw_0000",
+          "full_name": "Matthew Schodorf",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": null,
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": true,
+            "recommended_personal_email": true,
+            "work_email": false
+          }
+        },
+        "error": null
+      },
+      {
+        "strategy": "name_plus_phone",
+        "request": {
+          "name": "Matthew Schodorf",
+          "phone": "+13233564820"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 10,
+        "confidence": {
+          "score": 0.77,
+          "matchedCount": 2,
+          "matchedTotal": 2,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone",
+          "name"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "DI8nU83GcQbrpgkMCqnQmw_0000",
+          "full_name": "Matthew Schodorf",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": null,
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": true,
+            "recommended_personal_email": true,
+            "work_email": false
+          }
+        },
+        "error": null
+      },
+      {
+        "strategy": "name_phone_company",
+        "request": {
+          "name": "Matthew Schodorf",
+          "phone": "+13233564820",
+          "company": "Cafe de Leche Highland Park"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 10,
+        "confidence": {
+          "score": 0.72,
+          "matchedCount": 2,
+          "matchedTotal": 3,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone",
+          "name"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "DI8nU83GcQbrpgkMCqnQmw_0000",
+          "full_name": "Matthew Schodorf",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": null,
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": true,
+            "recommended_personal_email": true,
+            "work_email": false
+          }
+        },
+        "error": null
+      }
+    ]
+  },
+  {
+    "input": {
+      "restaurant": "Lemon Poppy Cafe",
+      "person": "Anca Caliman",
+      "phone": "(917) 714-0106"
+    },
+    "best_strategy": "name_plus_phone",
+    "best_confidence": 0.77,
+    "attempts": [
+      {
+        "strategy": "phone_only",
+        "request": {
+          "phone": "+19177140106"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 7,
+        "confidence": {
+          "score": 0.58,
+          "matchedCount": 1,
+          "matchedTotal": 1,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "udOpGgL2oERTI3CfNW2z4g_0000",
+          "full_name": "Anca Caliman",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": null,
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": true,
+            "recommended_personal_email": true,
+            "work_email": false
+          }
+        },
+        "error": null
+      },
+      {
+        "strategy": "name_plus_phone",
+        "request": {
+          "name": "Anca Caliman",
+          "phone": "+19177140106"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 10,
+        "confidence": {
+          "score": 0.77,
+          "matchedCount": 2,
+          "matchedTotal": 2,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone",
+          "name"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "udOpGgL2oERTI3CfNW2z4g_0000",
+          "full_name": "Anca Caliman",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": null,
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": true,
+            "recommended_personal_email": true,
+            "work_email": false
+          }
+        },
+        "error": null
+      },
+      {
+        "strategy": "name_phone_company",
+        "request": {
+          "name": "Anca Caliman",
+          "phone": "+19177140106",
+          "company": "Lemon Poppy Cafe"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 10,
+        "confidence": {
+          "score": 0.72,
+          "matchedCount": 2,
+          "matchedTotal": 3,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone",
+          "name"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "udOpGgL2oERTI3CfNW2z4g_0000",
+          "full_name": "Anca Caliman",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": null,
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": true,
+            "recommended_personal_email": true,
+            "work_email": false
+          }
+        },
+        "error": null
+      }
+    ]
+  },
+  {
+    "input": {
+      "restaurant": "Iki Toro",
+      "person": "Yervand Arzakanyan",
+      "phone": "+1 (818) 632-3015"
+    },
+    "best_strategy": "name_plus_phone",
+    "best_confidence": 0.77,
+    "attempts": [
+      {
+        "strategy": "phone_only",
+        "request": {
+          "phone": "+18186323015"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 7,
+        "confidence": {
+          "score": 0.58,
+          "matchedCount": 1,
+          "matchedTotal": 1,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "VcY14FiddYWQLkscKtHojA_0000",
+          "full_name": "Yervand Arzakanyan",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": "linkedin.com/in/yervandarzakanyan",
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": false,
+            "recommended_personal_email": false,
+            "work_email": false
+          }
+        },
+        "error": null
+      },
+      {
+        "strategy": "name_plus_phone",
+        "request": {
+          "name": "Yervand Arzakanyan",
+          "phone": "+18186323015"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 10,
+        "confidence": {
+          "score": 0.77,
+          "matchedCount": 2,
+          "matchedTotal": 2,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone",
+          "name"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "VcY14FiddYWQLkscKtHojA_0000",
+          "full_name": "Yervand Arzakanyan",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": "linkedin.com/in/yervandarzakanyan",
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": false,
+            "recommended_personal_email": false,
+            "work_email": false
+          }
+        },
+        "error": null
+      },
+      {
+        "strategy": "name_phone_company",
+        "request": {
+          "name": "Yervand Arzakanyan",
+          "phone": "+18186323015",
+          "company": "Iki Toro"
+        },
+        "httpStatus": 200,
+        "pdlStatus": 200,
+        "likelihood": 10,
+        "confidence": {
+          "score": 0.72,
+          "matchedCount": 2,
+          "matchedTotal": 3,
+          "sourceEvidenceNorm": 0,
+          "recentSignalDate": null
+        },
+        "matched": [
+          "phone",
+          "name"
+        ],
+        "authVariant": "query_param_get",
+        "record": {
+          "id": "VcY14FiddYWQLkscKtHojA_0000",
+          "full_name": "Yervand Arzakanyan",
+          "job_title": null,
+          "job_company_name": null,
+          "job_last_verified": null,
+          "job_last_changed": null,
+          "phones": [],
+          "emails": [],
+          "linkedin_url": "linkedin.com/in/yervandarzakanyan",
+          "contact_presence": {
+            "mobile_phone": true,
+            "phone_numbers": true,
+            "emails": true,
+            "personal_emails": false,
+            "recommended_personal_email": false,
+            "work_email": false
+          }
+        },
+        "error": null
+      }
+    ]
+  }
+]
