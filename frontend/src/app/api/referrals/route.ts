@@ -1,0 +1,202 @@
+import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "crypto";
+import Mixpanel from "mixpanel";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { render } from "@react-email/components";
+import { resend } from "@/lib/resend";
+import ReferralInvite from "@/emails/referral-invite";
+
+export const runtime = "nodejs";
+
+const mixpanelServerToken =
+  process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+const mixpanelServer = mixpanelServerToken
+  ? Mixpanel.init(mixpanelServerToken)
+  : null;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function POST(req: NextRequest) {
+  try {
+    const authHeader = req.headers.get("authorization");
+    if (!authHeader) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const token = authHeader.replace("Bearer ", "");
+    const supabase = createServerClient(token);
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const referredEmail = typeof body.referred_email === "string" ? body.referred_email.trim().toLowerCase() : "";
+
+    // Validate inputs
+    if (!referredEmail || !EMAIL_REGEX.test(referredEmail)) {
+      return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
+    }
+
+    // Check user's subscription — must be active basic or pro (not trial, not team)
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("subscription_status, tier")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (
+      !profile ||
+      profile.subscription_status !== "active" ||
+      !["basic", "pro"].includes(profile.tier)
+    ) {
+      return NextResponse.json(
+        { error: "Only active Basic or Pro subscribers can send referrals" },
+        { status: 403 }
+      );
+    }
+
+    // Prevent self-referral
+    if (referredEmail === user.email?.toLowerCase()) {
+      return NextResponse.json({ error: "You cannot refer yourself" }, { status: 400 });
+    }
+
+    const serviceClient = createServiceRoleClient();
+
+    // Prevent duplicate referral (same referrer + same email with active status)
+    const { data: existing } = await serviceClient
+      .from("referrals")
+      .select("id")
+      .eq("referrer_user_id", user.id)
+      .eq("referred_email", referredEmail)
+      .in("status", ["pending", "completed", "rewarded"])
+      .limit(1);
+
+    if (existing && existing.length > 0) {
+      return NextResponse.json({ error: "You've already referred this email" }, { status: 409 });
+    }
+
+    // Rate limit: max 10 referrals per day
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { count } = await serviceClient
+      .from("referrals")
+      .select("id", { count: "exact", head: true })
+      .eq("referrer_user_id", user.id)
+      .gte("created_at", oneDayAgo);
+
+    if ((count ?? 0) >= 10) {
+      return NextResponse.json({ error: "Daily referral limit reached (10/day)" }, { status: 429 });
+    }
+
+    // Generate token and insert
+    const referralToken = randomBytes(8).toString("hex");
+
+    const { data: referral, error: insertError } = await serviceClient
+      .from("referrals")
+      .insert({
+        referrer_user_id: user.id,
+        referred_email: referredEmail,
+        referral_token: referralToken,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      if (insertError.code === '23505') { // unique_violation
+        return NextResponse.json({ error: "You've already referred this email" }, { status: 409 });
+      }
+      console.error("Error creating referral:", insertError);
+      return NextResponse.json({ error: "Failed to create referral" }, { status: 500 });
+    }
+
+    // Build referral URL
+    const origin =
+      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+      req.headers.get("origin") ||
+      req.nextUrl.origin;
+    const referralUrl = `${origin}/sign-up?ref=${referralToken}`;
+
+    // Send referral email via Resend
+    const fromAddress = process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>";
+    try {
+      const emailHtml = await render(
+        ReferralInvite({
+          referrerEmail: user.email || "",
+          referralUrl,
+        })
+      );
+
+      const emailResult = await resend.emails.send({
+        from: fromAddress,
+        to: referredEmail,
+        subject: `${user.email} invited you to OpeningSignal — get 50% off`,
+        html: emailHtml,
+      });
+      console.log("Referral email sent:", emailResult);
+    } catch (emailError) {
+      console.error("Error sending referral email:", emailError);
+      // Don't fail the whole request — referral is already created
+    }
+
+    if (mixpanelServer) {
+      mixpanelServer.track("Referral Created", {
+        distinct_id: user.id,
+        referred_email: referredEmail,
+        referral_token: referralToken,
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      referral,
+      referral_url: referralUrl,
+    });
+  } catch (error) {
+    console.error("Referral creation error:", error);
+    return NextResponse.json({ error: "Failed to create referral" }, { status: 500 });
+  }
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const authHeader = req.headers.get("authorization");
+    if (!authHeader) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const token = authHeader.replace("Bearer ", "");
+    const supabase = createServerClient(token);
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const serviceClient = createServiceRoleClient();
+
+    const { data: referrals, error } = await serviceClient
+      .from("referrals")
+      .select("*")
+      .eq("referrer_user_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Error fetching referrals:", error);
+      return NextResponse.json({ error: "Failed to fetch referrals" }, { status: 500 });
+    }
+
+    return NextResponse.json({ referrals: referrals ?? [] });
+  } catch (error) {
+    console.error("Referral list error:", error);
+    return NextResponse.json({ error: "Failed to fetch referrals" }, { status: 500 });
+  }
+}

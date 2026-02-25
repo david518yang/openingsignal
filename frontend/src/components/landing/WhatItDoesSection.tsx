@@ -49,12 +49,12 @@ export default function WhatItDoesSection() {
   };
 
   return (
-    <section className="py-12 sm:py-16">
+    <section className="py-0">
       <div className="w-full">
         {features.map((feature, index) => (
           <motion.div
             key={index}
-            className="py-12 sm:py-16 border-b border-slate-300/50 last:border-0"
+            className="py-8 sm:py-12 border-b border-slate-300/50 last:border-0"
             initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 40 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.4 }}
@@ -63,7 +63,7 @@ export default function WhatItDoesSection() {
               ease: [0.25, 0.46, 0.45, 0.94],
             }}
           >
-            <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-8 lg:gap-12 items-center">
+            <div className="max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8 lg:gap-12 items-center">
               {/* Text on left - 5 columns */}
               <motion.div
                 className="text-left order-2 md:order-1 md:col-span-5"

@@ -10,5 +10,7 @@
   },
   "dependencies": {
     "@sentry/nextjs": "^10.37.0"
+  "devDependencies": {
+    "shadcn": "^3.7.0"
   }
 }

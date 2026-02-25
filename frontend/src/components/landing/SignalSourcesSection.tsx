@@ -1,11 +1,7 @@
 "use client";
 
-import {
-  HardHat,
-  Building2,
-  Star,
-} from "lucide-react";
 import { SiInstagram } from "@icons-pack/react-simple-icons";
+import { HardHat, Building2, Instagram, Star } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 
@@ -145,7 +141,7 @@ export default function SignalSourcesSection() {
         iconBg: "bg-pink-500",
       },
     ],
-    []
+    [],
   );
 
   const SignalCard = ({ signal }: { signal: (typeof signals)[0] }) => (
@@ -153,7 +149,9 @@ export default function SignalSourcesSection() {
       <div className="flex flex-col rounded-lg border border-slate-200 bg-white shadow-sm overflow-hidden h-full transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300">
         {/* Header */}
         <div className="px-3 py-2 border-b border-slate-100 flex items-center gap-2">
-          <div className={`w-5 h-5 rounded ${signal.iconBg} flex items-center justify-center`}>
+          <div
+            className={`w-5 h-5 rounded ${signal.iconBg} flex items-center justify-center`}
+          >
             <signal.icon className="w-3 h-3 text-white" />
           </div>
           <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
@@ -163,8 +161,12 @@ export default function SignalSourcesSection() {
 
         {/* Content */}
         <div className="px-3 py-2.5 flex-1">
-          <p className="font-medium text-slate-900 text-xs">{signal.business}</p>
-          <p className="text-slate-600 text-[11px] mt-1 font-mono">{signal.data}</p>
+          <p className="font-medium text-slate-900 text-xs">
+            {signal.business}
+          </p>
+          <p className="text-slate-600 text-[11px] mt-1 font-mono">
+            {signal.data}
+          </p>
           <p className="text-slate-400 text-[10px] mt-0.5">{signal.detail}</p>
         </div>
 
@@ -193,7 +195,7 @@ export default function SignalSourcesSection() {
   };
 
   return (
-    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8">
+    <section ref={ref} className="py-8 sm:py-12 px-4 sm:px-8">
       <div className="max-w-6xl mx-auto">
         <motion.div
           className="text-center mb-8"
@@ -201,7 +203,9 @@ export default function SignalSourcesSection() {
           animate={isInView ? "visible" : "hidden"}
           variants={headerVariants}
         >
-          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">Data Pipeline</p>
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-2">
+            Data Pipeline
+          </p>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
             Aggregating signals from many sources
           </h2>
@@ -218,14 +222,23 @@ export default function SignalSourcesSection() {
             {/* First set */}
             <div className="flex gap-2 sm:gap-3 pr-2 sm:pr-3">
               {signals.map((signal, index) => (
-                <SignalCard key={`${signal.business}-${index}`} signal={signal} />
+                <SignalCard
+                  key={`${signal.business}-${index}`}
+                  signal={signal}
+                />
               ))}
             </div>
 
             {/* Duplicate set for seamless loop */}
-            <div className="flex gap-2 sm:gap-3 pr-2 sm:pr-3" aria-hidden="true">
+            <div
+              className="flex gap-2 sm:gap-3 pr-2 sm:pr-3"
+              aria-hidden="true"
+            >
               {signals.map((signal, index) => (
-                <SignalCard key={`${signal.business}-${index}-dup`} signal={signal} />
+                <SignalCard
+                  key={`${signal.business}-${index}-dup`}
+                  signal={signal}
+                />
               ))}
             </div>
           </div>

@@ -1,0 +1,86 @@
+import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
+
+export const metadata = {
+  title: "New Restaurant Leads for Alcohol Distributors | OpeningSignal",
+  description:
+    "Reach restaurants when they're building their bar program. Get leads during the liquor license phase.",
+};
+
+export default function AlcoholDistributionPage() {
+  return (
+    <IndustryPageTemplate
+      headline="Reach Them While Building the Bar Program"
+      badges={[
+        { value: "4-6 mo", label: "before opening" },
+        { value: "$20-100K", label: "first-year value" },
+        { value: "Daily", label: "ABC updates" },
+      ]}
+      strikeZone={{
+        timing: "4-6 months pre-opening",
+        phase: "ABC License Filed",
+        uxHook: "See liquor license applications as they're filed",
+        valueProposition:
+          "We scan Alcohol Beverage Control records daily and match them with other permit data, so you can see who's opening a bar or restaurant with an alcohol program and reach them early.",
+        image: "/images/alcohol-distribution.jpg",
+      }}
+      timelineSteps={[
+        { event: "Lease", timing: "6-8 mo" },
+        { event: "ABC Filed", timing: "4-6 mo" },
+        { event: "Menu Planning", timing: "3-4 mo" },
+        { event: "Bar Design", timing: "2-3 mo" },
+        { event: "Inventory", timing: "2-4 wks" },
+        { event: "Opening" },
+      ]}
+      engageAt={4}
+      insight={{
+        text: "Bar programs are built on relationships with reps who showed up early and helped curate the menu. The distributor who's there during tastings usually stays.",
+      }}
+      painPoints={[
+        {
+          icon: "lock",
+          headline: "First distributor often becomes the default",
+        },
+        {
+          icon: "network",
+          headline: "Word of mouth is slow and incomplete",
+        },
+        {
+          icon: "clock",
+          headline: "Liquor licenses are public but scattered",
+        },
+      ]}
+      dataSources={[
+        "ABC Licenses",
+        "Health Permits",
+        "Business Filings",
+        "Building Permits",
+        "Instagram",
+        "Local News",
+      ]}
+      useCases={[
+        { icon: "calendar", title: "New License Monitoring" },
+        { icon: "target", title: "Concept Filtering" },
+        { icon: "chart", title: "Portfolio Matching" },
+      ]}
+      roiBreakeven={{ deals: 1, label: "account to break even" }}
+      roiItems={[
+        { label: "First-year purchases", value: "$20K-$100K" },
+        { label: "Typical margin", value: "15-25%" },
+        { label: "First-year profit", value: "$3K-$25K" },
+      ]}
+      faqs={[
+        {
+          question: "Do you track all license types?",
+          answer:
+            "We track common restaurant liquor license types including Type 41, 47, and 48 in California.",
+        },
+        {
+          question: "Can I filter by concept?",
+          answer:
+            "Yes—filter for bar-forward concepts vs. restaurants-with-bar based on license type and other indicators.",
+        },
+      ]}
+      finalHeadline="Get visibility into new accounts earlier"
+    />
+  );
+}

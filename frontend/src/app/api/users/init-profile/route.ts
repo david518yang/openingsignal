@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,22 +9,12 @@ export async function POST(req: NextRequest) {
     }
 
     const token = authHeader.replace("Bearer ", "");
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey =
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
+    const supabase = createServerClient(token);
 
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,8 +38,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const supabaseServer = getSupabaseServer();
-    const { error: upsertError } = await supabaseServer.from("profiles").upsert(
+    const { error: upsertError } = await supabase.from("profiles").upsert(
       {
         user_id: userId,
         email: email ?? user.email ?? null,

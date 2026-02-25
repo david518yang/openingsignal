@@ -1,20 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
 import BottomSidebar from "../components/BottomSidebar";
+import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
+import { TransitionProvider } from "../components/TransitionProvider";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-});
 
 export const metadata: Metadata = {
   title: "Restaurant Finder - LA Opening Tracker",
@@ -33,15 +23,26 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en">
       <head>
         {/* CSP is set in next.config.js headers */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet"
+        />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
-        <ProfileInitializer>
-          <BottomSidebar />
-          <main>{children}</main>
-        </ProfileInitializer>
+        <Suspense fallback={null}>
+          <MixpanelProvider />
+        </Suspense>
+        <TransitionProvider>
+          <ProfileInitializer>
+            <BottomSidebar />
+            <main>{children}</main>
+          </ProfileInitializer>
+        </TransitionProvider>
       </body>
     </html>
   );

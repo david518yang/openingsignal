@@ -1,0 +1,321 @@
+"use client";
+
+import { ExternalLink } from "lucide-react";
+import { 
+  SiInstagram, 
+  SiFacebook, 
+  SiYelp,
+  SiTiktok,
+  SiX,
+  SiDoordash,
+  SiUbereats,
+  SiGrubhub 
+} from "react-icons/si";
+import { Globe, Newspaper } from "lucide-react";
+
+interface SocialMediaLink {
+  url?: string | null;
+  handle?: string;
+  score?: number;
+}
+
+interface WebPresenceEvidence {
+  social_media?: {
+    instagram?: SocialMediaLink | null;
+    facebook?: SocialMediaLink | null;
+    tiktok?: SocialMediaLink | null;
+    twitter?: SocialMediaLink | null;
+    yelp?: SocialMediaLink | null;
+  };
+  official_website?: {
+    url?: string | null;
+    title?: string;
+  } | null;
+  news_articles?: Array<{
+    url: string;
+    title: string;
+    outlet: string;
+    snippet?: string;
+  }>;
+  delivery_apps?: Array<{
+    platform: string;
+    url: string;
+  }>;
+}
+
+type WebPresenceContainer = WebPresenceEvidence & {
+  web_presence?: WebPresenceEvidence | null;
+};
+
+interface WebPresenceSectionProps {
+  evidence?: WebPresenceEvidence | WebPresenceContainer | null;
+}
+
+type DeliveryApp = NonNullable<WebPresenceEvidence["delivery_apps"]>[number];
+type NewsArticle = NonNullable<WebPresenceEvidence["news_articles"]>[number];
+
+/**
+ * Normalize URLs (accepts scheme-less URLs and prepends https://).
+ */
+const normalizeUrl = (url: string | null | undefined): string | null => {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+};
+
+/**
+ * Validates if a URL is valid and not empty/null/undefined
+ */
+const isValidUrl = (url: string | null | undefined): boolean => {
+  const normalized = normalizeUrl(url);
+  if (!normalized) return false;
+  try {
+    const parsed = new URL(normalized);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+const getBaseUrl = (url: string | null | undefined): string | null => {
+  const normalized = normalizeUrl(url);
+  if (!normalized) return null;
+  try {
+    return new URL(normalized).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Checks if a social media link has a valid URL
+ */
+const normalizeSocialLink = (
+  link: SocialMediaLink | null | undefined
+): (SocialMediaLink & { url: string }) | null => {
+  if (!link) return null;
+  const normalized = normalizeUrl(link.url);
+  if (!normalized) return null;
+  return { ...link, url: normalized };
+};
+
+const DeliveryIcon = ({ platform }: { platform: string }) => {
+  switch (platform.toLowerCase()) {
+    case 'doordash':
+      return <SiDoordash className="w-4 h-4 text-red-500" />;
+    case 'ubereats':
+      return <SiUbereats className="w-4 h-4 text-green-600" />;
+    case 'grubhub':
+      return <SiGrubhub className="w-4 h-4 text-orange-500" />;
+    default:
+      return <Globe className="w-4 h-4 text-gray-500" />;
+  }
+};
+
+const SocialIcon = ({ platform }: { platform: string }) => {
+  switch (platform.toLowerCase()) {
+    case 'instagram':
+      return <SiInstagram className="w-4 h-4" />;
+    case 'facebook':
+      return <SiFacebook className="w-4 h-4" />;
+    case 'yelp':
+      return <SiYelp className="w-4 h-4" />;
+    case 'tiktok':
+      return <SiTiktok className="w-4 h-4" />;
+    case 'twitter':
+      return <SiX className="w-4 h-4" />;
+    default:
+      return <Globe className="w-4 h-4" />;
+  }
+};
+
+export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
+  const webPresence = (evidence as any)?.web_presence ?? evidence ?? null;
+  const social = webPresence?.social_media;
+  const website = webPresence?.official_website;
+  const news = (webPresence?.news_articles ?? []) as NewsArticle[];
+  const delivery = (webPresence?.delivery_apps ?? []) as DeliveryApp[];
+  
+  // Validate each social link individually
+  const instagram = normalizeSocialLink(social?.instagram);
+  const facebook = normalizeSocialLink(social?.facebook);
+  const yelp = normalizeSocialLink(social?.yelp);
+  const tiktok = normalizeSocialLink(social?.tiktok);
+  const twitter = normalizeSocialLink(social?.twitter);
+  const websiteUrl = normalizeUrl(website?.url);
+  const websiteBase = getBaseUrl(website?.url);
+
+  const validInstagram = !!instagram;
+  const validFacebook = !!facebook;
+  const validYelp = !!yelp;
+  const validTiktok = !!tiktok;
+  const validTwitter = !!twitter;
+  const validWebsite = !!websiteUrl;
+  
+  // Filter delivery apps to only include valid URLs
+  const validDeliveryApps = delivery
+    .map((app: DeliveryApp) => ({
+      ...app,
+      url: normalizeUrl(app.url) ?? "",
+    }))
+    .filter((app) => isValidUrl(app.url));
+  
+  // Check if we have ANY valid data to display
+  const hasValidSocialMedia = validInstagram || validFacebook || validYelp || validTiktok || validTwitter;
+  const hasAnyValidData = 
+    hasValidSocialMedia ||
+    validWebsite ||
+    news.length > 0 ||
+    validDeliveryApps.length > 0;
+
+  // Don't render section at all if no valid data
+  if (!hasAnyValidData) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-3 pl-2">
+      {/* Social Media Links - only render section if at least one valid link */}
+      {hasValidSocialMedia && (
+        <div className="flex flex-wrap gap-2">
+          {validInstagram && instagram && (
+            <a
+              href={instagram.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
+            >
+              <SocialIcon platform="instagram" />
+              {instagram.handle || "Instagram"}
+            </a>
+          )}
+          
+          {validFacebook && facebook && (
+            <a
+              href={facebook.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
+            >
+              <SocialIcon platform="facebook" />
+              {facebook.handle || "Facebook"}
+            </a>
+          )}
+
+          {validYelp && yelp && (
+            <a
+              href={yelp.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-red-600 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
+            >
+              <SocialIcon platform="yelp" />
+              Yelp
+            </a>
+          )}
+
+          {validTiktok && tiktok && (
+            <a
+              href={tiktok.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-black text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
+            >
+              <SocialIcon platform="tiktok" />
+              {tiktok.handle || "TikTok"}
+            </a>
+          )}
+
+          {validTwitter && twitter && (
+            <a
+              href={twitter.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-400 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
+            >
+              <SocialIcon platform="twitter" />
+              {twitter.handle || "Twitter"}
+            </a>
+          )}
+        </div>
+      )}
+
+      {/* Official Website - only render if URL is valid */}
+      {validWebsite && websiteUrl && (
+        <div className="pt-1">
+          <a
+            href={websiteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex w-full max-w-full min-w-0 items-center px-2.5 py-1.5 bg-gray-700 text-white rounded-lg text-xs font-medium hover:opacity-90 transition-opacity"
+          >
+            <span className="truncate max-w-full">
+              {websiteBase || "Website"}
+            </span>
+          </a>
+        </div>
+      )}
+
+      {/* Delivery Apps - only render valid URLs */}
+      {validDeliveryApps.length > 0 && (
+        <div className="pt-1">
+          <p className="text-xs text-gray-500 mb-1.5">Available on:</p>
+          <div className="flex flex-wrap gap-2">
+            {validDeliveryApps.map((app, idx) => (
+              <a
+                key={idx}
+                href={app.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-2 py-1 bg-gray-100 hover:bg-gray-200 rounded-md text-xs text-gray-700 transition-colors"
+              >
+                <DeliveryIcon platform={app.platform} />
+                <span className="capitalize">{app.platform}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* News Articles */}
+      {news.length > 0 && (
+        <div className="pt-1">
+          <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1">
+            <Newspaper className="w-3 h-3" />
+            Press Coverage
+          </p>
+          <div className="space-y-1.5">
+            {news.slice(0, 3).map((article, idx) => (
+              <a
+                key={idx}
+                href={article.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block p-2 bg-amber-50 border border-amber-100 rounded-lg hover:bg-amber-100 transition-colors"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-gray-900 line-clamp-2">
+                      {article.title}
+                    </p>
+                    {article.snippet && (
+                      <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">
+                        {article.snippet}
+                      </p>
+                    )}
+                  </div>
+                  <ExternalLink className="w-3 h-3 text-gray-400 flex-shrink-0 mt-0.5" />
+                </div>
+                <p className="text-[10px] text-gray-400 mt-1">
+                  {article.outlet}
+                </p>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

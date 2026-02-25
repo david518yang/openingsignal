@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const path = require('path');
-const { withSentryConfig } = require("@sentry/nextjs");
+const { withSentryConfig } = require('@sentry/nextjs');
 
 const nextConfig = {
   eslint: {
@@ -43,13 +43,14 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: https://*.mapbox.com https://mapbox.com",
+              "script-src 'self' 'unsafe-eval' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: https://*.mapbox.com https://mapbox.com https://cdn.mxpnl.com",
               "worker-src 'self' blob: data:",
               "child-src 'self' blob:",
-              "style-src 'self' 'unsafe-inline' https://*.mapbox.com https://mapbox.com",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
+              "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
               "img-src 'self' data: blob: https://*.mapbox.com https://mapbox.com https://*.googleusercontent.com https://*.google.com",
-              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io",
-              "font-src 'self' data: https://fonts.gstatic.com https://*.mapbox.com https://mapbox.com",
+              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://api-js.mixpanel.com https://*.mxpnl.com",
+              "font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
               "frame-src 'self' blob:",
             ].join('; ')
           },
@@ -59,30 +60,20 @@ const nextConfig = {
   },
 };
 
-module.exports = withSentryConfig(nextConfig, {
-  // For all available options, see:
-  // https://www.npmjs.com/package/@sentry/webpack-plugin#options
-
+// Only enable Sentry source map upload if auth token is set
+const sentryOptions = {
   org: "openingsignal",
-  project: "openingsignal",
-
-  // Only print logs for uploading source maps in CI
-  silent: !process.env.CI,
-
-  // For all available options, see:
-  // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
-
-  // Upload a larger set of source maps for prettier stack traces (increases build time)
+  project: "javascript-nextjs",
+  silent: true,
   widenClientFileUpload: true,
-
-  // Automatically annotate React components to show their full name in breadcrumbs and session replay
-  reactComponentAnnotation: {
-    enabled: true,
-  },
-
-  // Hides source maps from generated client bundles
   hideSourceMaps: true,
-
-  // Automatically tree-shake Sentry logger statements to reduce bundle size
   disableLogger: true,
-});
+  // Disable source map upload if no auth token (allows build to succeed)
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+  },
+};
+
+module.exports = process.env.SENTRY_AUTH_TOKEN 
+  ? withSentryConfig(nextConfig, sentryOptions)
+  : nextConfig;

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { Restaurant, RestaurantAPI, searchbugLookup } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
@@ -24,13 +24,23 @@ import {
   ChevronUp,
   Calendar,
   X,
+  Search,
+  Globe,
+  Landmark,
+  Gavel,
+  AlertTriangle,
+  Loader2,
+  Mail,
 } from "lucide-react";
+import { WebPresenceSection } from "./WebPresenceSection";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
   isOpen: boolean;
   onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
+  lookupLimitReached?: boolean;
+  onLookupComplete?: () => void;
 }
 
 interface Person {
@@ -40,6 +50,10 @@ interface Person {
   phone_number?: string;
   phone_type?: string;
   address?: string;
+  contact_info?: { phone?: string | null; email?: string | null } | null;
+  searchbug_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
+  searchbug_emails?: string[];
+  searchbug_lookup_at?: string;
 }
 
 function getDisplayName(restaurant: Restaurant): string {
@@ -65,6 +79,42 @@ function formatDate(dateStr: string | null | undefined): string {
   }
 }
 
+function formatPhoneForDisplay(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  if (digits.length === 11 && digits.startsWith("1")) {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  return phone;
+}
+
+function formatPhoneForTel(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  return digits.length > 0 ? digits : phone;
+}
+
+function getPrimaryEmail(person: Person): string | null {
+  const contactEmail = person.contact_info?.email?.trim();
+  if (contactEmail) return contactEmail;
+  const lookupEmail = person.searchbug_emails?.find((email) => email?.trim());
+  return lookupEmail?.trim() || null;
+}
+
+function getPrimaryPhone(person: Person): string | null {
+  const directPhone = person.phone_number?.trim();
+  if (directPhone) return directPhone;
+  const contactPhone = person.contact_info?.phone?.trim();
+  if (contactPhone) return contactPhone;
+  const lookupPhone = person.searchbug_phones?.find((entry) => entry?.number?.trim());
+  return lookupPhone?.number?.trim() || null;
+}
+
 function normalizePersonRole(person: Person): string[] {
   if (person.roles && person.roles.length > 0) {
     return person.roles;
@@ -75,25 +125,180 @@ function normalizePersonRole(person: Person): string[] {
   return ["Contact"];
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+const avatarColors = [
+  "bg-blue-600",
+  "bg-emerald-600",
+  "bg-purple-600",
+  "bg-amber-600",
+  "bg-rose-600",
+  "bg-cyan-600",
+  "bg-indigo-600",
+  "bg-teal-600",
+];
+
+const getSourceIconAndDomain = (url: string): { icon: string | null; domain: string } => {
+  try {
+    const hostname = new URL(url).hostname.replace('www.', '');
+    const iconMap: Record<string, string> = {
+      'facebook.com': '/icons/facebook.png',
+      'instagram.com': '/icons/Instagram_icon.png',
+      'yelp.com': '/icons/yelp_icon.svg',
+      'google.com': '/icons/google.webp',
+      'maps.google.com': '/icons/google-maps.png',
+      'eater.com': '/icons/eater.svg',
+      'theinfatuation.com': '/icons/infatuation.png',
+      'whatnow.com': '/icons/whatnow.png',
+    };
+
+    // Find matching icon by checking if hostname contains the key
+    const matchedKey = Object.keys(iconMap).find(key => hostname.includes(key.replace('.com', '')));
+    return {
+      icon: matchedKey ? iconMap[matchedKey] : null,
+      domain: hostname
+    };
+  } catch {
+    return { icon: null, domain: url };
+  }
+};
+
+function getAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return avatarColors[Math.abs(hash) % avatarColors.length];
+}
+
+const CUB_CASE_TYPE_LABELS: Record<string, string> = {
+  CUB: "Conditional Use Beverage",
+  RBPA: "Restaurant Beverage Program",
+  MPA: "Master Plan Approval",
+  SPPC: "Specific Plan Compliance",
+  OZA: "Office of Zoning Admin",
+};
+
+function getCaseTypeLabel(caseType: string | undefined): string {
+  if (!caseType) return "";
+  return CUB_CASE_TYPE_LABELS[caseType.toUpperCase()] || caseType;
+}
+
+function getCaseDeterminationStyle(determination: string | null | undefined): { bg: string; text: string; border: string } {
+  if (!determination) return { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" };
+  const d = determination.toUpperCase();
+  if (d === "AUTHORIZED" || d.includes("APPROVED")) {
+    return { bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" };
+  }
+  if (d === "PENDING") {
+    return { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" };
+  }
+  if (d === "DENIED" || d.includes("DISAPPROVED")) {
+    return { bg: "bg-red-50", text: "text-red-700", border: "border-red-200" };
+  }
+  return { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" };
+}
+
+function formatSnakeCaseLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const normalized = value.replace(/_/g, " ").trim();
+  if (!normalized) return null;
+  return normalized.replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+function getOpportunityStrengthClass(strength: string | null | undefined): string {
+  if ((strength || "").toLowerCase() === "strong") {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  }
+  return "bg-amber-50 text-amber-700 border-amber-200";
+}
+
+function getOpportunityTimingClass(timing: string | null | undefined): string {
+  const value = (timing || "").toLowerCase();
+  if (value === "in_window" || value === "ongoing") {
+    return "bg-blue-50 text-blue-700 border-blue-200";
+  }
+  if (value === "approaching") {
+    return "bg-violet-50 text-violet-700 border-violet-200";
+  }
+  return "bg-slate-50 text-slate-700 border-slate-200";
+}
+
+function ExpandableAnalysis({ reasoning }: { reasoning: string }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  // Approximate characters that fit in 2 lines minus space for "... read more"
+  const maxChars = 110;
+  const needsTruncation = reasoning.length > maxChars;
+
+  const getTruncatedText = () => {
+    if (!needsTruncation) return reasoning;
+    const truncated = reasoning.slice(0, maxChars);
+    const lastSpace = truncated.lastIndexOf(" ");
+    return lastSpace > maxChars * 0.6 ? truncated.slice(0, lastSpace) : truncated;
+  };
+
+  return (
+    <div className="text-xs">
+      <span className="text-blue-600 font-medium">Analysis: </span>
+      <span className="text-gray-600">
+        {isExpanded ? reasoning : getTruncatedText()}
+      </span>
+      {needsTruncation && (
+        <button
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="text-blue-500 hover:text-blue-600"
+        >
+          {isExpanded ? " show less" : "... read more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function RestaurantDetailPanel({
   restaurant,
   isOpen,
   onClose,
   onPipelineChange,
+  lookupLimitReached,
+  onLookupComplete,
 }: RestaurantDetailPanelProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState<string | null>(null);
+  const [copiedAddress, setCopiedAddress] = useState(false);
+  const [searchingContacts, setSearchingContacts] = useState<Set<number>>(new Set());
+  const [searchErrors, setSearchErrors] = useState<Map<number, string>>(new Map());
+  const [contactOverrides, setContactOverrides] = useState<Map<number, Partial<Person>>>(new Map());
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     contacts: true,
+    webPresence: true,
+    webResearch: true,
+    leadAnalysis: true,
+    industryOpportunities: true,
     signals: true,
     timeline: true,
-    analysis: false,
   });
+
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const signalBreakdown = useMemo(
     () => (restaurant ? calculateSignalStrength(restaurant) : null),
     [restaurant]
   );
+
+  // Reset scroll position and collapse expanded sections when restaurant changes
+  useEffect(() => {
+    if (restaurant && scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  }, [restaurant?.id]);
 
   // Close on escape key - must be before early return to maintain hook order
   useEffect(() => {
@@ -108,6 +313,86 @@ export function RestaurantDetailPanel({
   if (!restaurant || !signalBreakdown) return null;
 
   const displayName = getDisplayName(restaurant);
+  const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
+  const signalsForDashboard = signalBreakdown.signals.filter(
+    (signal) => !['instagram', 'yelp', 'website', 'facebook'].includes(signal.id) && signal.present
+  );
+  const isPermanentlyClosed =
+    restaurant.estimated_opening_start === "PERMANENTLY_CLOSED" ||
+    restaurant.opening_estimate_method === "permanently_closed";
+  const evidence = restaurant.evidence as any;
+  const gmaps = evidence?.google_maps;
+  const placeId = gmaps?.place_id;
+  const mapsUrl =
+    gmaps?.google_maps_url ??
+    (placeId ? `https://www.google.com/maps/place/?q=place_id:${placeId}` : null);
+  const addressSearchUrl = restaurant.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        restaurant.address
+      )}`
+    : null;
+  const mapsLink = mapsUrl ?? addressSearchUrl;
+  const evidenceSos = evidence?.ca_sos;
+  const cubEntitlement = evidence?.cub_entitlement ?? null;
+  const abcLicenses: any[] = Array.isArray(evidence?.abc_licenses)
+    ? evidence.abc_licenses
+    : Array.isArray(restaurant.alcohol_license_details)
+    ? restaurant.alcohol_license_details
+    : [];
+  const isCubOnlyLead = cubEntitlement && !evidence?.google_maps && !evidence?.ca_sos && !evidence?.web_presence && !evidence?.building_permits;
+  const isConsultantFiling = cubEntitlement?.is_consultant_filing === true;
+  const webResearch = evidence?.web_research ?? null;
+  const webResearchSources: any[] = Array.isArray(webResearch?.sources)
+    ? webResearch.sources
+    : [];
+
+  // Deduplicate: get Press Coverage URLs to filter from Web Research sources
+  const pressCoverageUrls = new Set(
+    (evidence?.web_presence?.news_articles ?? []).map((a: any) => a.url)
+  );
+  const filteredWebResearchSources = webResearchSources.filter(
+    (source: any) => !pressCoverageUrls.has(source.url)
+  );
+
+  const webResearchOpening = webResearch?.opening_date ?? null;
+  const webResearchOpeningText = (() => {
+    if (!webResearchOpening) return null;
+    if (webResearchOpening.exact_date) return formatDate(webResearchOpening.exact_date);
+    const start = webResearchOpening.date_range_start
+      ? formatDate(webResearchOpening.date_range_start)
+      : null;
+    const end = webResearchOpening.date_range_end
+      ? formatDate(webResearchOpening.date_range_end)
+      : null;
+    if (start && end) return `${start} – ${end}`;
+    return start || end || null;
+  })();
+  const webResearchMeta = [webResearchOpening?.date_type, webResearchOpening?.confidence]
+    .filter(Boolean)
+    .join(" • ");
+  const sosStatus = restaurant.sos_status ?? evidenceSos?.status;
+  const sosFilingDate =
+    restaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
+  const entityName =
+    restaurant.business_entity_name ??
+    restaurant.llc_name ??
+    evidenceSos?.entity_name ??
+    undefined;
+  const hasWebResearch =
+    Boolean(webResearch?.summary) ||
+    Boolean(webResearchOpeningText) ||
+    filteredWebResearchSources.length > 0;
+  const leadAnalysis = restaurant.lead_analysis_json ?? null;
+  const leadEntitlementCases = Array.isArray(leadAnalysis?.entitlement_cases)
+    ? leadAnalysis.entitlement_cases
+    : [];
+  const leadNotableFlags = Array.isArray(leadAnalysis?.notable_flags)
+    ? leadAnalysis.notable_flags
+    : [];
+  const industryOpportunities = restaurant.industry_opportunities_json ?? null;
+  const opportunities = Array.isArray(industryOpportunities?.opportunities)
+    ? industryOpportunities.opportunities
+    : [];
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -138,6 +423,22 @@ export function RestaurantDetailPanel({
     }
   };
 
+  const handleCopyAddress = async () => {
+    if (!restaurant.address) return;
+    const fullAddress = [
+      restaurant.address,
+      [restaurant.city, restaurant.state].filter(Boolean).join(", "),
+      restaurant.zip_code,
+    ].filter(Boolean).join(", ");
+    try {
+      await navigator.clipboard.writeText(fullAddress);
+      setCopiedAddress(true);
+      setTimeout(() => setCopiedAddress(false), 2000);
+    } catch (error) {
+      console.error("Failed to copy address:", error);
+    }
+  };
+
   const toggleSection = (section: string) => {
     setExpandedSections((prev) => ({
       ...prev,
@@ -148,16 +449,35 @@ export function RestaurantDetailPanel({
   // Collect all people from various sources
   const allPeople: Person[] = [];
 
+  // Helper to extract phone from person object (supports contact_info format)
+  const extractPersonPhone = (p: any): string | undefined => {
+    if (p?.phone_number) {
+      const pn = p.phone_number;
+      return typeof pn === 'string' ? pn : (typeof pn === 'object' && pn?.number ? String(pn.number) : undefined);
+    }
+    if (p?.contact_info?.phone) return String(p.contact_info.phone);
+    return undefined;
+  };
+
+  // Helper to normalize person to Person interface
+  const toPerson = (p: any, defaultRole?: string): Person => ({
+    name: p.name,
+    roles: Array.isArray(p.roles) ? p.roles : undefined,
+    role: p.role || defaultRole,
+    phone_number: extractPersonPhone(p),
+    phone_type: p.phone_type,
+    address: p.address,
+    contact_info: p.contact_info || null,
+    searchbug_phones: p.searchbug_phones,
+    searchbug_emails: p.searchbug_emails,
+    searchbug_lookup_at: p.searchbug_lookup_at,
+  });
+
   // SOS Organizers first (highest priority)
   if (Array.isArray(restaurant.sos_organizers)) {
     restaurant.sos_organizers.forEach((org: any) => {
       if (org?.name) {
-        allPeople.push({
-          name: org.name,
-          role: org.role || "Organizer",
-          phone_number: org.phone_number,
-          address: org.address,
-        });
+        allPeople.push(toPerson(org, "Organizer"));
       }
     });
   }
@@ -166,12 +486,7 @@ export function RestaurantDetailPanel({
   if (Array.isArray(restaurant.people)) {
     restaurant.people.forEach((person: any) => {
       if (person?.name && !allPeople.some((p) => p.name === person.name)) {
-        allPeople.push({
-          name: person.name,
-          roles: person.roles,
-          phone_number: person.phone_number,
-          phone_type: person.phone_type,
-        });
+        allPeople.push(toPerson(person));
       }
     });
   }
@@ -180,14 +495,93 @@ export function RestaurantDetailPanel({
   if (Array.isArray(restaurant.authorized_employees)) {
     restaurant.authorized_employees.forEach((emp: any) => {
       if (emp?.name && !allPeople.some((p) => p.name === emp.name)) {
-        allPeople.push({
-          name: emp.name,
-          role: "Authorized Agent",
-          address: emp.address,
-        });
+        allPeople.push(toPerson(emp, "Authorized Agent"));
       }
     });
   }
+
+  // ABC key people (from evidence)
+  const abcKeyPeople = Array.isArray(evidence?.abc_key_people)
+    ? evidence.abc_key_people
+    : [];
+  if (abcKeyPeople.length > 0) {
+    abcKeyPeople.forEach((person: any) => {
+      if (person?.name && !allPeople.some((p) => p.name === person.name)) {
+        allPeople.push(toPerson(person));
+      }
+    });
+  }
+
+  const handleSearchBugLookup = async (personIndex: number) => {
+    const person = allPeople[personIndex];
+    if (!person || !restaurant || searchingContacts.has(personIndex)) return;
+    if (lookupLimitReached) return;
+
+    setSearchingContacts((prev) => new Set(prev).add(personIndex));
+    setSearchErrors((prev) => {
+      const next = new Map(prev);
+      next.delete(personIndex);
+      return next;
+    });
+
+    try {
+      const supabase = getSupabaseClient();
+      const session = supabase
+        ? (await supabase.auth.getSession()).data.session
+        : null;
+      const accessToken = session?.access_token;
+
+      const result = await searchbugLookup(
+        {
+          restaurantId: restaurant.id,
+          personName: person.name,
+        },
+        accessToken
+      );
+
+      // Store overrides in local state so UI updates immediately
+      setContactOverrides((prev) => {
+        const next = new Map(prev);
+        const resolvedPhone =
+          result.phone_number || result.contact_info?.phone || null;
+        const resolvedEmail =
+          result.contact_info?.email || result.emails?.[0] || null;
+        next.set(personIndex, {
+          phone_number: resolvedPhone || undefined,
+          phone_type: result.phone_type || undefined,
+          contact_info: {
+            phone: resolvedPhone,
+            email: resolvedEmail,
+          },
+          searchbug_phones: result.phones,
+          searchbug_emails: result.emails,
+          searchbug_lookup_at: new Date().toISOString(),
+        });
+        return next;
+      });
+      onLookupComplete?.();
+    } catch (err) {
+      console.error("SearchBug lookup error:", err);
+      const isLimitReached = err instanceof Error && err.message === "LOOKUP_LIMIT_REACHED";
+      setSearchErrors((prev) => {
+        const next = new Map(prev);
+        next.set(
+          personIndex,
+          isLimitReached ? "Phone lookup limit reached" : (err instanceof Error ? err.message : "Lookup failed")
+        );
+        return next;
+      });
+      if (isLimitReached) {
+        onLookupComplete?.();
+      }
+    } finally {
+      setSearchingContacts((prev) => {
+        const next = new Set(prev);
+        next.delete(personIndex);
+        return next;
+      });
+    }
+  };
 
   const SectionHeader = ({
     title,
@@ -200,16 +594,16 @@ export function RestaurantDetailPanel({
   }) => (
     <button
       onClick={() => toggleSection(section)}
-      className="w-full flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+      className="w-full flex items-center justify-between rounded-lg bg-gray-50 px-2.5 py-1.5 transition-colors hover:bg-gray-100 md:px-3 md:py-2"
     >
       <div className="flex items-center gap-2">
-        <Icon className="w-4 h-4 text-gray-500" />
-        <span className="font-medium text-sm text-gray-700">{title}</span>
+        <Icon className="h-4 w-4 text-gray-500" />
+        <span className="text-sm font-medium text-gray-700">{title}</span>
       </div>
       {expandedSections[section] ? (
-        <ChevronUp className="w-4 h-4 text-gray-400" />
+        <ChevronUp className="h-4 w-4 text-gray-400" />
       ) : (
-        <ChevronDown className="w-4 h-4 text-gray-400" />
+        <ChevronDown className="h-4 w-4 text-gray-400" />
       )}
     </button>
   );
@@ -217,21 +611,32 @@ export function RestaurantDetailPanel({
   return (
     <div
       className={cn(
-        "fixed right-4 top-4 bottom-4 z-50 w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-200 transition-all duration-300 ease-out",
+        "fixed z-50 flex flex-col border border-gray-200 bg-white shadow-2xl transition-all duration-300 ease-out",
+        "left-2 right-2 top-2 bottom-2 rounded-xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl",
         isOpen
           ? "translate-x-0 opacity-100"
           : "translate-x-full opacity-0 pointer-events-none"
       )}
     >
       {/* Header */}
-      <div className="sticky top-0 bg-white rounded-t-2xl border-b border-gray-100 p-4 z-10">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <h2 className="text-lg font-semibold text-gray-900 leading-tight pr-8">
-            {displayName}
-          </h2>
+      <div className="z-10 rounded-t-xl bg-white p-3 pb-2 md:rounded-t-2xl md:p-4 md:pb-2">
+        <div className="mb-2 flex items-start justify-between gap-3 md:mb-3">
+          <div className="flex-1 min-w-0 pr-8">
+            <h2 className="text-base font-semibold leading-tight text-gray-900 md:text-lg">
+              {displayName}
+            </h2>
+            {isPermanentlyClosed && (
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-semibold rounded-full border border-red-200">
+                  <X className="w-3 h-3" />
+                  Permanently Closed
+                </span>
+              </div>
+            )}
+          </div>
           <button
             onClick={onClose}
-            className="absolute right-4 top-4 p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+            className="absolute right-3 top-3 rounded-lg p-1.5 transition-colors hover:bg-gray-100 md:right-4 md:top-4"
           >
             <X className="w-5 h-5 text-gray-500" />
           </button>
@@ -239,104 +644,127 @@ export function RestaurantDetailPanel({
 
         {/* Last updated indicator */}
         {restaurant.updated_at && (
-          <p className="text-xs text-gray-400 mb-3">
+          <p className="text-xs text-gray-400">
             Last updated {formatDate(restaurant.updated_at)}
           </p>
         )}
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <SignalStrengthIndicator
-            strength={signalBreakdown.overall}
-            score={signalBreakdown.score}
-            showLabel
-            size="md"
-          />
-          <PipelineStageBadge
-            stage={restaurant.pipeline_stage}
-            onChange={handlePipelineChange}
-            disabled={isUpdating}
-            size="md"
-          />
-        </div>
       </div>
 
       {/* Scrollable Content */}
-      <div className="overflow-y-auto p-4" style={{ maxHeight: "calc(100% - 120px)" }}>
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 pb-3 md:px-4 md:pb-4">
 
-        <div className="py-4 space-y-4">
+        <div className="space-y-3 md:space-y-4">
           {/* Overview Section */}
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <Building2 className="w-4 h-4" />
-              Overview
-            </h4>
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                <Building2 className="w-4 h-4" />
+                Overview
+              </h4>
+              <div className="flex items-center gap-2">
+                <SignalStrengthIndicator
+                  strength={signalBreakdown.overall}
+                  score={signalBreakdown.score}
+                  showLabel
+                  size="sm"
+                />
+                <PipelineStageBadge
+                  stage={restaurant.pipeline_stage}
+                  onChange={handlePipelineChange}
+                  disabled={isUpdating}
+                  size="sm"
+                />
+              </div>
+            </div>
 
             <div className="space-y-2 text-sm">
-              {restaurant.business_entity_name && (
+              {entityName && (
                 <div className="flex items-start gap-2">
                   <span className="text-gray-500 min-w-[80px]">Entity:</span>
-                  <span className="text-gray-900">
-                    {restaurant.business_entity_name}
-                  </span>
+                  <div className="flex-1">
+                    <span className="text-gray-900">
+                      {entityName}
+                    </span>
+                    {isConsultantFiling && (
+                      <span className="ml-1.5 inline-flex items-center gap-1 text-xs text-amber-600">
+                        <AlertTriangle className="w-3 h-3" />
+                        Consultant (not restaurant name)
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
 
               {/* Key Dates Section */}
-              {(restaurant.estimated_opening_start || restaurant.estimated_opening_end || restaurant.location_start_date || restaurant.sos_filing_date) && (
-                <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-2 text-blue-700 font-medium text-sm">
+              {(restaurant.estimated_opening_start || restaurant.estimated_opening_end || restaurant.location_start_date || sosFilingDate) && (
+                <div className={`${isPermanentlyClosed ? "bg-red-50 border-red-100" : "bg-blue-50 border-blue-100"} border rounded-lg p-3 space-y-2`}>
+                  <div className={`flex items-center gap-2 ${isPermanentlyClosed ? "text-red-700" : "text-blue-700"} font-medium text-sm`}>
                     <Calendar className="w-4 h-4" />
-                    Key Dates
+                    {isPermanentlyClosed ? "Status" : "Key Dates"}
                   </div>
 
-                  {/* Estimated Opening Range */}
-                  {(restaurant.estimated_opening_start || restaurant.estimated_opening_end) && (
-                    <div className="flex items-start gap-2 text-sm">
-                      <span className="text-gray-500 min-w-[100px]">Est. Opening:</span>
-                      <div className="flex-1">
-                        <span className="text-gray-900 font-medium">
-                          {(() => {
-                            const formatOpts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
-                            const start = restaurant.estimated_opening_start
-                              ? new Date(restaurant.estimated_opening_start).toLocaleDateString("en-US", formatOpts)
-                              : null;
-                            const end = restaurant.estimated_opening_end
-                              ? new Date(restaurant.estimated_opening_end).toLocaleDateString("en-US", formatOpts)
-                              : null;
-                            if (start && end && start !== end) return `${start} – ${end}`;
-                            return start || end || "TBD";
-                          })()}
-                        </span>
-                        {restaurant.opening_estimate_method && (
-                          <span className="text-xs text-gray-500 ml-2">
-                            ({restaurant.opening_estimate_method.replace(/_/g, " ")})
-                          </span>
-                        )}
-                      </div>
+                  {/* Permanently Closed Notice */}
+                  {isPermanentlyClosed ? (
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="text-red-700 font-medium">
+                        This location is permanently closed according to Google Maps.
+                      </span>
                     </div>
+                  ) : (
+                    /* Estimated Opening Range */
+                    (restaurant.estimated_opening_start || restaurant.estimated_opening_end) && (
+                      <div className="flex items-start gap-2 text-sm">
+                        <span className="text-gray-500 min-w-[100px]">Est. Opening:</span>
+                        <div className="flex-1">
+                          <span className="text-gray-900 font-medium">
+                            {(() => {
+                              const formatOpts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
+                              const start = restaurant.estimated_opening_start
+                                ? new Date(restaurant.estimated_opening_start).toLocaleDateString("en-US", formatOpts)
+                                : null;
+                              const end = restaurant.estimated_opening_end
+                                ? new Date(restaurant.estimated_opening_end).toLocaleDateString("en-US", formatOpts)
+                                : null;
+                              if (start && end && start !== end) return `${start} – ${end}`;
+                              return start || end || "TBD";
+                            })()}
+                          </span>
+                          {restaurant.opening_estimate_method && (
+                            <span className="text-xs text-gray-500 ml-2">
+                              ({restaurant.opening_estimate_method.replace(/_/g, " ")})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  )}
+
+                  {/* Analysis - expandable, right after Est. Opening (hidden when permanently closed) */}
+                  {restaurant.reasoning && !isPermanentlyClosed && (
+                    <ExpandableAnalysis key={`analysis-${restaurant.id}`} reasoning={restaurant.reasoning} />
                   )}
 
                   {/* Intended Opening from Business Registration */}
                   {restaurant.location_start_date && (
-                    <div className="flex items-start gap-2 text-sm">
+                    <div className="flex items-start gap-2 text-xs">
                       <span className="text-gray-500 min-w-[100px]">Intended:</span>
-                      <span className="text-gray-900">
+                      <span className="text-gray-700">
                         {new Date(restaurant.location_start_date).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                           year: "numeric"
                         })}
-                        <span className="text-xs text-gray-500 ml-2">(from registration)</span>
+                        <span className="text-gray-500 ml-1">(from registration)</span>
                       </span>
                     </div>
                   )}
 
                   {/* SOS Filing Date */}
-                  {restaurant.sos_filing_date && (
-                    <div className="flex items-start gap-2 text-sm">
+                  {sosFilingDate && (
+                    <div className="flex items-start gap-2 text-xs">
                       <span className="text-gray-500 min-w-[100px]">Filed:</span>
-                      <span className="text-gray-900">
-                        {new Date(restaurant.sos_filing_date).toLocaleDateString("en-US", {
+                      <span className="text-gray-700">
+                        {new Date(sosFilingDate).toLocaleDateString("en-US", {
                           month: "short",
                           day: "numeric",
                           year: "numeric"
@@ -347,26 +775,299 @@ export function RestaurantDetailPanel({
                 </div>
               )}
 
-              <div className="flex items-start gap-2">
-                <span className="text-gray-500 min-w-[80px]">Address:</span>
-                <div className="flex-1">
-                  {restaurant.address ? (
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(restaurant.address)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline flex items-center gap-1"
-                    >
-                      {restaurant.address}
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ) : (
-                    <span className="text-gray-400">Address pending</span>
+              {/* CUB Entitlement Section */}
+              {cubEntitlement && (
+                <div className="bg-violet-50 border border-violet-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 text-violet-700 font-medium text-sm">
+                    <Gavel className="w-4 h-4" />
+                    Zoning / Entitlement Filing
+                    {isCubOnlyLead && (
+                      <span className="ml-auto text-[10px] font-normal bg-violet-100 text-violet-600 px-1.5 py-0.5 rounded-full border border-violet-200">
+                        Early Lead
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Case Number + Type */}
+                  <div className="flex items-start gap-2 text-sm">
+                    <span className="text-gray-500 min-w-[100px]">Case:</span>
+                    <div className="flex-1 flex items-center gap-2 flex-wrap">
+                      <span className="text-gray-900 font-medium font-mono text-xs">
+                        {cubEntitlement.case_number || "N/A"}
+                      </span>
+                      {cubEntitlement.case_type && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-100 text-violet-700 border border-violet-200" title={getCaseTypeLabel(cubEntitlement.case_type)}>
+                          {cubEntitlement.case_type}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Status / Determination */}
+                  {(cubEntitlement.case_determination || !cubEntitlement.case_determination) && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <span className="text-gray-500 min-w-[100px]">Status:</span>
+                      <span className={cn(
+                        "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+                        getCaseDeterminationStyle(cubEntitlement.case_determination).bg,
+                        getCaseDeterminationStyle(cubEntitlement.case_determination).text,
+                        getCaseDeterminationStyle(cubEntitlement.case_determination).border,
+                      )}>
+                        {cubEntitlement.case_determination || "Pending"}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Filing Date */}
+                  {cubEntitlement.filing_date && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Filed:</span>
+                      <span className="text-gray-700">
+                        {formatDate(cubEntitlement.filing_date)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Case Type Description */}
+                  {cubEntitlement.case_type && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Type:</span>
+                      <span className="text-gray-700">
+                        {getCaseTypeLabel(cubEntitlement.case_type)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Community Plan Area */}
+                  {cubEntitlement.community_plan_area && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Area:</span>
+                      <span className="text-gray-700">
+                        {cubEntitlement.community_plan_area}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Short Description */}
+                  {cubEntitlement.short_description && (
+                    <div className="text-xs text-gray-600 pt-1 border-t border-violet-100">
+                      <ExpandableAnalysis key={`cub-${restaurant.id}`} reasoning={cubEntitlement.short_description} />
+                    </div>
                   )}
                 </div>
-              </div>
+              )}
 
-              {restaurant.phone_numbers && restaurant.phone_numbers.length > 0 && (
+              {/* ABC License Section */}
+              {abcLicenses.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 text-amber-700 font-medium text-sm">
+                    <Gavel className="w-4 h-4" />
+                    ABC License
+                    <span className="text-[10px] font-normal text-amber-600">
+                      ({abcLicenses.length})
+                    </span>
+                  </div>
+
+                  {abcLicenses.slice(0, 3).map((lic: any, idx: number) => {
+                    const licenseNum = lic.license_number || lic.license_no || lic.number;
+                    const licenseType = lic.type || lic.license_type;
+                    const licenseStatus = lic.status || lic.license_status;
+                    const filedDate = lic.filed_date || lic.file_date || lic.filing_date;
+                    const decisionDate = lic.status_date || lic.decision_date;
+                    const issueDate = lic.issue_date || lic.issued_date;
+
+                    return (
+                      <div key={idx} className={idx > 0 ? "pt-2 border-t border-amber-100" : ""}>
+                        {/* License Number + Status */}
+                        <div className="flex items-start gap-2 text-sm">
+                          <span className="text-gray-500 min-w-[100px]">License:</span>
+                          <div className="flex-1 flex items-center gap-2 flex-wrap">
+                            {licenseNum && (
+                              <span className="text-gray-900 font-medium font-mono text-xs">
+                                {licenseNum}
+                              </span>
+                            )}
+                            {licenseStatus && (
+                              <span className={cn(
+                                "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+                                licenseStatus.toLowerCase().includes("active")
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : licenseStatus.toLowerCase().includes("pending")
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
+                                  : "bg-gray-100 text-gray-700 border-gray-200",
+                              )}>
+                                {licenseStatus}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* License Type */}
+                        {licenseType && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Type:</span>
+                            <span className="text-gray-700">{licenseType}</span>
+                          </div>
+                        )}
+
+                        {/* Filed Date */}
+                        {filedDate && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Filed:</span>
+                            <span className="text-gray-700">{formatDate(filedDate)}</span>
+                          </div>
+                        )}
+
+                        {/* Decision / Status Date */}
+                        {decisionDate && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Decision:</span>
+                            <span className="text-gray-700">{formatDate(decisionDate)}</span>
+                          </div>
+                        )}
+
+                        {/* Issue Date (fallback if no filed/decision) */}
+                        {issueDate && !filedDate && !decisionDate && (
+                          <div className="flex items-start gap-2 text-xs">
+                            <span className="text-gray-500 min-w-[100px]">Issued:</span>
+                            <span className="text-gray-700">{formatDate(issueDate)}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Business License Section */}
+              {evidence?.business_license && (
+                <div className="bg-teal-50 border border-teal-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 text-teal-700 font-medium text-sm">
+                    <FileText className="w-4 h-4" />
+                    Business License
+                  </div>
+
+                  {/* License Number + Status */}
+                  <div className="flex items-start gap-2 text-sm">
+                    <span className="text-gray-500 min-w-[100px]">License:</span>
+                    <div className="flex-1 flex items-center gap-2 flex-wrap">
+                      {evidence.business_license.license_number && (
+                        <span className="text-gray-900 font-medium font-mono text-xs">
+                          {evidence.business_license.license_number}
+                        </span>
+                      )}
+                      {evidence.business_license.status && (
+                        <span className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+                          evidence.business_license.status.toLowerCase().includes("active") || evidence.business_license.status.toLowerCase().includes("issued")
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : evidence.business_license.status.toLowerCase().includes("intake") || evidence.business_license.status.toLowerCase().includes("pending")
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-gray-100 text-gray-700 border-gray-200",
+                        )}>
+                          {evidence.business_license.status}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Alcohol */}
+                  {evidence.business_license.has_alcohol !== undefined && (
+                    <div className="flex items-start gap-2 text-xs">
+                      <span className="text-gray-500 min-w-[100px]">Alcohol:</span>
+                      <span className={evidence.business_license.has_alcohol ? "text-purple-700 font-medium" : "text-gray-500"}>
+                        {evidence.business_license.has_alcohol ? "Yes" : "No"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Address Block */}
+              {homeBasedBusiness ? (
+                <div className="bg-orange-50 border border-orange-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-orange-500 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-orange-800">
+                        Mobile / Home-Based Business
+                      </p>
+                      {restaurant.city && (
+                        <p className="text-sm text-orange-700">
+                          Serves {restaurant.city} area
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : restaurant.address ? (
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="w-4 h-4 text-gray-400 mt-0.5 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-gray-900">
+                        {restaurant.address}
+                      </p>
+                      {(restaurant.city || restaurant.state || restaurant.zip_code) && (
+                        <p className="text-sm text-gray-600">
+                          {[restaurant.city, restaurant.state].filter(Boolean).join(", ")}
+                          {restaurant.zip_code && ` ${restaurant.zip_code}`}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  {/* Zoning Info */}
+                  {restaurant.address_details?.zoning && !restaurant.address_details.zoning.error && (
+                    <div className={cn(
+                      "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium",
+                      restaurant.address_details.zoning.allows_food_service
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                    )}>
+                      <Landmark className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>
+                        {restaurant.address_details.zoning.zone_code} · {restaurant.address_details.zoning.classification} · {restaurant.address_details.zoning.allows_food_service ? "Food Service Allowed" : "No Food Service"}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 pl-6">
+                    {mapsLink && (
+                      <a
+                        href={mapsLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition-colors"
+                      >
+                        <img src="/google-maps-icon.png" alt="" className="w-3.5 h-3.5 object-contain" />
+                        Open in Google Maps
+                      </a>
+                    )}
+                    <button
+                      onClick={handleCopyAddress}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-md hover:bg-gray-100 transition-colors"
+                    >
+                      {copiedAddress ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-500" />
+                          <span className="text-emerald-600">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          Copy Address
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <span className="text-gray-500 min-w-[80px]">Address:</span>
+                  <span className="text-gray-400">Address pending</span>
+                </div>
+              )}
+
+              {Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0 && (
                 <div className="flex items-start gap-2">
                   <span className="text-gray-500 min-w-[80px]">Phones:</span>
                   <div className="flex-1 space-y-1">
@@ -376,26 +1077,28 @@ export function RestaurantDetailPanel({
                         ? phone
                         : (typeof phone === 'object' && phone?.number ? String(phone.number) : '');
                       if (!phoneStr) return null;
+                      const phoneDisplay = formatPhoneForDisplay(phoneStr) || phoneStr;
+                      const phoneHref = formatPhoneForTel(phoneStr) || phoneStr;
                       return (
-                      <div key={idx} className="flex items-center gap-2">
-                        <a
-                          href={`tel:${phoneStr}`}
-                          className="text-blue-600 hover:underline"
-                        >
-                          {phoneStr}
-                        </a>
-                        <button
-                          onClick={() => handleCopyPhone(phoneStr)}
-                          className="text-gray-400 hover:text-gray-600"
-                          title="Copy phone"
-                        >
-                          {copiedPhone === phoneStr ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-500" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
+                        <div key={idx} className="flex items-center gap-2">
+                          <a
+                            href={`tel:${phoneHref}`}
+                            className="text-blue-600 hover:underline"
+                          >
+                            {phoneDisplay}
+                          </a>
+                          <button
+                            onClick={() => handleCopyPhone(phoneStr)}
+                            className="text-gray-400 hover:text-gray-600"
+                            title="Copy phone"
+                          >
+                            {copiedPhone === phoneStr ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -412,7 +1115,12 @@ export function RestaurantDetailPanel({
               )}
 
               <div className="flex items-center gap-2 flex-wrap pt-1">
-                {restaurant.restaurant_type && (
+                {cubEntitlement && (
+                  <Badge variant="outline" className="text-xs bg-violet-50 text-violet-700 border-violet-200">
+                    {cubEntitlement.case_type || "Zoning"} Filing
+                  </Badge>
+                )}
+                {restaurant.restaurant_type && restaurant.restaurant_type !== "unknown" && (
                   <Badge variant="outline" className="text-xs">
                     {restaurant.restaurant_type}
                   </Badge>
@@ -423,83 +1131,359 @@ export function RestaurantDetailPanel({
                       {restaurant.concept_type}
                     </Badge>
                   )}
-                {restaurant.sos_status && (
+                {sosStatus && (
                   <Badge
                     variant={
-                      restaurant.sos_status.toLowerCase() === "active"
+                      sosStatus.toLowerCase() === "active"
                         ? "default"
                         : "secondary"
                     }
                     className="text-xs"
                   >
-                    SOS: {restaurant.sos_status}
+                    SOS: {sosStatus}
                   </Badge>
                 )}
+                {Array.isArray(restaurant.tags) && restaurant.tags.map((tag, idx) => (
+                  <Badge
+                    key={idx}
+                    variant="outline"
+                    className="text-xs bg-blue-50 text-blue-700 border-blue-200"
+                  >
+                    {tag}
+                  </Badge>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Contacts Section - only show if there are contacts */}
-          {allPeople.length > 0 && (
+          {/* Lead Analysis Section */}
+          {leadAnalysis && (
             <div className="space-y-2">
-              <SectionHeader title="Contacts" icon={Users} section="contacts" />
-              {expandedSections.contacts && (
-                <div className="space-y-2 pl-2">
-                  {allPeople.slice(0, 10).map((person, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-start justify-between py-2 px-3 bg-white border rounded-lg"
-                    >
-                      <div>
-                        <div className="font-medium text-sm text-gray-900">
-                          {person.name}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {normalizePersonRole(person).join(", ")}
-                        </div>
-                        {person.address && (
-                          <div className="text-xs text-gray-400 mt-0.5">
-                            {person.address}
+              <SectionHeader title="Lead Analysis" icon={FileText} section="leadAnalysis" />
+              {expandedSections.leadAnalysis && (
+                <div className="pl-2 space-y-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {leadAnalysis.establishment_type_label && (
+                      <Badge variant="outline" className="text-xs bg-slate-50 text-slate-700 border-slate-200">
+                        {leadAnalysis.establishment_type_label}
+                      </Badge>
+                    )}
+                    {leadAnalysis.development_stage && (
+                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                        {formatSnakeCaseLabel(leadAnalysis.development_stage)}
+                      </Badge>
+                    )}
+                    {leadAnalysis.scale_scope_label && (
+                      <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+                        {leadAnalysis.scale_scope_label}
+                      </Badge>
+                    )}
+                    {leadAnalysis.investment_level && (
+                      <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
+                        {formatSnakeCaseLabel(leadAnalysis.investment_level)} investment
+                      </Badge>
+                    )}
+                    {leadAnalysis.operator_experience && (
+                      <Badge variant="outline" className="text-xs bg-violet-50 text-violet-700 border-violet-200">
+                        {formatSnakeCaseLabel(leadAnalysis.operator_experience)} operator
+                      </Badge>
+                    )}
+                  </div>
+
+                  {leadAnalysis.alcohol_detail && (
+                    <p className="text-xs text-gray-700">
+                      <span className="font-medium text-gray-800">Alcohol:</span> {leadAnalysis.alcohol_detail}
+                    </p>
+                  )}
+
+                  {leadAnalysis.brief && (
+                    <p className="text-sm text-gray-700">{leadAnalysis.brief}</p>
+                  )}
+
+                  {leadEntitlementCases.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-gray-600">Entitlement Cases</p>
+                      {leadEntitlementCases.map((item, idx: number) => (
+                        <div key={`${item.case_type || "case"}-${idx}`} className="rounded-lg border border-gray-200 bg-gray-50 p-2">
+                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                            <Badge variant="outline" className="text-[11px] h-5 bg-white">
+                              {item.case_type || "Case"}
+                            </Badge>
+                            {item.status && (
+                              <Badge variant="outline" className="text-[11px] h-5 bg-white">
+                                {formatSnakeCaseLabel(item.status)}
+                              </Badge>
+                            )}
                           </div>
-                        )}
-                      </div>
-                      {person.phone_number && (() => {
-                        // Handle both string and object formats for phone number
-                        const pn = person.phone_number as any;
-                        const phoneStr = typeof pn === 'string'
-                          ? pn
-                          : (typeof pn === 'object' && pn?.number
-                            ? String(pn.number)
-                            : '');
-                        if (!phoneStr) return null;
-                        return (
-                        <div className="flex items-center gap-1">
-                          <a
-                            href={`tel:${phoneStr}`}
-                            className="text-xs text-blue-600 hover:underline flex items-center gap-1"
-                          >
-                            <Phone className="w-3 h-3" />
-                            {phoneStr}
-                          </a>
+                          {item.interpretation && (
+                            <p className="text-xs text-gray-700">{item.interpretation}</p>
+                          )}
                         </div>
-                        );
-                      })()}
+                      ))}
                     </div>
-                  ))}
+                  )}
+
+                  {leadNotableFlags.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-gray-600">Notable Flags</p>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {leadNotableFlags.map((flag: string, idx: number) => (
+                          <Badge key={`${flag}-${idx}`} variant="outline" className="text-[11px] h-5 bg-white">
+                            {formatSnakeCaseLabel(flag) || flag}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           )}
 
-          {/* Signals Dashboard Section */}
+          {/* Industry Opportunities Section */}
+          {industryOpportunities && (
+            <div className="space-y-2">
+              <SectionHeader title="Industry Opportunities" icon={Gavel} section="industryOpportunities" />
+              {expandedSections.industryOpportunities && (
+                <div className="pl-2 space-y-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
+                      {Number(industryOpportunities.total_strong ?? 0)} strong
+                    </Badge>
+                    <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+                      {Number(industryOpportunities.total_moderate ?? 0)} moderate
+                    </Badge>
+                  </div>
+
+                  {industryOpportunities.lead_summary && (
+                    <p className="text-sm text-gray-700">{industryOpportunities.lead_summary}</p>
+                  )}
+
+                  {opportunities.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {opportunities.map((opp, idx: number) => (
+                        <div key={`${opp.industry || "opp"}-${idx}`} className="rounded-lg border border-gray-200 bg-gray-50 p-2.5">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <p className="text-sm font-medium text-gray-900">
+                              {opp.industry_label || formatSnakeCaseLabel(opp.industry) || "Opportunity"}
+                            </p>
+                            <div className="flex items-center gap-1">
+                              <Badge
+                                variant="outline"
+                                className={cn("text-[11px] h-5", getOpportunityStrengthClass(opp.signal_strength))}
+                              >
+                                {formatSnakeCaseLabel(opp.signal_strength) || "Moderate"}
+                              </Badge>
+                              <Badge
+                                variant="outline"
+                                className={cn("text-[11px] h-5", getOpportunityTimingClass(opp.timing))}
+                              >
+                                {opp.timing_label || formatSnakeCaseLabel(opp.timing) || "Timing unknown"}
+                              </Badge>
+                            </div>
+                          </div>
+                          {opp.reason && <p className="text-xs text-gray-700">{opp.reason}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500">No moderate or strong opportunities returned.</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Contacts Section - only show if there are contacts */}
+          {allPeople.length > 0 && (
+            <div className="space-y-2">
+              <SectionHeader title={`Contacts (${allPeople.length})`} icon={Users} section="contacts" />
+              {expandedSections.contacts && (
+                <div className="space-y-1.5">
+                  {allPeople.slice(0, 10).map((person, idx) => {
+                    // Merge any local overrides from SearchBug lookups
+                    const overrides = contactOverrides.get(idx);
+                    const mergedPerson = overrides ? { ...person, ...overrides } : person;
+                    const hasBeenLookedUp = Boolean(mergedPerson.searchbug_lookup_at);
+                    const primaryPhone = getPrimaryPhone(mergedPerson);
+                    const phoneDisplay = formatPhoneForDisplay(primaryPhone);
+                    const phoneHref = formatPhoneForTel(primaryPhone);
+                    const primaryEmail = getPrimaryEmail(mergedPerson);
+
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded-lg border border-gray-200 bg-white px-2.5 py-2"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          {/* Avatar */}
+                          <div className={cn(
+                            "mt-0.5 h-8 w-8 flex-shrink-0 rounded-full text-xs font-semibold text-white flex items-center justify-center",
+                            getAvatarColor(person.name)
+                          )}>
+                            {getInitials(person.name)}
+                          </div>
+
+                          {/* Info */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="font-medium text-xs text-gray-900 truncate">
+                                {person.name}
+                              </div>
+                              <button
+                                onClick={() => handleSearchBugLookup(idx)}
+                                disabled={searchingContacts.has(idx) || !!lookupLimitReached}
+                                className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
+                                title={lookupLimitReached ? "Phone lookup limit reached" : "Look up phone number and email address"}
+                              >
+                                {searchingContacts.has(idx) ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <>
+                                    <Phone className="h-3 w-3" />
+                                    <Mail className="h-3 w-3" />
+                                  </>
+                                )}
+                                {searchingContacts.has(idx)
+                                  ? "Searching..."
+                                  : hasBeenLookedUp
+                                  ? "Refresh"
+                                  : "Lookup"}
+                              </button>
+                            </div>
+                            <div className="text-[11px] text-gray-500 truncate mt-0.5">
+                              {normalizePersonRole(mergedPerson).join(", ")}
+                              {mergedPerson.address && ` · ${mergedPerson.address}`}
+                            </div>
+
+                            {(phoneDisplay || primaryEmail || hasBeenLookedUp) && (
+                              <div className="mt-1.5 space-y-1">
+                                {phoneDisplay && phoneHref && (
+                                  <a
+                                    href={`tel:${phoneHref}`}
+                                    className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
+                                  >
+                                    <Phone className="h-3 w-3 flex-shrink-0 text-blue-500" />
+                                    <span>{phoneDisplay}</span>
+                                  </a>
+                                )}
+                                {primaryEmail && (
+                                  <a
+                                    href={`mailto:${primaryEmail}`}
+                                    className="flex items-center gap-1.5 text-[11px] text-blue-600 hover:underline"
+                                  >
+                                    <Mail className="h-3 w-3 flex-shrink-0 text-blue-500" />
+                                    <span className="truncate">{primaryEmail}</span>
+                                  </a>
+                                )}
+                                {!phoneDisplay && !primaryEmail && hasBeenLookedUp && (
+                                  <p className="text-[11px] italic text-gray-400">
+                                    No direct phone or email found
+                                  </p>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Search error */}
+                            {searchErrors.has(idx) && (
+                              <p className="mt-1 text-[11px] text-red-600">
+                                {searchErrors.get(idx)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {allPeople.length > 10 && (
+                    <p className="text-[11px] text-gray-400 text-center">
+                      +{allPeople.length - 10} more
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Web Presence Section */}
           <div className="space-y-2">
-            <SectionHeader title="Signals" icon={MapPin} section="signals" />
-            {expandedSections.signals && (
-              <div className="pl-2">
-                <SignalsDashboard signals={signalBreakdown.signals} />
-              </div>
+            <SectionHeader title="Web Presence" icon={Globe} section="webPresence" />
+            {expandedSections.webPresence && (
+              <WebPresenceSection evidence={restaurant.evidence} />
             )}
           </div>
+
+          {/* Web Research Section */}
+          {hasWebResearch && (
+            <div className="space-y-2">
+              <SectionHeader title="Web Research" icon={Search} section="webResearch" />
+              {expandedSections.webResearch && (
+                <div className="pl-2 space-y-2">
+                  {webResearch?.summary && (
+                    <p className="text-sm text-gray-700">{webResearch.summary}</p>
+                  )}
+                  {webResearchOpeningText && (
+                    <div className="text-xs text-gray-600">
+                      <span className="font-medium text-gray-700">Opening date:</span>{" "}
+                      <span>{webResearchOpeningText}</span>
+                      {webResearchMeta && (
+                        <span className="text-gray-500"> ({webResearchMeta})</span>
+                      )}
+                    </div>
+                  )}
+                  {filteredWebResearchSources.length > 0 && (
+                    <div className="space-y-1.5">
+                      {filteredWebResearchSources.slice(0, 3).map((source: any, idx: number) => {
+                        const { icon, domain } = getSourceIconAndDomain(source.url);
+                        return (
+                          <a
+                            key={idx}
+                            href={source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block p-2 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 px-2 py-1 bg-white border border-gray-200 rounded-full">
+                                {icon && (
+                                  <img
+                                    src={icon}
+                                    alt=""
+                                    className="w-3.5 h-3.5 object-contain"
+                                  />
+                                )}
+                                <span className="text-[11px] font-medium text-gray-700">
+                                  {domain}
+                                </span>
+                              </div>
+                              <ExternalLink className="w-3 h-3 text-gray-400 flex-shrink-0" />
+                            </div>
+                            {source.title && (
+                              <p className="text-xs text-gray-600 mt-1.5 line-clamp-2">
+                                {source.title}
+                              </p>
+                            )}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Signals Dashboard Section - only show if there are present signals */}
+          {signalsForDashboard.length > 0 && (
+            <div className="space-y-2">
+              <SectionHeader title="Signals" icon={MapPin} section="signals" />
+              {expandedSections.signals && (
+                <div className="pl-2">
+                  <SignalsDashboard signals={signalsForDashboard} />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Timeline Section */}
           <div className="space-y-2">
@@ -511,40 +1495,6 @@ export function RestaurantDetailPanel({
             )}
           </div>
 
-          {/* Analysis Section */}
-          <div className="space-y-2">
-            <SectionHeader title="Analysis" icon={FileText} section="analysis" />
-            {expandedSections.analysis && (
-              <div className="pl-2 space-y-3">
-                {restaurant.reasoning ? (
-                  <div className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg">
-                    {restaurant.reasoning}
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-400">No AI analysis available</p>
-                )}
-
-                {restaurant.confidence_score !== undefined &&
-                  restaurant.confidence_score !== null && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <span className="text-gray-500">Legacy Confidence:</span>
-                      <Badge variant="outline">
-                        {restaurant.confidence_score}%
-                      </Badge>
-                    </div>
-                  )}
-
-                <div className="text-xs text-gray-400 space-y-1">
-                  {restaurant.created_at && (
-                    <div>Created: {formatDate(restaurant.created_at)}</div>
-                  )}
-                  {restaurant.updated_at && (
-                    <div>Updated: {formatDate(restaurant.updated_at)}</div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

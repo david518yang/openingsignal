@@ -68,18 +68,18 @@ type MapSignalCardProps = {
 function InstagramCard({ restaurant }: MapSignalCardProps) {
   return (
     <>
-      <div className="px-1.5 pt-1 pb-0.5">
+      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
         <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px]">{restaurant.name}</p>
-        <p className="text-pink-500 text-[8px] sm:text-[9px] leading-tight">@{restaurant.handle}</p>
-        <p className="text-slate-700 text-[9px] sm:text-[10px] italic leading-tight">"{restaurant.postText}"</p>
-        <div className="flex items-center gap-2 text-slate-400 text-[8px] sm:text-[9px]">
+        <p className="hidden sm:block text-pink-500 text-[8px] sm:text-[9px] leading-tight">@{restaurant.handle}</p>
+        <p className="text-slate-700 text-[8px] sm:text-[10px] italic leading-tight line-clamp-1 sm:line-clamp-none">"{restaurant.postText}"</p>
+        <div className="hidden sm:flex items-center gap-2 text-slate-400 text-[8px] sm:text-[9px]">
           <span className="flex items-center gap-0.5"><Heart className="w-2.5 h-2.5" />{restaurant.likes?.toLocaleString()}</span>
           <span className="flex items-center gap-0.5"><MessageCircle className="w-2.5 h-2.5" />{restaurant.comments}</span>
         </div>
       </div>
-      <div className="px-1.5 py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
         <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        {restaurant.openingDate && <span className="text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>}
+        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
       </div>
     </>
   );
@@ -88,17 +88,17 @@ function InstagramCard({ restaurant }: MapSignalCardProps) {
 function PermitCard({ restaurant }: MapSignalCardProps) {
   return (
     <>
-      <div className="px-1.5 pt-1 pb-0.5">
+      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
         <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.name}</p>
-        <p className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.address}</p>
+        <p className="hidden sm:block text-slate-400 text-[8px] sm:text-[9px]">{restaurant.address}</p>
         <div className="flex items-center justify-between mt-0.5">
-          <span className="text-slate-700 text-[9px] sm:text-[10px]">{restaurant.primarySignal.data}</span>
-          {restaurant.constructionCost && <span className="text-amber-600 text-[9px] sm:text-[10px] font-medium">{restaurant.constructionCost}</span>}
+          <span className="hidden sm:inline text-slate-700 text-[9px] sm:text-[10px]">{restaurant.primarySignal.data}</span>
+          {restaurant.constructionCost && <span className="text-amber-600 text-[8px] sm:text-[10px] font-medium">{restaurant.constructionCost}</span>}
         </div>
       </div>
-      <div className="px-1.5 py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
         <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        {restaurant.openingDate && <span className="text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>}
+        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
       </div>
     </>
   );
@@ -107,14 +107,14 @@ function PermitCard({ restaurant }: MapSignalCardProps) {
 function SosCard({ restaurant }: MapSignalCardProps) {
   return (
     <>
-      <div className="px-1.5 pt-1 pb-0.5">
-        <p className="text-slate-400 text-[8px] sm:text-[9px] uppercase tracking-wide">{restaurant.primarySignal.data}</p>
+      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
+        <p className="text-slate-400 text-[7px] sm:text-[9px] uppercase tracking-wide">{restaurant.primarySignal.data}</p>
         <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.entityName || restaurant.name}</p>
-        <p className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.address}</p>
+        <p className="hidden sm:block text-slate-400 text-[8px] sm:text-[9px]">{restaurant.address}</p>
       </div>
-      <div className="px-1.5 py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
         <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        {restaurant.openingDate && <span className="text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>}
+        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
       </div>
     </>
   );
@@ -123,12 +123,12 @@ function SosCard({ restaurant }: MapSignalCardProps) {
 function YelpCard({ restaurant }: MapSignalCardProps) {
   return (
     <>
-      <div className="px-1.5 pt-1 pb-0.5">
+      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
         <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px]">{restaurant.name}</p>
-        <p className="text-slate-500 text-[9px] sm:text-[10px]">{restaurant.concept}</p>
-        <p className="text-orange-500 text-[9px] sm:text-[10px] font-medium mt-0.5">Coming Soon</p>
+        <p className="hidden sm:block text-slate-500 text-[9px] sm:text-[10px]">{restaurant.concept}</p>
+        <p className="text-orange-500 text-[8px] sm:text-[10px] font-medium mt-0.5">Coming Soon</p>
       </div>
-      <div className="px-1.5 py-1 bg-slate-50 border-t border-slate-100">
+      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100">
         <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
       </div>
     </>
@@ -138,14 +138,14 @@ function YelpCard({ restaurant }: MapSignalCardProps) {
 function AbcCard({ restaurant }: MapSignalCardProps) {
   return (
     <>
-      <div className="px-1.5 pt-1 pb-0.5">
+      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
         <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.name}</p>
-        <p className="text-slate-700 text-[9px] sm:text-[10px] mt-0.5">{restaurant.primarySignal.data}</p>
-        <p className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.detail}</p>
+        <p className="text-slate-700 text-[8px] sm:text-[10px] mt-0.5">{restaurant.primarySignal.data}</p>
+        <p className="hidden sm:block text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.detail}</p>
       </div>
-      <div className="px-1.5 py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
         <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        {restaurant.openingDate && <span className="text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>}
+        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
       </div>
     </>
   );
@@ -154,21 +154,21 @@ function AbcCard({ restaurant }: MapSignalCardProps) {
 function HealthCard({ restaurant }: MapSignalCardProps) {
   return (
     <>
-      <div className="px-1.5 pt-1 pb-0.5">
+      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
         <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.name}</p>
-        <p className="text-slate-500 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</p>
+        <p className="hidden sm:block text-slate-500 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</p>
         <div className="flex items-center justify-between mt-0.5">
-          <span className="text-emerald-600 text-[9px] sm:text-[10px] font-medium">{restaurant.primarySignal.data}</span>
+          <span className="hidden sm:inline text-emerald-600 text-[9px] sm:text-[10px] font-medium">{restaurant.primarySignal.data}</span>
           {restaurant.primarySignal.detail && (
-            <span className="flex items-center gap-0.5 text-[9px] sm:text-[10px]">
+            <span className="flex items-center gap-0.5 text-[8px] sm:text-[10px]">
               <span className="text-slate-600">Grade</span>
-              <span className="bg-emerald-500 text-white font-bold px-1.5 py-0.5 rounded-sm text-[8px] sm:text-[9px] leading-none inline-flex items-center justify-center min-w-[16px]">{restaurant.primarySignal.detail}</span>
+              <span className="bg-emerald-500 text-white font-bold px-1 py-0.5 sm:px-1.5 rounded-sm text-[7px] sm:text-[9px] leading-none inline-flex items-center justify-center min-w-[14px] sm:min-w-[16px]">{restaurant.primarySignal.detail}</span>
             </span>
           )}
         </div>
       </div>
-      <div className="px-1.5 py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-        {restaurant.openingDate && <span className="text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>}
+      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
       </div>
     </>
   );
@@ -194,16 +194,16 @@ export function MapSignalCard({ restaurant }: MapSignalCardProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.96 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
-      className="relative w-[120px] sm:w-[180px] rounded-lg border border-slate-200 bg-white shadow-lg shadow-black/10 overflow-hidden text-left"
+      className="relative w-[100px] sm:w-[180px] rounded-lg border border-slate-200 bg-white shadow-lg shadow-black/10 overflow-hidden text-left"
     >
       {/* Compact header */}
-      <div className={`px-1.5 py-0.5 ${config.iconBg} flex items-center gap-1`}>
+      <div className={`px-1 py-0.5 sm:px-1.5 ${config.iconBg} flex items-center gap-1`}>
         {config.iconSrc ? (
-          <img src={config.iconSrc} alt="" className={`${config.iconSize || "w-2.5 h-2.5"} ${config.iconInvert ? "brightness-0 invert" : ""}`} />
+          <img src={config.iconSrc} alt="" className={`w-2 h-2 sm:w-2.5 sm:h-2.5 ${config.iconInvert ? "brightness-0 invert" : ""}`} />
         ) : config.icon ? (
-          <config.icon className={`${config.iconSize || "w-2.5 h-2.5"} text-white`} />
+          <config.icon className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-white" />
         ) : null}
-        <span className="text-[7px] sm:text-[8px] font-semibold text-white uppercase tracking-wide">
+        <span className="text-[6px] sm:text-[8px] font-semibold text-white uppercase tracking-wide">
           {config.label}
         </span>
       </div>

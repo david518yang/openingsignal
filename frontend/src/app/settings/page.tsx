@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, User, CreditCard, Mail, Copy, Check } from "lucide-react";
+import { ArrowUpRight, User, CreditCard, Mail, Copy, Check, Users } from "lucide-react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 export default function SettingsPage() {
-  const { user, isPaid, isLoaded } = usePaidStatus();
+  const { user, isPaid, isLoaded, userTier, teamInfo } = usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -167,9 +167,17 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <div className="flex items-center gap-3">
                   <p className="text-sm text-muted-foreground">Current Plan</p>
-                  {isPaid ? (
+                  {userTier === "pro" ? (
                     <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
-                      Pro
+                      Pro (Individual)
+                    </span>
+                  ) : userTier === "team" || teamInfo?.isOwner ? (
+                    <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                      Team
+                    </span>
+                  ) : teamInfo && !teamInfo.isOwner ? (
+                    <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                      Team Member
                     </span>
                   ) : (
                     <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700">
@@ -177,8 +185,24 @@ export default function SettingsPage() {
                     </span>
                   )}
                 </div>
-                <div>
-                  {isPaid ? (
+
+                {/* Team info for team owners */}
+                {teamInfo?.isOwner && (
+                  <div className="text-sm text-muted-foreground">
+                    Seats: {teamInfo.seatsUsed} of {teamInfo.seatCount} claimed
+                  </div>
+                )}
+
+                {/* Team info for team members */}
+                {teamInfo && !teamInfo.isOwner && (
+                  <div className="text-sm text-muted-foreground">
+                    Team: {teamInfo.name}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  {/* Pro tier - just manage subscription */}
+                  {userTier === "pro" && (
                     <button
                       onClick={handleManageSubscription}
                       disabled={loading}
@@ -186,7 +210,37 @@ export default function SettingsPage() {
                     >
                       {loading ? "Loading..." : "Manage Subscription"}
                     </button>
-                  ) : (
+                  )}
+
+                  {/* Team owner - manage team and billing */}
+                  {teamInfo?.isOwner && (
+                    <>
+                      <Link
+                        href="/settings/team"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg"
+                      >
+                        <Users size={14} />
+                        Manage Team
+                      </Link>
+                      <button
+                        onClick={handleManageSubscription}
+                        disabled={loading}
+                        className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors duration-200 disabled:opacity-50"
+                      >
+                        {loading ? "Loading..." : "Manage Billing"}
+                      </button>
+                    </>
+                  )}
+
+                  {/* Team member - just show info */}
+                  {teamInfo && !teamInfo.isOwner && (
+                    <p className="text-sm text-muted-foreground">
+                      Contact your team admin to manage subscription.
+                    </p>
+                  )}
+
+                  {/* Not paid - upgrade prompt */}
+                  {!isPaid && (
                     <Link
                       href="/pricing"
                       className="inline-flex items-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg"

@@ -1,0 +1,130 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Menu, X } from "lucide-react";
+import IndustriesDropdown from "./IndustriesDropdown";
+
+interface HeaderProps {
+  session?: any;
+  hasBanner?: boolean;
+}
+
+export default function Header({ session, hasBanner = true }: HeaderProps) {
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  return (
+    <header className={`fixed z-50 left-0 right-0 pt-6 pb-6 px-6 sm:px-12 ${hasBanner ? "top-10" : "top-0"}`}>
+      <div className="w-full max-w-7xl mx-auto relative">
+        {/* Rounded background that appears on scroll */}
+        <div
+          className={`absolute -inset-x-8 -inset-y-5 sm:-inset-x-10 rounded-2xl transition-all duration-300 ${
+            scrolled
+              ? "bg-white/95 backdrop-blur-sm shadow-lg opacity-100"
+              : "opacity-0"
+          }`}
+        />
+        <div className="relative flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
+            >
+              OpeningSignal
+            </Link>
+          </div>
+
+          {/* Desktop Navigation */}
+          <div className="hidden md:flex items-center gap-8">
+            <IndustriesDropdown />
+            <Link
+              href="/pricing"
+              className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+            >
+              Pricing
+            </Link>
+            {session && (
+              <Link
+                href="/referrals"
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+              >
+                Referrals
+              </Link>
+            )}
+            <Link
+              href={session ? "/restaurantmap" : "/sign-in"}
+              className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+            >
+              {session ? "Dashboard" : "Sign In"}
+            </Link>
+            <Link
+              href={session ? "/restaurantmap" : "/sign-up"}
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-600 hover:shadow-lg whitespace-nowrap"
+            >
+              Find Leads
+              <ArrowUpRight size={16} />
+            </Link>
+          </div>
+
+          {/* Mobile Menu Button */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2 text-slate-600 hover:text-slate-900"
+          >
+            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+
+        {/* Mobile Menu */}
+        {mobileMenuOpen && (
+          <div className="md:hidden absolute top-full left-0 right-0 mt-2 mx-4 rounded-xl bg-white shadow-lg border border-slate-200 py-4 px-4">
+            <div className="flex flex-col gap-4">
+              <IndustriesDropdown />
+              <Link
+                href="/pricing"
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Pricing
+              </Link>
+              {session && (
+                <Link
+                  href="/referrals"
+                  className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  Referrals
+                </Link>
+              )}
+              <Link
+                href={session ? "/restaurantmap" : "/sign-in"}
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {session ? "Dashboard" : "Sign In"}
+              </Link>
+              <Link
+                href={session ? "/restaurantmap" : "/sign-up"}
+                className="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:bg-emerald-600"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Find Leads
+                <ArrowUpRight size={16} />
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}

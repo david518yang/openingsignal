@@ -20,7 +20,7 @@ export function useJobStream(jobId: string) {
     status: "loading",
     totalLeads: 0,
     processedCount: 0,
-    logs: { 0: [], 1: [], 2: [], 3: [] },
+    logs: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, []])),
   });
 
   useEffect(() => {
@@ -39,7 +39,17 @@ export function useJobStream(jobId: string) {
 
       .then(({ data, error }) => {
         if (error) {
+          // Silently ignore if table doesn't exist yet (400 from PostgREST)
+          const errorCode = (error as { code?: string }).code;
+          if (
+            errorCode === "PGRST116" ||
+            error.message?.includes("does not exist") ||
+            errorCode === "42P01"
+          ) {
+            return;
+          }
           console.error("[JobStream] Error fetching initial status:", error);
+          return;
         }
 
         if (data) {
@@ -61,8 +71,6 @@ export function useJobStream(jobId: string) {
             totalLeads,
             processedCount,
           }));
-        } else {
-          console.warn("[JobStream] No job found with ID:", jobId);
         }
       });
 
@@ -108,8 +116,16 @@ export function useJobStream(jobId: string) {
       .on("broadcast", { event: "discovery_complete" }, ({ payload }) => {
         console.log("[JobStream] Discovery complete:", payload);
 
-        if (typeof payload?.count === "number") {
-          setState((prev) => ({ ...prev, totalLeads: payload.count }));
+        const totalLeads =
+          typeof payload?.leads_to_process === "number"
+            ? payload.leads_to_process
+            : typeof payload?.count === "number"
+            ? payload.count
+            : typeof payload?.total_discovered === "number"
+            ? payload.total_discovered
+            : null;
+        if (totalLeads !== null) {
+          setState((prev) => ({ ...prev, totalLeads }));
         }
       })
 
