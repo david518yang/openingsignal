@@ -131,6 +131,10 @@ export interface Restaurant {
   pipeline_stage?: 'new' | 'contacted' | 'engaged' | 'meeting_set' | 'won' | 'lost';
   pipeline_stage_updated_at?: string;
 
+  // Per-user saved location state
+  is_saved?: boolean;
+  saved_at?: string | null;
+
   // Estimated opening date range
   estimated_opening_start?: string;
   estimated_opening_end?: string;
@@ -298,6 +302,31 @@ export class RestaurantAPI {
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Failed to update pipeline stage: ${response.statusText} - ${errorText}`);
+    }
+    return response.json();
+  }
+
+  async updateSavedStatus(
+    restaurantId: string | number,
+    saved: boolean,
+    accessToken?: string
+  ): Promise<{ id: string | number; saved: boolean; saved_at: string | null }> {
+    const headers: HeadersInit = { "Content-Type": "application/json" };
+    if (accessToken) {
+      headers["Authorization"] = `Bearer ${accessToken}`;
+    }
+
+    const response = await fetch(
+      `${this.baseUrl}/api/restaurants/${restaurantId}/saved`,
+      {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ saved }),
+      }
+    );
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Failed to update saved status: ${response.statusText} - ${errorText}`);
     }
     return response.json();
   }

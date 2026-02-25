@@ -31,6 +31,8 @@ import {
   AlertTriangle,
   Loader2,
   Mail,
+  Bookmark,
+  BookmarkCheck,
 } from "lucide-react";
 import { WebPresenceSection } from "./WebPresenceSection";
 
@@ -39,6 +41,9 @@ interface RestaurantDetailPanelProps {
   isOpen: boolean;
   onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
+  isSaved?: boolean;
+  isSavePending?: boolean;
+  onToggleSaved?: (restaurant: Restaurant) => void;
   lookupLimitReached?: boolean;
   onLookupComplete?: () => void;
 }
@@ -267,6 +272,9 @@ export function RestaurantDetailPanel({
   isOpen,
   onClose,
   onPipelineChange,
+  isSaved = false,
+  isSavePending = false,
+  onToggleSaved,
   lookupLimitReached,
   onLookupComplete,
 }: RestaurantDetailPanelProps) {
@@ -313,6 +321,7 @@ export function RestaurantDetailPanel({
   if (!restaurant || !signalBreakdown) return null;
 
   const displayName = getDisplayName(restaurant);
+  const saveButtonLabel = isSaved ? "Saved" : "Save";
   const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
   const signalsForDashboard = signalBreakdown.signals.filter(
     (signal) => !['instagram', 'yelp', 'website', 'facebook'].includes(signal.id) && signal.present
@@ -634,12 +643,15 @@ export function RestaurantDetailPanel({
               </div>
             )}
           </div>
-          <button
-            onClick={onClose}
-            className="absolute right-3 top-3 rounded-lg p-1.5 transition-colors hover:bg-gray-100 md:right-4 md:top-4"
-          >
-            <X className="w-5 h-5 text-gray-500" />
-          </button>
+          <div className="absolute right-3 top-3 md:right-4 md:top-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+            >
+              <X className="w-5 h-5 text-gray-500" />
+            </button>
+          </div>
         </div>
 
         {/* Last updated indicator */}
@@ -648,6 +660,35 @@ export function RestaurantDetailPanel({
             Last updated {formatDate(restaurant.updated_at)}
           </p>
         )}
+
+        <div className="mt-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (isSavePending) return;
+              onToggleSaved?.(restaurant);
+            }}
+            disabled={!onToggleSaved || isSavePending}
+            title={isSaved ? "Unsave location" : "Save location"}
+            className={cn(
+              "inline-flex items-center gap-2 h-9 px-3 rounded-md border text-sm font-semibold transition-colors",
+              isSaved
+                ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100",
+              (!onToggleSaved || isSavePending) && "cursor-not-allowed opacity-70"
+            )}
+            aria-label={isSaved ? "Unsave location" : "Save location"}
+          >
+            {isSavePending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : isSaved ? (
+              <BookmarkCheck className="w-4 h-4" />
+            ) : (
+              <Bookmark className="w-4 h-4" />
+            )}
+            <span>{saveButtonLabel}</span>
+          </button>
+        </div>
       </div>
 
       {/* Scrollable Content */}

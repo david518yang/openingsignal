@@ -31,9 +31,14 @@ function parseJsonSafe(value: unknown) {
   }
 }
 
-function normalizeRestaurantRow(row: any, pipelineMap?: Map<string, { pipeline_stage: string; updated_at: string }>) {
+function normalizeRestaurantRow(
+  row: any,
+  pipelineMap?: Map<string, { pipeline_stage: string; updated_at: string }>,
+  savedMap?: Map<string, string>
+) {
   // Get user-specific pipeline status if available
   const userPipeline = pipelineMap?.get(String(row.id));
+  const savedAt = savedMap?.get(String(row.id)) ?? null;
   // Some schemas store coordinates as strings in `latitude`/`longitude`.
   // Older schemas used `lat`/`lon`—guard with optional access.
   const lat = toNumberOrNull((row as any)?.lat ?? row.latitude);
@@ -175,6 +180,9 @@ function normalizeRestaurantRow(row: any, pipelineMap?: Map<string, { pipeline_s
     // Pipeline stage - use per-user status if available, otherwise default to 'new'
     pipeline_stage: userPipeline?.pipeline_stage ?? 'new',
     pipeline_stage_updated_at: userPipeline?.updated_at ?? null,
+    // Saved state - use per-user status if available
+    is_saved: Boolean(savedAt),
+    saved_at: savedAt,
   };
 }
 
@@ -326,25 +334,45 @@ export async function GET(request: NextRequest) {
     // Get auth token and fetch user's pipeline statuses
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();
+    let savedMap = new Map<string, string>();
 
     if (token) {
       const supabaseAuth = createServerClient(token);
       const { data: { user } } = await supabaseAuth.auth.getUser(token);
       if (user) {
-        const { data: pipelineData } = await supabaseAuth
-          .from('user_restaurant_pipeline')
-          .select('restaurant_id, pipeline_stage, updated_at')
-          .eq('user_id', user.id);
+        const [{ data: pipelineData }, { data: savedData }] = await Promise.all([
+          supabaseAuth
+            .from('user_restaurant_pipeline')
+            .select('restaurant_id, pipeline_stage, updated_at')
+            .eq('user_id', user.id),
+          supabaseAuth
+            .from('user_saved_restaurants')
+            .select('restaurant_id, created_at')
+            .eq('user_id', user.id),
+        ]);
 
         if (pipelineData) {
           pipelineMap = new Map(
             pipelineData.map(p => [p.restaurant_id, { pipeline_stage: p.pipeline_stage, updated_at: p.updated_at }])
           );
         }
+
+        if (savedData) {
+          savedMap = new Map(
+            savedData.flatMap((s: any) => {
+              const restaurantId = String(s?.restaurant_id ?? "");
+              const createdAt = typeof s?.created_at === "string" ? s.created_at : null;
+              if (!restaurantId || !createdAt) return [];
+              return [[restaurantId, createdAt] as [string, string]];
+            })
+          );
+        }
       }
     }
 
-    const normalizedRestaurants = (restaurants || []).map(row => normalizeRestaurantRow(row, pipelineMap));
+    const normalizedRestaurants = (restaurants || []).map((row) =>
+      normalizeRestaurantRow(row, pipelineMap, savedMap)
+    );
 
     // Filter options: keep the existing UI contract (confidence + zip),
     // but base confidence on numeric confidence_score buckets.
@@ -383,5 +411,4 @@ export async function GET(request: NextRequest) {
     );
   }
 }
-
 
