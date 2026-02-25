@@ -19,14 +19,20 @@ import {
   CheckCircle2,
   Clock,
   Gavel,
+  Bookmark,
+  BookmarkCheck,
+  Loader2,
 } from "lucide-react";
 import Image from "next/image";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type MouseEvent } from "react";
 
 interface RestaurantCardCompactProps {
   restaurant: Restaurant;
   isSelected?: boolean;
+  isSaved?: boolean;
+  isSavePending?: boolean;
   onClick?: () => void;
+  onToggleSaved?: (restaurant: Restaurant) => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
   className?: string;
 }
@@ -144,24 +150,101 @@ function extractPhoneNumber(phone: any): string | null {
   return null;
 }
 
-function getFirstPhone(restaurant: Restaurant): string | null {
-  if (restaurant.phone_numbers && restaurant.phone_numbers.length > 0) {
-    const phone = extractPhoneNumber(restaurant.phone_numbers[0]);
-    if (phone) return phone;
+function formatPhoneForDisplay(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
-  const people = Array.isArray(restaurant.people) ? restaurant.people : [];
-  for (const person of people) {
-    const phone = extractPhoneNumber(person?.phone_number);
-    if (phone) return phone;
+  if (digits.length === 11 && digits.startsWith("1")) {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
   }
-  const organizers = Array.isArray(restaurant.sos_organizers)
-    ? restaurant.sos_organizers
-    : [];
-  for (const org of organizers) {
-    const phone = extractPhoneNumber(org?.phone_number);
-    if (phone) return phone;
+  return phone;
+}
+
+function toArray(value: unknown): any[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function extractPersonConfidence(person: any): number | null {
+  const scoredPhones = Array.isArray(person?.scored_phones) ? person.scored_phones : [];
+  for (const scored of scoredPhones) {
+    const c = Number(scored?.confidence);
+    if (Number.isFinite(c)) {
+      return Math.max(0, Math.min(1, c));
+    }
+  }
+  const enrichmentConfidence = Number(person?.pdl_enrichment?.confidence);
+  if (Number.isFinite(enrichmentConfidence)) {
+    return Math.max(0, Math.min(1, enrichmentConfidence));
   }
   return null;
+}
+
+function extractPersonPhone(person: any): string | null {
+  const direct = extractPhoneNumber(person?.phone_number);
+  if (direct) return direct;
+  if (typeof person?.contact_info?.phone === "string" && person.contact_info.phone.trim()) {
+    return person.contact_info.phone.trim();
+  }
+  if (Array.isArray(person?.pdl_phones) && person.pdl_phones.length > 0) {
+    const pdlPhone = extractPhoneNumber(person.pdl_phones[0]?.number);
+    if (pdlPhone) return pdlPhone;
+  }
+  return null;
+}
+
+function getBestPhoneSnapshot(
+  restaurant: Restaurant
+): { phone: string | null; confidence: number | null } {
+  const candidates: Array<{ phone: string; confidence: number | null }> = [];
+
+  for (const person of toArray(restaurant.people)) {
+    const phone = extractPersonPhone(person);
+    if (!phone) continue;
+    candidates.push({ phone, confidence: extractPersonConfidence(person) });
+  }
+
+  for (const organizer of toArray(restaurant.sos_organizers)) {
+    const phone = extractPersonPhone(organizer);
+    if (!phone) continue;
+    candidates.push({ phone, confidence: extractPersonConfidence(organizer) });
+  }
+
+  for (const employee of toArray(restaurant.authorized_employees)) {
+    const phone = extractPersonPhone(employee);
+    if (!phone) continue;
+    candidates.push({ phone, confidence: extractPersonConfidence(employee) });
+  }
+
+  if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) {
+    const fallback = extractPhoneNumber(restaurant.phone_numbers[0]);
+    if (fallback) {
+      candidates.push({ phone: fallback, confidence: null });
+    }
+  }
+
+  if (candidates.length === 0) return { phone: null, confidence: null };
+
+  let best = candidates[0];
+  for (const candidate of candidates.slice(1)) {
+    const bestConfidence = best.confidence ?? -1;
+    const candidateConfidence = candidate.confidence ?? -1;
+    if (candidateConfidence > bestConfidence) {
+      best = candidate;
+    }
+  }
+
+  return best;
 }
 
 function getDisplayName(restaurant: Restaurant): string {
@@ -364,7 +447,10 @@ function SignalStrengthBadge({
 export function RestaurantCardCompact({
   restaurant,
   isSelected = false,
+  isSaved = false,
+  isSavePending = false,
   onClick,
+  onToggleSaved,
   onPipelineChange,
   className,
 }: RestaurantCardCompactProps) {
@@ -381,7 +467,13 @@ export function RestaurantCardCompact({
     [restaurant]
   );
 
-  const phone = getFirstPhone(restaurant);
+  const phoneSnapshot = getBestPhoneSnapshot(restaurant);
+  const phone = phoneSnapshot.phone;
+  const phoneDisplay = formatPhoneForDisplay(phone) || phone;
+  const phoneConfidence =
+    typeof phoneSnapshot.confidence === "number"
+      ? Math.round(phoneSnapshot.confidence * 100)
+      : null;
   const displayName = getDisplayName(restaurant);
   const {
     text: openingText,
@@ -431,6 +523,12 @@ export function RestaurantCardCompact({
   };
 
   const handleCardClick = () => onClick?.();
+  const handleToggleSaved = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (isSavePending) return;
+    onToggleSaved?.(restaurant);
+  };
+  const saveButtonLabel = isSaved ? "Saved" : "Save";
 
   return (
     <div
@@ -450,9 +548,9 @@ export function RestaurantCardCompact({
 
       <div className="p-3">
         {/* Header Section - Name + Status Badges */}
-        <div className="pb-2 mb-2">
+        <div className="mb-1">
           {/* Row 1: Name */}
-          <div className="flex items-start justify-between gap-2 mb-1">
+          <div className="flex items-start justify-between gap-2 mb-0.5">
             <h3
               className="font-semibold text-gray-900 text-sm leading-tight line-clamp-1 flex-1"
               title={displayName}
@@ -460,41 +558,69 @@ export function RestaurantCardCompact({
               {displayName}
             </h3>
 
-            {/* Now Open / Opening Date Badge */}
-            {isOperational ? (
-              <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 flex-shrink-0">
-                <CheckCircle2 className="w-2.5 h-2.5" />
-                Open
-              </div>
-            ) : (
-              <div className="relative group/date flex-shrink-0">
-                <div
-                  className={cn(
-                    "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                    showUpcomingOpening
-                      ? "bg-blue-50 text-blue-700 border border-blue-200"
-                      : "bg-amber-50 text-amber-700 border border-amber-200"
-                  )}
-                >
-                  <Clock className="w-2.5 h-2.5" />
-                  <span>{openingBadgeText}</span>
+            <div className="flex items-start flex-shrink-0">
+              {/* Now Open / Opening Date Badge */}
+              {isOperational ? (
+                <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 flex-shrink-0">
+                  <CheckCircle2 className="w-2.5 h-2.5" />
+                  Open
                 </div>
-                {openingBadgeTooltip && (
-                  <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
-                    {openingBadgeTooltip}
+              ) : (
+                <div className="relative group/date flex-shrink-0">
+                  <div
+                    className={cn(
+                      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                      showUpcomingOpening
+                        ? "bg-blue-50 text-blue-700 border border-blue-200"
+                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                    )}
+                  >
+                    <Clock className="w-2.5 h-2.5" />
+                    <span>{openingBadgeText}</span>
                   </div>
-                )}
-              </div>
-            )}
+                  {openingBadgeTooltip && (
+                    <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
+                      {openingBadgeTooltip}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Row 2: Address */}
-          <div
-            className="flex items-center gap-1 text-xs text-gray-600 w-full"
-            title={restaurant.address || "Address pending"}
-          >
-            <MapPin className="w-3 h-3 flex-shrink-0 text-gray-400" />
-            <span className="truncate">{truncatedAddress}</span>
+          <div className="flex items-center justify-between gap-1.5 w-full">
+            <div
+              className="flex items-center gap-1 text-xs text-gray-600 min-w-0 flex-1"
+              title={restaurant.address || "Address pending"}
+            >
+              <MapPin className="w-3 h-3 flex-shrink-0 text-gray-400" />
+              <span className="truncate">{truncatedAddress}</span>
+            </div>
+            <button
+              type="button"
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={handleToggleSaved}
+              disabled={!onToggleSaved || isSavePending}
+              title={isSaved ? "Unsave location" : "Save location"}
+              className={cn(
+                "inline-flex items-center gap-1 h-[22px] px-2 rounded-md text-[10px] font-medium leading-none transition-colors flex-shrink-0",
+                isSaved
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                  : "bg-transparent text-slate-500 border border-transparent hover:bg-slate-100 hover:text-slate-700",
+                (!onToggleSaved || isSavePending) && "cursor-not-allowed opacity-70"
+              )}
+              aria-label={isSaved ? "Unsave location" : "Save location"}
+            >
+              {isSavePending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : isSaved ? (
+                <BookmarkCheck className="h-3.5 w-3.5" />
+              ) : (
+                <Bookmark className="h-3.5 w-3.5" />
+              )}
+              <span>{saveButtonLabel}</span>
+            </button>
           </div>
         </div>
 
@@ -550,12 +676,39 @@ export function RestaurantCardCompact({
         {/* Details Section - Phone, Tags, Pipeline */}
         <div className="space-y-1.5">
           {/* Phone */}
-          {phone && (
-            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
-              <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
-              <span className="text-sm font-medium text-blue-900">{phone}</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
+            <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
+            {phoneDisplay ? (
+              <>
+                <span className="text-sm font-medium text-blue-900 truncate">
+                  {phoneDisplay}
+                </span>
+                <span
+                  className={cn(
+                    "ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                    phoneConfidence !== null
+                      ? phoneConfidence >= 75
+                        ? "border-emerald-200 bg-emerald-100 text-emerald-700"
+                        : phoneConfidence >= 55
+                        ? "border-blue-200 bg-blue-100 text-blue-700"
+                        : phoneConfidence >= 35
+                        ? "border-amber-200 bg-amber-100 text-amber-700"
+                        : "border-rose-200 bg-rose-100 text-rose-700"
+                      : "border-gray-200 bg-white text-gray-500"
+                  )}
+                  title={
+                    phoneConfidence !== null
+                      ? `Phone confidence ${phoneConfidence}%`
+                      : "Phone confidence pending"
+                  }
+                >
+                  {phoneConfidence !== null ? `${phoneConfidence}%` : "Pending"}
+                </span>
+              </>
+            ) : (
+              <span className="text-sm text-gray-500">Phone pending</span>
+            )}
+          </div>
 
           {/* Tags from DB */}
           {Array.isArray(restaurant.tags) && restaurant.tags.length > 0 && (
