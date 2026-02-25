@@ -185,16 +185,17 @@ export default function SurveyPage() {
       setUserEmail(session.user.email || null);
       setUserAvatar(session.user.user_metadata?.avatar_url || null);
 
-      // Check if user has paid tier
+      // Check if user has paid tier or is a team member
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier")
+        .select("tier, team_id")
         .eq("user_id", session.user.id)
         .maybeSingle();
 
+      const effectiveTier = profile?.tier || (profile?.team_id ? "team" : null);
       if (
-        !profile?.tier ||
-        !["basic", "pro", "trial", "team"].includes(profile.tier)
+        !effectiveTier ||
+        !["basic", "pro", "trial", "team"].includes(effectiveTier)
       ) {
         router.push("/pricing");
         return;
