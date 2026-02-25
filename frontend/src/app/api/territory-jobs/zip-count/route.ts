@@ -1,0 +1,35 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createServerClient } from "@/lib/supabase-server";
+import { authenticateTerritoryRequest } from "../_lib";
+
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await authenticateTerritoryRequest(request);
+    if (!auth.ok) return auth.response;
+
+    const zip = request.nextUrl.searchParams.get("zip")?.trim() || "";
+    if (!/^\d{5}$/.test(zip)) {
+      return NextResponse.json({ error: "zip must be a 5-digit ZIP code" }, { status: 400 });
+    }
+
+    const supabase = createServerClient();
+    const { count, error } = await supabase
+      .from("restaurants")
+      .select("*", { count: "exact", head: true })
+      .or(`zip_code.eq.${zip},zip_code.like.%${zip}%`);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({
+      zip,
+      count: count ?? 0,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to fetch zip count" },
+      { status: 500 }
+    );
+  }
+}

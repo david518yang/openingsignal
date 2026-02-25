@@ -6,6 +6,8 @@
 @layer base {
   :root {
     /* Light theme with subtle colors */
+    --font-sans: "Inter";
+    --font-mono: "JetBrains Mono";
     --background: 220 12% 85%; /* #d4d7dd */
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseServer } from "@/lib/supabase-server";
 import { stripe } from "@/lib/stripe";
+import { createServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -19,23 +18,12 @@ export async function POST(req: NextRequest) {
     }
 
     const token = authHeader.replace("Bearer ", "");
+    const supabase = createServerClient(token);
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabasePublishableKey =
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-    if (!supabaseUrl || !supabasePublishableKey) {
-      return NextResponse.json(
-        { error: "Supabase env not configured" },
-        { status: 500 }
-      );
-    }
-
-    const supabaseAuth = createClient(supabaseUrl, supabasePublishableKey);
     const {
       data: { user },
       error: authError,
-    } = await supabaseAuth.auth.getUser(token);
+    } = await supabase.auth.getUser(token);
 
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -50,8 +38,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const supabaseServer = getSupabaseServer();
-    const { data: profile } = await supabaseServer
+    const { data: profile } = await supabase
       .from("profiles")
       .select("stripe_customer_id")
       .eq("user_id", user.id)
@@ -68,11 +55,11 @@ export async function POST(req: NextRequest) {
 
     // Verify session belongs to user via metadata, client_reference_id, or existing stripe_customer_id
     const sessionUserId = session.metadata?.supabase_user_id || session.client_reference_id;
-    
+
     // Check ownership - at least one must match
     const customerMatch = sessionCustomerId && sessionCustomerId === stripeCustomerId;
     const userIdMatch = sessionUserId && sessionUserId === user.id;
-    
+
     console.log(`Ownership check: customerMatch=${customerMatch}, userIdMatch=${userIdMatch}, sessionUserId=${sessionUserId}, userId=${user.id}, sessionCustomerId=${sessionCustomerId}, stripeCustomerId=${stripeCustomerId}`);
 
     if (!customerMatch && !userIdMatch) {
@@ -89,12 +76,43 @@ export async function POST(req: NextRequest) {
         session.payment_status === "no_payment_required");
 
     if (isPaid) {
+      // Read tier from session metadata
+      const tier = session.metadata?.tier || "pro";
+      const metadataBilling =
+        session.metadata?.billing_cycle === "annual"
+          ? "annual"
+          : session.metadata?.billing_cycle === "monthly"
+            ? "monthly"
+            : null;
+      const subscriptionId =
+        typeof session.subscription === "string" ? session.subscription : null;
+      let billingCycle = metadataBilling;
+      let subscriptionStatus: string | null = null;
+
+      if (subscriptionId) {
+        try {
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+          subscriptionStatus = subscription.status;
+          const interval = subscription.items.data[0]?.price?.recurring?.interval;
+          if (interval === "year") {
+            billingCycle = "annual";
+          } else if (interval === "month") {
+            billingCycle = "monthly";
+          }
+        } catch (err) {
+          console.error("Failed to fetch Stripe subscription:", err);
+        }
+      }
+
       // First, try to update existing profile
-      const { data: updateData, error: updateError } = await supabaseServer
+      const { data: updateData, error: updateError } = await supabase
         .from("profiles")
         .update({
-          tier: "pro",
+          tier: tier,
           stripe_customer_id: sessionCustomerId,
+          stripe_subscription_id: subscriptionId,
+          billing_cycle: billingCycle,
+          subscription_status: subscriptionStatus,
         })
         .eq("user_id", user.id)
         .select();
@@ -105,13 +123,16 @@ export async function POST(req: NextRequest) {
 
       // If no rows were updated (profile doesn't exist), insert it
       if (!updateData || updateData.length === 0) {
-        const { error: insertError } = await supabaseServer
+        const { error: insertError } = await supabase
           .from("profiles")
           .insert({
             user_id: user.id,
             email: user.email,
-            tier: "pro",
+            tier: tier,
             stripe_customer_id: sessionCustomerId,
+            stripe_subscription_id: subscriptionId,
+            billing_cycle: billingCycle,
+            subscription_status: subscriptionStatus,
           });
 
         if (insertError) {
@@ -123,7 +144,7 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      console.log(`Successfully set tier=pro for user ${user.id}`);
+      console.log(`Successfully set tier=${tier} for user ${user.id}`);
     }
 
     return NextResponse.json({ confirmed: isPaid });

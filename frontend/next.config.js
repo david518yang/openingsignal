@@ -43,13 +43,14 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: https://*.mapbox.com https://mapbox.com",
+              "script-src 'self' 'unsafe-eval' 'unsafe-inline' 'wasm-unsafe-eval' blob: data: https://*.mapbox.com https://mapbox.com https://cdn.mxpnl.com",
               "worker-src 'self' blob: data:",
               "child-src 'self' blob:",
-              "style-src 'self' 'unsafe-inline' https://*.mapbox.com https://mapbox.com",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
+              "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
               "img-src 'self' data: blob: https://*.mapbox.com https://mapbox.com https://*.googleusercontent.com https://*.google.com",
-              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io",
-              "font-src 'self' data: https://fonts.gstatic.com https://*.mapbox.com https://mapbox.com",
+              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://api-js.mixpanel.com https://*.mxpnl.com",
+              "font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
               "frame-src 'self' blob:",
             ].join('; ')
           },

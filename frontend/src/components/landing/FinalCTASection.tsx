@@ -2,19 +2,21 @@
 
 import { useRef } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowUpRight, Calendar } from "lucide-react";
+import { trackEvent } from "@/lib/mixpanel";
 
 interface FinalCTASectionProps {
   calendlyUrl?: string;
 }
 
 export default function FinalCTASection({
-  calendlyUrl = "https://calendly.com/matt-openingsignal",
+  calendlyUrl = "https://calendly.com/matt-openingsignal/openingsignal-demo-remote",
 }: FinalCTASectionProps) {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });
   const prefersReducedMotion = useReducedMotion();
+  const router = useRouter();
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -39,7 +41,7 @@ export default function FinalCTASection({
   };
 
   return (
-    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8">
+    <section ref={ref} className="py-8 sm:py-12 px-4 sm:px-8">
       <motion.div
         className="max-w-3xl mx-auto text-center"
         initial="hidden"
@@ -62,8 +64,14 @@ export default function FinalCTASection({
           className="flex flex-col sm:flex-row gap-3 justify-center"
           variants={itemVariants}
         >
-          <Link
-            href="/sign-up"
+          <button
+            onClick={() => {
+              trackEvent("CTA Clicked", {
+                cta_text: "Get My First Leads Free",
+                cta_location: "final",
+              });
+              router.push("/sign-up");
+            }}
             className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
           >
             Get My First Leads Free
@@ -71,11 +79,17 @@ export default function FinalCTASection({
               size={16}
               className="transition-transform duration-200 group-hover:translate-x-0.5"
             />
-          </Link>
+          </button>
           <a
             href={calendlyUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => {
+              trackEvent("CTA Clicked", {
+                cta_text: "Talk to Sales",
+                cta_location: "final",
+              });
+            }}
             className="group inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:border-slate-400 hover:shadow-md"
           >
             Talk to Sales

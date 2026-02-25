@@ -34,15 +34,19 @@ function formatTimelineDate(dateStr: string): string {
 function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const now = Date.now();
   const events: TimelineEvent[] = [];
+  const evidenceSos = (restaurant.evidence as any)?.ca_sos;
+  const sosFilingDate =
+    restaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
+  const sosStatus = restaurant.sos_status ?? evidenceSos?.status;
 
   // SOS Filing - only if date exists
-  if (restaurant.sos_filing_date) {
-    const filingTs = new Date(restaurant.sos_filing_date).getTime();
+  if (sosFilingDate) {
+    const filingTs = new Date(sosFilingDate).getTime();
     events.push({
       id: "filing",
       label: "Business Filed",
-      date: formatTimelineDate(restaurant.sos_filing_date),
-      detail: restaurant.sos_status ? `Status: ${restaurant.sos_status}` : undefined,
+      date: formatTimelineDate(sosFilingDate),
+      detail: sosStatus ? `Status: ${sosStatus}` : undefined,
       icon: FileText,
       status: filingTs <= now ? "completed" : "upcoming",
     });

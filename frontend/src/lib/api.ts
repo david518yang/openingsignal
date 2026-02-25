@@ -2,6 +2,62 @@
 // All API calls should target Next.js Route Handlers (same-origin).
 const API_URL = "";
 
+export interface OpeningEstimateJson {
+  estimate_range_start: string | null;
+  estimate_range_end: string | null;
+  confidence: string;
+  primary_basis: string | null;
+  reasoning: string;
+  risk_factors: string[];
+  already_open: boolean;
+}
+
+export interface LeadAnalysisCase {
+  case_type: "CUB" | "RBPA" | "MPA" | "SPPC" | "ZV" | "MCUP" | string;
+  status: string;
+  interpretation: string;
+}
+
+export interface LeadAnalysisJson {
+  establishment_type: string;
+  establishment_type_label: string;
+  scale_scope: string;
+  scale_scope_label: string;
+  development_stage: string;
+  investment_level: string;
+  alcohol_program: string;
+  alcohol_detail: string | null;
+  prior_location_use: string;
+  operator_experience: string;
+  web_presence: string;
+  entitlement_cases: LeadAnalysisCase[];
+  notable_flags: string[];
+  brief: string;
+}
+
+export interface IndustryOpportunity {
+  industry: string;
+  industry_label: string;
+  signal_strength: "strong" | "moderate";
+  timing: "in_window" | "approaching" | "too_early" | "ongoing";
+  timing_label: string;
+  reason: string;
+}
+
+export interface IndustryOpportunitiesJson {
+  opportunities: IndustryOpportunity[];
+  total_strong: number;
+  total_moderate: number;
+  lead_summary: string;
+}
+
+export interface PhoneNumberRecord {
+  number: string;
+  source?: string;
+  person_name?: string | null;
+  notes?: string | null;
+}
+
 export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
   // New schema fields (Supabase)
@@ -11,11 +67,18 @@ export interface Restaurant {
   city?: string;
   state?: string;
   location_start_date?: string;
-  phone_numbers?: string[];
+  phone_numbers?: Array<string | PhoneNumberRecord>;
   people?: any;
   reasoning?: string | null;
   created_at?: string;
   updated_at?: string;
+
+  // Split prompt outputs
+  opening_estimate_json?: OpeningEstimateJson | null;
+  lead_analysis_json?: LeadAnalysisJson | null;
+  industry_opportunities_json?: IndustryOpportunitiesJson | null;
+  analysis_pipeline_version?: string | null;
+  analysis_generated_at?: string | null;
 
   // New SOS data fields
   business_description?: string; // SOS purpose statement
@@ -49,6 +112,20 @@ export interface Restaurant {
   has_alcohol_license?: boolean;
   building_permit_number?: string;
   construction_valuation?: number; // Construction value for scoring
+
+  // Address details (zoning info)
+  address_details?: {
+    zoning?: {
+      zone_code: string;
+      classification: string;
+      allows_food_service: boolean;
+      lookup_at?: string;
+      error?: string | null;
+    };
+  };
+
+  // Tags
+  tags?: string[];
 
   // Pipeline stage for sales tracking
   pipeline_stage?: 'new' | 'contacted' | 'engaged' | 'meeting_set' | 'won' | 'lost';
@@ -834,6 +911,51 @@ export interface DeepDiveResult {
     maps_seconds: number;
     aggregation_seconds: number;
   };
+}
+
+export interface SearchBugLookupResult {
+  phones: Array<{ number: string; type: string; carrier_type: string; carrier: string; is_subject_phone: boolean }>;
+  emails: string[];
+  cached: boolean;
+  phone_number: string | null;
+  phone_type: string | null;
+  contact_info: { phone: string | null; email: string | null } | null;
+  lookupCount?: number;
+  lookupLimit?: number;
+}
+
+export async function searchbugLookup(
+  params: { restaurantId: string | number; personName: string },
+  accessToken?: string
+): Promise<SearchBugLookupResult> {
+  const headers: HeadersInit = { "Content-Type": "application/json" };
+  if (accessToken) {
+    headers["Authorization"] = `Bearer ${accessToken}`;
+  }
+
+  const response = await fetch("/api/searchbug/lookup", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      restaurantId: params.restaurantId,
+      personName: params.personName,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.text();
+    try {
+      const parsed = JSON.parse(errorBody);
+      if (parsed.code === "LOOKUP_LIMIT_REACHED") {
+        throw new Error("LOOKUP_LIMIT_REACHED");
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message === "LOOKUP_LIMIT_REACHED") throw e;
+    }
+    throw new Error(`SearchBug lookup failed: ${response.statusText} - ${errorBody}`);
+  }
+
+  return response.json();
 }
 
 export const api = new RestaurantAPI();

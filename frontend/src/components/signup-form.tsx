@@ -17,6 +17,8 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
+import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
+import { useTrackOnMount } from "@/hooks/useTrackEvent";
 
 import Image from "next/image";
 
@@ -29,6 +31,8 @@ export function SignUpForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  useTrackOnMount("Signup Form Viewed");
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,16 +61,28 @@ export function SignUpForm({
         throw error;
       }
 
-      // If auto-confirm is enabled, we may already have a session. In that case,
-      // treat them as a free user initially and send them to the pricing page.
+      // If auto-confirm is enabled, we may already have a session.
+      // Create profile and send them to pricing to complete checkout.
       if (data?.session) {
-        // Create profile for the new user
         await supabase
           .from("profiles")
           .upsert(
             { user_id: data.session.user.id, email: data.session.user.email },
             { onConflict: "user_id" }
           );
+
+        initMixpanel();
+        identifyUser(data.session.user.id, {
+          $email: data.session.user.email,
+        });
+        setOnceUserProps({
+          signup_date: new Date().toISOString(),
+        });
+        await trackEvent("Sign Up", {
+          method: "email",
+          email: data.session.user.email,
+        });
+
         router.push("/pricing");
         return;
       }
@@ -76,6 +92,7 @@ export function SignUpForm({
       router.push("/sign-in");
     } catch (err: any) {
       setError(err.message || "Failed to sign up");
+      trackEvent("Signup Failed", { method: "email", error_type: err.message || "unknown" });
     } finally {
       setLoading(false);
     }
@@ -103,6 +120,7 @@ export function SignUpForm({
       if (error) throw error;
     } catch (err: any) {
       setError(err.message || "Failed to sign in with Google");
+      trackEvent("Signup Failed", { method: "google", error_type: err.message || "unknown" });
       setLoading(false);
     }
   };

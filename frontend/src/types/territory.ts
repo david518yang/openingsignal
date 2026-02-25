@@ -36,7 +36,11 @@ export interface JobStatusEvent {
 }
 
 export interface DiscoveryCompleteEvent {
-  count: number;
+  count?: number;
+  total_discovered?: number;
+  leads_to_process?: number;
+  skipped_fresh?: number;
+  per_zip?: Record<string, number>;
 }
 
 export type RealtimeJobEvent =

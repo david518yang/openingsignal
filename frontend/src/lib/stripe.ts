@@ -9,5 +9,5 @@ function requireEnv(name: string): string {
 }
 
 export const stripe = new Stripe(requireEnv("STRIPE_SECRET_KEY"), {
-  apiVersion: "2025-11-17.clover",
+  apiVersion: "2026-01-28.clover",
 });

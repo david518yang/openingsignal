@@ -104,7 +104,7 @@ export default function StatsSection() {
   };
 
   return (
-    <section ref={ref} className="py-12 sm:py-16 px-4 sm:px-8 border-y border-slate-300/50">
+    <section ref={ref} className="py-8 sm:py-12 px-4 sm:px-8 border-y border-slate-300/50">
       <div className="max-w-4xl mx-auto">
         <motion.div
           className="flex items-center justify-center gap-6 sm:gap-8 md:gap-16"

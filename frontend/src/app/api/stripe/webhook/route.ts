@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import Mixpanel from "mixpanel";
 import { stripe } from "@/lib/stripe";
-import { getSupabaseServer } from "@/lib/supabase-server";
+import { createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
+
+const mixpanelServerToken =
+  process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+const mixpanelServer = mixpanelServerToken
+  ? Mixpanel.init(mixpanelServerToken)
+  : null;
 
 function requireEnv(name: string): string {
   const v = process.env[name];
@@ -11,13 +18,51 @@ function requireEnv(name: string): string {
   return v;
 }
 
-async function setTierByCustomerId(customerId: string, tier: string | null) {
-  // We store stripe_customer_id on profiles, so we can update tier by customer.
-  const supabaseServer = getSupabaseServer();
+async function updateProfileByCustomerId(
+  customerId: string,
+  updates: Record<string, unknown>
+) {
+  // We store stripe_customer_id on profiles, so we can update profiles by customer.
+  const supabaseServer = createServiceRoleClient();
   await supabaseServer
     .from("profiles")
-    .update({ tier })
+    .update(updates)
     .eq("stripe_customer_id", customerId);
+}
+
+async function createTeamForOwner(
+  ownerId: string,
+  subscriptionId: string,
+  customerId: string,
+  seatCount: number
+) {
+  const supabaseServer = createServiceRoleClient();
+
+  // Create team
+  const { data: team, error } = await supabaseServer
+    .from("teams")
+    .insert({
+      owner_id: ownerId,
+      stripe_subscription_id: subscriptionId,
+      stripe_customer_id: customerId,
+      seat_count: seatCount,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error creating team:", error);
+    return null;
+  }
+
+  // Link owner's profile to team
+  await supabaseServer
+    .from("profiles")
+    .update({ team_id: team.id })
+    .eq("user_id", ownerId);
+
+  console.log(`Created team ${team.id} for owner ${ownerId} with ${seatCount} seats`);
+  return team;
 }
 
 export async function POST(req: NextRequest) {
@@ -41,25 +86,52 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
     }
 
+    const supabaseServer = createServiceRoleClient();
+
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+        const tier = session.metadata?.tier || "pro";
+        const metadataBilling =
+          session.metadata?.billing_cycle === "annual"
+            ? "annual"
+            : session.metadata?.billing_cycle === "monthly"
+              ? "monthly"
+              : null;
         const customerId =
           typeof session.customer === "string" ? session.customer : null;
+        const subscriptionId =
+          typeof session.subscription === "string" ? session.subscription : null;
         const userId = session.metadata?.supabase_user_id || session.client_reference_id;
 
-        console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}`);
+        console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}, tier=${tier}`);
+
+        let subscription: Stripe.Subscription | null = null;
+        if (subscriptionId) {
+          subscription = await stripe.subscriptions.retrieve(subscriptionId);
+        }
+
+        const interval = subscription?.items.data[0]?.price?.recurring?.interval;
+        const billingCycle =
+          interval === "year"
+            ? "annual"
+            : interval === "month"
+              ? "monthly"
+              : metadataBilling;
+        const subscriptionStatus = subscription?.status ?? null;
 
         if (customerId && userId) {
-          const supabaseServer = getSupabaseServer();
-          
           // First try to update existing profile
+          const profileUpdates: Record<string, unknown> = {
+            tier,
+            stripe_customer_id: customerId,
+            subscription_status: subscriptionStatus,
+            billing_cycle: billingCycle,
+            stripe_subscription_id: subscriptionId,
+          };
           const { data: updateData, error: updateError } = await supabaseServer
             .from("profiles")
-            .update({
-              tier: "pro",
-              stripe_customer_id: customerId,
-            })
+            .update(profileUpdates)
             .eq("user_id", userId)
             .select();
 
@@ -73,43 +145,288 @@ export async function POST(req: NextRequest) {
               .from("profiles")
               .insert({
                 user_id: userId,
-                tier: "pro",
+                tier,
                 stripe_customer_id: customerId,
+                stripe_subscription_id: subscriptionId,
+                billing_cycle: billingCycle,
+                subscription_status: subscriptionStatus,
               });
 
             if (insertError) {
               console.error("Webhook: Error inserting profile:", insertError);
             } else {
-              console.log(`Webhook: Inserted new profile with tier=pro for ${userId}`);
+              console.log(`Webhook: Inserted new profile with tier=${tier} for ${userId}`);
             }
           } else {
-            console.log(`Webhook: Updated existing profile to tier=pro for ${userId}`);
+            console.log(`Webhook: Updated existing profile to tier=${tier} for ${userId}`);
+          }
+
+          // Track Subscription Created server-side
+          if (mixpanelServer) {
+            mixpanelServer.track("Subscription Created", {
+              distinct_id: userId,
+              checkout_session_id: session.id,
+              stripe_subscription_id: subscriptionId,
+              stripe_customer_id: customerId,
+              plan_tier: tier,
+              billing_cycle: billingCycle,
+              subscription_status: subscriptionStatus,
+              ref: session.metadata?.ref || "organic",
+              is_trial: subscriptionStatus === "trialing",
+            });
+          }
+
+          // Handle referral completion
+          const referralToken = session.metadata?.referral_token;
+          if (referralToken && customerId) {
+            try {
+              const { error: refError } = await supabaseServer
+                .from("referrals")
+                .update({
+                  status: "completed",
+                  completed_at: new Date().toISOString(),
+                  referred_stripe_customer_id: customerId,
+                  referred_subscription_id: subscriptionId,
+                })
+                .eq("referral_token", referralToken)
+                .eq("status", "pending");
+
+              if (refError) {
+                console.error("Webhook: Error updating referral:", refError);
+              } else {
+                console.log(`Webhook: Referral ${referralToken} marked completed`);
+                if (mixpanelServer && userId) {
+                  mixpanelServer.track("Referral Completed", {
+                    distinct_id: userId,
+                    referral_token: referralToken,
+                  });
+                }
+              }
+            } catch (refErr) {
+              console.error("Webhook: Referral completion error:", refErr);
+            }
+          }
+
+          // Create team for team tier subscriptions
+          if (tier === "team" && subscriptionId && customerId) {
+            const seatCount = subscription?.items.data[0]?.quantity || 5;
+
+            await createTeamForOwner(userId, subscriptionId, customerId, seatCount);
           }
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
-          await setTierByCustomerId(customerId, "pro");
+          await updateProfileByCustomerId(customerId, {
+            tier,
+            stripe_customer_id: customerId,
+            stripe_subscription_id: subscriptionId,
+            billing_cycle: billingCycle,
+            subscription_status: subscriptionStatus,
+          });
+
+          if (mixpanelServer) {
+            const { data: profile } = await supabaseServer
+              .from("profiles")
+              .select("user_id")
+              .eq("stripe_customer_id", customerId)
+              .maybeSingle();
+            if (profile?.user_id) {
+              mixpanelServer.track("Subscription Created", {
+                distinct_id: profile.user_id,
+                checkout_session_id: session.id,
+                stripe_subscription_id: subscriptionId,
+                stripe_customer_id: customerId,
+                plan_tier: tier,
+                billing_cycle: billingCycle,
+                subscription_status: subscriptionStatus,
+                ref: session.metadata?.ref || "organic",
+                is_trial: subscriptionStatus === "trialing",
+              });
+            }
+          }
         }
         break;
       }
       case "customer.subscription.created":
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
+        const tier = sub.metadata?.tier || "pro";
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
+        const seatCount = sub.items.data[0]?.quantity || 1;
+        const interval = sub.items.data[0]?.price?.recurring?.interval;
+        const billingCycle =
+          interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
+
         if (customerId) {
           const isActive = ["active", "trialing", "past_due"].includes(
             sub.status
           );
-          await setTierByCustomerId(customerId, isActive ? "pro" : null);
+
+          // Update team seat count if team subscription
+          if (tier === "team") {
+            await supabaseServer
+              .from("teams")
+              .update({ seat_count: seatCount, updated_at: new Date().toISOString() })
+              .eq("stripe_subscription_id", sub.id);
+          }
+
+          await updateProfileByCustomerId(customerId, {
+            tier: isActive ? tier : null,
+            billing_cycle: isActive ? billingCycle : null,
+            subscription_status: sub.status,
+            stripe_subscription_id: sub.id,
+          });
+
+          // Track Subscription Updated server-side
+          if (mixpanelServer && event.type === "customer.subscription.updated") {
+            const { data: profile } = await supabaseServer
+              .from("profiles")
+              .select("user_id")
+              .eq("stripe_customer_id", customerId)
+              .maybeSingle();
+            if (profile?.user_id) {
+              mixpanelServer.track("Subscription Updated", {
+                distinct_id: profile.user_id,
+                plan_tier: tier,
+                billing_cycle: billingCycle,
+                subscription_status: sub.status,
+                seat_count: seatCount,
+              });
+            }
+          }
         }
         break;
       }
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
+        const tier = sub.metadata?.tier;
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
+
+        if (tier === "team") {
+          // Clear team_id from all members' profiles
+          const { data: team } = await supabaseServer
+            .from("teams")
+            .select("id")
+            .eq("stripe_subscription_id", sub.id)
+            .single();
+
+          if (team) {
+            await supabaseServer
+              .from("profiles")
+              .update({ team_id: null, tier: "free" })
+              .eq("team_id", team.id);
+
+            console.log(`Webhook: Cleared team_id for all members of team ${team.id}`);
+          }
+        }
+
         if (customerId) {
-          await setTierByCustomerId(customerId, null);
+          // Track Subscription Canceled server-side
+          if (mixpanelServer) {
+            const { data: profile } = await supabaseServer
+              .from("profiles")
+              .select("user_id")
+              .eq("stripe_customer_id", customerId)
+              .maybeSingle();
+            if (profile?.user_id) {
+              const interval = sub.items.data[0]?.price?.recurring?.interval;
+              const billingCycle = interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
+              mixpanelServer.track("Subscription Canceled", {
+                distinct_id: profile.user_id,
+                plan_tier: tier,
+                billing_cycle: billingCycle,
+              });
+            }
+          }
+
+          await updateProfileByCustomerId(customerId, {
+            tier: "free",
+            billing_cycle: null,
+            subscription_status: "inactive",
+            stripe_subscription_id: null,
+          });
+        }
+        break;
+      }
+      case "invoice.paid": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const amountPaid = invoice.amount_paid ?? 0;
+        const invoiceCustomerId =
+          typeof invoice.customer === "string" ? invoice.customer : null;
+
+        // Skip $0 invoices (e.g. trial starts)
+        if (amountPaid <= 0 || !invoiceCustomerId) break;
+
+        // Mark subscription as active on real payment (trial→active conversion, renewals)
+        await updateProfileByCustomerId(invoiceCustomerId, {
+          subscription_status: "active",
+        });
+        console.log(
+          `Webhook: invoice.paid — set subscription_status=active for customer ${invoiceCustomerId}`
+        );
+
+        // Atomic claim: update status to "rewarded" and return the row only if it was "completed".
+        // This prevents double-reward when two invoice.paid webhooks fire concurrently.
+        const { data: referral } = await supabaseServer
+          .from("referrals")
+          .update({ status: "rewarded" })
+          .eq("referred_stripe_customer_id", invoiceCustomerId)
+          .eq("status", "completed")
+          .select("id, referrer_user_id, referral_token")
+          .maybeSingle();
+
+        if (!referral) break; // Already claimed by another webhook or no match
+
+        try {
+          const { data: referrerProfile } = await supabaseServer
+            .from("profiles")
+            .select("stripe_subscription_id, subscription_status")
+            .eq("user_id", referral.referrer_user_id)
+            .maybeSingle();
+
+          if (
+            referrerProfile?.stripe_subscription_id &&
+            referrerProfile.subscription_status === "active"
+          ) {
+            const couponId = process.env.STRIPE_REFERRAL_REFERRER_COUPON_ID;
+            if (!couponId) throw new Error("STRIPE_REFERRAL_REFERRER_COUPON_ID not set");
+
+            await stripe.subscriptions.update(
+              referrerProfile.stripe_subscription_id,
+              { discounts: [{ coupon: couponId }] }
+            );
+            // Status already "rewarded" — done
+
+            console.log(
+              `Webhook: Referral ${referral.referral_token} rewarded — coupon applied to referrer ${referral.referrer_user_id}`
+            );
+
+            if (mixpanelServer) {
+              mixpanelServer.track("Referral Rewarded", {
+                distinct_id: referral.referrer_user_id,
+                referral_token: referral.referral_token,
+                referred_customer_id: invoiceCustomerId,
+              });
+            }
+          } else {
+            // Referrer not active — revert to "completed" so the reward is retried
+            // on the next invoice.paid event from the referred person
+            await supabaseServer
+              .from("referrals")
+              .update({ status: "completed" })
+              .eq("id", referral.id);
+            console.warn(
+              `Webhook: Referrer ${referral.referrer_user_id} has no active subscription — reverted to completed for retry`
+            );
+          }
+        } catch (rewardErr) {
+          // Revert on failure so future webhooks can retry
+          await supabaseServer
+            .from("referrals")
+            .update({ status: "completed" })
+            .eq("id", referral.id);
+          console.error("Webhook: Referral reward error:", rewardErr);
         }
         break;
       }

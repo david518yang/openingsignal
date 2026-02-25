@@ -1,11 +1,11 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { Restaurant, FilterOptions } from "../lib/api";
+import { Restaurant } from "../lib/api";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
 import { RestaurantMapView as RestaurantMap } from "./RestaurantMapView";
-import { FilterPanel } from "./FilterPanel";
+import { motion } from "framer-motion";
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -20,11 +20,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { api } from "../lib/api";
 import { useMobile } from "../hooks/useMobile";
 import {
-  Menu,
+  ChevronDown,
+  ChevronUp,
   Map as MapIcon,
   List,
+  SlidersHorizontal,
   X,
-  ArrowUpDown,
   Settings,
   LogOut,
   Phone,
@@ -38,40 +39,46 @@ import {
   HardHat,
   FileText,
   Building2,
-  ChevronDown,
-  ChevronUp,
+  RefreshCw,
+  Gavel,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { DeepDiveModal } from "./DeepDiveModal";
 import { PeopleDiveModal } from "./PeopleDiveModal";
 import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase-client";
-import { useRouter } from "next/navigation";
 import { JobProgressIndicator } from "./JobProgressIndicator";
+import { LookupUsageBanner } from "./LookupUsageBanner";
+import { trackEvent } from "@/lib/mixpanel";
+import { useDebouncedTrack } from "@/hooks/useTrackEvent";
+import { usePaidStatus } from "@/hooks/usePaidStatus";
 
 interface RestaurantLayoutProps {
   jobId?: string;
 }
 
+const LEADS_PER_PAGE = 200;
+
 const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingTooLong, setLoadingTooLong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
-  const [page, setPage] = useState<number>(1);
-  const [totalPages, setTotalPages] = useState<number>(1);
+  const [listPage, setListPage] = useState<number>(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isFetchingAllPages, setIsFetchingAllPages] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   // Mobile state
-  const { isMobile, isTablet, isMobileOrTablet } = useMobile();
-  const [showFilters, setShowFilters] = useState(false);
+  const { isMobile } = useMobile();
   const [showMap, setShowMap] = useState(true); // Show map by default
-  const [showList, setShowList] = useState(true);
   const [showControlPanel, setShowControlPanel] = useState(false); // Unified control panel state
+  const [isMobileLeadSheetExpanded, setIsMobileLeadSheetExpanded] =
+    useState(true);
 
   // Deep Dive State
   const [isDeepDiveOpen, setIsDeepDiveOpen] = useState(false);
@@ -94,17 +101,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [detailPanelRestaurant, setDetailPanelRestaurant] = useState<Restaurant | null>(null);
 
   const [selectedFilters, setSelectedFilters] = useState<{
-    confidence: string[];
     zip_code: string[];
   }>({
-    confidence: [],
     zip_code: [],
   });
   const [filterOptions, setFilterOptions] = useState<{
-    confidence_options: string[];
     zip_code_options: string[];
   }>({
-    confidence_options: [],
     zip_code_options: [],
   });
   // Track if we've loaded initial zip options (don't overwrite with filtered results)
@@ -123,7 +126,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Quick Filter State for Sales Reps
   const [quickFilters, setQuickFilters] = useState({
-    // Primary filters
+    // Primary filters (visible as buttons)
     notOpenYet: false, // Not yet operational - best leads
     openingThisWeek: false,
     openingThisMonth: false,
@@ -131,14 +134,14 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     hasPhone: false,
     strongSignal: false,
     newLeads: false,
-    // Secondary filters
+    // Secondary filters (in Filters popover)
     nowOpen: false,
     recentPermits: false,
     recentFiling: false,
     hasAlcoholLicense: false,
     sosActive: false,
+    zoningFiling: false,
   });
-  const [showSecondaryFilters, setShowSecondaryFilters] = useState(false);
 
   // Filter button configuration with explanations
   const primaryFilters = [
@@ -157,6 +160,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     { key: 'recentFiling' as const, label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
     { key: 'hasAlcoholLicense' as const, label: 'Alcohol', icon: Wine, tooltip: 'Has an alcohol license' },
     { key: 'sosActive' as const, label: 'SOS Active', icon: Building2, tooltip: 'Active status with Secretary of State' },
+    { key: 'zoningFiling' as const, label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
   ];
 
   // Recently Added Filter State
@@ -167,13 +171,43 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [mostRecentDate, setMostRecentDate] = useState<string | null>(null);
 
   // User menu (bottom-right)
-  const router = useRouter();
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [isInitialZipcodesResolved, setIsInitialZipcodesResolved] =
     useState(false);
   // Store profile zip codes separately so they're always available in filter options
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
+
+  // Plan/tier info for zip code limits
+  const { userTier, lookupCount, lookupLimit, lookupLimitReached, refreshLookupCount } = usePaidStatus();
+
+  // Analytics refs
+  const debouncedTrack = useDebouncedTrack(500);
+  const prevQuickFiltersRef = useRef(quickFilters);
+  const sortByInitialRender = useRef(true);
+
+  // Filter Applied — compare with previous quickFilters
+  useEffect(() => {
+    const prev = prevQuickFiltersRef.current;
+    for (const key of Object.keys(quickFilters) as (keyof typeof quickFilters)[]) {
+      if (quickFilters[key] !== prev[key]) {
+        trackEvent("Filter Applied", {
+          filter_name: key,
+          filter_value: quickFilters[key] ? "on" : "off",
+        });
+      }
+    }
+    prevQuickFiltersRef.current = quickFilters;
+  }, [quickFilters]);
+
+  // Sort Changed — skip initial render
+  useEffect(() => {
+    if (sortByInitialRender.current) {
+      sortByInitialRender.current = false;
+      return;
+    }
+    trackEvent("Sort Changed", { sort_option: sortBy });
+  }, [sortBy]);
 
   useEffect(() => {
     const resolveAvatarUrl = (user: any): string | null => {
@@ -293,10 +327,41 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     loadProfileZipcodes();
   }, []);
 
+  // Track when loading takes too long (3+ seconds)
+  const loadingStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (loading) {
+      // Only set start time if not already set (prevents reset on re-renders)
+      if (loadingStartRef.current === null) {
+        loadingStartRef.current = Date.now();
+      }
+
+      const checkIfTooLong = () => {
+        if (loadingStartRef.current && Date.now() - loadingStartRef.current >= 3000) {
+          setLoadingTooLong(true);
+        }
+      };
+
+      // Check immediately in case we're already past 3 seconds
+      checkIfTooLong();
+
+      // Set up interval to keep checking
+      const interval = setInterval(checkIfTooLong, 500);
+
+      return () => {
+        clearInterval(interval);
+      };
+    } else {
+      // Reset when loading ends
+      loadingStartRef.current = null;
+      setLoadingTooLong(false);
+    }
+  }, [loading]);
+
   // Helper to check if any filters are active
   const hasActiveQuickFilters = Object.values(quickFilters).some(Boolean);
   const hasActiveFilters =
-    selectedFilters.confidence.length > 0 ||
     selectedFilters.zip_code.length > 0 ||
     showRecentlyAdded ||
     hasActiveQuickFilters;
@@ -304,6 +369,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Count active quick filters for badge
   const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length;
+  const activeFilterCount =
+    selectedFilters.zip_code.length +
+    activeQuickFilterCount +
+    (showRecentlyAdded ? 1 : 0);
 
   useEffect(() => {
     // Track if this effect should be cancelled (for cleanup when filters change)
@@ -314,7 +383,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       console.log("🔄 Starting to fetch restaurants...");
       setLoading(true);
       setError(null);
-      setPage(1);
+      setListPage(1);
+      setIsFetchingAllPages(false);
       // Clear existing restaurants immediately when filters change
       setRestaurants([]);
 
@@ -323,28 +393,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         const supabase = getSupabaseClient();
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
-
-        const noZipFilter = selectedFilters.zip_code.length === 0;
-        const perPage = noZipFilter ? 1000 : 200;
+        const zipFilters =
+          selectedFilters.zip_code.length > 0
+            ? selectedFilters.zip_code
+            : undefined;
+        const perPage = LEADS_PER_PAGE;
 
         console.log("📡 Making API call...", {
-          noZipFilter,
           perPage,
-          zipFilters: selectedFilters.zip_code,
+          zipFilters,
           hasToken: !!accessToken,
         });
 
         const data = await api.getRestaurants({
           page: 1,
           per_page: perPage,
-          confidence:
-            selectedFilters.confidence.length > 0
-              ? selectedFilters.confidence
-              : undefined,
-          zip_code:
-            selectedFilters.zip_code.length > 0
-              ? selectedFilters.zip_code
-              : undefined,
+          zip_code: zipFilters,
         }, accessToken);
 
         // Check if this fetch was cancelled (filters changed while fetching)
@@ -365,48 +429,17 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         // Set restaurants from the filtered response
         setRestaurants(data.restaurants);
         setTotalRestaurants(data.total || 0);
-        setTotalPages(data.total_pages || 1);
-
-        // Only load additional pages in background if no zip filter active
-        // This prevents mixing filtered and unfiltered results
-        if (noZipFilter && (data.total_pages || 1) > 1) {
-          for (let p = 2; p <= (data.total_pages || 1); p++) {
-            // Check cancellation before each page fetch
-            if (isCancelled) {
-              console.log("🚫 Background pagination cancelled");
-              return;
-            }
-
-            const next = await api.getRestaurants({
-              page: p,
-              per_page: perPage,
-            }, accessToken);
-
-            // Check cancellation after each page fetch
-            if (isCancelled) {
-              console.log("🚫 Background pagination cancelled after fetch");
-              return;
-            }
-
-            setRestaurants((prev) => {
-              const map = new Map(prev.map((r) => [String(r.id), r]));
-              for (const r of next.restaurants || []) {
-                map.set(String(r.id), r);
-              }
-              return Array.from(map.values());
-            });
-            setPage(p);
-            // Yield to the UI thread to avoid long tasks
-            await new Promise((resolve) => setTimeout(resolve, 0));
-          }
-        }
 
         // Extract unique zip codes from all restaurants
+        // Parse comma-separated zip codes (home-based businesses) into individual values
         const allZipCodes = Array.from(
           new Set(
             data.restaurants
-              .map((r) => r.zip_code)
-              .filter((z) => z && z.trim() !== "")
+              .flatMap((r) => {
+                const raw = (r.zip_code || "").trim();
+                if (!raw) return [];
+                return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
+              })
           )
         ).sort() as string[];
 
@@ -418,26 +451,55 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             new Set([...allZipCodes, ...profileZipCodes])
           ).sort();
           setFilterOptions({
-            confidence_options: data.filters?.confidence_options || [],
             zip_code_options: combinedZipCodes,
           });
           setHasLoadedInitialZipOptions(true);
-        } else {
-          // Only update confidence options, keep existing zip options
-          setFilterOptions((prev) => ({
-            ...prev,
-            confidence_options: data.filters?.confidence_options || [],
-          }));
         }
 
         setLoading(false);
-        console.log("🎉 Restaurant fetch completed successfully!");
+        console.log("🎉 Restaurant first page loaded successfully!");
+
+        // Hydrate remaining rows for map markers in a single background request.
+        // This avoids many sequential paginated calls and keeps first paint fast.
+        if ((data.total || 0) > data.restaurants.length) {
+          setIsFetchingAllPages(true);
+          try {
+            const hydrated = await api.getRestaurants(
+              {
+                page: 1,
+                per_page: 5000,
+                zip_code: zipFilters,
+              },
+              accessToken
+            );
+
+            if (isCancelled) {
+              console.log("🚫 Background hydration cancelled");
+              return;
+            }
+
+            setRestaurants((prev) => {
+              const map = new Map(prev.map((r) => [String(r.id), r]));
+              for (const r of hydrated.restaurants || []) {
+                map.set(String(r.id), r);
+              }
+              return Array.from(map.values());
+            });
+            setTotalRestaurants(hydrated.total || data.total || 0);
+            console.log("🗺️ Background hydration complete");
+          } catch (bgErr) {
+            console.warn("⚠️ Background hydration failed", bgErr);
+          } finally {
+            if (!isCancelled) setIsFetchingAllPages(false);
+          }
+        }
       } catch (err) {
         if (isCancelled) return; // Don't set error state if cancelled
         const errorMessage =
           err instanceof Error ? err.message : "Unknown error";
         console.error("❌ Error fetching restaurants:", err);
         setError(`Failed to fetch restaurants: ${errorMessage}`);
+        setIsFetchingAllPages(false);
         setLoading(false);
       }
     };
@@ -453,41 +515,44 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   const handleLoadMore = async () => {
     if (loading || isLoadingMore) return;
-    if (page >= totalPages) return;
+
+    if (hasBufferedNextPage) {
+      setListPage((prev) => prev + 1);
+      return;
+    }
+
+    if (!hasMoreOnServer) return;
 
     setIsLoadingMore(true);
     setError(null);
 
     try {
-      // Get session token for authenticated API calls
       const supabase = getSupabaseClient();
       const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
       const accessToken = session?.access_token;
 
-      const nextPage = page + 1;
-      const data = await api.getRestaurants({
-        page: nextPage,
-        per_page: 200,
-        confidence:
-          selectedFilters.confidence.length > 0
-            ? selectedFilters.confidence
-            : undefined,
-        zip_code:
-          selectedFilters.zip_code.length > 0
-            ? selectedFilters.zip_code
-            : undefined,
-      }, accessToken);
+      const nextServerPage = Math.floor(restaurants.length / LEADS_PER_PAGE) + 1;
+      const next = await api.getRestaurants(
+        {
+          page: nextServerPage,
+          per_page: LEADS_PER_PAGE,
+          zip_code:
+            selectedFilters.zip_code.length > 0
+              ? selectedFilters.zip_code
+              : undefined,
+        },
+        accessToken
+      );
 
       setRestaurants((prev) => {
         const map = new Map(prev.map((r) => [String(r.id), r]));
-        for (const r of data.restaurants || []) {
+        for (const r of next.restaurants || []) {
           map.set(String(r.id), r);
         }
         return Array.from(map.values());
       });
-      setTotalRestaurants(data.total || totalRestaurants);
-      setTotalPages(data.total_pages || totalPages);
-      setPage(nextPage);
+      setTotalRestaurants(next.total || totalRestaurants);
+      setListPage((prev) => prev + 1);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
       setError(`Failed to load more restaurants: ${errorMessage}`);
@@ -523,6 +588,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     setDeepDiveResults(null);
     setDeepDiveError(null);
     setIsDeepDiveLoading(true);
+    trackEvent("Deep Dive Started", {
+      restaurant_id: restaurant.id,
+      restaurant_name: restaurant.restaurant_name || restaurant.dba_name || restaurant.llc_name,
+    });
     setSelectedRestaurantForDive(restaurant);
     setIsDeepDiveOpen(true);
 
@@ -633,6 +702,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     setPeopleDiveResults(null);
     setPeopleDiveError(null);
     setIsPeopleDiveLoading(true);
+    trackEvent("People Dive Started", {
+      restaurant_id: restaurant.id,
+      restaurant_name: restaurant.restaurant_name || restaurant.dba_name || restaurant.llc_name,
+    });
     setSelectedRestaurantForPeopleDive(restaurant);
     setIsPeopleDiveOpen(true);
 
@@ -861,16 +934,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     }
   };
 
-  const handleFilterChange = (type: string, values: string[]) => {
-    setSelectedFilters((prev) => ({
-      ...prev,
-      [type]: values,
-    }));
-  };
-
   const handleClearAllFilters = () => {
     setSelectedFilters({
-      confidence: [],
       zip_code: [],
     });
     setQuickFilters({
@@ -888,12 +953,17 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       recentFiling: false,
       hasAlcoholLicense: false,
       sosActive: false,
+      zoningFiling: false,
     });
     setShowRecentlyAdded(false);
-    setShowSecondaryFilters(false);
   };
 
   const handleRestaurantSelect = (restaurant: Restaurant) => {
+    trackEvent("Restaurant Card Clicked", {
+      restaurant_name: restaurant.dba_name || restaurant.llc_name,
+      restaurant_id: restaurant.id,
+    });
+
     console.log("Restaurant selected:", {
       id: restaurant.id,
       name: restaurant.dba_name || restaurant.llc_name,
@@ -939,6 +1009,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   };
 
   const handlePipelineChange = async (restaurant: Restaurant, newStage: PipelineStage) => {
+    trackEvent("Pipeline Stage Changed", {
+      restaurant_id: restaurant.id,
+      old_stage: restaurant.pipeline_stage,
+      new_stage: newStage,
+    });
     const updatedAt = new Date().toISOString();
 
     // Optimistically update the restaurant in our local state
@@ -982,7 +1057,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper function to check if restaurant has a phone number
   const hasPhoneNumber = (restaurant: Restaurant): boolean => {
-    if (restaurant.phone_numbers && restaurant.phone_numbers.length > 0) return true;
+    if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) return true;
     if (Array.isArray(restaurant.people)) {
       for (const person of restaurant.people) {
         if (person?.phone_number) return true;
@@ -1092,10 +1167,18 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper to get opening date timestamp for sorting
   const getOpeningTimestamp = (restaurant: Restaurant): number => {
-    const startDate = restaurant.location_start_date || restaurant.start_date;
-    if (!startDate) return Infinity; // No date = sort to end
+    const openingDate =
+      restaurant.estimated_opening_start ||
+      restaurant.estimated_opening_end ||
+      restaurant.location_start_date ||
+      restaurant.start_date;
+    if (!openingDate) return Infinity; // No date = sort to end
     try {
-      return new Date(startDate).getTime();
+      const timestamp = new Date(openingDate).getTime();
+      if (!Number.isFinite(timestamp)) return Infinity;
+      // Past dates are not "soonest upcoming" and should sort to the end.
+      if (timestamp < Date.now()) return Infinity;
+      return timestamp;
     } catch {
       return Infinity;
     }
@@ -1141,6 +1224,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     }
 
     // Apply quick filters - Primary
+    if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
     if (quickFilters.notOpenYet && isNowOpen(restaurant)) return false; // Filter OUT already open restaurants
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
@@ -1158,9 +1242,21 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     if (quickFilters.recentFiling && !hasRecentFiling(restaurant)) return false;
     if (quickFilters.hasAlcoholLicense && !restaurant.has_alcohol_license) return false;
     if (quickFilters.sosActive && !isSosActive(restaurant)) return false;
+    if (quickFilters.zoningFiling && !(restaurant.evidence as any)?.cub_entitlement) return false;
 
     return true;
   });
+
+  // Search Performed — debounced on searchTerm changes
+  // Placed after filteredRestaurants so result_count is available
+  useEffect(() => {
+    if (searchTerm.trim().length > 0) {
+      debouncedTrack("Search Performed", {
+        search_term: searchTerm,
+        result_count: filteredRestaurants.length,
+      });
+    }
+  }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sort restaurants based on selected sort option
   const sortedRestaurants = [...filteredRestaurants].sort((a, b) => {
@@ -1169,8 +1265,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         // Best leads first (not open yet, opening soon, strong signal, has phone)
         return getLeadPriorityScore(b) - getLeadPriorityScore(a);
       case "opening_soonest":
-        // Soonest opening first (closest future date)
-        return getOpeningTimestamp(a) - getOpeningTimestamp(b);
+        // Soonest upcoming opening first.
+        const openingA = getOpeningTimestamp(a);
+        const openingB = getOpeningTimestamp(b);
+        if (!Number.isFinite(openingA) && !Number.isFinite(openingB)) return 0;
+        if (!Number.isFinite(openingA)) return 1;
+        if (!Number.isFinite(openingB)) return -1;
+        return openingA - openingB;
       case "strongest_signal":
         // Strongest signal first
         const signalA = calculateSignalStrength(a).score;
@@ -1187,6 +1288,25 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return 0;
     }
   });
+  const visibleRestaurants = sortedRestaurants.slice(
+    0,
+    Math.min(listPage * LEADS_PER_PAGE, sortedRestaurants.length)
+  );
+  const hasBufferedNextPage =
+    visibleRestaurants.length < sortedRestaurants.length;
+  const hasMoreOnServer = restaurants.length < totalRestaurants;
+  const showLoadMore = hasBufferedNextPage || hasMoreOnServer;
+  const waitingForNextPage = !hasBufferedNextPage && hasMoreOnServer;
+
+  useEffect(() => {
+    const maxPage = Math.max(
+      1,
+      Math.ceil(Math.max(sortedRestaurants.length, 1) / LEADS_PER_PAGE)
+    );
+    setListPage((prev) => Math.min(prev, maxPage));
+  }, [sortedRestaurants.length]);
+
+  const mobileMapPreviewRestaurants = sortedRestaurants.slice(0, 6);
 
   // Debug logging
   console.log("🔍 Restaurant State Debug:", {
@@ -1206,49 +1326,83 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Use CSS classes for responsive design instead of JS detection
   return (
-    <>
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.3 }}
+    >
       {/* Job Progress Indicator - Shows when a job is active */}
       {jobId && <JobProgressIndicator jobId={jobId} />}
 
+      {/* Lookup Usage Banner */}
+      <LookupUsageBanner lookupCount={lookupCount} lookupLimit={lookupLimit} />
+
       {/* Mobile Layout - Hidden on desktop via CSS */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">
-        {/* Mobile Header - Simple and clean */}
-        <div className="p-3 border-b border-gray-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <h1 className="text-lg font-bold text-gray-900">
-              Restaurant Finder
-            </h1>
+        {/* Mobile Header */}
+        <div className="border-b border-gray-200 bg-white px-3 pb-3 pt-2 shadow-sm">
+          <div className="mb-2 flex items-center justify-between">
+            <h1 className="text-lg font-bold text-gray-900">OpeningSignal</h1>
             <Button
               variant={showMap ? "default" : "outline"}
               size="sm"
-              onClick={() => {
-                setShowMap(!showMap);
-                setShowList(!showMap);
-              }}
-              className="px-3 py-2 text-xs"
+              onClick={() => setShowMap((prev) => !prev)}
+              className="h-8 px-2.5 text-xs"
             >
               {showMap ? (
                 <>
-                  <List className="w-4 h-4 mr-1" />
+                  <List className="mr-1 h-4 w-4" />
                   List
                 </>
               ) : (
                 <>
-                  <MapIcon className="w-4 h-4 mr-1" />
+                  <MapIcon className="mr-1 h-4 w-4" />
                   Map
                 </>
               )}
             </Button>
           </div>
 
-          {/* Search Bar */}
           <Input
             type="text"
-            placeholder="Search restaurants..."
+            placeholder="Search by name or address..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full text-base"
+            className="mb-2 w-full text-base"
           />
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant={hasActiveFilters ? "default" : "outline"}
+              size="sm"
+              onClick={() => setShowControlPanel(true)}
+              title={`${filterOptions.zip_code_options.length} zip codes available`}
+              className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-semibold">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className={`h-8 w-full rounded-md border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                hasActiveSort
+                  ? "border-blue-500 text-blue-700"
+                  : "border-gray-300 text-gray-700"
+              }`}
+            >
+              {sortOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  Sort: {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Control Panel - Unified Sort & Filter */}
@@ -1256,17 +1410,26 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           isOpen={showControlPanel}
           onToggle={() => setShowControlPanel(!showControlPanel)}
           hasActiveFilters={hasActiveFilters}
-          confidence={selectedFilters.confidence}
-          onConfidenceChange={(values) =>
-            setSelectedFilters((prev) => ({ ...prev, confidence: values }))
-          }
-          confidenceOptions={filterOptions.confidence_options}
           zipCode={selectedFilters.zip_code}
           onZipCodeChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
           }
-          zipCodeOptions={filterOptions.zip_code_options}
           onClearAll={handleClearAllFilters}
+          showRecentlyAdded={showRecentlyAdded}
+          onRecentlyAddedChange={setShowRecentlyAdded}
+          recentlyAddedCount={recentlyAddedIds.size}
+          mostRecentDate={mostRecentDate}
+          userTier={userTier}
+          quickFilters={{
+            nowOpen: quickFilters.nowOpen,
+            recentPermits: quickFilters.recentPermits,
+            recentFiling: quickFilters.recentFiling,
+            hasAlcoholLicense: quickFilters.hasAlcoholLicense,
+            sosActive: quickFilters.sosActive,
+            zoningFiling: quickFilters.zoningFiling,
+          }}
+          onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
+          showMobileFloatingTrigger={false}
         />
 
         {/* Mobile Quick Filters */}
@@ -1288,39 +1451,16 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 {label}
               </button>
             ))}
-            {/* More filters toggle */}
-            <button
-              onClick={() => setShowSecondaryFilters(!showSecondaryFilters)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border whitespace-nowrap transition-colors ${
-                showSecondaryFilters || secondaryFilters.some(f => quickFilters[f.key])
-                  ? "bg-purple-100 border-purple-300 text-purple-700"
-                  : "bg-gray-50 border-gray-200 text-gray-600"
-              }`}
-            >
-              More
-              {showSecondaryFilters ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
+            {hasActiveQuickFilters && (
+              <button
+                onClick={handleClearAllFilters}
+                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border border-gray-200 text-gray-500 whitespace-nowrap transition-colors"
+              >
+                <X className="w-3 h-3" />
+                Clear
+              </button>
+            )}
           </div>
-          {/* Secondary Filters Row */}
-          {showSecondaryFilters && (
-            <div className="flex gap-1.5 min-w-max mt-2">
-              {secondaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
-                <button
-                  key={key}
-                  onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
-                  title={tooltip}
-                  className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border whitespace-nowrap transition-colors ${
-                    quickFilters[key]
-                      ? "bg-purple-100 border-purple-300 text-purple-700"
-                      : "bg-gray-50 border-gray-200 text-gray-600"
-                  }`}
-                >
-                  <Icon className="w-3 h-3" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* Mobile Content */}
@@ -1338,122 +1478,107 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 onRestaurantsUpdate={handleRestaurantsUpdate}
               />
 
-              {/* Mobile Restaurant Popup Card */}
-              {selectedRestaurant && (
-                <div className="absolute bottom-4 left-4 right-4 z-40">
-                  <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-4 mx-2">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-lg font-bold text-gray-900 truncate">
+              {/* Mobile Map Lead Sheet */}
+              <div className="absolute inset-x-2 bottom-2 z-40">
+                <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white/95 shadow-xl backdrop-blur">
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between border-b border-gray-100 px-3 py-2 text-left"
+                    onClick={() =>
+                      setIsMobileLeadSheetExpanded((prev) => !prev)
+                    }
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="h-1.5 w-7 rounded-full bg-gray-300" />
+                      <span className="truncate text-sm font-medium text-gray-900">
+                        {loading
+                          ? "Loading leads..."
+                          : `${sortedRestaurants.length} lead${
+                              sortedRestaurants.length !== 1 ? "s" : ""
+                            } on map`}
+                      </span>
+                    </div>
+                    {isMobileLeadSheetExpanded ? (
+                      <ChevronDown className="h-4 w-4 text-gray-500" />
+                    ) : (
+                      <ChevronUp className="h-4 w-4 text-gray-500" />
+                    )}
+                  </button>
+
+                  {isMobileLeadSheetExpanded && (
+                    <div className="max-h-[46vh] space-y-2 overflow-y-auto px-2 pb-2 pt-2">
+                      {selectedRestaurant && (
+                        <button
+                          type="button"
+                          onClick={() => handleViewDetails(selectedRestaurant)}
+                          className="w-full rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-left text-xs font-medium text-blue-700"
+                        >
+                          Selected:{" "}
                           {selectedRestaurant.restaurant_name ||
                             selectedRestaurant.dba_name ||
                             selectedRestaurant.llc_name}
-                        </h3>
-                        <p className="text-sm text-gray-600 mt-1">
-                          {selectedRestaurant.address}
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setSelectedRestaurant(null)}
-                        className="p-1 h-8 w-8 flex-shrink-0"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-500">Confidence:</span>
-                        <span className="font-medium">
-                          {selectedRestaurant.confidence_score?.toFixed(0) || 0}
-                          /100
-                        </span>
-                      </div>
-
-                      {selectedRestaurant.concept_type && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-500">Type:</span>
-                          <span className="font-medium capitalize">
-                            {selectedRestaurant.concept_type.replace("_", " ")}
-                          </span>
-                        </div>
+                        </button>
                       )}
 
-                      {selectedRestaurant.start_date && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-500">Start Date:</span>
-                          <span className="font-medium">
-                            {new Date(
-                              selectedRestaurant.start_date
-                            ).toLocaleDateString()}
-                          </span>
+                      {loading ? (
+                        <div className="px-2 py-3 text-center text-sm text-gray-600">
+                          Loading restaurants...
                         </div>
-                      )}
-
-                      {selectedRestaurant.alcohol_license_status && (
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-gray-500">Alcohol:</span>
-                          <span className="font-medium capitalize">
-                            {selectedRestaurant.alcohol_license_status}
-                          </span>
+                      ) : error ? (
+                        <div className="px-2 py-3 text-center text-sm text-red-500">
+                          {error}
                         </div>
+                      ) : mobileMapPreviewRestaurants.length === 0 ? (
+                        <div className="px-2 py-3 text-center text-sm text-gray-600">
+                          No restaurants match your current filters.
+                        </div>
+                      ) : (
+                        <>
+                          {mobileMapPreviewRestaurants.map((restaurant) => (
+                            <div
+                              key={restaurant.id}
+                              className="transform transition-transform duration-150 active:scale-[0.99]"
+                            >
+                              <RestaurantCardCompact
+                                restaurant={restaurant}
+                                onClick={() => {
+                                  handleRestaurantSelect(restaurant);
+                                  handleViewDetails(restaurant);
+                                }}
+                                onPipelineChange={handlePipelineChange}
+                                isSelected={selectedRestaurant?.id === restaurant.id}
+                              />
+                            </div>
+                          ))}
+                          {sortedRestaurants.length >
+                            mobileMapPreviewRestaurants.length && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => setShowMap(false)}
+                            >
+                              View Full List
+                            </Button>
+                          )}
+                        </>
                       )}
                     </div>
-
-                    <div className="mt-3 pt-3 border-t border-gray-200">
-                      <Button
-                        onClick={() => {
-                          setShowMap(false);
-                          setShowList(true);
-                          // Scroll to the selected restaurant in the list
-                          setTimeout(() => {
-                            const restaurantElement = cardRefs.current.get(
-                              String(selectedRestaurant.id)
-                            );
-                            if (restaurantElement) {
-                              restaurantElement.scrollIntoView({
-                                behavior: "smooth",
-                                block: "center",
-                              });
-                            }
-                          }, 100);
-                        }}
-                        className="w-full"
-                        size="sm"
-                      >
-                        View Details
-                      </Button>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              )}
+              </div>
             </>
           ) : (
             <div className="h-full overflow-y-auto">
-              {/* Results Header with Sort */}
+              {/* Results Header */}
               <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 z-10">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${sortedRestaurants.length} restaurant${
-                          sortedRestaurants.length !== 1 ? "s" : ""
-                        } (of ${totalRestaurants})`}
+                      : `${visibleRestaurants.length.toLocaleString()} shown (page ${listPage}, ${LEADS_PER_PAGE}/page) of ${totalRestaurants.toLocaleString()}`}
                   </p>
                   <div className="flex items-center gap-2">
-                    <select
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
-                      className="px-2 py-1 text-xs border border-gray-300 rounded bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      {sortOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
                     {selectedRestaurant && (
                       <Button
                         variant="outline"
@@ -1471,11 +1596,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
               {/* Restaurant List */}
               <div className="p-3 space-y-3">
                 {loading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                    <span className="ml-3 text-gray-600">
-                      Loading restaurants...
-                    </span>
+                  <div className="flex flex-col items-center justify-center py-8">
+                    <div className="flex items-center">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                      <span className="ml-3 text-gray-600">
+                        Loading restaurants...
+                      </span>
+                    </div>
+                    {loadingTooLong && (
+                      <button
+                        onClick={() => window.location.reload()}
+                        className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700"
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        Taking too long? Refresh
+                      </button>
+                    )}
                   </div>
                 ) : error ? (
                   <div className="text-center py-8">
@@ -1503,7 +1639,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   </div>
                 ) : (
                   <>
-                    {sortedRestaurants.map((restaurant, index) => {
+                    {visibleRestaurants.map((restaurant) => {
                       return (
                         <div
                           key={restaurant.id}
@@ -1530,7 +1666,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         </div>
                       );
                     })}
-                    {page < totalPages && (
+                    {showLoadMore && (
                       <div className="pt-2">
                         <Button
                           variant="outline"
@@ -1538,7 +1674,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                           onClick={handleLoadMore}
                           disabled={isLoadingMore}
                         >
-                          {isLoadingMore ? "Loading..." : "Load more"}
+                          {isLoadingMore
+                            ? "Loading next page..."
+                            : waitingForNextPage
+                            ? `Load next ${LEADS_PER_PAGE} from server (${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()} loaded)`
+                            : `Load next ${LEADS_PER_PAGE}`}
                         </Button>
                       </div>
                     )}
@@ -1636,10 +1776,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         />
                       </svg>
                       <span style={{ color: "#0B1215" }}>Filters</span>
-                      {(selectedFilters.confidence.length > 0 || selectedFilters.zip_code.length > 0) && (
+                      {(selectedFilters.zip_code.length > 0 || secondaryFilters.some(f => quickFilters[f.key]) || showRecentlyAdded) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
-                          {selectedFilters.confidence.length +
-                            selectedFilters.zip_code.length}
+                          {selectedFilters.zip_code.length +
+                            secondaryFilters.filter(f => quickFilters[f.key]).length +
+                            (showRecentlyAdded ? 1 : 0)}
                         </span>
                       )}
                     </Button>
@@ -1649,14 +1790,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       isOpen={true}
                       onToggle={() => {}}
                       hasActiveFilters={hasActiveFilters}
-                      confidence={selectedFilters.confidence}
-                      onConfidenceChange={(values) =>
-                        setSelectedFilters((prev) => ({
-                          ...prev,
-                          confidence: values,
-                        }))
-                      }
-                      confidenceOptions={filterOptions.confidence_options}
                       zipCode={selectedFilters.zip_code}
                       onZipCodeChange={(values) =>
                         setSelectedFilters((prev) => ({
@@ -1664,18 +1797,27 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                           zip_code: values,
                         }))
                       }
-                      zipCodeOptions={filterOptions.zip_code_options}
                       onClearAll={handleClearAllFilters}
                       showRecentlyAdded={showRecentlyAdded}
                       onRecentlyAddedChange={setShowRecentlyAdded}
                       recentlyAddedCount={recentlyAddedIds.size}
                       mostRecentDate={mostRecentDate}
+                      userTier={userTier}
+                      quickFilters={{
+                        nowOpen: quickFilters.nowOpen,
+                        recentPermits: quickFilters.recentPermits,
+                        recentFiling: quickFilters.recentFiling,
+                        hasAlcoholLicense: quickFilters.hasAlcoholLicense,
+                        sosActive: quickFilters.sosActive,
+                        zoningFiling: quickFilters.zoningFiling,
+                      }}
+                      onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
                     />
                   </PopoverContent>
                 </Popover>
               </div>
 
-              {/* Quick Filter Buttons - Primary Row */}
+              {/* Quick Filter Buttons */}
               <div className="flex flex-wrap gap-1.5 pt-2">
                 {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
                   <button
@@ -1692,18 +1834,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                     {label}
                   </button>
                 ))}
-                {/* More filters toggle */}
-                <button
-                  onClick={() => setShowSecondaryFilters(!showSecondaryFilters)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
-                    showSecondaryFilters || secondaryFilters.some(f => quickFilters[f.key])
-                      ? "bg-purple-100 border-purple-300 text-purple-700"
-                      : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
-                  }`}
-                >
-                  More
-                  {showSecondaryFilters ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                </button>
                 {hasActiveQuickFilters && (
                   <button
                     onClick={handleClearAllFilters}
@@ -1714,26 +1844,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   </button>
                 )}
               </div>
-              {/* Quick Filter Buttons - Secondary Row */}
-              {showSecondaryFilters && (
-                <div className="flex flex-wrap gap-1.5 pt-1.5">
-                  {secondaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
-                    <button
-                      key={key}
-                      onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
-                      title={tooltip}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
-                        quickFilters[key]
-                          ? "bg-purple-100 border-purple-300 text-purple-700"
-                          : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
-                      }`}
-                    >
-                      <Icon className="w-3 h-3" />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
 
@@ -1746,6 +1856,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   <p className="text-muted-foreground text-sm font-medium">
                     Loading...
                   </p>
+                  {loadingTooLong && (
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      Taking too long? Refresh
+                    </button>
+                  )}
                 </div>
               ) : error ? (
                 <div className="p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
@@ -1767,20 +1886,23 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       className="text-lg font-semibold mt-1"
                       style={{ color: "#0B1215" }}
                     >
-                      {sortedRestaurants.length}{" "}
-                      <span className="text-blue-600">
-                        {sortedRestaurants.length !== 1 ? "leads" : "lead"}
-                      </span>
+                      {visibleRestaurants.length.toLocaleString()}{" "}
+                      <span className="text-blue-600">shown</span>
                       <span className="text-sm font-normal text-gray-500">
                         {" "}
-                        (of {totalRestaurants})
+                        (of {totalRestaurants.toLocaleString()})
                       </span>
+                    </p>
+                    <p className="mb-1 text-xs text-gray-500">
+                      Page {listPage} · {LEADS_PER_PAGE} per page
+                      {isFetchingAllPages &&
+                        ` · map loading ${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()}`}
                     </p>
                   </div>
 
                   {/* Restaurant Cards */}
                   <div className="space-y-2">
-                    {sortedRestaurants.map((restaurant, index) => {
+                    {visibleRestaurants.map((restaurant, index) => {
                       return (
                         <div
                           key={restaurant.id}
@@ -1810,7 +1932,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         </div>
                       );
                     })}
-                    {page < totalPages && (
+                    {showLoadMore && (
                       <div className="pt-3">
                         <Button
                           variant="outline"
@@ -1818,7 +1940,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                           onClick={handleLoadMore}
                           disabled={isLoadingMore}
                         >
-                          {isLoadingMore ? "Loading..." : "Load more"}
+                          {isLoadingMore
+                            ? "Loading next page..."
+                            : waitingForNextPage
+                            ? `Load next ${LEADS_PER_PAGE} from server (${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()} loaded)`
+                            : `Load next ${LEADS_PER_PAGE}`}
                         </Button>
                       </div>
                     )}
@@ -1972,6 +2098,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         isOpen={isDetailPanelOpen}
         onClose={() => setIsDetailPanelOpen(false)}
         onPipelineChange={handlePipelineChange}
+        lookupLimitReached={lookupLimitReached}
+        onLookupComplete={refreshLookupCount}
       />
 
       {/* User menu (bottom-right) */}
@@ -1979,7 +2107,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent"
+            className={`fixed right-4 z-[60] flex items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent focus:outline-none focus:ring-0 ${
+              isMobile ? "bottom-24 h-11 w-11" : "bottom-6 h-12 w-12"
+            }`}
             title="Account"
           >
             {userAvatarUrl ? (
@@ -2039,6 +2169,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
               };
 
               try {
+                localStorage.removeItem("os_ref");
                 // Clear session client-side, then hard-reload to ensure all state resets.
                 // (Some map/worker state can keep the UI feeling "logged in" without a reload.)
                 const supabase = getSupabaseClient();
@@ -2068,7 +2199,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           </button>
         </PopoverContent>
       </Popover>
-    </>
+    </motion.div>
   );
 };
 

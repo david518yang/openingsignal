@@ -7,7 +7,8 @@
     "start": "cd frontend && npm run start",
     "lint": "cd frontend && npm run lint",
     "lint:next": "cd frontend && npm run lint:next"
+  },
+  "devDependencies": {
+    "shadcn": "^3.7.0"
   }
 }
-
-

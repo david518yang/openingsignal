@@ -15,6 +15,7 @@ export interface SignalSource {
   reviewCount?: number;
   rawData?: any[];
   isOperational?: boolean;
+  url?: string;
 }
 
 export interface SignalBreakdown {
@@ -29,13 +30,24 @@ const WEIGHTS = {
   abcLicense: 10,
   healthInspection: 15,
   buildingPermit: 15,
+  cubEntitlement: 12,
   instagram: 10,
   yelp: 10,
   website: 5,
 };
 
+function getWebPresence(restaurant: Restaurant) {
+  const evidence = restaurant.evidence as any;
+  if (!evidence) return null;
+  return evidence.web_presence ?? evidence;
+}
+
 function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   const gmaps = (restaurant.evidence as any)?.google_maps;
+
+  // Extract closed businesses at address data (handle both singular and plural keys)
+  const closedBusinesses = gmaps?.closed_business_at_address || gmaps?.closed_businesses_at_address;
+  const hasClosedBusinessData = closedBusinesses?.detected && closedBusinesses?.businesses?.length > 0;
 
   if (!gmaps) {
     return {
@@ -52,14 +64,44 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   const reviewCount = gmaps.user_rating_count;
   const businessStatus = gmaps.business_status;
   const isOperational = businessStatus?.toUpperCase() === 'OPERATIONAL';
-  const hasPlaceId = !!gmaps.place_id;
-  const hasBusinessName = !!gmaps.name || !!gmaps.business_name;
 
-  // Determine if there's an actual business listing vs just address data
-  const hasRealListing = isOperational || hasPlaceId || hasBusinessName || rating || reviewCount;
+  // Only consider it a real listing if there's actual Places API business data
+  // (not just a place_id which could be residential)
+  const hasRealListing = isOperational || rating || reviewCount;
+
+  // Generate Google Maps URL - prefer direct Maps URL or place_id if available
+  let mapsUrl: string | undefined;
+  if (gmaps.google_maps_url) {
+    mapsUrl = gmaps.google_maps_url;
+  } else if (gmaps.place_id) {
+    mapsUrl = `https://www.google.com/maps/place/?q=place_id:${gmaps.place_id}`;
+  } else if (restaurant.address) {
+    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      restaurant.address
+    )}`;
+  }
+
+  // If no real listing but has closed predecessor business - still valuable signal
+  if (!hasRealListing && hasClosedBusinessData) {
+    const closedBiz = closedBusinesses.businesses[0];
+    return {
+      id: 'googleMaps',
+      name: 'Google Maps',
+      icon: 'MapPin',
+      present: true, // Mark as present since we have useful data
+      score: 40, // Lower score since not yet on Maps, but still a signal
+      status: 'Prior closure',
+      details: closedBiz?.name ? `${closedBiz.name} closed` : 'Previous tenant closed',
+      url: mapsUrl,
+      rawData: [{
+        type: 'closed_businesses',
+        ...closedBusinesses,
+      }],
+    };
+  }
 
   if (!hasRealListing) {
-    // Just address data, no actual business listing
+    // No actual business data from Places API
     return {
       id: 'googleMaps',
       name: 'Google Maps',
@@ -92,18 +134,10 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   }
 
   // Determine status
-  let status = 'Pending';
+  let status = 'Has reviews';
   if (isOperational) {
     status = 'Operational';
-  } else if (rating || reviewCount) {
-    status = 'Has reviews';
-  } else if (hasPlaceId || hasBusinessName) {
-    status = 'Claimed';
   }
-
-  // Extract closed businesses at address data
-  const closedBusinesses = gmaps.closed_businesses_at_address;
-  const hasClosedBusinessData = closedBusinesses?.found && closedBusinesses?.businesses?.length > 0;
 
   return {
     id: 'googleMaps',
@@ -116,6 +150,7 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
     rating: rating,
     reviewCount: reviewCount,
     isOperational: isOperational,
+    url: mapsUrl,
     rawData: hasClosedBusinessData ? [{
       type: 'closed_businesses',
       ...closedBusinesses,
@@ -313,7 +348,8 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateInstagram(restaurant: Restaurant): SignalSource {
-  const social = (restaurant.evidence as any)?.social_media;
+  const webPresence = getWebPresence(restaurant);
+  const social = webPresence?.social_media;
   const instagram = social?.instagram;
 
   if (!instagram?.url && !instagram?.handle) {
@@ -340,7 +376,8 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateYelp(restaurant: Restaurant): SignalSource {
-  const social = (restaurant.evidence as any)?.social_media;
+  const webPresence = getWebPresence(restaurant);
+  const social = webPresence?.social_media;
   const yelp = social?.yelp;
 
   if (!yelp?.url && !yelp?.handle) {
@@ -380,7 +417,8 @@ function evaluateYelp(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateWebsite(restaurant: Restaurant): SignalSource {
-  const website = (restaurant.evidence as any)?.official_website;
+  const webPresence = getWebPresence(restaurant);
+  const website = webPresence?.official_website;
 
   if (!website?.url) {
     return {
@@ -408,13 +446,14 @@ function evaluateWebsite(restaurant: Restaurant): SignalSource {
     present: true,
     score: 100,
     status: displayUrl,
-    details: website.url,
+    details: undefined,
     rawData: website ? [website] : undefined,
   };
 }
 
 function evaluateFacebook(restaurant: Restaurant): SignalSource {
-  const social = (restaurant.evidence as any)?.social_media;
+  const webPresence = getWebPresence(restaurant);
+  const social = webPresence?.social_media;
   const facebook = social?.facebook;
 
   if (!facebook?.url && !facebook?.handle) {
@@ -435,8 +474,53 @@ function evaluateFacebook(restaurant: Restaurant): SignalSource {
     present: true,
     score: 80,
     status: facebook.handle || 'Found',
-    details: facebook.url,
+    details: undefined,
     rawData: facebook ? [facebook] : undefined,
+  };
+}
+
+function evaluateCubEntitlement(restaurant: Restaurant): SignalSource {
+  const cub = (restaurant.evidence as any)?.cub_entitlement;
+
+  if (!cub) {
+    return {
+      id: 'cubEntitlement',
+      name: 'Zoning Filing',
+      icon: 'Gavel',
+      present: false,
+      score: 0,
+      status: 'None found',
+    };
+  }
+
+  let score = 60;
+  const details: string[] = [];
+
+  const determination = cub.case_determination?.toUpperCase();
+  if (determination === 'AUTHORIZED' || determination?.includes('APPROVED')) {
+    score = 100;
+  } else if (determination === 'PENDING' || !determination) {
+    score = 70;
+  }
+
+  if (cub.case_number) {
+    details.push(cub.case_number);
+  }
+  if (cub.case_type) {
+    details.push(cub.case_type);
+  }
+
+  const statusText = determination || 'Filed';
+
+  return {
+    id: 'cubEntitlement',
+    name: 'Zoning Filing',
+    icon: 'Gavel',
+    present: true,
+    score,
+    status: statusText,
+    details: details.length > 0 ? details.join(' | ') : undefined,
+    rawData: [cub],
   };
 }
 
@@ -447,7 +531,7 @@ function evaluatePhone(restaurant: Restaurant): SignalSource {
   // Collect all phone numbers from various sources
   const phones: string[] = [];
   
-  if (phoneNumbers && phoneNumbers.length > 0) {
+  if (Array.isArray(phoneNumbers) && phoneNumbers.length > 0) {
     phoneNumbers.forEach((p: any) => {
       if (typeof p === 'string' && p.trim()) {
         phones.push(p.trim());
@@ -498,6 +582,7 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
   const abcLicense = evaluateAbcLicense(restaurant);
   const healthInspection = evaluateHealthInspection(restaurant);
   const buildingPermit = evaluateBuildingPermit(restaurant);
+  const cubEntitlement = evaluateCubEntitlement(restaurant);
   const instagram = evaluateInstagram(restaurant);
   const yelp = evaluateYelp(restaurant);
   const website = evaluateWebsite(restaurant);
@@ -505,10 +590,10 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
   const phone = evaluatePhone(restaurant);
 
   // Core business signals (used for score calculation)
-  const coreSignals = [caSos, buildingPermit, abcLicense, healthInspection, instagram, yelp, googleMaps];
-  
+  const coreSignals = [caSos, buildingPermit, abcLicense, healthInspection, cubEntitlement, instagram, yelp, googleMaps];
+
   // All signals including web presence (for display)
-  const signals = [caSos, buildingPermit, abcLicense, healthInspection, instagram, yelp, website, facebook, phone, googleMaps];
+  const signals = [caSos, buildingPermit, cubEntitlement, abcLicense, healthInspection, instagram, yelp, website, facebook, phone, googleMaps];
 
   const totalScore =
     (googleMaps.score * WEIGHTS.googleMaps +
@@ -516,6 +601,7 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
       abcLicense.score * WEIGHTS.abcLicense +
       healthInspection.score * WEIGHTS.healthInspection +
       buildingPermit.score * WEIGHTS.buildingPermit +
+      cubEntitlement.score * WEIGHTS.cubEntitlement +
       instagram.score * WEIGHTS.instagram +
       yelp.score * WEIGHTS.yelp +
       website.score * WEIGHTS.website) / 100;

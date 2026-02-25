@@ -2,15 +2,25 @@
 
 import Link from "next/link";
 
+const industries = [
+  { label: "Point of Sale", route: "/industry/point-of-sale" },
+  { label: "Food Distribution", route: "/industry/food-distributors" },
+  { label: "Equipment & Supplies", route: "/industry/equipment" },
+  { label: "Online Ordering", route: "/industry/online-ordering" },
+  { label: "Alcohol Distribution", route: "/industry/alcohol-distribution" },
+  { label: "Payroll", route: "/industry/payroll" },
+  { label: "Loyalty", route: "/industry/loyalty" },
+];
+
 export default function Footer() {
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-slate-200 bg-white py-8 px-4 sm:px-8">
+    <footer className="border-t border-slate-200 bg-white py-6 sm:py-10 px-4 sm:px-8">
       <div className="max-w-5xl mx-auto">
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-8">
           {/* Brand */}
-          <div className="flex flex-col items-center sm:items-start gap-2">
+          <div className="col-span-2 sm:col-span-1 flex flex-col items-start gap-2">
             <Link
               href="/"
               className="text-lg font-bold tracking-tight text-slate-900"
@@ -22,27 +32,56 @@ export default function Footer() {
             </p>
           </div>
 
+          {/* Industries */}
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-xs sm:text-sm font-semibold text-slate-900">
+              Industries
+            </p>
+            <div className="flex flex-col items-start gap-2">
+              {industries.map((industry) => (
+                <Link
+                  key={industry.route}
+                  href={industry.route}
+                  className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+                >
+                  {industry.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
           {/* Links */}
-          <div className="flex flex-wrap justify-center gap-6 text-sm text-slate-600">
-            <Link href="/pricing" className="hover:text-slate-900 transition">
-              Pricing
-            </Link>
-            <Link href="/privacy-policy" className="hover:text-slate-900 transition">
-              Privacy Policy
-            </Link>
-            <a
-              href="mailto:support@openingsignal.com"
-              className="hover:text-slate-900 transition"
-            >
-              Contact
-            </a>
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-xs sm:text-sm font-semibold text-slate-900">
+              Company
+            </p>
+            <div className="flex flex-col items-start gap-2">
+              <Link
+                href="/pricing"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Pricing
+              </Link>
+              <Link
+                href="/privacy-policy"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Privacy Policy
+              </Link>
+              <a
+                href="mailto:support@openingsignal.com"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Contact
+              </a>
+            </div>
           </div>
         </div>
 
         {/* Copyright */}
-        <div className="mt-6 pt-6 border-t border-slate-100 text-center">
+        <div className="mt-4 pt-4 sm:mt-8 sm:pt-6 border-t border-slate-100 text-center">
           <p className="text-xs text-slate-400">
-            &copy; {currentYear} OpeningSignal. All rights reserved.
+            &copy; {currentYear} OpeningSignal Inc. All rights reserved.
           </p>
         </div>
       </div>

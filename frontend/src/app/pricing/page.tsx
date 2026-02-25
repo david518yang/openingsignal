@@ -1,31 +1,147 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import Header from "@/components/landing/Header";
+import Footer from "@/components/landing/Footer";
+import BillingToggle from "@/components/landing/BillingToggle";
+import PricingCard from "@/components/landing/PricingCard";
+import FAQSection from "@/components/landing/FAQSection";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Settings, LogOut } from "lucide-react";
+import Link from "next/link";
+import { trackEvent } from "@/lib/mixpanel";
+import type { Session } from "@supabase/supabase-js";
 
 export default function PricingPage() {
-  const { isPaid, isLoaded } = usePaidStatus();
+  const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
+    usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+  const [isAnnual, setIsAnnual] = useState(true);
+  const [teamSeats, setTeamSeats] = useState(5);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [hasReferral, setHasReferral] = useState(false);
+  const isAnnualInitialRender = useRef(true);
+  const pageLoadTime = useRef(Date.now());
+  const checkoutIntentStartedRef = useRef(false);
+
+  // Pricing Page Viewed — fires after auth resolves
+  useEffect(() => {
+    if (isLoggedIn === null) return;
+    trackEvent("Pricing Page Viewed", {
+      is_authenticated: !!isLoggedIn,
+      user_tier: userTier,
+      billing_cycle: billingCycle,
+      subscription_status: subscriptionStatus,
+    });
+  }, [isLoggedIn, userTier, billingCycle, subscriptionStatus]);
+
+  // Billing Cycle Toggled — skip initial render
+  useEffect(() => {
+    if (isAnnualInitialRender.current) {
+      isAnnualInitialRender.current = false;
+      return;
+    }
+    trackEvent("Billing Cycle Toggled", { billing_cycle: isAnnual ? "annual" : "monthly" });
+  }, [isAnnual]);
+
+  // Checkout Abandoned — beforeunload after 5s on page
+  useEffect(() => {
+    const handler = () => {
+      if (checkoutIntentStartedRef.current) return;
+      if (isPaid) return;
+
+      const timeOnPage = Date.now() - pageLoadTime.current;
+      if (timeOnPage > 5000) {
+        trackEvent("Checkout Abandoned", {
+          time_on_page_ms: timeOnPage,
+          is_authenticated: !!isLoggedIn,
+        });
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isLoggedIn, isPaid]);
+
+  // Validate referral token from localStorage
+  useEffect(() => {
+    const osRef = localStorage.getItem("os_ref");
+    if (osRef && /^[0-9a-f]{16}$/.test(osRef)) {
+      fetch(`/api/referrals/validate?token=${osRef}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.valid) {
+            setHasReferral(true);
+            setIsAnnual(false); // Force monthly for referral users
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  // Checkout Canceled — detect ?checkout_canceled=true
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout_canceled") === "true") {
+      trackEvent("Checkout Canceled");
+      params.delete("checkout_canceled");
+      const newUrl = params.toString()
+        ? `${window.location.pathname}?${params}`
+        : window.location.pathname;
+      window.history.replaceState({}, "", newUrl);
+    }
+  }, []);
 
   useEffect(() => {
+    const resolveAvatarUrl = (user: Session["user"] | null): string | null => {
+      if (!user) return null;
+      const meta = (user.user_metadata || {}) as Record<string, unknown>;
+      const identityData = (user.identities?.[0]?.identity_data ||
+        {}) as Record<string, unknown>;
+      const candidates = [
+        meta.picture,
+        meta.avatar_url,
+        meta.avatarUrl,
+        identityData.avatar_url,
+        identityData.picture,
+        identityData.avatarUrl,
+      ];
+      return (candidates.find((u): u is string => typeof u === "string" && u.length > 0) ?? null);
+    };
+
     const checkSession = async () => {
       const supabase = getSupabaseClient();
       if (!supabase) {
         setIsLoggedIn(false);
         return;
       }
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      setSession(session);
       setIsLoggedIn(!!session);
+      if (session?.user) {
+        setUserEmail(session.user.email || null);
+        setUserAvatarUrl(resolveAvatarUrl(session.user));
+      }
     };
     checkSession();
   }, []);
 
-  const handleCheckout = async () => {
+  const handleCheckout = async (tier: "basic" | "pro" | "team") => {
+    checkoutIntentStartedRef.current = true;
+
+    trackEvent("Checkout Started", {
+      plan_tier: tier,
+      billing_cycle: isAnnual ? "annual" : "monthly",
+      team_seats: tier === "team" ? teamSeats : 1,
+    });
+
     setLoading(true);
     setError("");
 
@@ -33,16 +149,32 @@ export default function PricingPage() {
       const supabase = getSupabaseClient();
       if (!supabase) {
         setError("Configuration error. Please try again later.");
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "supabase_not_configured",
+        });
         setLoading(false);
         return;
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) {
         setError("Please sign in to subscribe.");
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "unauthenticated",
+        });
         setLoading(false);
         return;
       }
+
+      const ref = typeof window !== "undefined"
+        ? localStorage.getItem("os_ref") || undefined
+        : undefined;
 
       const response = await fetch("/api/stripe/create-checkout-session", {
         method: "POST",
@@ -50,22 +182,70 @@ export default function PricingPage() {
           Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          tier,
+          billingCycle: isAnnual ? "annual" : "monthly",
+          seats: tier === "team" ? teamSeats : undefined,
+          ref,
+        }),
       });
 
+      const responseData = await response.json().catch(() => ({}));
+
       if (!response.ok) {
-        const errorData = await response.json();
-        setError(errorData.error || "Failed to create checkout session");
+        const errorMessage =
+          typeof responseData.error === "string"
+            ? responseData.error
+            : "Failed to create checkout session";
+        setError(errorMessage);
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "checkout_session_create_failed",
+          error_message: errorMessage,
+        });
         setLoading(false);
         return;
       }
 
-      const { url } = await response.json();
+      const {
+        url,
+        session_id: sessionId,
+      } = responseData as { url?: string; session_id?: string };
+
+      await trackEvent("Checkout Session Created Client", {
+        plan_tier: tier,
+        billing_cycle: isAnnual ? "annual" : "monthly",
+        checkout_session_id: sessionId,
+      });
+
       if (url) {
+        // Clear referral token after successful checkout creation
+        localStorage.removeItem("os_ref");
+
+        await trackEvent("Checkout Redirected", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          checkout_session_id: sessionId,
+        });
         window.location.href = url;
+      } else {
+        trackEvent("Checkout Failed", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+          error: "checkout_session_missing_url",
+          checkout_session_id: sessionId,
+        });
+        setError("Failed to redirect to checkout. Please try again.");
+        setLoading(false);
       }
     } catch (err) {
       setError("An error occurred. Please try again.");
+      trackEvent("Checkout Failed", {
+        plan_tier: tier,
+        billing_cycle: isAnnual ? "annual" : "monthly",
+        error: err instanceof Error ? err.message : "checkout_exception",
+      });
       setLoading(false);
     }
   };
@@ -82,7 +262,9 @@ export default function PricingPage() {
         return;
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) {
         setError("Please sign in to manage your subscription.");
         setLoading(false);
@@ -109,7 +291,7 @@ export default function PricingPage() {
       if (url) {
         window.location.href = url;
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred. Please try again.");
       setLoading(false);
     }
@@ -117,147 +299,172 @@ export default function PricingPage() {
 
   if (!isLoaded || isLoggedIn === null) {
     return (
-      <div className="ml-20 flex justify-center items-center min-h-screen">
-        Loading...
+      <div className="flex justify-center items-center min-h-screen bg-[#d4d7dd]">
+        <div className="animate-pulse text-slate-600">Loading...</div>
       </div>
     );
   }
 
-  const features = [
-    "New leads updated daily",
-    "Comprehensive territory coverage",
-    "Interactive map",
-    "Advanced filters",
-    "Exportable leads and contacts",
-    "Priority support",
-  ];
-
   return (
-    <div className="min-h-screen bg-[#d4d7dd]">
-      {/* Fixed Navbar - matching landing page style */}
-      <header className="fixed z-50 top-0 left-0 right-0 pt-10 pb-6 px-6 sm:px-12">
-        <div className="w-full max-w-7xl mx-auto relative">
-          <div className="relative flex items-center justify-between">
-            <Link
-              href="/"
-              className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
-            >
-              OpeningSignal
-            </Link>
-            <div className="flex items-center gap-8">
-              <Link
-                href="/"
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
-              >
-                Home
-              </Link>
-              <Link
-                href={isLoggedIn && isPaid ? "/restaurantmap" : "/sign-up"}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#3B82F6]/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-lg whitespace-nowrap"
-              >
-                Find Leads
-                <ArrowUpRight size={16} />
-              </Link>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#eceff4] flex flex-col">
+      <Header session={session} hasBanner={false} />
 
-      <div className="px-4 pt-32 pb-16">
-        <div className="mx-auto max-w-4xl">
-          {/* Page Title */}
-          <div className="text-center mb-12">
-            <h1 className="text-3xl font-bold">Find new restaurant leads before anyone else</h1>
-            <p className="mt-3 text-muted-foreground">
-              Join hundreds of sales teams using OpeningSignal
-            </p>
+      <main className="flex-1 px-3 md:px-4 pt-10 md:pt-24 pb-6 md:pb-16">
+        <div className="mx-auto max-w-5xl">
+          {/* Referral Banner */}
+          {hasReferral && (
+            <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
+              Referral applied! Get 50% off your first month.
+            </div>
+          )}
+
+          {/* Page Header */}
+          <div className="text-center">
+            <h1 className="text-xl md:text-4xl font-semibold text-slate-900">
+              Choose your plan
+            </h1>
           </div>
 
-        <div className="flex flex-col md:flex-row gap-12 items-center justify-center">
-          {/* Pricing Card */}
-          <div className="w-full max-w-md rounded-xl border border-border bg-secondary/50 p-10 text-center">
-            <p className="text-sm text-muted-foreground tracking-wide">Pro</p>
-
-            <div className="mt-3">
-              <span className="text-5xl font-semibold">$49</span>
-              <span className="text-muted-foreground">/mo</span>
+          {/* Billing Toggle — hidden for referral users (monthly only) */}
+          {!hasReferral && (
+            <div className="mt-3 md:mt-8 flex justify-center">
+              <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
             </div>
+          )}
 
-            <p className="mt-2 text-sm text-primary">
-              1 month free
-            </p>
+          {/* Trust signal */}
+          <p className="mt-1.5 md:mt-4 text-center text-[11px] md:text-xs text-slate-500">
+            {hasReferral ? "50% off first month · Cancel anytime" : "30-day free trial · Cancel anytime"}
+          </p>
 
-            <ul className="mt-8 space-y-2 text-left text-sm text-muted-foreground">
-              {features.map((feature) => (
-                <li key={feature} className="flex items-center gap-2">
-                  <span className="w-1 h-1 rounded-full bg-muted-foreground/50" />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-8">
-              {!isLoggedIn ? (
-                <Link
-                  href="/sign-up"
-                  className="block w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 transition"
-                >
-                  Sign Up
-                </Link>
-              ) : isPaid ? (
-                <div className="space-y-3">
-                  <p className="text-green-500 font-medium">You're already a paid subscriber</p>
-                  <button
-                    onClick={handleManageSubscription}
-                    disabled={loading}
-                    className="block w-full rounded-lg border border-border px-6 py-3 font-semibold text-muted-foreground hover:bg-secondary transition disabled:opacity-50"
-                  >
-                    {loading ? "Loading..." : "Manage Subscription"}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={handleCheckout}
-                  disabled={loading}
-                  className="w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary/90 transition disabled:opacity-50"
-                >
-                  {loading ? "Processing..." : "Start Free Trial"}
-                </button>
-              )}
-            </div>
-
-            {error && (
-              <p className="mt-4 text-sm text-red-500">{error}</p>
+          {/* Pricing Cards - Grid */}
+          <div className={`mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:gap-6 ${hasReferral ? "md:grid-cols-2 max-w-3xl mx-auto" : "md:grid-cols-3"}`}>
+            <PricingCard
+              tier="basic"
+              isAnnual={isAnnual}
+              onCheckout={() => handleCheckout("basic")}
+              loading={loading}
+              isPaid={isPaid}
+              userTier={userTier}
+              currentBillingCycle={billingCycle}
+              subscriptionStatus={subscriptionStatus}
+              isLoggedIn={isLoggedIn}
+              onManageSubscription={handleManageSubscription}
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+              hasReferral={hasReferral}
+            />
+            <PricingCard
+              tier="pro"
+              isAnnual={isAnnual}
+              onCheckout={() => handleCheckout("pro")}
+              loading={loading}
+              isPaid={isPaid}
+              userTier={userTier}
+              currentBillingCycle={billingCycle}
+              subscriptionStatus={subscriptionStatus}
+              isLoggedIn={isLoggedIn}
+              onManageSubscription={handleManageSubscription}
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+              hasReferral={hasReferral}
+            />
+            {!hasReferral && (
+              <PricingCard
+                tier="team"
+                isAnnual={isAnnual}
+                seats={teamSeats}
+                onSeatsChange={setTeamSeats}
+                onCheckout={() => handleCheckout("team")}
+                loading={loading}
+                isPaid={isPaid}
+                userTier={userTier}
+                currentBillingCycle={billingCycle}
+                subscriptionStatus={subscriptionStatus}
+                isLoggedIn={isLoggedIn}
+                onManageSubscription={handleManageSubscription}
+                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+              />
             )}
           </div>
 
-          {/* Side Info */}
-          <div className="w-full max-w-xs space-y-6 text-sm">
-            <div>
-              <p className="font-medium">How it works</p>
-              <p className="mt-1 text-muted-foreground">
-                We scan permits, licenses, and public records daily to surface new restaurant projects in your territory.
-              </p>
-            </div>
-            <div>
-              <p className="font-medium">Who it's for</p>
-              <p className="mt-1 text-muted-foreground">
-                Food & beverage distributors, equipment suppliers, POS vendors, and anyone selling to restaurants.
-              </p>
-            </div>
-            <div>
-              <p className="font-medium">Questions?</p>
-              <p className="mt-1 text-muted-foreground">
-                <a href="mailto:support@openingsignal.com" className="text-primary hover:underline">
-                  Email support@openingsignal.com
-                </a>
-              </p>
-              <p className="mt-2 text-muted-foreground">Cancel anytime.</p>
-            </div>
+          {error && (
+            <p className="mt-4 md:mt-6 text-center text-xs md:text-sm text-red-500">{error}</p>
+          )}
+
+          {/* Talk to Sales */}
+          <div className="mt-4 md:mt-8 text-center">
+            <a
+              href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs md:text-sm text-slate-600 hover:text-slate-900 underline"
+            >
+              Questions? Talk to sales
+            </a>
           </div>
+
+          {/* FAQ Section */}
+          <FAQSection />
         </div>
-      </div>
-      </div>
+      </main>
+
+      <Footer />
+
+      {/* User menu (bottom-right) - only show when logged in */}
+      {isLoggedIn && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white shadow-lg transition hover:bg-slate-50"
+              title="Account"
+            >
+              {userAvatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={userAvatarUrl}
+                  alt="User avatar"
+                  className="h-full w-full object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={() => setUserAvatarUrl(null)}
+                />
+              ) : (
+                <span className="text-sm font-semibold text-slate-700">
+                  {(userEmail?.[0] || "U").toUpperCase()}
+                </span>
+              )}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" side="top" className="z-[80] w-44 p-1">
+            <Link
+              href="/settings"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-100"
+            >
+              <Settings className="h-4 w-4" />
+              Settings
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  localStorage.removeItem("os_ref");
+                  const supabase = getSupabaseClient();
+                  if (supabase) {
+                    await supabase.auth.signOut({ scope: "local" });
+                  }
+                } catch {
+                  // ignore
+                } finally {
+                  window.location.assign("/");
+                }
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-100"
+            >
+              <LogOut className="h-4 w-4" />
+              Log out
+            </button>
+          </PopoverContent>
+        </Popover>
+      )}
     </div>
   );
 }

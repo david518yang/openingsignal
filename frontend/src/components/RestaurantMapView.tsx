@@ -11,8 +11,60 @@ const MAPBOX_TOKEN =
   process.env.NEXT_PUBLIC_MAPBOX_TOKEN ||
   "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
 
+const MAP_STYLE_URL = "mapbox://styles/mapbox/streets-v12";
+
 // Module-level flag to prevent multiple initializations across StrictMode remounts
 let globalMapId = 0;
+
+const MAJOR_POI_CLASSES = [
+  "airport",
+  "attraction",
+  "cemetery",
+  "college",
+  "fire_station",
+  "hospital",
+  "library",
+  "monument",
+  "museum",
+  "national_park",
+  "park",
+  "place_of_worship",
+  "police",
+  "school",
+  "stadium",
+  "town_hall",
+  "university",
+  "viewpoint",
+  "zoo",
+];
+
+const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
+  const style = mapInstance.getStyle();
+  if (!style || !style.layers) return;
+
+  const keepClasses = ["literal", MAJOR_POI_CLASSES] as const;
+  const keepFilter: any = [
+    "any",
+    ["in", ["get", "class"], keepClasses],
+    ["in", ["get", "maki"], keepClasses],
+  ];
+
+  (style.layers as Array<mapboxgl.AnyLayer & { "source-layer"?: string }>).forEach(
+    (layer) => {
+      if (layer.type !== "symbol") return;
+      const sourceLayer = layer["source-layer"];
+      const isPoiLayer = sourceLayer === "poi_label" || sourceLayer === "poi";
+      if (!isPoiLayer) return;
+
+      const existingFilter = mapInstance.getFilter(layer.id);
+      const mergedFilter = existingFilter
+        ? (["all", existingFilter, keepFilter] as any)
+        : keepFilter;
+
+      mapInstance.setFilter(layer.id, mergedFilter);
+    }
+  );
+};
 
 interface RestaurantMapProps {
   restaurants: Restaurant[];
@@ -32,6 +84,7 @@ export function RestaurantMapView({
   const map = useRef<mapboxgl.Map | null>(null);
   const mapId = useRef<number>(0);
   const popupRef = useRef<mapboxgl.Popup | null>(null);
+  const handlersBoundRef = useRef(false);
   const [mapReady, setMapReady] = useState(false);
   const mapReadyRef = useRef(false); // Ref to avoid stale closure in timeouts
   const [mapError, setMapError] = useState<string | null>(null);
@@ -185,7 +238,7 @@ export function RestaurantMapView({
 
     const mapInstance = new mapboxgl.Map({
       container: mapContainer.current,
-      style: "mapbox://styles/mapbox/streets-v11",
+      style: MAP_STYLE_URL,
       center: [-118.2437, 34.0522],
       zoom: 10,
       pitch: 0,
@@ -225,6 +278,49 @@ export function RestaurantMapView({
       console.log(`[Map ${thisMapId}] Setting up layers...`);
 
       try {
+        const clamp = (value: number, min: number, max: number) =>
+          Math.max(min, Math.min(max, value));
+        const interpolate = (a: number, b: number, t: number) =>
+          a + (b - a) * t;
+        const getClusterRadius = (count: number, zoom: number) => {
+          const minCount = 2;
+          const maxCount = 50;
+          const clampedCount = clamp(count, minCount, maxCount);
+          const countT =
+            (Math.sqrt(clampedCount) - Math.sqrt(minCount)) /
+            (Math.sqrt(maxCount) - Math.sqrt(minCount));
+
+          const z0 = 10;
+          const z1 = 14;
+          const z2 = 18;
+          const min0 = 16;
+          const max0 = 40;
+          const min1 = 14;
+          const max1 = 34;
+          const min2 = 12;
+          const max2 = 30;
+
+          let minRadius = min0;
+          let maxRadius = max0;
+          if (zoom <= z0) {
+            minRadius = min0;
+            maxRadius = max0;
+          } else if (zoom >= z2) {
+            minRadius = min2;
+            maxRadius = max2;
+          } else if (zoom <= z1) {
+            const t = (zoom - z0) / (z1 - z0);
+            minRadius = interpolate(min0, min1, t);
+            maxRadius = interpolate(max0, max1, t);
+          } else {
+            const t = (zoom - z1) / (z2 - z1);
+            minRadius = interpolate(min1, min2, t);
+            maxRadius = interpolate(max1, max2, t);
+          }
+
+          return minRadius + countT * (maxRadius - minRadius);
+        };
+
         // Add source with clustering enabled
         // clusterRadius: 25px means only very close/overlapping markers cluster
         // clusterMaxZoom: 22 means keep clustering even at max zoom if overlapping
@@ -255,14 +351,36 @@ export function RestaurantMapView({
                 25,
                 "#2563eb", // Blue-600 for large
               ],
+              // Dynamic radius based on point count with zoom-based scaling
+              // Unclustered dots are 8px, so 2-point clusters should be barely bigger
               "circle-radius": [
-                "step",
-                ["get", "point_count"],
-                18, // 18px for < 10 points
-                10,
-                24, // 24px for 10-24 points
-                25,
-                32, // 32px for 25+ points
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                10, // At zoom 10
+                [
+                  "interpolate",
+                  ["linear"],
+                  ["sqrt", ["get", "point_count"]],
+                  Math.sqrt(2), 16,
+                  Math.sqrt(50), 40,
+                ],
+                14, // At zoom 14
+                [
+                  "interpolate",
+                  ["linear"],
+                  ["sqrt", ["get", "point_count"]],
+                  Math.sqrt(2), 14,
+                  Math.sqrt(50), 34,
+                ],
+                18, // At zoom 18+
+                [
+                  "interpolate",
+                  ["linear"],
+                  ["sqrt", ["get", "point_count"]],
+                  Math.sqrt(2), 12,
+                  Math.sqrt(50), 30,
+                ],
               ],
               "circle-stroke-width": 3,
               "circle-stroke-color": "#ffffff",
@@ -280,7 +398,14 @@ export function RestaurantMapView({
             layout: {
               "text-field": ["get", "point_count_abbreviated"],
               "text-font": ["DIN Offc Pro Medium", "Arial Unicode MS Bold"],
-              "text-size": 14,
+              "text-size": [
+                "step",
+                ["get", "point_count"],
+                11, // 1-9
+                10, 12, // 10-24
+                25, 13, // 25-49
+                50, 14, // 50+
+              ],
             },
             paint: {
               "text-color": "#ffffff",
@@ -300,7 +425,7 @@ export function RestaurantMapView({
               ["!=", ["get", "selected"], true],
             ],
             paint: {
-              "circle-radius": 8,
+              "circle-radius": 6,
               "circle-color": "#dc2626",
               "circle-stroke-width": 2,
               "circle-stroke-color": "#ffffff",
@@ -327,167 +452,168 @@ export function RestaurantMapView({
           });
         }
 
-        // Click handlers
-        const handleClick = (e: mapboxgl.MapLayerMouseEvent) => {
-          if (!e.features?.[0]) return;
-          const id = e.features[0].properties?.id;
-          if (id) {
-            const restaurant = findRestaurantById(id);
-            if (restaurant) onRestaurantSelectRef.current(restaurant);
-          }
-        };
-
-        mapInstance.on("click", "restaurants-unselected", handleClick);
-        mapInstance.on("click", "restaurants-selected", handleClick);
-
-        // Cluster click handler - zoom to expand
-        mapInstance.on("click", "clusters", (e) => {
-          const features = mapInstance.queryRenderedFeatures(e.point, {
-            layers: ["clusters"],
-          });
-          if (!features.length) return;
-          const clusterId = features[0].properties?.cluster_id;
-          const source = mapInstance.getSource(
-            "restaurants"
-          ) as mapboxgl.GeoJSONSource;
-
-          source.getClusterExpansionZoom(clusterId, (err, zoom) => {
-            if (err || zoom == null) return;
-            mapInstance.easeTo({
-              center: (features[0].geometry as GeoJSON.Point)
-                .coordinates as [number, number],
-              zoom,
-            });
-          });
-        });
-
-        // Cursor for clusters
-        mapInstance.on("mouseenter", "clusters", () => {
-          mapInstance.getCanvas().style.cursor = "pointer";
-        });
-        mapInstance.on("mouseleave", "clusters", () => {
-          mapInstance.getCanvas().style.cursor = "";
-          // Delay to allow cursor to move to card
-          setTimeout(() => {
-            if (!isHoveringClusterCardRef.current) {
-              setClusterHoverData(null);
-            }
-          }, 100);
-        });
-
-        // Cluster hover handler - show preview cards (desktop only)
-        if (!isMobileOrTablet) {
-          mapInstance.on("mouseenter", "clusters", (e) => {
+        if (!handlersBoundRef.current) {
+          // Click handlers
+          const handleClick = (e: mapboxgl.MapLayerMouseEvent) => {
             if (!e.features?.[0]) return;
-            const feature = e.features[0];
-            const clusterId = feature.properties?.cluster_id;
-            const pointCount = feature.properties?.point_count || 0;
+            const id = e.features[0].properties?.id;
+            if (id) {
+              const restaurant = findRestaurantById(id);
+              if (restaurant) onRestaurantSelectRef.current(restaurant);
+            }
+          };
+
+          mapInstance.on("click", "restaurants-unselected", handleClick);
+          mapInstance.on("click", "restaurants-selected", handleClick);
+
+          // Cluster click handler - zoom to expand
+          mapInstance.on("click", "clusters", (e) => {
+            const features = mapInstance.queryRenderedFeatures(e.point, {
+              layers: ["clusters"],
+            });
+            if (!features.length) return;
+            const clusterId = features[0].properties?.cluster_id;
             const source = mapInstance.getSource(
               "restaurants"
             ) as mapboxgl.GeoJSONSource;
 
-            // Get cluster center from geometry and project to screen coordinates
-            const clusterCoords = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
-            const screenPos = mapInstance.project(clusterCoords);
+            source.getClusterExpansionZoom(clusterId, (err, zoom) => {
+              if (err || zoom == null) return;
+              mapInstance.easeTo({
+                center: (features[0].geometry as GeoJSON.Point)
+                  .coordinates as [number, number],
+                zoom,
+              });
+            });
+          });
 
-            // Calculate cluster radius based on point_count (matching the paint property)
-            let clusterRadius = 18; // default for < 10 points
-            if (pointCount >= 25) {
-              clusterRadius = 32;
-            } else if (pointCount >= 10) {
-              clusterRadius = 24;
-            }
-
-            // Get cluster leaves (limit to 3 for display)
-            source.getClusterLeaves(
-              clusterId,
-              Math.min(pointCount, 3),
-              0,
-              (err, leaves) => {
-                if (err || !leaves) return;
-
-                const restaurantIds = leaves.map(
-                  (f: any) => f.properties?.id
-                );
-                const restaurants = restaurantIds
-                  .map((id: string) =>
-                    validRestaurantsRef.current.find(
-                      (r) => String(r.id) === String(id)
-                    )
-                  )
-                  .filter(Boolean) as Restaurant[];
-
-                setClusterHoverData({
-                  restaurants,
-                  // Position at top of cluster circle (center.y - radius)
-                  position: { x: screenPos.x, y: screenPos.y - clusterRadius },
-                  totalCount: pointCount,
-                  clusterId,
-                  expanded: false,
-                });
+          // Cursor for clusters
+          mapInstance.on("mouseenter", "clusters", () => {
+            mapInstance.getCanvas().style.cursor = "pointer";
+          });
+          mapInstance.on("mouseleave", "clusters", () => {
+            mapInstance.getCanvas().style.cursor = "";
+            // Delay to allow cursor to move to card
+            setTimeout(() => {
+              if (!isHoveringClusterCardRef.current) {
+                setClusterHoverData(null);
               }
-            );
-          });
-        }
-
-        // Cursor for individual points
-        mapInstance.on("mouseenter", "restaurants-unselected", () => {
-          mapInstance.getCanvas().style.cursor = "pointer";
-        });
-        mapInstance.on("mouseleave", "restaurants-unselected", () => {
-          mapInstance.getCanvas().style.cursor = "";
-        });
-        mapInstance.on("mouseenter", "restaurants-selected", () => {
-          mapInstance.getCanvas().style.cursor = "pointer";
-        });
-        mapInstance.on("mouseleave", "restaurants-selected", () => {
-          mapInstance.getCanvas().style.cursor = "";
-        });
-
-        // Hover popup (desktop)
-        if (!isMobileOrTablet) {
-          mapInstance.on("mouseenter", "restaurants-unselected", (e) => {
-            if (!e.features?.[0]) return;
-            const props = e.features[0].properties;
-            const coords = (
-              e.features[0].geometry as GeoJSON.Point
-            ).coordinates.slice() as [number, number];
-
-            popupRef.current?.remove();
-
-            // Build status badge
-            const statusBadge = props?.isOpen
-              ? `<span style="background:#dcfce7;color:#166534;padding:2px 5px;border-radius:4px;font-size:10px;font-weight:600;">Open</span>`
-              : props?.openingDate
-                ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 5px;border-radius:4px;font-size:10px;font-weight:500;">Opening ${props.openingDate}</span>`
-                : "";
-
-            popupRef.current = new mapboxgl.Popup({
-              closeButton: false,
-              closeOnClick: false,
-              offset: 12,
-              maxWidth: "220px",
-              className: "rounded-popup",
-            })
-              .setLngLat(coords)
-              .setHTML(
-                `<div style="padding:8px 10px;">
-                  ${props?.address ? `<div style="font-size:12px;color:#6b7280;margin-bottom:4px;">${props.address}</div>` : ""}
-                  <div style="font-weight:600;font-size:12px;color:#111;margin-bottom:1px;">${props?.name || "Unknown"}</div>
-                  ${props?.restaurantType ? `<div style="font-size:10px;color:#6b7280;margin-bottom:4px;">${props.restaurantType}</div>` : ""}
-                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                    ${statusBadge}
-                  </div>
-                  ${props?.phone ? `<div style="font-size:10px;color:#374151;margin-top:4px;">${props.phone}</div>` : ""}
-                </div>`
-              )
-              .addTo(mapInstance);
+            }, 100);
           });
 
+          // Cluster hover handler - show preview cards (desktop only)
+          if (!isMobileOrTablet) {
+            mapInstance.on("mouseenter", "clusters", (e) => {
+              if (!e.features?.[0]) return;
+              const feature = e.features[0];
+              const clusterId = feature.properties?.cluster_id;
+              const pointCount = feature.properties?.point_count || 0;
+              const source = mapInstance.getSource(
+                "restaurants"
+              ) as mapboxgl.GeoJSONSource;
+
+              // Get cluster center from geometry and project to screen coordinates
+              const clusterCoords = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+              const screenPos = mapInstance.project(clusterCoords);
+
+              const clusterRadius = getClusterRadius(
+                pointCount,
+                mapInstance.getZoom()
+              );
+
+              // Get cluster leaves (limit to 3 for display)
+              source.getClusterLeaves(
+                clusterId,
+                Math.min(pointCount, 3),
+                0,
+                (err, leaves) => {
+                  if (err || !leaves) return;
+
+                  const restaurantIds = leaves.map(
+                    (f: any) => f.properties?.id
+                  );
+                  const restaurants = restaurantIds
+                    .map((id: string) =>
+                      validRestaurantsRef.current.find(
+                        (r) => String(r.id) === String(id)
+                      )
+                    )
+                    .filter(Boolean) as Restaurant[];
+
+                  setClusterHoverData({
+                    restaurants,
+                    // Position at top of cluster circle (center.y - radius)
+                    position: { x: screenPos.x, y: screenPos.y - clusterRadius },
+                    totalCount: pointCount,
+                    clusterId,
+                    expanded: false,
+                  });
+                }
+              );
+            });
+          }
+
+          // Cursor for individual points
+          mapInstance.on("mouseenter", "restaurants-unselected", () => {
+            mapInstance.getCanvas().style.cursor = "pointer";
+          });
           mapInstance.on("mouseleave", "restaurants-unselected", () => {
-            popupRef.current?.remove();
-            popupRef.current = null;
+            mapInstance.getCanvas().style.cursor = "";
           });
+          mapInstance.on("mouseenter", "restaurants-selected", () => {
+            mapInstance.getCanvas().style.cursor = "pointer";
+          });
+          mapInstance.on("mouseleave", "restaurants-selected", () => {
+            mapInstance.getCanvas().style.cursor = "";
+          });
+
+          // Hover popup (desktop)
+          if (!isMobileOrTablet) {
+            mapInstance.on("mouseenter", "restaurants-unselected", (e) => {
+              if (!e.features?.[0]) return;
+              const props = e.features[0].properties;
+              const coords = (
+                e.features[0].geometry as GeoJSON.Point
+              ).coordinates.slice() as [number, number];
+
+              popupRef.current?.remove();
+
+              // Build status badge
+              const statusBadge = props?.isOpen
+                ? `<span style="background:#dcfce7;color:#166534;padding:2px 5px;border-radius:4px;font-size:10px;font-weight:600;">Open</span>`
+                : props?.openingDate
+                  ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 5px;border-radius:4px;font-size:10px;font-weight:500;">Opening ${props.openingDate}</span>`
+                  : "";
+
+              popupRef.current = new mapboxgl.Popup({
+                closeButton: false,
+                closeOnClick: false,
+                offset: 12,
+                maxWidth: "220px",
+                className: "rounded-popup",
+              })
+                .setLngLat(coords)
+                .setHTML(
+                  `<div style="padding:8px 10px;">
+                    ${props?.address ? `<div style="font-size:12px;color:#6b7280;margin-bottom:4px;">${props.address}</div>` : ""}
+                    <div style="font-weight:600;font-size:12px;color:#111;margin-bottom:1px;">${props?.name || "Unknown"}</div>
+                    ${props?.restaurantType ? `<div style="font-size:10px;color:#6b7280;margin-bottom:4px;">${props.restaurantType}</div>` : ""}
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                      ${statusBadge}
+                    </div>
+                    ${props?.phone ? `<div style="font-size:10px;color:#374151;margin-top:4px;">${props.phone}</div>` : ""}
+                  </div>`
+                )
+                .addTo(mapInstance);
+            });
+
+            mapInstance.on("mouseleave", "restaurants-unselected", () => {
+              popupRef.current?.remove();
+              popupRef.current = null;
+            });
+          }
+
+          handlersBoundRef.current = true;
         }
 
         console.log(
@@ -517,6 +643,7 @@ export function RestaurantMapView({
           performance.now() - startTime
         ).toFixed(0)}ms)`
       );
+      filterSmallBusinessPoiLabels(mapInstance);
       setupLayers();
     });
 
@@ -825,24 +952,6 @@ export function RestaurantMapView({
         </div>
       )}
 
-      <div className="absolute bottom-4 left-4 bg-white p-2 rounded-lg shadow-lg text-xs">
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center">
-            <div className="w-3 h-3 bg-red-600 rounded-full mr-1" />
-            <span>Restaurant</span>
-          </div>
-          <div className="flex items-center">
-            <div className="w-3 h-3 bg-blue-600 rounded-full mr-1" />
-            <span>Selected</span>
-          </div>
-          <div className="flex items-center">
-            <div className="w-4 h-4 bg-blue-400 rounded-full mr-1 flex items-center justify-center text-[8px] text-white font-bold">
-              3
-            </div>
-            <span>Cluster</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

@@ -2,7 +2,8 @@
 
 import { CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
-import { Restaurant } from "../lib/api";
+import { WebPresenceSection } from "./WebPresenceSection";
+import { Restaurant, searchbugLookup } from "../lib/api";
 import { formatDate } from "../lib/utils";
 import {
   MapPin,
@@ -19,6 +20,7 @@ import {
   Loader2,
   ChevronDown,
   Search,
+  Mail,
 } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { useMobile } from "../hooks/useMobile";
@@ -30,6 +32,11 @@ interface Contact {
   roles?: string[];
   phone_number?: string;
   phone_type?: string;
+  email?: string;
+  searchbug_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
+  searchbug_emails?: string[];
+  searchbug_lookup_at?: string;
+  address?: string;
 }
 
 function toNumberOrNull(value: unknown): number | null {
@@ -204,6 +211,10 @@ export function RestaurantCard({
   const [revealedPhones, setRevealedPhones] = useState<Set<number>>(new Set());
   const [loadingPhones, setLoadingPhones] = useState<Set<number>>(new Set());
 
+  // SearchBug lookup state
+  const [searchingContacts, setSearchingContacts] = useState<Set<number>>(new Set());
+  const [searchErrors, setSearchErrors] = useState<Map<number, string>>(new Map());
+
   const { isMobileOrTablet } = useMobile();
 
   const getConfidenceBadge = (confidence?: string) => {
@@ -262,19 +273,52 @@ export function RestaurantCard({
     return [];
   };
 
+  const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
   const displayName =
     restaurant.restaurant_name ||
     restaurant.dba_name ||
     (restaurant.llc_name ? removeLLCSuffix(restaurant.llc_name) : "Unknown");
+  const isPermanentlyClosed =
+    (restaurant as any).estimated_opening_start === "PERMANENTLY_CLOSED" ||
+    (restaurant as any).opening_estimate_method === "permanently_closed";
   const entityName =
     restaurant.business_entity_name ||
     restaurant.llc_name ||
     restaurant.dba_name ||
+    (restaurant as any)?.evidence?.ca_sos?.entity_name ||
     "";
 
   // Data is now pre-loaded
   const effectiveRestaurant = restaurant;
   const evidence = (effectiveRestaurant as any).evidence as any;
+  const isOperational =
+    evidence?.google_maps?.business_status?.toUpperCase() === "OPERATIONAL";
+  const statusOpeningDate =
+    restaurant.estimated_opening_start ||
+    restaurant.estimated_opening_end ||
+    restaurant.location_start_date ||
+    restaurant.start_date ||
+    null;
+  const hasFutureOpeningDate = (() => {
+    if (!statusOpeningDate) return false;
+    const timestamp = new Date(statusOpeningDate).getTime();
+    return Number.isFinite(timestamp) && timestamp >= Date.now();
+  })();
+  const openingStatusLabel = isPermanentlyClosed
+    ? "Closed"
+    : isOperational
+    ? "Open"
+    : hasFutureOpeningDate
+    ? formatDate(statusOpeningDate)
+    : "Unsure";
+  const openingStatusHeading =
+    isPermanentlyClosed || isOperational ? "Status" : "Opens";
+  const evidenceSos = evidence?.ca_sos;
+  const webResearch = evidence?.web_research ?? null;
+  const webPresence = evidence?.web_presence ?? evidence ?? null;
+  const sosStatus = effectiveRestaurant.sos_status ?? evidenceSos?.status;
+  const sosFilingDate =
+    effectiveRestaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
   const healthInspections: any[] = Array.isArray(
     evidence?.health_inspection?.inspections
   )
@@ -300,7 +344,37 @@ export function RestaurantCard({
         .filter(Boolean)
     : [];
 
-  const peopleList: any[] = safeParseJson((effectiveRestaurant as any).people);
+  const abcKeyPeople: any[] = Array.isArray(evidence?.abc_key_people)
+    ? evidence.abc_key_people
+    : [];
+  const rawPeopleList: any[] = safeParseJson((effectiveRestaurant as any).people);
+  const peopleList: any[] =
+    rawPeopleList.length > 0 ? rawPeopleList : abcKeyPeople;
+
+  const webResearchSources: any[] = Array.isArray(webResearch?.sources)
+    ? webResearch.sources
+    : [];
+  const openingDate = webResearch?.opening_date ?? null;
+  const openingDateText = (() => {
+    if (!openingDate) return null;
+    if (openingDate.exact_date) return formatDate(openingDate.exact_date);
+    const start = openingDate.date_range_start
+      ? formatDate(openingDate.date_range_start)
+      : null;
+    const end = openingDate.date_range_end
+      ? formatDate(openingDate.date_range_end)
+      : null;
+    if (start && end) return `${start} – ${end}`;
+    return start || end || null;
+  })();
+  const openingMeta = [openingDate?.date_type, openingDate?.confidence]
+    .filter(Boolean)
+    .join(" • ");
+  const hasWebResearch =
+    Boolean(webResearch?.summary) ||
+    Boolean(openingDateText) ||
+    webResearchSources.length > 0 ||
+    Boolean(webResearch?.sources_analyzed);
 
   // Filter people by source for different sections
   let sosOrganizers = peopleList.filter(
@@ -334,9 +408,17 @@ export function RestaurantCard({
     sosOrganizers.length > 0 ? sosOrganizers : peopleList
   ).map((p: any) => ({
     name: p.name || "Unknown",
-    roles: p.role ? [p.role] : [],
-    phone_number: extractPhone(p.phone_number),
+    roles: Array.isArray(p.roles) ? p.roles : p.role ? [p.role] : [],
+    phone_number: extractPhone(p.phone_number) || p.contact_info?.phone || undefined,
     phone_type: p.phone_type,
+    email: p.contact_info?.email
+      || (Array.isArray(p.searchbug_emails) && p.searchbug_emails.length > 0
+        ? p.searchbug_emails[0]
+        : undefined),
+    searchbug_phones: p.searchbug_phones,
+    searchbug_emails: p.searchbug_emails,
+    searchbug_lookup_at: p.searchbug_lookup_at,
+    address: p.address,
   }));
 
   // Check if we only have entity contacts (no human names)
@@ -370,9 +452,112 @@ export function RestaurantCard({
     });
   };
 
+  const handleSearchBugLookup = async (contactIndex: number) => {
+    const contact = contacts[contactIndex];
+    if (!contact || searchingContacts.has(contactIndex)) return;
+
+    setSearchingContacts((prev) => new Set(prev).add(contactIndex));
+    setSearchErrors((prev) => {
+      const next = new Map(prev);
+      next.delete(contactIndex);
+      return next;
+    });
+
+    try {
+      const supabaseClient = getSupabaseClient();
+      const session = supabaseClient
+        ? (await supabaseClient.auth.getSession()).data.session
+        : null;
+      const accessToken = session?.access_token;
+
+      const result = await searchbugLookup(
+        {
+          restaurantId: restaurant.id,
+          personName: contact.name,
+        },
+        accessToken
+      );
+
+      // Update contact in local state
+      setContacts((prev) =>
+        prev.map((c, i) =>
+          i === contactIndex
+            ? {
+                ...c,
+                phone_number: result.phone_number || c.phone_number,
+                phone_type: result.phone_type || c.phone_type,
+                email:
+                  result.emails.length > 0
+                    ? result.emails[0]
+                    : c.email,
+                searchbug_phones: result.phones,
+                searchbug_emails: result.emails,
+                searchbug_lookup_at: new Date().toISOString(),
+              }
+            : c
+        )
+      );
+
+      // Auto-reveal the phone if found
+      if (result.phone_number) {
+        setRevealedPhones((prev) => new Set(prev).add(contactIndex));
+      }
+    } catch (err) {
+      console.error("SearchBug lookup error:", err);
+      setSearchErrors((prev) => {
+        const next = new Map(prev);
+        next.set(
+          contactIndex,
+          err instanceof Error ? err.message : "Lookup failed"
+        );
+        return next;
+      });
+    } finally {
+      setSearchingContacts((prev) => {
+        const next = new Set(prev);
+        next.delete(contactIndex);
+        return next;
+      });
+    }
+  };
+
   const authorizedEmployees = safeParseJson(
     effectiveRestaurant.authorized_employees
   );
+
+  const hasWebPresence = (() => {
+    if (!webPresence) return false;
+    const hasWebsite = Boolean(webPresence?.official_website?.url);
+    const hasNews =
+      Array.isArray(webPresence?.news_articles) &&
+      webPresence.news_articles.length > 0;
+    const hasDelivery =
+      Array.isArray(webPresence?.delivery_apps) &&
+      webPresence.delivery_apps.length > 0;
+    const social = webPresence?.social_media ?? {};
+    const hasSocial = Object.values(social).some(
+      (entry: any) => entry?.url || entry?.handle
+    );
+    return hasWebsite || hasNews || hasDelivery || hasSocial;
+  })();
+
+  const hasEvidencePanel =
+    phoneNumbers.length > 0 ||
+    Boolean(restaurant.reasoning) ||
+    peopleList.length > 0 ||
+    healthInspections.length > 0 ||
+    abcLicenses.length > 0 ||
+    buildingPermits.length > 0 ||
+    sosOrganizers.length > 0 ||
+    authorizedEmployees.length > 0 ||
+    Boolean(effectiveRestaurant.management_structure) ||
+    Boolean(sosStatus) ||
+    Boolean(sosFilingDate) ||
+    Boolean(evidenceSos?.entity_name) ||
+    Boolean(evidenceSos?.filing_agent) ||
+    Boolean(evidenceSos?.principal_address) ||
+    hasWebResearch ||
+    hasWebPresence;
 
   // Always true now
   const hasDetailsLoaded = true;
@@ -403,7 +588,27 @@ export function RestaurantCard({
             >
               {displayName}
             </CardTitle>
-            {restaurant.address && (
+            {isPermanentlyClosed && (
+              <div className="flex items-center gap-1 mt-1">
+                <Badge variant="destructive" className="text-xs flex items-center gap-1">
+                  <XCircle className="w-3 h-3" />
+                  Permanently Closed
+                </Badge>
+              </div>
+            )}
+            {homeBasedBusiness ? (
+              <div
+                className="flex items-center text-xs mt-1"
+                style={{ color: "#020C1A" }}
+              >
+                <MapPin className="w-3 h-3 mr-1 flex-shrink-0" />
+                <span className="inline-flex items-center gap-1">
+                  <span className="px-1.5 py-0.5 bg-orange-50 text-orange-700 border border-orange-200 rounded text-[10px] font-medium">
+                    Mobile / Home-Based
+                  </span>
+                </span>
+              </div>
+            ) : restaurant.address ? (
               <div
                 className="flex items-center text-xs mt-1 truncate"
                 style={{ color: "#020C1A" }}
@@ -411,7 +616,7 @@ export function RestaurantCard({
                 <MapPin className="w-3 h-3 mr-1 flex-shrink-0" />
                 <span className="truncate">{restaurant.address}</span>
               </div>
-            )}
+            ) : null}
           </div>
 
           {/* Score Badge - Compact */}
@@ -455,13 +660,36 @@ export function RestaurantCard({
           <div className="min-w-0">
             <div
               className="flex items-center mb-1 gap-1.5"
-              style={{ color: "#020C1A" }}
+              style={{
+                color: isPermanentlyClosed
+                  ? "#dc2626"
+                  : isOperational
+                  ? "#059669"
+                  : "#020C1A",
+              }}
             >
-              <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="text-xs font-mono">Opens</span>
+              {isPermanentlyClosed ? (
+                <XCircle className="w-3.5 h-3.5 flex-shrink-0 text-red-600" />
+              ) : isOperational ? (
+                <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-600" />
+              ) : (
+                <Calendar className="w-3.5 h-3.5 flex-shrink-0" />
+              )}
+              <span className="text-xs font-mono">{openingStatusHeading}</span>
             </div>
-            <div className="font-semibold" style={{ color: "#0B1215" }}>
-              {formatDate(restaurant.start_date) || "—"}
+            <div
+              className="font-semibold"
+              style={{
+                color: isPermanentlyClosed
+                  ? "#dc2626"
+                  : isOperational
+                  ? "#059669"
+                  : hasFutureOpeningDate
+                  ? "#0B1215"
+                  : "#b45309",
+              }}
+            >
+              {openingStatusLabel}
             </div>
           </div>
         </div>
@@ -523,7 +751,7 @@ export function RestaurantCard({
         )}
 
         {/* Evidence + People (pre-loaded) */}
-        {(phoneNumbers.length > 0 || restaurant.reasoning) && (
+        {hasEvidencePanel && (
           <details
             className="border border-gray-200 rounded-md bg-white overflow-hidden"
             open={isEvidenceExpanded}
@@ -576,6 +804,52 @@ export function RestaurantCard({
                       {isNotesExpanded ? "Show less" : "Read more"}
                     </button>
                   )}
+                </div>
+              )}
+
+              {hasWebResearch && (
+                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-md text-xs">
+                  <div
+                    className="font-semibold mb-1"
+                    style={{ color: "#0B1215" }}
+                  >
+                    Web research
+                  </div>
+                  {webResearch?.summary && (
+                    <div className="text-xs text-gray-700 line-clamp-3">
+                      {webResearch.summary}
+                    </div>
+                  )}
+                  {openingDateText && (
+                    <div className="mt-1 text-gray-700">
+                      <span className="font-semibold text-gray-600">
+                        Opening date:
+                      </span>{" "}
+                      <span>{openingDateText}</span>
+                      {openingMeta && (
+                        <span className="text-gray-500"> ({openingMeta})</span>
+                      )}
+                    </div>
+                  )}
+                  {(webResearch?.sources_analyzed || webResearchSources.length > 0) && (
+                    <div className="mt-1 text-gray-600">
+                      Sources analyzed:{" "}
+                      {webResearch?.sources_analyzed ??
+                        webResearchSources.length}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {hasWebPresence && (
+                <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md text-xs">
+                  <div
+                    className="font-semibold mb-1"
+                    style={{ color: "#0B1215" }}
+                  >
+                    Web presence
+                  </div>
+                  <WebPresenceSection evidence={effectiveRestaurant.evidence} />
                 </div>
               )}
 
@@ -639,8 +913,11 @@ export function RestaurantCard({
               {(sosOrganizers.length > 0 ||
                 authorizedEmployees.length > 0 ||
                 effectiveRestaurant.management_structure ||
-                effectiveRestaurant.sos_filing_date ||
-                effectiveRestaurant.sos_status) && (
+                sosFilingDate ||
+                sosStatus ||
+                evidenceSos?.entity_name ||
+                evidenceSos?.filing_agent ||
+                evidenceSos?.principal_address) && (
                 <details
                   className="border border-gray-200 rounded-md bg-white overflow-hidden"
                   onClick={(e) => e.stopPropagation()}
@@ -653,26 +930,62 @@ export function RestaurantCard({
                   </summary>
                   <div className="px-3 pb-3 pt-2 space-y-2 text-xs">
                     {/* SOS Status & Filing Date */}
-                    {(effectiveRestaurant.sos_status ||
-                      effectiveRestaurant.sos_filing_date) && (
+                    {(sosStatus || sosFilingDate) && (
                       <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md">
-                        {effectiveRestaurant.sos_status && (
+                        {sosStatus && (
                           <div className="flex items-center justify-between mb-1">
                             <span className="font-semibold text-gray-600">
                               Status:
                             </span>
                             <span className="text-gray-900">
-                              {effectiveRestaurant.sos_status}
+                              {sosStatus}
                             </span>
                           </div>
                         )}
-                        {effectiveRestaurant.sos_filing_date && (
+                        {sosFilingDate && (
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-gray-600">
                               Filed:
                             </span>
                             <span className="text-gray-900">
-                              {formatDate(effectiveRestaurant.sos_filing_date)}
+                              {formatDate(sosFilingDate)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(evidenceSos?.entity_name ||
+                      evidenceSos?.filing_agent ||
+                      evidenceSos?.principal_address) && (
+                      <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md space-y-1">
+                        {evidenceSos?.entity_name && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-gray-600">
+                              Entity:
+                            </span>
+                            <span className="text-gray-900">
+                              {evidenceSos.entity_name}
+                            </span>
+                          </div>
+                        )}
+                        {evidenceSos?.filing_agent && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-gray-600">
+                              Filing Agent:
+                            </span>
+                            <span className="text-gray-900">
+                              {evidenceSos.filing_agent}
+                            </span>
+                          </div>
+                        )}
+                        {evidenceSos?.principal_address && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-gray-600">
+                              Address:
+                            </span>
+                            <span className="text-gray-900">
+                              {evidenceSos.principal_address}
                             </span>
                           </div>
                         )}
@@ -1050,8 +1363,8 @@ export function RestaurantCard({
                     )}
                   </div>
 
-                   {/* Right: Phone with Reveal Button */}
-                  {contact.phone_number && (
+                  {/* Right: Phone with Reveal Button, Lookup results, or Find Phone/Email Button */}
+                  {contact.phone_number ? (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <div className="text-center">
                         {contact.phone_type && (
@@ -1088,8 +1401,62 @@ export function RestaurantCard({
                         )}
                       </button>
                     </div>
+                  ) : contact.searchbug_lookup_at ? (
+                    <span className="text-xs text-muted-foreground italic">
+                      No phone found
+                    </span>
+                  ) : (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSearchBugLookup(idx);
+                      }}
+                      disabled={searchingContacts.has(idx)}
+                      className="px-2 py-1 text-xs font-medium bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 border border-blue-200 rounded-md hover:from-blue-100 hover:to-indigo-100 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                      title="Look up phone number and email address"
+                    >
+                      {searchingContacts.has(idx) ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <>
+                          <Phone className="w-3 h-3" />
+                          <Mail className="w-3 h-3" />
+                        </>
+                      )}
+                      {searchingContacts.has(idx) ? "Searching..." : "Lookup"}
+                    </button>
                   )}
                 </div>
+
+                {/* Email display */}
+                {contact.email && (
+                  <div className="flex items-center gap-1.5 mt-1.5 text-xs text-muted-foreground">
+                    <Mail className="w-3 h-3" />
+                    <span className="font-mono">{contact.email}</span>
+                  </div>
+                )}
+
+                {/* Additional SearchBug emails */}
+                {contact.searchbug_emails && contact.searchbug_emails.length > 1 && (
+                  <div className="mt-1 space-y-0.5">
+                    {contact.searchbug_emails.slice(1).map((email, eIdx) => (
+                      <div
+                        key={eIdx}
+                        className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                      >
+                        <Mail className="w-3 h-3" />
+                        <span className="font-mono">{email}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Search error message */}
+                {searchErrors.has(idx) && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {searchErrors.get(idx)}
+                  </p>
+                )}
               </div>
             ))}
           </div>
