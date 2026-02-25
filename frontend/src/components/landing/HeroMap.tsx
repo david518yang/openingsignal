@@ -695,7 +695,7 @@ export function HeroMap() {
           }}
           zoom={isMobile ? 9.5 : 10.5}
           style={{ width: "100%", height: "100%", cursor: "default" }}
-          mapStyle="mapbox://styles/mapbox/streets-v12"
+          mapStyle="mapbox://styles/mapbox/streets-v11"
           interactive={false}
           scrollZoom={false}
           dragPan={false}
