@@ -40,8 +40,8 @@ export default function JoinTeamPage() {
           setIsLoggedIn(false);
         }
 
-        // Fetch team info by invite code
-        const response = await fetch(`/api/teams/join?code=${code}`);
+        // Fetch team info by team ID
+        const response = await fetch(`/api/teams/join?id=${code}`);
 
         if (!response.ok) {
           if (response.status === 404) {
@@ -92,7 +92,7 @@ export default function JoinTeamPage() {
           Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ inviteCode: code }),
+        body: JSON.stringify({ teamId: code }),
       });
 
       if (!response.ok) {
@@ -103,9 +103,9 @@ export default function JoinTeamPage() {
 
       setSuccess(true);
 
-      // Redirect to app after short delay
+      // Redirect to onboarding after short delay
       setTimeout(() => {
-        router.push("/restaurantmap");
+        router.push("/onboarding/survey");
       }, 2000);
     } catch (err) {
       setError("An error occurred");

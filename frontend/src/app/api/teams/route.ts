@@ -89,9 +89,9 @@ export async function GET(req: NextRequest) {
       members = memberProfiles || [];
     }
 
-    // Build invite URL
+    // Build invite URL using team ID
     const origin = process.env.NEXT_PUBLIC_APP_URL || req.headers.get("origin") || req.nextUrl.origin;
-    const inviteUrl = `${origin}/team/join/${team.invite_code}`;
+    const inviteUrl = `${origin}/team/join/${team.id}`;
 
     return NextResponse.json({
       team: {
@@ -102,7 +102,6 @@ export async function GET(req: NextRequest) {
         seatsUsed,
         seatsAvailable,
         ownerUsesSeat: team.owner_uses_seat,
-        inviteCode: isOwner ? team.invite_code : undefined,
         inviteUrl: isOwner ? inviteUrl : undefined,
         members: isOwner ? members : undefined,
         stripeSubscriptionId: isOwner ? team.stripe_subscription_id : undefined,
