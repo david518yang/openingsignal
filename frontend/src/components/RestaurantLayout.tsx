@@ -41,6 +41,7 @@ import {
   Building2,
   RefreshCw,
   Gavel,
+  Bookmark,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { DeepDiveModal } from "./DeepDiveModal";
@@ -48,7 +49,7 @@ import { PeopleDiveModal } from "./PeopleDiveModal";
 import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase-client";
 import { JobProgressIndicator } from "./JobProgressIndicator";
-import { LookupUsageBanner } from "./LookupUsageBanner";
+import { LookupUsageToast } from "./LookupUsageBanner";
 import { trackEvent } from "@/lib/mixpanel";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
@@ -99,6 +100,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   // Detail Panel State
   const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(false);
   const [detailPanelRestaurant, setDetailPanelRestaurant] = useState<Restaurant | null>(null);
+  const [savingRestaurantIds, setSavingRestaurantIds] = useState<Set<string>>(new Set());
 
   const [selectedFilters, setSelectedFilters] = useState<{
     zip_code: string[];
@@ -134,6 +136,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     hasPhone: false,
     strongSignal: false,
     newLeads: false,
+    saved: false,
     // Secondary filters (in Filters popover)
     nowOpen: false,
     recentPermits: false,
@@ -152,6 +155,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     { key: 'hasPhone' as const, label: 'Has Phone', icon: Phone, tooltip: 'Has a phone number on file' },
     { key: 'strongSignal' as const, label: 'Strong', icon: TrendingUp, tooltip: 'High-quality lead with 70%+ signal score' },
     { key: 'newLeads' as const, label: 'New', icon: Sparkles, tooltip: 'Uncontacted restaurants - fresh opportunities' },
+    { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
   const secondaryFilters = [
@@ -180,6 +184,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Plan/tier info for zip code limits
   const { userTier, lookupCount, lookupLimit, lookupLimitReached, refreshLookupCount } = usePaidStatus();
+  const [showLookupBanner, setShowLookupBanner] = useState(false);
 
   // Analytics refs
   const debouncedTrack = useDebouncedTrack(500);
@@ -947,6 +952,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       hasPhone: false,
       strongSignal: false,
       newLeads: false,
+      saved: false,
       // Secondary filters
       nowOpen: false,
       recentPermits: false,
@@ -1006,6 +1012,76 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const handleViewDetails = (restaurant: Restaurant) => {
     setDetailPanelRestaurant(restaurant);
     setIsDetailPanelOpen(true);
+  };
+
+  const updateSavedState = (
+    restaurantId: string | number,
+    saved: boolean,
+    savedAt: string | null
+  ) => {
+    setRestaurants((prevRestaurants) =>
+      prevRestaurants.map((r) =>
+        String(r.id) === String(restaurantId)
+          ? { ...r, is_saved: saved, saved_at: savedAt }
+          : r
+      )
+    );
+    setSelectedRestaurant((prev) =>
+      prev && String(prev.id) === String(restaurantId)
+        ? { ...prev, is_saved: saved, saved_at: savedAt }
+        : prev
+    );
+    setDetailPanelRestaurant((prev) =>
+      prev && String(prev.id) === String(restaurantId)
+        ? { ...prev, is_saved: saved, saved_at: savedAt }
+        : prev
+    );
+  };
+
+  const handleToggleSaved = async (restaurant: Restaurant) => {
+    const restaurantId = String(restaurant.id);
+    if (savingRestaurantIds.has(restaurantId)) return;
+
+    const currentlySaved = Boolean(restaurant.is_saved);
+    const originalSavedAt = restaurant.saved_at ?? null;
+    const nextSaved = !currentlySaved;
+    const optimisticSavedAt = nextSaved
+      ? originalSavedAt ?? new Date().toISOString()
+      : null;
+
+    setSavingRestaurantIds((prev) => {
+      const next = new Set(prev);
+      next.add(restaurantId);
+      return next;
+    });
+
+    updateSavedState(restaurant.id, nextSaved, optimisticSavedAt);
+
+    try {
+      const supabase = getSupabaseClient();
+      const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+
+      const result = await api.updateSavedStatus(
+        restaurant.id,
+        nextSaved,
+        session?.access_token
+      );
+
+      updateSavedState(
+        restaurant.id,
+        result.saved,
+        result.saved_at ?? (result.saved ? optimisticSavedAt : null)
+      );
+    } catch (err) {
+      console.error("Failed to update saved location:", err);
+      updateSavedState(restaurant.id, currentlySaved, originalSavedAt);
+    } finally {
+      setSavingRestaurantIds((prev) => {
+        const next = new Set(prev);
+        next.delete(restaurantId);
+        return next;
+      });
+    }
   };
 
   const handlePipelineChange = async (restaurant: Restaurant, newStage: PipelineStage) => {
@@ -1235,6 +1311,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       if (signal.overall !== "strong") return false;
     }
     if (quickFilters.newLeads && restaurant.pipeline_stage !== "new") return false;
+    if (quickFilters.saved && !restaurant.is_saved) return false;
 
     // Apply quick filters - Secondary
     if (quickFilters.nowOpen && !isNowOpen(restaurant)) return false;
@@ -1334,8 +1411,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       {/* Job Progress Indicator - Shows when a job is active */}
       {jobId && <JobProgressIndicator jobId={jobId} />}
 
-      {/* Lookup Usage Banner */}
-      <LookupUsageBanner lookupCount={lookupCount} lookupLimit={lookupLimit} />
+      {/* Lookup Usage Toast - slides in from top-right after a lookup */}
+      <LookupUsageToast
+        lookupCount={lookupCount}
+        lookupLimit={lookupLimit}
+        show={showLookupBanner}
+        onDismiss={() => setShowLookupBanner(false)}
+      />
 
       {/* Mobile Layout - Hidden on desktop via CSS */}
       <div className="flex flex-col h-screen bg-gray-50 md:hidden">
@@ -1541,10 +1623,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                             >
                               <RestaurantCardCompact
                                 restaurant={restaurant}
+                                isSaved={Boolean(restaurant.is_saved)}
+                                isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                                 onClick={() => {
                                   handleRestaurantSelect(restaurant);
                                   handleViewDetails(restaurant);
                                 }}
+                                onToggleSaved={handleToggleSaved}
                                 onPipelineChange={handlePipelineChange}
                                 isSelected={selectedRestaurant?.id === restaurant.id}
                               />
@@ -1654,10 +1739,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         >
                           <RestaurantCardCompact
                             restaurant={restaurant}
+                            isSaved={Boolean(restaurant.is_saved)}
+                            isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {
                               handleRestaurantSelect(restaurant);
                               handleViewDetails(restaurant);
                             }}
+                            onToggleSaved={handleToggleSaved}
                             onPipelineChange={handlePipelineChange}
                             isSelected={
                               selectedRestaurant?.id === restaurant.id
@@ -1920,10 +2008,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         >
                           <RestaurantCardCompact
                             restaurant={restaurant}
+                            isSaved={Boolean(restaurant.is_saved)}
+                            isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {
                               handleRestaurantSelect(restaurant);
                               handleViewDetails(restaurant);
                             }}
+                            onToggleSaved={handleToggleSaved}
                             onPipelineChange={handlePipelineChange}
                             isSelected={
                               selectedRestaurant?.id === restaurant.id
@@ -2097,9 +2188,16 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         restaurant={detailPanelRestaurant}
         isOpen={isDetailPanelOpen}
         onClose={() => setIsDetailPanelOpen(false)}
+        isSaved={Boolean(detailPanelRestaurant?.is_saved)}
+        isSavePending={
+          detailPanelRestaurant
+            ? savingRestaurantIds.has(String(detailPanelRestaurant.id))
+            : false
+        }
+        onToggleSaved={handleToggleSaved}
         onPipelineChange={handlePipelineChange}
         lookupLimitReached={lookupLimitReached}
-        onLookupComplete={refreshLookupCount}
+        onLookupComplete={() => { setShowLookupBanner(true); refreshLookupCount(); }}
       />
 
       {/* User menu (bottom-right) */}

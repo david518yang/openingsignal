@@ -8,7 +8,6 @@ import {
   Users,
   Copy,
   Check,
-  RefreshCw,
   Trash2,
   Edit2,
   CreditCard,
@@ -44,50 +43,6 @@ export default function TeamManagementPage() {
       await navigator.clipboard.writeText(teamInfo.inviteUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const regenerateInviteCode = async () => {
-    if (!confirm("This will invalidate the current invite link. Are you sure?")) {
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-
-    try {
-      const supabase = getSupabaseClient();
-      if (!supabase) {
-        setError("Configuration error");
-        return;
-      }
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) {
-        setError("Please sign in");
-        return;
-      }
-
-      const response = await fetch("/api/teams/invite-code", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-        },
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        setError(data.error || "Failed to regenerate invite code");
-        return;
-      }
-
-      await refreshTeamInfo();
-    } catch (err) {
-      setError("An error occurred");
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -468,23 +423,10 @@ export default function TeamManagementPage() {
                   )}
                 </button>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                  {teamInfo.seatsAvailable} seat
-                  {teamInfo.seatsAvailable !== 1 ? "s" : ""} available
-                </span>
-                <button
-                  onClick={regenerateInviteCode}
-                  disabled={loading}
-                  className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900 disabled:opacity-50"
-                >
-                  <RefreshCw
-                    size={14}
-                    className={loading ? "animate-spin" : ""}
-                  />
-                  Regenerate link
-                </button>
-              </div>
+              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                {teamInfo.seatsAvailable} seat
+                {teamInfo.seatsAvailable !== 1 ? "s" : ""} available
+              </span>
             </div>
 
             {/* Members Section */}

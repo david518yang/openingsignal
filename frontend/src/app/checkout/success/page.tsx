@@ -33,6 +33,7 @@ function CheckoutSuccessContent() {
         }
 
         // Confirm checkout - REQUIRED before allowing access to onboarding
+        let confirmedTier: string | null = null;
         if (sessionId) {
           try {
             const confirmRes = await fetch(
@@ -56,8 +57,9 @@ function CheckoutSuccessContent() {
             }
 
             const confirmData = await confirmRes.json();
+            confirmedTier = confirmData.tier;
             if (confirmData.confirmed) {
-              trackEvent("Checkout Confirmed", { session_id: sessionId });
+              trackEvent("Checkout Confirmed", { session_id: sessionId, tier: confirmedTier });
             } else {
               console.warn("Payment not confirmed yet, waiting for webhook...");
               // Payment not confirmed yet - wait a bit for webhook to process
@@ -78,8 +80,12 @@ function CheckoutSuccessContent() {
         // Small delay to ensure DB updates are propagated
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // Only redirect after successful confirmation
-        router.push("/onboarding/survey");
+        // Redirect based on tier: team goes to team onboarding, others go to survey
+        if (confirmedTier === "team") {
+          router.push("/onboarding/team");
+        } else {
+          router.push("/onboarding/survey");
+        }
       } catch (err) {
         console.error("Error processing checkout success:", err);
         trackEvent("Checkout Failed", { session_id: sessionId, error: err instanceof Error ? err.message : "processing_error" });

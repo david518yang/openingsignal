@@ -4,8 +4,8 @@ import { createServerClient } from "@/lib/supabase-server";
 export const runtime = "nodejs";
 
 /**
- * POST - Join team via invite code
- * Body: { inviteCode: string }
+ * POST - Join team via team ID
+ * Body: { teamId: string }
  */
 export async function POST(req: NextRequest) {
   try {
@@ -29,11 +29,11 @@ export async function POST(req: NextRequest) {
 
     const userId = user.id;
     const body = await req.json();
-    const inviteCode = body.inviteCode;
+    const teamId = body.teamId;
 
-    if (!inviteCode) {
+    if (!teamId) {
       return NextResponse.json(
-        { error: "Invite code is required" },
+        { error: "Team ID is required" },
         { status: 400 }
       );
     }
@@ -66,16 +66,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Find team by invite code
+    // Find team by ID
     const { data: team, error: teamError } = await supabase
       .from("teams")
       .select("*")
-      .eq("invite_code", inviteCode)
+      .eq("id", teamId)
       .single();
 
     if (teamError || !team) {
       return NextResponse.json(
-        { error: "Invalid invite code" },
+        { error: "Team not found" },
         { status: 404 }
       );
     }
@@ -155,33 +155,33 @@ export async function POST(req: NextRequest) {
 }
 
 /**
- * GET - Get team info by invite code (for join page preview)
- * Query: ?code=xxx
+ * GET - Get team info by team ID (for join page preview)
+ * Query: ?id=xxx
  */
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const inviteCode = searchParams.get("code");
+    const teamId = searchParams.get("id");
 
-    if (!inviteCode) {
+    if (!teamId) {
       return NextResponse.json(
-        { error: "Invite code is required" },
+        { error: "Team ID is required" },
         { status: 400 }
       );
     }
 
     const supabase = createServerClient();
 
-    // Find team by invite code
+    // Find team by ID
     const { data: team, error: teamError } = await supabase
       .from("teams")
       .select("id, name, seat_count, owner_uses_seat")
-      .eq("invite_code", inviteCode)
+      .eq("id", teamId)
       .single();
 
     if (teamError || !team) {
       return NextResponse.json(
-        { error: "Invalid invite code" },
+        { error: "Team not found" },
         { status: 404 }
       );
     }

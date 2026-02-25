@@ -370,7 +370,7 @@ function SignalIconsCompact({
       {/* Google Maps last - only show if present */}
       {hasGmaps && (
         <div
-          className="relative w-4 h-4 flex-shrink-0"
+          className="relative flex h-3.5 w-3.5 items-center justify-center flex-shrink-0 mr-0.5"
           title={`Google Maps: ${gmaps.business_status || "Found"}${
             gmaps.rating ? ` | ★${gmaps.rating}` : ""
           }${
@@ -382,9 +382,9 @@ function SignalIconsCompact({
           <Image
             src="/gmaps.png"
             alt="Google Maps"
-            width={16}
-            height={16}
-            className="w-4 h-4"
+            width={14}
+            height={14}
+            className="h-3.5 w-3.5 object-contain"
           />
         </div>
       )}

@@ -11,7 +11,7 @@ const MAPBOX_TOKEN =
   process.env.NEXT_PUBLIC_MAPBOX_TOKEN ||
   "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
 
-const MAP_STYLE_URL = "mapbox://styles/mapbox/streets-v12";
+const MAP_STYLE_URL = "mapbox://styles/mapbox/streets-v11";
 
 // Module-level flag to prevent multiple initializations across StrictMode remounts
 let globalMapId = 0;

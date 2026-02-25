@@ -19,9 +19,102 @@ export interface TeamInfo {
   }>;
 }
 
+type Tier = "basic" | "pro" | "team" | "trial" | "free" | null;
+type ProfileWithLookupCount = {
+  tier: Tier;
+  team_id: string | null;
+  billing_cycle: "monthly" | "annual" | null;
+  subscription_status: string | null;
+  lookup_count: number;
+};
+
+function isMissingColumnError(error: unknown, columnName: string): boolean {
+  const message =
+    error && typeof error === "object" && "message" in error
+      ? String((error as { message?: unknown }).message || "")
+      : "";
+  return message.includes(columnName) && message.includes("schema cache");
+}
+
+async function fetchProfileWithLookupCount(
+  supabase: any,
+  userId: string
+): Promise<ProfileWithLookupCount | null> {
+  const primary = await supabase
+    .from("profiles")
+    .select("tier, team_id, billing_cycle, subscription_status, pdl_enrichment_count")
+    .eq("user_id", userId)
+    .single();
+
+  if (!primary.error && primary.data) {
+    return {
+      tier: (primary.data.tier as Tier) ?? null,
+      team_id: (primary.data.team_id as string | null) ?? null,
+      billing_cycle: (primary.data.billing_cycle as "monthly" | "annual" | null) ?? null,
+      subscription_status: (primary.data.subscription_status as string | null) ?? null,
+      lookup_count: Number(primary.data.pdl_enrichment_count ?? 0) || 0,
+    };
+  }
+
+  if (!isMissingColumnError(primary.error, "pdl_enrichment_count")) {
+    console.error("Error loading profile with PDL count:", primary.error);
+    return null;
+  }
+
+  const legacy = await supabase
+    .from("profiles")
+    .select("tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count")
+    .eq("user_id", userId)
+    .single();
+
+  if (!legacy.error && legacy.data) {
+    return {
+      tier: (legacy.data.tier as Tier) ?? null,
+      team_id: (legacy.data.team_id as string | null) ?? null,
+      billing_cycle: (legacy.data.billing_cycle as "monthly" | "annual" | null) ?? null,
+      subscription_status: (legacy.data.subscription_status as string | null) ?? null,
+      lookup_count: Number(legacy.data.searchbug_lookup_count ?? 0) || 0,
+    };
+  }
+
+  console.error("Error loading profile with legacy lookup count:", legacy.error);
+  return null;
+}
+
+async function fetchLookupCountOnly(
+  supabase: any,
+  userId: string
+): Promise<number> {
+  const primary = await supabase
+    .from("profiles")
+    .select("pdl_enrichment_count")
+    .eq("user_id", userId)
+    .single();
+
+  if (!primary.error && primary.data) {
+    return Number(primary.data.pdl_enrichment_count ?? 0) || 0;
+  }
+  if (!isMissingColumnError(primary.error, "pdl_enrichment_count")) {
+    console.error("Error refreshing PDL lookup count:", primary.error);
+    return 0;
+  }
+
+  const legacy = await supabase
+    .from("profiles")
+    .select("searchbug_lookup_count")
+    .eq("user_id", userId)
+    .single();
+
+  if (!legacy.error && legacy.data) {
+    return Number(legacy.data.searchbug_lookup_count ?? 0) || 0;
+  }
+  console.error("Error refreshing legacy lookup count:", legacy.error);
+  return 0;
+}
+
 export function usePaidStatus() {
   const [isPaid, setIsPaid] = useState(false);
-  const [userTier, setUserTier] = useState<"basic" | "pro" | "team" | "trial" | "free" | null>(null);
+  const [userTier, setUserTier] = useState<Tier>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -77,21 +170,13 @@ export function usePaidStatus() {
         setUser(session.user);
         setUserId(session.user.id);
 
-        // Get user profile to check tier status and team_id
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count")
-          .eq("user_id", session.user.id)
-          .single();
-
-        const tier = profile?.tier as "basic" | "pro" | "team" | "trial" | "free" | null;
+        const profile = await fetchProfileWithLookupCount(supabase, session.user.id);
+        const tier = profile?.tier ?? null;
         const hasTeam = !!profile?.team_id;
         setUserTier(tier ?? (hasTeam ? "team" : null));
-        setBillingCycle(
-          (profile?.billing_cycle as "monthly" | "annual" | null) ?? null
-        );
-        setSubscriptionStatus((profile?.subscription_status as string | null) ?? null);
-        setLookupCount(profile?.searchbug_lookup_count ?? 0);
+        setBillingCycle(profile?.billing_cycle ?? null);
+        setSubscriptionStatus(profile?.subscription_status ?? null);
+        setLookupCount(profile?.lookup_count ?? 0);
 
         // User has paid access if:
         // 1. They have basic tier (basic subscriber)
@@ -163,7 +248,7 @@ export function usePaidStatus() {
         },
         async (payload: any) => {
           console.log("Real-time update received:", payload);
-          const tier = payload.new?.tier as "basic" | "pro" | "team" | "trial" | "free" | null;
+          const tier = payload.new?.tier as Tier;
           const hasTeam = !!payload.new?.team_id;
           setUserTier(tier ?? (hasTeam ? "team" : null));
           setBillingCycle(
@@ -173,7 +258,13 @@ export function usePaidStatus() {
             (payload.new?.subscription_status as string | null) ?? null
           );
           setIsPaid(tier === "basic" || tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
-          setLookupCount(payload.new?.searchbug_lookup_count ?? 0);
+          setLookupCount(
+            Number(
+              payload.new?.pdl_enrichment_count ??
+                payload.new?.searchbug_lookup_count ??
+                0
+            ) || 0
+          );
 
           // Refresh team info on profile change
           const {
@@ -213,15 +304,8 @@ export function usePaidStatus() {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    const { data } = await supabase
-      .from("profiles")
-      .select("searchbug_lookup_count")
-      .eq("user_id", userId)
-      .single();
-
-    if (data) {
-      setLookupCount(data.searchbug_lookup_count ?? 0);
-    }
+    const count = await fetchLookupCountOnly(supabase, userId);
+    setLookupCount(count);
   }, [userId]);
 
   return {
