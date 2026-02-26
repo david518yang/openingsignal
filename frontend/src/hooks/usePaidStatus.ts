@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 export interface TeamInfo {
@@ -20,12 +21,14 @@ export interface TeamInfo {
 }
 
 type Tier = "basic" | "pro" | "team" | "trial" | "free" | null;
+
 type ProfileWithLookupCount = {
   tier: Tier;
   team_id: string | null;
   billing_cycle: "monthly" | "annual" | null;
   subscription_status: string | null;
   lookup_count: number;
+  usage_month: string | null;
 };
 
 function isMissingColumnError(error: unknown, columnName: string): boolean {
@@ -36,13 +39,32 @@ function isMissingColumnError(error: unknown, columnName: string): boolean {
   return message.includes(columnName) && message.includes("schema cache");
 }
 
+function activeMonthStartUTC(): string {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+  return `${year}-${month}-01`;
+}
+
+function monthKey(value: string | null | undefined): string | null {
+  if (!value || value.length < 7) return null;
+  return value.slice(0, 7);
+}
+
+function toMonthlyCount(count: number, usageMonth: string | null): number {
+  if (!usageMonth) return count;
+  return monthKey(usageMonth) === monthKey(activeMonthStartUTC()) ? count : 0;
+}
+
 async function fetchProfileWithLookupCount(
-  supabase: any,
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
   userId: string
 ): Promise<ProfileWithLookupCount | null> {
   const primary = await supabase
     .from("profiles")
-    .select("tier, team_id, billing_cycle, subscription_status, pdl_enrichment_count")
+    .select(
+      "tier, team_id, billing_cycle, subscription_status, pdl_enrichment_count, enrichment_usage_month"
+    )
     .eq("user_id", userId)
     .single();
 
@@ -53,17 +75,27 @@ async function fetchProfileWithLookupCount(
       billing_cycle: (primary.data.billing_cycle as "monthly" | "annual" | null) ?? null,
       subscription_status: (primary.data.subscription_status as string | null) ?? null,
       lookup_count: Number(primary.data.pdl_enrichment_count ?? 0) || 0,
+      usage_month:
+        typeof primary.data.enrichment_usage_month === "string"
+          ? primary.data.enrichment_usage_month
+          : null,
     };
   }
 
-  if (!isMissingColumnError(primary.error, "pdl_enrichment_count")) {
+  const fallbackToLegacy =
+    isMissingColumnError(primary.error, "pdl_enrichment_count") ||
+    isMissingColumnError(primary.error, "enrichment_usage_month");
+
+  if (!fallbackToLegacy) {
     console.error("Error loading profile with PDL count:", primary.error);
     return null;
   }
 
   const legacy = await supabase
     .from("profiles")
-    .select("tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count")
+    .select(
+      "tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count, enrichment_usage_month"
+    )
     .eq("user_id", userId)
     .single();
 
@@ -74,7 +106,30 @@ async function fetchProfileWithLookupCount(
       billing_cycle: (legacy.data.billing_cycle as "monthly" | "annual" | null) ?? null,
       subscription_status: (legacy.data.subscription_status as string | null) ?? null,
       lookup_count: Number(legacy.data.searchbug_lookup_count ?? 0) || 0,
+      usage_month:
+        typeof legacy.data.enrichment_usage_month === "string"
+          ? legacy.data.enrichment_usage_month
+          : null,
     };
+  }
+
+  if (isMissingColumnError(legacy.error, "enrichment_usage_month")) {
+    const noMonth = await supabase
+      .from("profiles")
+      .select("tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count")
+      .eq("user_id", userId)
+      .single();
+
+    if (!noMonth.error && noMonth.data) {
+      return {
+        tier: (noMonth.data.tier as Tier) ?? null,
+        team_id: (noMonth.data.team_id as string | null) ?? null,
+        billing_cycle: (noMonth.data.billing_cycle as "monthly" | "annual" | null) ?? null,
+        subscription_status: (noMonth.data.subscription_status as string | null) ?? null,
+        lookup_count: Number(noMonth.data.searchbug_lookup_count ?? 0) || 0,
+        usage_month: null,
+      };
+    }
   }
 
   console.error("Error loading profile with legacy lookup count:", legacy.error);
@@ -82,41 +137,72 @@ async function fetchProfileWithLookupCount(
 }
 
 async function fetchLookupCountOnly(
-  supabase: any,
+  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
   userId: string
-): Promise<number> {
+): Promise<{ count: number; usageMonth: string | null }> {
   const primary = await supabase
     .from("profiles")
-    .select("pdl_enrichment_count")
+    .select("pdl_enrichment_count, enrichment_usage_month")
     .eq("user_id", userId)
     .single();
 
   if (!primary.error && primary.data) {
-    return Number(primary.data.pdl_enrichment_count ?? 0) || 0;
+    return {
+      count: Number(primary.data.pdl_enrichment_count ?? 0) || 0,
+      usageMonth:
+        typeof primary.data.enrichment_usage_month === "string"
+          ? primary.data.enrichment_usage_month
+          : null,
+    };
   }
-  if (!isMissingColumnError(primary.error, "pdl_enrichment_count")) {
+
+  const fallbackToLegacy =
+    isMissingColumnError(primary.error, "pdl_enrichment_count") ||
+    isMissingColumnError(primary.error, "enrichment_usage_month");
+  if (!fallbackToLegacy) {
     console.error("Error refreshing PDL lookup count:", primary.error);
-    return 0;
+    return { count: 0, usageMonth: null };
   }
 
   const legacy = await supabase
     .from("profiles")
-    .select("searchbug_lookup_count")
+    .select("searchbug_lookup_count, enrichment_usage_month")
     .eq("user_id", userId)
     .single();
 
   if (!legacy.error && legacy.data) {
-    return Number(legacy.data.searchbug_lookup_count ?? 0) || 0;
+    return {
+      count: Number(legacy.data.searchbug_lookup_count ?? 0) || 0,
+      usageMonth:
+        typeof legacy.data.enrichment_usage_month === "string"
+          ? legacy.data.enrichment_usage_month
+          : null,
+    };
   }
+
+  if (isMissingColumnError(legacy.error, "enrichment_usage_month")) {
+    const noMonth = await supabase
+      .from("profiles")
+      .select("searchbug_lookup_count")
+      .eq("user_id", userId)
+      .single();
+    if (!noMonth.error && noMonth.data) {
+      return {
+        count: Number(noMonth.data.searchbug_lookup_count ?? 0) || 0,
+        usageMonth: null,
+      };
+    }
+  }
+
   console.error("Error refreshing legacy lookup count:", legacy.error);
-  return 0;
+  return { count: 0, usageMonth: null };
 }
 
 export function usePaidStatus() {
   const [isPaid, setIsPaid] = useState(false);
   const [userTier, setUserTier] = useState<Tier>(null);
   const [isLoaded, setIsLoaded] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [teamInfo, setTeamInfo] = useState<TeamInfo | null>(null);
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual" | null>(
@@ -176,17 +262,16 @@ export function usePaidStatus() {
         setUserTier(tier ?? (hasTeam ? "team" : null));
         setBillingCycle(profile?.billing_cycle ?? null);
         setSubscriptionStatus(profile?.subscription_status ?? null);
-        setLookupCount(profile?.lookup_count ?? 0);
+        setLookupCount(toMonthlyCount(profile?.lookup_count ?? 0, profile?.usage_month ?? null));
 
-        // User has paid access if:
-        // 1. They have basic tier (basic subscriber)
-        // 2. They have pro tier (individual subscriber)
-        // 3. They have team tier (team owner)
-        // 4. They have trial tier (new user trial)
-        // 5. They have a team_id (team member via invite)
-        setIsPaid(tier === "basic" || tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
+        setIsPaid(
+          tier === "basic" ||
+            tier === "pro" ||
+            tier === "team" ||
+            tier === "trial" ||
+            hasTeam
+        );
 
-        // Fetch team info if user has team access
         if (tier === "team" || hasTeam) {
           await fetchTeamInfo(session.access_token);
         } else {
@@ -201,13 +286,12 @@ export function usePaidStatus() {
 
     checkPaidStatus();
 
-    // Listen for auth changes
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
         setUser(session.user);
         setUserId(session.user.id);
@@ -229,7 +313,6 @@ export function usePaidStatus() {
     };
   }, [fetchTeamInfo]);
 
-  // Subscribe to real-time updates on profiles
   useEffect(() => {
     if (!userId) return;
 
@@ -246,8 +329,7 @@ export function usePaidStatus() {
           table: "profiles",
           filter: `user_id=eq.${userId}`,
         },
-        async (payload: any) => {
-          console.log("Real-time update received:", payload);
+        async (payload: { new?: Record<string, unknown> }) => {
           const tier = payload.new?.tier as Tier;
           const hasTeam = !!payload.new?.team_id;
           setUserTier(tier ?? (hasTeam ? "team" : null));
@@ -257,16 +339,24 @@ export function usePaidStatus() {
           setSubscriptionStatus(
             (payload.new?.subscription_status as string | null) ?? null
           );
-          setIsPaid(tier === "basic" || tier === "pro" || tier === "team" || tier === "trial" || hasTeam);
-          setLookupCount(
-            Number(
-              payload.new?.pdl_enrichment_count ??
-                payload.new?.searchbug_lookup_count ??
-                0
-            ) || 0
+          setIsPaid(
+            tier === "basic" ||
+              tier === "pro" ||
+              tier === "team" ||
+              tier === "trial" ||
+              hasTeam
           );
 
-          // Refresh team info on profile change
+          const rawCount =
+            Number(
+              payload.new?.pdl_enrichment_count ?? payload.new?.searchbug_lookup_count ?? 0
+            ) || 0;
+          const usageMonth =
+            typeof payload.new?.enrichment_usage_month === "string"
+              ? payload.new.enrichment_usage_month
+              : null;
+          setLookupCount(toMonthlyCount(rawCount, usageMonth));
+
           const {
             data: { session },
           } = await supabase.auth.getSession();
@@ -284,7 +374,6 @@ export function usePaidStatus() {
     };
   }, [userId, fetchTeamInfo]);
 
-  // Function to manually refresh team info
   const refreshTeamInfo = useCallback(async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
@@ -298,14 +387,13 @@ export function usePaidStatus() {
     }
   }, [fetchTeamInfo]);
 
-  // Function to manually refresh lookup count
   const refreshLookupCount = useCallback(async () => {
     if (!userId) return;
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    const count = await fetchLookupCountOnly(supabase, userId);
-    setLookupCount(count);
+    const value = await fetchLookupCountOnly(supabase, userId);
+    setLookupCount(toMonthlyCount(value.count, value.usageMonth));
   }, [userId]);
 
   return {

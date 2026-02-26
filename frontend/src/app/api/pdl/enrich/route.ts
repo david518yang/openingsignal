@@ -1,9 +1,46 @@
+import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
-import { callPeopleDataLabsEnrichment, type PDLEnrichmentSummary } from "./providers";
+import {
+  callPeopleDataLabsEnrichment,
+  type PDLEnrichmentSummary,
+} from "./providers";
 
 type JsonRecord = Record<string, unknown>;
 type LookupCountColumn = "pdl_enrichment_count" | "searchbug_lookup_count";
+type ProviderName = "pdl" | "searchbug";
+
+interface SearchbugPhone {
+  number: string;
+  type: string;
+  carrier_type: string;
+  carrier: string;
+  is_subject_phone: boolean;
+}
+
+interface SearchbugResult {
+  phones: SearchbugPhone[];
+  emails: string[];
+  attempt: {
+    strategy: string;
+    endpoint: string;
+    request_payload: Record<string, unknown>;
+    response_status: number | null;
+    provider_status: string;
+    matched: boolean;
+    likelihood: number | null;
+    matched_fields: string[];
+    latency_ms: number;
+    error: string | null;
+  };
+}
+
+interface LookupCounter {
+  count: number;
+  column: LookupCountColumn | null;
+  usageMonth: string | null;
+}
 
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
@@ -92,64 +129,233 @@ function isNoRowsError(error: unknown): boolean {
   return code === "PGRST116";
 }
 
-async function readLookupCounter(
-  supabase: any,
-  userId: string
-): Promise<{ count: number; column: LookupCountColumn | null }> {
-  const primary = await supabase
-    .from("profiles")
-    .select("pdl_enrichment_count")
-    .eq("user_id", userId)
-    .single();
-
-  if (!primary.error) {
-    return {
-      count: Number(primary.data?.pdl_enrichment_count ?? 0) || 0,
-      column: "pdl_enrichment_count",
-    };
-  }
-  if (isNoRowsError(primary.error)) {
-    return { count: 0, column: "pdl_enrichment_count" };
-  }
-  if (!isMissingColumnError(primary.error, "pdl_enrichment_count")) {
-    console.error("Failed to read enrichment count:", primary.error);
-    return { count: 0, column: null };
-  }
-
-  const legacy = await supabase
-    .from("profiles")
-    .select("searchbug_lookup_count")
-    .eq("user_id", userId)
-    .single();
-
-  if (!legacy.error) {
-    return {
-      count: Number(legacy.data?.searchbug_lookup_count ?? 0) || 0,
-      column: "searchbug_lookup_count",
-    };
-  }
-  if (isNoRowsError(legacy.error)) {
-    return { count: 0, column: "searchbug_lookup_count" };
-  }
-  if (!isMissingColumnError(legacy.error, "searchbug_lookup_count")) {
-    console.error("Failed to read legacy lookup count:", legacy.error);
-  }
-  return { count: 0, column: null };
+function isMissingTableError(error: unknown, tableName: string): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = String((error as { code?: unknown }).code || "");
+  const message = String((error as { message?: unknown }).message || "");
+  return code === "42P01" || message.includes(`relation \"${tableName}\" does not exist`);
 }
 
-async function writeLookupCounter(
-  supabase: any,
-  userId: string,
-  column: LookupCountColumn | null,
-  value: number
-) {
-  if (!column) return;
-  const { error } = await supabase
-    .from("profiles")
-    .update({ [column]: value })
-    .eq("user_id", userId);
-  if (error) {
-    console.error("Failed to increment lookup count:", error);
+function monthStartUTC(date = new Date()): string {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${year}-${month}-01`;
+}
+
+function monthKeyFromDate(value: unknown): string | null {
+  if (typeof value !== "string" || value.length < 7) return null;
+  return value.slice(0, 7);
+}
+
+function normalizeDigits(raw: string): string {
+  return String(raw || "").replace(/\D/g, "");
+}
+
+function normalizePhoneE164(raw: string): string {
+  const digits = normalizeDigits(raw);
+  if (!digits) return "";
+  if (digits.length === 10) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+  return `+${digits}`;
+}
+
+function parseName(fullName: string): {
+  fname: string;
+  mname: string;
+  lname: string;
+} {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { fname: "", mname: "", lname: "" };
+  if (parts.length === 1) return { fname: parts[0], mname: "", lname: "" };
+  if (parts.length === 2) return { fname: parts[0], mname: "", lname: parts[1] };
+  return {
+    fname: parts[0],
+    mname: parts.slice(1, -1).join(" "),
+    lname: parts[parts.length - 1],
+  };
+}
+
+async function callSearchBug(params: {
+  fname: string;
+  lname: string;
+  mname: string;
+  city: string;
+  state: string;
+}): Promise<SearchbugResult> {
+  const endpoint = "https://data.searchbug.com/api/search.aspx";
+  const requestPayload: Record<string, unknown> = {
+    FNAME: params.fname,
+    LNAME: params.lname,
+    MNAME: params.mname || null,
+    CITY: params.city || null,
+    STATE: params.state || null,
+  };
+
+  const apiKey = process.env.SEARCHBUG_API_KEY;
+  const coCode = process.env.SEARCHBUG_CO_CODE;
+  if (!apiKey || !coCode) {
+    return {
+      phones: [],
+      emails: [],
+      attempt: {
+        strategy: "fname_lname_city_state",
+        endpoint,
+        request_payload: requestPayload,
+        response_status: null,
+        provider_status: "not_configured",
+        matched: false,
+        likelihood: null,
+        matched_fields: [],
+        latency_ms: 0,
+        error: "SearchBug API not configured",
+      },
+    };
+  }
+
+  const startMs = Date.now();
+  const searchParams = new URLSearchParams();
+  searchParams.set("CO_CODE", coCode);
+  searchParams.set("PASS", apiKey);
+  searchParams.set("TYPE", "api_ppl");
+  searchParams.set("FORMAT", "JSON");
+  searchParams.set("FNAME", params.fname);
+  searchParams.set("LNAME", params.lname);
+  if (params.mname) searchParams.set("MNAME", params.mname);
+  if (params.city) searchParams.set("CITY", params.city);
+  if (params.state) searchParams.set("STATE", params.state);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: searchParams.toString(),
+    });
+
+    const elapsed = Date.now() - startMs;
+    if (!response.ok) {
+      const text = await response.text();
+      return {
+        phones: [],
+        emails: [],
+        attempt: {
+          strategy: "fname_lname_city_state",
+          endpoint,
+          request_payload: requestPayload,
+          response_status: response.status,
+          provider_status: "http_error",
+          matched: false,
+          likelihood: null,
+          matched_fields: [],
+          latency_ms: elapsed,
+          error: text || `SearchBug HTTP ${response.status}`,
+        },
+      };
+    }
+
+    const data = (await response.json().catch(() => null)) as JsonRecord | null;
+    const rowCount = Number.parseInt(String(data?.rows || "0"), 10) || 0;
+    const people =
+      data && typeof data.people === "object" && data.people
+        ? ((data.people as JsonRecord).person as unknown)
+        : null;
+    const firstResult = Array.isArray(people)
+      ? people[0]
+      : people && typeof people === "object"
+      ? people
+      : null;
+
+    const rawPhones =
+      firstResult && typeof firstResult === "object"
+        ? ((firstResult as JsonRecord).phones as JsonRecord | undefined)?.phone
+        : null;
+    const phoneRows = Array.isArray(rawPhones)
+      ? rawPhones
+      : rawPhones
+      ? [rawPhones]
+      : [];
+
+    const phones: SearchbugPhone[] = [];
+    const phoneSeen = new Set<string>();
+    for (const row of phoneRows) {
+      if (!row || typeof row !== "object") continue;
+      const item = row as JsonRecord;
+      const normalized = normalizePhoneE164(String(item.phoneNumber || ""));
+      if (!normalized || phoneSeen.has(normalized)) continue;
+      phoneSeen.add(normalized);
+      phones.push({
+        number: normalized,
+        type:
+          (typeof item.phoneType === "string" && item.phoneType) ||
+          (typeof item.listingType === "string" && item.listingType) ||
+          "unknown",
+        carrier_type: typeof item.carrierType === "string" ? item.carrierType : "",
+        carrier: typeof item.carrier === "string" ? item.carrier : "",
+        is_subject_phone: item.possibleSubjectPhone === "Yes",
+      });
+    }
+
+    const emailRecords =
+      firstResult && typeof firstResult === "object"
+        ? ((firstResult as JsonRecord).emailRecords as JsonRecord | undefined)
+            ?.emailRecord
+        : null;
+    const emailRows = Array.isArray(emailRecords)
+      ? emailRecords
+      : emailRecords
+      ? [emailRecords]
+      : [];
+
+    const emails: string[] = [];
+    const emailSeen = new Set<string>();
+    for (const rec of emailRows) {
+      if (!rec || typeof rec !== "object") continue;
+      const item = rec as JsonRecord;
+      const emailObj =
+        item.email && typeof item.email === "object"
+          ? (item.email as JsonRecord)
+          : null;
+      const address = typeof emailObj?.emailAddress === "string" ? emailObj.emailAddress.trim() : "";
+      if (!address) continue;
+      const key = address.toLowerCase();
+      if (emailSeen.has(key)) continue;
+      emailSeen.add(key);
+      emails.push(address);
+    }
+
+    return {
+      phones,
+      emails,
+      attempt: {
+        strategy: "fname_lname_city_state",
+        endpoint,
+        request_payload: requestPayload,
+        response_status: response.status,
+        provider_status: rowCount > 0 ? "matched" : "not_found",
+        matched: rowCount > 0,
+        likelihood: null,
+        matched_fields: [],
+        latency_ms: elapsed,
+        error: null,
+      },
+    };
+  } catch (error) {
+    const elapsed = Date.now() - startMs;
+    return {
+      phones: [],
+      emails: [],
+      attempt: {
+        strategy: "fname_lname_city_state",
+        endpoint,
+        request_payload: requestPayload,
+        response_status: null,
+        provider_status: "network_error",
+        matched: false,
+        likelihood: null,
+        matched_fields: [],
+        latency_ms: elapsed,
+        error: error instanceof Error ? error.message : "Unknown SearchBug error",
+      },
+    };
   }
 }
 
@@ -180,6 +386,136 @@ function findPersonInSources(
   }
 
   return null;
+}
+
+async function readLookupCounter(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<LookupCounter> {
+  const primary = await supabase
+    .from("profiles")
+    .select("pdl_enrichment_count,enrichment_usage_month")
+    .eq("user_id", userId)
+    .single();
+
+  if (!primary.error) {
+    return {
+      count: Number(primary.data?.pdl_enrichment_count ?? 0) || 0,
+      column: "pdl_enrichment_count",
+      usageMonth:
+        typeof primary.data?.enrichment_usage_month === "string"
+          ? primary.data.enrichment_usage_month
+          : null,
+    };
+  }
+
+  if (isNoRowsError(primary.error)) {
+    return { count: 0, column: "pdl_enrichment_count", usageMonth: null };
+  }
+
+  const shouldFallbackLegacy =
+    isMissingColumnError(primary.error, "pdl_enrichment_count") ||
+    isMissingColumnError(primary.error, "enrichment_usage_month");
+
+  if (!shouldFallbackLegacy) {
+    console.error("Failed to read enrichment count:", primary.error);
+    return { count: 0, column: null, usageMonth: null };
+  }
+
+  const legacy = await supabase
+    .from("profiles")
+    .select("searchbug_lookup_count,enrichment_usage_month")
+    .eq("user_id", userId)
+    .single();
+
+  if (!legacy.error) {
+    return {
+      count: Number(legacy.data?.searchbug_lookup_count ?? 0) || 0,
+      column: "searchbug_lookup_count",
+      usageMonth:
+        typeof legacy.data?.enrichment_usage_month === "string"
+          ? legacy.data.enrichment_usage_month
+          : null,
+    };
+  }
+
+  if (isNoRowsError(legacy.error)) {
+    return { count: 0, column: "searchbug_lookup_count", usageMonth: null };
+  }
+
+  if (isMissingColumnError(legacy.error, "enrichment_usage_month")) {
+    const legacyNoMonth = await supabase
+      .from("profiles")
+      .select("searchbug_lookup_count")
+      .eq("user_id", userId)
+      .single();
+
+    if (!legacyNoMonth.error) {
+      return {
+        count: Number(legacyNoMonth.data?.searchbug_lookup_count ?? 0) || 0,
+        column: "searchbug_lookup_count",
+        usageMonth: null,
+      };
+    }
+  }
+
+  console.error("Failed to read legacy enrichment count:", legacy.error);
+  return { count: 0, column: null, usageMonth: null };
+}
+
+async function writeLookupCounter(
+  supabase: SupabaseClient,
+  userId: string,
+  column: LookupCountColumn | null,
+  countValue: number,
+  monthStart: string
+) {
+  if (!column) return;
+
+  const payload: Record<string, unknown> = {
+    [column]: countValue,
+    enrichment_usage_month: monthStart,
+  };
+
+  const write = await supabase.from("profiles").update(payload).eq("user_id", userId);
+  if (!write.error) return;
+
+  if (isMissingColumnError(write.error, "enrichment_usage_month")) {
+    const fallback = await supabase
+      .from("profiles")
+      .update({ [column]: countValue })
+      .eq("user_id", userId);
+    if (!fallback.error) return;
+    console.error("Failed to write lookup counter (fallback):", fallback.error);
+    return;
+  }
+
+  console.error("Failed to write lookup counter:", write.error);
+}
+
+function estimatedCost(provider: ProviderName, matched: boolean): number {
+  if (!matched) return 0;
+  const searchbugCost = Number(process.env.SEARCHBUG_ESTIMATED_HIT_COST_USD || "0.76");
+  const pdlCost = Number(process.env.PDL_ESTIMATED_MATCH_COST_USD || "0.28");
+  if (provider === "searchbug") return Number.isFinite(searchbugCost) ? searchbugCost : 0;
+  return Number.isFinite(pdlCost) ? pdlCost : 0;
+}
+
+async function insertUsageLogs(
+  supabase: SupabaseClient,
+  rows: Array<Record<string, unknown>>
+) {
+  if (rows.length === 0) return;
+  const table = "contact_enrichment_api_calls";
+  const { error } = await supabase.from(table).insert(rows);
+  if (!error) return;
+  if (isMissingTableError(error, table)) {
+    console.warn(
+      `[Lookup] Usage table '${table}' is missing. Run SQL migration to enable enrichment usage logging.`
+    );
+    return;
+  }
+  console.error("Failed to insert contact enrichment logs:", error);
 }
 
 export async function POST(request: NextRequest) {
@@ -246,8 +582,16 @@ export async function POST(request: NextRequest) {
         : null;
 
     const lookupCounter = await readLookupCounter(supabase, user.id);
-    const currentCount = lookupCounter.count;
     const lookupLimit = 10;
+    const activeMonthStart = monthStartUTC();
+    const activeMonthKey = activeMonthStart.slice(0, 7);
+    const profileMonthKey = monthKeyFromDate(lookupCounter.usageMonth);
+
+    let currentCount = lookupCounter.count;
+    if (profileMonthKey !== activeMonthKey) {
+      currentCount = 0;
+      await writeLookupCounter(supabase, user.id, lookupCounter.column, 0, activeMonthStart);
+    }
 
     if (sourceColumn && person.pdl_lookup_at && person.pdl_enrichment) {
       const pdlSummary =
@@ -285,6 +629,9 @@ export async function POST(request: NextRequest) {
                     : null,
               }
             : null,
+        provider_results: Array.isArray(person.contact_enrichment_sources)
+          ? person.contact_enrichment_sources
+          : [],
         lookupCount: currentCount,
         lookupLimit,
       });
@@ -292,7 +639,13 @@ export async function POST(request: NextRequest) {
 
     if (currentCount >= lookupLimit) {
       return NextResponse.json(
-        { error: "Phone lookup limit reached", code: "LOOKUP_LIMIT_REACHED" },
+        {
+          error: "Monthly enrichment limit reached",
+          code: "LOOKUP_LIMIT_REACHED",
+          lookupCount: currentCount,
+          lookupLimit,
+          lookupMonth: activeMonthStart,
+        },
         { status: 429 }
       );
     }
@@ -309,19 +662,137 @@ export async function POST(request: NextRequest) {
       restaurant.llc_name ||
       null;
 
-    const pdlResult = await callPeopleDataLabsEnrichment({
+    const { fname, mname, lname } = parseName(String(personName));
+    const city = String(restaurant.city || "");
+    const state = String(restaurant.state || "");
+
+    const pdlStart = Date.now();
+    const pdlPromise = callPeopleDataLabsEnrichment({
       personName: readName(person) || String(personName),
       phone: existingPersonPhone,
       company,
-      city: restaurant.city || null,
-      state: restaurant.state || null,
+      city: city || null,
+      state: state || null,
       postalCode: restaurant.zip_code || null,
     });
 
-    const bestScored = pdlResult.scored_phones[0] || null;
+    const shouldCallSearchbug = Boolean(process.env.SEARCHBUG_API_KEY && process.env.SEARCHBUG_CO_CODE);
+    const searchbugStart = Date.now();
+    const searchbugPromise = shouldCallSearchbug
+      ? callSearchBug({ fname, lname, mname, city, state })
+      : Promise.resolve<SearchbugResult | null>(null);
+
+    const [pdlSettled, searchbugSettled] = await Promise.allSettled([
+      pdlPromise,
+      searchbugPromise,
+    ]);
+
+    if (pdlSettled.status === "rejected") {
+      throw pdlSettled.reason;
+    }
+
+    const pdlResult = pdlSettled.value;
+    const pdlLatency = Date.now() - pdlStart;
+    const searchbugResult =
+      searchbugSettled.status === "fulfilled" ? searchbugSettled.value : null;
+    const searchbugLatency = Date.now() - searchbugStart;
+
+    const pdlMatched = pdlResult.summary.status === "matched";
+    const pdlAttempt = {
+      strategy: pdlResult.summary.selected_strategy || "none",
+      endpoint: "https://api.peopledatalabs.com/v5/person/enrich",
+      request_payload: {
+        personName: readName(person) || String(personName),
+        phone: existingPersonPhone || null,
+        company: company || null,
+        city: city || null,
+        state: state || null,
+        postalCode: restaurant.zip_code || null,
+      },
+      response_status: pdlMatched ? 200 : 404,
+      provider_status: pdlMatched ? "matched" : "not_found",
+      matched: pdlMatched,
+      likelihood: pdlResult.summary.likelihood,
+      matched_fields: pdlResult.summary.matched_fields || [],
+      latency_ms: pdlLatency,
+      error: null,
+    };
+
+    const searchbugMatched = Boolean(
+      searchbugResult &&
+        (searchbugResult.attempt.matched ||
+          searchbugResult.phones.length > 0 ||
+          searchbugResult.emails.length > 0)
+    );
+
+    const mergedPhoneMap = new Map<string, SearchbugPhone>();
+    for (const p of pdlResult.phones) {
+      const key = normalizeDigits(String(p.number || ""));
+      if (!key || mergedPhoneMap.has(key)) continue;
+      mergedPhoneMap.set(key, {
+        number: String(p.number || ""),
+        type: String(p.type || "unknown"),
+        carrier_type: String(p.carrier_type || ""),
+        carrier: String(p.carrier || ""),
+        is_subject_phone: Boolean(p.is_subject_phone),
+      });
+    }
+    for (const p of searchbugResult?.phones || []) {
+      const key = normalizeDigits(p.number);
+      if (!key || mergedPhoneMap.has(key)) continue;
+      mergedPhoneMap.set(key, p);
+    }
+    const mergedPhones = Array.from(mergedPhoneMap.values());
+
+    const mergedEmailSeen = new Set<string>();
+    const mergedEmails: string[] = [];
+    for (const email of [...pdlResult.emails, ...(searchbugResult?.emails || [])]) {
+      const cleaned = String(email || "").trim();
+      if (!cleaned) continue;
+      const k = cleaned.toLowerCase();
+      if (mergedEmailSeen.has(k)) continue;
+      mergedEmailSeen.add(k);
+      mergedEmails.push(cleaned);
+    }
+
+    const scoredMap = new Map<string, { number: string; confidence: number; type: string; sources: string[]; isSubjectPhone: boolean }>();
+    for (const phone of pdlResult.scored_phones) {
+      const key = normalizeDigits(String(phone.number || ""));
+      if (!key) continue;
+      scoredMap.set(key, {
+        number: String(phone.number || ""),
+        confidence: Number(phone.confidence || 0),
+        type: String(phone.type || "unknown"),
+        sources: Array.isArray(phone.sources) ? phone.sources : ["pdl"],
+        isSubjectPhone: Boolean(phone.isSubjectPhone),
+      });
+    }
+    for (const phone of searchbugResult?.phones || []) {
+      const key = normalizeDigits(phone.number);
+      if (!key) continue;
+      if (scoredMap.has(key)) {
+        const existing = scoredMap.get(key);
+        if (existing && !existing.sources.includes("searchbug")) {
+          existing.sources = [...existing.sources, "searchbug"];
+          existing.confidence = Math.min(1, Number((existing.confidence + 0.05).toFixed(2)));
+          scoredMap.set(key, existing);
+        }
+        continue;
+      }
+      scoredMap.set(key, {
+        number: phone.number,
+        confidence: 0.52,
+        type: phone.type || "unknown",
+        sources: ["searchbug"],
+        isSubjectPhone: phone.is_subject_phone,
+      });
+    }
+
+    const scoredPhones = Array.from(scoredMap.values()).sort((a, b) => b.confidence - a.confidence);
+    const bestScored = scoredPhones[0] || null;
     const bestPhone = bestScored?.number || "";
     const bestPhoneType = bestScored?.type || "";
-    const bestEmail = pdlResult.emails[0] || null;
+    const bestEmail = mergedEmails[0] || null;
 
     const contactInfo = {
       ...personContactInfo,
@@ -334,13 +805,11 @@ export async function POST(request: NextRequest) {
         (typeof personContactInfo?.email === "string" ? personContactInfo.email : null),
     };
 
-    const lookedUpAt = new Date().toISOString();
     const summaryWithLocalDiagnostics: PDLEnrichmentSummary = {
       ...pdlResult.summary,
       diagnostics: {
         ...(pdlResult.summary.diagnostics || {
-          provider_outcome:
-            pdlResult.summary.status === "matched" ? "matched" : "not_found",
+          provider_outcome: pdlResult.summary.status === "matched" ? "matched" : "not_found",
           contact_outcome:
             pdlResult.summary.availability_only
               ? "availability_only"
@@ -359,8 +828,108 @@ export async function POST(request: NextRequest) {
             | null) ?? null,
       },
     };
-    const matched = summaryWithLocalDiagnostics.status === "matched";
 
+    const providerSummaries = [
+      {
+        provider: "pdl",
+        phone_count: pdlResult.phones.length,
+        email_count: pdlResult.emails.length,
+        attempts: [pdlAttempt],
+        summary: summaryWithLocalDiagnostics,
+      },
+      ...(searchbugResult
+        ? [
+            {
+              provider: "searchbug",
+              phone_count: searchbugResult.phones.length,
+              email_count: searchbugResult.emails.length,
+              attempts: [searchbugResult.attempt],
+              summary: null,
+            },
+          ]
+        : []),
+    ];
+
+    const lookupId = randomUUID();
+    const baseLog = {
+      lookup_id: lookupId,
+      user_id: user.id,
+      restaurant_id: String(restaurantId),
+      restaurant_name:
+        restaurant.restaurant_name ||
+        restaurant.dba_name ||
+        restaurant.business_entity_name ||
+        restaurant.llc_name ||
+        null,
+      person_name: String(personName),
+      city: restaurant.city || null,
+      state: restaurant.state || null,
+      lat:
+        typeof (restaurant as JsonRecord).lat === "number"
+          ? (restaurant as JsonRecord).lat
+          : typeof (restaurant as JsonRecord).latitude === "number"
+          ? (restaurant as JsonRecord).latitude
+          : null,
+      lon:
+        typeof (restaurant as JsonRecord).lon === "number"
+          ? (restaurant as JsonRecord).lon
+          : typeof (restaurant as JsonRecord).longitude === "number"
+          ? (restaurant as JsonRecord).longitude
+          : null,
+    };
+
+    const pdlCost = estimatedCost("pdl", pdlAttempt.matched);
+    const usageRows: Array<Record<string, unknown>> = [
+      {
+        ...baseLog,
+        provider: "pdl",
+        endpoint: pdlAttempt.endpoint,
+        request_strategy: pdlAttempt.strategy,
+        request_payload: pdlAttempt.request_payload,
+        response_status: pdlAttempt.response_status,
+        provider_status: pdlAttempt.provider_status,
+        matched: pdlAttempt.matched,
+        likelihood: pdlAttempt.likelihood,
+        phone_count: pdlResult.phones.length,
+        email_count: pdlResult.emails.length,
+        latency_ms: pdlAttempt.latency_ms,
+        is_billable: pdlCost > 0,
+        estimated_cost_usd: Number(pdlCost.toFixed(4)),
+        error: pdlAttempt.error,
+        response_summary: {
+          matched_fields: pdlAttempt.matched_fields,
+          summary: summaryWithLocalDiagnostics,
+        },
+      },
+    ];
+
+    if (searchbugResult) {
+      const sbCost = estimatedCost("searchbug", searchbugMatched);
+      usageRows.push({
+        ...baseLog,
+        provider: "searchbug",
+        endpoint: searchbugResult.attempt.endpoint,
+        request_strategy: searchbugResult.attempt.strategy,
+        request_payload: searchbugResult.attempt.request_payload,
+        response_status: searchbugResult.attempt.response_status,
+        provider_status: searchbugResult.attempt.provider_status,
+        matched: searchbugMatched,
+        likelihood: null,
+        phone_count: searchbugResult.phones.length,
+        email_count: searchbugResult.emails.length,
+        latency_ms: searchbugResult.attempt.latency_ms || searchbugLatency,
+        is_billable: sbCost > 0,
+        estimated_cost_usd: Number(sbCost.toFixed(4)),
+        error: searchbugResult.attempt.error,
+        response_summary: {
+          matched_fields: searchbugResult.attempt.matched_fields,
+        },
+      });
+    }
+
+    await insertUsageLogs(supabase, usageRows);
+
+    const lookedUpAt = new Date().toISOString();
     if (sourceColumn && people && personIndex >= 0) {
       people[personIndex] = {
         ...person,
@@ -368,7 +937,10 @@ export async function POST(request: NextRequest) {
         pdl_enrichment: summaryWithLocalDiagnostics,
         pdl_phones: pdlResult.phones,
         pdl_emails: pdlResult.emails,
-        scored_phones: pdlResult.scored_phones,
+        searchbug_phones: searchbugResult?.phones || [],
+        searchbug_emails: searchbugResult?.emails || [],
+        contact_enrichment_sources: providerSummaries,
+        scored_phones: scoredPhones,
         phone_number: bestPhone || person.phone_number || null,
         phone_type: bestPhoneType || person.phone_type || null,
         contact_info: contactInfo,
@@ -383,24 +955,23 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    let nextLookupCount = currentCount;
-    if (matched) {
-      nextLookupCount = currentCount + 1;
-      await writeLookupCounter(
-        supabase,
-        user.id,
-        lookupCounter.column,
-        nextLookupCount
-      );
-    }
+    const nextLookupCount = currentCount + 1;
+    await writeLookupCounter(
+      supabase,
+      user.id,
+      lookupCounter.column,
+      nextLookupCount,
+      activeMonthStart
+    );
 
     return NextResponse.json({
       provider: "peopledatalabs",
-      matched,
-      phones: pdlResult.phones,
-      emails: pdlResult.emails,
-      scored_phones: pdlResult.scored_phones,
+      matched: pdlMatched || searchbugMatched,
+      phones: mergedPhones,
+      emails: mergedEmails,
+      scored_phones: scoredPhones,
       pdl_enrichment: summaryWithLocalDiagnostics,
+      provider_results: providerSummaries,
       cached: false,
       phone_number:
         bestPhone ||
@@ -410,6 +981,7 @@ export async function POST(request: NextRequest) {
       contact_info: contactInfo,
       lookupCount: nextLookupCount,
       lookupLimit,
+      lookupMonth: activeMonthStart,
     });
   } catch (e) {
     console.error("Lookup error:", e);

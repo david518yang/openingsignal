@@ -141,6 +141,18 @@ export interface Restaurant {
   opening_estimate_method?: 'weak_signals' | 'review_based' | 'permit_based' | 'filing_based' | 'direct_source' | string;
 }
 
+export interface RestaurantEvidenceRow {
+  id: string;
+  restaurant_id: string | number;
+  source: string | null;
+  raw_data: unknown;
+  collected_at: string | null;
+}
+
+export interface RestaurantDetailResponse extends Restaurant {
+  evidence?: unknown;
+}
+
 export interface FilterOptions {
   confidence_options: string[];
   concept_type_options: string[];
@@ -273,7 +285,7 @@ export class RestaurantAPI {
     }
   }
 
-  async getRestaurant(id: string | number): Promise<Restaurant> {
+  async getRestaurant(id: string | number): Promise<RestaurantDetailResponse> {
     const response = await fetch(`${this.baseUrl}/api/restaurants/${id}`);
     if (!response.ok) {
       throw new Error(`Failed to fetch restaurant: ${response.statusText}`);
@@ -475,8 +487,25 @@ export interface ContactEnrichmentResult {
   phone_type: string | null;
   contact_info: { phone: string | null; email: string | null } | null;
   pdl_enrichment?: PDLEnrichmentSummary;
+  provider_results?: Array<{
+    provider: "searchbug" | "pdl";
+    phone_count: number;
+    email_count: number;
+    attempts: Array<{
+      strategy: string;
+      provider_status: string;
+      response_status: number | null;
+      matched: boolean;
+      likelihood: number | null;
+      matched_fields: string[];
+      latency_ms: number;
+      error: string | null;
+    }>;
+    summary: Record<string, unknown> | null;
+  }>;
   lookupCount?: number;
   lookupLimit?: number;
+  lookupMonth?: string;
 }
 
 export async function enrichContact(
