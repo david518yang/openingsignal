@@ -611,7 +611,7 @@ export function RestaurantDetailPanel({
           personIndex,
           isLimitReached
             ? "Phone lookup limit reached"
-            : "Unable to load contact details right now."
+            : "Enrichment failed \u2014 try again later."
         );
         return next;
       });
@@ -1508,8 +1508,10 @@ export function RestaurantDetailPanel({
                                     >
                                       {phoneDisplay}
                                     </a>
+                                  ) : mergedPerson.pdl_lookup_at ? (
+                                    <span className="text-gray-500 italic">No phone found</span>
                                   ) : (
-                                    <span className="text-gray-400">Not available</span>
+                                    <span className="text-gray-400">&mdash;</span>
                                   )}
                                 </div>
 
@@ -1524,8 +1526,10 @@ export function RestaurantDetailPanel({
                                     >
                                       {primaryEmail}
                                     </a>
+                                  ) : mergedPerson.pdl_lookup_at ? (
+                                    <span className="text-gray-500 italic">No email found</span>
                                   ) : (
-                                    <span className="text-gray-400">Not available</span>
+                                    <span className="text-gray-400">&mdash;</span>
                                   )}
                                 </div>
 
@@ -1594,15 +1598,14 @@ export function RestaurantDetailPanel({
                               )}
                             </div>
 
-                            <p className="mt-1 text-[11px] text-gray-500">
-                              {statusText}
-                              {lastEnrichedAt ? ` • Updated ${lastEnrichedAt}` : ""}
-                            </p>
-
-                            {/* Search error */}
-                            {searchErrors.has(idx) && (
+                            {searchErrors.has(idx) ? (
                               <p className="mt-1 text-[11px] text-red-600">
                                 {searchErrors.get(idx)}
+                              </p>
+                            ) : (
+                              <p className="mt-1 text-[11px] text-gray-500">
+                                {statusText}
+                                {lastEnrichedAt ? ` \u2022 Updated ${lastEnrichedAt}` : ""}
                               </p>
                             )}
                           </div>
