@@ -169,30 +169,6 @@ const heroLeadSignals = [
   },
 ];
 
-const stagePlaybook = [
-  {
-    stage: "Entity Filed",
-    window: "Early planning",
-    signal: "New LLC/corp + restaurant intent indicators",
-    action: "Lead with planning systems and setup partners",
-    tone: "bg-slate-200 text-slate-700",
-  },
-  {
-    stage: "Permit + Build-Out",
-    window: "Build phase",
-    signal: "Kitchen, MEP, and TI permits with budget scope",
-    action: "Position equipment, POS, and infrastructure offers",
-    tone: "bg-amber-100 text-amber-800",
-  },
-  {
-    stage: "Pre-Opening Ops",
-    window: "Launch prep",
-    signal: "Health pre-inspection, ABC progress, hiring bursts",
-    action: "Close payroll, distribution, and launch enablement",
-    tone: "bg-emerald-100 text-emerald-800",
-  },
-];
-
 export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
   const router = useRouter();
@@ -638,47 +614,6 @@ export default function LandingPage() {
                     </p>
                   </div>
                 </motion.article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="px-4 pb-12 sm:px-8 sm:pb-16 lg:px-14">
-          <div className="mx-auto max-w-7xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-              Pre-opening stage intelligence
-            </p>
-            <h3 className="mt-2 text-2xl font-semibold text-slate-900 sm:text-3xl">
-              Know what to sell at every opening stage
-            </h3>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
-              Openingsignal tracks progression from legal setup through
-              build-out and launch readiness, so your team can sequence outreach
-              around actual readiness instead of guessing timing.
-            </p>
-
-            <div className="mt-6 grid gap-3 md:grid-cols-3">
-              {stagePlaybook.map((step) => (
-                <div
-                  key={step.stage}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
-                >
-                  <span
-                    className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${step.tone}`}
-                  >
-                    {step.stage}
-                  </span>
-                  <p className="mt-3 text-sm font-semibold text-slate-900">
-                    {step.window}
-                  </p>
-                  <p className="mt-2 text-sm text-slate-600">{step.signal}</p>
-                  <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Best move
-                    </p>
-                    <p className="mt-1 text-sm text-slate-800">{step.action}</p>
-                  </div>
-                </div>
               ))}
             </div>
           </div>
