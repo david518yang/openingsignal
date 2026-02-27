@@ -712,10 +712,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     });
   };
 
-  const handleViewDetails = (restaurant: Restaurant) => {
-    openDetailPanel(restaurant);
-  };
-
   const updateSavedState = (
     restaurantId: string | number,
     saved: boolean,
@@ -1291,19 +1287,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
                   {isMobileLeadSheetExpanded && (
                     <div className="max-h-[46vh] space-y-2 overflow-y-auto px-2 pb-2 pt-2">
-                      {selectedRestaurant && (
-                        <button
-                          type="button"
-                          onClick={() => handleViewDetails(selectedRestaurant)}
-                          className="w-full rounded-lg border border-blue-200 bg-blue-50 px-2 py-1.5 text-left text-xs font-medium text-blue-700"
-                        >
-                          Selected:{" "}
-                          {selectedRestaurant.restaurant_name ||
-                            selectedRestaurant.dba_name ||
-                            selectedRestaurant.llc_name}
-                        </button>
-                      )}
-
                       {loading ? (
                         <div className="px-2 py-3 text-center text-sm text-gray-600">
                           Loading restaurants...
@@ -1752,85 +1735,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             onRestaurantDeselect={() => setSelectedRestaurant(null)}
             onRestaurantsUpdate={handleRestaurantsUpdate}
           />
-
-          {/* Desktop Selected Restaurant Card - appears at bottom of map when restaurant selected */}
-          {selectedRestaurant && (
-            <div className="absolute bottom-4 left-4 right-4 z-40 hidden md:block">
-              <div className="bg-white rounded-lg shadow-xl border border-gray-200 p-4 max-w-2xl mx-auto hover:shadow-2xl transition-shadow duration-200">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-lg font-bold text-gray-900 truncate">
-                      {selectedRestaurant.restaurant_name ||
-                        selectedRestaurant.dba_name ||
-                        selectedRestaurant.llc_name}
-                    </h3>
-                    <p className="text-sm text-gray-600 mt-1">
-                      {selectedRestaurant.address}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedRestaurant(null)}
-                    className="p-1 h-8 w-8 flex-shrink-0 hover:bg-gray-100 rounded-full"
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-gray-500">Confidence:</span>
-                    <span className="font-medium">
-                      {selectedRestaurant.confidence_score?.toFixed(0) || 0}
-                      /100
-                    </span>
-                  </div>
-
-                  {selectedRestaurant.concept_type && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500">Type:</span>
-                      <span className="font-medium capitalize">
-                        {selectedRestaurant.concept_type.replace("_", " ")}
-                      </span>
-                    </div>
-                  )}
-
-                  {selectedRestaurant.start_date && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500">Start Date:</span>
-                      <span className="font-medium">
-                        {new Date(
-                          selectedRestaurant.start_date
-                        ).toLocaleDateString()}
-                      </span>
-                    </div>
-                  )}
-
-                  {selectedRestaurant.alcohol_license_status && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500">Alcohol:</span>
-                      <span className="font-medium capitalize">
-                        {selectedRestaurant.alcohol_license_status}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="mt-3 pt-3 border-t border-gray-200">
-                  <Button
-                    onClick={() => {
-                      handleViewDetails(selectedRestaurant);
-                    }}
-                    className="w-full"
-                    size="sm"
-                  >
-                    View Details
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

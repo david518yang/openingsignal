@@ -755,7 +755,7 @@ export function RestaurantDetailPanel({
       </div>
 
       {/* Scrollable Content */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 pb-3 md:px-4 md:pb-4">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 md:px-4 md:pb-4">
 
         <div className="space-y-3 md:space-y-4">
           {/* Overview Section */}
@@ -1330,13 +1330,23 @@ export function RestaurantDetailPanel({
                   {leadNotableFlags.length > 0 && (
                     <div className="space-y-1">
                       <p className="text-xs font-medium text-gray-600">Notable Flags</p>
-                      <div className="flex items-center gap-1 flex-wrap">
-                        {leadNotableFlags.map((flag: string, idx: number) => (
-                          <Badge key={`${flag}-${idx}`} variant="outline" className="text-[11px] h-5 bg-white">
-                            {formatSnakeCaseLabel(flag) || flag}
-                          </Badge>
-                        ))}
-                      </div>
+                      <ul className="space-y-1.5">
+                        {leadNotableFlags.map((flag: string, idx: number) => {
+                          const text = flag.includes("_")
+                            ? formatSnakeCaseLabel(flag) || flag
+                            : flag;
+                          return (
+                            <li
+                              key={`${flag}-${idx}`}
+                              className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5"
+                            >
+                              <p className="text-xs leading-5 text-amber-900 break-words">
+                                {text}
+                              </p>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
                   )}
                 </div>
@@ -1367,11 +1377,11 @@ export function RestaurantDetailPanel({
                     <div className="space-y-1.5">
                       {opportunities.map((opp, idx: number) => (
                         <div key={`${opp.industry || "opp"}-${idx}`} className="rounded-lg border border-gray-200 bg-gray-50 p-2.5">
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <p className="text-sm font-medium text-gray-900">
+                          <div className="mb-1 flex items-start justify-between gap-2">
+                            <p className="min-w-0 flex-1 pr-1 text-sm font-medium leading-tight text-gray-900">
                               {opp.industry_label || formatSnakeCaseLabel(opp.industry) || "Opportunity"}
                             </p>
-                            <div className="flex items-center gap-1">
+                            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                               <Badge
                                 variant="outline"
                                 className={cn("text-[11px] h-5", getOpportunityStrengthClass(opp.signal_strength))}
@@ -1386,7 +1396,11 @@ export function RestaurantDetailPanel({
                               </Badge>
                             </div>
                           </div>
-                          {opp.reason && <p className="text-xs text-gray-700">{opp.reason}</p>}
+                          {opp.reason && (
+                            <p className="break-words text-xs leading-5 text-gray-700">
+                              {opp.reason}
+                            </p>
+                          )}
                         </div>
                       ))}
                     </div>
