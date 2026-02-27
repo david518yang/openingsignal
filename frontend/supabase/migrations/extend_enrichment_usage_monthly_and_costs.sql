@@ -21,7 +21,9 @@ ON contact_enrichment_api_calls(lookup_id);
 CREATE INDEX IF NOT EXISTS idx_contact_enrichment_api_calls_billable_created
 ON contact_enrichment_api_calls(is_billable, created_at DESC);
 
-CREATE OR REPLACE VIEW openingsignal_admin_map AS
+DROP VIEW IF EXISTS openingsignal_admin_map;
+
+CREATE VIEW openingsignal_admin_map AS
 SELECT
   id,
   lookup_id,

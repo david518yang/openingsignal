@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
 import {
   callPeopleDataLabsEnrichment,
+  type PDLEnrichmentResult,
   type PDLEnrichmentSummary,
 } from "./providers";
 
@@ -172,6 +173,58 @@ function parseName(fullName: string): {
     fname: parts[0],
     mname: parts.slice(1, -1).join(" "),
     lname: parts[parts.length - 1],
+  };
+}
+
+function buildUnavailablePDLSummary(reason: string | null): PDLEnrichmentSummary {
+  return {
+    provider: "peopledatalabs",
+    status: "not_found",
+    attempted_strategies: [],
+    selected_strategy: null,
+    likelihood: null,
+    matched_fields: [],
+    confidence: 0,
+    confidence_breakdown: {
+      likelihood: 0,
+      matched: 0,
+      corroboration: 0,
+      recency: 0,
+      availability: 0,
+    },
+    strongest_signals: [],
+    contact_presence: {
+      mobile_phone: false,
+      phone_numbers: false,
+      emails: false,
+      personal_emails: false,
+      recommended_personal_email: false,
+      work_email: false,
+      linkedin_url: false,
+    },
+    availability_only: false,
+    diagnostics: {
+      provider_outcome: "not_found",
+      contact_outcome: "none",
+      attempted_strategy_count: 0,
+      matched_field_count: 0,
+      decision: "no_provider_match",
+      rejection_reason: reason,
+      response_200_count: 0,
+      response_404_count: 0,
+      selected_strategy_pass: null,
+      selected_min_likelihood: null,
+    },
+    person: {
+      id: null,
+      full_name: null,
+      job_title: null,
+      job_company_name: null,
+      linkedin_url: null,
+      location_name: null,
+      job_last_verified: null,
+      job_last_changed: null,
+    },
   };
 }
 
@@ -666,17 +719,27 @@ export async function POST(request: NextRequest) {
     const city = String(restaurant.city || "");
     const state = String(restaurant.state || "");
 
-    const pdlStart = Date.now();
-    const pdlPromise = callPeopleDataLabsEnrichment({
-      personName: readName(person) || String(personName),
-      phone: existingPersonPhone,
-      company,
-      city: city || null,
-      state: state || null,
-      postalCode: restaurant.zip_code || null,
-    });
-
+    const shouldCallPDL = Boolean(process.env.PEOPLEDATALABS_API_KEY?.trim());
     const shouldCallSearchbug = Boolean(process.env.SEARCHBUG_API_KEY && process.env.SEARCHBUG_CO_CODE);
+    if (!shouldCallPDL && !shouldCallSearchbug) {
+      return NextResponse.json(
+        { error: "No enrichment providers are configured" },
+        { status: 500 }
+      );
+    }
+
+    const pdlStart = Date.now();
+    const pdlPromise = shouldCallPDL
+      ? callPeopleDataLabsEnrichment({
+          personName: readName(person) || String(personName),
+          phone: existingPersonPhone,
+          company,
+          city: city || null,
+          state: state || null,
+          postalCode: restaurant.zip_code || null,
+        })
+      : Promise.resolve<PDLEnrichmentResult | null>(null);
+
     const searchbugStart = Date.now();
     const searchbugPromise = shouldCallSearchbug
       ? callSearchBug({ fname, lname, mname, city, state })
@@ -687,19 +750,33 @@ export async function POST(request: NextRequest) {
       searchbugPromise,
     ]);
 
-    if (pdlSettled.status === "rejected") {
-      throw pdlSettled.reason;
-    }
+    const pdlError =
+      pdlSettled.status === "rejected"
+        ? pdlSettled.reason instanceof Error
+          ? pdlSettled.reason.message
+          : "People Data Labs enrichment failed"
+        : !shouldCallPDL
+        ? "People Data Labs API is not configured"
+        : null;
+    const pdlResult =
+      pdlSettled.status === "fulfilled" ? pdlSettled.value : null;
+    const effectivePdlResult: PDLEnrichmentResult =
+      pdlResult || {
+        provider: "peopledatalabs",
+        phones: [],
+        emails: [],
+        scored_phones: [],
+        summary: buildUnavailablePDLSummary(pdlError),
+      };
 
-    const pdlResult = pdlSettled.value;
     const pdlLatency = Date.now() - pdlStart;
     const searchbugResult =
       searchbugSettled.status === "fulfilled" ? searchbugSettled.value : null;
     const searchbugLatency = Date.now() - searchbugStart;
 
-    const pdlMatched = pdlResult.summary.status === "matched";
+    const pdlMatched = effectivePdlResult.summary.status === "matched";
     const pdlAttempt = {
-      strategy: pdlResult.summary.selected_strategy || "none",
+      strategy: effectivePdlResult.summary.selected_strategy || "none",
       endpoint: "https://api.peopledatalabs.com/v5/person/enrich",
       request_payload: {
         personName: readName(person) || String(personName),
@@ -709,13 +786,19 @@ export async function POST(request: NextRequest) {
         state: state || null,
         postalCode: restaurant.zip_code || null,
       },
-      response_status: pdlMatched ? 200 : 404,
-      provider_status: pdlMatched ? "matched" : "not_found",
+      response_status: !shouldCallPDL ? null : pdlError ? 500 : pdlMatched ? 200 : 404,
+      provider_status: !shouldCallPDL
+        ? "not_configured"
+        : pdlError
+        ? "error"
+        : pdlMatched
+        ? "matched"
+        : "not_found",
       matched: pdlMatched,
-      likelihood: pdlResult.summary.likelihood,
-      matched_fields: pdlResult.summary.matched_fields || [],
+      likelihood: effectivePdlResult.summary.likelihood,
+      matched_fields: effectivePdlResult.summary.matched_fields || [],
       latency_ms: pdlLatency,
-      error: null,
+      error: pdlError,
     };
 
     const searchbugMatched = Boolean(
@@ -726,7 +809,7 @@ export async function POST(request: NextRequest) {
     );
 
     const mergedPhoneMap = new Map<string, SearchbugPhone>();
-    for (const p of pdlResult.phones) {
+    for (const p of effectivePdlResult.phones) {
       const key = normalizeDigits(String(p.number || ""));
       if (!key || mergedPhoneMap.has(key)) continue;
       mergedPhoneMap.set(key, {
@@ -746,7 +829,7 @@ export async function POST(request: NextRequest) {
 
     const mergedEmailSeen = new Set<string>();
     const mergedEmails: string[] = [];
-    for (const email of [...pdlResult.emails, ...(searchbugResult?.emails || [])]) {
+    for (const email of [...effectivePdlResult.emails, ...(searchbugResult?.emails || [])]) {
       const cleaned = String(email || "").trim();
       if (!cleaned) continue;
       const k = cleaned.toLowerCase();
@@ -756,7 +839,7 @@ export async function POST(request: NextRequest) {
     }
 
     const scoredMap = new Map<string, { number: string; confidence: number; type: string; sources: string[]; isSubjectPhone: boolean }>();
-    for (const phone of pdlResult.scored_phones) {
+    for (const phone of effectivePdlResult.scored_phones) {
       const key = normalizeDigits(String(phone.number || ""));
       if (!key) continue;
       scoredMap.set(key, {
@@ -806,18 +889,19 @@ export async function POST(request: NextRequest) {
     };
 
     const summaryWithLocalDiagnostics: PDLEnrichmentSummary = {
-      ...pdlResult.summary,
+      ...effectivePdlResult.summary,
       diagnostics: {
-        ...(pdlResult.summary.diagnostics || {
-          provider_outcome: pdlResult.summary.status === "matched" ? "matched" : "not_found",
+        ...(effectivePdlResult.summary.diagnostics || {
+          provider_outcome:
+            effectivePdlResult.summary.status === "matched" ? "matched" : "not_found",
           contact_outcome:
-            pdlResult.summary.availability_only
+            effectivePdlResult.summary.availability_only
               ? "availability_only"
-              : pdlResult.phones.length > 0 || pdlResult.emails.length > 0
+              : effectivePdlResult.phones.length > 0 || effectivePdlResult.emails.length > 0
               ? "direct_contact"
               : "none",
-          attempted_strategy_count: pdlResult.summary.attempted_strategies.length,
-          matched_field_count: pdlResult.summary.matched_fields.length,
+          attempted_strategy_count: effectivePdlResult.summary.attempted_strategies.length,
+          matched_field_count: effectivePdlResult.summary.matched_fields.length,
         }),
         local_match_mode: localMatchMode,
         local_source:
@@ -832,8 +916,8 @@ export async function POST(request: NextRequest) {
     const providerSummaries = [
       {
         provider: "pdl",
-        phone_count: pdlResult.phones.length,
-        email_count: pdlResult.emails.length,
+        phone_count: effectivePdlResult.phones.length,
+        email_count: effectivePdlResult.emails.length,
         attempts: [pdlAttempt],
         summary: summaryWithLocalDiagnostics,
       },
@@ -890,8 +974,8 @@ export async function POST(request: NextRequest) {
         provider_status: pdlAttempt.provider_status,
         matched: pdlAttempt.matched,
         likelihood: pdlAttempt.likelihood,
-        phone_count: pdlResult.phones.length,
-        email_count: pdlResult.emails.length,
+        phone_count: effectivePdlResult.phones.length,
+        email_count: effectivePdlResult.emails.length,
         latency_ms: pdlAttempt.latency_ms,
         is_billable: pdlCost > 0,
         estimated_cost_usd: Number(pdlCost.toFixed(4)),
@@ -935,8 +1019,8 @@ export async function POST(request: NextRequest) {
         ...person,
         pdl_lookup_at: lookedUpAt,
         pdl_enrichment: summaryWithLocalDiagnostics,
-        pdl_phones: pdlResult.phones,
-        pdl_emails: pdlResult.emails,
+        pdl_phones: effectivePdlResult.phones,
+        pdl_emails: effectivePdlResult.emails,
         searchbug_phones: searchbugResult?.phones || [],
         searchbug_emails: searchbugResult?.emails || [],
         contact_enrichment_sources: providerSummaries,
