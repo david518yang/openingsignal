@@ -55,7 +55,7 @@ export default function JoinTeamPage() {
 
         const data = await response.json();
         setTeam(data.team);
-      } catch (err) {
+      } catch {
         setError("Failed to load team info");
       } finally {
         setLoading(false);
@@ -105,9 +105,9 @@ export default function JoinTeamPage() {
 
       // Redirect to onboarding after short delay
       setTimeout(() => {
-        router.push("/onboarding/survey");
+        router.push("/onboarding/territory");
       }, 2000);
-    } catch (err) {
+    } catch {
       setError("An error occurred");
     } finally {
       setJoining(false);
@@ -149,7 +149,7 @@ export default function JoinTeamPage() {
                   Welcome to the team!
                 </h1>
                 <p className="text-slate-600 mb-4">
-                  You've successfully joined {team?.name}
+                  You&apos;ve successfully joined {team?.name}
                 </p>
                 <p className="text-sm text-slate-500">Redirecting you now...</p>
               </div>
@@ -200,7 +200,7 @@ export default function JoinTeamPage() {
                   Join Team
                 </h1>
                 <p className="text-slate-600 mb-2">
-                  You've been invited to join
+                  You&apos;ve been invited to join
                 </p>
                 <p className="text-xl font-semibold text-slate-900 mb-4">
                   {team?.name}

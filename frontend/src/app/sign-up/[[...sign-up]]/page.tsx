@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { getPostAuthRedirect, type OnboardingProfileSnapshot } from "@/lib/onboarding-routing";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
@@ -43,26 +44,8 @@ function SignUpContent() {
   };
 
   // Function to determine redirect after sign-up
-  const handlePostSignupRedirect = async (
-    session: any,
-    profile: any,
-    supabase: any
-  ) => {
-    // Check if user has paid access (individual or team member)
-    const hasPaidAccess =
-      profile?.tier === "pro" ||
-      profile?.tier === "team" ||
-      !!profile?.team_id;
-
-    if (hasPaidAccess) {
-      if (!profile?.zipcodes || profile.zipcodes.length === 0) {
-        router.replace("/territory/onboarding");
-      } else {
-        router.replace("/restaurantmap");
-      }
-    } else {
-      router.replace("/pricing");
-    }
+  const handlePostSignupRedirect = async (profile: OnboardingProfileSnapshot | null) => {
+    router.replace(getPostAuthRedirect(profile));
   };
 
   useEffect(() => {
@@ -86,11 +69,11 @@ function SignUpContent() {
         // Refresh profile data after potential team join
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id")
+          .select("tier, zipcodes, team_id, industry")
           .eq("user_id", session.user.id)
           .single();
 
-        await handlePostSignupRedirect(session, profile, supabase);
+        await handlePostSignupRedirect(profile);
         // Don't set isChecking to false - keep showing loading while redirecting
       } else {
         setIsChecking(false);
@@ -127,11 +110,11 @@ function SignUpContent() {
         // Refresh profile data
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id")
+          .select("tier, zipcodes, team_id, industry")
           .eq("user_id", session.user.id)
           .single();
 
-        await handlePostSignupRedirect(session, profile, supabase);
+        await handlePostSignupRedirect(profile);
       }
     });
 

@@ -139,10 +139,10 @@ export async function authenticateTerritoryRequest(
 
 export function normalizeZipcodes(input: unknown): string[] {
   const raw = Array.isArray(input)
-    ? input
+    ? input.map((value) => String(value ?? ""))
     : typeof input === "string"
-    ? input.split(/[\s,\n]+/)
-    : [];
+      ? (input.match(/(?<!\d)\d{5}(?!\d)/g) ?? [])
+      : [];
 
   const normalized = raw
     .map((value) => String(value ?? "").trim())

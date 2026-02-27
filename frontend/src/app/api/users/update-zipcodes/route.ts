@@ -1,12 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 
+interface ExistingProfileRow {
+  email: string | null;
+}
+
+interface ProfileUpsertRow {
+  user_id: string;
+  zipcodes: string[];
+  email?: string;
+}
+
 function normalizeZipcodes(input: unknown): string[] {
   const raw = Array.isArray(input)
-    ? input
+    ? input.map((v) => String(v ?? ""))
     : typeof input === "string"
-    ? input.split(/[\s,\n]+/)
-    : [];
+      ? (input.match(/(?<!\d)\d{5}(?!\d)/g) ?? [])
+      : [];
 
   const seen = new Set<string>();
   const zips: string[] = [];
@@ -14,6 +24,7 @@ function normalizeZipcodes(input: unknown): string[] {
   for (const v of raw) {
     const s = String(v ?? "").trim();
     if (!s) continue;
+    if (!/^\d{5}$/.test(s)) continue;
     if (seen.has(s)) continue;
     seen.add(s);
     zips.push(s);
@@ -67,8 +78,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Use existing email or auth user email, but don't set null
-    const email = user.email || (existingProfile as any)?.email;
-    const upsertData: any = {
+    const existing = existingProfile as ExistingProfileRow | null;
+    const email = user.email || existing?.email || null;
+    const upsertData: ProfileUpsertRow = {
       user_id: user.id,
       zipcodes,
     };

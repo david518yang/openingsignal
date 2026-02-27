@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { getPostAuthRedirect } from "@/lib/onboarding-routing";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
 import RestaurantLayout from "./RestaurantLayout";
@@ -66,6 +67,15 @@ export default function RestaurantMapGuard() {
   const [userId, setUserId] = useState<string | null>(null);
   const mountedRef = useRef(true);
 
+  type ProfileRealtimePayload = {
+    new: {
+      tier?: string | null;
+      team_id?: string | null;
+      industry?: unknown;
+      zipcodes?: unknown;
+    } | null;
+  };
+
   // Keep router ref updated
   useEffect(() => {
     routerRef.current = router;
@@ -107,7 +117,7 @@ export default function RestaurantMapGuard() {
           // Get user data from profiles table
           const { data: profile, error } = await supabase
             .from("profiles")
-            .select("tier, zipcodes")
+            .select("tier, team_id, industry, zipcodes")
             .eq("user_id", session.user.id)
             .single();
 
@@ -116,19 +126,9 @@ export default function RestaurantMapGuard() {
             return { action: "redirect", to: "/pricing" };
           }
 
-          // No profile or no tier set - need to upgrade
-          if (!profile?.tier) {
-            return { action: "redirect", to: "/pricing" };
-          }
-
-          // Free tier users need to upgrade to access the map
-          if (profile.tier === "free") {
-            return { action: "redirect", to: "/pricing" };
-          }
-
-          // Pro tier users without zipcodes need to set them up
-          if (!profile.zipcodes || profile.zipcodes.length === 0) {
-            return { action: "redirect", to: "/onboarding/territory" };
+          const redirect = getPostAuthRedirect(profile);
+          if (redirect !== "/restaurantmap") {
+            return { action: "redirect", to: redirect };
           }
 
           return { action: "grant", userId: session.user.id };
@@ -200,19 +200,22 @@ export default function RestaurantMapGuard() {
           table: "profiles",
           filter: `user_id=eq.${userId}`,
         },
-        (payload: any) => {
+        (payload: ProfileRealtimePayload) => {
           if (!mountedRef.current) return;
 
-          const tier = payload.new?.tier;
-          const zipcodes = payload.new?.zipcodes;
+          const redirect = getPostAuthRedirect({
+            tier: payload.new?.tier,
+            team_id: payload.new?.team_id,
+            industry: payload.new?.industry,
+            zipcodes: payload.new?.zipcodes,
+          });
 
-          if (!tier) {
-            routerRef.current.push("/pricing");
-          } else if (!zipcodes || zipcodes.length === 0) {
-            routerRef.current.push("/onboarding/territory");
-          } else {
-            setIsAccessGranted(true);
+          if (redirect !== "/restaurantmap") {
+            routerRef.current.push(redirect);
+            return;
           }
+
+          setIsAccessGranted(true);
         }
       )
       .subscribe();

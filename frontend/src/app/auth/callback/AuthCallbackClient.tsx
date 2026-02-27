@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
+import { getPostAuthRedirect } from "@/lib/onboarding-routing";
 import type { Session } from "@supabase/supabase-js";
 
 export default function AuthCallbackClient() {
@@ -55,26 +56,11 @@ export default function AuthCallbackClient() {
       // Query profile for routing (ProfileInitializer may have already created it)
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier, zipcodes, industry")
+        .select("tier, team_id, zipcodes, industry")
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      // Check if user has a paid tier (pro, team, or trial)
-      const hasPaidTier = profile?.tier === "pro" || profile?.tier === "team" || profile?.tier === "trial";
-
-      if (hasPaidTier) {
-        // Check onboarding progress
-        if (!profile.industry) {
-          router.replace("/onboarding/survey");
-        } else if (!profile.zipcodes || profile.zipcodes.length === 0) {
-          router.replace("/onboarding/territory");
-        } else {
-          router.replace("/restaurantmap");
-        }
-      } else {
-        // Free or no tier - need to upgrade via Stripe
-        router.replace("/pricing");
-      }
+      router.replace(getPostAuthRedirect(profile));
     };
 
     const handleCallback = async () => {

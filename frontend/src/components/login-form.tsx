@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
+import { getPostAuthRedirect } from "@/lib/onboarding-routing";
 
 import Image from "next/image";
 
@@ -60,23 +61,15 @@ export function LoginForm({
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes")
+          .select("tier, team_id, zipcodes, industry")
           .eq("user_id", user.id)
           .single();
 
-        if (profile?.tier === "pro") {
-          if (!profile.zipcodes || profile.zipcodes.length === 0) {
-            router.push("/territory/onboarding");
-          } else {
-            router.push("/restaurantmap");
-          }
-        } else {
-          router.push("/pricing");
-        }
+        router.push(getPostAuthRedirect(profile));
         router.refresh();
       }
-    } catch (err: any) {
-      setError(err.message || "Failed to sign in");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to sign in");
     } finally {
       setLoading(false);
     }
@@ -102,8 +95,10 @@ export function LoginForm({
         },
       });
       if (error) throw error;
-    } catch (err: any) {
-      setError(err.message || "Failed to sign in with Google");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to sign in with Google"
+      );
       setLoading(false);
     }
   };

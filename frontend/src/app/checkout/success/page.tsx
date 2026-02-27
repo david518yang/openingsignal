@@ -80,11 +80,11 @@ function CheckoutSuccessContent() {
         // Small delay to ensure DB updates are propagated
         await new Promise(resolve => setTimeout(resolve, 500));
 
-        // Redirect based on tier: team goes to team onboarding, others go to survey
+        // Redirect based on tier: team goes to team onboarding, others go to onboarding flow
         if (confirmedTier === "team") {
           router.push("/onboarding/team");
         } else {
-          router.push("/onboarding/survey");
+          router.push("/onboarding/territory");
         }
       } catch (err) {
         console.error("Error processing checkout success:", err);

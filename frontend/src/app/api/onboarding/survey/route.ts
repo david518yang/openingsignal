@@ -3,10 +3,18 @@ import { createServerClient } from "@/lib/supabase-server";
 
 interface SurveyData {
   company_name?: string;
-  industry?: string;
+  industry?: string | string[];
   lead_timing?: string[];
   target_types?: string[];
   current_sourcing?: string[];
+  lead_priorities?: string[];
+}
+
+function normalizeStringArray(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
+    .filter(Boolean);
 }
 
 export async function POST(req: NextRequest) {
@@ -30,9 +38,15 @@ export async function POST(req: NextRequest) {
     }
 
     const body: SurveyData = await req.json();
+    const companyName = String(body.company_name ?? "").trim();
+    const industries = Array.isArray(body.industry)
+      ? normalizeStringArray(body.industry)
+      : typeof body.industry === "string" && body.industry.trim()
+        ? [body.industry.trim()]
+        : [];
 
     // Validate required fields
-    if (!body.company_name || !body.industry) {
+    if (!companyName || industries.length === 0) {
       return NextResponse.json(
         { error: "company_name and industry are required" },
         { status: 400 }
@@ -42,21 +56,29 @@ export async function POST(req: NextRequest) {
     // Prepare update data
     const updateData: Record<string, unknown> = {
       user_id: user.id,
-      company_name: body.company_name,
-      industry: body.industry,
+      company_name: companyName,
+      industry: industries,
     };
 
     // Add optional array fields if provided
-    if (body.lead_timing && Array.isArray(body.lead_timing)) {
-      updateData.lead_timing = body.lead_timing;
+    const leadTiming = normalizeStringArray(body.lead_timing);
+    if (leadTiming.length > 0) {
+      updateData.lead_timing = leadTiming;
     }
 
-    if (body.target_types && Array.isArray(body.target_types)) {
-      updateData.target_types = body.target_types;
+    const targetTypes = normalizeStringArray(body.target_types);
+    if (targetTypes.length > 0) {
+      updateData.target_types = targetTypes;
     }
 
-    if (body.current_sourcing && Array.isArray(body.current_sourcing)) {
-      updateData.current_sourcing = body.current_sourcing;
+    const currentSourcing = normalizeStringArray(body.current_sourcing);
+    if (currentSourcing.length > 0) {
+      updateData.current_sourcing = currentSourcing;
+    }
+
+    const leadPriorities = normalizeStringArray(body.lead_priorities);
+    if (leadPriorities.length > 0) {
+      updateData.lead_priorities = leadPriorities;
     }
 
     // Preserve email if exists
@@ -67,7 +89,9 @@ export async function POST(req: NextRequest) {
     const { data, error: upsertError } = await supabase
       .from("profiles")
       .upsert(updateData, { onConflict: "user_id" })
-      .select("user_id, company_name, industry, lead_timing, target_types, current_sourcing")
+      .select(
+        "user_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities"
+      )
       .single();
 
     if (upsertError) {

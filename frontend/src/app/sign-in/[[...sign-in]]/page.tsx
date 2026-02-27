@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { getPostAuthRedirect } from "@/lib/onboarding-routing";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
@@ -23,19 +24,11 @@ export default function SignInPage() {
       if (session) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes")
+          .select("tier, team_id, zipcodes, industry")
           .eq("user_id", session.user.id)
           .single();
 
-        if (profile?.tier === "pro") {
-          if (!profile.zipcodes || profile.zipcodes.length === 0) {
-            router.replace("/territory/onboarding");
-          } else {
-            router.replace("/restaurantmap");
-          }
-        } else {
-          router.replace("/pricing");
-        }
+        router.replace(getPostAuthRedirect(profile));
         // Don't set isChecking to false - keep showing loading while redirecting
       } else {
         setIsChecking(false);
@@ -55,19 +48,11 @@ export default function SignInPage() {
         setIsChecking(true);
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes")
+          .select("tier, team_id, zipcodes, industry")
           .eq("user_id", session.user.id)
           .single();
 
-        if (profile?.tier === "pro") {
-          if (!profile.zipcodes || profile.zipcodes.length === 0) {
-            router.replace("/territory/onboarding");
-          } else {
-            router.replace("/restaurantmap");
-          }
-        } else {
-          router.replace("/pricing");
-        }
+        router.replace(getPostAuthRedirect(profile));
       }
     });
 
