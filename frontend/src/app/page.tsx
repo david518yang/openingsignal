@@ -10,6 +10,9 @@ import {
   ArrowUpRight,
   Calendar,
   CheckCircle2,
+  Clock3,
+  Search,
+  Wine,
 } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { Session } from "@supabase/supabase-js";
@@ -17,76 +20,84 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const valueBlocks = [
-  {
-    title: "Start with leads likely to buy now",
-    body: "See which operators are actively in-market, so your reps spend time where deals can actually move.",
-  },
-  {
-    title: "Lead with the need they already have",
-    body: "Every record shows what they are evaluating, so outreach feels relevant from the first touch.",
-  },
-  {
-    title: "Run a clean path to close",
-    body: "Work each account by stage, priority, and next step in one view, from first contact to signed deal.",
-  },
-];
-
 const marketplaceNeeds = [
   {
     restaurant: "Northside Pasta Lab",
     market: "Silver Lake",
-    category: "POS",
-    need: "KDS + handheld checkout rollout",
-    stage: "Permit Approved",
-    stageClass: "bg-amber-100 text-amber-800",
-    buyerSignal: "Active buying",
-    verified: "Operator RFP activity + permit scope",
-    freshness: "Verified 3h ago",
-  },
-  {
-    restaurant: "Casa Mar Azul",
-    market: "Echo Park",
-    category: "Food Distribution",
-    need: "Seafood + produce distributor shortlist",
-    stage: "Health Pre-Inspection",
-    stageClass: "bg-emerald-100 text-emerald-800",
-    buyerSignal: "Vendor review in progress",
-    verified: "Ordering setup request from ownership",
-    freshness: "Verified today",
-  },
-  {
-    restaurant: "Clover & Smoke BBQ",
-    market: "Culver City",
-    category: "Equipment",
-    need: "Ventilation + line equipment package",
+    image: "/images/point-of-sale.jpg",
+    service: "POS + KDS",
+    bid: "KDS terminals + handheld checkout setup",
     stage: "Build-Out Active",
-    stageClass: "bg-indigo-100 text-indigo-800",
-    buyerSignal: "Scope finalized",
-    verified: "Contractor filings + operator confirmation",
-    freshness: "Verified 7h ago",
+    stageTone: "bg-amber-100 text-amber-800 border-amber-200",
+    opensIn: "36 days",
+    bidWindow: "Open 4 days",
+    budget: "$24k-$38k",
+    scope: "80-seat full service",
   },
   {
-    restaurant: "Cafe Solstice",
-    market: "West Hollywood",
-    category: "Payroll",
-    need: "Tip-compliant payroll and onboarding stack",
-    stage: "Entity + Lease Finalized",
-    stageClass: "bg-slate-200 text-slate-700",
-    buyerSignal: "Budget planning",
-    verified: "Hiring pulse + manager call notes",
-    freshness: "Verified yesterday",
+    restaurant: "Westline Grill House",
+    market: "Culver City",
+    image: "/images/payroll.jpg",
+    service: "Payroll",
+    bid: "Payroll + tip compliance onboarding",
+    stage: "Health Pre-Inspection",
+    stageTone: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    opensIn: "14 days",
+    bidWindow: "Open 2 days",
+    budget: "$900-$1.4k/mo",
+    scope: "55 launch staff",
   },
   {
-    restaurant: "Yuzu Nori Bar",
-    market: "Santa Monica",
-    category: "Alcohol Distribution",
-    need: "Wine and sake supplier onboarding",
-    stage: "ABC Pending",
-    stageClass: "bg-rose-100 text-rose-700",
-    buyerSignal: "Program sourcing",
-    verified: "ABC filing + beverage program notes",
-    freshness: "Verified 1d ago",
+    restaurant: "Sunset Bento Kitchen",
+    market: "Koreatown",
+    image: "/images/loyalty.jpg",
+    service: "Loyalty",
+    bid: "Rewards app + SMS sign-up flow",
+    stage: "Permit Signed-Off",
+    stageTone: "bg-sky-100 text-sky-800 border-sky-200",
+    opensIn: "27 days",
+    bidWindow: "Open 5 days",
+    budget: "$6k-$12k",
+    scope: "65-seat fast casual",
+  },
+  {
+    restaurant: "Harborline Oyster Bar",
+    market: "Long Beach",
+    image: "/images/alcohol-distribution.jpg",
+    service: "Alcohol Distributor",
+    bid: "Wine + spirits distributor onboarding",
+    stage: "ABC 41 Passed",
+    stageTone: "bg-amber-100 text-amber-800 border-amber-200",
+    opensIn: "19 days",
+    bidWindow: "Open 3 days",
+    budget: "$8k-$14k/mo",
+    scope: "95-seat bar + dining",
+  },
+  {
+    restaurant: "Fresco Verde Trattoria",
+    market: "Pasadena",
+    image: "/images/food-distributors.jpg",
+    service: "Food Distribution",
+    bid: "Produce + proteins primary vendor bid",
+    stage: "Pre-Opening Ops",
+    stageTone: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    opensIn: "22 days",
+    bidWindow: "Open 4 days",
+    budget: "$18k-$26k/mo",
+    scope: "120-seat upscale casual",
+  },
+  {
+    restaurant: "Riverside Smokehouse",
+    market: "Downtown LA",
+    image: "/images/equipment.jpg",
+    service: "Kitchen Equipment",
+    bid: "Line equipment + final install package",
+    stage: "Final Plan Check",
+    stageTone: "bg-indigo-100 text-indigo-800 border-indigo-200",
+    opensIn: "31 days",
+    bidWindow: "Open 6 days",
+    budget: "$42k-$68k",
+    scope: "110-seat full service",
   },
 ];
 
@@ -94,16 +105,68 @@ const heroSourceLogos = [
   { src: "/icons/google-maps.png", alt: "Google Maps" },
   { src: "/icons/yelp_icon.svg", alt: "Yelp" },
   { src: "/icons/Instagram_icon.png", alt: "Instagram" },
-  { src: "/icons/whatnow.png", alt: "What Now" },
   { src: "/icons/eater.svg", alt: "Eater" },
 ];
 
 const heroLeadStages = [
-  { label: "Business", complete: true },
-  { label: "Permit", complete: true },
-  { label: "Health", complete: false },
-  { label: "Alcohol", complete: false },
-  { label: "Opening", complete: false },
+  {
+    key: "business-registration",
+    labelTop: "Business",
+    labelBottom: "Registration",
+    complete: true,
+  },
+  {
+    key: "building-permit",
+    labelTop: "Building",
+    labelBottom: "Permit",
+    complete: true,
+  },
+  {
+    key: "alcohol-license",
+    labelTop: "Alcohol",
+    labelBottom: "License",
+    complete: false,
+    pending: true,
+  },
+  {
+    key: "health-inspection",
+    labelTop: "Health",
+    labelBottom: "Inspection",
+    complete: false,
+  },
+  {
+    key: "grand-opening",
+    labelTop: "Grand",
+    labelBottom: "Opening",
+    complete: false,
+  },
+];
+
+const heroLeadSignals = [
+  {
+    source: "LA County Public Health",
+    logo: "/icons/ladph.png",
+    signal: "Pre-open inspection scheduled",
+    evidence: "inspection confirmed for first week of april",
+    updated: "2h ago",
+    tone: "border-amber-200 bg-amber-50",
+  },
+  {
+    source: "LA Building & Safety",
+    logo: "/icons/tools-icon.png",
+    signal: "Construction completed",
+    evidence: "Tenant Improvement construction finalized, $75k valuation",
+    updated: "5d ago",
+    tone: "border-emerald-200 bg-emerald-50",
+  },
+  {
+    source: "California ABC",
+    logo: "/icons/caabc.png",
+    signal: "Type 47 pending",
+    evidence: "Type 47 enables on-sale beer, wine, and spirits at eating places.",
+    updated: "20d ago",
+    tone: "border-amber-200 bg-amber-50",
+  },
 ];
 
 const stagePlaybook = [
@@ -206,7 +269,7 @@ export default function LandingPage() {
       <Header session={session} />
 
       <main className="relative z-10 flex-1 pt-20">
-        <section className="w-full px-4 pb-8 sm:px-8 sm:pb-12 lg:px-14">
+        <section className="w-full px-4 pb-6 sm:px-8 sm:pb-10 lg:px-14">
           <motion.div
             className="mx-auto mt-24 grid max-w-7xl items-start gap-5 lg:grid-cols-12"
             initial="hidden"
@@ -214,25 +277,24 @@ export default function LandingPage() {
             variants={containerVariants}
           >
             <motion.div
-              className="rounded-3xl border border-white/70 bg-white/85 p-6 shadow-xl shadow-slate-900/5 backdrop-blur-sm sm:p-8 lg:col-span-7"
+              className="lg:col-span-7 lg:pr-6"
               variants={itemVariants}
             >
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
-                Restaurant Buyer Signals
-              </span>
-              <h1 className="mt-5 text-balance text-3xl font-semibold leading-tight sm:text-5xl lg:text-[3.25rem]">
-                Know who is buying
-                <span className="mt-2 block text-slate-500">
+              <h1 className="mt-4 text-balance text-5xl font-semibold leading-[1] sm:text-[4.2rem] lg:text-[4.85rem]">
+                <span className="inline text-slate-900">
+                  Find new restaurants
+                </span>
+                <span className="mt-3 block text-slate-700">
                   before they open.
                 </span>
               </h1>
-              <p className="mt-5 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+              <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
                 Save time finding high-intent restaurant buyers. See verified
-                needs and pre-opening stage in one marketplace view for your
+                needs and pre-opening stage in one view for your
                 territory.
               </p>
 
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <button
                   onClick={() => {
                     trackEvent("CTA Clicked", {
@@ -241,7 +303,7 @@ export default function LandingPage() {
                     });
                     router.push(session ? "/restaurantmap" : "/sign-up");
                   }}
-                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
                 >
                   See High-Intent Buyers
                   <ArrowUpRight
@@ -259,169 +321,171 @@ export default function LandingPage() {
                       cta_location: "hero",
                     });
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-7 py-3.5 text-base font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md"
                 >
                   <Calendar size={16} />
                   Book 15-min Demo
                 </a>
               </div>
 
-              <div className="mt-6 grid gap-2 text-sm text-slate-700 sm:grid-cols-3">
+              <div className="mt-7 grid gap-2.5 text-[15px] text-slate-700 sm:grid-cols-3">
                 <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-600" />
-                  Who is buying
+                  <CheckCircle2 size={18} className="text-emerald-600" />
+                  Verified signals
                 </div>
                 <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-600" />
-                  What they need
+                  <CheckCircle2 size={18} className="text-emerald-600" />
+                  Current data
                 </div>
                 <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-emerald-600" />
-                  When to reach out
+                  <CheckCircle2 size={18} className="text-emerald-600" />
+                  High intent leads
                 </div>
               </div>
 
-              <div className="mt-7 border-t border-slate-200 pt-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+              <div className="mt-8 border-t border-slate-200 pt-5">
+                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">
                   Used by teams selling into opening restaurants
                 </p>
-                <div className="mt-3 flex flex-wrap items-center gap-6">
+                <div className="mt-4 flex flex-wrap items-center gap-7">
                   <Image
                     src="/logos/sysco.png"
                     alt="Sysco"
                     width={160}
                     height={40}
-                    className="h-8 w-auto object-contain"
+                    className="h-9 w-auto object-contain"
                   />
                   <Image
                     src="/logos/paychex.png"
                     alt="Paychex"
                     width={138}
                     height={30}
-                    className="h-6 w-auto object-contain"
+                    className="h-7 w-auto object-contain"
                   />
                 </div>
               </div>
             </motion.div>
 
             <motion.div
-              className="rounded-3xl border border-white/70 bg-slate-900 p-5 text-white shadow-xl shadow-slate-900/20 lg:col-span-5 lg:p-6"
+              className="mx-auto w-full max-w-[34rem] text-slate-900 lg:col-span-5 lg:mx-0 lg:justify-self-end lg:max-w-[30rem]"
               variants={itemVariants}
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-200">
-                    Live Signal Brief
-                  </p>
-                  <h2 className="mt-2 text-xl font-semibold">
-                    One lead, fully explained
-                  </h2>
-                </div>
-                <div className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
-                  Verified
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-white/15 bg-white/95 p-4 text-slate-900">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 sm:p-6">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold">Boo&apos;s Silverlake</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xl font-semibold leading-tight">
+                      Boo&apos;s Silverlake
+                    </p>
+                    <p className="mt-0.5 text-sm text-slate-500">
                       1411 W Sunset Blvd, Los Angeles
                     </p>
                   </div>
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                    Jan-Apr 2026
+                    Mar 19-Apr 18
                   </span>
                 </div>
-                <p className="mt-3 text-sm font-medium text-slate-800">
+                <p className="mt-3.5 text-sm font-medium text-slate-800">
                   Needs now: POS setup and payroll onboarding before opening
                 </p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-lg bg-slate-100 px-2.5 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500">
-                      Buyer Signal
-                    </p>
-                    <p className="text-xs font-semibold text-slate-800">
-                      Vendor review in progress
-                    </p>
-                  </div>
-                  <div className="rounded-lg bg-slate-100 px-2.5 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500">
-                      Building Permit
-                    </p>
-                    <p className="text-xs font-semibold text-slate-800">
-                      $95K tenant improvement
-                    </p>
-                  </div>
-                  <div className="rounded-lg bg-slate-100 px-2.5 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500">
-                      Alcohol License
-                    </p>
-                    <p className="text-xs font-semibold text-slate-800">
-                      Type 47 pending
-                    </p>
-                  </div>
-                  <div className="rounded-lg bg-slate-100 px-2.5 py-2">
-                    <p className="text-[10px] uppercase tracking-wide text-slate-500">
-                      Last Verified
-                    </p>
-                    <p className="text-xs font-semibold text-slate-800">
-                      Today, 3:12 PM
-                    </p>
-                  </div>
+                <div className="mt-3 flex w-full flex-col gap-2">
+                  {heroLeadSignals.map((signal) => (
+                    <div
+                      key={`${signal.source}-${signal.signal}`}
+                      className={`w-full rounded-xl border px-2.5 py-2 ${signal.tone}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                          <Image
+                            src={signal.logo}
+                            alt={signal.source}
+                            width={12}
+                            height={12}
+                            className="h-3 w-3 object-contain"
+                          />
+                          {signal.source}
+                        </span>
+                        <span className="inline-flex max-w-[56%] items-center justify-end gap-1 text-right text-[11px] font-semibold text-slate-900">
+                          {signal.source === "California ABC" && (
+                            <Wine className="h-3 w-3 shrink-0 text-amber-700" />
+                          )}
+                          <span className="truncate">{signal.signal}</span>
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-end justify-between gap-2">
+                        <p
+                          className="min-w-0 flex-1 truncate text-[10px] leading-tight text-slate-600"
+                          title={signal.evidence}
+                        >
+                          {signal.evidence}
+                        </p>
+                        <span className="shrink-0 text-[10px] font-medium leading-tight text-slate-500">
+                          {signal.updated}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                <div className="mt-4">
+                <div className="mt-5">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
                     Timeline
                   </p>
-                  <div className="mt-2 flex items-center">
+                  <div className="mt-2 grid grid-cols-5">
                     {heroLeadStages.map((stage, index) => (
-                      <div
-                        key={stage.label}
-                        className="flex flex-1 items-center last:flex-none"
-                      >
-                        <div className="flex flex-col items-center">
-                          <div
-                            className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                              stage.complete
-                                ? "bg-emerald-500 text-white"
-                                : "bg-slate-200 text-slate-400"
-                            }`}
-                          >
-                            {stage.complete ? "✓" : "•"}
-                          </div>
-                          <span
-                            className={`mt-1 text-[9px] font-medium ${
-                              stage.complete ? "text-slate-700" : "text-slate-500"
-                            }`}
-                          >
-                            {stage.label}
-                          </span>
-                        </div>
+                      <div key={stage.key} className="relative flex flex-col items-center text-center">
                         {index < heroLeadStages.length - 1 ? (
-                          <div
-                            className={`mb-4 h-0.5 flex-1 ${
-                              stage.complete ? "bg-emerald-500" : "bg-slate-200"
+                          <span
+                            className={`pointer-events-none absolute left-1/2 top-2.5 h-0.5 w-full -translate-y-1/2 ${
+                              stage.complete
+                                ? "bg-emerald-500"
+                                : stage.pending
+                                ? "bg-amber-300"
+                                : "bg-slate-200"
                             }`}
                           />
                         ) : null}
+                        <div
+                          className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                            stage.complete
+                              ? "bg-emerald-500 text-white"
+                              : stage.pending
+                              ? "bg-amber-200 text-amber-800"
+                              : "bg-slate-200 text-slate-400"
+                          }`}
+                        >
+                          {stage.complete ? "✓" : "•"}
+                        </div>
+                        <span
+                          className={`mt-1.5 text-[9px] font-medium leading-[1.15] ${
+                            stage.complete
+                              ? "text-slate-700"
+                              : stage.pending
+                              ? "text-amber-700"
+                              : "text-slate-500"
+                          }`}
+                        >
+                          <span className="block">{stage.labelTop}</span>
+                          <span className="block">{stage.labelBottom}</span>
+                        </span>
                       </div>
                     ))}
                   </div>
                 </div>
+
+                <p className="mt-4 text-right text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                  Updated 3h ago
+                </p>
               </div>
 
               <div className="mt-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-300">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
                   Verified From
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {heroSourceLogos.map((source) => (
                     <span
                       key={source.alt}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2 py-1"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1"
                     >
                       <Image
                         src={source.src}
@@ -430,7 +494,7 @@ export default function LandingPage() {
                         height={14}
                         className="h-3.5 w-3.5 object-contain"
                       />
-                      <span className="text-[10px] text-slate-200">{source.alt}</span>
+                      <span className="text-[10px] text-slate-700">{source.alt}</span>
                     </span>
                   ))}
                 </div>
@@ -438,16 +502,16 @@ export default function LandingPage() {
 
               <button
                 onClick={() => router.push(session ? "/restaurantmap" : "/sign-up")}
-                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-cyan-100 transition-colors hover:text-white"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-sky-700 transition-colors hover:text-sky-800"
               >
-                Open full territory marketplace
+                Open full territory view
                 <ArrowRight size={15} />
               </button>
             </motion.div>
           </motion.div>
 
           <motion.div
-            className="mx-auto mt-6 max-w-7xl rounded-3xl border border-white/70 bg-white/80 p-3 shadow-xl shadow-slate-900/5 sm:p-5"
+            className="mx-auto mt-12 max-w-7xl rounded-3xl border border-white/70 bg-white/80 p-3 shadow-xl shadow-slate-900/5 sm:mt-14 sm:p-5 lg:mt-16"
             initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
@@ -475,96 +539,106 @@ export default function LandingPage() {
           </motion.div>
         </section>
 
-        <section className="px-4 py-10 sm:px-8 sm:py-14 lg:px-14">
-          <div className="mx-auto max-w-7xl">
-            <div className="max-w-3xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                Close high-intent leads faster
-              </p>
-              <h2 className="mt-3 text-2xl font-semibold leading-tight sm:text-4xl">
-                Less list building, more conversations that close.
-              </h2>
+        <section className="px-4 pb-10 sm:px-8 sm:pb-14 lg:px-14">
+          <div className="mx-auto max-w-7xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm lg:p-7">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  Live Vendor Marketplace
+                </p>
+                <h3 className="mt-1 text-xl font-semibold text-slate-900 sm:text-2xl">
+                  Open bids from restaurants preparing to launch
+                </h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  Prioritized by opening stage, time-to-open, and estimated
+                  service budget.
+                </p>
+              </div>
+              <div className="w-full lg:max-w-md">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">
+                  <Search size={15} className="text-slate-400" />
+                  <span>Search for locations and services...</span>
+                </div>
+              </div>
             </div>
-            <div className="mt-7 grid gap-4 lg:grid-cols-3">
-              {valueBlocks.map((block) => (
-                <motion.div
-                  key={block.title}
-                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                  initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 18 }}
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {marketplaceNeeds.map((lead) => (
+                <motion.article
+                  key={`${lead.restaurant}-${lead.service}`}
+                  className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                  initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 16 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.35 }}
+                  viewport={{ once: true, amount: 0.25 }}
                   transition={{
                     duration: prefersReducedMotion ? 0 : 0.45,
                     ease: [0.25, 0.46, 0.45, 0.94],
                   }}
                 >
-                  <h3 className="text-lg font-semibold text-slate-900">
-                    {block.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    {block.body}
-                  </p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
+                  <div className="relative h-36 overflow-hidden rounded-xl border border-slate-200">
+                    <Image
+                      src={lead.image}
+                      alt={`${lead.restaurant} open vendor bid`}
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                      className="object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/35 via-transparent to-transparent" />
+                    <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
+                      Open Bid
+                    </span>
+                    <span
+                      className={`absolute right-2 top-2 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${lead.stageTone}`}
+                    >
+                      {lead.stage}
+                    </span>
+                  </div>
 
-        <section className="px-4 pb-10 sm:px-8 sm:pb-14 lg:px-14">
-          <div className="mx-auto max-w-7xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm lg:p-7">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                  Verified Needs Board
-                </p>
-                <h3 className="mt-1 text-xl font-semibold text-slate-900">
-                  Marketplace view across categories and stages
-                </h3>
-              </div>
-              <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-                Verified by operator and stage signals
-              </span>
-            </div>
-
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200">
-              <div className="min-w-[860px]">
-                <div className="grid grid-cols-12 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  <span className="col-span-3">Restaurant / Market</span>
-                  <span className="col-span-3">Verified Need</span>
-                  <span className="col-span-2">Pre-open Stage</span>
-                  <span className="col-span-2">Buyer Signal</span>
-                  <span className="col-span-2">Verification</span>
-                </div>
-                {marketplaceNeeds.map((lead) => (
-                  <div
-                    key={`${lead.restaurant}-${lead.category}`}
-                    className="grid grid-cols-12 border-t border-slate-100 px-4 py-3 text-sm"
-                  >
-                    <div className="col-span-3 pr-3">
-                      <p className="font-semibold text-slate-900">{lead.restaurant}</p>
-                      <p className="text-xs text-slate-500">{lead.market}</p>
-                    </div>
-                    <div className="col-span-3 pr-3">
-                      <p className="font-medium text-slate-800">{lead.need}</p>
-                      <p className="text-xs text-slate-500">{lead.category}</p>
-                    </div>
-                    <div className="col-span-2 pr-2">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${lead.stageClass}`}
-                      >
-                        {lead.stage}
+                  <div className="mt-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-lg font-semibold leading-tight text-slate-900">
+                          {lead.restaurant}
+                        </h4>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {lead.market} • {lead.scope}
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {lead.service}
                       </span>
                     </div>
-                    <div className="col-span-2 pr-3">
-                      <p className="text-xs font-medium text-slate-700">{lead.buyerSignal}</p>
+
+                    <p className="mt-2 text-sm font-medium text-slate-800">
+                      {lead.bid}
+                    </p>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Opens In
+                        </p>
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-slate-800">
+                          <Clock3 size={12} className="text-slate-500" />
+                          {lead.opensIn}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Est. Budget
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                          {lead.budget}
+                        </p>
+                      </div>
                     </div>
-                    <div className="col-span-2">
-                      <p className="text-xs text-slate-600">{lead.verified}</p>
-                      <p className="text-[11px] text-slate-400">{lead.freshness}</p>
-                    </div>
+
+                    <p className="mt-2 text-[11px] font-medium text-slate-500">
+                      {lead.bidWindow}
+                    </p>
                   </div>
-                ))}
-              </div>
+                </motion.article>
+              ))}
             </div>
           </div>
         </section>
