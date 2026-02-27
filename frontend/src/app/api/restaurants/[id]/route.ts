@@ -81,21 +81,21 @@ function mergeEvidenceRows(
   if (grouped.size === 0) return null;
 
   const merged: Record<string, unknown> = {};
-  for (const [source, payloads] of grouped.entries()) {
-    if (payloads.length === 0) continue;
+  grouped.forEach((payloads, source) => {
+    if (payloads.length === 0) return;
 
     if (SINGLETON_EVIDENCE_SOURCES.has(source)) {
       merged[source] = payloads[0];
-      continue;
+      return;
     }
 
     if (MULTI_EVIDENCE_SOURCES.has(source)) {
       merged[source] = payloads;
-      continue;
+      return;
     }
 
     merged[source] = payloads.length === 1 ? payloads[0] : payloads;
-  }
+  });
 
   return Object.keys(merged).length > 0 ? merged : null;
 }
@@ -276,4 +276,3 @@ export async function GET(
     );
   }
 }
-
