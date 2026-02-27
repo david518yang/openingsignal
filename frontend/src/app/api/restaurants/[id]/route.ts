@@ -9,20 +9,24 @@ interface RestaurantEvidenceRow {
   collected_at: string | null;
 }
 
+function canonicalEvidenceSource(source: string): string {
+  if (source === "health_inspections") return "health_inspection";
+  return source;
+}
+
 const SINGLETON_EVIDENCE_SOURCES = new Set([
   "business_license",
   "cub_entitlement",
   "plan_check",
   "ca_sos",
   "google_maps",
+  "health_inspection",
   "web_presence",
   "web_research",
 ]);
 
 const MULTI_EVIDENCE_SOURCES = new Set([
-  "building_permits",
-  "abc_licenses",
-  "health_inspections",
+  "abc_key_people",
 ]);
 
 function toNumberOrNull(value: unknown): number | null {
@@ -67,7 +71,7 @@ function mergeEvidenceRows(
   const sortedRows = sortEvidenceRowsByCollectedAtDesc(rows);
 
   for (const row of sortedRows) {
-    const source = String(row.source ?? "").trim();
+    const source = canonicalEvidenceSource(String(row.source ?? "").trim());
     if (!source) continue;
 
     const parsed = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
@@ -81,8 +85,37 @@ function mergeEvidenceRows(
   if (grouped.size === 0) return null;
 
   const merged: Record<string, unknown> = {};
+  const flattenObjectArrayField = (
+    payloads: unknown[],
+    field: string
+  ): unknown[] => {
+    const out: unknown[] = [];
+    for (const payload of payloads) {
+      if (Array.isArray(payload)) {
+        out.push(...payload);
+        continue;
+      }
+      if (!payload || typeof payload !== "object") continue;
+      const value = (payload as Record<string, unknown>)[field];
+      if (Array.isArray(value)) {
+        out.push(...value);
+      }
+    }
+    return out;
+  };
+
   grouped.forEach((payloads, source) => {
     if (payloads.length === 0) return;
+
+    if (source === "abc_licenses") {
+      merged[source] = flattenObjectArrayField(payloads, "licenses");
+      return;
+    }
+
+    if (source === "building_permits") {
+      merged[source] = flattenObjectArrayField(payloads, "permits");
+      return;
+    }
 
     if (SINGLETON_EVIDENCE_SOURCES.has(source)) {
       merged[source] = payloads[0];

@@ -647,6 +647,15 @@ export async function POST(request: NextRequest) {
     }
 
     if (sourceColumn && person.pdl_lookup_at && person.pdl_enrichment) {
+      const nextLookupCount = currentCount + 1;
+      await writeLookupCounter(
+        supabase,
+        user.id,
+        lookupCounter.column,
+        nextLookupCount,
+        activeMonthStart
+      );
+
       const pdlSummary =
         person.pdl_enrichment && typeof person.pdl_enrichment === "object"
           ? (person.pdl_enrichment as PDLEnrichmentSummary)
@@ -685,8 +694,9 @@ export async function POST(request: NextRequest) {
         provider_results: Array.isArray(person.contact_enrichment_sources)
           ? person.contact_enrichment_sources
           : [],
-        lookupCount: currentCount,
+        lookupCount: nextLookupCount,
         lookupLimit,
+        lookupMonth: activeMonthStart,
       });
     }
 
