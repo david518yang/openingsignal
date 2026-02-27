@@ -82,7 +82,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   // Detail Panel State
   const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(false);
   const [detailPanelRestaurant, setDetailPanelRestaurant] = useState<Restaurant | null>(null);
+  const [isDetailHydrating, setIsDetailHydrating] = useState(false);
+  const [detailHydrationError, setDetailHydrationError] = useState<string | null>(null);
   const [savingRestaurantIds, setSavingRestaurantIds] = useState<Set<string>>(new Set());
+  const detailHydrationRequestRef = useRef(0);
 
   const [selectedFilters, setSelectedFilters] = useState<{
     zip_code: string[];
@@ -595,6 +598,77 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     setShowRecentlyAdded(false);
   };
 
+  const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
+    const requestId = detailHydrationRequestRef.current + 1;
+    detailHydrationRequestRef.current = requestId;
+    setIsDetailHydrating(true);
+    setDetailHydrationError(null);
+
+    try {
+      const hydrated = await api.getRestaurant(restaurant.id);
+      if (detailHydrationRequestRef.current !== requestId) return;
+
+      setDetailPanelRestaurant((prev) => {
+        const base =
+          prev && String(prev.id) === String(restaurant.id) ? prev : restaurant;
+        return {
+          ...base,
+          ...hydrated,
+          pipeline_stage: hydrated.pipeline_stage ?? base.pipeline_stage,
+          pipeline_stage_updated_at:
+            hydrated.pipeline_stage_updated_at ?? base.pipeline_stage_updated_at,
+          is_saved: hydrated.is_saved ?? base.is_saved,
+          saved_at: hydrated.saved_at ?? base.saved_at,
+        };
+      });
+
+      setSelectedRestaurant((prev) =>
+        prev && String(prev.id) === String(restaurant.id)
+          ? {
+              ...prev,
+              ...hydrated,
+              is_saved: hydrated.is_saved ?? prev.is_saved,
+              saved_at: hydrated.saved_at ?? prev.saved_at,
+            }
+          : prev
+      );
+
+      setRestaurants((prevRestaurants) =>
+        prevRestaurants.map((existing) =>
+          String(existing.id) === String(restaurant.id)
+            ? {
+                ...existing,
+                ...hydrated,
+                pipeline_stage: existing.pipeline_stage ?? hydrated.pipeline_stage,
+                pipeline_stage_updated_at:
+                  existing.pipeline_stage_updated_at ??
+                  hydrated.pipeline_stage_updated_at,
+                is_saved: existing.is_saved ?? hydrated.is_saved,
+                saved_at: existing.saved_at ?? hydrated.saved_at,
+              }
+            : existing
+        )
+      );
+    } catch (err) {
+      if (detailHydrationRequestRef.current !== requestId) return;
+      console.error("Failed to hydrate restaurant details:", err);
+      setDetailHydrationError(
+        "Couldn't load the latest evidence. Showing available details."
+      );
+    } finally {
+      if (detailHydrationRequestRef.current === requestId) {
+        setIsDetailHydrating(false);
+      }
+    }
+  };
+
+  const openDetailPanel = (restaurant: Restaurant) => {
+    setDetailPanelRestaurant(restaurant);
+    setIsDetailPanelOpen(true);
+    setDetailHydrationError(null);
+    void hydrateDetailPanelRestaurant(restaurant);
+  };
+
   const handleRestaurantSelect = (restaurant: Restaurant) => {
     trackEvent("Restaurant Card Clicked", {
       restaurant_name: restaurant.dba_name || restaurant.llc_name,
@@ -608,9 +682,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     });
     setSelectedRestaurant(restaurant);
 
-    // Also open the detail panel
-    setDetailPanelRestaurant(restaurant);
-    setIsDetailPanelOpen(true);
+    openDetailPanel(restaurant);
 
     // Scroll to the selected card in the list
     setTimeout(() => {
@@ -641,8 +713,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   };
 
   const handleViewDetails = (restaurant: Restaurant) => {
-    setDetailPanelRestaurant(restaurant);
-    setIsDetailPanelOpen(true);
+    openDetailPanel(restaurant);
   };
 
   const updateSavedState = (
@@ -1258,7 +1329,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                                 isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                                 onClick={() => {
                                   handleRestaurantSelect(restaurant);
-                                  handleViewDetails(restaurant);
                                 }}
                                 onToggleSaved={handleToggleSaved}
                                 onPipelineChange={handlePipelineChange}
@@ -1374,7 +1444,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                             isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {
                               handleRestaurantSelect(restaurant);
-                              handleViewDetails(restaurant);
                             }}
                             onToggleSaved={handleToggleSaved}
                             onPipelineChange={handlePipelineChange}
@@ -1643,7 +1712,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                             isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {
                               handleRestaurantSelect(restaurant);
-                              handleViewDetails(restaurant);
                             }}
                             onToggleSaved={handleToggleSaved}
                             onPipelineChange={handlePipelineChange}
@@ -1770,7 +1838,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       <RestaurantDetailPanel
         restaurant={detailPanelRestaurant}
         isOpen={isDetailPanelOpen}
-        onClose={() => setIsDetailPanelOpen(false)}
+        onClose={() => {
+          detailHydrationRequestRef.current += 1;
+          setIsDetailHydrating(false);
+          setDetailHydrationError(null);
+          setIsDetailPanelOpen(false);
+        }}
         isSaved={Boolean(detailPanelRestaurant?.is_saved)}
         isSavePending={
           detailPanelRestaurant
@@ -1778,6 +1851,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             : false
         }
         onToggleSaved={handleToggleSaved}
+        isHydrating={isDetailHydrating}
+        hydrationError={detailHydrationError}
+        onRetryHydration={
+          detailPanelRestaurant
+            ? () => {
+                void hydrateDetailPanelRestaurant(detailPanelRestaurant);
+              }
+            : undefined
+        }
         onPipelineChange={handlePipelineChange}
         lookupLimitReached={lookupLimitReached}
         onLookupComplete={() => { setShowLookupBanner(true); refreshLookupCount(); }}

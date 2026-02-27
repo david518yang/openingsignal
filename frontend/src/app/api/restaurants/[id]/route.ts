@@ -1,6 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 
+interface RestaurantEvidenceRow {
+  id: string;
+  restaurant_id: string;
+  source: string | null;
+  raw_data: unknown;
+  collected_at: string | null;
+}
+
+const SINGLETON_EVIDENCE_SOURCES = new Set([
+  "business_license",
+  "cub_entitlement",
+  "plan_check",
+  "ca_sos",
+  "google_maps",
+  "web_presence",
+  "web_research",
+]);
+
+const MULTI_EVIDENCE_SOURCES = new Set([
+  "building_permits",
+  "abc_licenses",
+  "health_inspections",
+]);
+
 function toNumberOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -24,7 +48,59 @@ function parseJsonSafe(value: unknown) {
   }
 }
 
-function normalizeRestaurantRow(row: any) {
+function sortEvidenceRowsByCollectedAtDesc(
+  rows: RestaurantEvidenceRow[]
+): RestaurantEvidenceRow[] {
+  return [...rows].sort((a, b) => {
+    const at = a.collected_at ? new Date(a.collected_at).getTime() : -Infinity;
+    const bt = b.collected_at ? new Date(b.collected_at).getTime() : -Infinity;
+    return bt - at;
+  });
+}
+
+function mergeEvidenceRows(
+  rows: RestaurantEvidenceRow[]
+): Record<string, unknown> | null {
+  if (!rows.length) return null;
+
+  const grouped = new Map<string, unknown[]>();
+  const sortedRows = sortEvidenceRowsByCollectedAtDesc(rows);
+
+  for (const row of sortedRows) {
+    const source = String(row.source ?? "").trim();
+    if (!source) continue;
+
+    const parsed = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+    if (parsed === null) continue;
+
+    const existing = grouped.get(source) ?? [];
+    existing.push(parsed);
+    grouped.set(source, existing);
+  }
+
+  if (grouped.size === 0) return null;
+
+  const merged: Record<string, unknown> = {};
+  for (const [source, payloads] of grouped.entries()) {
+    if (payloads.length === 0) continue;
+
+    if (SINGLETON_EVIDENCE_SOURCES.has(source)) {
+      merged[source] = payloads[0];
+      continue;
+    }
+
+    if (MULTI_EVIDENCE_SOURCES.has(source)) {
+      merged[source] = payloads;
+      continue;
+    }
+
+    merged[source] = payloads.length === 1 ? payloads[0] : payloads;
+  }
+
+  return Object.keys(merged).length > 0 ? merged : null;
+}
+
+function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const lat = toNumberOrNull(row.lat ?? row.latitude);
   const lon = toNumberOrNull(row.lon ?? row.longitude);
 
@@ -39,7 +115,9 @@ function normalizeRestaurantRow(row: any) {
   );
   const computedAddress = addressParts.filter(Boolean).join(", ");
 
-  const evidence = parseJsonSafe(row.evidence) ?? row.evidence ?? null;
+  const fallbackEvidence = parseJsonSafe(row.evidence) ?? row.evidence ?? null;
+  const evidence =
+    evidenceOverride === undefined ? fallbackEvidence : evidenceOverride;
   const people = parseJsonSafe(row.people) ?? row.people ?? null;
   const phoneNumbers =
     Array.isArray(row.phone_numbers) ? row.phone_numbers : row.phone_numbers ?? [];
@@ -172,7 +250,25 @@ export async function GET(
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    return NextResponse.json(normalizeRestaurantRow(data));
+    let mergedEvidence: Record<string, unknown> | null = null;
+    const { data: evidenceRows, error: evidenceError } = await supabaseServer
+      .from("restaurant_evidence")
+      .select("id, restaurant_id, source, raw_data, collected_at")
+      .eq("restaurant_id", id)
+      .order("collected_at", { ascending: false, nullsFirst: false });
+
+    if (evidenceError) {
+      console.warn(
+        `[restaurants/${id}] Failed to load restaurant_evidence, falling back to restaurants.evidence`,
+        evidenceError
+      );
+    } else {
+      mergedEvidence = mergeEvidenceRows(
+        (evidenceRows as RestaurantEvidenceRow[] | null) ?? []
+      );
+    }
+
+    return NextResponse.json(normalizeRestaurantRow(data, mergedEvidence ?? undefined));
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -180,5 +276,4 @@ export async function GET(
     );
   }
 }
-
 

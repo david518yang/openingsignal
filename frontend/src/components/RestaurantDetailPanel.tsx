@@ -49,6 +49,9 @@ interface RestaurantDetailPanelProps {
   isSaved?: boolean;
   isSavePending?: boolean;
   onToggleSaved?: (restaurant: Restaurant) => void;
+  isHydrating?: boolean;
+  hydrationError?: string | null;
+  onRetryHydration?: () => void;
   lookupLimitReached?: boolean;
   onLookupComplete?: () => void;
 }
@@ -303,6 +306,9 @@ export function RestaurantDetailPanel({
   isSaved = false,
   isSavePending = false,
   onToggleSaved,
+  isHydrating = false,
+  hydrationError = null,
+  onRetryHydration,
   lookupLimitReached,
   onLookupComplete,
 }: RestaurantDetailPanelProps) {
@@ -694,6 +700,28 @@ export function RestaurantDetailPanel({
           <p className="text-xs text-gray-400">
             Last updated {formatDate(restaurant.updated_at)}
           </p>
+        )}
+
+        {isHydrating && (
+          <div className="mt-2 inline-flex items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs text-blue-700">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            Loading latest evidence...
+          </div>
+        )}
+
+        {!isHydrating && hydrationError && (
+          <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800">
+            <p>{hydrationError}</p>
+            {onRetryHydration && (
+              <button
+                type="button"
+                onClick={onRetryHydration}
+                className="mt-1 font-semibold text-amber-900 underline underline-offset-2"
+              >
+                Retry
+              </button>
+            )}
+          </div>
         )}
 
         <div className="mt-2">
