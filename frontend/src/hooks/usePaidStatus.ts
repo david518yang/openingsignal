@@ -31,6 +31,35 @@ type ProfileWithLookupCount = {
   usage_month: string | null;
 };
 
+function normalizeTier(value: unknown): Tier {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  if (
+    normalized === "basic" ||
+    normalized === "pro" ||
+    normalized === "team" ||
+    normalized === "trial" ||
+    normalized === "free"
+  ) {
+    return normalized;
+  }
+  return null;
+}
+
+function resolveEffectiveTier(tier: Tier, hasTeam: boolean): Tier {
+  if (hasTeam) return "team";
+  return tier;
+}
+
+function isPaidTier(tier: Tier): boolean {
+  return (
+    tier === "basic" ||
+    tier === "pro" ||
+    tier === "team" ||
+    tier === "trial"
+  );
+}
+
 function isMissingColumnError(error: unknown, columnName: string): boolean {
   const message =
     error && typeof error === "object" && "message" in error
@@ -70,7 +99,7 @@ async function fetchProfileWithLookupCount(
 
   if (!primary.error && primary.data) {
     return {
-      tier: (primary.data.tier as Tier) ?? null,
+      tier: normalizeTier(primary.data.tier),
       team_id: (primary.data.team_id as string | null) ?? null,
       billing_cycle: (primary.data.billing_cycle as "monthly" | "annual" | null) ?? null,
       subscription_status: (primary.data.subscription_status as string | null) ?? null,
@@ -101,7 +130,7 @@ async function fetchProfileWithLookupCount(
 
   if (!legacy.error && legacy.data) {
     return {
-      tier: (legacy.data.tier as Tier) ?? null,
+      tier: normalizeTier(legacy.data.tier),
       team_id: (legacy.data.team_id as string | null) ?? null,
       billing_cycle: (legacy.data.billing_cycle as "monthly" | "annual" | null) ?? null,
       subscription_status: (legacy.data.subscription_status as string | null) ?? null,
@@ -122,7 +151,7 @@ async function fetchProfileWithLookupCount(
 
     if (!noMonth.error && noMonth.data) {
       return {
-        tier: (noMonth.data.tier as Tier) ?? null,
+        tier: normalizeTier(noMonth.data.tier),
         team_id: (noMonth.data.team_id as string | null) ?? null,
         billing_cycle: (noMonth.data.billing_cycle as "monthly" | "annual" | null) ?? null,
         subscription_status: (noMonth.data.subscription_status as string | null) ?? null,
@@ -257,22 +286,17 @@ export function usePaidStatus() {
         setUserId(session.user.id);
 
         const profile = await fetchProfileWithLookupCount(supabase, session.user.id);
-        const tier = profile?.tier ?? null;
+        const tier = normalizeTier(profile?.tier);
         const hasTeam = !!profile?.team_id;
-        setUserTier(tier ?? (hasTeam ? "team" : null));
+        const effectiveTier = resolveEffectiveTier(tier, hasTeam);
+        setUserTier(effectiveTier);
         setBillingCycle(profile?.billing_cycle ?? null);
         setSubscriptionStatus(profile?.subscription_status ?? null);
         setLookupCount(toMonthlyCount(profile?.lookup_count ?? 0, profile?.usage_month ?? null));
 
-        setIsPaid(
-          tier === "basic" ||
-            tier === "pro" ||
-            tier === "team" ||
-            tier === "trial" ||
-            hasTeam
-        );
+        setIsPaid(isPaidTier(effectiveTier));
 
-        if (tier === "team" || hasTeam) {
+        if (effectiveTier === "team") {
           await fetchTeamInfo(session.access_token);
         } else {
           setTeamInfo(null);
@@ -330,22 +354,17 @@ export function usePaidStatus() {
           filter: `user_id=eq.${userId}`,
         },
         async (payload: { new?: Record<string, unknown> }) => {
-          const tier = payload.new?.tier as Tier;
+          const tier = normalizeTier(payload.new?.tier);
           const hasTeam = !!payload.new?.team_id;
-          setUserTier(tier ?? (hasTeam ? "team" : null));
+          const effectiveTier = resolveEffectiveTier(tier, hasTeam);
+          setUserTier(effectiveTier);
           setBillingCycle(
             (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null
           );
           setSubscriptionStatus(
             (payload.new?.subscription_status as string | null) ?? null
           );
-          setIsPaid(
-            tier === "basic" ||
-              tier === "pro" ||
-              tier === "team" ||
-              tier === "trial" ||
-              hasTeam
-          );
+          setIsPaid(isPaidTier(effectiveTier));
 
           const rawCount =
             Number(
@@ -360,7 +379,7 @@ export function usePaidStatus() {
           const {
             data: { session },
           } = await supabase.auth.getSession();
-          if (session && (tier === "team" || hasTeam)) {
+          if (session && effectiveTier === "team") {
             await fetchTeamInfo(session.access_token);
           } else {
             setTeamInfo(null);

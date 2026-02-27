@@ -35,6 +35,16 @@ interface ControlPanelProps {
   showMobileFloatingTrigger?: boolean;
 }
 
+function resolveTierForZipLimit(
+  tier: ControlPanelProps["userTier"]
+): keyof typeof ZIP_LIMITS {
+  const normalized = typeof tier === "string" ? tier.trim().toLowerCase() : "";
+  if (normalized === "pro") return "pro";
+  if (normalized === "trial") return "trial";
+  if (normalized === "team") return "team";
+  return "basic";
+}
+
 const secondaryFilterConfig = [
   { key: 'nowOpen', label: 'Now Open', icon: Store, tooltip: 'Already operational per Google Maps' },
   { key: 'recentPermits', label: 'Recent Permits', icon: HardHat, tooltip: 'Building permit issued in last 90 days' },
@@ -82,7 +92,8 @@ export function ControlPanel({
     }));
   };
 
-  const zipLimit = ZIP_LIMITS[userTier ?? ""] ?? ZIP_LIMITS.basic;
+  const effectiveTier = resolveTierForZipLimit(userTier);
+  const zipLimit = ZIP_LIMITS[effectiveTier];
   const isAtLimit = zipCode.length >= zipLimit;
 
   const handleAddZipCodes = () => {
@@ -235,7 +246,7 @@ export function ControlPanel({
                             handleAddZipCodes();
                           }
                         }}
-                        placeholder={isAtLimit ? `${userTier} plan limit reached` : "e.g., 90210 90211 90212"}
+                        placeholder={isAtLimit ? `${effectiveTier} plan limit reached` : "e.g., 90210 90211 90212"}
                         disabled={isAtLimit}
                         className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 disabled:bg-gray-50 disabled:text-gray-400"
                       />
@@ -388,7 +399,7 @@ export function ControlPanel({
                       handleAddZipCodes();
                     }
                   }}
-                  placeholder={isAtLimit ? `${userTier} plan limit reached` : "e.g., 90210 90211 90212"}
+                  placeholder={isAtLimit ? `${effectiveTier} plan limit reached` : "e.g., 90210 90211 90212"}
                   disabled={isAtLimit}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 disabled:bg-gray-50 disabled:text-gray-400"
                 />
