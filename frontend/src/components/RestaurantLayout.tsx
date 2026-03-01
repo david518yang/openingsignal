@@ -1664,11 +1664,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         (of {totalRestaurants.toLocaleString()})
                       </span>
                     </p>
-                    <p className="mb-1 text-xs text-gray-500">
-                      Page {listPage} · {LEADS_PER_PAGE} per page
-                      {isFetchingAllPages &&
-                        ` · map loading ${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()}`}
-                    </p>
+                    {isFetchingAllPages && (
+                      <p className="mb-1 text-xs text-gray-500">
+                        map loading {restaurants.length.toLocaleString()}/
+                        {totalRestaurants.toLocaleString()}
+                      </p>
+                    )}
                   </div>
 
                   {/* Restaurant Cards */}
