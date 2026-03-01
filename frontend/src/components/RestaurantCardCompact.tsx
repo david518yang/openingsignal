@@ -484,10 +484,15 @@ export function RestaurantCardCompact({
   const truncatedAddress = truncateAddress(restaurant.address, restaurant);
   const homeBasedBusiness = isHomeBased(restaurant);
   const isOperational = isRestaurantOperational(restaurant);
-  const showUpcomingOpening = !isOperational && hasDate && !isPast;
-  const openingBadgeText = showUpcomingOpening ? openingText : "Unsure";
-  const openingBadgeTooltip = showUpcomingOpening
-    ? openingTooltip
+  const showEstimatedOpening = !isOperational && hasDate;
+  const hasStaleEstimate = showEstimatedOpening && isPast;
+  const openingBadgeText = showEstimatedOpening ? openingText : "Unsure";
+  const openingBadgeTooltip = showEstimatedOpening
+    ? hasStaleEstimate
+      ? openingTooltip
+        ? `${openingTooltip} · Estimated opening window has passed`
+        : "Estimated opening window has passed"
+      : openingTooltip
     : "Opening date is unconfirmed";
   const leadAnalysis = restaurant.lead_analysis_json ?? null;
   const opportunities = restaurant.industry_opportunities_json ?? null;
@@ -570,8 +575,10 @@ export function RestaurantCardCompact({
                   <div
                     className={cn(
                       "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                      showUpcomingOpening
-                        ? "bg-blue-50 text-blue-700 border border-blue-200"
+                      showEstimatedOpening
+                        ? hasStaleEstimate
+                          ? "bg-rose-50 text-rose-700 border border-rose-200"
+                          : "bg-blue-50 text-blue-700 border border-blue-200"
                         : "bg-amber-50 text-amber-700 border border-amber-200"
                     )}
                   >
