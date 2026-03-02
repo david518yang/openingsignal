@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant } from "../lib/api";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
@@ -57,6 +57,7 @@ interface RestaurantLayoutProps {
 }
 
 const LEADS_PER_PAGE = 200;
+const CARDS_PER_BATCH = 20;
 
 const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -64,13 +65,14 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [loadingTooLong, setLoadingTooLong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
-  const [listPage, setListPage] = useState<number>(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isFetchingAllPages, setIsFetchingAllPages] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [visibleCardCount, setVisibleCardCount] = useState(CARDS_PER_BATCH);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   // Mobile state
   const { isMobile } = useMobile();
@@ -373,7 +375,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       console.log("🔄 Starting to fetch restaurants...");
       setLoading(true);
       setError(null);
-      setListPage(1);
+      setVisibleCardCount(CARDS_PER_BATCH);
       setIsFetchingAllPages(false);
       // Clear existing restaurants immediately when filters change
       setRestaurants([]);
@@ -504,14 +506,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved]);
 
   const handleLoadMore = async () => {
-    if (loading || isLoadingMore) return;
-
-    if (hasBufferedNextPage) {
-      setListPage((prev) => prev + 1);
-      return;
-    }
-
-    if (!hasMoreOnServer) return;
+    if (loading || isLoadingMore || !hasMoreOnServer) return;
 
     setIsLoadingMore(true);
     setError(null);
@@ -542,7 +537,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return Array.from(map.values());
       });
       setTotalRestaurants(next.total || totalRestaurants);
-      setListPage((prev) => prev + 1);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
       setError(`Failed to load more restaurants: ${errorMessage}`);
@@ -1063,23 +1057,47 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return 0;
     }
   });
+  // Incrementally show cards in batches for the list (map still gets all sortedRestaurants)
   const visibleRestaurants = sortedRestaurants.slice(
     0,
-    Math.min(listPage * LEADS_PER_PAGE, sortedRestaurants.length)
+    Math.min(visibleCardCount, sortedRestaurants.length)
   );
-  const hasBufferedNextPage =
-    visibleRestaurants.length < sortedRestaurants.length;
+  const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
-  const showLoadMore = hasBufferedNextPage || hasMoreOnServer;
-  const waitingForNextPage = !hasBufferedNextPage && hasMoreOnServer;
+
+  // Reset visible card count when filters/sort/search change
+  useEffect(() => {
+    setVisibleCardCount(CARDS_PER_BATCH);
+  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fetch more from server when we've scrolled through all client-side cards
+  useEffect(() => {
+    if (!hasMoreCards && hasMoreOnServer && !isLoadingMore && !loading) {
+      void handleLoadMore();
+    }
+  }, [hasMoreCards, hasMoreOnServer, isLoadingMore, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // IntersectionObserver to auto-load more cards on scroll
+  const loadMoreCards = useCallback(() => {
+    setVisibleCardCount((prev) => prev + CARDS_PER_BATCH);
+  }, []);
 
   useEffect(() => {
-    const maxPage = Math.max(
-      1,
-      Math.ceil(Math.max(sortedRestaurants.length, 1) / LEADS_PER_PAGE)
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && hasMoreCards) {
+          loadMoreCards();
+        }
+      },
+      { rootMargin: "200px" }
     );
-    setListPage((prev) => Math.min(prev, maxPage));
-  }, [sortedRestaurants.length]);
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreCards, loadMoreCards]);
 
   const mobileMapPreviewRestaurants = sortedRestaurants.slice(0, 6);
 
@@ -1345,7 +1363,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   <p className="text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${visibleRestaurants.length.toLocaleString()} shown (page ${listPage}, ${LEADS_PER_PAGE}/page) of ${totalRestaurants.toLocaleString()}`}
+                      : `${sortedRestaurants.length.toLocaleString()} restaurants${hasMoreOnServer ? ` (of ${totalRestaurants.toLocaleString()})` : ""}`}
                   </p>
                   <div className="flex items-center gap-2">
                     {selectedRestaurant && (
@@ -1437,20 +1455,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         </div>
                       );
                     })}
-                    {showLoadMore && (
-                      <div className="pt-2">
-                        <Button
-                          variant="outline"
-                          className="w-full"
-                          onClick={handleLoadMore}
-                          disabled={isLoadingMore}
-                        >
-                          {isLoadingMore
-                            ? "Loading next page..."
-                            : waitingForNextPage
-                            ? `Load next ${LEADS_PER_PAGE} from server (${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()} loaded)`
-                            : `Load next ${LEADS_PER_PAGE}`}
-                        </Button>
+                    {/* Infinite scroll sentinel (mobile) */}
+                    {(hasMoreCards || (hasMoreOnServer && !isLoadingMore)) && (
+                      <div ref={sentinelRef} className="h-4" />
+                    )}
+                    {isLoadingMore && (
+                      <div className="flex items-center justify-center py-3">
+                        <div className="w-5 h-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
                       </div>
                     )}
                   </>
@@ -1651,22 +1662,24 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 </div>
               ) : (
                 <div>
-                  {/* Results Header - Simplified */}
-                  <div className=" border-b border-gray-200">
+                  {/* Results Header */}
+                  <div className="border-b border-gray-200 pb-2">
                     <p
                       className="text-lg font-semibold mt-1"
                       style={{ color: "#0B1215" }}
                     >
-                      {visibleRestaurants.length.toLocaleString()}{" "}
-                      <span className="text-blue-600">shown</span>
-                      <span className="text-sm font-normal text-gray-500">
-                        {" "}
-                        (of {totalRestaurants.toLocaleString()})
-                      </span>
+                      {sortedRestaurants.length.toLocaleString()}{" "}
+                      <span className="text-blue-600">restaurants</span>
+                      {hasMoreOnServer && (
+                        <span className="text-sm font-normal text-gray-500">
+                          {" "}
+                          (of {totalRestaurants.toLocaleString()})
+                        </span>
+                      )}
                     </p>
                     {isFetchingAllPages && (
                       <p className="mb-1 text-xs text-gray-500">
-                        map loading {restaurants.length.toLocaleString()}/
+                        loading map pins {restaurants.length.toLocaleString()}/
                         {totalRestaurants.toLocaleString()}
                       </p>
                     )}
@@ -1706,20 +1719,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         </div>
                       );
                     })}
-                    {showLoadMore && (
-                      <div className="pt-3">
-                        <Button
-                          variant="outline"
-                          className="w-full"
-                          onClick={handleLoadMore}
-                          disabled={isLoadingMore}
-                        >
-                          {isLoadingMore
-                            ? "Loading next page..."
-                            : waitingForNextPage
-                            ? `Load next ${LEADS_PER_PAGE} from server (${restaurants.length.toLocaleString()}/${totalRestaurants.toLocaleString()} loaded)`
-                            : `Load next ${LEADS_PER_PAGE}`}
-                        </Button>
+                    {/* Infinite scroll sentinel */}
+                    {(hasMoreCards || (hasMoreOnServer && !isLoadingMore)) && (
+                      <div ref={sentinelRef} className="h-4" />
+                    )}
+                    {isLoadingMore && (
+                      <div className="flex items-center justify-center py-4">
+                        <div className="w-5 h-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
                       </div>
                     )}
                   </div>
