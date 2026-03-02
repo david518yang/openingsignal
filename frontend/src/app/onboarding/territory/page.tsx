@@ -65,7 +65,7 @@ type SelectionOption = {
 const ZIP_LIMITS: Record<string, number> = {
   basic: 10,
   pro: 30,
-  trial: 30,
+  trial: 10,
   team: Infinity,
 };
 
