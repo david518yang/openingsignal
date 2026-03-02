@@ -6,7 +6,7 @@ import { Button } from "./ui/button";
 const ZIP_LIMITS: Record<string, number> = {
   basic: 10,
   pro: 30,
-  trial: 30,
+  trial: 10,
   team: Infinity,
 };
 
@@ -37,12 +37,14 @@ interface ControlPanelProps {
 
 function resolveTierForZipLimit(
   tier: ControlPanelProps["userTier"]
-): keyof typeof ZIP_LIMITS {
+): keyof typeof ZIP_LIMITS | null {
   const normalized = typeof tier === "string" ? tier.trim().toLowerCase() : "";
   if (normalized === "pro") return "pro";
+  if (normalized === "basic") return "basic";
   if (normalized === "trial") return "trial";
   if (normalized === "team") return "team";
-  return "basic";
+  // tier not yet loaded — don't default to basic and penalise paid users
+  return null;
 }
 
 const secondaryFilterConfig = [
@@ -93,7 +95,7 @@ export function ControlPanel({
   };
 
   const effectiveTier = resolveTierForZipLimit(userTier);
-  const zipLimit = ZIP_LIMITS[effectiveTier];
+  const zipLimit = effectiveTier !== null ? ZIP_LIMITS[effectiveTier] : Infinity;
   const isAtLimit = zipCode.length >= zipLimit;
 
   const handleAddZipCodes = () => {
