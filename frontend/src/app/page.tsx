@@ -539,10 +539,86 @@ export default function LandingPage() {
             </div>
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {marketplaceNeeds.map((lead) => (
+              {marketplaceNeeds.slice(0, 3).map((lead) => (
                 <motion.article
                   key={`${lead.restaurant}-${lead.service}`}
                   className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                  initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.45,
+                    ease: [0.25, 0.46, 0.45, 0.94],
+                  }}
+                >
+                  <div className="relative h-36 overflow-hidden rounded-xl border border-slate-200">
+                    <Image
+                      src={lead.image}
+                      alt={`${lead.restaurant} open vendor bid`}
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                      className="object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/35 via-transparent to-transparent" />
+                    <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
+                      Open Bid
+                    </span>
+                    <span
+                      className={`absolute right-2 top-2 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${lead.stageTone}`}
+                    >
+                      {lead.stage}
+                    </span>
+                  </div>
+
+                  <div className="mt-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-lg font-semibold leading-tight text-slate-900">
+                          {lead.restaurant}
+                        </h4>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {lead.market} • {lead.scope}
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                        {lead.service}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 text-sm font-medium text-slate-800">
+                      {lead.bid}
+                    </p>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Opens In
+                        </p>
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-slate-800">
+                          <Clock3 size={12} className="text-slate-500" />
+                          {lead.opensIn}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          Est. Budget
+                        </p>
+                        <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                          {lead.budget}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="mt-2 text-[11px] font-medium text-slate-500">
+                      {lead.bidWindow}
+                    </p>
+                  </div>
+                </motion.article>
+              ))}
+              {marketplaceNeeds.slice(3).map((lead) => (
+                <motion.article
+                  key={`${lead.restaurant}-${lead.service}`}
+                  className="hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md md:block"
                   initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 16 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.25 }}
