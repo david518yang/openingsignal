@@ -336,8 +336,18 @@ export class RestaurantAPI {
     }
   }
 
-  async getRestaurant(id: string | number): Promise<RestaurantDetailResponse> {
-    const response = await fetch(`${this.baseUrl}/api/restaurants/${id}`);
+  async getRestaurant(
+    id: string | number,
+    accessToken?: string
+  ): Promise<RestaurantDetailResponse> {
+    const headers: HeadersInit = {};
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+
+    const response = await fetch(`${this.baseUrl}/api/restaurants/${id}`, {
+      headers,
+    });
     if (!response.ok) {
       throw new Error(`Failed to fetch restaurant: ${response.statusText}`);
     }

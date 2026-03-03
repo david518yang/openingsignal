@@ -54,6 +54,180 @@ interface WebPresenceSectionProps {
 type DeliveryApp = NonNullable<WebPresenceEvidence["delivery_apps"]>[number];
 type NewsArticle = NonNullable<WebPresenceEvidence["news_articles"]>[number];
 
+type VerifiedSourceInput = {
+  url?: unknown;
+  title?: unknown;
+  description?: unknown;
+};
+
+function toStringValue(value: unknown): string | null {
+  return typeof value === "string" ? value.trim() : null;
+}
+
+function normalizeWebsiteCandidate(payload: Record<string, unknown>): string | null {
+  const officialWebsite = payload.official_website;
+  const officialWebsiteUrl =
+    typeof officialWebsite === "object" && officialWebsite !== null
+      ? toStringValue((officialWebsite as Record<string, unknown>).url)
+      : null;
+
+  const candidates = [
+    payload.website_url,
+    payload.website,
+    payload.url,
+    officialWebsiteUrl,
+  ];
+
+  for (const candidate of candidates) {
+    const trimmed = toStringValue(candidate);
+    if (!trimmed) continue;
+    return trimmed;
+  }
+
+  return null;
+}
+
+function toHandleFromUrl(url: string): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (!parts.length) return undefined;
+    const handle = parts[parts.length - 1].replace(/[^a-zA-Z0-9._-]/g, "");
+    return handle ? `@${handle}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeLegacyWebPresenceEvidence(
+  evidence?: WebPresenceEvidence | WebPresenceContainer | null
+): WebPresenceEvidence | null {
+  const raw = (evidence as Record<string, unknown> | null | undefined)?.web_presence ?? evidence;
+  if (!raw || typeof raw !== "object") return null;
+
+  const payload = raw as Record<string, unknown>;
+
+  const hasCanonicalShape =
+    Object.prototype.hasOwnProperty.call(payload, "social_media") ||
+    Object.prototype.hasOwnProperty.call(payload, "official_website") ||
+    Object.prototype.hasOwnProperty.call(payload, "news_articles") ||
+    Object.prototype.hasOwnProperty.call(payload, "delivery_apps");
+
+  if (hasCanonicalShape) {
+    return payload as WebPresenceEvidence;
+  }
+
+  const socialPlatforms = Array.isArray(payload.social_platforms)
+    ? (payload.social_platforms as unknown[])
+        .map((platform) =>
+          typeof platform === "string" ? platform.trim().toLowerCase() : ""
+        )
+        .filter(Boolean)
+    : [];
+
+  const verifiedSources: VerifiedSourceInput[] = Array.isArray(payload.verified_sources)
+    ? (payload.verified_sources as unknown[]).map((entry): VerifiedSourceInput => {
+        if (!entry || typeof entry !== "object") return {};
+        return {
+          url: (entry as { url?: unknown }).url,
+          title: (entry as { title?: unknown }).title,
+          description: (entry as { description?: unknown }).description,
+        };
+      })
+    : [];
+
+  const socialMedia: NonNullable<WebPresenceEvidence["social_media"]> = {};
+  const officialWebsiteUrl = normalizeWebsiteCandidate(payload);
+  let finalWebsite = officialWebsiteUrl;
+
+  for (const source of verifiedSources) {
+    const rawUrl = toStringValue(source.url);
+    const title = toStringValue(source.title)?.toLowerCase() ?? "";
+    const description = toStringValue(source.description)?.toLowerCase() ?? "";
+
+    if (!rawUrl && !title && !description) continue;
+
+    const normalizedUrl = rawUrl
+      ? rawUrl.startsWith("http")
+        ? rawUrl
+        : `https://${rawUrl}`
+      : null;
+
+    const looksLike = (platform: string): boolean => {
+      const platformLabel = platform.toLowerCase();
+      if (title.includes(platformLabel) || description.includes(platformLabel)) {
+        return true;
+      }
+      if (!normalizedUrl) return false;
+      return normalizedUrl.toLowerCase().includes(`${platformLabel}.`);
+    };
+
+    if (socialPlatforms.includes("instagram") && looksLike("instagram") && normalizedUrl) {
+      socialMedia.instagram = {
+        url: normalizedUrl,
+        handle: toHandleFromUrl(normalizedUrl) ?? toStringValue(source.title) ?? undefined,
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("facebook") && looksLike("facebook") && normalizedUrl) {
+      socialMedia.facebook = {
+        url: normalizedUrl,
+        handle: toStringValue(source.title) ?? undefined,
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("yelp") && looksLike("yelp") && normalizedUrl) {
+      socialMedia.yelp = {
+        url: normalizedUrl,
+        handle: toStringValue(source.title) ?? undefined,
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("tiktok") && looksLike("tiktok") && normalizedUrl) {
+      socialMedia.tiktok = {
+        url: normalizedUrl,
+        handle: toStringValue(source.title) ?? undefined,
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("twitter") &&
+      (looksLike("twitter") || looksLike("x")) &&
+      normalizedUrl) {
+      socialMedia.twitter = {
+        url: normalizedUrl,
+        handle: toStringValue(source.title) ?? undefined,
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("website") && !finalWebsite && normalizedUrl) {
+      finalWebsite = rawUrl;
+    }
+  }
+
+  const officialWebsite =
+    finalWebsite
+      ? {
+          url: finalWebsite.startsWith("http")
+            ? finalWebsite
+            : `https://${finalWebsite}`,
+          title: "Official Website",
+        }
+      : undefined;
+
+  return {
+    social_media: Object.keys(socialMedia).length ? socialMedia : undefined,
+    official_website: officialWebsite,
+    news_articles: [],
+    delivery_apps: [],
+  };
+}
+
 /**
  * Normalize URLs (accepts scheme-less URLs and prepends https://).
  */
@@ -132,7 +306,7 @@ const SocialIcon = ({ platform }: { platform: string }) => {
 };
 
 export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
-  const webPresence = (evidence as any)?.web_presence ?? evidence ?? null;
+  const webPresence = normalizeLegacyWebPresenceEvidence(evidence);
   const social = webPresence?.social_media;
   const website = webPresence?.official_website;
   const news = (webPresence?.news_articles ?? []) as NewsArticle[];

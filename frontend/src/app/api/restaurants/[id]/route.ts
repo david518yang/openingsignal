@@ -11,8 +11,9 @@ interface RestaurantEvidenceRow {
 }
 
 function canonicalEvidenceSource(source: string): string {
-  if (source === "health_inspections") return "health_inspection";
-  return source;
+  const normalized = source.trim().toLowerCase().replace(/\s+/g, "_");
+  if (normalized === "health_inspections") return "health_inspection";
+  return normalized;
 }
 
 const SINGLETON_EVIDENCE_SOURCES = new Set([
@@ -475,9 +476,10 @@ export async function GET(
 ) {
   try {
     const id = params.id;
+    const token = _request.headers.get("authorization")?.replace("Bearer ", "");
 
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
-    const supabaseServer = createServerClient();
+    const supabaseServer = createServerClient(token);
     const { data, error } = await supabaseServer
       .from("restaurants")
       .select("*")

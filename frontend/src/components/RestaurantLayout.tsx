@@ -614,7 +614,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     setDetailHydrationError(null);
 
     try {
-      const hydrated = await api.getRestaurant(restaurant.id);
+      const supabase = getSupabaseClient();
+      const session = supabase
+        ? (await supabase.auth.getSession()).data.session
+        : null;
+      const accessToken = session?.access_token;
+      const hydrated = await api.getRestaurant(restaurant.id, accessToken);
       if (detailHydrationRequestRef.current !== requestId) return;
 
       setDetailPanelRestaurant((prev) => {
