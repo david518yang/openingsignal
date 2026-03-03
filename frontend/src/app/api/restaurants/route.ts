@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 
 interface RestaurantEvidenceRow {
   restaurant_id: string;
@@ -57,115 +58,6 @@ function parseJsonSafe(value: unknown) {
   } catch {
     return null;
   }
-}
-
-function toIsoDateBounds(monthValue: string): { start: string; end: string } | null {
-  const match = monthValue.match(/^(\d{4})-(\d{2})$/);
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
-    return null;
-  }
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return {
-    start: `${match[1]}-${match[2]}-01`,
-    end: `${match[1]}-${match[2]}-${String(lastDay).padStart(2, "0")}`,
-  };
-}
-
-function normalizeEstimateDate(
-  rawValue: unknown,
-  edge: "start" | "end"
-): string | null {
-  if (typeof rawValue !== "string") return null;
-  const value = rawValue.trim();
-  if (!value) return null;
-
-  const upper = value.toUpperCase();
-  if (upper === "TBD" || upper === "PERMANENTLY_CLOSED") return null;
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-
-  const bounds = toIsoDateBounds(value);
-  if (bounds) return edge === "start" ? bounds.start : bounds.end;
-
-  return null;
-}
-
-function deriveLegacyOpeningEstimate(
-  row: any,
-  openingEstimateJson: any
-): {
-  estimated_opening_start: string | null;
-  estimated_opening_end: string | null;
-  opening_estimate_method: string | null;
-} {
-  const existingStart = normalizeEstimateDate(row.estimated_opening_start, "start");
-  const existingEnd = normalizeEstimateDate(row.estimated_opening_end, "end");
-  const existingMethod =
-    typeof row.opening_estimate_method === "string" && row.opening_estimate_method.trim()
-      ? row.opening_estimate_method.trim()
-      : null;
-
-  if (existingStart || existingEnd || existingMethod) {
-    return {
-      estimated_opening_start: existingStart,
-      estimated_opening_end: existingEnd,
-      opening_estimate_method: existingMethod,
-    };
-  }
-
-  if (!openingEstimateJson || typeof openingEstimateJson !== "object") {
-    return {
-      estimated_opening_start: null,
-      estimated_opening_end: null,
-      opening_estimate_method: null,
-    };
-  }
-
-  const confidence = String(openingEstimateJson.confidence ?? "").toLowerCase();
-  const alreadyOpen = Boolean(openingEstimateJson.already_open);
-  const primaryBasis = String(openingEstimateJson.primary_basis ?? "").toLowerCase();
-
-  const methodMap: Record<string, string> = {
-    "license-based": "license_based",
-    "permit-based": "permit_based",
-    "routine-inspection": "inspection_based",
-    "inspection-based": "inspection_based",
-    "review-based": "review_based",
-    "filing-based": "filing_based",
-    "direct-source": "direct_source",
-    "permanently-closed": "permanently_closed",
-  };
-
-  if (alreadyOpen) {
-    return {
-      estimated_opening_start: null,
-      estimated_opening_end: null,
-      opening_estimate_method: "inspection_based",
-    };
-  }
-
-  if (confidence === "insufficient_data") {
-    return {
-      estimated_opening_start: null,
-      estimated_opening_end: null,
-      opening_estimate_method: "weak_signals",
-    };
-  }
-
-  return {
-    estimated_opening_start: normalizeEstimateDate(
-      openingEstimateJson.estimate_range_start,
-      "start"
-    ),
-    estimated_opening_end: normalizeEstimateDate(
-      openingEstimateJson.estimate_range_end,
-      "end"
-    ),
-    opening_estimate_method: methodMap[primaryBasis] ?? "mixed_signals",
-  };
 }
 
 function sortEvidenceRowsByCollectedAtDesc(

@@ -51,6 +51,10 @@ import { LookupUsageToast } from "./LookupUsageBanner";
 import { trackEvent } from "@/lib/mixpanel";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
+import {
+  getRestaurantOpeningDateCandidate,
+  isRestaurantNowOpen,
+} from "@/lib/opening-estimate";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -754,13 +758,14 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper function to check if opening is within next N days
   const isOpeningWithinDays = (restaurant: Restaurant, days: number): boolean => {
-    const openingDate = restaurant.estimated_opening_start
-      || restaurant.estimated_opening_end
-      || restaurant.location_start_date
-      || restaurant.start_date;
+    if (isRestaurantNowOpen(restaurant)) return false;
+
+    const openingDate = getRestaurantOpeningDateCandidate(restaurant);
     if (!openingDate) return false;
+
     try {
       const opening = new Date(openingDate);
+      if (!Number.isFinite(opening.getTime())) return false;
       const now = new Date();
       const futureDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
       return opening >= now && opening <= futureDate;
@@ -791,8 +796,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Check if restaurant is already operational
   const isNowOpen = (restaurant: Restaurant): boolean => {
-    const gmaps = (restaurant.evidence as any)?.google_maps;
-    return gmaps?.business_status?.toUpperCase() === 'OPERATIONAL';
+    return isRestaurantNowOpen(restaurant);
   };
 
   // Check if SOS status is active
@@ -802,13 +806,14 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper to get days until opening (for lead priority scoring)
   const getDaysUntilOpening = (restaurant: Restaurant): number | null => {
-    const openingDate = restaurant.estimated_opening_start
-      || restaurant.estimated_opening_end
-      || restaurant.location_start_date
-      || restaurant.start_date;
+    if (isRestaurantNowOpen(restaurant)) return null;
+
+    const openingDate = getRestaurantOpeningDateCandidate(restaurant);
     if (!openingDate) return null;
+
     try {
       const opening = new Date(openingDate);
+      if (!Number.isFinite(opening.getTime())) return null;
       const now = new Date();
       const diffMs = opening.getTime() - now.getTime();
       return Math.ceil(diffMs / (24 * 60 * 60 * 1000));
@@ -848,11 +853,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper to get opening date timestamp for sorting
   const getOpeningTimestamp = (restaurant: Restaurant): number => {
-    const openingDate =
-      restaurant.estimated_opening_start ||
-      restaurant.estimated_opening_end ||
-      restaurant.location_start_date ||
-      restaurant.start_date;
+    if (isRestaurantNowOpen(restaurant)) return Infinity;
+
+    const openingDate = getRestaurantOpeningDateCandidate(restaurant);
     if (!openingDate) return Infinity; // No date = sort to end
     try {
       const timestamp = new Date(openingDate).getTime();
