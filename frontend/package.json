@@ -9,7 +9,8 @@
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "lint:next": "next lint",
     "email:dev": "email dev --dir src/emails --port 3001",
-    "audit:pdl": "node scripts/pdl-enrichment-audit.mjs"
+    "audit:pdl": "node scripts/pdl-enrichment-audit.mjs",
+    "backfill:restaurant-signals": "node scripts/backfill-restaurant-signals.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",

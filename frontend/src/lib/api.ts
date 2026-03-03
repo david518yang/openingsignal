@@ -65,6 +65,11 @@ export interface Restaurant {
   // New schema fields (Supabase)
   restaurant_name?: string;
   emails?: RestaurantEmail[] | null;
+  signal_web_presence?: boolean | null;
+  signal_instagram?: boolean | null;
+  signal_yelp?: boolean | null;
+  signal_facebook?: boolean | null;
+  signal_website?: boolean | null;
   business_entity_name?: string;
   restaurant_type?: string;
   city?: string;

@@ -36,10 +36,157 @@ const WEIGHTS = {
   website: 5,
 };
 
+function toBooleanFlag(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value === 1;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    return ["true", "1", "yes", "y", "on"].includes(normalized);
+  }
+  return false;
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function normalizeUrl(value: unknown): string | null {
+  if (!isString(value)) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("//")) return `https:${trimmed}`;
+  return `https://${trimmed}`;
+}
+
+function normalizeInstagramHandle(value: unknown): string | null {
+  if (!isString(value)) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith("@")) return trimmed;
+
+  try {
+    const maybeUrl = new URL(trimmed.startsWith("http") ? trimmed : `https://www.instagram.com/${trimmed}`);
+    const handle = maybeUrl.pathname.split("/").filter(Boolean).pop();
+    if (handle) return `@${handle}`;
+  } catch {
+    // fall through to raw text
+  }
+
+  return `@${trimmed}`;
+}
+
+function getSignalValue<T>(
+  restaurant: Restaurant,
+  key: string
+): T | undefined {
+  const record = restaurant as unknown as Record<string, unknown>;
+  return record[key] as T | undefined;
+}
+
+function getLeadAnalysis(restaurant: Restaurant): Record<string, unknown> | null {
+  const lead = getSignalValue<unknown>(restaurant, "lead_analysis_json");
+  if (!lead) return null;
+  if (typeof lead === "object") return lead as Record<string, unknown>;
+  if (!isString(lead)) return null;
+
+  try {
+    const parsed = JSON.parse(lead);
+    return typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
+  const leadAnalysis = getLeadAnalysis(restaurant);
+  const signalInstagram = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_instagram"));
+  const signalFacebook = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_facebook"));
+  const signalYelp = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_yelp"));
+
+  const leadInstagram = normalizeInstagramHandle(leadAnalysis?.instagram);
+  const leadFacebook = isString(leadAnalysis?.facebook)
+    ? leadAnalysis.facebook.trim() || null
+    : null;
+  const leadYelp = isString(leadAnalysis?.yelp) ? leadAnalysis?.yelp.trim() || null : null;
+  const leadWebsite = normalizeUrl(leadAnalysis?.website);
+
+  const socialMedia: Record<string, { url?: string; handle?: string }> = {};
+  if (signalInstagram && !leadInstagram) {
+    socialMedia.instagram = { handle: "Instagram" };
+  } else if (leadInstagram) {
+    socialMedia.instagram = { handle: leadInstagram };
+  }
+
+  if (signalFacebook && !leadFacebook) {
+    socialMedia.facebook = { handle: "Facebook" };
+  } else if (leadFacebook) {
+    socialMedia.facebook = { handle: leadFacebook };
+  }
+
+  if (signalYelp && !leadYelp) {
+    socialMedia.yelp = { handle: "Yelp" };
+  } else if (leadYelp) {
+    socialMedia.yelp = { handle: leadYelp };
+  }
+
+  const hasLeadHandleOnly =
+    !Object.keys(socialMedia).length && (signalInstagram || signalFacebook || signalYelp);
+  if (hasLeadHandleOnly) {
+    // Preserve intent for visible social indicators even without explicit handles.
+    if (signalInstagram && !socialMedia.instagram) {
+      socialMedia.instagram = { handle: "Instagram" };
+    }
+    if (signalFacebook && !socialMedia.facebook) {
+      socialMedia.facebook = { handle: "Facebook" };
+    }
+    if (signalYelp && !socialMedia.yelp) {
+      socialMedia.yelp = { handle: "Yelp" };
+    }
+  }
+
+  const officialWebsite = leadWebsite
+    ? { url: leadWebsite, title: "Official Website" }
+    : null;
+
+  if (
+    !officialWebsite &&
+    !Object.keys(socialMedia).length
+  ) {
+    return null;
+  }
+
+  return {
+    social_media: socialMedia,
+    official_website: officialWebsite,
+  };
+}
+
+function hasWebPresenceShape(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  return Object.prototype.hasOwnProperty.call(value, "social_media") ||
+    Object.prototype.hasOwnProperty.call(value, "official_website") ||
+    Object.prototype.hasOwnProperty.call(value, "news_articles") ||
+    Object.prototype.hasOwnProperty.call(value, "delivery_apps");
+}
+
 function getWebPresence(restaurant: Restaurant) {
   const evidence = restaurant.evidence as any;
-  if (!evidence) return null;
-  return evidence.web_presence ?? evidence;
+  if (evidence && typeof evidence === "object") {
+    const webPresence = evidence.web_presence;
+    if (webPresence !== undefined) {
+      return webPresence;
+    }
+    if (hasWebPresenceShape(evidence)) {
+      return evidence;
+    }
+  }
+
+  return buildWebPresenceFromRowSignals(restaurant);
 }
 
 function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
@@ -348,9 +495,23 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateInstagram(restaurant: Restaurant): SignalSource {
+  const signalInstagram = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_instagram"));
   const webPresence = getWebPresence(restaurant);
   const social = webPresence?.social_media;
   const instagram = social?.instagram;
+
+  if (signalInstagram && (!instagram?.url && !instagram?.handle)) {
+    return {
+      id: 'instagram',
+      name: 'Instagram',
+      icon: 'Instagram',
+      present: true,
+      score: 100,
+      status: 'Found',
+      details: undefined,
+      rawData: undefined,
+    };
+  }
 
   if (!instagram?.url && !instagram?.handle) {
     return {
@@ -376,9 +537,23 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateYelp(restaurant: Restaurant): SignalSource {
+  const signalYelp = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_yelp"));
   const webPresence = getWebPresence(restaurant);
   const social = webPresence?.social_media;
   const yelp = social?.yelp;
+
+  if (signalYelp && (!yelp?.url && !yelp?.handle)) {
+    return {
+      id: 'yelp',
+      name: 'Yelp',
+      icon: 'Yelp',
+      present: true,
+      score: 60,
+      status: 'Found',
+      details: undefined,
+      rawData: undefined,
+    };
+  }
 
   if (!yelp?.url && !yelp?.handle) {
     return {
@@ -417,8 +592,23 @@ function evaluateYelp(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateWebsite(restaurant: Restaurant): SignalSource {
+  const signalWebsite = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_website"));
+  const signalWebPresence = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_web_presence"));
   const webPresence = getWebPresence(restaurant);
   const website = webPresence?.official_website;
+
+  if (!website?.url && (signalWebsite || signalWebPresence)) {
+    return {
+      id: 'website',
+      name: 'Website',
+      icon: 'Globe',
+      present: true,
+      score: 100,
+      status: 'Found',
+      details: undefined,
+      rawData: [],
+    };
+  }
 
   if (!website?.url) {
     return {
@@ -452,9 +642,23 @@ function evaluateWebsite(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateFacebook(restaurant: Restaurant): SignalSource {
+  const signalFacebook = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_facebook"));
   const webPresence = getWebPresence(restaurant);
   const social = webPresence?.social_media;
   const facebook = social?.facebook;
+
+  if (signalFacebook && (!facebook?.url && !facebook?.handle)) {
+    return {
+      id: 'facebook',
+      name: 'Facebook',
+      icon: 'Facebook',
+      present: true,
+      score: 80,
+      status: 'Found',
+      details: undefined,
+      rawData: undefined,
+    };
+  }
 
   if (!facebook?.url && !facebook?.handle) {
     return {
