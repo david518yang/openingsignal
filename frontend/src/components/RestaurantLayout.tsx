@@ -62,6 +62,28 @@ interface RestaurantLayoutProps {
 
 const LEADS_PER_PAGE = 200;
 const CARDS_PER_BATCH = 20;
+const ZIPCODE_SAVE_DEBOUNCE_MS = 800;
+
+function normalizeZipcodes(input: unknown): string[] {
+  const raw = Array.isArray(input)
+    ? input.map((v) => String(v ?? ""))
+    : typeof input === "string"
+      ? input.match(/(?<!\d)\d{5}(?!\d)/g) ?? []
+      : [];
+
+  const seen = new Set<string>();
+  const zips: string[] = [];
+
+  for (const value of raw) {
+    const zip = String(value ?? "").trim();
+    if (!/^\d{5}$/.test(zip)) continue;
+    if (seen.has(zip)) continue;
+    seen.add(zip);
+    zips.push(zip);
+  }
+
+  return zips.sort();
+}
 
 const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   // Lightweight pin data for ALL restaurants (map markers + total count)
@@ -174,6 +196,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     useState(false);
   // Store profile zip codes separately so they're always available in filter options
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
+  const lastSavedZipcodesRef = useRef<string>("[]");
+  const zipcodeSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const zipcodeSaveRequestVersionRef = useRef(0);
 
   // Plan/tier info for zip code limits
   const { userTier, lookupCount, lookupLimit, lookupLimitReached, refreshLookupCount } = usePaidStatus();
@@ -298,18 +323,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         }
 
         const raw = (profile as any)?.zipcodes;
-        const zips = Array.isArray(raw)
-          ? Array.from(
-              new Set(
-                raw
-                  .map((z: any) => String(z ?? "").trim())
-                  .filter((z: string) => z.length > 0)
-              )
-            )
-          : [];
+        const zips = normalizeZipcodes(raw);
+        lastSavedZipcodesRef.current = JSON.stringify(zips);
+        setProfileZipCodes(zips);
 
         if (zips.length > 0) {
-          setProfileZipCodes(zips);
           setSelectedFilters((prev) => ({
             ...prev,
             zip_code: zips,
@@ -324,6 +342,70 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
     loadProfileZipcodes();
   }, []);
+
+  // Persist zip code filter changes back to the user's profile.
+  // Debounced to avoid writing on every keystroke and change-checked to avoid no-op writes.
+  useEffect(() => {
+    if (!isInitialZipcodesResolved) return;
+
+    const normalized = normalizeZipcodes(selectedFilters.zip_code);
+    const serialized = JSON.stringify(normalized);
+    if (serialized === lastSavedZipcodesRef.current) return;
+
+    if (zipcodeSaveTimeoutRef.current) {
+      clearTimeout(zipcodeSaveTimeoutRef.current);
+      zipcodeSaveTimeoutRef.current = null;
+    }
+
+    const requestVersion = zipcodeSaveRequestVersionRef.current + 1;
+    zipcodeSaveRequestVersionRef.current = requestVersion;
+
+    zipcodeSaveTimeoutRef.current = setTimeout(async () => {
+      // Keep existing behavior: don't overwrite stored territory with an empty array
+      // when users temporarily clear filters.
+      if (normalized.length === 0) return;
+
+      try {
+        const supabase = getSupabaseClient();
+        if (!supabase) return;
+
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const accessToken = session?.access_token;
+        if (!accessToken) return;
+
+        const response = await fetch("/api/users/update-zipcodes", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ zipcodes: normalized }),
+        });
+
+        if (!response.ok) {
+          const message = await response.text();
+          console.warn("[RestaurantMap] Failed to persist profile zipcodes:", message);
+          return;
+        }
+
+        if (zipcodeSaveRequestVersionRef.current !== requestVersion) return;
+
+        lastSavedZipcodesRef.current = serialized;
+        setProfileZipCodes(normalized);
+      } catch (err) {
+        console.warn("[RestaurantMap] Failed to persist profile zipcodes:", err);
+      }
+    }, ZIPCODE_SAVE_DEBOUNCE_MS);
+
+    return () => {
+      if (zipcodeSaveTimeoutRef.current) {
+        clearTimeout(zipcodeSaveTimeoutRef.current);
+        zipcodeSaveTimeoutRef.current = null;
+      }
+    };
+  }, [selectedFilters.zip_code, isInitialZipcodesResolved]);
 
   // Track when loading takes too long (3+ seconds)
   const loadingStartRef = useRef<number | null>(null);
