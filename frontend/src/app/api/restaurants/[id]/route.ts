@@ -30,6 +30,190 @@ const MULTI_EVIDENCE_SOURCES = new Set([
   "abc_key_people",
 ]);
 
+interface VerifiedSourceInput {
+  url?: unknown;
+  title?: unknown;
+  description?: unknown;
+}
+
+function toStringValue(value: unknown): string | null {
+  return typeof value === "string" ? value.trim() : null;
+}
+
+function detectWebsiteUrl(payload: Record<string, unknown>): string | null {
+  const officialWebsite = payload.official_website;
+  const officialWebsiteUrl =
+    typeof officialWebsite === "object" && officialWebsite !== null
+      ? toStringValue((officialWebsite as Record<string, unknown>).url)
+      : null;
+
+  const candidates = [
+    payload?.website_url,
+    payload?.website,
+    payload?.url,
+    officialWebsiteUrl,
+  ];
+
+  for (const candidate of candidates) {
+    const trimmed = toStringValue(candidate);
+    if (!trimmed) continue;
+    if (trimmed) return trimmed;
+  }
+
+  return null;
+}
+
+function toHandleFromUrl(url: string): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (!parts.length) return undefined;
+    const handle = parts[parts.length - 1].replace(/[^a-zA-Z0-9._-]/g, "");
+    return handle ? `@${handle}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeWebPresencePayload(rawPayload: unknown): unknown {
+  if (!rawPayload || typeof rawPayload !== "object") {
+    return rawPayload;
+  }
+
+  const payload = rawPayload as Record<string, unknown>;
+
+  const hasCanonicalShape =
+    Object.prototype.hasOwnProperty.call(payload, "social_media") ||
+    Object.prototype.hasOwnProperty.call(payload, "official_website") ||
+    Object.prototype.hasOwnProperty.call(payload, "news_articles") ||
+    Object.prototype.hasOwnProperty.call(payload, "delivery_apps");
+
+  if (hasCanonicalShape) {
+    return payload;
+  }
+
+  const socialPlatforms = Array.isArray(payload.social_platforms)
+    ? (payload.social_platforms as unknown[])
+      .map((p: unknown) =>
+        typeof p === "string" ? p.trim().toLowerCase() : ""
+      )
+      .filter(Boolean)
+    : [];
+
+  const verifiedSources = Array.isArray(payload.verified_sources)
+    ? (payload.verified_sources as unknown[]).map((entry): VerifiedSourceInput => {
+        if (!entry || typeof entry !== "object") {
+          return {};
+        }
+        return {
+          url: (entry as { url?: unknown }).url,
+          title: (entry as { title?: unknown }).title,
+          description: (entry as { description?: unknown }).description,
+        };
+      })
+    : [];
+
+  const socialMedia: Record<string, { url: string; handle?: string }> = {};
+  let officialWebsiteUrl = detectWebsiteUrl(payload);
+
+  for (const source of verifiedSources) {
+    const rawUrl = typeof source?.url === "string" ? source.url.trim() : "";
+    const title = typeof source?.title === "string" ? source.title.toLowerCase() : "";
+    const description =
+      typeof source?.description === "string"
+        ? source.description.toLowerCase()
+        : "";
+
+    if (!rawUrl && !title && !description) continue;
+
+    const normalizedUrl = rawUrl
+      ? rawUrl.startsWith("http")
+        ? rawUrl
+        : `https://${rawUrl}`
+      : null;
+
+    const looksLike = (platform: string): boolean => {
+      const platformLabel = platform.toLowerCase();
+      if (title.includes(platformLabel) || description.includes(platformLabel)) {
+        return true;
+      }
+      if (!normalizedUrl) return false;
+      return normalizedUrl.toLowerCase().includes(`${platformLabel}.`);
+    };
+
+    if (socialPlatforms.includes("instagram") && looksLike("instagram") && normalizedUrl) {
+      socialMedia.instagram = {
+        url: normalizedUrl,
+        handle: toHandleFromUrl(normalizedUrl) ?? source.title?.toString(),
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("facebook") && looksLike("facebook") && normalizedUrl) {
+      socialMedia.facebook = {
+        url: normalizedUrl,
+        handle: source.title?.toString(),
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("yelp") && looksLike("yelp") && normalizedUrl) {
+      socialMedia.yelp = {
+        url: normalizedUrl,
+        handle: source.title?.toString(),
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("tiktok") && looksLike("tiktok") && normalizedUrl) {
+      socialMedia.tiktok = {
+        url: normalizedUrl,
+        handle: source.title?.toString(),
+      };
+      continue;
+    }
+
+    if (socialPlatforms.includes("twitter") &&
+        (looksLike("twitter") || looksLike("x")) &&
+        normalizedUrl) {
+      socialMedia.twitter = {
+        url: normalizedUrl,
+        handle: source.title?.toString(),
+      };
+      continue;
+    }
+
+    if (
+      socialPlatforms.includes("website") &&
+      !officialWebsiteUrl &&
+      normalizedUrl
+    ) {
+      officialWebsiteUrl = rawUrl;
+    }
+  }
+
+  const officialWebsite = officialWebsiteUrl
+    ? {
+        url: officialWebsiteUrl.startsWith("http")
+          ? officialWebsiteUrl
+          : `https://${officialWebsiteUrl}`,
+        title: "Official Website",
+      }
+    : undefined;
+
+  if (Object.keys(socialMedia).length === 0 && !officialWebsite) {
+    return payload;
+  }
+
+  return {
+    ...payload,
+    social_media: socialMedia,
+    official_website:
+      officialWebsite ?? (payload.official_website as Record<"url", string> | undefined),
+  };
+}
+
 function toNumberOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -119,7 +303,11 @@ function mergeEvidenceRows(
     }
 
     if (SINGLETON_EVIDENCE_SOURCES.has(source)) {
-      merged[source] = payloads[0];
+      const value = payloads[0];
+      merged[source] =
+        source === "web_presence"
+          ? normalizeWebPresencePayload(value)
+          : value;
       return;
     }
 
@@ -155,6 +343,16 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const people = parseJsonSafe(row.people) ?? row.people ?? null;
   const phoneNumbers =
     Array.isArray(row.phone_numbers) ? row.phone_numbers : row.phone_numbers ?? [];
+
+  const evidenceAddress =
+    evidence && typeof evidence === "object" && "google_maps" in evidence
+      ? (() => {
+          const googleMaps = (evidence as Record<string, unknown>).google_maps;
+          if (!googleMaps || typeof googleMaps !== "object") return null;
+          const addressValue = (googleMaps as Record<string, unknown>).address;
+          return typeof addressValue === "string" ? addressValue : null;
+        })()
+      : null;
 
   // Parse SOS JSONB fields
   const authorizedEmployees = parseJsonSafe(row.authorized_employees) ?? row.authorized_employees ?? [];
@@ -196,7 +394,12 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
       row.businessName ??
       null,
     concept_type: row.concept_type ?? row.restaurant_type ?? null,
-    address: (computedAddress || street || null) as string | null,
+    address: (
+      computedAddress ||
+      street ||
+      evidenceAddress ||
+      null
+    ) as string | null,
     zip_code: (row.zip_code || zip || null) as string | null,
     city: row.city ?? city ?? null,
     state: row.state ?? state ?? null,
