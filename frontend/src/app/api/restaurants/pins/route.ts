@@ -1,34 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 
-// Lightweight columns needed for map pins + basic hover cards.
-// No evidence, no people, no heavy JSON blobs.
-const PIN_COLUMNS = [
-  "id",
-  "lat",
-  "lon",
-  "latitude",
-  "longitude",
-  "restaurant_name",
-  "dba_name",
-  "llc_name",
-  "business_entity_name",
-  "business_name",
-  "restaurant_type",
-  "concept_type",
-  "address",
-  "street_address",
-  "city",
-  "state",
-  "zip_code",
-  "location_start_date",
-  "start_date",
-  "estimated_opening_start",
-  "estimated_opening_end",
-  "opening_estimate_method",
-  "created_at",
-].join(",");
-
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
     .getAll(key)
@@ -102,7 +74,7 @@ export async function GET(request: NextRequest) {
     for (const orderBy of orderCandidates) {
       let query = supabaseServer
         .from("restaurants")
-        .select(PIN_COLUMNS, { count: "exact" })
+        .select("*", { count: "exact" })
         .order(orderBy, { ascending: false, nullsFirst: false })
         .order("id", { ascending: false })
         .limit(10000);
