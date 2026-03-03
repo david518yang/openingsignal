@@ -169,6 +169,30 @@ export interface RestaurantsResponse {
   filters: FilterOptions;
 }
 
+// Lightweight pin data for map markers (no evidence, no heavy fields)
+export interface RestaurantPin {
+  id: string | number;
+  lat: number | null;
+  lon: number | null;
+  restaurant_name: string | null;
+  dba_name: string | null;
+  llc_name: string | null;
+  restaurant_type: string | null;
+  address: string | null;
+  zip_code: string | null;
+  city: string | null;
+  estimated_opening_start: string | null;
+  estimated_opening_end: string | null;
+  location_start_date: string | null;
+  created_at: string | null;
+}
+
+export interface RestaurantPinsResponse {
+  pins: RestaurantPin[];
+  total: number;
+  zip_code_options: string[];
+}
+
 export interface BusinessSearchResult {
   query: string;
   results: any[];
@@ -255,6 +279,33 @@ export class RestaurantAPI {
       return data;
     } catch (error) {
       console.error("Network error:", error);
+      throw error;
+    }
+  }
+
+  async getRestaurantPins(params?: {
+    zip_code?: string[];
+  }): Promise<RestaurantPinsResponse> {
+    const searchParams = new URLSearchParams();
+    if (params?.zip_code) {
+      params.zip_code.forEach((c) => searchParams.append("zip_code", c));
+    }
+
+    const url = `${this.baseUrl}/api/restaurants/pins?${searchParams}`;
+    console.log("Fetching restaurant pins from:", url);
+
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("Pins API error:", response.status, errorText);
+        throw new Error(`Failed to fetch pins: ${response.statusText}`);
+      }
+      const data = await response.json();
+      console.log("✅ Pins fetched:", data.total, "restaurants");
+      return data;
+    } catch (error) {
+      console.error("Pins fetch error:", error);
       throw error;
     }
   }

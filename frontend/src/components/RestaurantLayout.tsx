@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Restaurant } from "../lib/api";
+import { Restaurant, RestaurantPin } from "../lib/api";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
@@ -60,13 +60,15 @@ const LEADS_PER_PAGE = 200;
 const CARDS_PER_BATCH = 20;
 
 const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
+  // Lightweight pin data for ALL restaurants (map markers + total count)
+  const [pins, setPins] = useState<RestaurantPin[]>([]);
+  // Full restaurant data for left-panel cards (loaded in pages)
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingTooLong, setLoadingTooLong] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [isFetchingAllPages, setIsFetchingAllPages] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -367,21 +369,18 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     (showRecentlyAdded ? 1 : 0);
 
   useEffect(() => {
-    // Track if this effect should be cancelled (for cleanup when filters change)
     let isCancelled = false;
 
-    const fetchRestaurants = async () => {
+    const fetchData = async () => {
       if (!isInitialZipcodesResolved) return;
       console.log("🔄 Starting to fetch restaurants...");
       setLoading(true);
       setError(null);
       setVisibleCardCount(CARDS_PER_BATCH);
-      setIsFetchingAllPages(false);
-      // Clear existing restaurants immediately when filters change
+      setPins([]);
       setRestaurants([]);
 
       try {
-        // Get session token for authenticated API calls
         const supabase = getSupabaseClient();
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
@@ -389,116 +388,46 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           selectedFilters.zip_code.length > 0
             ? selectedFilters.zip_code
             : undefined;
-        const perPage = LEADS_PER_PAGE;
 
-        console.log("📡 Making API call...", {
-          perPage,
-          zipFilters,
-          hasToken: !!accessToken,
-        });
+        // Phase 1: Fetch lightweight pins for ALL restaurants (fast — no evidence)
+        // and first page of detailed cards in parallel
+        const [pinsData, cardsData] = await Promise.all([
+          api.getRestaurantPins({ zip_code: zipFilters }),
+          api.getRestaurants(
+            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters },
+            accessToken
+          ),
+        ]);
 
-        const data = await api.getRestaurants({
-          page: 1,
-          per_page: perPage,
-          zip_code: zipFilters,
-        }, accessToken);
+        if (isCancelled) return;
 
-        // Check if this fetch was cancelled (filters changed while fetching)
-        if (isCancelled) {
-          console.log("🚫 Fetch cancelled - filters changed");
-          return;
-        }
+        setPins(pinsData.pins);
+        setTotalRestaurants(pinsData.total);
+        setRestaurants(cardsData.restaurants);
 
-        console.log("✅ API call successful:", data);
-        console.log("📊 Total restaurants:", data.total);
-        console.log(
-          "🍽️ First restaurant:",
-          data.restaurants[0]?.restaurant_name ||
-            data.restaurants[0]?.dba_name ||
-            data.restaurants[0]?.llc_name
-        );
-
-        // Set restaurants from the filtered response
-        setRestaurants(data.restaurants);
-        setTotalRestaurants(data.total || 0);
-
-        // Extract unique zip codes from all restaurants
-        // Parse comma-separated zip codes (home-based businesses) into individual values
-        const allZipCodes = Array.from(
-          new Set(
-            data.restaurants
-              .flatMap((r) => {
-                const raw = (r.zip_code || "").trim();
-                if (!raw) return [];
-                return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
-              })
-          )
-        ).sort() as string[];
-
-        // Only update zip code options on initial load, not when filtering
-        // This preserves the full list of available zip codes for the filter dropdown
+        // Set zip code filter options on initial load
         if (!hasLoadedInitialZipOptions) {
-          // Combine API zip codes with profile zip codes to ensure user's territory is always available
           const combinedZipCodes = Array.from(
-            new Set([...allZipCodes, ...profileZipCodes])
+            new Set([...pinsData.zip_code_options, ...profileZipCodes])
           ).sort();
-          setFilterOptions({
-            zip_code_options: combinedZipCodes,
-          });
+          setFilterOptions({ zip_code_options: combinedZipCodes });
           setHasLoadedInitialZipOptions(true);
         }
 
         setLoading(false);
-        console.log("🎉 Restaurant first page loaded successfully!");
-
-        // Hydrate remaining rows for map markers in a single background request.
-        // This avoids many sequential paginated calls and keeps first paint fast.
-        if ((data.total || 0) > data.restaurants.length) {
-          setIsFetchingAllPages(true);
-          try {
-            const hydrated = await api.getRestaurants(
-              {
-                page: 1,
-                per_page: 5000,
-                zip_code: zipFilters,
-              },
-              accessToken
-            );
-
-            if (isCancelled) {
-              console.log("🚫 Background hydration cancelled");
-              return;
-            }
-
-            setRestaurants((prev) => {
-              const map = new Map(prev.map((r) => [String(r.id), r]));
-              for (const r of hydrated.restaurants || []) {
-                map.set(String(r.id), r);
-              }
-              return Array.from(map.values());
-            });
-            setTotalRestaurants(hydrated.total || data.total || 0);
-            console.log("🗺️ Background hydration complete");
-          } catch (bgErr) {
-            console.warn("⚠️ Background hydration failed", bgErr);
-          } finally {
-            if (!isCancelled) setIsFetchingAllPages(false);
-          }
-        }
+        console.log("🎉 Loaded", pinsData.pins.length, "pins +", cardsData.restaurants.length, "detailed cards");
       } catch (err) {
-        if (isCancelled) return; // Don't set error state if cancelled
+        if (isCancelled) return;
         const errorMessage =
           err instanceof Error ? err.message : "Unknown error";
         console.error("❌ Error fetching restaurants:", err);
         setError(`Failed to fetch restaurants: ${errorMessage}`);
-        setIsFetchingAllPages(false);
         setLoading(false);
       }
     };
 
-    fetchRestaurants();
+    fetchData();
 
-    // Cleanup: cancel this effect when filters change
     return () => {
       isCancelled = true;
     };
@@ -663,22 +592,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     void hydrateDetailPanelRestaurant(restaurant);
   };
 
-  const handleRestaurantSelect = (restaurant: Restaurant) => {
+  const handleRestaurantSelect = (restaurant: Restaurant | RestaurantPin) => {
     trackEvent("Restaurant Card Clicked", {
       restaurant_name: restaurant.dba_name || restaurant.llc_name,
       restaurant_id: restaurant.id,
     });
 
-    console.log("Restaurant selected:", {
-      id: restaurant.id,
-      name: restaurant.dba_name || restaurant.llc_name,
-      selectedId: selectedRestaurant?.id,
-    });
-    setSelectedRestaurant(restaurant);
+    // If we already have full detail data for this restaurant, use it;
+    // otherwise use the pin data as a stub (detail panel will hydrate).
+    const fullRestaurant =
+      restaurants.find((r) => String(r.id) === String(restaurant.id)) ||
+      (restaurant as Restaurant);
 
-    openDetailPanel(restaurant);
+    setSelectedRestaurant(fullRestaurant);
+    openDetailPanel(fullRestaurant);
 
-    // Scroll to the selected card in the list
+    // Scroll to the selected card in the list (if visible)
     setTimeout(() => {
       const cardElement = cardRefs.current.get(String(restaurant.id));
       if (cardElement) {
@@ -687,23 +616,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           block: "center",
         });
       }
-    }, 100); // Small delay to ensure state is updated
-  };
-
-  const handleRestaurantsUpdate = (updatedRestaurants: Restaurant[]) => {
-    // Merge the updated restaurants (with new coordinates) into the full restaurant list
-    setRestaurants((prevRestaurants) => {
-      const restaurantMap = new Map(prevRestaurants.map((r) => [r.id, r]));
-
-      // Update restaurants that have new coordinates
-      updatedRestaurants.forEach((updated) => {
-        if (updated.lat && updated.lon) {
-          restaurantMap.set(updated.id, updated);
-        }
-      });
-
-      return Array.from(restaurantMap.values());
-    });
+    }, 100);
   };
 
   const updateSavedState = (
@@ -1057,13 +970,26 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return 0;
     }
   });
-  // Incrementally show cards in batches for the list (map still gets all sortedRestaurants)
+  // Incrementally show cards in batches for the left panel
   const visibleRestaurants = sortedRestaurants.slice(
     0,
     Math.min(visibleCardCount, sortedRestaurants.length)
   );
   const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
+
+  // Filter pins by search term for the map (all other filters are server-side via zip)
+  const mapPins = searchTerm
+    ? pins.filter((p) => {
+        const s = searchTerm.toLowerCase();
+        return (
+          p.restaurant_name?.toLowerCase().includes(s) ||
+          p.dba_name?.toLowerCase().includes(s) ||
+          p.llc_name?.toLowerCase().includes(s) ||
+          p.address?.toLowerCase().includes(s)
+        );
+      })
+    : pins;
 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {
@@ -1269,11 +1195,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           {showMap ? (
             <>
               <RestaurantMap
-                restaurants={sortedRestaurants}
+                restaurants={mapPins}
                 selectedRestaurant={selectedRestaurant}
                 onRestaurantSelect={handleRestaurantSelect}
                 onRestaurantDeselect={() => setSelectedRestaurant(null)}
-                onRestaurantsUpdate={handleRestaurantsUpdate}
               />
 
               {/* Mobile Map Lead Sheet */}
@@ -1291,8 +1216,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       <span className="truncate text-sm font-medium text-gray-900">
                         {loading
                           ? "Loading leads..."
-                          : `${sortedRestaurants.length} lead${
-                              sortedRestaurants.length !== 1 ? "s" : ""
+                          : `${totalRestaurants.toLocaleString()} restaurant${
+                              totalRestaurants !== 1 ? "s" : ""
                             } on map`}
                       </span>
                     </div>
@@ -1363,7 +1288,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   <p className="text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${sortedRestaurants.length.toLocaleString()} restaurants${hasMoreOnServer ? ` (of ${totalRestaurants.toLocaleString()})` : ""}`}
+                      : `${totalRestaurants.toLocaleString()} restaurants`}
                   </p>
                   <div className="flex items-center gap-2">
                     {selectedRestaurant && (
@@ -1668,21 +1593,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       className="text-lg font-semibold mt-1"
                       style={{ color: "#0B1215" }}
                     >
-                      {sortedRestaurants.length.toLocaleString()}{" "}
+                      {totalRestaurants.toLocaleString()}{" "}
                       <span className="text-blue-600">restaurants</span>
-                      {hasMoreOnServer && (
-                        <span className="text-sm font-normal text-gray-500">
-                          {" "}
-                          (of {totalRestaurants.toLocaleString()})
-                        </span>
-                      )}
                     </p>
-                    {isFetchingAllPages && (
-                      <p className="mb-1 text-xs text-gray-500">
-                        loading map pins {restaurants.length.toLocaleString()}/
-                        {totalRestaurants.toLocaleString()}
-                      </p>
-                    )}
                   </div>
 
                   {/* Restaurant Cards */}
@@ -1736,11 +1649,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         </div>
         <div className="flex-1 h-full overflow-hidden relative">
           <RestaurantMap
-            restaurants={sortedRestaurants}
+            restaurants={mapPins}
             selectedRestaurant={selectedRestaurant}
             onRestaurantSelect={handleRestaurantSelect}
             onRestaurantDeselect={() => setSelectedRestaurant(null)}
-            onRestaurantsUpdate={handleRestaurantsUpdate}
           />
         </div>
       </div>

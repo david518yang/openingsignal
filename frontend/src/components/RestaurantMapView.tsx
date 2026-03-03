@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import mapboxgl from "mapbox-gl";
-import { Restaurant } from "../lib/api";
+import { Restaurant, RestaurantPin } from "../lib/api";
 import { useMobile } from "../hooks/useMobile";
 import { Button } from "./ui/button";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -67,11 +67,10 @@ const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
 };
 
 interface RestaurantMapProps {
-  restaurants: Restaurant[];
+  restaurants: (Restaurant | RestaurantPin)[];
   selectedRestaurant?: Restaurant | null;
-  onRestaurantSelect: (restaurant: Restaurant) => void;
+  onRestaurantSelect: (restaurant: Restaurant | RestaurantPin) => void;
   onRestaurantDeselect?: () => void;
-  onRestaurantsUpdate?: (restaurants: Restaurant[]) => void;
 }
 
 export function RestaurantMapView({
@@ -92,7 +91,7 @@ export function RestaurantMapView({
 
   // Cluster hover state
   const [clusterHoverData, setClusterHoverData] = useState<{
-    restaurants: Restaurant[];
+    restaurants: (Restaurant | RestaurantPin)[];
     position: { x: number; y: number };
     totalCount: number;
     clusterId: number;
@@ -133,7 +132,7 @@ export function RestaurantMapView({
   }, [validRestaurants]);
 
   // Helper to format opening date for hover card
-  const formatOpeningDate = (r: Restaurant): string => {
+  const formatOpeningDate = (r: Restaurant | RestaurantPin): string => {
     const date = r.estimated_opening_start || r.estimated_opening_end || r.location_start_date;
     if (!date) return "";
     try {
@@ -143,9 +142,9 @@ export function RestaurantMapView({
     }
   };
 
-  // Check if operational
-  const isOperational = (r: Restaurant): boolean => {
-    const gmaps = (r.evidence as any)?.google_maps;
+  // Check if operational (only available for full Restaurant objects with evidence)
+  const isOperational = (r: Restaurant | RestaurantPin): boolean => {
+    const gmaps = ((r as Restaurant).evidence as any)?.google_maps;
     return gmaps?.business_status?.toUpperCase() === "OPERATIONAL";
   };
 
@@ -174,7 +173,7 @@ export function RestaurantMapView({
           restaurantType: r.restaurant_type || "",
           openingDate: formatOpeningDate(r),
           isOpen: isOperational(r),
-          phone: r.phone_numbers?.[0] || (r.people as any)?.[0]?.phone_number || "",
+          phone: (r as Restaurant).phone_numbers?.[0] || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
           address: normalizeAddress(r.address),
           selected: selectedRestaurant?.id === r.id,
         },
@@ -538,7 +537,7 @@ export function RestaurantMapView({
                         (r) => String(r.id) === String(id)
                       )
                     )
-                    .filter(Boolean) as Restaurant[];
+                    .filter(Boolean) as (Restaurant | RestaurantPin)[];
 
                   setClusterHoverData({
                     restaurants,
@@ -879,7 +878,7 @@ export function RestaurantMapView({
                 const displayRestaurants = clusterHoverData.expanded
                   ? clusterHoverData.restaurants
                   : clusterHoverData.restaurants.slice(0, 3);
-                const rows: Restaurant[][] = [];
+                const rows: (Restaurant | RestaurantPin)[][] = [];
                 for (let i = 0; i < displayRestaurants.length; i += 3) {
                   rows.push(displayRestaurants.slice(i, i + 3));
                 }
@@ -927,7 +926,7 @@ export function RestaurantMapView({
                               (r) => String(r.id) === String(id)
                             )
                           )
-                          .filter(Boolean) as Restaurant[];
+                          .filter(Boolean) as (Restaurant | RestaurantPin)[];
                         setClusterHoverData((prev) =>
                           prev ? { ...prev, restaurants: allRestaurants, expanded: true } : null
                         );
