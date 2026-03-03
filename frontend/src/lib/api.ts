@@ -1,3 +1,5 @@
+import type { RestaurantEmail } from "@/lib/restaurant-contacts";
+
 // The app no longer depends on an external backend base URL.
 // All API calls should target Next.js Route Handlers (same-origin).
 const API_URL = "";
@@ -62,6 +64,7 @@ export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
   // New schema fields (Supabase)
   restaurant_name?: string;
+  emails?: RestaurantEmail[] | null;
   business_entity_name?: string;
   restaurant_type?: string;
   city?: string;

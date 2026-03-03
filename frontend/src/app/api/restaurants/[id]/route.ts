@@ -342,6 +342,7 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const evidence =
     evidenceOverride === undefined ? fallbackEvidence : evidenceOverride;
   const people = parseJsonSafe(row.people) ?? row.people ?? null;
+  const emails = parseJsonSafe(row.emails);
   const phoneNumbers =
     Array.isArray(row.phone_numbers) ? row.phone_numbers : row.phone_numbers ?? [];
 
@@ -457,6 +458,7 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
           ? Number(row.confidence_score)
           : row.confidence_score ?? null,
     // SOS data fields - ensure they're properly parsed
+    emails: Array.isArray(emails) ? emails : [],
     authorized_employees: authorizedEmployees,
     sos_organizers: sosOrganizers,
     opening_estimate_json: openingEstimateJson,

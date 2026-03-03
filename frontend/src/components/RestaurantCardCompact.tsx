@@ -1,6 +1,7 @@
 "use client";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { normalizeEmails } from "@/lib/restaurant-contacts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import { calculateSignalStrength } from "@/lib/signal-strength";
@@ -21,6 +22,7 @@ import {
   Gavel,
   Bookmark,
   BookmarkCheck,
+  Mail,
   Loader2,
 } from "lucide-react";
 import Image from "next/image";
@@ -470,6 +472,9 @@ export function RestaurantCardCompact({
   const phoneSnapshot = getBestPhoneSnapshot(restaurant);
   const phone = phoneSnapshot.phone;
   const phoneDisplay = formatPhoneForDisplay(phone) || phone;
+  const restaurantEmails = normalizeEmails(restaurant.emails);
+  const fallbackEmail = restaurantEmails.find((email) => email.address?.trim())
+    ?.address?.trim() ?? null;
   const phoneConfidence =
     typeof phoneSnapshot.confidence === "number"
       ? Math.round(phoneSnapshot.confidence * 100)
@@ -684,9 +689,9 @@ export function RestaurantCardCompact({
         <div className="space-y-1.5">
           {/* Phone */}
           <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
-            <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
             {phoneDisplay ? (
               <>
+                <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
                 <span className="text-sm font-medium text-blue-900 truncate">
                   {phoneDisplay}
                 </span>
@@ -710,6 +715,18 @@ export function RestaurantCardCompact({
                   }
                 >
                   {phoneConfidence !== null ? `${phoneConfidence}%` : "Pending"}
+                </span>
+              </>
+            ) : fallbackEmail ? (
+              <>
+                <Mail className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                <span className="text-sm font-medium text-blue-900 truncate">
+                  {fallbackEmail}
+                </span>
+                <span
+                  className="ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold border-gray-200 bg-white text-gray-500"
+                >
+                  Email
                 </span>
               </>
             ) : (

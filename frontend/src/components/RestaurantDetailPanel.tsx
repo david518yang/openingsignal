@@ -15,7 +15,9 @@ import { SignalStrengthIndicator } from "./SignalStrengthIndicator";
 import { PipelineStageBadge } from "./PipelineStageBadge";
 import { SignalsDashboard } from "./SignalsDashboard";
 import { RestaurantTimeline } from "./RestaurantTimeline";
+import { RestaurantEmails } from "./RestaurantEmails";
 import { Badge } from "./ui/badge";
+import { normalizeEmails } from "@/lib/restaurant-contacts";
 import {
   MapPin,
   Phone,
@@ -364,6 +366,7 @@ export function RestaurantDetailPanel({
     restaurant.estimated_opening_start === "PERMANENTLY_CLOSED" ||
     restaurant.opening_estimate_method === "permanently_closed";
   const evidence = restaurant.evidence as any;
+  const restaurantEmails = normalizeEmails(restaurant.emails);
   const gmaps = evidence?.google_maps;
   const placeId = gmaps?.place_id;
   const mapsUrl =
@@ -1205,6 +1208,18 @@ export function RestaurantDetailPanel({
                         </div>
                       );
                     })}
+                  </div>
+                </div>
+              )}
+
+              {restaurantEmails.length > 0 && (
+                <div className="flex items-start gap-2">
+                  <span className="text-gray-500 min-w-[80px]">Emails:</span>
+                  <div className="flex-1">
+                    <RestaurantEmails
+                      value={restaurant.emails}
+                      className="space-y-1"
+                    />
                   </div>
                 </div>
               )}

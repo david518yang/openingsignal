@@ -179,6 +179,7 @@ function normalizeRestaurantRow(
   const peopleRaw = (row as any)?.people;
   const evidence = parseJsonSafe(evidenceRaw) ?? evidenceRaw ?? null;
   const people = parseJsonSafe(peopleRaw) ?? peopleRaw ?? null;
+  const emails = parseJsonSafe(row.emails);
   const phoneNumbers = Array.isArray(row.phone_numbers)
     ? row.phone_numbers
     : row.phone_numbers ?? [];
@@ -240,6 +241,7 @@ function normalizeRestaurantRow(
     // Derived helpers from the new `evidence` blob
     evidence,
     people,
+    emails: Array.isArray(emails) ? emails : [],
     phone_numbers: phoneNumbers,
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
