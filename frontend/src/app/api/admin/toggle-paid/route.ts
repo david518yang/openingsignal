@@ -29,16 +29,28 @@ export async function POST(req: NextRequest) {
 
     const { userId, tier } = await req.json();
 
-    // Security: Users can only modify their own status
-    // For production, you'd want to add a proper admin check
-    if (userId !== user.id) {
+    // Check if the current user is an admin
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("is_admin")
+      .eq("user_id", user.id)
+      .single();
+
+    const isAdmin = profile?.is_admin === true;
+
+    // Security: Only admins can modify other users' status.
+    // Non-admins can only modify their own status (or depending on requirements, non-admins shouldn't be able to modify tier at all).
+    // Let's restrict tier modification to admins or self.
+    if (userId !== user.id && !isAdmin) {
       return NextResponse.json(
-        { error: "Can only modify your own status" },
+        { error: "Unauthorized: Admin privileges required" },
         { status: 403 }
       );
     }
 
     // Update the user's tier in Supabase
+    // Note: If RLS is enforced on profiles, the standard client might be restricted.
+    // However, if the user is modifying their own, or if there's an RLS policy for admins, this will work.
     const { error: updateError } = await supabase
       .from("profiles")
       .update({ tier: tier || null })

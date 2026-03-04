@@ -430,150 +430,203 @@ export async function GET(request: NextRequest) {
       5000,
       Math.max(1, parseInt(searchParams.get("per_page") || "50", 10))
     );
-    const from = (page - 1) * perPage;
-    const to = from + perPage - 1;
 
-    const { data: restaurants, error, count } =
-      await runRestaurantsQueryWithFallback({
-        from,
-        to,
-        confidence,
-        conceptType,
-        alcoholStatus,
-        zipCode,
-      });
-    if (error) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: 500 }
-      );
-    }
-
-    // Get auth token and fetch user's pipeline statuses
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();
-    let savedMap = new Map<string, string>();
-
-    if (token) {
-      const supabaseAuth = createServerClient(token);
-      const { data: { user } } = await supabaseAuth.auth.getUser(token);
-      if (user) {
-        const [{ data: pipelineData }, { data: savedData }] = await Promise.all([
-          supabaseAuth
-            .from('user_restaurant_pipeline')
-            .select('restaurant_id, pipeline_stage, updated_at')
-            .eq('user_id', user.id),
-          supabaseAuth
-            .from('user_saved_restaurants')
-            .select('restaurant_id, created_at')
-            .eq('user_id', user.id),
-        ]);
-
-        if (pipelineData) {
-          pipelineMap = new Map(
-            pipelineData.map(p => [p.restaurant_id, { pipeline_stage: p.pipeline_stage, updated_at: p.updated_at }])
-          );
-        }
-
-        if (savedData) {
-          savedMap = new Map(
-            savedData.flatMap((s: any) => {
-              const restaurantId = String(s?.restaurant_id ?? "");
-              const createdAt =
-                typeof s?.created_at === "string" ? s.created_at : null;
-              if (!restaurantId || !createdAt) return [];
-              return [[restaurantId, createdAt] as [string, string]];
-            })
-          );
-        }
-      }
-    }
-
-    const evidenceByRestaurant = new Map<string, Record<string, unknown> | null>();
-    if ((restaurants || []).length > 0) {
-      const restaurantIds = (restaurants || []).map((row: any) => String(row.id));
-      const supabaseServer = createServerClient();
-      const chunkSize = 200;
-      const allEvidenceRows: RestaurantEvidenceRow[] = [];
-      let evidenceError: unknown = null;
-
-      for (let i = 0; i < restaurantIds.length; i += chunkSize) {
-        const chunk = restaurantIds.slice(i, i + chunkSize);
-        const { data, error } = await supabaseServer
-          .from("restaurant_evidence")
-          .select("restaurant_id, source, raw_data, collected_at")
-          .in("restaurant_id", chunk)
-          .order("collected_at", { ascending: false, nullsFirst: false });
-        if (error) {
-          evidenceError = error;
-          break;
-        }
-        allEvidenceRows.push(...((data as RestaurantEvidenceRow[] | null) ?? []));
-      }
-
-      if (evidenceError) {
-        console.warn(
-          "[restaurants] Failed to load restaurant_evidence for list response; falling back to row.evidence",
-          evidenceError
-        );
-      } else {
-        const grouped = new Map<string, RestaurantEvidenceRow[]>();
-        for (const row of allEvidenceRows) {
-          const restaurantId = String(row.restaurant_id || "").trim();
-          if (!restaurantId) continue;
-          const list = grouped.get(restaurantId) ?? [];
-          list.push(row);
-          grouped.set(restaurantId, list);
-        }
-        grouped.forEach((rows, restaurantId) => {
-          evidenceByRestaurant.set(restaurantId, mergeEvidenceRows(rows));
-        });
-      }
-    }
-
-    const normalizedRestaurants = (restaurants || []).map((row) =>
-      normalizeRestaurantRow(
-        row,
-        pipelineMap,
-        savedMap,
-        evidenceByRestaurant.get(String((row as any).id)) ?? undefined
-      )
-    );
-
-    // Filter options: keep the existing UI contract (confidence + zip),
-    // but base confidence on numeric confidence_score buckets.
-    const filters = {
-      confidence_options: ["High", "Medium", "Low"],
-      concept_type_options: [],
-      alcohol_status_options: [],
-      zip_code_options: Array.from(
-        new Set(
-          normalizedRestaurants
-            .flatMap((r: any) => {
-              const raw = (r.zip_code as string | null | undefined ?? "").trim();
-              if (!raw) return [];
-              // Split comma-separated zip codes (home-based businesses) into individual values
-              return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
-            })
-        )
-      ).sort(),
-    };
-
-    const total = count ?? 0;
-    const totalPages = Math.max(1, Math.ceil(total / perPage));
-
-    return NextResponse.json({
-      restaurants: normalizedRestaurants,
-      total,
+    return handleRestaurantsRequest(
+      request,
       page,
-      per_page: perPage,
-      total_pages: totalPages,
-      filters,
-    });
+      perPage,
+      confidence,
+      conceptType,
+      alcoholStatus,
+      zipCode
+    );
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }
     );
   }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+
+    const confidence = Array.isArray(body.confidence) ? body.confidence : (body.confidence ? [body.confidence] : []);
+    const conceptType = Array.isArray(body.concept_type) ? body.concept_type : (body.concept_type ? [body.concept_type] : []);
+    const alcoholStatus = Array.isArray(body.alcohol_status) ? body.alcohol_status : (body.alcohol_status ? [body.alcohol_status] : []);
+    const zipCode = Array.isArray(body.zip_code) ? body.zip_code : (body.zip_code ? [body.zip_code] : []);
+
+    const page = Math.max(1, parseInt(body.page || "1", 10));
+    const perPage = Math.min(
+      5000,
+      Math.max(1, parseInt(body.per_page || "50", 10))
+    );
+
+    return handleRestaurantsRequest(
+      request,
+      page,
+      perPage,
+      confidence,
+      conceptType,
+      alcoholStatus,
+      zipCode
+    );
+  } catch (e) {
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "Unknown error" },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleRestaurantsRequest(
+  request: NextRequest,
+  page: number,
+  perPage: number,
+  confidence: string[],
+  conceptType: string[],
+  alcoholStatus: string[],
+  zipCode: string[]
+) {
+  const from = (page - 1) * perPage;
+  const to = from + perPage - 1;
+
+  const { data: restaurants, error, count } =
+    await runRestaurantsQueryWithFallback({
+      from,
+      to,
+      confidence,
+      conceptType,
+      alcoholStatus,
+      zipCode,
+    });
+  if (error) {
+    return NextResponse.json(
+      { error: error.message },
+      { status: 500 }
+    );
+  }
+
+  // Get auth token and fetch user's pipeline statuses
+  const token = request.headers.get("authorization")?.replace("Bearer ", "");
+  let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();
+  let savedMap = new Map<string, string>();
+
+  if (token) {
+    const supabaseAuth = createServerClient(token);
+    const { data: { user } } = await supabaseAuth.auth.getUser(token);
+    if (user) {
+      const [{ data: pipelineData }, { data: savedData }] = await Promise.all([
+        supabaseAuth
+          .from('user_restaurant_pipeline')
+          .select('restaurant_id, pipeline_stage, updated_at')
+          .eq('user_id', user.id),
+        supabaseAuth
+          .from('user_saved_restaurants')
+          .select('restaurant_id, created_at')
+          .eq('user_id', user.id),
+      ]);
+
+      if (pipelineData) {
+        pipelineMap = new Map(
+          pipelineData.map(p => [p.restaurant_id, { pipeline_stage: p.pipeline_stage, updated_at: p.updated_at }])
+        );
+      }
+
+      if (savedData) {
+        savedMap = new Map(
+          savedData.flatMap((s: any) => {
+            const restaurantId = String(s?.restaurant_id ?? "");
+            const createdAt =
+              typeof s?.created_at === "string" ? s.created_at : null;
+            if (!restaurantId || !createdAt) return [];
+            return [[restaurantId, createdAt] as [string, string]];
+          })
+        );
+      }
+    }
+  }
+
+  const evidenceByRestaurant = new Map<string, Record<string, unknown> | null>();
+  if ((restaurants || []).length > 0) {
+    const restaurantIds = (restaurants || []).map((row: any) => String(row.id));
+    const supabaseServer = createServerClient();
+    const chunkSize = 200;
+    const allEvidenceRows: RestaurantEvidenceRow[] = [];
+    let evidenceError: unknown = null;
+
+    for (let i = 0; i < restaurantIds.length; i += chunkSize) {
+      const chunk = restaurantIds.slice(i, i + chunkSize);
+      const { data, error } = await supabaseServer
+        .from("restaurant_evidence")
+        .select("restaurant_id, source, raw_data, collected_at")
+        .in("restaurant_id", chunk)
+        .order("collected_at", { ascending: false, nullsFirst: false });
+      if (error) {
+        evidenceError = error;
+        break;
+      }
+      allEvidenceRows.push(...((data as RestaurantEvidenceRow[] | null) ?? []));
+    }
+
+    if (evidenceError) {
+      console.warn(
+        "[restaurants] Failed to load restaurant_evidence for list response; falling back to row.evidence",
+        evidenceError
+      );
+    } else {
+      const grouped = new Map<string, RestaurantEvidenceRow[]>();
+      for (const row of allEvidenceRows) {
+        const restaurantId = String(row.restaurant_id || "").trim();
+        if (!restaurantId) continue;
+        const list = grouped.get(restaurantId) ?? [];
+        list.push(row);
+        grouped.set(restaurantId, list);
+      }
+      grouped.forEach((rows, restaurantId) => {
+        evidenceByRestaurant.set(restaurantId, mergeEvidenceRows(rows));
+      });
+    }
+  }
+
+  const normalizedRestaurants = (restaurants || []).map((row) =>
+    normalizeRestaurantRow(
+      row,
+      pipelineMap,
+      savedMap,
+      evidenceByRestaurant.get(String((row as any).id)) ?? undefined
+    )
+  );
+
+  // Filter options: keep the existing UI contract (confidence + zip),
+  // but base confidence on numeric confidence_score buckets.
+  const filters = {
+    confidence_options: ["High", "Medium", "Low"],
+    concept_type_options: [],
+    alcohol_status_options: [],
+    zip_code_options: Array.from(
+      new Set(
+        normalizedRestaurants
+          .flatMap((r: any) => {
+            const raw = (r.zip_code as string | null | undefined ?? "").trim();
+            if (!raw) return [];
+            // Split comma-separated zip codes (home-based businesses) into individual values
+            return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
+          })
+      )
+    ).sort(),
+  };
+
+  const total = count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+
+  return NextResponse.json({
+    restaurants: normalizedRestaurants,
+    total,
+    page,
+    per_page: perPage,
+    total_pages: totalPages,
+    filters,
+  });
 }

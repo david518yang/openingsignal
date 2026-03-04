@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type TeamMember = {
+  user_id: string;
+  email: string | null;
+  created_at: string;
+};
 
 /**
  * GET - Get current user's team (as owner or member)
@@ -41,7 +48,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Check if user owns a team
-    const { data: ownedTeam, error: ownedTeamError } = await supabase
+    const { data: ownedTeam } = await supabase
       .from("teams")
       .select("*")
       .eq("owner_id", userId)
@@ -77,7 +84,7 @@ export async function GET(req: NextRequest) {
     const seatsAvailable = team.seat_count - seatsUsed;
 
     // Get member list if user is owner
-    let members: any[] = [];
+    let members: TeamMember[] = [];
     const isOwner = team.owner_id === userId;
 
     if (isOwner) {
