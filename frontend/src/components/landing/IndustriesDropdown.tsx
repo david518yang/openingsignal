@@ -17,7 +17,7 @@ const industries = [
 export default function IndustriesDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -26,7 +26,12 @@ export default function IndustriesDropdown() {
     };
     checkMobile();
     window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
+    return () => {
+      window.removeEventListener("resize", checkMobile);
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
   }, []);
 
   const handleMouseEnter = () => {
@@ -75,6 +80,8 @@ export default function IndustriesDropdown() {
       <button
         onClick={handleClick}
         className="flex items-center gap-1 text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+        aria-expanded={isOpen}
+        aria-label="Toggle industries menu"
       >
         Industries
         <ChevronDown

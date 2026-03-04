@@ -52,8 +52,12 @@ import { trackEvent } from "@/lib/mixpanel";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import {
+  getRestaurantOpeningPill,
   getRestaurantOpeningDateCandidate,
+  isRestaurantOpeningWithinDays,
+  isRestaurantOpeningWindowPast,
   isRestaurantNowOpen,
+  isRestaurantPermanentlyClosed,
 } from "@/lib/opening-estimate";
 
 interface RestaurantLayoutProps {
@@ -164,16 +168,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   // Filter button configuration with explanations
   const primaryFilters = [
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
-    { key: 'openingThisWeek' as const, label: 'This Week', icon: Calendar, tooltip: 'Opening within 7 days - contact urgently!' },
     { key: 'openingThisMonth' as const, label: 'This Month', icon: CalendarDays, tooltip: 'Opening within 30 days - prime time to reach out' },
     { key: 'openingSoon' as const, label: '60 Days', icon: CalendarRange, tooltip: 'Opening within 60 days - build your pipeline' },
     { key: 'hasPhone' as const, label: 'Has Phone', icon: Phone, tooltip: 'Has a phone number on file' },
     { key: 'strongSignal' as const, label: 'Strong', icon: TrendingUp, tooltip: 'High-quality lead with 70%+ signal score' },
-    { key: 'newLeads' as const, label: 'New', icon: Sparkles, tooltip: 'Uncontacted restaurants - fresh opportunities' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
   const secondaryFilters = [
+    { key: 'newLeads' as const, label: 'New', icon: Sparkles, tooltip: 'Uncontacted restaurants - fresh opportunities' },
     { key: 'nowOpen' as const, label: 'Now Open', icon: Store, tooltip: 'Already operational per Google Maps' },
     { key: 'recentPermits' as const, label: 'Recent Permits', icon: HardHat, tooltip: 'Building permit issued in last 90 days' },
     { key: 'recentFiling' as const, label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
@@ -845,20 +848,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Helper function to check if opening is within next N days
   const isOpeningWithinDays = (restaurant: Restaurant, days: number): boolean => {
-    if (isRestaurantNowOpen(restaurant)) return false;
-
-    const openingDate = getRestaurantOpeningDateCandidate(restaurant);
-    if (!openingDate) return false;
-
-    try {
-      const opening = new Date(openingDate);
-      if (!Number.isFinite(opening.getTime())) return false;
-      const now = new Date();
-      const futureDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-      return opening >= now && opening <= futureDate;
-    } catch {
-      return false;
-    }
+    return isRestaurantOpeningWithinDays(restaurant, days);
   };
 
   // Check if restaurant has recent building permits (last 90 days)
@@ -996,7 +986,17 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
     // Apply quick filters - Primary
     if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
-    if (quickFilters.notOpenYet && isNowOpen(restaurant)) return false; // Filter OUT already open restaurants
+    if (quickFilters.notOpenYet) {
+      // "Not Open" should only show actionable pre-open leads.
+      // Explicitly exclude operational/confirmed-open/closed/other statuses.
+      const openingStatus = getRestaurantOpeningPill(restaurant).status;
+      if (openingStatus !== "pre_open" && openingStatus !== "unsure") {
+        return false;
+      }
+
+      // Guard against stale past-window leads.
+      if (isRestaurantOpeningWindowPast(restaurant)) return false;
+    }
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
     if (quickFilters.openingSoon && !isOpeningWithinDays(restaurant, 60)) return false;
@@ -1060,6 +1060,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return 0;
     }
   });
+  const hasClientSideLeadFilters =
+    searchTerm.trim().length > 0 || showRecentlyAdded || hasActiveQuickFilters;
+  const displayedLeadCount = hasClientSideLeadFilters
+    ? sortedRestaurants.length
+    : totalRestaurants;
+
   // Incrementally show cards in batches for the left panel
   const visibleRestaurants = sortedRestaurants.slice(
     0,
@@ -1224,6 +1230,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           isOpen={showControlPanel}
           onToggle={() => setShowControlPanel(!showControlPanel)}
           hasActiveFilters={hasActiveFilters}
+          activeFilterCount={activeFilterCount}
           zipCode={selectedFilters.zip_code}
           onZipCodeChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
@@ -1235,6 +1242,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           mostRecentDate={mostRecentDate}
           userTier={userTier}
           quickFilters={{
+            newLeads: quickFilters.newLeads,
             nowOpen: quickFilters.nowOpen,
             recentPermits: quickFilters.recentPermits,
             recentFiling: quickFilters.recentFiling,
@@ -1247,15 +1255,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         />
 
         {/* Mobile Quick Filters */}
-        <div className="px-3 py-2 bg-white border-b border-gray-200 overflow-x-auto">
-          <div className="flex gap-1.5 min-w-max">
+        <div className="px-3 py-2 bg-white border-b border-gray-200">
+          <div className="grid grid-cols-3 gap-1.5">
             {/* Primary Filters */}
             {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
               <button
                 key={key}
                 onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
                 title={tooltip}
-                className={`inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border whitespace-nowrap transition-colors ${
+                className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border transition-colors ${
                   quickFilters[key]
                     ? "bg-blue-100 border-blue-300 text-blue-700"
                     : "bg-gray-50 border-gray-200 text-gray-600"
@@ -1268,7 +1276,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             {hasActiveQuickFilters && (
               <button
                 onClick={handleClearAllFilters}
-                className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border border-gray-200 text-gray-500 whitespace-nowrap transition-colors"
+                className="col-span-3 inline-flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border border-gray-200 text-gray-500 transition-colors"
               >
                 <X className="w-3 h-3" />
                 Clear
@@ -1306,8 +1314,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       <span className="truncate text-sm font-medium text-gray-900">
                         {loading
                           ? "Loading leads..."
-                          : `${totalRestaurants.toLocaleString()} restaurant${
-                              totalRestaurants !== 1 ? "s" : ""
+                          : `${displayedLeadCount.toLocaleString()} ${
+                              hasClientSideLeadFilters ? "matching " : ""
+                            }restaurant${
+                              displayedLeadCount !== 1 ? "s" : ""
                             } on map`}
                       </span>
                     </div>
@@ -1378,7 +1388,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                   <p className="text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${totalRestaurants.toLocaleString()} restaurants`}
+                      : `${displayedLeadCount.toLocaleString()} ${
+                          hasClientSideLeadFilters ? "matching " : ""
+                        }restaurants`}
                   </p>
                   <div className="flex items-center gap-2">
                     {selectedRestaurant && (
@@ -1587,6 +1599,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       isOpen={true}
                       onToggle={() => {}}
                       hasActiveFilters={hasActiveFilters}
+                      activeFilterCount={activeFilterCount}
                       zipCode={selectedFilters.zip_code}
                       onZipCodeChange={(values) =>
                         setSelectedFilters((prev) => ({
@@ -1601,6 +1614,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       mostRecentDate={mostRecentDate}
                       userTier={userTier}
                       quickFilters={{
+                        newLeads: quickFilters.newLeads,
                         nowOpen: quickFilters.nowOpen,
                         recentPermits: quickFilters.recentPermits,
                         recentFiling: quickFilters.recentFiling,
@@ -1615,13 +1629,13 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
               </div>
 
               {/* Quick Filter Buttons */}
-              <div className="flex flex-wrap gap-1.5 pt-2">
+              <div className="grid grid-cols-3 gap-1.5 pt-2">
                 {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
                   <button
                     key={key}
                     onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
                     title={tooltip}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
+                    className={`inline-flex w-full items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
                       quickFilters[key]
                         ? "bg-blue-100 border-blue-300 text-blue-700"
                         : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
@@ -1634,7 +1648,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 {hasActiveQuickFilters && (
                   <button
                     onClick={handleClearAllFilters}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                    className="col-span-3 inline-flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
                   >
                     <X className="w-3 h-3" />
                     Clear
@@ -1683,8 +1697,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                       className="text-lg font-semibold mt-1"
                       style={{ color: "#0B1215" }}
                     >
-                      {totalRestaurants.toLocaleString()}{" "}
-                      <span className="text-blue-600">restaurants</span>
+                      {displayedLeadCount.toLocaleString()}{" "}
+                      <span className="text-blue-600">
+                        {hasClientSideLeadFilters ? "matching restaurants" : "restaurants"}
+                      </span>
                     </p>
                   </div>
 

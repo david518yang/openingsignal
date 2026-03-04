@@ -5,24 +5,31 @@ import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
+
+function isPublicPath(pathname: string | null): boolean {
+  if (!pathname) return true;
+
+  return (
+    pathname === "/" ||
+    pathname?.startsWith("/sign-in") ||
+    pathname?.startsWith("/sign-up") ||
+    pathname === "/pricing" ||
+    pathname?.startsWith("/restaurantmap") ||
+    pathname?.startsWith("/status") ||
+    pathname?.startsWith("/industry/") ||
+    pathname?.startsWith("/onboarding") ||
+    pathname?.startsWith("/referrals")
+  );
+}
 
 export default function BottomSidebar() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => {
-    // Don't even touch Supabase on public pages (prevents hard crashes if env isn't configured).
-    const isPublicPageNow =
-      pathname === "/" ||
-      pathname?.startsWith("/sign-in") ||
-      pathname?.startsWith("/sign-up") ||
-      pathname === "/pricing" ||
-      pathname?.startsWith("/restaurantmap") ||
-      pathname?.startsWith("/status") ||
-      pathname?.startsWith("/industry/") ||
-      pathname?.startsWith("/onboarding") ||
-    pathname?.startsWith("/referrals");
+    const isPublicPageNow = isPublicPath(pathname);
 
     if (isPublicPageNow) {
       setIsLoaded(true);
@@ -53,7 +60,7 @@ export default function BottomSidebar() {
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user || null);
     });
 
@@ -70,16 +77,7 @@ export default function BottomSidebar() {
   };
 
   // Don't show sidebar on landing page, sign-in, sign-up pages, onboarding
-  const isPublicPage =
-    pathname === "/" ||
-    pathname?.startsWith("/sign-in") ||
-    pathname?.startsWith("/sign-up") ||
-    pathname === "/pricing" ||
-    pathname?.startsWith("/restaurantmap") ||
-    pathname?.startsWith("/status") ||
-    pathname?.startsWith("/industry/") ||
-    pathname?.startsWith("/onboarding") ||
-    pathname?.startsWith("/referrals");
+  const isPublicPage = isPublicPath(pathname);
 
   // Only show sidebar if user is signed in AND not on a public page
   if (!isLoaded || !user || isPublicPage) {

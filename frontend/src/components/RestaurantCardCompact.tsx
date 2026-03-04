@@ -5,6 +5,11 @@ import { normalizeEmails } from "@/lib/restaurant-contacts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import { calculateSignalStrength } from "@/lib/signal-strength";
+import {
+  getRestaurantOpeningPill,
+  getRestaurantOpeningWindow,
+  type RestaurantOpeningPillStatus,
+} from "@/lib/opening-estimate";
 import { PipelineStage } from "@/types/pipeline";
 import { PipelineStageBadge } from "./PipelineStageBadge";
 import { Badge } from "./ui/badge";
@@ -40,9 +45,7 @@ interface RestaurantCardCompactProps {
 }
 
 function formatOpeningRange(restaurant: Restaurant): {
-  text: string;
-  tooltip: string | null;
-  hasDate: boolean;
+  text: string | null;
   isPast: boolean;
 } {
   const formatOptions: Intl.DateTimeFormatOptions = {
@@ -50,76 +53,47 @@ function formatOpeningRange(restaurant: Restaurant): {
     year: "numeric",
   };
   const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const window = getRestaurantOpeningWindow(restaurant);
 
-  // Helper to check if a date is in the past
-  const isPastDate = (dateStr: string): boolean => {
-    try {
-      return new Date(dateStr) < now;
-    } catch {
-      return false;
+  const parseDate = (value: string | null): Date | null => {
+    if (!value) return null;
+    const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (iso) {
+      const year = Number(iso[1]);
+      const month = Number(iso[2]);
+      const day = Number(iso[3]);
+      if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+        return null;
+      }
+      return new Date(year, month - 1, day);
     }
+
+    const parsed = new Date(value);
+    if (!Number.isFinite(parsed.getTime())) return null;
+    return parsed;
   };
 
-  // Prefer estimated opening range if available
-  if (restaurant.estimated_opening_start || restaurant.estimated_opening_end) {
-    try {
-      const startDateStr = restaurant.estimated_opening_start;
-      const endDateStr = restaurant.estimated_opening_end;
+  const startDate = parseDate(window.start);
+  const endDate = parseDate(window.end);
+  if (!startDate && !endDate) return { text: null, isPast: false };
 
-      const start = startDateStr
-        ? new Date(startDateStr).toLocaleDateString("en-US", formatOptions)
-        : null;
-      const end = endDateStr
-        ? new Date(endDateStr).toLocaleDateString("en-US", formatOptions)
-        : null;
+  const startLabel = startDate
+    ? startDate.toLocaleDateString("en-US", formatOptions)
+    : null;
+  const endLabel = endDate
+    ? endDate.toLocaleDateString("en-US", formatOptions)
+    : null;
 
-      // Check if the latest date is in the past
-      const latestDate = endDateStr || startDateStr;
-      const isPast = latestDate ? isPastDate(latestDate) : false;
-
-      let text = "";
-      if (start && end && start !== end) {
-        text = `${start} – ${end}`;
-      } else if (start) {
-        text = start;
-      } else if (end) {
-        text = end;
-      }
-
-      const methodLabels: Record<string, string> = {
-        weak_signals: "Based on weak signals",
-        review_based: "Based on review activity",
-        permit_based: "Based on permit dates",
-        filing_based: "Based on business filing",
-        direct_source: "From direct source",
-      };
-      const tooltip = restaurant.opening_estimate_method
-        ? methodLabels[restaurant.opening_estimate_method] ||
-          restaurant.opening_estimate_method.replace(/_/g, " ")
-        : null;
-
-      return { text: text || "TBD", tooltip, hasDate: !!text, isPast };
-    } catch {
-      return { text: "TBD", tooltip: null, hasDate: false, isPast: false };
-    }
+  let text = startLabel ?? endLabel;
+  if (startLabel && endLabel) {
+    text = startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
   }
 
-  // Fallback to location_start_date or start_date
-  const startDate = restaurant.location_start_date || restaurant.start_date;
-  if (!startDate) return { text: "TBD", tooltip: null, hasDate: false, isPast: false };
+  const latestDate = endDate ?? startDate;
+  const isPast = Boolean(latestDate && latestDate < today);
 
-  try {
-    const start = new Date(startDate);
-    const isPast = isPastDate(startDate);
-    return {
-      text: start.toLocaleDateString("en-US", formatOptions),
-      tooltip: "From business registration",
-      hasDate: true,
-      isPast,
-    };
-  } catch {
-    return { text: "TBD", tooltip: null, hasDate: false, isPast: false };
-  }
+  return { text, isPast };
 }
 
 function isHomeBased(restaurant: Restaurant): boolean {
@@ -259,6 +233,15 @@ function getDisplayName(restaurant: Restaurant): string {
   );
 }
 
+const OPENING_PILL_STYLES: Record<RestaurantOpeningPillStatus, string> = {
+  operational: "bg-emerald-100 text-emerald-700 border border-emerald-200",
+  confirmed_open: "bg-teal-100 text-teal-700 border border-teal-200",
+  pre_open: "bg-blue-50 text-blue-700 border border-blue-200",
+  unsure: "bg-amber-50 text-amber-700 border border-amber-200",
+  closed: "bg-rose-50 text-rose-700 border border-rose-200",
+  other: "bg-slate-100 text-slate-700 border border-slate-200",
+};
+
 function formatSnakeCaseLabel(value: string | null | undefined): string | null {
   if (!value) return null;
   const text = value.replace(/_/g, " ").trim();
@@ -281,12 +264,6 @@ function getStageBadgeClass(stage: string | null | undefined): string {
   if (stageKey === "active_development") return "bg-amber-50 text-amber-700 border-amber-200";
   if (stageKey === "stalled") return "bg-rose-50 text-rose-700 border-rose-200";
   return "bg-slate-50 text-slate-700 border-slate-200";
-}
-
-// Check if restaurant is operational based on Google Maps data
-function isRestaurantOperational(restaurant: Restaurant): boolean {
-  const gmaps = (restaurant.evidence as any)?.google_maps;
-  return gmaps?.business_status?.toUpperCase() === "OPERATIONAL";
 }
 
 // Compact signal icons using gmaps.png and other icons
@@ -481,24 +458,25 @@ export function RestaurantCardCompact({
       : null;
   const displayName = getDisplayName(restaurant);
   const {
-    text: openingText,
-    tooltip: openingTooltip,
-    hasDate,
-    isPast,
+    text: openingWindowText,
+    isPast: hasPastOpeningWindow,
   } = formatOpeningRange(restaurant);
+  const openingPill = getRestaurantOpeningPill(restaurant);
+  const openingBadgeTooltip = (() => {
+    if (openingPill.status === "pre_open" && openingWindowText) {
+      return `Estimated opening window: ${openingWindowText}`;
+    }
+    if (openingPill.status === "other" && hasPastOpeningWindow && openingWindowText) {
+      return `Estimated opening window (${openingWindowText}) has passed.`;
+    }
+    return openingPill.tooltip;
+  })();
+  const OpeningBadgeIcon =
+    openingPill.status === "operational" || openingPill.status === "confirmed_open"
+      ? CheckCircle2
+      : Clock;
   const truncatedAddress = truncateAddress(restaurant.address, restaurant);
   const homeBasedBusiness = isHomeBased(restaurant);
-  const isOperational = isRestaurantOperational(restaurant);
-  const showEstimatedOpening = !isOperational && hasDate;
-  const hasStaleEstimate = showEstimatedOpening && isPast;
-  const openingBadgeText = showEstimatedOpening ? openingText : "Unsure";
-  const openingBadgeTooltip = showEstimatedOpening
-    ? hasStaleEstimate
-      ? openingTooltip
-        ? `${openingTooltip} · Estimated opening window has passed`
-        : "Estimated opening window has passed"
-      : openingTooltip
-    : "Opening date is unconfirmed";
   const leadAnalysis = restaurant.lead_analysis_json ?? null;
   const opportunities = restaurant.industry_opportunities_json ?? null;
   const developmentStageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
@@ -569,34 +547,23 @@ export function RestaurantCardCompact({
             </h3>
 
             <div className="flex items-start flex-shrink-0">
-              {/* Now Open / Opening Date Badge */}
-              {isOperational ? (
-                <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 flex-shrink-0">
-                  <CheckCircle2 className="w-2.5 h-2.5" />
-                  Open
-                </div>
-              ) : (
-                <div className="relative group/date flex-shrink-0">
-                  <div
-                    className={cn(
-                      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                      showEstimatedOpening
-                        ? hasStaleEstimate
-                          ? "bg-rose-50 text-rose-700 border border-rose-200"
-                          : "bg-blue-50 text-blue-700 border border-blue-200"
-                        : "bg-amber-50 text-amber-700 border border-amber-200"
-                    )}
-                  >
-                    <Clock className="w-2.5 h-2.5" />
-                    <span>{openingBadgeText}</span>
-                  </div>
-                  {openingBadgeTooltip && (
-                    <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
-                      {openingBadgeTooltip}
-                    </div>
+              {/* Opening Status Badge */}
+              <div className="relative group/date flex-shrink-0">
+                <div
+                  className={cn(
+                    "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
+                    OPENING_PILL_STYLES[openingPill.status]
                   )}
+                >
+                  <OpeningBadgeIcon className="w-2.5 h-2.5" />
+                  <span>{openingPill.label}</span>
                 </div>
-              )}
+                {openingBadgeTooltip && (
+                  <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
+                    {openingBadgeTooltip}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 

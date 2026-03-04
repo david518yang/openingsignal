@@ -1,7 +1,9 @@
 "use client";
 import { useState, useEffect } from "react";
-import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel, Sparkles } from "lucide-react";
 import { Button } from "./ui/button";
+import { useMobile } from "@/hooks/useMobile";
 
 const ZIP_LIMITS: Record<string, number> = {
   basic: 10,
@@ -14,6 +16,7 @@ interface ControlPanelProps {
   isOpen: boolean;
   onToggle: () => void;
   hasActiveFilters: boolean;
+  activeFilterCount?: number;
   zipCode: string[];
   onZipCodeChange: (values: string[]) => void;
   onClearAll: () => void;
@@ -24,6 +27,7 @@ interface ControlPanelProps {
   userTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
   // Secondary quick filters
   quickFilters?: {
+    newLeads: boolean;
     nowOpen: boolean;
     recentPermits: boolean;
     recentFiling: boolean;
@@ -34,6 +38,8 @@ interface ControlPanelProps {
   onQuickFilterChange?: (key: string, value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
 }
+
+type SecondaryQuickFilters = NonNullable<ControlPanelProps["quickFilters"]>;
 
 function resolveTierForZipLimit(
   tier: ControlPanelProps["userTier"]
@@ -47,7 +53,13 @@ function resolveTierForZipLimit(
   return null;
 }
 
-const secondaryFilterConfig = [
+const secondaryFilterConfig: Array<{
+  key: keyof SecondaryQuickFilters;
+  label: string;
+  icon: LucideIcon;
+  tooltip: string;
+}> = [
+  { key: 'newLeads', label: 'New Leads', icon: Sparkles, tooltip: 'Uncontacted restaurants - fresh opportunities' },
   { key: 'nowOpen', label: 'Now Open', icon: Store, tooltip: 'Already operational per Google Maps' },
   { key: 'recentPermits', label: 'Recent Permits', icon: HardHat, tooltip: 'Building permit issued in last 90 days' },
   { key: 'recentFiling', label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
@@ -56,10 +68,13 @@ const secondaryFilterConfig = [
   { key: 'zoningFiling', label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
 ];
 
+type SecondaryFilterKey = keyof SecondaryQuickFilters;
+
 export function ControlPanel({
   isOpen,
   onToggle,
   hasActiveFilters,
+  activeFilterCount = 0,
   zipCode,
   onZipCodeChange,
   onClearAll,
@@ -74,20 +89,24 @@ export function ControlPanel({
 }: ControlPanelProps) {
   const [expandedSections, setExpandedSections] = useState<{
     zipCode: boolean;
-    moreFilters: boolean;
   }>({
     zipCode: false,
-    moreFilters: true, // Show more filters by default
   });
-  const [isMounted, setIsMounted] = useState(false);
   const [zipCodePaste, setZipCodePaste] = useState("");
+  const { isMobile } = useMobile();
 
-  // Track if component is mounted to avoid hydration mismatch
   useEffect(() => {
-    setIsMounted(true);
-  }, []);
+    if (!isOpen || !isMobile) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onToggle();
+      }
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
+  }, [isOpen, isMobile, onToggle]);
 
-  const toggleSection = (section: "zipCode" | "moreFilters") => {
+  const toggleSection = (section: "zipCode") => {
     setExpandedSections((prev) => ({
       ...prev,
       [section]: !prev[section],
@@ -99,7 +118,7 @@ export function ControlPanel({
   const isAtLimit = zipCode.length >= zipLimit;
 
   const handleAddZipCodes = () => {
-    const pasted = (zipCodePaste.match(/\d{5}/g) || []);
+    const pasted = zipCodePaste.match(/(?<!\d)\d{5}(?!\d)/g) || [];
 
     if (pasted.length === 0) return;
 
@@ -115,11 +134,8 @@ export function ControlPanel({
   const activeSecondaryCount = quickFilters
     ? Object.values(quickFilters).filter(Boolean).length
     : 0;
-
-  // Always render both mobile and desktop, let CSS handle visibility
-  const isMobile = isMounted
-    ? typeof window !== "undefined" && window.innerWidth < 768
-    : false;
+  const isSecondaryFilterActive = (key: SecondaryFilterKey): boolean =>
+    Boolean(quickFilters?.[key]);
 
   return (
     <div className="relative">
@@ -127,16 +143,18 @@ export function ControlPanel({
       {showMobileFloatingTrigger && (
         <button
           onClick={onToggle}
-          className={`fixed bottom-6 right-6 md:hidden z-40 flex items-center justify-center w-14 h-14 rounded-full shadow-lg transition-all ${
+          className={`fixed bottom-6 right-6 md:hidden z-40 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-all ${
             hasActiveFilters
-              ? "bg-blue-600 text-white"
-              : "bg-white text-gray-700 border-2 border-gray-300"
+              ? "bg-primary text-primary-foreground"
+              : "border-2 border-gray-300 bg-white text-gray-700"
           } hover:shadow-xl`}
+          aria-label="Toggle filter panel"
+          aria-expanded={isOpen}
         >
           <Filter className="w-6 h-6" />
-          {hasActiveFilters && (
-            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center font-bold">
-              {1}
+          {activeFilterCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+              {activeFilterCount}
             </span>
           )}
         </button>
@@ -144,9 +162,12 @@ export function ControlPanel({
 
       {/* Collapsible Control Panel - Mobile */}
       {isOpen && isMobile && (
-        <div className="fixed inset-0 z-50 bg-black bg-opacity-50">
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px]"
+          onClick={onToggle}
+        >
           <div
-            className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl max-h-[80vh] overflow-y-auto"
+            className="fixed bottom-0 left-0 right-0 max-h-[80vh] overflow-y-auto rounded-t-2xl bg-white shadow-2xl scrollbar-subtle"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -163,7 +184,7 @@ export function ControlPanel({
                     variant="ghost"
                     size="sm"
                     onClick={onClearAll}
-                    className="text-xs text-red-600 hover:bg-red-50"
+                    className="text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
                   >
                     Clear All
                   </Button>
@@ -187,12 +208,12 @@ export function ControlPanel({
                     {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
                       <button
                         key={key}
-                        onClick={() => onQuickFilterChange(key, !quickFilters[key as keyof typeof quickFilters])}
+                        onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
                         title={tooltip}
                         className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors ${
-                          quickFilters[key as keyof typeof quickFilters]
-                            ? "bg-purple-100 border-purple-300 text-purple-700"
-                            : "bg-gray-50 border-gray-200 text-gray-600"
+                          isSecondaryFilterActive(key)
+                            ? "border-blue-300 bg-blue-100 text-blue-700"
+                            : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
                         }`}
                       >
                         <Icon className="w-4 h-4" />
@@ -347,7 +368,7 @@ export function ControlPanel({
                 <h3 className="text-sm font-semibold text-gray-900">
                   Additional Filters
                   {activeSecondaryCount > 0 && (
-                    <span className="ml-2 text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded">
+                    <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
                       {activeSecondaryCount} active
                     </span>
                   )}
@@ -356,11 +377,11 @@ export function ControlPanel({
                   {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
                     <button
                       key={key}
-                      onClick={() => onQuickFilterChange(key, !quickFilters[key as keyof typeof quickFilters])}
+                      onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
                       title={tooltip}
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
-                        quickFilters[key as keyof typeof quickFilters]
-                          ? "bg-purple-100 border-purple-300 text-purple-700"
+                        isSecondaryFilterActive(key)
+                          ? "border-blue-300 bg-blue-100 text-blue-700"
                           : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
                       }`}
                     >

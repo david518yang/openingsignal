@@ -88,8 +88,12 @@ export default function RestaurantMapGuard() {
     setLoadError(null);
 
     // Create timeout promise
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("timeout")), ACCESS_CHECK_TIMEOUT);
+      timeoutId = setTimeout(
+        () => reject(new Error("timeout")),
+        ACCESS_CHECK_TIMEOUT
+      );
     });
 
     try {
@@ -158,6 +162,10 @@ export default function RestaurantMapGuard() {
         routerRef.current.push("/pricing");
         setIsLoading(false);
       }
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
     }
   }, []);
 
@@ -170,7 +178,7 @@ export default function RestaurantMapGuard() {
     if (!supabase) return;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
+      (_event, session) => {
         if (!session && mountedRef.current) {
           routerRef.current.push("/sign-in");
         }
@@ -228,12 +236,12 @@ export default function RestaurantMapGuard() {
   // Error state with retry
   if (loadError) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-center p-6">
-          <p className="text-red-600 mb-4">{loadError}</p>
+      <div className="flex h-screen items-center justify-center bg-gray-50">
+        <div className="max-w-md rounded-xl border border-red-100 bg-white p-6 text-center shadow-sm">
+          <p className="mb-4 text-red-600">{loadError}</p>
           <button
             onClick={() => checkAccess()}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-white transition-colors hover:bg-blue-700"
           >
             Retry
           </button>

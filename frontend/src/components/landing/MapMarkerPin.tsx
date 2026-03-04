@@ -1,6 +1,6 @@
 "use client";
 
-import { SignalType, signalConfig } from "./MapSignalCard";
+import { SignalType } from "./MapSignalCard";
 
 type MapMarkerPinProps = {
   signalType: SignalType;
@@ -12,7 +12,7 @@ const markerColors: Record<SignalType, string> = {
   sos: "bg-slate-500",
   instagram: "bg-pink-500",
   yelp: "bg-[#d32323]",
-  abc: "bg-purple-500",
+  abc: "bg-indigo-500",
   health: "bg-emerald-500",
 };
 
@@ -21,7 +21,7 @@ const pulseColors: Record<SignalType, string> = {
   sos: "bg-slate-400",
   instagram: "bg-pink-400",
   yelp: "bg-[#e84545]",
-  abc: "bg-purple-400",
+  abc: "bg-indigo-400",
   health: "bg-emerald-400",
 };
 

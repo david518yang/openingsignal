@@ -4,9 +4,10 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
+import type { Session } from "@supabase/supabase-js";
 
 interface HeaderProps {
-  session?: any;
+  session?: Session | null;
   hasBanner?: boolean;
 }
 
@@ -79,7 +80,9 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
           {/* Mobile Menu Button */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 text-slate-600 hover:text-slate-900"
+            className="rounded-md p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 md:hidden"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -87,7 +90,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden absolute top-full left-0 right-0 mt-2 mx-4 rounded-xl bg-white shadow-lg border border-slate-200 py-4 px-4">
+          <div className="absolute left-0 right-0 top-full z-50 mx-4 mt-2 rounded-xl border border-slate-200 bg-white/95 px-4 py-4 shadow-lg backdrop-blur-md md:hidden">
             <div className="flex flex-col gap-4">
               <IndustriesDropdown />
               <Link

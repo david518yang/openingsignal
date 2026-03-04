@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Image from "next/image";
 import {
   Building2,
   Wine,
@@ -57,7 +58,7 @@ const signalConfig: Record<SignalType, SignalConfig> = {
   sos: { icon: Building2, label: "Secretary of State", iconBg: "bg-slate-500" },
   instagram: { iconSrc: "/icons/Instagram_icon.png", label: "Instagram", iconBg: "bg-pink-500" },
   yelp: { iconSrc: "/icons/yelp_icon.svg", iconSize: "w-3.5 h-3.5", label: "Yelp", iconBg: "bg-[#d32323]" },
-  abc: { icon: Wine, label: "Alcohol License", iconBg: "bg-purple-500" },
+  abc: { icon: Wine, label: "Alcohol License", iconBg: "bg-indigo-500" },
   health: { icon: ClipboardCheck, label: "Health Dept", iconBg: "bg-emerald-500" },
 };
 
@@ -71,7 +72,9 @@ function InstagramCard({ restaurant }: MapSignalCardProps) {
       <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
         <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px]">{restaurant.name}</p>
         <p className="hidden sm:block text-pink-500 text-[8px] sm:text-[9px] leading-tight">@{restaurant.handle}</p>
-        <p className="text-slate-700 text-[8px] sm:text-[10px] italic leading-tight line-clamp-1 sm:line-clamp-none">"{restaurant.postText}"</p>
+        <p className="text-slate-700 text-[8px] sm:text-[10px] italic leading-tight line-clamp-1 sm:line-clamp-none">
+          &ldquo;{restaurant.postText}&rdquo;
+        </p>
         <div className="hidden sm:flex items-center gap-2 text-slate-400 text-[8px] sm:text-[9px]">
           <span className="flex items-center gap-0.5"><Heart className="w-2.5 h-2.5" />{restaurant.likes?.toLocaleString()}</span>
           <span className="flex items-center gap-0.5"><MessageCircle className="w-2.5 h-2.5" />{restaurant.comments}</span>
@@ -199,7 +202,14 @@ export function MapSignalCard({ restaurant }: MapSignalCardProps) {
       {/* Compact header */}
       <div className={`px-1 py-0.5 sm:px-1.5 ${config.iconBg} flex items-center gap-1`}>
         {config.iconSrc ? (
-          <img src={config.iconSrc} alt="" className={`w-2 h-2 sm:w-2.5 sm:h-2.5 ${config.iconInvert ? "brightness-0 invert" : ""}`} />
+          <Image
+            src={config.iconSrc}
+            alt=""
+            width={10}
+            height={10}
+            className={`${config.iconSize ?? "w-2 h-2 sm:w-2.5 sm:h-2.5"} ${config.iconInvert ? "brightness-0 invert" : ""}`}
+            aria-hidden="true"
+          />
         ) : config.icon ? (
           <config.icon className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-white" />
         ) : null}
