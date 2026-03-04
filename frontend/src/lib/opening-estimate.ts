@@ -508,3 +508,268 @@ export function isRestaurantNowOpen(restaurant: unknown): boolean {
 
   return false;
 }
+
+function parseNormalizedDate(value: string | null): Date | null {
+  if (!value) return null;
+
+  const isoMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+      return null;
+    }
+    return new Date(year, month - 1, day);
+  }
+
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return null;
+  return parsed;
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function formatOpeningWindowForTooltip(start: string | null, end: string | null): string | null {
+  const startDate = parseNormalizedDate(start);
+  const endDate = parseNormalizedDate(end);
+  if (!startDate && !endDate) return null;
+
+  const format: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
+  const startLabel = startDate ? startDate.toLocaleDateString("en-US", format) : null;
+  const endLabel = endDate ? endDate.toLocaleDateString("en-US", format) : null;
+
+  if (startLabel && endLabel) {
+    if (startLabel === endLabel) return startLabel;
+    return `${startLabel} – ${endLabel}`;
+  }
+
+  return startLabel ?? endLabel;
+}
+
+export interface RestaurantOpeningWindow {
+  start: string | null;
+  end: string | null;
+}
+
+export function getRestaurantOpeningWindow(restaurant: unknown): RestaurantOpeningWindow {
+  const r = isRecord(restaurant) ? restaurant : {};
+  const derived = deriveLegacyOpeningEstimate(r, r.opening_estimate_json);
+
+  const directStart = normalizeEstimateDate(r.estimated_opening_start, "start");
+  const directEnd = normalizeEstimateDate(r.estimated_opening_end, "end");
+  const fallbackStart =
+    normalizeEstimateDate(r.location_start_date, "start") ??
+    normalizeEstimateDate(r.start_date, "start");
+  const fallbackEnd =
+    normalizeEstimateDate(r.location_start_date, "end") ??
+    normalizeEstimateDate(r.start_date, "end");
+
+  const start = directStart ?? derived.estimated_opening_start ?? fallbackStart ?? null;
+  const end = directEnd ?? derived.estimated_opening_end ?? fallbackEnd ?? null;
+
+  return {
+    start: start ?? end,
+    end: end ?? start,
+  };
+}
+
+export function isRestaurantPermanentlyClosed(restaurant: unknown): boolean {
+  const r = isRecord(restaurant) ? restaurant : {};
+
+  const googleMaps =
+    isRecord(r.evidence) && isRecord(r.evidence.google_maps)
+      ? r.evidence.google_maps
+      : null;
+  const gmapsStatus = String(googleMaps?.business_status ?? "")
+    .trim()
+    .toUpperCase();
+
+  if (gmapsStatus === "CLOSED_PERMANENTLY") return true;
+
+  const operationalStatus = normalizeToken(r.operational_status);
+  if (CLOSED_OPERATIONAL_STATUSES.has(operationalStatus)) return true;
+
+  const derived = deriveLegacyOpeningEstimate(r, r.opening_estimate_json);
+  if (derived.opening_estimate_method === "permanently_closed") return true;
+
+  const openingEstimateCandidates = deriveRangeFromPayload([r.opening_estimate_json]);
+  const primaryBasis = normalizeToken(openingEstimateCandidates.primaryBasisRaw);
+  return primaryBasis.includes("permanently-closed");
+}
+
+export function isRestaurantOpeningWindowPast(
+  restaurant: unknown,
+  now: Date = new Date()
+): boolean {
+  const window = getRestaurantOpeningWindow(restaurant);
+  const rangeEnd = parseNormalizedDate(window.end);
+  if (!rangeEnd) return false;
+  return startOfDay(rangeEnd) < startOfDay(now);
+}
+
+export function isRestaurantOpeningWithinDays(
+  restaurant: unknown,
+  days: number,
+  now: Date = new Date()
+): boolean {
+  if (days < 0) return false;
+  if (isRestaurantNowOpen(restaurant)) return false;
+  if (isRestaurantPermanentlyClosed(restaurant)) return false;
+
+  const window = getRestaurantOpeningWindow(restaurant);
+  const windowStart = parseNormalizedDate(window.start);
+  const windowEnd = parseNormalizedDate(window.end);
+  if (!windowStart && !windowEnd) return false;
+
+  const rangeStart = startOfDay(windowStart ?? windowEnd!);
+  const rangeEnd = startOfDay(windowEnd ?? windowStart!);
+  const nowDay = startOfDay(now);
+  const futureDay = new Date(
+    nowDay.getTime() + days * 24 * 60 * 60 * 1000
+  );
+
+  if (rangeEnd < nowDay) return false;
+  return rangeStart <= futureDay && rangeEnd >= nowDay;
+}
+
+export function hasRestaurantConfirmedOpeningSignal(restaurant: unknown): boolean {
+  const r = isRecord(restaurant) ? restaurant : {};
+
+  const grandOpeningFlag = coerceBoolean(r.signal_grand_opening);
+  if (grandOpeningFlag === true) return true;
+  if (normalizeEstimateDate(r.opening_detected_at, "start")) return true;
+
+  if (Array.isArray(r.tags)) {
+    const hasOpeningTag = r.tags.some((rawTag) => {
+      if (typeof rawTag !== "string") return false;
+      const tag = rawTag.trim().toLowerCase();
+      return (
+        tag.includes("grand opening") ||
+        tag.includes("soft opening") ||
+        tag.includes("now open")
+      );
+    });
+    if (hasOpeningTag) return true;
+  }
+
+  const extracted = deriveRangeFromPayload([r.opening_estimate_json]);
+  const primaryBasis = normalizeToken(extracted.primaryBasisRaw);
+  if (
+    primaryBasis.includes("grand-opening") ||
+    primaryBasis.includes("already-open") ||
+    primaryBasis.includes("operational")
+  ) {
+    return true;
+  }
+
+  const method = normalizeToken(
+    deriveLegacyOpeningEstimate(r, r.opening_estimate_json).opening_estimate_method
+  );
+  return method === "direct-source";
+}
+
+export function isRestaurantLowDataCoverage(restaurant: unknown): boolean {
+  const r = isRecord(restaurant) ? restaurant : {};
+
+  const extracted = deriveRangeFromPayload([r.opening_estimate_json]);
+  const confidence = normalizeToken(extracted.confidenceRaw ?? r.confidence);
+  if (confidence === "insufficient-data" || confidence === "low") return true;
+
+  const method = normalizeToken(
+    deriveLegacyOpeningEstimate(r, r.opening_estimate_json).opening_estimate_method
+  );
+  if (method === "weak-signals") return true;
+
+  const sourceCount = toNumber(r.source_count);
+  if (sourceCount !== null && sourceCount <= 1) return true;
+
+  const confidenceScore = toNumber(r.confidence_score);
+  if (confidenceScore !== null && confidenceScore < 45) return true;
+
+  return false;
+}
+
+export type RestaurantOpeningPillStatus =
+  | "operational"
+  | "confirmed_open"
+  | "pre_open"
+  | "unsure"
+  | "closed"
+  | "other";
+
+export interface RestaurantOpeningPill {
+  status: RestaurantOpeningPillStatus;
+  label: string;
+  tooltip: string | null;
+}
+
+export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpeningPill {
+  if (isRestaurantPermanentlyClosed(restaurant)) {
+    return {
+      status: "closed",
+      label: "Closed",
+      tooltip: "Source signals indicate this business is permanently closed.",
+    };
+  }
+
+  if (isRestaurantNowOpen(restaurant)) {
+    return {
+      status: "operational",
+      label: "Operational",
+      tooltip: "Confirmed operational from direct source signals.",
+    };
+  }
+
+  if (hasRestaurantConfirmedOpeningSignal(restaurant)) {
+    return {
+      status: "confirmed_open",
+      label: "Confirmed Open",
+      tooltip: "Opening signal detected, but operations status is not yet fully confirmed.",
+    };
+  }
+
+  const openingWindow = getRestaurantOpeningWindow(restaurant);
+  const windowLabel = formatOpeningWindowForTooltip(
+    openingWindow.start,
+    openingWindow.end
+  );
+
+  if (openingWindow.start || openingWindow.end) {
+    if (!isRestaurantOpeningWindowPast(restaurant)) {
+      return {
+        status: "pre_open",
+        label: "Pre Open",
+        tooltip: windowLabel
+          ? `Estimated opening window: ${windowLabel}.`
+          : "Estimated opening window is upcoming.",
+      };
+    }
+  }
+
+  if (isRestaurantLowDataCoverage(restaurant)) {
+    return {
+      status: "unsure",
+      label: "Unsure",
+      tooltip: "Low data coverage. Opening status is uncertain.",
+    };
+  }
+
+  if (isRestaurantOpeningWindowPast(restaurant)) {
+    return {
+      status: "other",
+      label: "Other",
+      tooltip: windowLabel
+        ? `Estimated opening window (${windowLabel}) has passed without confirmed operations.`
+        : "Estimated opening window has passed without confirmed operations.",
+    };
+  }
+
+  return {
+    status: "other",
+    label: "Other",
+    tooltip: "No clear opening status signal is currently available.",
+  };
+}

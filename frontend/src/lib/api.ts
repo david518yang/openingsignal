@@ -231,41 +231,22 @@ export class RestaurantAPI {
     page?: number;
     per_page?: number;
   }, accessToken?: string): Promise<RestaurantsResponse> {
-    const searchParams = new URLSearchParams();
+    const url = `${this.baseUrl}/api/restaurants`;
+    console.log("Fetching restaurants from:", url, "with params:", params);
 
-    if (params?.confidence) {
-      params.confidence.forEach((c) => searchParams.append("confidence", c));
-    }
-    if (params?.concept_type) {
-      params.concept_type.forEach((c) =>
-        searchParams.append("concept_type", c)
-      );
-    }
-    if (params?.alcohol_status) {
-      params.alcohol_status.forEach((c) =>
-        searchParams.append("alcohol_status", c)
-      );
-    }
-    if (params?.zip_code) {
-      params.zip_code.forEach((c) => searchParams.append("zip_code", c));
-    }
-    if (params?.page) {
-      searchParams.append("page", params.page.toString());
-    }
-    if (params?.per_page) {
-      searchParams.append("per_page", params.per_page.toString());
-    }
-
-    const url = `${this.baseUrl}/api/restaurants?${searchParams}`;
-    console.log("Fetching restaurants from:", url);
-
-    const headers: HeadersInit = {};
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+    };
     if (accessToken) {
       headers['Authorization'] = `Bearer ${accessToken}`;
     }
 
     try {
-      const response = await fetch(url, { headers });
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(params || {})
+      });
       console.log("Response status:", response.status, response.statusText);
 
       if (!response.ok) {
@@ -294,16 +275,17 @@ export class RestaurantAPI {
   async getRestaurantPins(params?: {
     zip_code?: string[];
   }): Promise<RestaurantPinsResponse> {
-    const searchParams = new URLSearchParams();
-    if (params?.zip_code) {
-      params.zip_code.forEach((c) => searchParams.append("zip_code", c));
-    }
-
-    const url = `${this.baseUrl}/api/restaurants/pins?${searchParams}`;
-    console.log("Fetching restaurant pins from:", url);
+    const url = `${this.baseUrl}/api/restaurants/pins`;
+    console.log("Fetching restaurant pins from:", url, "with params:", params);
 
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(params || {})
+      });
       if (!response.ok) {
         const errorText = await response.text();
         console.error("Pins API error:", response.status, errorText);
@@ -417,8 +399,7 @@ export class RestaurantAPI {
     address: string
   ): Promise<any> {
     const response = await fetch(
-      `${
-        this.baseUrl
+      `${this.baseUrl
       }/api/google-maps-search?restaurant_name=${encodeURIComponent(
         restaurantName
       )}&address=${encodeURIComponent(address)}`
