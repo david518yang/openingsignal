@@ -3,16 +3,43 @@ export interface OnboardingProfileSnapshot {
   team_id?: string | null;
   industry?: unknown;
   zipcodes?: unknown;
+  subscription_status?: string | null;
 }
 
+export type OnboardingRedirectReason =
+  | "requires_pricing"
+  | "ready";
+
+export type OnboardingRedirectResult = {
+  destination: "/pricing" | "/restaurantmap";
+  reason: OnboardingRedirectReason;
+};
+
 const ACCESS_TIERS = new Set(["basic", "pro", "trial", "team"]);
+const ACTIVE_ACCESS_STATUSES = new Set(["active", "trialing", "past_due"]);
+
+function normalizeSubscriptionStatus(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  return normalized.length > 0 ? normalized : null;
+}
+
+export function hasActiveSubscriptionStatus(value: unknown): boolean {
+  const normalized = normalizeSubscriptionStatus(value);
+  if (!normalized) return true;
+  return ACTIVE_ACCESS_STATUSES.has(normalized);
+}
 
 export function hasPaidAccess(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
   if (!profile) return false;
+  const normalizedTier =
+    typeof profile.tier === "string" ? profile.tier.trim().toLowerCase() : "";
+  if (!normalizedTier || !ACCESS_TIERS.has(normalizedTier)) return false;
+
   if (profile.team_id) return true;
-  return typeof profile.tier === "string" && ACCESS_TIERS.has(profile.tier);
+  return hasActiveSubscriptionStatus(profile.subscription_status);
 }
 
 export function hasCompletedSurvey(industry: unknown): boolean {
@@ -37,12 +64,24 @@ export function hasZipcodes(zipcodes: unknown): boolean {
   });
 }
 
+export function getPostAuthRedirectResult(
+  profile: OnboardingProfileSnapshot | null | undefined
+): OnboardingRedirectResult {
+  if (!hasPaidAccess(profile)) {
+    return {
+      destination: "/pricing",
+      reason: "requires_pricing",
+    };
+  }
+
+  return {
+    destination: "/restaurantmap",
+    reason: "ready",
+  };
+}
+
 export function getPostAuthRedirect(
   profile: OnboardingProfileSnapshot | null | undefined
-): "/pricing" | "/onboarding/territory" | "/restaurantmap" {
-  if (!hasPaidAccess(profile)) return "/pricing";
-  if (!hasCompletedSurvey(profile?.industry) || !hasZipcodes(profile?.zipcodes)) {
-    return "/onboarding/territory";
-  }
-  return "/restaurantmap";
+): "/pricing" | "/restaurantmap" {
+  return getPostAuthRedirectResult(profile).destination;
 }

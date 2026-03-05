@@ -1,10 +1,9 @@
 "use client";
 
 import { Settings, LogOut } from "lucide-react";
-import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 
 function isPublicPath(pathname: string | null): boolean {
@@ -27,6 +26,17 @@ export default function BottomSidebar() {
   const [user, setUser] = useState<User | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const handleOpenSettings = () => {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set("settings", "1");
+    const nextQuery = nextParams.toString();
+    router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+      scroll: false,
+    });
+  };
 
   useEffect(() => {
     const isPublicPageNow = isPublicPath(pathname);
@@ -91,13 +101,13 @@ export default function BottomSidebar() {
 
       {/* Settings and Logout Button at bottom */}
       <div className="flex flex-col items-center gap-6">
-        <Link
-          href="/settings"
+        <button
+          onClick={handleOpenSettings}
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary transition-colors"
           title="Settings"
         >
           <Settings className="h-5 w-5" />
-        </Link>
+        </button>
 
         <button
           onClick={handleSignOut}

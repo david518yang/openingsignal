@@ -1,7 +1,9 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { getPostAuthRedirect } from "@/lib/onboarding-routing";
+import {
+  getPostAuthRedirectResult,
+} from "@/lib/onboarding-routing";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
 import RestaurantLayout from "./RestaurantLayout";
@@ -73,6 +75,7 @@ export default function RestaurantMapGuard() {
       team_id?: string | null;
       industry?: unknown;
       zipcodes?: unknown;
+      subscription_status?: string | null;
     } | null;
   };
 
@@ -121,7 +124,7 @@ export default function RestaurantMapGuard() {
           // Get user data from profiles table
           const { data: profile, error } = await supabase
             .from("profiles")
-            .select("tier, team_id, industry, zipcodes")
+            .select("tier, team_id, industry, zipcodes, subscription_status")
             .eq("user_id", session.user.id)
             .single();
 
@@ -130,7 +133,7 @@ export default function RestaurantMapGuard() {
             return { action: "redirect", to: "/pricing" };
           }
 
-          const redirect = getPostAuthRedirect(profile);
+          const redirect = getPostAuthRedirectResult(profile).destination;
           if (redirect !== "/restaurantmap") {
             return { action: "redirect", to: redirect };
           }
@@ -211,12 +214,13 @@ export default function RestaurantMapGuard() {
         (payload: ProfileRealtimePayload) => {
           if (!mountedRef.current) return;
 
-          const redirect = getPostAuthRedirect({
+          const redirect = getPostAuthRedirectResult({
             tier: payload.new?.tier,
             team_id: payload.new?.team_id,
             industry: payload.new?.industry,
             zipcodes: payload.new?.zipcodes,
-          });
+            subscription_status: payload.new?.subscription_status,
+          }).destination;
 
           if (redirect !== "/restaurantmap") {
             routerRef.current.push(redirect);

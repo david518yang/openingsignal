@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 
 export interface TeamInfo {
   id: string;
@@ -22,13 +23,11 @@ export interface TeamInfo {
 
 type Tier = "basic" | "pro" | "team" | "trial" | "free" | null;
 
-type ProfileWithLookupCount = {
+type ProfilePlanOnly = {
   tier: Tier;
   team_id: string | null;
   billing_cycle: "monthly" | "annual" | null;
   subscription_status: string | null;
-  lookup_count: number;
-  usage_month: string | null;
 };
 
 function normalizeTier(value: unknown): Tier {
@@ -85,83 +84,25 @@ function toMonthlyCount(count: number, usageMonth: string | null): number {
   return monthKey(usageMonth) === monthKey(activeMonthStartUTC()) ? count : 0;
 }
 
-async function fetchProfileWithLookupCount(
+async function fetchProfilePlanOnly(
   supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
   userId: string
-): Promise<ProfileWithLookupCount | null> {
-  const primary = await supabase
+): Promise<ProfilePlanOnly | null> {
+  const response = await supabase
     .from("profiles")
-    .select(
-      "tier, team_id, billing_cycle, subscription_status, pdl_enrichment_count, enrichment_usage_month"
-    )
+    .select("tier, team_id, billing_cycle, subscription_status")
     .eq("user_id", userId)
-    .single();
+    .maybeSingle();
 
-  if (!primary.error && primary.data) {
+  if (!response.error && response.data) {
     return {
-      tier: normalizeTier(primary.data.tier),
-      team_id: (primary.data.team_id as string | null) ?? null,
-      billing_cycle: (primary.data.billing_cycle as "monthly" | "annual" | null) ?? null,
-      subscription_status: (primary.data.subscription_status as string | null) ?? null,
-      lookup_count: Number(primary.data.pdl_enrichment_count ?? 0) || 0,
-      usage_month:
-        typeof primary.data.enrichment_usage_month === "string"
-          ? primary.data.enrichment_usage_month
-          : null,
+      tier: normalizeTier(response.data.tier),
+      team_id: (response.data.team_id as string | null) ?? null,
+      billing_cycle: (response.data.billing_cycle as "monthly" | "annual" | null) ?? null,
+      subscription_status: (response.data.subscription_status as string | null) ?? null,
     };
   }
 
-  const fallbackToLegacy =
-    isMissingColumnError(primary.error, "pdl_enrichment_count") ||
-    isMissingColumnError(primary.error, "enrichment_usage_month");
-
-  if (!fallbackToLegacy) {
-    console.error("Error loading profile with PDL count:", primary.error);
-    return null;
-  }
-
-  const legacy = await supabase
-    .from("profiles")
-    .select(
-      "tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count, enrichment_usage_month"
-    )
-    .eq("user_id", userId)
-    .single();
-
-  if (!legacy.error && legacy.data) {
-    return {
-      tier: normalizeTier(legacy.data.tier),
-      team_id: (legacy.data.team_id as string | null) ?? null,
-      billing_cycle: (legacy.data.billing_cycle as "monthly" | "annual" | null) ?? null,
-      subscription_status: (legacy.data.subscription_status as string | null) ?? null,
-      lookup_count: Number(legacy.data.searchbug_lookup_count ?? 0) || 0,
-      usage_month:
-        typeof legacy.data.enrichment_usage_month === "string"
-          ? legacy.data.enrichment_usage_month
-          : null,
-    };
-  }
-
-  if (isMissingColumnError(legacy.error, "enrichment_usage_month")) {
-    const noMonth = await supabase
-      .from("profiles")
-      .select("tier, team_id, billing_cycle, subscription_status, searchbug_lookup_count")
-      .eq("user_id", userId)
-      .single();
-
-    if (!noMonth.error && noMonth.data) {
-      return {
-        tier: normalizeTier(noMonth.data.tier),
-        team_id: (noMonth.data.team_id as string | null) ?? null,
-        billing_cycle: (noMonth.data.billing_cycle as "monthly" | "annual" | null) ?? null,
-        subscription_status: (noMonth.data.subscription_status as string | null) ?? null,
-        lookup_count: Number(noMonth.data.searchbug_lookup_count ?? 0) || 0,
-        usage_month: null,
-      };
-    }
-  }
-
-  console.error("Error loading profile with legacy lookup count:", legacy.error);
   return null;
 }
 
@@ -285,16 +226,31 @@ export function usePaidStatus() {
         setUser(session.user);
         setUserId(session.user.id);
 
-        const profile = await fetchProfileWithLookupCount(supabase, session.user.id);
+        const [profile, lookup] = await Promise.all([
+          fetchProfilePlanOnly(supabase, session.user.id),
+          fetchLookupCountOnly(supabase, session.user.id),
+        ]);
+        if (!profile) {
+          setUserTier(null);
+          setBillingCycle(null);
+          setSubscriptionStatus(null);
+          setLookupCount(0);
+          setIsPaid(false);
+          setTeamInfo(null);
+          return;
+        }
+
         const tier = normalizeTier(profile?.tier);
         const hasTeam = !!profile?.team_id;
         const effectiveTier = resolveEffectiveTier(tier, hasTeam);
         setUserTier(effectiveTier);
         setBillingCycle(profile?.billing_cycle ?? null);
         setSubscriptionStatus(profile?.subscription_status ?? null);
-        setLookupCount(toMonthlyCount(profile?.lookup_count ?? 0, profile?.usage_month ?? null));
+        setLookupCount(toMonthlyCount(lookup.count, lookup.usageMonth));
 
-        setIsPaid(isPaidTier(effectiveTier));
+        setIsPaid(
+          isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(profile?.subscription_status)
+        );
 
         if (effectiveTier === "team") {
           await fetchTeamInfo(session.access_token);
@@ -364,7 +320,9 @@ export function usePaidStatus() {
           setSubscriptionStatus(
             (payload.new?.subscription_status as string | null) ?? null
           );
-          setIsPaid(isPaidTier(effectiveTier));
+          setIsPaid(
+            isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(payload.new?.subscription_status)
+          );
 
           const rawCount =
             Number(

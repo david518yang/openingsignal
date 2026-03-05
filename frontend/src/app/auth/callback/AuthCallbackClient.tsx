@@ -4,7 +4,9 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
-import { getPostAuthRedirect } from "@/lib/onboarding-routing";
+import {
+  getPostAuthRedirectResult,
+} from "@/lib/onboarding-routing";
 import type { Session } from "@supabase/supabase-js";
 
 export default function AuthCallbackClient() {
@@ -56,11 +58,12 @@ export default function AuthCallbackClient() {
       // Query profile for routing (ProfileInitializer may have already created it)
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier, team_id, zipcodes, industry")
+        .select("tier, team_id, zipcodes, industry, subscription_status")
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      router.replace(getPostAuthRedirect(profile));
+      const { destination } = getPostAuthRedirectResult(profile);
+      router.replace(destination);
     };
 
     const handleCallback = async () => {

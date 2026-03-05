@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -16,6 +16,7 @@ import { RecentlyFound } from "@/components/territory/RecentlyFound";
 
 function TerritoryJobContent() {
   const router = useRouter();
+  const pathname = usePathname() || "/";
   const { navigateWithTransition } = useTransition();
   const searchParams = useSearchParams();
   const jobIdParam = searchParams.get("jobId");
@@ -131,6 +132,16 @@ function TerritoryJobContent() {
     router.push("/");
   };
 
+  const openSettings = () => {
+    setShowProfileMenu(false);
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set("settings", "1");
+    const nextQuery = nextParams.toString();
+    router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+      scroll: false,
+    });
+  };
+
   const getInitials = (email: string) => {
     return email.charAt(0).toUpperCase();
   };
@@ -188,7 +199,7 @@ function TerritoryJobContent() {
   const handleNewSearch = () => {
     resetTimer();
     reset();
-    router.push("/onboarding/territory");
+    router.push("/restaurantmap");
   };
 
   const currentCount = progress?.processed ?? 0;
@@ -381,14 +392,14 @@ function TerritoryJobContent() {
                   {userEmail}
                 </div>
               )}
-              <Link
-                href="/settings"
+              <button
+                type="button"
+                onClick={openSettings}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
-                onClick={() => setShowProfileMenu(false)}
               >
                 <Settings className="w-4 h-4" />
                 Settings
-              </Link>
+              </button>
               <button
                 onClick={handleSignOut}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors w-full text-left"

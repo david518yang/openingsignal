@@ -5,6 +5,7 @@ import BottomSidebar from "../components/BottomSidebar";
 import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
 import { TransitionProvider } from "../components/TransitionProvider";
+import SettingsModalHost from "../components/settings/SettingsModalHost";
 import "./globals.css";
 
 const inter = Inter({
@@ -47,6 +48,7 @@ export default function RootLayout({
         </Suspense>
         <TransitionProvider>
           <ProfileInitializer>
+            <SettingsModalHost />
             <BottomSidebar />
             <main>{children}</main>
           </ProfileInitializer>

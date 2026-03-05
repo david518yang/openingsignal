@@ -1,7 +1,7 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { getPostAuthRedirect } from "@/lib/onboarding-routing";
+import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
@@ -18,17 +18,18 @@ export default function SignInPage() {
         return;
       }
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
       if (session) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id, zipcodes, industry")
+          .select("tier, team_id, zipcodes, industry, subscription_status")
           .eq("user_id", session.user.id)
           .single();
 
-        router.replace(getPostAuthRedirect(profile));
+        const { destination } = getPostAuthRedirectResult(profile);
+        router.replace(destination);
         // Don't set isChecking to false - keep showing loading while redirecting
       } else {
         setIsChecking(false);
@@ -48,11 +49,12 @@ export default function SignInPage() {
         setIsChecking(true);
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id, zipcodes, industry")
+          .select("tier, team_id, zipcodes, industry, subscription_status")
           .eq("user_id", session.user.id)
           .single();
 
-        router.replace(getPostAuthRedirect(profile));
+        const { destination } = getPostAuthRedirectResult(profile);
+        router.replace(destination);
       }
     });
 

@@ -2,7 +2,10 @@
 
 import { Suspense } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { getPostAuthRedirect, type OnboardingProfileSnapshot } from "@/lib/onboarding-routing";
+import {
+  getPostAuthRedirectResult,
+  type OnboardingProfileSnapshot,
+} from "@/lib/onboarding-routing";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
@@ -30,11 +33,9 @@ function SignUpContent() {
       });
 
       if (response.ok) {
-        console.log("Successfully joined team via invite code");
         return true;
       } else {
         const data = await response.json();
-        console.log("Failed to join team:", data.error);
         return false;
       }
     } catch (err) {
@@ -45,7 +46,8 @@ function SignUpContent() {
 
   // Function to determine redirect after sign-up
   const handlePostSignupRedirect = async (profile: OnboardingProfileSnapshot | null) => {
-    router.replace(getPostAuthRedirect(profile));
+    const { destination } = getPostAuthRedirectResult(profile);
+    router.replace(destination);
   };
 
   useEffect(() => {
@@ -69,7 +71,7 @@ function SignUpContent() {
         // Refresh profile data after potential team join
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry")
+          .select("tier, zipcodes, team_id, industry, subscription_status")
           .eq("user_id", session.user.id)
           .single();
 
@@ -110,7 +112,7 @@ function SignUpContent() {
         // Refresh profile data
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry")
+          .select("tier, zipcodes, team_id, industry, subscription_status")
           .eq("user_id", session.user.id)
           .single();
 

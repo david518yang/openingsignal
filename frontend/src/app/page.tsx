@@ -274,14 +274,14 @@ export default function LandingPage() {
                 <button
                   onClick={() => {
                     trackEvent("CTA Clicked", {
-                      cta_text: "See High-Intent Buyers",
+                      cta_text: "Open RestaurantMap",
                       cta_location: "hero",
                     });
                     router.push(session ? "/restaurantmap" : "/sign-up");
                   }}
                   className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
                 >
-                  See High-Intent Buyers
+                  Open RestaurantMap
                   <ArrowUpRight
                     size={16}
                     className="transition-transform duration-200 group-hover:translate-x-0.5"
@@ -302,21 +302,6 @@ export default function LandingPage() {
                   <Calendar size={16} />
                   Book 15-min Demo
                 </a>
-              </div>
-
-              <div className="mt-7 grid gap-2.5 text-[15px] text-slate-700 sm:grid-cols-3">
-                <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={18} className="text-emerald-600" />
-                  Verified signals
-                </div>
-                <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={18} className="text-emerald-600" />
-                  Current data
-                </div>
-                <div className="inline-flex items-center gap-2">
-                  <CheckCircle2 size={18} className="text-emerald-600" />
-                  High intent leads
-                </div>
               </div>
 
               <div className="mt-8 border-t border-slate-200 pt-5">
@@ -717,14 +702,14 @@ export default function LandingPage() {
               <button
                 onClick={() => {
                   trackEvent("CTA Clicked", {
-                    cta_text: "Open My Territory",
+                    cta_text: "Open RestaurantMap",
                     cta_location: "final",
                   });
                   router.push(session ? "/restaurantmap" : "/sign-up");
                 }}
                 className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-400"
               >
-                Open My Territory
+                Open RestaurantMap
                 <ArrowUpRight
                   size={16}
                   className="transition-transform duration-200 group-hover:translate-x-0.5"

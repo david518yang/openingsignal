@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, type ReactNode } from "react";
 import {
   Restaurant,
   RestaurantAPI,
@@ -80,6 +80,34 @@ function getDisplayName(restaurant: Restaurant): string {
     restaurant.business_entity_name ||
     restaurant.llc_name ||
     "Unknown Restaurant"
+  );
+}
+
+type QuickFactTone = "strong" | "positive" | "neutral" | "warn";
+
+function QuickFactPill({
+  text,
+  tone = "neutral",
+}: {
+  text: string;
+  tone?: QuickFactTone;
+}) {
+  const toneClass = {
+    strong: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    positive: "bg-sky-100 text-sky-800 border-sky-200",
+    neutral: "bg-slate-100 text-slate-700 border-slate-200",
+    warn: "bg-amber-100 text-amber-800 border-amber-200",
+  }[tone];
+
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-1 text-[11px] font-medium",
+        toneClass
+      )}
+    >
+      {text}
+    </span>
   );
 }
 
@@ -268,6 +296,93 @@ function getOpportunityTimingClass(timing: string | null | undefined): string {
   return "bg-slate-50 text-slate-700 border-slate-200";
 }
 
+const sectionThemes = {
+  contacts: {
+    headerBg: "from-sky-50 to-blue-50",
+    headerBorder: "border-sky-200",
+    headerAccent: "border-l-sky-400",
+    panelBg: "bg-sky-50/40",
+    iconBg: "bg-gradient-to-br from-sky-500 to-blue-500",
+    tagBg: "bg-sky-100 text-sky-700 border-sky-200",
+  },
+  webPresence: {
+    headerBg: "from-violet-50 to-indigo-50",
+    headerBorder: "border-violet-200",
+    headerAccent: "border-l-violet-400",
+    panelBg: "bg-violet-50/40",
+    iconBg: "bg-gradient-to-br from-violet-500 to-indigo-500",
+    tagBg: "bg-violet-100 text-violet-700 border-violet-200",
+  },
+  webResearch: {
+    headerBg: "from-amber-50 to-yellow-50",
+    headerBorder: "border-amber-200",
+    headerAccent: "border-l-amber-400",
+    panelBg: "bg-amber-50/40",
+    iconBg: "bg-gradient-to-br from-amber-500 to-orange-500",
+    tagBg: "bg-amber-100 text-amber-700 border-amber-200",
+  },
+  leadAnalysis: {
+    headerBg: "from-emerald-50 to-teal-50",
+    headerBorder: "border-emerald-200",
+    headerAccent: "border-l-emerald-400",
+    panelBg: "bg-emerald-50/40",
+    iconBg: "bg-gradient-to-br from-emerald-500 to-teal-500",
+    tagBg: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  },
+  industryOpportunities: {
+    headerBg: "from-green-50 to-emerald-50",
+    headerBorder: "border-emerald-200",
+    headerAccent: "border-l-emerald-400",
+    panelBg: "bg-emerald-50/40",
+    iconBg: "bg-gradient-to-br from-green-500 to-emerald-500",
+    tagBg: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  },
+  signals: {
+    headerBg: "from-indigo-50 to-blue-50",
+    headerBorder: "border-indigo-200",
+    headerAccent: "border-l-indigo-400",
+    panelBg: "bg-indigo-50/40",
+    iconBg: "bg-gradient-to-br from-indigo-500 to-blue-500",
+    tagBg: "bg-indigo-100 text-indigo-700 border-indigo-200",
+  },
+  default: {
+    headerBg: "from-gray-50 to-slate-50",
+    headerBorder: "border-gray-200",
+    headerAccent: "border-l-gray-300",
+    panelBg: "bg-gray-50/40",
+    iconBg: "bg-gradient-to-br from-gray-400 to-slate-500",
+    tagBg: "bg-gray-100 text-gray-700 border-gray-200",
+  },
+  timeline: {
+    headerBg: "from-rose-50 to-pink-50",
+    headerBorder: "border-rose-200",
+    headerAccent: "border-l-rose-400",
+    panelBg: "bg-rose-50/40",
+    iconBg: "bg-gradient-to-br from-rose-500 to-pink-500",
+    tagBg: "bg-rose-100 text-rose-700 border-rose-200",
+  },
+} as const;
+
+function SectionPreviewTag({
+  text,
+  className = "bg-gray-100 text-gray-700 border-gray-200",
+}: {
+  text: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
+        className
+      )}
+    >
+      <span className="mr-1 h-1.5 w-1.5 rounded-full bg-current" />
+      {text}
+    </span>
+  );
+}
+
 function ExpandableAnalysis({ reasoning }: { reasoning: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -322,12 +437,12 @@ export function RestaurantDetailPanel({
   const [contactOverrides, setContactOverrides] = useState<Map<number, Partial<Person>>>(new Map());
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     contacts: true,
-    webPresence: true,
-    webResearch: true,
-    leadAnalysis: true,
-    industryOpportunities: true,
+    webPresence: false,
+    webResearch: false,
+    leadAnalysis: false,
+    industryOpportunities: false,
     signals: true,
-    timeline: true,
+    timeline: false,
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -560,6 +675,145 @@ export function RestaurantDetailPanel({
     });
   }
 
+  const openingWindowSummary = (() => {
+    if (isPermanentlyClosed) return "Permanently closed";
+    if (restaurant.estimated_opening_start || restaurant.estimated_opening_end) {
+      const start = formatDate(restaurant.estimated_opening_start);
+      const end = formatDate(restaurant.estimated_opening_end);
+      if (start !== "N/A" || end !== "N/A") {
+        return start === end ? start : `${start} → ${end}`;
+      }
+    }
+    if (restaurant.location_start_date) {
+      return `Intended ${formatDate(restaurant.location_start_date)}`;
+    }
+    if (sosFilingDate) {
+      return `Filing ${formatDate(sosFilingDate)}`;
+    }
+    if (restaurant.opening_estimate_method) {
+      return restaurant.opening_estimate_method.replace(/_/g, " ");
+    }
+    return "Open date TBD";
+  })();
+
+  const verifiedContactCount = allPeople.filter(
+    (person) => Boolean(getPrimaryPhone(person) || getPrimaryEmail(person))
+  ).length;
+  const contactSummary = allPeople.length > 0
+    ? `${verifiedContactCount}/${allPeople.length} contacts with direct details`
+    : "No contacts yet";
+  const pipelineStageLabel = restaurant.pipeline_stage
+    ? restaurant.pipeline_stage.replace(/_/g, " ")
+    : "new";
+  const signalStrengthLabel = `${signalBreakdown.overall} (${signalBreakdown.score}/100)`;
+
+  const strongSignals = signalBreakdown.signals
+    .filter((signal) => signal.present && signal.score >= 70)
+    .map((signal) => signal.name || signal.id);
+
+  const mediumSignals = signalBreakdown.signals
+    .filter((signal) => signal.present && signal.score >= 40 && signal.score < 70)
+    .map((signal) => signal.name || signal.id);
+
+  const topSignalHints = [
+    ...strongSignals.slice(0, 2).map((name) => `Strong: ${name}`),
+    ...mediumSignals.slice(0, 2).map((name) => `Medium: ${name}`),
+  ];
+
+  const webPresence = evidence?.web_presence ?? null;
+  const webPresenceSocialMedia = webPresence?.social_media ?? {};
+  const webPresenceSocialCount = ["instagram", "facebook", "yelp", "tiktok", "twitter"].reduce(
+    (count: number, key: string) =>
+      webPresenceSocialMedia?.[key] ? count + 1 : count,
+    0
+  );
+  const hasWebPresenceWebsite = Boolean(webPresence?.official_website?.url);
+  const webPresenceNewsCount = Array.isArray(webPresence?.news_articles)
+    ? webPresence.news_articles.length
+    : 0;
+  const webPresenceDeliveryCount = Array.isArray(webPresence?.delivery_apps)
+    ? webPresence.delivery_apps.length
+    : 0;
+
+  const positiveHighlights = [
+    verifiedContactCount > 0 && `${verifiedContactCount} direct contacts`,
+    hasWebPresenceWebsite && "Website available",
+    webPresenceSocialCount > 0 && `${webPresenceSocialCount} social profiles`,
+    hasWebResearch && "Recent web research",
+    opportunities.length > 0 &&
+      `${opportunities.length} industry ${opportunities.length === 1 ? "opportunity" : "opportunities"}`,
+  ].filter(Boolean) as string[];
+
+  const timelineHighlightItems = [
+    sosFilingDate ? "SOS filing" : null,
+    restaurant.estimated_opening_start || restaurant.estimated_opening_end
+      ? "Opening estimate"
+      : null,
+    restaurant.location_start_date ? "Registration filing" : null,
+    cubEntitlement?.case_number ? "Zoning filing" : null,
+    Array.isArray(leadNotableFlags) && leadNotableFlags.length > 0
+      ? "Notable flags"
+      : null,
+  ].filter(Boolean) as string[];
+
+  const leadAnalysisPreviewTags = [
+    leadAnalysis?.establishment_type_label,
+    leadAnalysis?.development_stage
+      ? `Stage: ${formatSnakeCaseLabel(leadAnalysis.development_stage)}`
+      : null,
+    leadAnalysis?.scale_scope_label
+      ? `Scale: ${formatSnakeCaseLabel(leadAnalysis.scale_scope_label)}`
+      : null,
+    leadAnalysis?.investment_level
+      ? `Budget: ${formatSnakeCaseLabel(leadAnalysis.investment_level)}`
+      : null,
+  ]
+    .filter(Boolean)
+    .slice(0, 3) as string[];
+
+  const strongOpportunities = Number(industryOpportunities?.total_strong ?? 0);
+  const moderateOpportunities = Number(industryOpportunities?.total_moderate ?? 0);
+  const topOpportunity = opportunities[0];
+  const industryPreviewTags = [
+    strongOpportunities > 0 ? `${strongOpportunities} strong` : null,
+    moderateOpportunities > 0 ? `${moderateOpportunities} moderate` : null,
+    topOpportunity?.industry_label ||
+      formatSnakeCaseLabel(topOpportunity?.industry) ||
+      (topOpportunity ? "Opportunity" : null),
+  ].filter(Boolean) as string[];
+
+  const contactPreviewNames = allPeople.slice(0, 3).map((person) => person.name);
+  const signalPreviewTags = signalBreakdown.signals
+    .filter((signal) => signal.present)
+    .map((signal) => signal.name || signal.id)
+    .slice(0, 3);
+
+  const webResearchPreviewTags = [
+    webResearchSummaryToTagText(
+      webResearch?.summary,
+      webResearchOpeningText,
+      filteredWebResearchSources
+    ),
+  ].filter(Boolean) as string[];
+
+  const webPresencePreviewTags = [
+    hasWebPresenceWebsite ? "Website" : null,
+    webPresenceSocialCount > 0 ? `${webPresenceSocialCount} socials` : null,
+    webPresenceNewsCount > 0 ? `${webPresenceNewsCount} news` : null,
+    webPresenceDeliveryCount > 0 ? `${webPresenceDeliveryCount} delivery` : null,
+  ].filter(Boolean) as string[];
+
+  function webResearchSummaryToTagText(
+    summary: any,
+    opening: string | null,
+    sources: any[]
+  ): string | null {
+    if (summary) return "Research summary";
+    if (opening) return `Opening: ${opening}`;
+    if (sources.length > 0) return `${sources.length} web sources`;
+    return null;
+  }
+
   const handleContactEnrichment = async (personIndex: number) => {
     const person = allPeople[personIndex];
     if (!person || !restaurant || searchingContacts.has(personIndex)) return;
@@ -640,26 +894,63 @@ export function RestaurantDetailPanel({
     title,
     icon: Icon,
     section,
+    isOpen,
+    preview,
   }: {
     title: string;
     icon: React.ComponentType<{ className?: string }>;
     section: string;
-  }) => (
-    <button
-      onClick={() => toggleSection(section)}
-      className="w-full flex items-center justify-between rounded-lg bg-gray-50 px-2.5 py-1.5 transition-colors hover:bg-gray-100 md:px-3 md:py-2"
-    >
-      <div className="flex items-center gap-2">
-        <Icon className="h-4 w-4 text-gray-500" />
-        <span className="text-sm font-medium text-gray-700">{title}</span>
+    isOpen: boolean;
+    preview?: ReactNode;
+  }) => {
+    const theme =
+      sectionThemes[section as keyof typeof sectionThemes] ??
+      sectionThemes.default;
+
+    return (
+      <div className="space-y-1">
+        <button
+          onClick={() => toggleSection(section)}
+          className={cn(
+            "group w-full flex items-center justify-between rounded-lg bg-gradient-to-r to-white px-2 py-1.5 transition-all hover:to-slate-100",
+            "border-l-4",
+            theme.headerAccent,
+            theme.headerBg,
+            theme.headerBorder,
+            "border"
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex h-6 w-6 items-center justify-center rounded-full text-white",
+                theme.iconBg
+              )}
+            >
+              <Icon className="h-4 w-4" />
+            </span>
+            <span className="text-sm font-semibold text-gray-800">{title}</span>
+          </div>
+          {isOpen ? (
+            <ChevronUp className="h-4 w-4 text-gray-500" />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-gray-500" />
+          )}
+        </button>
+
+        {!isOpen && preview && (
+          <div
+            className={cn(
+              "flex flex-wrap gap-1.5 rounded-md px-1.5 py-1",
+              theme.panelBg
+            )}
+          >
+            {preview}
+          </div>
+        )}
       </div>
-      {expandedSections[section] ? (
-        <ChevronUp className="h-4 w-4 text-gray-400" />
-      ) : (
-        <ChevronDown className="h-4 w-4 text-gray-400" />
-      )}
-    </button>
-  );
+    );
+  };
 
   return (
     <div
@@ -758,9 +1049,9 @@ export function RestaurantDetailPanel({
       </div>
 
       {/* Scrollable Content */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 md:px-4 md:pb-4">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2 md:px-3 md:pb-3">
 
-        <div className="space-y-3 md:space-y-4">
+        <div className="space-y-2 md:space-y-3">
           {/* Overview Section */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -784,7 +1075,61 @@ export function RestaurantDetailPanel({
               </div>
             </div>
 
-            <div className="space-y-2 text-sm">
+            <div className="space-y-2 text-xs">
+              <div className="rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 via-white to-sky-50 p-2.5 md:p-3 space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <SignalStrengthIndicator
+                    strength={signalBreakdown.overall}
+                    score={signalBreakdown.score}
+                    showLabel
+                    size="sm"
+                  />
+                  <PipelineStageBadge
+                    stage={restaurant.pipeline_stage}
+                    onChange={handlePipelineChange}
+                    disabled={isUpdating}
+                    size="sm"
+                  />
+                  <QuickFactPill
+                    text={`Signal: ${signalStrengthLabel}`}
+                    tone={signalBreakdown.overall === "strong" ? "strong" : "positive"}
+                  />
+                  <QuickFactPill
+                    text={`Sales: ${pipelineStageLabel}`}
+                    tone="positive"
+                  />
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <QuickFactPill text={`Opening: ${openingWindowSummary}`} tone="neutral" />
+                  {allPeople.length > 0 && (
+                    <QuickFactPill
+                      text={`${contactSummary}`}
+                      tone={verifiedContactCount > 0 ? "positive" : "warn"}
+                    />
+                  )}
+                </div>
+
+                {(topSignalHints.length > 0 || positiveHighlights.length > 0) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {topSignalHints.map((hint, index) => (
+                      <QuickFactPill
+                        key={`${hint}-${index}`}
+                        text={hint}
+                        tone={hint.startsWith("Strong") ? "strong" : "warn"}
+                      />
+                    ))}
+                    {positiveHighlights.map((hint, index) => (
+                      <QuickFactPill
+                        key={`${hint}-${index}`}
+                        text={hint}
+                        tone="positive"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {entityName && (
                 <div className="flex items-start gap-2">
                   <span className="text-gray-500 min-w-[80px]">Entity:</span>
@@ -1278,7 +1623,30 @@ export function RestaurantDetailPanel({
           {/* Lead Analysis Section */}
           {leadAnalysis && (
             <div className="space-y-2">
-              <SectionHeader title="Lead Analysis" icon={FileText} section="leadAnalysis" />
+              <SectionHeader
+                title="Lead Analysis"
+                icon={FileText}
+                section="leadAnalysis"
+                isOpen={expandedSections.leadAnalysis}
+                preview={
+                  <div className="flex flex-wrap gap-1.5">
+                    {leadAnalysisPreviewTags.length > 0 ? (
+                      leadAnalysisPreviewTags.map((tag, index) => (
+                        <SectionPreviewTag
+                          key={`${tag}-${index}`}
+                          text={tag}
+                          className={sectionThemes.leadAnalysis.tagBg}
+                        />
+                      ))
+                    ) : (
+                      <SectionPreviewTag
+                        text="Analysis available"
+                        className={sectionThemes.leadAnalysis.tagBg}
+                      />
+                    )}
+                  </div>
+                }
+              />
               {expandedSections.leadAnalysis && (
                 <div className="pl-2 space-y-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1372,7 +1740,30 @@ export function RestaurantDetailPanel({
           {/* Industry Opportunities Section */}
           {industryOpportunities && (
             <div className="space-y-2">
-              <SectionHeader title="Industry Opportunities" icon={Gavel} section="industryOpportunities" />
+              <SectionHeader
+                title="Industry Opportunities"
+                icon={Gavel}
+                section="industryOpportunities"
+                isOpen={expandedSections.industryOpportunities}
+                preview={
+                  <div className="flex flex-wrap gap-1.5">
+                    {industryPreviewTags.length > 0 ? (
+                      industryPreviewTags.map((tag, index) => (
+                        <SectionPreviewTag
+                          key={`${tag}-${index}`}
+                          text={tag}
+                          className={sectionThemes.industryOpportunities.tagBg}
+                        />
+                      ))
+                    ) : (
+                      <SectionPreviewTag
+                        text="Opportunities loading"
+                        className={sectionThemes.industryOpportunities.tagBg}
+                      />
+                    )}
+                  </div>
+                }
+              />
               {expandedSections.industryOpportunities && (
                 <div className="pl-2 space-y-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1430,10 +1821,30 @@ export function RestaurantDetailPanel({
           {/* Contacts Section - only show if there are contacts */}
           {allPeople.length > 0 && (
             <div className="space-y-2">
-              <SectionHeader title={`Contacts (${allPeople.length})`} icon={Users} section="contacts" />
+              <SectionHeader
+                title={`Contacts (${allPeople.length})`}
+                icon={Users}
+                section="contacts"
+                isOpen={expandedSections.contacts}
+                preview={
+                  <div className="flex flex-wrap gap-1.5">
+                    <SectionPreviewTag
+                      text={contactSummary}
+                      className={sectionThemes.contacts.tagBg}
+                    />
+                    {contactPreviewNames.map((name, index) => (
+                      <SectionPreviewTag
+                        key={`${name}-${index}`}
+                        text={name}
+                        className={sectionThemes.contacts.tagBg}
+                      />
+                    ))}
+                  </div>
+                }
+              />
               {expandedSections.contacts && (
                 <div className="space-y-1.5">
-                  {allPeople.slice(0, 10).map((person, idx) => {
+                  {allPeople.slice(0, 6).map((person, idx) => {
                     // Merge any local overrides from enrichment lookups.
                     const overrides = contactOverrides.get(idx);
                     const mergedPerson = overrides ? { ...person, ...overrides } : person;
@@ -1670,9 +2081,9 @@ export function RestaurantDetailPanel({
                       </div>
                     );
                   })}
-                  {allPeople.length > 10 && (
+                  {allPeople.length > 6 && (
                     <p className="text-[11px] text-gray-400 text-center">
-                      +{allPeople.length - 10} more
+                      +{allPeople.length - 6} more
                     </p>
                   )}
                 </div>
@@ -1682,7 +2093,30 @@ export function RestaurantDetailPanel({
 
           {/* Web Presence Section */}
           <div className="space-y-2">
-            <SectionHeader title="Web Presence" icon={Globe} section="webPresence" />
+            <SectionHeader
+              title="Web Presence"
+              icon={Globe}
+              section="webPresence"
+              isOpen={expandedSections.webPresence}
+              preview={
+                <div className="flex flex-wrap gap-1.5">
+                  {webPresencePreviewTags.length > 0 ? (
+                    webPresencePreviewTags.map((tag, index) => (
+                      <SectionPreviewTag
+                        key={`${tag}-${index}`}
+                        text={tag}
+                        className={sectionThemes.webPresence.tagBg}
+                      />
+                    ))
+                  ) : (
+                    <SectionPreviewTag
+                      text="No public presence yet"
+                      className={sectionThemes.webPresence.tagBg}
+                    />
+                  )}
+                </div>
+              }
+            />
             {expandedSections.webPresence && (
               <WebPresenceSection evidence={restaurant.evidence} />
             )}
@@ -1691,7 +2125,30 @@ export function RestaurantDetailPanel({
           {/* Web Research Section */}
           {hasWebResearch && (
             <div className="space-y-2">
-              <SectionHeader title="Web Research" icon={Search} section="webResearch" />
+              <SectionHeader
+                title="Web Research"
+                icon={Search}
+                section="webResearch"
+                isOpen={expandedSections.webResearch}
+                preview={
+                  <div className="flex flex-wrap gap-1.5">
+                    {webResearchPreviewTags.length > 0 ? (
+                      webResearchPreviewTags.map((tag, index) => (
+                        <SectionPreviewTag
+                          key={`${tag}-${index}`}
+                          text={tag}
+                          className={sectionThemes.webResearch.tagBg}
+                        />
+                      ))
+                    ) : (
+                      <SectionPreviewTag
+                        text="No research yet"
+                        className={sectionThemes.webResearch.tagBg}
+                      />
+                    )}
+                  </div>
+                }
+              />
               {expandedSections.webResearch && (
                 <div className="pl-2 space-y-2">
                   {webResearch?.summary && (
@@ -1751,7 +2208,27 @@ export function RestaurantDetailPanel({
           {/* Signals Dashboard Section - only show if there are present signals */}
           {signalsForDashboard.length > 0 && (
             <div className="space-y-2">
-              <SectionHeader title="Signals" icon={MapPin} section="signals" />
+              <SectionHeader
+                title="Signals"
+                icon={MapPin}
+                section="signals"
+                isOpen={expandedSections.signals}
+                preview={
+                  <div className="flex flex-wrap gap-1.5">
+                    <SectionPreviewTag
+                      text={`${signalsForDashboard.length} strong signals`}
+                      className={sectionThemes.signals.tagBg}
+                    />
+                    {signalPreviewTags.slice(0, 2).map((tag, index) => (
+                      <SectionPreviewTag
+                        key={`${tag}-${index}`}
+                        text={tag}
+                        className={sectionThemes.signals.tagBg}
+                      />
+                    ))}
+                  </div>
+                }
+              />
               {expandedSections.signals && (
                 <div className="pl-2">
                   <SignalsDashboard signals={signalsForDashboard} />
@@ -1762,7 +2239,30 @@ export function RestaurantDetailPanel({
 
           {/* Timeline Section */}
           <div className="space-y-2">
-            <SectionHeader title="Timeline" icon={FileText} section="timeline" />
+            <SectionHeader
+              title="Timeline"
+              icon={FileText}
+              section="timeline"
+              isOpen={expandedSections.timeline}
+              preview={
+                <div className="flex flex-wrap gap-1.5">
+                  {timelineHighlightItems.length > 0 ? (
+                    timelineHighlightItems.slice(0, 3).map((tag, index) => (
+                      <SectionPreviewTag
+                        key={`${tag}-${index}`}
+                        text={tag}
+                        className={sectionThemes.timeline.tagBg}
+                      />
+                    ))
+                  ) : (
+                    <SectionPreviewTag
+                      text="Timeline milestones available"
+                      className={sectionThemes.timeline.tagBg}
+                    />
+                  )}
+                </div>
+              }
+            />
             {expandedSections.timeline && (
               <div className="pl-2 py-2">
                 <RestaurantTimeline restaurant={restaurant} />

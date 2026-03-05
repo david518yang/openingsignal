@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { useTransition } from "@/components/TransitionProvider";
 import { trackEvent } from "@/lib/mixpanel";
@@ -660,6 +660,8 @@ function OptionGrid({
 
 export default function TerritoryEntryPage() {
   const router = useRouter();
+  const pathname = usePathname() || "/";
+  const searchParams = useSearchParams();
   const { navigateWithTransition } = useTransition();
 
   const [zipCodes, setZipCodes] = useState("");
@@ -694,6 +696,16 @@ export default function TerritoryEntryPage() {
   const effectiveZipTier = resolveZipLimitTier(userTier, false);
   const maxZips = ZIP_LIMITS[effectiveZipTier];
   const hasZipLimit = Number.isFinite(maxZips);
+
+  const openSettings = () => {
+    setShowProfileMenu(false);
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set("settings", "1");
+    const nextQuery = nextParams.toString();
+    router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+      scroll: false,
+    });
+  };
 
   const parseZipCodes = (input: string): string[] => {
     const parts = input.match(/(?<!\d)\d{5}(?!\d)/g) ?? [];
@@ -908,7 +920,7 @@ export default function TerritoryEntryPage() {
       const { data: profile } = await supabase
         .from("profiles")
         .select(
-          "tier, team_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes"
+          "tier, team_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, subscription_status"
         )
         .eq("user_id", session.user.id)
         .maybeSingle();
@@ -1839,14 +1851,14 @@ export default function TerritoryEntryPage() {
                   {userEmail}
                 </div>
               )}
-              <Link
-                href="/settings"
+              <button
+                type="button"
+                onClick={openSettings}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
-                onClick={() => setShowProfileMenu(false)}
               >
                 <Settings className="h-4 w-4" />
                 Settings
-              </Link>
+              </button>
               <button
                 onClick={handleSignOut}
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted"

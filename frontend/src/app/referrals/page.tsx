@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import Header from "@/components/landing/Header";
@@ -46,7 +47,9 @@ const statusConfig: Record<
 };
 
 export default function ReferralsPage() {
-  const { isPaid, userTier, isLoaded, subscriptionStatus } = usePaidStatus();
+  const { userTier, isLoaded, subscriptionStatus } = usePaidStatus();
+  const normalizedStatus = (subscriptionStatus ?? "").trim().toLowerCase();
+  const normalizedTier = (userTier ?? "").trim().toLowerCase();
   const [session, setSession] = useState<Session | null>(null);
   const [referrals, setReferrals] = useState<Referral[]>([]);
   const [email, setEmail] = useState("");
@@ -55,9 +58,10 @@ export default function ReferralsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const isActiveMembership = normalizedStatus === "active";
   const canRefer =
-    subscriptionStatus === "active" &&
-    (userTier === "basic" || userTier === "pro");
+    isActiveMembership &&
+    (normalizedTier === "basic" || normalizedTier === "pro");
 
   useEffect(() => {
     const init = async () => {
@@ -87,7 +91,7 @@ export default function ReferralsPage() {
         setReferrals(data.referrals);
       }
     } catch {
-      // silently fail
+      // intentionally non-blocking
     }
   };
 
@@ -156,50 +160,58 @@ export default function ReferralsPage() {
       <Header session={session} hasBanner={false} />
 
       <main className="flex-1 px-4 pt-28 pb-16">
-        <div className="mx-auto max-w-2xl">
-          {/* Hero */}
-          <div className="text-center mb-3">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
-              <Gift className="h-6 w-6 text-emerald-600" />
-            </div>
-            <h1 className="text-2xl font-semibold text-slate-900">
-              Spread the word, save together
+        <div className="mx-auto max-w-4xl">
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
+              Referral Program
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold text-slate-900 sm:text-4xl">
+              Invite friends. Grow together.
             </h1>
-            <p className="mt-2 text-sm text-slate-600 max-w-md mx-auto">
-              Refer a friend to OpeningSignal. They get 50% off their first
-              month, and you get 50% off your next one.
+            <p className="mt-3 max-w-2xl mx-auto text-sm text-slate-600 sm:text-base">
+              Invite a friend to OpeningSignal and both of you can get 50% off your
+              first eligible month.
             </p>
           </div>
 
-          {/* Form Card */}
-          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm max-w-md mx-auto">
-            <h2 className="text-base font-semibold text-slate-900">
-              Invite a friend
-            </h2>
+          <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-4 flex items-start gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100">
+                <Gift className="h-5 w-5 text-emerald-600" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Send a referral invite
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  One invite at a time. Keep it simple.
+                </p>
+              </div>
+            </div>
 
             {!session ? (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="text-sm text-slate-500">
                 <a href="/sign-in" className="text-emerald-600 underline">
                   Sign in
                 </a>{" "}
                 to send referrals.
               </p>
             ) : !canRefer ? (
-              <p className="mt-3 text-sm text-slate-500">
-                {subscriptionStatus === "trialing"
+              <p className="text-sm text-slate-500">
+                {normalizedStatus === "trialing"
                   ? "Referrals are available after your trial ends and you have an active subscription."
-                  : userTier === "team"
-                    ? "Team tier subscribers use Talk to Sales for team invites."
+                  : normalizedTier === "team"
+                    ? "Team users can request referral access in Workspace settings."
                     : "You need an active Basic or Pro subscription to send referrals."}
               </p>
             ) : (
-              <form onSubmit={handleSubmit} className="mt-4 space-y-3">
+              <form onSubmit={handleSubmit} className="space-y-3">
                 <div>
                   <label
                     htmlFor="ref-email"
                     className="block text-xs font-medium text-slate-600 mb-1"
                   >
-                    Their email address
+                    Email address
                   </label>
                   <input
                     id="ref-email"
@@ -213,9 +225,7 @@ export default function ReferralsPage() {
                 </div>
 
                 {error && <p className="text-xs text-red-500">{error}</p>}
-                {success && (
-                  <p className="text-xs text-emerald-600">{success}</p>
-                )}
+                {success && <p className="text-xs text-emerald-600">{success}</p>}
 
                 <button
                   type="submit"
@@ -227,61 +237,66 @@ export default function ReferralsPage() {
                 </button>
               </form>
             )}
-          </div>
+          </section>
 
-          {/* Referral History — card grid */}
           {session && (
-            <div className="mt-10">
-              <h2 className="text-base font-semibold text-slate-900 mb-3">
-                Your referrals
+            <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">
+                Your referral activity
               </h2>
 
               {fetchingReferrals ? (
-                <p className="text-sm text-slate-400">Loading...</p>
+                <p className="mt-3 text-sm text-slate-400">Loading...</p>
               ) : referrals.length === 0 ? (
-                <div className="rounded-2xl border-2 border-dashed border-slate-200 p-8 text-center">
+                <div className="mt-3 rounded-xl border border-dashed border-slate-200 p-6 text-center">
                   <UserPlus className="mx-auto h-8 w-8 text-slate-300" />
                   <p className="mt-2 text-sm text-slate-500">
-                    No referrals yet. Send your first invite above!
+                    No referrals yet. Send your first invite above.
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200">
                   {referrals.map((r) => {
                     const cfg = statusConfig[r.status] || statusConfig.pending;
                     const Icon = cfg.icon;
                     return (
-                      <div
+                      <li
                         key={r.id}
-                        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                        className="flex items-start justify-between gap-2 px-4 py-3"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-slate-900 truncate">
-                              {r.referred_email}
-                            </p>
-                          </div>
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.color}`}
-                          >
-                            <Icon className="h-3 w-3" />
-                            {cfg.label}
-                          </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-900 truncate">
+                            {r.referred_email}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            {new Date(r.created_at).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}
+                          </p>
                         </div>
-                        <p className="mt-2 text-xs text-slate-400">
-                          {new Date(r.created_at).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })}
-                        </p>
-                      </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.color}`}
+                        >
+                          <Icon className="h-3 w-3" />
+                          {cfg.label}
+                        </span>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               )}
-            </div>
+            </section>
           )}
+
+          <p className="mt-5 text-center text-sm text-slate-600">
+            Want more lead capacity for referrals and pipeline?{" "}
+            <Link href="/pricing" className="font-semibold text-emerald-700">
+              See Individual Pro
+            </Link>
+            .
+          </p>
         </div>
       </main>
 

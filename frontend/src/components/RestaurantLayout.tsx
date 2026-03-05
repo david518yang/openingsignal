@@ -44,7 +44,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
-import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "../lib/supabase-client";
 import { JobProgressIndicator } from "./JobProgressIndicator";
 import { LookupUsageToast } from "./LookupUsageBanner";
@@ -90,6 +90,10 @@ function normalizeZipcodes(input: unknown): string[] {
 }
 
 const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
   // Lightweight pin data for ALL restaurants (map markers + total count)
   const [pins, setPins] = useState<RestaurantPin[]>([]);
   // Full restaurant data for left-panel cards (loaded in pages)
@@ -462,7 +466,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
     const fetchData = async () => {
       if (!isInitialZipcodesResolved) return;
-      console.log("🔄 Starting to fetch restaurants...");
       setLoading(true);
       setError(null);
       setVisibleCardCount(CARDS_PER_BATCH);
@@ -504,7 +507,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         }
 
         setLoading(false);
-        console.log("🎉 Loaded", pinsData.pins.length, "pins +", cardsData.restaurants.length, "detailed cards");
       } catch (err) {
         if (isCancelled) return;
         const errorMessage =
@@ -567,14 +569,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   useEffect(() => {
     const loadRecentlyAddedRestaurants = async () => {
       try {
-        console.log("[Recently Added] Loading...");
         const response = await fetch("/api/restaurants/recently-added");
         if (response.ok) {
           const data = await response.json();
-          console.log("[Recently Added] Data:", {
-            count: data.count,
-            mostRecentDate: data.most_recent_date,
-          });
           setRecentlyAddedIds(new Set(data.restaurant_ids));
           setMostRecentDate(data.most_recent_date);
         }
@@ -1122,22 +1119,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, [hasMoreCards, loadMoreCards]);
 
   const mobileMapPreviewRestaurants = sortedRestaurants.slice(0, 6);
-
-  // Debug logging
-  console.log("🔍 Restaurant State Debug:", {
-    totalRestaurants: restaurants.length,
-    filteredRestaurants: filteredRestaurants.length,
-    sortedRestaurants: sortedRestaurants.length,
-    sortBy,
-    loading,
-    error,
-    hasRestaurants: restaurants.length > 0,
-    firstRestaurant:
-      restaurants[0]?.restaurant_name ||
-      restaurants[0]?.dba_name ||
-      restaurants[0]?.llc_name ||
-      "No restaurants",
-  });
 
   // Use CSS classes for responsive design instead of JS detection
   return (
@@ -1821,13 +1802,21 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" side="top" className="z-[80] w-44 p-1">
-          <Link
-            href="/settings"
+          <button
+            type="button"
+            onClick={() => {
+              const nextParams = new URLSearchParams(searchParams.toString());
+              nextParams.set("settings", "1");
+              const nextQuery = nextParams.toString();
+              router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+                scroll: false,
+              });
+            }}
             className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
           >
             <Settings className="h-4 w-4" />
             Settings
-          </Link>
+          </button>
           <button
             type="button"
             onClick={async () => {

@@ -105,7 +105,7 @@ export default function JoinTeamPage() {
 
       // Redirect to onboarding after short delay
       setTimeout(() => {
-        router.push("/onboarding/territory");
+        router.push("/restaurantmap");
       }, 2000);
     } catch {
       setError("An error occurred");

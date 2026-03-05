@@ -16,6 +16,14 @@ const mixpanelServer = mixpanelServerToken
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function normalizeStatus(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function normalizeTier(value: unknown): string {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
@@ -50,10 +58,13 @@ export async function POST(req: NextRequest) {
       .eq("user_id", user.id)
       .maybeSingle();
 
+    const normalizedStatus = normalizeStatus(profile?.subscription_status);
+    const normalizedTier = normalizeTier(profile?.tier);
+
     if (
       !profile ||
-      profile.subscription_status !== "active" ||
-      !["basic", "pro"].includes(profile.tier)
+      normalizedStatus !== "active" ||
+      !["basic", "pro"].includes(normalizedTier)
     ) {
       return NextResponse.json(
         { error: "Only active Basic or Pro subscribers can send referrals" },
@@ -137,7 +148,6 @@ export async function POST(req: NextRequest) {
         subject: `${user.email} invited you to OpeningSignal — get 50% off`,
         html: emailHtml,
       });
-      console.log("Referral email sent:", emailResult);
     } catch (emailError) {
       console.error("Error sending referral email:", emailError);
       // Don't fail the whole request — referral is already created

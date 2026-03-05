@@ -8,7 +8,7 @@ export default function SurveyRedirectPage() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace("/onboarding/territory");
+    router.replace("/restaurantmap");
   }, [router]);
 
   return (
@@ -16,7 +16,7 @@ export default function SurveyRedirectPage() {
       <div className="text-center">
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
         <p className="mt-3 text-sm text-muted-foreground">
-          Redirecting to the new onboarding flow...
+          Redirecting to your restaurant map...
         </p>
       </div>
     </div>

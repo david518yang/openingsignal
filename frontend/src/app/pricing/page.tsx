@@ -10,9 +10,9 @@ import PricingCard from "@/components/landing/PricingCard";
 import FAQSection from "@/components/landing/FAQSection";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Settings, LogOut } from "lucide-react";
-import Link from "next/link";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export default function PricingPage() {
   const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
@@ -26,6 +26,17 @@ export default function PricingPage() {
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [hasReferral, setHasReferral] = useState(false);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const openSettings = () => {
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set("settings", "1");
+    const nextQuery = nextParams.toString();
+    router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+      scroll: false,
+    });
+  };
   const isAnnualInitialRender = useRef(true);
   const pageLoadTime = useRef(Date.now());
   const checkoutIntentStartedRef = useRef(false);
@@ -338,7 +349,7 @@ export default function PricingPage() {
           </p>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:gap-6 md:grid-cols-3">
+          <div className="mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,1fr)] md:gap-6">
             <PricingCard
               tier="basic"
               isAnnual={isAnnual}
@@ -353,13 +364,15 @@ export default function PricingPage() {
               calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               hasReferral={hasReferral}
             />
-            <PricingCard
-              tier="pro"
-              isAnnual={isAnnual}
-              onCheckout={() => handleCheckout("pro")}
-              loading={loading}
-              isPaid={isPaid}
-              userTier={userTier}
+              <PricingCard
+                tier="pro"
+                isAnnual={isAnnual}
+                onCheckout={() => handleCheckout("pro")}
+                loading={loading}
+                isFeatured={true}
+                featuredLabel="Individual Pro"
+                isPaid={isPaid}
+                userTier={userTier}
               currentBillingCycle={billingCycle}
               subscriptionStatus={subscriptionStatus}
               isLoggedIn={isLoggedIn}
@@ -434,13 +447,14 @@ export default function PricingPage() {
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" side="top" className="z-[80] w-44 p-1">
-            <Link
-              href="/settings"
+            <button
+              type="button"
+              onClick={openSettings}
               className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-100"
             >
               <Settings className="h-4 w-4" />
               Settings
-            </Link>
+            </button>
             <button
               type="button"
               onClick={async () => {

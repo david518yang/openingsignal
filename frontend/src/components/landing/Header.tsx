@@ -66,13 +66,13 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
               href={session ? "/restaurantmap" : "/sign-in"}
               className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
             >
-              {session ? "Dashboard" : "Sign In"}
+              {session ? "RestaurantMap" : "Sign In"}
             </Link>
             <Link
               href={session ? "/restaurantmap" : "/sign-up"}
               className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-600 hover:shadow-lg whitespace-nowrap"
             >
-              Find Leads
+              {session ? "Open Map" : "Get Started"}
               <ArrowUpRight size={16} />
             </Link>
           </div>
@@ -114,14 +114,14 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
                 className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                {session ? "Dashboard" : "Sign In"}
+                {session ? "RestaurantMap" : "Sign In"}
               </Link>
               <Link
                 href={session ? "/restaurantmap" : "/sign-up"}
                 className="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:bg-emerald-600"
                 onClick={() => setMobileMenuOpen(false)}
               >
-                Find Leads
+                {session ? "Open Map" : "Get Started"}
                 <ArrowUpRight size={16} />
               </Link>
             </div>

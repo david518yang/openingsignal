@@ -17,6 +17,8 @@ interface PricingCardProps {
   tier: "basic" | "pro" | "team";
   isAnnual: boolean;
   seats?: number;
+  isFeatured?: boolean;
+  featuredLabel?: string;
   onSeatsChange?: (seats: number) => void;
   onCheckout: () => void;
   loading: boolean;
@@ -107,6 +109,8 @@ export default function PricingCard({
   onManageSubscription,
   calendlyUrl = "https://calendly.com/matt-openingsignal/openingsignal-demo-remote",
   hasReferral,
+  isFeatured = false,
+  featuredLabel,
 }: PricingCardProps) {
   const tierData = tiers[tier];
   const isTeam = tier === "team";
@@ -144,19 +148,25 @@ export default function PricingCard({
     }
   };
 
+  const cardHighlightClass = isFeatured
+    ? "border-emerald-500 bg-gradient-to-b from-emerald-50/60 to-white shadow-lg shadow-emerald-100/70 ring-2 ring-emerald-200/70 md:scale-[1.02] md:-translate-y-1"
+    : isTeam
+      ? "border-emerald-400 bg-white shadow-lg ring-1 ring-emerald-200/60"
+      : "border-slate-300 bg-white";
+
   return (
     <div
-      className={`relative w-full rounded-xl md:rounded-2xl border bg-white p-3 md:p-5 shadow-sm transition flex flex-col ${
-        isTeam
-          ? "border-emerald-400 shadow-lg ring-1 ring-emerald-200/60"
-          : "border-slate-300"
-      }`}
+      className={`relative w-full rounded-xl md:rounded-2xl border p-3 md:p-5 shadow-sm transition flex flex-col ${cardHighlightClass}`}
     >
-      {isTeam && (
+      {isFeatured ? (
         <span className="absolute -top-3 left-3 md:left-6 rounded-full bg-emerald-600 px-2.5 md:px-3 py-1 text-xs font-semibold text-white shadow-sm">
-          Best value
+          {featuredLabel ?? "Best for individual operators"}
         </span>
-      )}
+      ) : isTeam ? (
+          <span className="absolute -top-3 left-3 md:left-6 rounded-full bg-emerald-600 px-2.5 md:px-3 py-1 text-xs font-semibold text-white shadow-sm">
+            Best value
+          </span>
+      ) : null}
 
       {/* Header section - fixed height for alignment on desktop */}
       <div className="md:h-[120px]">

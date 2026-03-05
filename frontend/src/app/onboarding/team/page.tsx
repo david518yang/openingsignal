@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Loader2, Plus, X, Users, Settings, LogOut } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
+import OnboardingShell from "@/components/onboarding/OnboardingShell";
 
 interface TeamData {
   id: string;
@@ -20,6 +21,8 @@ interface TeamData {
 
 export default function TeamOnboardingPage() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -194,35 +197,43 @@ export default function TeamOnboardingPage() {
     router.push("/");
   };
 
+  const openSettings = () => {
+    setShowProfileMenu(false);
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.set("settings", "1");
+    const nextQuery = nextParams.toString();
+    router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+      scroll: false,
+    });
+  };
+
   const getInitials = (email: string) => email.charAt(0).toUpperCase();
 
   const isFormValid = teamName.trim() && emails.length > 0;
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#d4d7dd]">
-        <div className="text-center space-y-3">
-          <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto" />
-          <p className="text-sm text-slate-500">Setting up your team...</p>
+      <OnboardingShell
+        currentStep="team"
+        title="Set up your team"
+        subtitle="Name your team and invite members to get started."
+      >
+        <div className="flex min-h-[320px] items-center justify-center">
+          <div className="text-center space-y-3">
+            <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto" />
+            <p className="text-sm text-slate-500">Setting up your team...</p>
+          </div>
         </div>
-      </div>
+      </OnboardingShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#d4d7dd]">
-      {/* Header */}
-      <header className="pt-6 pb-6 px-6 sm:px-12">
-        <div className="w-full max-w-7xl mx-auto">
-          <Link
-            href="/"
-            className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
-          >
-            OpeningSignal
-          </Link>
-        </div>
-      </header>
-
+    <OnboardingShell
+      currentStep="team"
+      title="Set up your team"
+      subtitle="Name your team and invite members to get started."
+    >
       <div className="max-w-lg mx-auto px-6 py-6 space-y-8">
         {/* Hero */}
         <div className="text-center space-y-3">
@@ -416,14 +427,14 @@ export default function TeamOnboardingPage() {
                   {userEmail}
                 </div>
               )}
-              <Link
-                href="/settings"
-                className="flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
-                onClick={() => setShowProfileMenu(false)}
+              <button
+                type="button"
+                onClick={openSettings}
+                className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
               >
                 <Settings className="w-4 h-4" />
                 Settings
-              </Link>
+              </button>
               <button
                 onClick={handleSignOut}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors w-full text-left"
