@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -19,7 +19,7 @@ interface TeamData {
   ownerUsesSeat: boolean;
 }
 
-export default function TeamOnboardingPage() {
+function TeamOnboardingContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -446,6 +446,29 @@ export default function TeamOnboardingPage() {
           )}
         </div>
       </div>
-    </div>
+    </OnboardingShell>
+  );
+}
+
+export default function TeamOnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <OnboardingShell
+          currentStep="team"
+          title="Set up your team"
+          subtitle="Name your team and invite members to get started."
+        >
+          <div className="flex min-h-[320px] items-center justify-center">
+            <div className="space-y-3 text-center">
+              <Loader2 className="mx-auto h-8 w-8 animate-spin text-emerald-500" />
+              <p className="text-sm text-slate-500">Setting up your team...</p>
+            </div>
+          </div>
+        </OnboardingShell>
+      }
+    >
+      <TeamOnboardingContent />
+    </Suspense>
   );
 }

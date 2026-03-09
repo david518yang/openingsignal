@@ -2,10 +2,14 @@ import "server-only";
 
 import { Resend } from "resend";
 
-function requireEnv(name: string): string {
-  const v = process.env[name];
-  if (!v) throw new Error(`${name} is not set`);
-  return v;
-}
+let resendClient: Resend | null | undefined;
 
-export const resend = new Resend(requireEnv("RESEND_API_KEY"));
+export function getResendClient(): Resend | null {
+  if (resendClient !== undefined) {
+    return resendClient;
+  }
+
+  const apiKey = process.env.RESEND_API_KEY;
+  resendClient = apiKey ? new Resend(apiKey) : null;
+  return resendClient;
+}

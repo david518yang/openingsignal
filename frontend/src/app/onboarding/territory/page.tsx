@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -658,7 +658,7 @@ function OptionGrid({
   );
 }
 
-export default function TerritoryEntryPage() {
+function TerritoryEntryContent() {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const searchParams = useSearchParams();
@@ -1871,5 +1871,19 @@ export default function TerritoryEntryPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function TerritoryEntryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      }
+    >
+      <TerritoryEntryContent />
+    </Suspense>
   );
 }

@@ -3,7 +3,7 @@ import { randomBytes } from "crypto";
 import Mixpanel from "mixpanel";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { render } from "@react-email/components";
-import { resend } from "@/lib/resend";
+import { getResendClient } from "@/lib/resend";
 import ReferralInvite from "@/emails/referral-invite";
 
 export const runtime = "nodejs";
@@ -133,24 +133,29 @@ export async function POST(req: NextRequest) {
     const referralUrl = `${origin}/sign-up?ref=${referralToken}`;
 
     // Send referral email via Resend
+    const resend = getResendClient();
     const fromAddress = process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>";
-    try {
-      const emailHtml = await render(
-        ReferralInvite({
-          referrerEmail: user.email || "",
-          referralUrl,
-        })
-      );
+    if (!resend) {
+      console.warn("Skipping referral email because RESEND_API_KEY is not set");
+    } else {
+      try {
+        const emailHtml = await render(
+          ReferralInvite({
+            referrerEmail: user.email || "",
+            referralUrl,
+          })
+        );
 
-      const emailResult = await resend.emails.send({
-        from: fromAddress,
-        to: referredEmail,
-        subject: `${user.email} invited you to OpeningSignal — get 50% off`,
-        html: emailHtml,
-      });
-    } catch (emailError) {
-      console.error("Error sending referral email:", emailError);
-      // Don't fail the whole request — referral is already created
+        await resend.emails.send({
+          from: fromAddress,
+          to: referredEmail,
+          subject: `${user.email} invited you to OpeningSignal — get 50% off`,
+          html: emailHtml,
+        });
+      } catch (emailError) {
+        console.error("Error sending referral email:", emailError);
+        // Don't fail the whole request — referral is already created
+      }
     }
 
     if (mixpanelServer) {

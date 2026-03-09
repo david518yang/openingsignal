@@ -48,8 +48,12 @@ export default function RootLayout({
         </Suspense>
         <TransitionProvider>
           <ProfileInitializer>
-            <SettingsModalHost />
-            <BottomSidebar />
+            <Suspense fallback={null}>
+              <SettingsModalHost />
+            </Suspense>
+            <Suspense fallback={null}>
+              <BottomSidebar />
+            </Suspense>
             <main>{children}</main>
           </ProfileInitializer>
         </TransitionProvider>

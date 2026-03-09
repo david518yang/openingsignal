@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import Header from "@/components/landing/Header";
@@ -14,7 +14,7 @@ import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-export default function PricingPage() {
+function PricingContent() {
   const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
     usePaidStatus();
   const [loading, setLoading] = useState(false);
@@ -479,5 +479,19 @@ export default function PricingPage() {
         </Popover>
       )}
     </div>
+  );
+}
+
+export default function PricingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-white">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-slate-900" />
+        </div>
+      }
+    >
+      <PricingContent />
+    </Suspense>
   );
 }

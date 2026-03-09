@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Mixpanel from "mixpanel";
 import { createServerClient } from "@/lib/supabase-server";
 import { render } from "@react-email/components";
-import { resend } from "@/lib/resend";
+import { getResendClient } from "@/lib/resend";
 import TeamInvite from "@/emails/team-invite";
 
 export const runtime = "nodejs";
@@ -108,11 +108,18 @@ export async function POST(req: NextRequest) {
     const joinUrl = `${origin}/team/join/${team.id}`;
 
     // Send emails
+    const resend = getResendClient();
     const fromAddress = process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>";
     let sent = 0;
     let failed = 0;
 
     for (const email of emails) {
+      if (!resend) {
+        console.warn(`Skipping team invite email to ${email} because RESEND_API_KEY is not set`);
+        failed++;
+        continue;
+      }
+
       try {
         const emailHtml = await render(
           TeamInvite({
