@@ -4,7 +4,19 @@ import { Restaurant, RestaurantPin } from "../lib/api";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
-import { RestaurantMapView as RestaurantMap } from "./RestaurantMapView";
+import dynamic from "next/dynamic";
+
+const RestaurantMap = dynamic(
+  () => import("./RestaurantMapView").then((mod) => mod.RestaurantMapView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-400">
+        Loading map…
+      </div>
+    ),
+  }
+);
 import { motion } from "framer-motion";
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";

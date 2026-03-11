@@ -329,6 +329,7 @@ const OPEN_OPERATIONAL_STATUSES = new Set([
   "already-open",
   "already-opened",
   "already-operational",
+  "newly-operational",
 ]);
 
 const CLOSED_OPERATIONAL_STATUSES = new Set([
@@ -715,6 +716,17 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
     };
   }
 
+  const r = isRecord(restaurant) ? restaurant : {};
+  const operationalStatus = normalizeToken(r.operational_status);
+
+  if (operationalStatus === "newly-operational") {
+    return {
+      status: "operational",
+      label: "Newly Operational",
+      tooltip: "This restaurant has recently become operational.",
+    };
+  }
+
   if (isRestaurantNowOpen(restaurant)) {
     return {
       status: "operational",
@@ -728,6 +740,29 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
       status: "confirmed_open",
       label: "Confirmed Open",
       tooltip: "Opening signal detected, but operations status is not yet fully confirmed.",
+    };
+  }
+
+  if (operationalStatus === "pre-open") {
+    const openingWindow = getRestaurantOpeningWindow(restaurant);
+    const windowLabel = formatOpeningWindowForTooltip(
+      openingWindow.start,
+      openingWindow.end
+    );
+    return {
+      status: "pre_open",
+      label: "Pre Open",
+      tooltip: windowLabel
+        ? `Estimated opening window: ${windowLabel}.`
+        : "Restaurant is in pre-open status.",
+    };
+  }
+
+  if (operationalStatus === "unknown") {
+    return {
+      status: "unsure",
+      label: "Unknown",
+      tooltip: "Operational status is unknown.",
     };
   }
 
