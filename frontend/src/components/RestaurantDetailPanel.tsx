@@ -452,11 +452,14 @@ export function RestaurantDetailPanel({
     [restaurant]
   );
 
-  // Reset scroll position and collapse expanded sections when restaurant changes
+  // Reset scroll position, contact state, and collapse expanded sections when restaurant changes
   useEffect(() => {
     if (restaurant && scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
+    setSearchingContacts(new Set());
+    setSearchErrors(new Map());
+    setContactOverrides(new Map());
   }, [restaurant?.id]);
 
   // Close on escape key - must be before early return to maintain hook order
