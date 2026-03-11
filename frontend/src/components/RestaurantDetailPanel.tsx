@@ -1408,40 +1408,39 @@ export function RestaurantDetailPanel({
                     </span>
                   </div>
 
-                  {buildingPermits.slice(0, 3).map((p: any, idx: number) => {
+                  {buildingPermits.slice(0, 5).map((p: any, idx: number) => {
                     const permitNum = p.permit_number || p.number || "Permit";
                     const status = p.permit_status || p.status || p.status_desc;
-                    const workDesc = p.permit_type || p.type || p.description || p.work_desc;
+                    const permitType = p.type || p.permit_type;
+                    const workDesc = p.work_description || p.description || p.work_desc;
                     const issueDate = p.permit_issue_date || p.issue_date || p.date || p.issued_at || p.issueDate;
+                    const valuation = p.valuation;
 
                     return (
                       <div key={idx} className={idx > 0 ? "pt-2 border-t border-sky-100" : ""}>
-                        <div className="flex items-start gap-2 text-sm">
-                          <span className="text-gray-500 min-w-[100px]">Permit:</span>
-                          <div className="flex-1 flex items-center gap-2 flex-wrap">
-                            <span className="text-gray-900 font-medium font-mono text-xs">
-                              {permitNum}
+                        <div className="flex items-center gap-2 flex-wrap text-xs">
+                          <span className="text-gray-900 font-medium font-mono">
+                            {permitNum}
+                          </span>
+                          {status && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border bg-sky-50 text-sky-700 border-sky-200">
+                              {status}
                             </span>
-                            {status && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border bg-sky-50 text-sky-700 border-sky-200">
-                                {status}
-                              </span>
-                            )}
-                          </div>
+                          )}
+                          {permitType && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border bg-gray-100 text-gray-600 border-gray-200">
+                              {permitType}
+                            </span>
+                          )}
+                          {issueDate && (
+                            <span className="text-gray-400">{formatDate(issueDate)}</span>
+                          )}
+                          {valuation != null && valuation > 0 && (
+                            <span className="text-gray-400">${Number(valuation).toLocaleString()}</span>
+                          )}
                         </div>
-
-                        {issueDate && (
-                          <div className="flex items-start gap-2 text-xs">
-                            <span className="text-gray-500 min-w-[100px]">Issued:</span>
-                            <span className="text-gray-700">{formatDate(issueDate)}</span>
-                          </div>
-                        )}
-
                         {workDesc && (
-                          <div className="flex items-start gap-2 text-xs">
-                            <span className="text-gray-500 min-w-[100px]">Desc:</span>
-                            <span className="text-gray-700 line-clamp-2" title={workDesc}>{workDesc}</span>
-                          </div>
+                          <p className="text-[11px] text-gray-600 mt-0.5 line-clamp-2" title={workDesc}>{workDesc}</p>
                         )}
                       </div>
                     );

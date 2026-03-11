@@ -276,16 +276,22 @@ function mergeEvidenceRows(
     field: string
   ): unknown[] => {
     const out: unknown[] = [];
-    for (const payload of payloads) {
-      if (Array.isArray(payload)) {
-        out.push(...payload);
-        continue;
+    const extractField = (item: unknown) => {
+      if (Array.isArray(item)) {
+        for (const el of item) extractField(el);
+        return;
       }
-      if (!payload || typeof payload !== "object") continue;
-      const value = (payload as Record<string, unknown>)[field];
+      if (!item || typeof item !== "object") return;
+      const value = (item as Record<string, unknown>)[field];
       if (Array.isArray(value)) {
         out.push(...value);
+      } else {
+        // No nested field found — treat the object itself as a record
+        out.push(item);
       }
+    };
+    for (const payload of payloads) {
+      extractField(payload);
     }
     return out;
   };
