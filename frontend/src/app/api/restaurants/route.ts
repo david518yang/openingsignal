@@ -2,34 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 
-interface RestaurantEvidenceRow {
-  restaurant_id: string;
-  source: string | null;
-  raw_data: unknown;
-  collected_at: string | null;
-}
-
-function canonicalEvidenceSource(source: string): string {
-  if (source === "health_inspections") return "health_inspection";
-  return source;
-}
-
-const SINGLETON_EVIDENCE_SOURCES = new Set([
-  "business_license",
-  "cub_entitlement",
-  "plan_check",
-  "ca_sos",
-  "google_maps",
-  "health_inspection",
-  "web_presence",
-  "web_research",
-  "social_media",
-  "opening_analysis",
-  "sources",
-]);
-
-const MULTI_EVIDENCE_SOURCES = new Set(["abc_key_people"]);
-
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
     .getAll(key)
@@ -60,92 +32,10 @@ function parseJsonSafe(value: unknown) {
   }
 }
 
-function sortEvidenceRowsByCollectedAtDesc(
-  rows: RestaurantEvidenceRow[]
-): RestaurantEvidenceRow[] {
-  return [...rows].sort((a, b) => {
-    const at = a.collected_at ? new Date(a.collected_at).getTime() : -Infinity;
-    const bt = b.collected_at ? new Date(b.collected_at).getTime() : -Infinity;
-    return bt - at;
-  });
-}
-
-function mergeEvidenceRows(
-  rows: RestaurantEvidenceRow[]
-): Record<string, unknown> | null {
-  if (!rows.length) return null;
-
-  const grouped = new Map<string, unknown[]>();
-  const sortedRows = sortEvidenceRowsByCollectedAtDesc(rows);
-
-  for (const row of sortedRows) {
-    const source = canonicalEvidenceSource(String(row.source ?? "").trim());
-    if (!source) continue;
-
-    const parsed = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
-    if (parsed === null) continue;
-
-    const existing = grouped.get(source) ?? [];
-    existing.push(parsed);
-    grouped.set(source, existing);
-  }
-
-  if (grouped.size === 0) return null;
-
-  const merged: Record<string, unknown> = {};
-  const flattenObjectArrayField = (
-    payloads: unknown[],
-    field: string
-  ): unknown[] => {
-    const out: unknown[] = [];
-    for (const payload of payloads) {
-      if (Array.isArray(payload)) {
-        out.push(...payload);
-        continue;
-      }
-      if (!payload || typeof payload !== "object") continue;
-      const value = (payload as Record<string, unknown>)[field];
-      if (Array.isArray(value)) {
-        out.push(...value);
-      }
-    }
-    return out;
-  };
-
-  grouped.forEach((payloads, source) => {
-    if (payloads.length === 0) return;
-
-    if (source === "abc_licenses") {
-      merged[source] = flattenObjectArrayField(payloads, "licenses");
-      return;
-    }
-
-    if (source === "building_permits") {
-      merged[source] = flattenObjectArrayField(payloads, "permits");
-      return;
-    }
-
-    if (SINGLETON_EVIDENCE_SOURCES.has(source)) {
-      merged[source] = payloads[0];
-      return;
-    }
-
-    if (MULTI_EVIDENCE_SOURCES.has(source)) {
-      merged[source] = payloads;
-      return;
-    }
-
-    merged[source] = payloads.length === 1 ? payloads[0] : payloads;
-  });
-
-  return Object.keys(merged).length > 0 ? merged : null;
-}
-
 function normalizeRestaurantRow(
   row: any,
   pipelineMap?: Map<string, { pipeline_stage: string; updated_at: string }>,
-  savedMap?: Map<string, string>,
-  evidenceOverride?: unknown
+  savedMap?: Map<string, string>
 ) {
   // Get user-specific pipeline status if available
   const userPipeline = pipelineMap?.get(String(row.id));
@@ -172,10 +62,7 @@ function normalizeRestaurantRow(
   );
   const computedAddress = addressParts.filter(Boolean).join(", ");
 
-  // For list requests we now select `evidence`/`people` by default.
-  // Preserve `undefined` (not loaded) vs `null` (loaded but empty).
-  const evidenceRaw =
-    evidenceOverride === undefined ? (row as any)?.evidence : evidenceOverride;
+  const evidenceRaw = (row as any)?.evidence;
   const peopleRaw = (row as any)?.people;
   const evidence = parseJsonSafe(evidenceRaw) ?? evidenceRaw ?? null;
   const people = parseJsonSafe(peopleRaw) ?? peopleRaw ?? null;
@@ -548,55 +435,8 @@ async function handleRestaurantsRequest(
     }
   }
 
-  const evidenceByRestaurant = new Map<string, Record<string, unknown> | null>();
-  if ((restaurants || []).length > 0) {
-    const restaurantIds = (restaurants || []).map((row: any) => String(row.id));
-    const supabaseServer = createServerClient();
-    const chunkSize = 200;
-    const allEvidenceRows: RestaurantEvidenceRow[] = [];
-    let evidenceError: unknown = null;
-
-    for (let i = 0; i < restaurantIds.length; i += chunkSize) {
-      const chunk = restaurantIds.slice(i, i + chunkSize);
-      const { data, error } = await supabaseServer
-        .from("restaurant_evidence")
-        .select("restaurant_id, source, raw_data, collected_at")
-        .in("restaurant_id", chunk)
-        .order("collected_at", { ascending: false, nullsFirst: false });
-      if (error) {
-        evidenceError = error;
-        break;
-      }
-      allEvidenceRows.push(...((data as RestaurantEvidenceRow[] | null) ?? []));
-    }
-
-    if (evidenceError) {
-      console.warn(
-        "[restaurants] Failed to load restaurant_evidence for list response; falling back to row.evidence",
-        evidenceError
-      );
-    } else {
-      const grouped = new Map<string, RestaurantEvidenceRow[]>();
-      for (const row of allEvidenceRows) {
-        const restaurantId = String(row.restaurant_id || "").trim();
-        if (!restaurantId) continue;
-        const list = grouped.get(restaurantId) ?? [];
-        list.push(row);
-        grouped.set(restaurantId, list);
-      }
-      grouped.forEach((rows, restaurantId) => {
-        evidenceByRestaurant.set(restaurantId, mergeEvidenceRows(rows));
-      });
-    }
-  }
-
   const normalizedRestaurants = (restaurants || []).map((row) =>
-    normalizeRestaurantRow(
-      row,
-      pipelineMap,
-      savedMap,
-      evidenceByRestaurant.get(String((row as any).id)) ?? undefined
-    )
+    normalizeRestaurantRow(row, pipelineMap, savedMap)
   );
 
   // Filter options: keep the existing UI contract (confidence + zip),

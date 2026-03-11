@@ -76,7 +76,7 @@ interface RestaurantLayoutProps {
   jobId?: string;
 }
 
-const LEADS_PER_PAGE = 200;
+const LEADS_PER_PAGE = 1000;
 const CARDS_PER_BATCH = 20;
 const ZIPCODE_SAVE_DEBOUNCE_MS = 800;
 
@@ -863,13 +863,16 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   // Check if restaurant has recent building permits (last 90 days)
   const hasRecentPermit = (restaurant: Restaurant): boolean => {
     const permits = (restaurant.evidence as any)?.building_permits;
-    if (!permits?.length) return false;
+    if (Array.isArray(permits) && permits.length > 0) {
+      const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
+      return permits.some((p: any) => {
+        const dateStr = p.issue_date || p.permit_issue_date;
+        return dateStr && new Date(dateStr).getTime() > cutoff;
+      });
+    }
+    if (!restaurant.latest_permit_date) return false;
     const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-    return permits.some((p: any) => {
-      const dateStr = p.issue_date || p.permit_issue_date;
-      if (!dateStr) return false;
-      return new Date(dateStr).getTime() > cutoff;
-    });
+    return new Date(restaurant.latest_permit_date).getTime() > cutoff;
   };
 
   // Check if restaurant filed with SOS recently (last 90 days)
@@ -1006,7 +1009,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       // Guard against stale past-window leads whose pre_open status was
       // inferred from the opening window alone.  Restaurants with an explicit
       // operational_status of "pre_open" should always pass.
-      const opStatus = (restaurant as Record<string, unknown>).operational_status;
+      const opStatus = (restaurant as unknown as Record<string, unknown>).operational_status;
       const normalized = typeof opStatus === "string" ? opStatus.trim().toLowerCase().replace(/[_\s]+/g, "-") : "";
       if (normalized !== "pre-open" && isRestaurantOpeningWindowPast(restaurant)) return false;
     }
@@ -1027,7 +1030,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     if (quickFilters.recentFiling && !hasRecentFiling(restaurant)) return false;
     if (quickFilters.hasAlcoholLicense && !restaurant.has_alcohol_license) return false;
     if (quickFilters.sosActive && !isSosActive(restaurant)) return false;
-    if (quickFilters.zoningFiling && !(restaurant.evidence as any)?.cub_entitlement) return false;
+    if (quickFilters.zoningFiling) {
+      const hasCub = !!(restaurant.evidence as any)?.cub_entitlement;
+      const hasCases = Array.isArray(restaurant.lead_analysis_json?.entitlement_cases)
+        && restaurant.lead_analysis_json.entitlement_cases.length > 0;
+      if (!hasCub && !hasCases) return false;
+    }
 
     return true;
   });
@@ -1087,17 +1095,16 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
 
-  // Filter pins by search term for the map (all other filters are server-side via zip)
-  const mapPins = searchTerm
-    ? pins.filter((p) => {
-        const s = searchTerm.toLowerCase();
-        return (
-          p.restaurant_name?.toLowerCase().includes(s) ||
-          p.dba_name?.toLowerCase().includes(s) ||
-          p.llc_name?.toLowerCase().includes(s) ||
-          p.address?.toLowerCase().includes(s)
+  // Sync map pins with filtered restaurant list when client-side filters are active
+  const hasActiveClientFilters =
+    searchTerm || hasActiveQuickFilters || sortBy === "opening_soonest";
+  const mapPins = hasActiveClientFilters
+    ? (() => {
+        const filteredIds = new Set(
+          filteredRestaurants.map((r) => String(r.id))
         );
-      })
+        return pins.filter((p) => filteredIds.has(String(p.id)));
+      })()
     : pins;
 
   // Reset visible card count when filters/sort/search change
