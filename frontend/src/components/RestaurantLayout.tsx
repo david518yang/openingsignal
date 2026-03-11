@@ -1003,8 +1003,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         return false;
       }
 
-      // Guard against stale past-window leads.
-      if (isRestaurantOpeningWindowPast(restaurant)) return false;
+      // Guard against stale past-window leads whose pre_open status was
+      // inferred from the opening window alone.  Restaurants with an explicit
+      // operational_status of "pre_open" should always pass.
+      const opStatus = (restaurant as Record<string, unknown>).operational_status;
+      const normalized = typeof opStatus === "string" ? opStatus.trim().toLowerCase().replace(/[_\s]+/g, "-") : "";
+      if (normalized !== "pre-open" && isRestaurantOpeningWindowPast(restaurant)) return false;
     }
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
