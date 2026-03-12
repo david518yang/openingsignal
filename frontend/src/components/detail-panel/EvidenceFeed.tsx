@@ -367,29 +367,24 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
       ? (payload.signals as unknown[])
       : [];
 
-  const newsArticles: Array<NormalizedWebResearchSignal> = Array.isArray(
-    payload.news_articles
-  )
-    ? (payload.news_articles as unknown[])
-        .map((entry) => {
-          if (!entry || typeof entry !== "object") return null;
+  const newsArticles: Array<NormalizedWebResearchSignal> = [];
+  if (Array.isArray(payload.news_articles)) {
+    for (const entry of payload.news_articles as unknown[]) {
+      if (!entry || typeof entry !== "object") continue;
       const title =
         toStringValue((entry as Record<string, unknown>).title) ||
         toStringValue((entry as Record<string, unknown>).headline);
-      if (!title) return null;
+      if (!title) continue;
       const url = normalizeUrl((entry as Record<string, unknown>).url);
-      return {
-            title,
-            url: url ?? undefined,
-            outlet: toStringValue((entry as Record<string, unknown>).outlet),
-            snippet: toStringValue((entry as Record<string, unknown>).snippet),
-            sourceType: "News",
-          };
-        })
-        .filter((entry): entry is NormalizedWebResearchSignal =>
-          Boolean(entry)
-        )
-    : [];
+      newsArticles.push({
+        title,
+        url: url ?? undefined,
+        outlet: toStringValue((entry as Record<string, unknown>).outlet) ?? undefined,
+        snippet: toStringValue((entry as Record<string, unknown>).snippet) ?? undefined,
+        sourceType: "News",
+      });
+    }
+  }
 
   const mappedSources = (Array.isArray(sourceRows) ? sourceRows : [])
     .map((entry) => {
