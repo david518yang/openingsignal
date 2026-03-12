@@ -23,7 +23,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Restaurant Finder - LA Opening Tracker",
+  title: "OpeningSignal",
   description:
     "Find upcoming restaurant openings in Los Angeles with POS sales opportunities",
 };
