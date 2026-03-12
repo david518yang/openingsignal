@@ -32,12 +32,15 @@ export function SignalStrengthIndicator({
     lg: "text-base",
   };
 
-  const label =
-    strength === "strong"
-      ? "Strong"
-      : strength === "moderate"
-        ? "Moderate"
-        : "Early Signal";
+  const labelMap: Record<SignalStrength, string> = {
+    detected: "Detected",
+    emerging: "Emerging",
+    developing: "Developing",
+    imminent: "Imminent",
+    ready: "Ready to Open",
+  };
+
+  const label = labelMap[strength];
 
   return (
     <div
@@ -51,7 +54,6 @@ export function SignalStrengthIndicator({
       {showLabel && (
         <span className={cn("font-medium", textSizes[size], colors.text)}>
           {label}
-          {score !== undefined && ` (${score}%)`}
         </span>
       )}
     </div>

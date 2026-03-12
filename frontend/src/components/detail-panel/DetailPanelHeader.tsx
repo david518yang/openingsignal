@@ -289,7 +289,6 @@ export function DetailPanelHeader({
 
         <SignalStrengthIndicator
           strength={signalBreakdown.overall}
-          score={signalBreakdown.score}
           showLabel
           size="sm"
         />

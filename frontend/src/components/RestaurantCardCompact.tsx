@@ -20,9 +20,10 @@ import {
   Wine,
   ClipboardCheck,
   TrendingUp,
-  TrendingDown,
-  Minus,
   CheckCircle2,
+  Sparkles,
+  ArrowUpRight,
+  Zap,
   Clock,
   Gavel,
   Bookmark,
@@ -349,32 +350,44 @@ function SignalIconsCompact({
 // Signal strength badge with icon and label
 function SignalStrengthBadge({
   strength,
-  score,
 }: {
-  strength: "strong" | "moderate" | "early";
-  score: number;
+  strength: "detected" | "emerging" | "developing" | "imminent" | "ready";
 }) {
   const config = {
-    strong: {
+    detected: {
+      bg: "bg-emerald-50/40",
+      text: "text-emerald-600",
+      border: "border-emerald-200",
+      icon: Sparkles,
+      label: "Detected",
+    },
+    emerging: {
+      bg: "bg-emerald-50/50",
+      text: "text-emerald-600",
+      border: "border-emerald-200",
+      icon: TrendingUp,
+      label: "Emerging",
+    },
+    developing: {
+      bg: "bg-emerald-50/70",
+      text: "text-emerald-700",
+      border: "border-emerald-300",
+      icon: ArrowUpRight,
+      label: "Developing",
+    },
+    imminent: {
       bg: "bg-emerald-50",
       text: "text-emerald-700",
       border: "border-emerald-300",
-      icon: TrendingUp,
-      label: "Strong",
+      icon: Zap,
+      label: "Imminent",
     },
-    moderate: {
-      bg: "bg-amber-50",
-      text: "text-amber-700",
-      border: "border-amber-300",
-      icon: Minus,
-      label: "Medium",
-    },
-    early: {
-      bg: "bg-slate-50",
-      text: "text-slate-600",
-      border: "border-slate-300",
-      icon: TrendingDown,
-      label: "Early Signal",
+    ready: {
+      bg: "bg-emerald-100",
+      text: "text-emerald-800",
+      border: "border-emerald-400",
+      icon: CheckCircle2,
+      label: "Ready to Open",
     },
   };
 
@@ -389,11 +402,9 @@ function SignalStrengthBadge({
         c.text,
         c.border
       )}
-      title={`Signal strength: ${score}%`}
     >
       <Icon className="w-3 h-3" />
       <span>{c.label}</span>
-      <span className="text-[9px] opacity-70">{score}%</span>
     </div>
   );
 }
@@ -577,7 +588,6 @@ export function RestaurantCardCompact({
           <div className="flex items-center justify-between gap-2">
             <SignalStrengthBadge
               strength={signalBreakdown.overall}
-              score={signalBreakdown.score}
             />
             <SignalIconsCompact
               signals={signalBreakdown.signals}

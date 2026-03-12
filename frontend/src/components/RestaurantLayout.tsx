@@ -1018,7 +1018,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     if (quickFilters.hasPhone && !hasPhoneNumber(restaurant)) return false;
     if (quickFilters.strongSignal) {
       const signal = calculateSignalStrength(restaurant);
-      if (signal.overall !== "strong") return false;
+      if (signal.overall !== "ready") return false;
     }
     if (quickFilters.newLeads && restaurant.pipeline_stage !== "new") return false;
     if (quickFilters.saved && !restaurant.is_saved) return false;

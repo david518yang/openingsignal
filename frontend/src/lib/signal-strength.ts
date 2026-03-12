@@ -1,6 +1,7 @@
 import { Restaurant } from './api';
+import { getRestaurantOpeningWindow, isRestaurantOpeningWithinDays } from './opening-estimate';
 
-export type SignalStrength = 'strong' | 'moderate' | 'early';
+export type SignalStrength = 'detected' | 'emerging' | 'developing' | 'imminent' | 'ready';
 
 export interface SignalSource {
   id: string;
@@ -813,12 +814,21 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
   const roundedScore = Math.round(totalScore);
 
   let overall: SignalStrength;
-  if (roundedScore >= 70) {
-    overall = 'strong';
+  if (roundedScore >= 80) {
+    overall = 'ready';
+  } else if (roundedScore >= 60) {
+    overall = 'imminent';
   } else if (roundedScore >= 40) {
-    overall = 'moderate';
+    overall = 'developing';
+  } else if (roundedScore >= 25) {
+    overall = 'emerging';
   } else {
-    overall = 'early';
+    overall = 'detected';
+  }
+
+  // Imminent override: if opening window is within 60 days and score >= 40, bump to at least 'imminent'
+  if (overall === 'developing' && roundedScore >= 40 && isRestaurantOpeningWithinDays(restaurant, 60)) {
+    overall = 'imminent';
   }
 
   return {
@@ -834,11 +844,15 @@ export function getSignalStrengthColor(strength: SignalStrength): {
   bg: string;
 } {
   switch (strength) {
-    case 'strong':
+    case 'ready':
+      return { dot: 'bg-emerald-600', text: 'text-emerald-800', bg: 'bg-emerald-100' };
+    case 'imminent':
       return { dot: 'bg-emerald-500', text: 'text-emerald-700', bg: 'bg-emerald-50' };
-    case 'moderate':
-      return { dot: 'bg-amber-500', text: 'text-amber-700', bg: 'bg-amber-50' };
-    case 'early':
-      return { dot: 'bg-slate-400', text: 'text-slate-600', bg: 'bg-slate-50' };
+    case 'developing':
+      return { dot: 'bg-emerald-400', text: 'text-emerald-700', bg: 'bg-emerald-50/70' };
+    case 'emerging':
+      return { dot: 'bg-emerald-300', text: 'text-emerald-600', bg: 'bg-emerald-50/50' };
+    case 'detected':
+      return { dot: 'bg-emerald-200', text: 'text-emerald-600', bg: 'bg-emerald-50/40' };
   }
 }
