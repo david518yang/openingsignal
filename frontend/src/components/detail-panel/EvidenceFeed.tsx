@@ -294,33 +294,21 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
     }
   }
 
-  const socialFromResearch: Array<{
-    platform: string;
-    url: string;
-    handle?: string;
-  }> = Array.isArray(
-    payload.social_media_pages
-  )
-    ? (payload.social_media_pages as unknown[])
-        .map((entry) => {
-          if (!entry || typeof entry !== "object") return null;
-          const platform = normalizePlatform((entry as Record<string, unknown>).platform);
-          const url = normalizeUrl((entry as Record<string, unknown>).url);
-          if (!url) return null;
-          return {
-            platform,
-            url,
-            handle: extractSocialHandle(platform, url),
-          };
-        })
-        .filter(
-          (entry): entry is {
-            platform: string;
-            url: string;
-            handle?: string;
-          } => Boolean(entry)
-        )
-    : [];
+  const socialFromResearch: Array<{ platform: string; url: string; handle?: string }> = [];
+  if (Array.isArray(payload.social_media_pages)) {
+    for (const entry of payload.social_media_pages as unknown[]) {
+      if (!entry || typeof entry !== "object") continue;
+      const platform = normalizePlatform((entry as Record<string, unknown>).platform);
+      const url = normalizeUrl((entry as Record<string, unknown>).url);
+      if (!url) continue;
+
+      socialFromResearch.push({
+        platform,
+        url,
+        handle: extractSocialHandle(platform, url),
+      });
+    }
+  }
 
   const socialMediaPages = [...socialFromResearch, ...socialFromWebPresence].filter(
     (item, index, all) =>
