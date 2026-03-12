@@ -589,51 +589,47 @@ export function RestaurantCardCompact({
         {/* Details Section - Phone, Tags, Pipeline */}
         <div className="space-y-1.5">
           {/* Phone */}
-          <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
-            {phoneDisplay ? (
-              <>
-                <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                <span className="text-sm font-medium text-blue-900 truncate">
-                  {phoneDisplay}
-                </span>
-                <span
-                  className={cn(
-                    "ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
-                    phoneConfidence !== null
-                      ? phoneConfidence >= 75
-                        ? "border-emerald-200 bg-emerald-100 text-emerald-700"
-                        : phoneConfidence >= 55
-                        ? "border-blue-200 bg-blue-100 text-blue-700"
-                        : phoneConfidence >= 35
-                        ? "border-amber-200 bg-amber-100 text-amber-700"
-                        : "border-rose-200 bg-rose-100 text-rose-700"
-                      : "border-gray-200 bg-white text-gray-500"
-                  )}
-                  title={
-                    phoneConfidence !== null
-                      ? `Phone confidence ${phoneConfidence}%`
-                      : "Phone confidence pending"
-                  }
-                >
-                  {phoneConfidence !== null ? `${phoneConfidence}%` : "Pending"}
-                </span>
-              </>
-            ) : fallbackEmail ? (
-              <>
-                <Mail className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                <span className="text-sm font-medium text-blue-900 truncate">
-                  {fallbackEmail}
-                </span>
-                <span
-                  className="ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold border-gray-200 bg-white text-gray-500"
-                >
-                  Email
-                </span>
-              </>
-            ) : (
-              <span className="text-sm text-gray-500">Phone pending</span>
-            )}
-          </div>
+          {phoneDisplay ? (
+            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
+              <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              <span className="text-sm font-medium text-blue-900 truncate">
+                {phoneDisplay}
+              </span>
+              <span
+                className={cn(
+                  "ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                  phoneConfidence !== null
+                    ? phoneConfidence >= 75
+                      ? "border-emerald-200 bg-emerald-100 text-emerald-700"
+                      : phoneConfidence >= 55
+                      ? "border-blue-200 bg-blue-100 text-blue-700"
+                      : phoneConfidence >= 35
+                      ? "border-amber-200 bg-amber-100 text-amber-700"
+                      : "border-rose-200 bg-rose-100 text-rose-700"
+                    : "border-gray-200 bg-white text-gray-500"
+                )}
+                title={
+                  phoneConfidence !== null
+                    ? `Phone confidence ${phoneConfidence}%`
+                    : "Phone confidence pending"
+                }
+              >
+                {phoneConfidence !== null ? `${phoneConfidence}%` : "Pending"}
+              </span>
+            </div>
+          ) : fallbackEmail ? (
+            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
+              <Mail className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              <span className="text-sm font-medium text-blue-900 truncate">
+                {fallbackEmail}
+              </span>
+              <span
+                className="ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold border-gray-200 bg-white text-gray-500"
+              >
+                Email
+              </span>
+            </div>
+          ) : null}
 
           {/* Unified tags row — max 6, each covering a different aspect */}
           {(() => {
@@ -646,7 +642,7 @@ export function RestaurantCardCompact({
             }
 
             // 2. Establishment type (what kind of place)
-            const estLabel = shortenLabel(leadAnalysis?.establishment_type_label, 24);
+            const estLabel = shortenLabel(leadAnalysis?.establishment_type_label, 15);
             if (estLabel) {
               tags.push({ label: estLabel, className: "bg-slate-50 text-slate-700 border-slate-200" });
             } else if (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown") {
@@ -655,8 +651,9 @@ export function RestaurantCardCompact({
 
             // 3. POS Opportunities
             if (totalOpportunities > 0) {
+              const oppLabel = `${totalOpportunities} Opportunities`;
               tags.push({
-                label: `${totalOpportunities} POS Opp${totalOpportunities > 1 ? "s" : ""}`,
+                label: oppLabel.length > 15 ? `${totalOpportunities} Opps` : oppLabel,
                 className: "bg-emerald-50 text-emerald-700 border-emerald-200",
               });
             }
@@ -668,8 +665,7 @@ export function RestaurantCardCompact({
 
             // 5. Zoning filing
             if ((restaurant.evidence as any)?.cub_entitlement) {
-              const caseType = (restaurant.evidence as any).cub_entitlement.case_type || "Zoning";
-              tags.push({ label: `${caseType} Filing`, className: "bg-violet-50 text-violet-700 border-violet-200" });
+              tags.push({ label: "Zoning Filed", className: "bg-violet-50 text-violet-700 border-violet-200" });
             }
 
             // 6. Home-based
@@ -682,6 +678,13 @@ export function RestaurantCardCompact({
               for (const t of restaurant.tags) {
                 if (tags.length >= 6) break;
                 tags.push({ label: t, className: "bg-blue-50 text-blue-700 border-blue-200" });
+              }
+            }
+
+            // Truncate any tag over 15 characters
+            for (const tag of tags) {
+              if (tag.label.length > 15) {
+                tag.label = tag.label.slice(0, 14) + "…";
               }
             }
 

@@ -1038,14 +1038,19 @@ export async function POST(request: NextRequest) {
         { onConflict: "user_id,restaurant_id,person_name" }
       );
 
-    const nextLookupCount = currentCount + 1;
-    await writeLookupCounter(
-      supabase,
-      user.id,
-      lookupCounter.column,
-      nextLookupCount,
-      activeMonthStart
-    );
+    // Only charge if we actually found contact info
+    const didMatch = pdlMatched || searchbugMatched;
+    let nextLookupCount = currentCount;
+    if (didMatch) {
+      nextLookupCount = currentCount + 1;
+      await writeLookupCounter(
+        supabase,
+        user.id,
+        lookupCounter.column,
+        nextLookupCount,
+        activeMonthStart
+      );
+    }
 
     const responseSources: string[] = [];
     if (pdlMatched) responseSources.push("pdl");
@@ -1056,7 +1061,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       cached: false,
-      matched: pdlMatched || searchbugMatched,
+      matched: didMatch,
       phone: bestPhone || null,
       email: bestEmail || null,
       phone_type: bestPhoneType || null,
