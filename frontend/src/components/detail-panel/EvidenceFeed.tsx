@@ -132,9 +132,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- CA SOS ---
   const evidenceSos = evidence?.ca_sos;
-  const sosFilingDate =
-    restaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
-  const sosStatus = restaurant.sos_status ?? evidenceSos?.status;
+  const sosFilingDate = evidenceSos?.initial_filing_date;
+  const sosStatus = evidenceSos?.status;
   const entityName =
     restaurant.business_entity_name ??
     restaurant.llc_name ??

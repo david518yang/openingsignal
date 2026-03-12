@@ -88,14 +88,8 @@ export interface Restaurant {
   analysis_pipeline_version?: string | null;
   analysis_generated_at?: string | null;
 
-  // New SOS data fields
+  // SOS data fields (detail comes from evidence.ca_sos; scoring uses signal_sos)
   business_description?: string; // SOS purpose statement
-  authorized_employees?: any[]; // Array of authorized agent employees
-  management_structure?: string; // How the LLC is managed
-  sos_filing_date?: string; // SOS filing date
-  sos_status?: string; // SOS status (Active, Suspended, etc.)
-  sos_last_updated?: string; // Last updated timestamp from SOS
-  sos_organizers?: any[]; // Array of organizers from SOS
 
   // Legacy/canonical fields (kept for backward compatibility across the UI)
   dba_name?: string;

@@ -318,9 +318,8 @@ export function RestaurantCard({
   const evidenceSos = evidence?.ca_sos;
   const webResearch = evidence?.web_research ?? null;
   const webPresence = evidence?.web_presence ?? evidence ?? null;
-  const sosStatus = effectiveRestaurant.sos_status ?? evidenceSos?.status;
-  const sosFilingDate =
-    effectiveRestaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
+  const sosStatus = evidenceSos?.status;
+  const sosFilingDate = evidenceSos?.initial_filing_date;
   const healthInspections: any[] = Array.isArray(
     evidence?.health_inspection?.inspections
   )
@@ -388,14 +387,6 @@ export function RestaurantCard({
         p?.role?.toLowerCase().includes("agent") ||
         p?.role?.toLowerCase().includes("signatory"))
   );
-
-  // Fallback to sos_organizers column if it exists and has more data
-  const rawSosOrganizers = safeParseJson(
-    (effectiveRestaurant as any).sos_organizers
-  );
-  if (rawSosOrganizers.length > sosOrganizers.length) {
-    sosOrganizers = rawSosOrganizers;
-  }
 
   // Use the best available list for contacts
   const displayContacts: Contact[] = (
@@ -513,10 +504,6 @@ export function RestaurantCard({
     }
   };
 
-  const authorizedEmployees = safeParseJson(
-    effectiveRestaurant.authorized_employees
-  );
-
   const hasWebPresence = (() => {
     if (!webPresence) return false;
     const hasWebsite = Boolean(webPresence?.official_website?.url);
@@ -541,8 +528,6 @@ export function RestaurantCard({
     abcLicenses.length > 0 ||
     buildingPermits.length > 0 ||
     sosOrganizers.length > 0 ||
-    authorizedEmployees.length > 0 ||
-    Boolean(effectiveRestaurant.management_structure) ||
     Boolean(sosStatus) ||
     Boolean(sosFilingDate) ||
     Boolean(evidenceSos?.entity_name) ||
@@ -903,8 +888,6 @@ export function RestaurantCard({
 
               {/* SOS Business Information */}
               {(sosOrganizers.length > 0 ||
-                authorizedEmployees.length > 0 ||
-                effectiveRestaurant.management_structure ||
                 sosFilingDate ||
                 sosStatus ||
                 evidenceSos?.entity_name ||
@@ -984,18 +967,6 @@ export function RestaurantCard({
                       </div>
                     )}
 
-                    {/* Management Structure */}
-                    {effectiveRestaurant.management_structure && (
-                      <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md">
-                        <div className="font-semibold text-gray-600 mb-1">
-                          Management:
-                        </div>
-                        <div className="text-gray-900">
-                          {effectiveRestaurant.management_structure}
-                        </div>
-                      </div>
-                    )}
-
                     {/* SOS Organizers */}
                     {sosOrganizers.length > 0 && (
                       <div>
@@ -1041,33 +1012,6 @@ export function RestaurantCard({
                       </div>
                     )}
 
-                    {/* Authorized Employees */}
-                    {authorizedEmployees.length > 0 && (
-                      <div>
-                        <div className="font-semibold text-gray-600 mb-1">
-                          Authorized Agents ({authorizedEmployees.length})
-                        </div>
-                        <div className="space-y-1">
-                          {authorizedEmployees
-                            .slice(0, 5)
-                            .map((emp: any, idx: number) => (
-                              <div
-                                key={idx}
-                                className="p-2 bg-gray-50 border border-gray-200 rounded"
-                              >
-                                <div className="font-semibold text-gray-900">
-                                  {emp?.name || "Unknown"}
-                                </div>
-                                {emp?.address && (
-                                  <div className="text-gray-600 text-xs mt-0.5">
-                                    {emp.address}
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </details>
               )}

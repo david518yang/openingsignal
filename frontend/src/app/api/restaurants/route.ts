@@ -107,9 +107,6 @@ function normalizeRestaurantRow(
     ? row.phone_numbers
     : row.phone_numbers ?? [];
 
-  // Parse SOS JSONB fields
-  const authorizedEmployees = parseJsonSafe(row.authorized_employees) ?? row.authorized_employees ?? [];
-  const sosOrganizers = parseJsonSafe(row.sos_organizers) ?? row.sos_organizers ?? [];
   const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
   const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
   const industryOpportunitiesJson = parseJsonSafe(row.industry_opportunities_json) ?? row.industry_opportunities_json ?? null;
@@ -207,9 +204,6 @@ function normalizeRestaurantRow(
         : typeof row.confidence_score === "string"
           ? Number(row.confidence_score)
           : row.confidence_score ?? null,
-    // SOS data fields - ensure they're properly parsed
-    authorized_employees: authorizedEmployees,
-    sos_organizers: sosOrganizers,
     opening_estimate_json: openingEstimateJson,
     lead_analysis_json: leadAnalysisJson,
     industry_opportunities_json: industryOpportunitiesJson,

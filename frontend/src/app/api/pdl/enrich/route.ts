@@ -614,8 +614,6 @@ export async function POST(request: NextRequest) {
 
     const sources: { key: string; list: JsonRecord[] }[] = [
       { key: "people", list: toArray(restaurant.people) },
-      { key: "sos_organizers", list: toArray(restaurant.sos_organizers) },
-      { key: "authorized_employees", list: toArray(restaurant.authorized_employees) },
     ];
 
     const found = findPersonInSources(sources, String(personName));
@@ -895,12 +893,7 @@ export async function POST(request: NextRequest) {
           matched_field_count: effectivePdlResult.summary.matched_fields.length,
         }),
         local_match_mode: localMatchMode,
-        local_source:
-          (sourceColumn as
-            | "people"
-            | "sos_organizers"
-            | "authorized_employees"
-            | null) ?? null,
+        local_source: (sourceColumn as "people" | null) ?? null,
       },
     };
 

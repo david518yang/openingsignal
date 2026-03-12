@@ -273,49 +273,38 @@ export function toPerson(p: any, defaultRole?: string): Person {
   };
 }
 
-// Collect all people from various sources on a restaurant
+// Collect all people from restaurant.people + evidence.abc_key_people.
+// When duplicate names are found, prefer the enriched version (has retrieved_at).
 export function collectAllPeople(restaurant: any): Person[] {
   const allPeople: Person[] = [];
   const evidence = restaurant.evidence as any;
 
-  // SOS Organizers first (highest priority)
-  if (Array.isArray(restaurant.sos_organizers)) {
-    restaurant.sos_organizers.forEach((org: any) => {
-      if (org?.name) {
-        allPeople.push(toPerson(org, "Organizer"));
+  const addPerson = (raw: any, defaultRole?: string) => {
+    if (!raw?.name) return;
+    const existingIdx = allPeople.findIndex(
+      (p) => p.name.toUpperCase() === raw.name.toUpperCase()
+    );
+    if (existingIdx >= 0) {
+      // Prefer the enriched version
+      const existing = allPeople[existingIdx];
+      if (!existing.retrieved_at && raw.retrieved_at) {
+        allPeople[existingIdx] = toPerson(raw, defaultRole);
       }
-    });
-  }
+    } else {
+      allPeople.push(toPerson(raw, defaultRole));
+    }
+  };
 
-  // General people
+  // People column (primary source)
   if (Array.isArray(restaurant.people)) {
-    restaurant.people.forEach((person: any) => {
-      if (person?.name && !allPeople.some((p) => p.name === person.name)) {
-        allPeople.push(toPerson(person));
-      }
-    });
-  }
-
-  // Authorized employees
-  if (Array.isArray(restaurant.authorized_employees)) {
-    restaurant.authorized_employees.forEach((emp: any) => {
-      if (emp?.name && !allPeople.some((p) => p.name === emp.name)) {
-        allPeople.push(toPerson(emp, "Authorized Agent"));
-      }
-    });
+    restaurant.people.forEach((person: any) => addPerson(person));
   }
 
   // ABC key people (from evidence)
   const abcKeyPeople = Array.isArray(evidence?.abc_key_people)
     ? evidence.abc_key_people
     : [];
-  if (abcKeyPeople.length > 0) {
-    abcKeyPeople.forEach((person: any) => {
-      if (person?.name && !allPeople.some((p) => p.name === person.name)) {
-        allPeople.push(toPerson(person));
-      }
-    });
-  }
+  abcKeyPeople.forEach((person: any) => addPerson(person));
 
   return allPeople;
 }

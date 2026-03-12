@@ -177,18 +177,6 @@ function getBestPhoneSnapshot(
     candidates.push({ phone, confidence: extractPersonConfidence(person) });
   }
 
-  for (const organizer of toArray(restaurant.sos_organizers)) {
-    const phone = extractPersonPhone(organizer);
-    if (!phone) continue;
-    candidates.push({ phone, confidence: extractPersonConfidence(organizer) });
-  }
-
-  for (const employee of toArray(restaurant.authorized_employees)) {
-    const phone = extractPersonPhone(employee);
-    if (!phone) continue;
-    candidates.push({ phone, confidence: extractPersonConfidence(employee) });
-  }
-
   if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) {
     const fallback = extractPhoneNumber(restaurant.phone_numbers[0]);
     if (fallback) {

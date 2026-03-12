@@ -69,7 +69,7 @@ export interface PDLEnrichmentSummary {
     selected_strategy_pass?: "strict_contact" | "identity_recall" | null;
     selected_min_likelihood?: number | null;
     local_match_mode?: "exact_name" | "fuzzy_name" | "no_local_record";
-    local_source?: "people" | "sos_organizers" | "authorized_employees" | null;
+    local_source?: "people" | null;
   };
   person: {
     id: string | null;

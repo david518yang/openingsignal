@@ -50,9 +50,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const now = Date.now();
   const events: TimelineEvent[] = [];
   const evidenceSos = (restaurant.evidence as any)?.ca_sos;
-  const sosFilingDate =
-    restaurant.sos_filing_date ?? evidenceSos?.initial_filing_date;
-  const sosStatus = restaurant.sos_status ?? evidenceSos?.status;
+  const sosFilingDate = evidenceSos?.initial_filing_date;
+  const sosStatus = evidenceSos?.status;
 
   // SOS Filing - only if date exists
   if (sosFilingDate) {

@@ -306,11 +306,11 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateSos(restaurant: Restaurant): SignalSource {
-  // Check dedicated columns first, then fall back to evidence.ca_sos
   const evidenceSos = (restaurant.evidence as any)?.ca_sos;
-  const status = restaurant.sos_status || evidenceSos?.status;
-  const filingDate = restaurant.sos_filing_date || evidenceSos?.initial_filing_date;
-  const hasData = filingDate || status;
+  const signalSos = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_sos"));
+  const status = evidenceSos?.status;
+  const filingDate = evidenceSos?.initial_filing_date;
+  const hasData = filingDate || status || signalSos;
 
   if (!hasData) {
     return {

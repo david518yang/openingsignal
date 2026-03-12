@@ -847,11 +847,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         if (person?.phone_number) return true;
       }
     }
-    if (Array.isArray(restaurant.sos_organizers)) {
-      for (const org of restaurant.sos_organizers) {
-        if (org?.phone_number) return true;
-      }
-    }
     return false;
   };
 
@@ -877,8 +872,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Check if restaurant filed with SOS recently (last 90 days)
   const hasRecentFiling = (restaurant: Restaurant): boolean => {
-    if (!restaurant.sos_filing_date) return false;
-    const filing = new Date(restaurant.sos_filing_date);
+    const filingDate = (restaurant.evidence as any)?.ca_sos?.initial_filing_date;
+    if (!filingDate) return false;
+    const filing = new Date(filingDate);
     const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
     return filing.getTime() > cutoff;
   };
@@ -888,9 +884,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     return isRestaurantNowOpen(restaurant);
   };
 
-  // Check if SOS status is active
+  // Check if SOS status is active (from evidence or signal_sos boolean)
   const isSosActive = (restaurant: Restaurant): boolean => {
-    return restaurant.sos_status?.toLowerCase() === 'active';
+    const evidenceStatus = (restaurant.evidence as any)?.ca_sos?.status;
+    if (evidenceStatus) return evidenceStatus.toLowerCase() === 'active';
+    // Fallback to signal_sos boolean for list-level (no evidence loaded)
+    return Boolean((restaurant as any).signal_sos);
   };
 
   // Helper to get days until opening (for lead priority scoring)
