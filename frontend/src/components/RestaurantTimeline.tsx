@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
-import { FileText, HardHat, Calendar, Store, Clock, Wine, HeartPulse } from "lucide-react";
+import { FileText, HardHat, Calendar, Store, Clock, Wine, HeartPulse, Gavel, MapPin } from "lucide-react";
 
 interface TimelineEvent {
   id: string;
@@ -10,13 +10,28 @@ interface TimelineEvent {
   date: string;
   detail?: string;
   icon: React.ComponentType<{ className?: string }>;
-  status: "completed" | "upcoming" | "recent";
+  status: "completed" | "upcoming" | "recent" | "pending";
 }
 
 interface RestaurantTimelineProps {
   restaurant: Restaurant;
   className?: string;
 }
+
+// Canonical milestone sequence for next-step logic
+const MILESTONE_SEQUENCE: Array<{
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: "filing", label: "Business Filed", icon: FileText },
+  { id: "zoning", label: "Zoning Filing", icon: Gavel },
+  { id: "permit", label: "Building Permit", icon: HardHat },
+  { id: "alcohol", label: "ABC License", icon: Wine },
+  { id: "health", label: "Health Inspection", icon: HeartPulse },
+  { id: "operational", label: "Google Maps Listing", icon: MapPin },
+  { id: "opening", label: "Grand Opening", icon: Store },
+];
 
 function formatTimelineDate(dateStr: string): string {
   try {
@@ -52,7 +67,25 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Building Permits - only if date exists (work description now in expandable signals dashboard)
+  // CUB/Zoning Filing
+  const cubEntitlement = (restaurant.evidence as any)?.cub_entitlement;
+  if (cubEntitlement?.filing_date) {
+    const filingTs = new Date(cubEntitlement.filing_date).getTime();
+    events.push({
+      id: "zoning",
+      label: cubEntitlement.case_type
+        ? `Zoning: ${cubEntitlement.case_type}`
+        : "Zoning Filing",
+      date: formatTimelineDate(cubEntitlement.filing_date),
+      detail: cubEntitlement.case_determination
+        ? `${cubEntitlement.case_determination}`
+        : "Pending",
+      icon: Gavel,
+      status: filingTs <= now ? "completed" : "upcoming",
+    });
+  }
+
+  // Building Permits - only if date exists
   const permits = (restaurant.evidence as any)?.building_permits;
   if (restaurant.latest_permit_date || (permits && permits.length > 0)) {
     const permitDate = restaurant.latest_permit_date || permits?.[0]?.permit_issue_date || permits?.[0]?.issue_date;
@@ -60,7 +93,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
 
     if (permitDate) {
       const permitTs = new Date(permitDate).getTime();
-      const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000); // Within 90 days
+      const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
 
       events.push({
         id: "permit",
@@ -95,7 +128,6 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // Health Inspection - show first routine inspection chronologically
   const health = (restaurant.evidence as any)?.health_inspection?.inspections;
   if (health && Array.isArray(health) && health.length > 0) {
-    // Sort by date ascending to find the first inspection
     const sortedHealth = [...health].sort((a: any, b: any) => {
       const dateA = new Date(a.inspection_date || a.date || 0).getTime();
       const dateB = new Date(b.inspection_date || b.date || 0).getTime();
@@ -117,12 +149,24 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
+  // Google Maps Operational - only if operational
+  const gmaps = (restaurant.evidence as any)?.google_maps;
+  if (gmaps?.business_status?.toUpperCase() === "OPERATIONAL") {
+    events.push({
+      id: "operational",
+      label: "Now Open",
+      date: "Currently operational",
+      detail: gmaps.rating ? `★ ${gmaps.rating}${gmaps.user_rating_count ? ` (${gmaps.user_rating_count} reviews)` : ''}` : undefined,
+      icon: Store,
+      status: "completed",
+    });
+  }
+
   // Estimated Opening - only if exists
   if (restaurant.estimated_opening_start || restaurant.estimated_opening_end) {
     const openingDate = restaurant.estimated_opening_start || restaurant.estimated_opening_end;
     const openingTs = new Date(openingDate!).getTime();
 
-    // Format date as range if both start and end exist and are different
     let dateDisplay = formatTimelineDate(openingDate!);
     if (restaurant.estimated_opening_start && restaurant.estimated_opening_end &&
         restaurant.estimated_opening_start !== restaurant.estimated_opening_end) {
@@ -140,7 +184,6 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       status: openingTs <= now ? "completed" : "upcoming",
     });
   } else if (restaurant.location_start_date) {
-    // Fallback to location_start_date
     const openingTs = new Date(restaurant.location_start_date).getTime();
     events.push({
       id: "opening",
@@ -152,26 +195,11 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Google Maps Operational - only if operational
-  const gmaps = (restaurant.evidence as any)?.google_maps;
-  if (gmaps?.business_status?.toUpperCase() === "OPERATIONAL") {
-    events.push({
-      id: "operational",
-      label: "Now Open",
-      date: "Currently operational",
-      detail: gmaps.rating ? `★ ${gmaps.rating}${gmaps.user_rating_count ? ` (${gmaps.user_rating_count} reviews)` : ''}` : undefined,
-      icon: Store,
-      status: "completed",
-    });
-  }
-
   // Sort events by date (completed first, then by actual date)
   events.sort((a, b) => {
-    // "Now Open" should be last
     if (a.id === "operational") return 1;
     if (b.id === "operational") return -1;
 
-    // Try to parse dates and sort
     try {
       const dateA = a.date.includes("operational") ? Infinity : new Date(a.date).getTime();
       const dateB = b.date.includes("operational") ? Infinity : new Date(b.date).getTime();
@@ -180,6 +208,32 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       return 0;
     }
   });
+
+  // Add pending next-step milestones
+  const completedIds = new Set(events.map((e) => e.id));
+  let lastCompletedIndex = -1;
+  for (let i = MILESTONE_SEQUENCE.length - 1; i >= 0; i--) {
+    if (completedIds.has(MILESTONE_SEQUENCE[i].id)) {
+      lastCompletedIndex = i;
+      break;
+    }
+  }
+
+  // Only add pending steps that come AFTER the last completed step
+  if (lastCompletedIndex >= 0) {
+    for (let i = lastCompletedIndex + 1; i < MILESTONE_SEQUENCE.length; i++) {
+      const milestone = MILESTONE_SEQUENCE[i];
+      if (!completedIds.has(milestone.id)) {
+        events.push({
+          id: milestone.id,
+          label: milestone.label,
+          date: "",
+          icon: milestone.icon,
+          status: "pending",
+        });
+      }
+    }
+  }
 
   return events;
 }
@@ -212,6 +266,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               text: "text-gray-900",
               dateText: "text-emerald-600",
               detailText: "text-gray-500",
+              bg: "bg-white",
             },
             recent: {
               border: "border-blue-500",
@@ -219,6 +274,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               text: "text-gray-900",
               dateText: "text-blue-600",
               detailText: "text-gray-500",
+              bg: "bg-white",
             },
             upcoming: {
               border: "border-amber-500",
@@ -226,6 +282,15 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               text: "text-gray-700",
               dateText: "text-amber-600",
               detailText: "text-gray-400",
+              bg: "bg-white",
+            },
+            pending: {
+              border: "border-gray-300 border-dashed",
+              icon: "text-gray-300",
+              text: "text-gray-400",
+              dateText: "text-gray-300",
+              detailText: "text-gray-300",
+              bg: "bg-gray-50",
             },
           };
           const colors = statusColors[event.status];
@@ -235,8 +300,9 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               {/* Icon circle */}
               <div
                 className={cn(
-                  "relative z-10 flex items-center justify-center w-8 h-8 rounded-full border-2 bg-white",
-                  colors.border
+                  "relative z-10 flex items-center justify-center w-8 h-8 rounded-full border-2",
+                  colors.border,
+                  colors.bg
                 )}
               >
                 <Icon className={cn("w-4 h-4", colors.icon)} />
@@ -255,9 +321,11 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                       </p>
                     )}
                   </div>
-                  <span className={cn("text-sm whitespace-nowrap", colors.dateText)}>
-                    {event.date}
-                  </span>
+                  {event.date && (
+                    <span className={cn("text-sm whitespace-nowrap", colors.dateText)}>
+                      {event.date}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -278,7 +346,9 @@ export function RestaurantTimelineCompact({
   restaurant,
   className,
 }: RestaurantTimelineCompactProps) {
-  const events = getTimelineEvents(restaurant);
+  const events = getTimelineEvents(restaurant).filter(
+    (e) => e.status !== "pending"
+  );
 
   if (events.length === 0) {
     return null;

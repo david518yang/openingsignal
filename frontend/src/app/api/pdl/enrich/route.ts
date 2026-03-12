@@ -646,7 +646,7 @@ export async function POST(request: NextRequest) {
       await writeLookupCounter(supabase, user.id, lookupCounter.column, 0, activeMonthStart);
     }
 
-    if (sourceColumn && person.pdl_lookup_at && person.pdl_enrichment) {
+    if (sourceColumn && (person.retrieved_at || person.pdl_lookup_at)) {
       const nextLookupCount = currentCount + 1;
       await writeLookupCounter(
         supabase,
@@ -656,44 +656,25 @@ export async function POST(request: NextRequest) {
         activeMonthStart
       );
 
-      const pdlSummary =
-        person.pdl_enrichment && typeof person.pdl_enrichment === "object"
-          ? (person.pdl_enrichment as PDLEnrichmentSummary)
-          : null;
-      const matched = pdlSummary?.status === "matched";
-      const cachedPhones =
-        (Array.isArray(person.pdl_phones) ? person.pdl_phones : null) || [];
-      const cachedEmails =
-        (Array.isArray(person.pdl_emails) ? person.pdl_emails : null) || [];
+      // Track that this user has access to this enrichment (cache-hit path)
+      await supabase
+        .from("user_contact_enrichments")
+        .upsert(
+          { user_id: user.id, restaurant_id: String(restaurantId), person_name: String(personName) },
+          { onConflict: "user_id,restaurant_id,person_name" }
+        );
+
       return NextResponse.json({
-        provider: "peopledatalabs",
-        matched,
-        phones: cachedPhones,
-        emails: cachedEmails,
-        scored_phones: person.scored_phones || [],
-        pdl_enrichment: pdlSummary,
         cached: true,
-        phone_number:
-          (typeof personContactInfo?.phone === "string" && personContactInfo.phone) ||
-          (typeof person.phone_number === "string" && person.phone_number) ||
-          null,
+        matched: Boolean(person.phone || person.email),
+        phone: typeof person.phone === "string" ? person.phone : null,
+        email: typeof person.email === "string" ? person.email : null,
         phone_type: person.phone_type || null,
-        contact_info:
-          personContactInfo && (personContactInfo.phone || personContactInfo.email)
-            ? {
-                phone:
-                  typeof personContactInfo.phone === "string"
-                    ? personContactInfo.phone
-                    : null,
-                email:
-                  typeof personContactInfo.email === "string"
-                    ? personContactInfo.email
-                    : null,
-              }
-            : null,
-        provider_results: Array.isArray(person.contact_enrichment_sources)
-          ? person.contact_enrichment_sources
-          : [],
+        carrier: person.carrier || null,
+        carrier_type: person.carrier_type || null,
+        sources: Array.isArray(person.sources) ? person.sources : [],
+        confidence: typeof person.confidence === "number" ? person.confidence : 0,
+        retrieved_at: person.retrieved_at || person.pdl_lookup_at || null,
         lookupCount: nextLookupCount,
         lookupLimit,
         lookupMonth: activeMonthStart,
@@ -1025,19 +1006,26 @@ export async function POST(request: NextRequest) {
 
     const lookedUpAt = new Date().toISOString();
     if (sourceColumn && people && personIndex >= 0) {
+      const sources: string[] = [];
+      if (pdlMatched) sources.push("pdl");
+      if (searchbugMatched) sources.push("searchbug");
+
+      const bestPhoneKey = normalizeDigits(bestPhone);
+      const bestPhoneEntry = bestPhoneKey ? mergedPhoneMap.get(bestPhoneKey) : null;
+
       people[personIndex] = {
-        ...person,
-        pdl_lookup_at: lookedUpAt,
-        pdl_enrichment: summaryWithLocalDiagnostics,
-        pdl_phones: effectivePdlResult.phones,
-        pdl_emails: effectivePdlResult.emails,
-        searchbug_phones: searchbugResult?.phones || [],
-        searchbug_emails: searchbugResult?.emails || [],
-        contact_enrichment_sources: providerSummaries,
-        scored_phones: scoredPhones,
-        phone_number: bestPhone || person.phone_number || null,
-        phone_type: bestPhoneType || person.phone_type || null,
-        contact_info: contactInfo,
+        name: person.name,
+        roles: person.roles,
+        role: person.role,
+        address: person.address,
+        phone: bestPhone || null,
+        email: bestEmail || null,
+        phone_type: bestPhoneType || null,
+        carrier: bestPhoneEntry?.carrier || null,
+        carrier_type: bestPhoneEntry?.carrier_type || null,
+        sources,
+        confidence: bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0,
+        retrieved_at: lookedUpAt,
       };
 
       const { error: updateError } = await supabase
@@ -1049,6 +1037,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Track that this user has access to this enrichment (fresh enrichment path)
+    await supabase
+      .from("user_contact_enrichments")
+      .upsert(
+        { user_id: user.id, restaurant_id: String(restaurantId), person_name: String(personName) },
+        { onConflict: "user_id,restaurant_id,person_name" }
+      );
+
     const nextLookupCount = currentCount + 1;
     await writeLookupCounter(
       supabase,
@@ -1058,21 +1054,24 @@ export async function POST(request: NextRequest) {
       activeMonthStart
     );
 
+    const responseSources: string[] = [];
+    if (pdlMatched) responseSources.push("pdl");
+    if (searchbugMatched) responseSources.push("searchbug");
+
+    const responseBestPhoneKey = normalizeDigits(bestPhone);
+    const responseBestPhoneEntry = responseBestPhoneKey ? mergedPhoneMap.get(responseBestPhoneKey) : null;
+
     return NextResponse.json({
-      provider: "peopledatalabs",
-      matched: pdlMatched || searchbugMatched,
-      phones: mergedPhones,
-      emails: mergedEmails,
-      scored_phones: scoredPhones,
-      pdl_enrichment: summaryWithLocalDiagnostics,
-      provider_results: providerSummaries,
       cached: false,
-      phone_number:
-        bestPhone ||
-        (typeof person.phone_number === "string" ? person.phone_number : null) ||
-        null,
+      matched: pdlMatched || searchbugMatched,
+      phone: bestPhone || null,
+      email: bestEmail || null,
       phone_type: bestPhoneType || null,
-      contact_info: contactInfo,
+      carrier: responseBestPhoneEntry?.carrier || null,
+      carrier_type: responseBestPhoneEntry?.carrier_type || null,
+      sources: responseSources,
+      confidence: bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0,
+      retrieved_at: lookedUpAt,
       lookupCount: nextLookupCount,
       lookupLimit,
       lookupMonth: activeMonthStart,

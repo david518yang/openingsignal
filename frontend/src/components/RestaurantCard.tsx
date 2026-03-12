@@ -30,12 +30,14 @@ import { hasOnlyEntityContacts } from "../lib/entity-detection";
 interface Contact {
   name: string;
   roles?: string[];
-  phone_number?: string;
-  phone_type?: string;
-  email?: string;
-  pdl_phones?: Array<{ number: string; type: string; carrier_type: string; carrier?: string; is_subject_phone?: boolean }>;
-  pdl_emails?: string[];
-  pdl_lookup_at?: string;
+  phone?: string | null;
+  email?: string | null;
+  phone_type?: string | null;
+  carrier?: string | null;
+  carrier_type?: string | null;
+  sources?: string[];
+  confidence?: number;
+  retrieved_at?: string | null;
   address?: string;
 }
 
@@ -395,29 +397,20 @@ export function RestaurantCard({
     sosOrganizers = rawSosOrganizers;
   }
 
-  // Helper to extract phone number from string or object format
-  const extractPhone = (phone: any): string | undefined => {
-    if (!phone) return undefined;
-    if (typeof phone === 'string') return phone;
-    if (typeof phone === 'object' && phone.number) return String(phone.number);
-    return undefined;
-  };
-
   // Use the best available list for contacts
   const displayContacts: Contact[] = (
     sosOrganizers.length > 0 ? sosOrganizers : peopleList
   ).map((p: any) => ({
     name: p.name || "Unknown",
     roles: Array.isArray(p.roles) ? p.roles : p.role ? [p.role] : [],
-    phone_number: extractPhone(p.phone_number) || p.contact_info?.phone || undefined,
-    phone_type: p.phone_type,
-    email: p.contact_info?.email
-      || (Array.isArray(p.pdl_emails) && p.pdl_emails.length > 0
-        ? p.pdl_emails[0]
-        : undefined),
-    pdl_phones: p.pdl_phones,
-    pdl_emails: p.pdl_emails,
-    pdl_lookup_at: p.pdl_lookup_at,
+    phone: p.phone ?? null,
+    email: p.email ?? null,
+    phone_type: p.phone_type ?? null,
+    carrier: p.carrier ?? null,
+    carrier_type: p.carrier_type ?? null,
+    sources: Array.isArray(p.sources) ? p.sources : undefined,
+    confidence: typeof p.confidence === "number" ? p.confidence : undefined,
+    retrieved_at: p.retrieved_at ?? null,
     address: p.address,
   }));
 
@@ -484,22 +477,21 @@ export function RestaurantCard({
           i === contactIndex
             ? {
                 ...c,
-                phone_number: result.phone_number || c.phone_number,
+                phone: result.phone || c.phone,
+                email: result.email || c.email,
                 phone_type: result.phone_type || c.phone_type,
-                email:
-                  result.emails.length > 0
-                    ? result.emails[0]
-                    : c.email,
-                pdl_phones: result.phones,
-                pdl_emails: result.emails,
-                pdl_lookup_at: new Date().toISOString(),
+                carrier: result.carrier,
+                carrier_type: result.carrier_type,
+                sources: result.sources,
+                confidence: result.confidence,
+                retrieved_at: result.retrieved_at,
               }
             : c
         )
       );
 
       // Auto-reveal the phone if found
-      if (result.phone_number) {
+      if (result.phone) {
         setRevealedPhones((prev) => new Set(prev).add(contactIndex));
       }
     } catch (err) {
@@ -1364,7 +1356,7 @@ export function RestaurantCard({
                   </div>
 
                   {/* Right: Phone with reveal button, enrichment results, or enrich button */}
-                  {contact.phone_number ? (
+                  {contact.phone ? (
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <div className="text-center">
                         {contact.phone_type && (
@@ -1374,7 +1366,7 @@ export function RestaurantCard({
                         )}
                         {revealedPhones.has(idx) ? (
                           <span className="font-mono text-primary font-semibold text-xs">
-                            {contact.phone_number}
+                            {contact.phone}
                           </span>
                         ) : (
                           <span className="text-muted-foreground font-semibold text-xs">
@@ -1401,9 +1393,9 @@ export function RestaurantCard({
                         )}
                       </button>
                     </div>
-                  ) : contact.pdl_lookup_at ? (
-                    <span className="text-xs text-muted-foreground italic">
-                      No phone found
+                  ) : contact.retrieved_at ? (
+                    <span className="text-[11px] text-muted-foreground/60 italic">
+                      No direct contact found
                     </span>
                   ) : (
                     <button
@@ -1433,21 +1425,6 @@ export function RestaurantCard({
                   <div className="flex items-center gap-1.5 mt-1.5 text-xs text-muted-foreground">
                     <Mail className="w-3 h-3" />
                     <span className="font-mono">{contact.email}</span>
-                  </div>
-                )}
-
-                {/* Additional enrichment emails */}
-                {contact.pdl_emails && contact.pdl_emails.length > 1 && (
-                  <div className="mt-1 space-y-0.5">
-                    {contact.pdl_emails.slice(1).map((email, eIdx) => (
-                      <div
-                        key={eIdx}
-                        className="flex items-center gap-1.5 text-xs text-muted-foreground"
-                      >
-                        <Mail className="w-3 h-3" />
-                        <span className="font-mono">{email}</span>
-                      </div>
-                    ))}
                   </div>
                 )}
 

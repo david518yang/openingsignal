@@ -152,29 +152,16 @@ function toArray(value: unknown): any[] {
 }
 
 function extractPersonConfidence(person: any): number | null {
-  const scoredPhones = Array.isArray(person?.scored_phones) ? person.scored_phones : [];
-  for (const scored of scoredPhones) {
-    const c = Number(scored?.confidence);
-    if (Number.isFinite(c)) {
-      return Math.max(0, Math.min(1, c));
-    }
-  }
-  const enrichmentConfidence = Number(person?.pdl_enrichment?.confidence);
-  if (Number.isFinite(enrichmentConfidence)) {
-    return Math.max(0, Math.min(1, enrichmentConfidence));
+  const c = Number(person?.confidence);
+  if (Number.isFinite(c)) {
+    return Math.max(0, Math.min(1, c));
   }
   return null;
 }
 
 function extractPersonPhone(person: any): string | null {
-  const direct = extractPhoneNumber(person?.phone_number);
-  if (direct) return direct;
-  if (typeof person?.contact_info?.phone === "string" && person.contact_info.phone.trim()) {
-    return person.contact_info.phone.trim();
-  }
-  if (Array.isArray(person?.pdl_phones) && person.pdl_phones.length > 0) {
-    const pdlPhone = extractPhoneNumber(person.pdl_phones[0]?.number);
-    if (pdlPhone) return pdlPhone;
+  if (typeof person?.phone === "string" && person.phone.trim()) {
+    return person.phone.trim();
   }
   return null;
 }
@@ -479,14 +466,8 @@ export function RestaurantCardCompact({
   const homeBasedBusiness = isHomeBased(restaurant);
   const leadAnalysis = restaurant.lead_analysis_json ?? null;
   const opportunities = restaurant.industry_opportunities_json ?? null;
-  const developmentStageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
-  const establishmentShortLabel = shortenLabel(leadAnalysis?.establishment_type_label);
-  const strongOpportunityCount = Number(opportunities?.total_strong ?? 0);
-  const moderateOpportunityCount = Number(opportunities?.total_moderate ?? 0);
-  const hasOpportunitySummary =
-    Number.isFinite(strongOpportunityCount) &&
-    Number.isFinite(moderateOpportunityCount) &&
-    (strongOpportunityCount > 0 || moderateOpportunityCount > 0);
+  const totalOpportunities =
+    Number(opportunities?.total_strong ?? 0) + Number(opportunities?.total_moderate ?? 0);
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -617,41 +598,6 @@ export function RestaurantCardCompact({
           </div>
         </div>
 
-        {(developmentStageLabel || establishmentShortLabel || hasOpportunitySummary) && (
-          <div className="pb-2 mb-2">
-            <div className="flex items-center gap-1 flex-wrap">
-              {developmentStageLabel && (
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "text-[10px] px-1.5 py-0 h-[18px] font-normal",
-                    getStageBadgeClass(leadAnalysis?.development_stage)
-                  )}
-                >
-                  {developmentStageLabel}
-                </Badge>
-              )}
-              {establishmentShortLabel && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-slate-50 text-slate-700 border-slate-200"
-                  title={leadAnalysis?.establishment_type_label || undefined}
-                >
-                  {establishmentShortLabel}
-                </Badge>
-              )}
-              {hasOpportunitySummary && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-emerald-50 text-emerald-700 border-emerald-200"
-                >
-                  {`${strongOpportunityCount} strong / ${moderateOpportunityCount} moderate`}
-                </Badge>
-              )}
-            </div>
-          </div>
-        )}
-
         {/* Details Section - Phone, Tags, Pipeline */}
         <div className="space-y-1.5">
           {/* Phone */}
@@ -701,90 +647,82 @@ export function RestaurantCardCompact({
             )}
           </div>
 
-          {/* Tags from DB */}
-          {Array.isArray(restaurant.tags) && restaurant.tags.length > 0 && (
-            <div className="flex items-center gap-1 flex-wrap">
-              {restaurant.tags.map((tag, idx) => (
-                <span
-                  key={idx}
-                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
+          {/* Unified tags row — max 6, each covering a different aspect */}
+          {(() => {
+            const tags: Array<{ label: string; className: string }> = [];
 
-          {/* Type + Status + View Row */}
-          <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
-            <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
-              {homeBasedBusiness && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-orange-50 text-orange-700 border-orange-200"
-                >
-                  Mobile / Home-Based
-                </Badge>
-              )}
-              {(restaurant.evidence as any)?.cub_entitlement && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-violet-50 text-violet-700 border-violet-200"
-                >
-                  {(restaurant.evidence as any).cub_entitlement.case_type || "Zoning"} Filing
-                </Badge>
-              )}
-              {restaurant.restaurant_type && restaurant.restaurant_type !== "unknown" && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-gray-50"
-                >
-                  {restaurant.restaurant_type}
-                </Badge>
-              )}
-              {restaurant.concept_type &&
-                restaurant.concept_type !== restaurant.restaurant_type && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-gray-50"
-                  >
-                    {restaurant.concept_type}
-                  </Badge>
-                )}
-              {restaurant.city && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-gray-50"
-                >
-                  {restaurant.city}
-                </Badge>
-              )}
-              {restaurant.has_alcohol_license && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-purple-50 text-purple-700 border-purple-200"
-                >
-                  Serves Alcohol
-                </Badge>
-              )}
-              {restaurant.sos_status && restaurant.sos_status.toLowerCase() === 'active' && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] px-1.5 py-0 h-[18px] font-normal bg-emerald-50 text-emerald-700 border-emerald-200"
-                >
-                  SOS Active
-                </Badge>
-              )}
-            </div>
-            <div className="flex items-center flex-shrink-0">
-              <PipelineStageBadge
-                stage={localStage}
-                onChange={handlePipelineChange}
-                disabled={isUpdating}
-                size="sm"
-              />
-            </div>
-          </div>
+            // 1. Development stage (most actionable signal)
+            const stageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
+            if (stageLabel) {
+              tags.push({ label: stageLabel, className: getStageBadgeClass(leadAnalysis?.development_stage) });
+            }
+
+            // 2. Establishment type (what kind of place)
+            const estLabel = shortenLabel(leadAnalysis?.establishment_type_label, 24);
+            if (estLabel) {
+              tags.push({ label: estLabel, className: "bg-slate-50 text-slate-700 border-slate-200" });
+            } else if (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown") {
+              tags.push({ label: restaurant.restaurant_type, className: "bg-slate-50 text-slate-700 border-slate-200" });
+            }
+
+            // 3. POS Opportunities
+            if (totalOpportunities > 0) {
+              tags.push({
+                label: `${totalOpportunities} POS Opp${totalOpportunities > 1 ? "s" : ""}`,
+                className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+              });
+            }
+
+            // 4. Alcohol
+            if (restaurant.has_alcohol_license) {
+              tags.push({ label: "Alcohol", className: "bg-purple-50 text-purple-700 border-purple-200" });
+            }
+
+            // 5. Zoning filing
+            if ((restaurant.evidence as any)?.cub_entitlement) {
+              const caseType = (restaurant.evidence as any).cub_entitlement.case_type || "Zoning";
+              tags.push({ label: `${caseType} Filing`, className: "bg-violet-50 text-violet-700 border-violet-200" });
+            }
+
+            // 6. Home-based
+            if (homeBasedBusiness) {
+              tags.push({ label: "Home-Based", className: "bg-orange-50 text-orange-700 border-orange-200" });
+            }
+
+            // 7. DB tags (opening-related signals)
+            if (Array.isArray(restaurant.tags)) {
+              for (const t of restaurant.tags) {
+                if (tags.length >= 6) break;
+                tags.push({ label: t, className: "bg-blue-50 text-blue-700 border-blue-200" });
+              }
+            }
+
+            const displayTags = tags.slice(0, 6);
+
+            return (
+              <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
+                <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
+                  {displayTags.map((tag, idx) => (
+                    <Badge
+                      key={idx}
+                      variant="outline"
+                      className={cn("text-[10px] px-1.5 py-0 h-[18px] font-normal", tag.className)}
+                    >
+                      {tag.label}
+                    </Badge>
+                  ))}
+                </div>
+                <div className="flex items-center flex-shrink-0">
+                  <PipelineStageBadge
+                    stage={localStage}
+                    onChange={handlePipelineChange}
+                    disabled={isUpdating}
+                    size="sm"
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

@@ -32,6 +32,41 @@ function parseJsonSafe(value: unknown) {
   }
 }
 
+/**
+ * Strip city/state/zip from an address field that already contains the full
+ * address (e.g. "3250 Glendale Blvd, Los Angeles, CA 90039") so we don't
+ * duplicate those parts when combining with the separate city/state/zip columns.
+ */
+function extractStreetAddress(
+  rawAddress: string,
+  city: string,
+  state: string,
+  zip: string
+): string {
+  if (!rawAddress) return rawAddress;
+
+  // Build a suffix pattern from the known city/state/zip.
+  // Matches patterns like ", Los Angeles, CA 90039" or ", Los Angeles, CA, 90039"
+  // at the end of the address string.
+  const parts: string[] = [];
+  if (city) parts.push(city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (state) parts.push(state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (zip) parts.push(zip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
+  if (parts.length === 0) return rawAddress;
+
+  // Try to match the suffix: ",? <city>,? <state> <zip>" (each optional but in order)
+  // Allow commas, spaces, and optional separators between parts
+  const suffixPattern = new RegExp(
+    "[,\\s]+" + parts.join("[,\\s]+") + "\\s*$",
+    "i"
+  );
+
+  const stripped = rawAddress.replace(suffixPattern, "").trim();
+  // Only use the stripped version if it still has meaningful content
+  return stripped || rawAddress;
+}
+
 function normalizeRestaurantRow(
   row: any,
   pipelineMap?: Map<string, { pipeline_stage: string; updated_at: string }>,
@@ -48,11 +83,12 @@ function normalizeRestaurantRow(
   // New Supabase schema uses `address` (street only), `city`, `state`, `zip_code`,
   // plus `restaurant_name`, `business_entity_name`, `restaurant_type`,
   // and coordinates as `latitude`/`longitude` (often strings).
-  const street =
+  const rawStreet =
     (row.address ?? row.street_address ?? row.streetAddress ?? "") as string;
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
+  const street = extractStreetAddress(rawStreet, city, state, zip);
 
   // For home-based businesses (comma-separated zip codes), exclude zip from the
   // computed address to avoid displaying the raw "92646,92647,92648,92649" string.

@@ -18,15 +18,40 @@ function toNumberOrNull(value: unknown): number | null {
   return null;
 }
 
+/**
+ * Strip city/state/zip from an address field that already contains the full
+ * address so we don't duplicate those parts when combining with separate columns.
+ */
+function extractStreetAddress(
+  rawAddress: string,
+  city: string,
+  state: string,
+  zip: string
+): string {
+  if (!rawAddress) return rawAddress;
+  const parts: string[] = [];
+  if (city) parts.push(city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (state) parts.push(state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (zip) parts.push(zip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (parts.length === 0) return rawAddress;
+  const suffixPattern = new RegExp(
+    "[,\\s]+" + parts.join("[,\\s]+") + "\\s*$",
+    "i"
+  );
+  const stripped = rawAddress.replace(suffixPattern, "").trim();
+  return stripped || rawAddress;
+}
+
 function normalizePinRow(row: any) {
   const lat = toNumberOrNull(row?.lat ?? row.latitude);
   const lon = toNumberOrNull(row?.lon ?? row.longitude);
 
-  const street =
+  const rawStreet =
     (row.address ?? row.street_address ?? row.streetAddress ?? "") as string;
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
+  const street = extractStreetAddress(rawStreet, city, state, zip);
   const isMultiZip = zip.includes(",");
   const addressParts = [street, city, state, ...(isMultiZip ? [] : [zip])].map(
     (p) => String(p || "").trim()
