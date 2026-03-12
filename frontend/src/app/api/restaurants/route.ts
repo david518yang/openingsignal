@@ -98,9 +98,7 @@ function normalizeRestaurantRow(
   );
   const computedAddress = addressParts.filter(Boolean).join(", ");
 
-  const evidenceRaw = (row as any)?.evidence;
   const peopleRaw = (row as any)?.people;
-  const evidence = parseJsonSafe(evidenceRaw) ?? evidenceRaw ?? null;
   const people = parseJsonSafe(peopleRaw) ?? peopleRaw ?? null;
   const emails = parseJsonSafe(row.emails);
   const phoneNumbers = Array.isArray(row.phone_numbers)
@@ -111,23 +109,6 @@ function normalizeRestaurantRow(
   const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
   const industryOpportunitiesJson = parseJsonSafe(row.industry_opportunities_json) ?? row.industry_opportunities_json ?? null;
   const legacyEstimate = deriveLegacyOpeningEstimate(row, openingEstimateJson);
-
-  const abcLicenses = Array.isArray((evidence as any)?.abc_licenses)
-    ? (evidence as any).abc_licenses
-    : [];
-  const buildingPermits = Array.isArray((evidence as any)?.building_permits)
-    ? (evidence as any).building_permits
-    : [];
-
-  const latestPermit =
-    buildingPermits
-      .map((p: any) => {
-        const d = p?.permit_issue_date ?? p?.issue_date ?? p?.date ?? null;
-        const ts = d ? new Date(d).getTime() : NaN;
-        return { p, ts };
-      })
-      .filter((x: any) => Number.isFinite(x.ts))
-      .sort((a: any, b: any) => b.ts - a.ts)[0]?.p ?? null;
 
   return {
     ...row,
@@ -158,43 +139,16 @@ function normalizeRestaurantRow(
       row.location_start_date ??
       row.locationStartDate ??
       null,
-    // Derived helpers from the new `evidence` blob
-    evidence,
     people,
     emails: Array.isArray(emails) ? emails : [],
     phone_numbers: phoneNumbers,
-    has_alcohol_license:
-      typeof row.has_alcohol_license === "boolean"
-        ? row.has_alcohol_license
-        : abcLicenses.length > 0,
-    alcohol_license_details:
-      Array.isArray(row.alcohol_license_details) && row.alcohol_license_details.length
-        ? row.alcohol_license_details
-        : abcLicenses,
-    alcohol_license_status:
-      row.alcohol_license_status ??
-      (abcLicenses.length > 0 ? "Active" : "None"),
-    latest_permit_date:
-      row.latest_permit_date ??
-      row.permit_issue_date ??
-      latestPermit?.permit_issue_date ??
-      latestPermit?.issue_date ??
-      null,
-    latest_permit_type:
-      row.latest_permit_type ??
-      latestPermit?.permit_type ??
-      latestPermit?.permit_category ??
-      null,
-    latest_permit_desc:
-      row.latest_permit_desc ??
-      latestPermit?.work_description ??
-      latestPermit?.description ??
-      null,
-    building_permit_number:
-      row.building_permit_number ??
-      latestPermit?.permit_number ??
-      latestPermit?.permit_id ??
-      null,
+    has_alcohol_license: row.has_alcohol_license ?? false,
+    alcohol_license_details: Array.isArray(row.alcohol_license_details) ? row.alcohol_license_details : [],
+    alcohol_license_status: row.alcohol_license_status ?? "None",
+    latest_permit_date: row.latest_permit_date ?? row.permit_issue_date ?? null,
+    latest_permit_type: row.latest_permit_type ?? null,
+    latest_permit_desc: row.latest_permit_desc ?? null,
+    building_permit_number: row.building_permit_number ?? null,
     lat,
     lon,
     // Normalize score fields to numbers where possible

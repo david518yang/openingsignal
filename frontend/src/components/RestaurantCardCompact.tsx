@@ -31,7 +31,6 @@ import {
   Mail,
   Loader2,
 } from "lucide-react";
-import Image from "next/image";
 import { useState, useMemo, useEffect, type MouseEvent } from "react";
 
 interface RestaurantCardCompactProps {
@@ -251,9 +250,6 @@ function SignalIconsCompact({
   signals: any[];
   restaurant: Restaurant;
 }) {
-  const gmaps = (restaurant.evidence as any)?.google_maps;
-  const hasGmaps = gmaps?.found || !!gmaps?.rating;
-
   // Define signal order from earliest to latest in the restaurant opening lifecycle
   // Core business signals first, then web presence signals
   const signalOrder = ['caSos', 'buildingPermit', 'cubEntitlement', 'abcLicense', 'healthInspection', 'instagram', 'yelp', 'website', 'facebook', 'phone'];
@@ -322,27 +318,6 @@ function SignalIconsCompact({
         );
       })}
 
-      {/* Google Maps last - only show if present */}
-      {hasGmaps && (
-        <div
-          className="relative flex h-3.5 w-3.5 items-center justify-center flex-shrink-0 mr-0.5"
-          title={`Google Maps: ${gmaps.business_status || "Found"}${
-            gmaps.rating ? ` | ★${gmaps.rating}` : ""
-          }${
-            gmaps.user_rating_count
-              ? ` (${gmaps.user_rating_count} reviews)`
-              : ""
-          }`}
-        >
-          <Image
-            src="/gmaps.png"
-            alt="Google Maps"
-            width={14}
-            height={14}
-            className="h-3.5 w-3.5 object-contain"
-          />
-        </div>
-      )}
     </div>
   );
 }
@@ -673,12 +648,7 @@ export function RestaurantCardCompact({
               tags.push({ label: "Alcohol", className: "bg-purple-50 text-purple-700 border-purple-200" });
             }
 
-            // 5. Zoning filing
-            if ((restaurant.evidence as any)?.cub_entitlement) {
-              tags.push({ label: "Zoning Filed", className: "bg-violet-50 text-violet-700 border-violet-200" });
-            }
-
-            // 6. Home-based
+            // 5. Home-based
             if (homeBasedBusiness) {
               tags.push({ label: "Home-Based", className: "bg-orange-50 text-orange-700 border-orange-200" });
             }
