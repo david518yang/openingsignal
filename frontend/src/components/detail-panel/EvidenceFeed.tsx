@@ -416,9 +416,9 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
     .filter((entry): entry is NormalizedWebResearchSignal => Boolean(entry));
 
   return {
-    summary,
-    openingDateText: opening.text,
-    openingDateMeta: opening.meta,
+    summary: summary ?? undefined,
+    openingDateText: opening.text ?? undefined,
+    openingDateMeta: opening.meta ?? undefined,
     sourcesAnalyzed: normalizeNumber(payload.sources_analyzed),
     website: ownWebsite,
     socialMediaPages,
@@ -849,7 +849,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   if (hasWebResearchContent) {
     cards.push({
       type: "web_research",
-      date: normalizedWebResearch.openingDateText,
+      date: normalizedWebResearch.openingDateText ?? null,
       sortOrder: 0,
       render: () => {
         const sourceDomainGroups = getSourceDomainGroups(normalizedWebResearch.sources);
@@ -1014,7 +1014,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   </a>
                 )}
 
-                {socialDisplay && (
+                {socialDisplay && singleSocial && (
                   <a
                     href={singleSocial.url}
                     target="_blank"
