@@ -934,7 +934,7 @@ export function RestaurantCard({
                       evidenceSos?.filing_agent ||
                       evidenceSos?.principal_address) && (
                       <div className="p-2.5 bg-gray-50 border border-gray-200 rounded-md space-y-1">
-                        {evidenceSos?.entity_name && (
+                        {typeof evidenceSos?.entity_name === "string" && evidenceSos.entity_name && (
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-gray-600">
                               Entity:
@@ -944,7 +944,7 @@ export function RestaurantCard({
                             </span>
                           </div>
                         )}
-                        {evidenceSos?.filing_agent && (
+                        {typeof evidenceSos?.filing_agent === "string" && evidenceSos.filing_agent && (
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-gray-600">
                               Filing Agent:
@@ -954,7 +954,7 @@ export function RestaurantCard({
                             </span>
                           </div>
                         )}
-                        {evidenceSos?.principal_address && (
+                        {typeof evidenceSos?.principal_address === "string" && evidenceSos.principal_address && (
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-gray-600">
                               Address:

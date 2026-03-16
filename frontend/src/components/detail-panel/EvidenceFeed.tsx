@@ -549,12 +549,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               </span>
             )}
           </div>
-          {evidenceSos?.principal_address && (
+          {typeof evidenceSos?.principal_address === "string" && evidenceSos.principal_address && (
             <p className="text-[11px] text-gray-500 mt-1">
               {evidenceSos.principal_address}
             </p>
           )}
-          {evidenceSos?.filing_agent &&
+          {typeof evidenceSos?.filing_agent === "string" &&
             evidenceSos.filing_agent !== "Good" && (
               <p className="text-[11px] text-gray-500 mt-0.5">
                 Filing Agent: {evidenceSos.filing_agent}
@@ -834,10 +834,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const gmaps = evidence?.google_maps;
   const gmapsHasPlace = gmaps && gmaps.place_id;
   if (gmapsHasPlace) {
-    const gmapsPhone = gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone;
-    const gmapsWebsite = gmaps.website ?? gmaps.website_url;
-    const gmapsUrl = gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url;
-    const gmapsAddress = gmaps.address ?? gmaps.formatted_address;
+    const rawGmapsPhone = gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone;
+    const gmapsPhone = typeof rawGmapsPhone === "string"
+      ? rawGmapsPhone
+      : rawGmapsPhone && typeof rawGmapsPhone === "object" && rawGmapsPhone.number
+        ? String(rawGmapsPhone.number)
+        : null;
+    const gmapsWebsite = typeof (gmaps.website ?? gmaps.website_url) === "string" ? (gmaps.website ?? gmaps.website_url) : null;
+    const gmapsUrl = typeof (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) === "string" ? (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) : null;
+    const rawGmapsAddress = gmaps.address ?? gmaps.formatted_address;
+    const gmapsAddress = typeof rawGmapsAddress === "string" ? rawGmapsAddress : null;
     const closedBusinesses: any[] = Array.isArray(gmaps.closed_businesses_at_address)
       ? gmaps.closed_businesses_at_address
       : [];
@@ -850,17 +856,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         <div key="gmaps">
           <CardHeader icon={Store} title="Google Maps" />
           <div className="flex items-center gap-2 flex-wrap text-xs">
-            {gmaps.business_status && (
+            {typeof gmaps.business_status === "string" && gmaps.business_status && (
               <StatusBadge
                 status={gmaps.business_status}
                 positiveValues={["operational"]}
                 warningValues={["closed"]}
               />
             )}
-            {gmaps.rating && (
+            {(typeof gmaps.rating === "number" || typeof gmaps.rating === "string") && gmaps.rating && (
               <span className="text-gray-700">
                 ★ {gmaps.rating}
-                {gmaps.user_rating_count && (
+                {(typeof gmaps.user_rating_count === "number" || typeof gmaps.user_rating_count === "string") && gmaps.user_rating_count && (
                   <span className="text-gray-500">
                     {" "}
                     ({gmaps.user_rating_count} reviews)
