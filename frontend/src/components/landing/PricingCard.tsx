@@ -80,7 +80,7 @@ const tiers: Record<"basic" | "pro" | "team", TierConfig> = {
     name: "Team",
     kicker: "For teams",
     description:
-      "Unlimited territories, CRM integration, & priority support. Built for teams that scale",
+      "Unlimited territories, priority support, & dedicated onboarding. Built for teams that scale",
     monthlyPrice: 89,
     annualPrice: 64,
     perUser: true,
@@ -89,7 +89,7 @@ const tiers: Record<"basic" | "pro" | "team", TierConfig> = {
       { label: "Everything in Pro", icon: Layers },
       { label: "Unlimited territories", icon: Globe },
       { label: "Priority support", icon: Headset },
-      { label: "CRM integration", icon: Plug },
+      { label: "Dedicated onboarding", icon: Plug },
     ],
   },
 };

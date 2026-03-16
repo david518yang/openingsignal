@@ -54,6 +54,8 @@ import {
   RefreshCw,
   Gavel,
   Bookmark,
+  UserRound,
+  DoorOpen,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -184,10 +186,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   // Filter button configuration with explanations
   const primaryFilters = [
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
-    { key: 'openingThisMonth' as const, label: 'This Month', icon: CalendarDays, tooltip: 'Opening within 30 days - prime time to reach out' },
-    { key: 'openingSoon' as const, label: '60 Days', icon: CalendarRange, tooltip: 'Opening within 60 days - build your pipeline' },
-    { key: 'hasPhone' as const, label: 'Has Phone', icon: Phone, tooltip: 'Has a phone number on file' },
-    { key: 'strongSignal' as const, label: 'Strong', icon: TrendingUp, tooltip: 'High-quality lead with 70%+ signal score' },
+    { key: 'nowOpen' as const, label: 'Newly Open', icon: DoorOpen, tooltip: 'Newly opened - may still need vendors' },
+    { key: 'hasPhone' as const, label: 'Has Contact', icon: UserRound, tooltip: 'Has contact info on file' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
@@ -1259,27 +1259,27 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
         {/* Mobile Quick Filters */}
         <div className="px-3 py-2 bg-white border-b border-gray-200">
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {/* Primary Filters */}
             {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
               <button
                 key={key}
                 onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
                 title={tooltip}
-                className={`inline-flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border transition-colors ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-full border whitespace-nowrap transition-colors ${
                   quickFilters[key]
                     ? "bg-blue-100 border-blue-300 text-blue-700"
                     : "bg-gray-50 border-gray-200 text-gray-600"
                 }`}
               >
-                <Icon className="w-3 h-3" />
+                <Icon className="w-3 h-3 shrink-0" />
                 {label}
               </button>
             ))}
             {hasActiveQuickFilters && (
               <button
                 onClick={handleClearAllFilters}
-                className="col-span-3 inline-flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium rounded-full border border-gray-200 text-gray-500 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-full border border-gray-200 text-gray-500 whitespace-nowrap transition-colors"
               >
                 <X className="w-3 h-3" />
                 Clear
@@ -1632,26 +1632,26 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
               </div>
 
               {/* Quick Filter Buttons */}
-              <div className="grid grid-cols-3 gap-1.5 pt-2">
+              <div className="flex flex-wrap gap-1.5 pt-2">
                 {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
                   <button
                     key={key}
                     onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
                     title={tooltip}
-                    className={`inline-flex w-full items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-full border whitespace-nowrap transition-colors ${
                       quickFilters[key]
                         ? "bg-blue-100 border-blue-300 text-blue-700"
                         : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
                     }`}
                   >
-                    <Icon className="w-3 h-3" />
+                    <Icon className="w-3 h-3 shrink-0" />
                     {label}
                   </button>
                 ))}
                 {hasActiveQuickFilters && (
                   <button
                     onClick={handleClearAllFilters}
-                    className="col-span-3 inline-flex items-center justify-center gap-1 px-2.5 py-1 text-xs font-medium rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-full border border-gray-200 text-gray-500 whitespace-nowrap hover:bg-gray-100 hover:text-gray-700 transition-colors"
                   >
                     <X className="w-3 h-3" />
                     Clear

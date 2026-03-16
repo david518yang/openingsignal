@@ -30,7 +30,7 @@ export default function WhatItDoesSection() {
       icon: "/icons/contact-mail.png",
       title: "Direct contact to decision makers",
       description:
-        "Verified names, emails, and phone numbers attached to every lead. Export ready for your CRM",
+        "Verified names, emails, and phone numbers attached to every lead. Export ready as CSV",
       visual: "enrichment",
     },
   ];

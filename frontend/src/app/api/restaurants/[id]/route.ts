@@ -25,6 +25,7 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "health_inspection",
   "web_presence",
   "web_research",
+  "fbn_filing",
 ]);
 
 const MULTI_EVIDENCE_SOURCES = new Set([

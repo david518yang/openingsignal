@@ -17,12 +17,7 @@ const faqs = [
   {
     question: "Can I try it before committing?",
     answer:
-      "Yes! We offer a 30-day free trial so you can see the quality of leads in your territory before committing to a subscription. No credit card required.",
-  },
-  {
-    question: "Do you integrate with my CRM?",
-    answer:
-      "Currently, you can export leads as CSV files for easy import into any CRM. Direct integrations with Salesforce, HubSpot, and other major CRMs are on our roadmap and coming soon.",
+      "Yes! We offer a 30-day free trial so you can see the quality of leads in your territory before committing to a subscription.",
   },
 ];
 

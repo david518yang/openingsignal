@@ -500,7 +500,7 @@ export default function LandingPage() {
           </motion.div>
         </section>
 
-        <section className="px-4 pb-10 sm:px-8 sm:pb-14 lg:px-14">
+        <section className="hidden px-4 pb-10 sm:px-8 sm:pb-14 lg:px-14">
           <div className="mx-auto max-w-7xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm lg:p-7">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
@@ -682,7 +682,7 @@ export default function LandingPage() {
 
         <section className="px-4 pb-12 sm:px-8 sm:pb-16 lg:px-14">
           <motion.div
-            className="mx-auto max-w-7xl overflow-hidden rounded-3xl border border-slate-900 bg-slate-900 px-6 py-10 text-white shadow-xl shadow-slate-900/25 sm:px-10"
+            className="mx-auto max-w-7xl overflow-hidden rounded-3xl border border-slate-200 bg-white px-6 py-10 text-slate-900 shadow-sm sm:px-10"
             initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.35 }}
@@ -691,12 +691,8 @@ export default function LandingPage() {
               ease: [0.25, 0.46, 0.45, 0.94],
             }}
           >
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-200">
-              Run outbound on signals you can trust
-            </p>
-            <h3 className="mt-2 max-w-3xl text-2xl font-semibold leading-tight sm:text-4xl">
-              Turn verified restaurant demand into pipeline before competitors
-              even know the deal exists.
+            <h3 className="max-w-3xl text-2xl font-semibold leading-tight sm:text-4xl">
+              Every new restaurant in your market, tracked through every stage of the preopening process. Try a month free.
             </h3>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <button
@@ -707,7 +703,7 @@ export default function LandingPage() {
                   });
                   router.push(session ? "/restaurantmap" : "/sign-up");
                 }}
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-400"
+                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
               >
                 Open RestaurantMap
                 <ArrowUpRight
@@ -725,25 +721,11 @@ export default function LandingPage() {
                     cta_location: "final",
                   });
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/20"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md"
               >
                 Talk to Sales
                 <Calendar size={16} />
               </a>
-            </div>
-            <div className="mt-5 flex flex-wrap items-center gap-4 text-xs text-slate-200">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 size={14} className="text-emerald-300" />
-                Start free with live territory filters
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 size={14} className="text-emerald-300" />
-                No credit card required
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 size={14} className="text-emerald-300" />
-                CRM export-ready opportunities
-              </span>
             </div>
           </motion.div>
         </section>

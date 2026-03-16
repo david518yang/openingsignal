@@ -25,6 +25,10 @@ import {
   Phone,
   Building2,
   Globe2,
+  ScrollText,
+  Instagram,
+  Globe,
+  Link,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -48,6 +52,10 @@ const typeAccentColors: Record<string, string> = {
   google_maps: "border-l-green-400",
   web_research: "border-l-orange-400",
   restaurant_info: "border-l-slate-400",
+  fbn_filing: "border-l-indigo-400",
+  instagram: "border-l-pink-400",
+  website: "border-l-cyan-400",
+  web_presence: "border-l-emerald-400",
 };
 
 type CanonicalEvidenceSource = Record<string, unknown> | null;
@@ -299,7 +307,9 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
     for (const entry of payload.social_media_pages as unknown[]) {
       if (!entry || typeof entry !== "object") continue;
       const platform = normalizePlatform((entry as Record<string, unknown>).platform);
-      const url = normalizeUrl((entry as Record<string, unknown>).url);
+      const rawUrlValue = toStringValue((entry as Record<string, unknown>).url);
+      if (!rawUrlValue || !rawUrlValue.includes(".")) continue;
+      const url = normalizeUrl(rawUrlValue);
       if (!url) continue;
 
       socialFromResearch.push({
@@ -656,6 +666,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Health Inspection ---
   const health = evidence?.health_inspection?.inspections;
+  const healthLastScore = evidence?.health_inspection?.last_score;
   if (health && Array.isArray(health) && health.length > 0) {
     const sortedHealth = [...health].sort((a: any, b: any) => {
       const dateA = new Date(a.inspection_date || a.date || 0).getTime();
@@ -667,6 +678,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       const inspectionDate =
         inspection.inspection_date || inspection.date;
       const grade = inspection.grade || inspection.result;
+      const score =
+        inspection.score ?? inspection.inspection_score ?? (idx === 0 ? healthLastScore : undefined);
+      const numericScore = typeof score === "number" ? score : typeof score === "string" ? Number(score) : undefined;
+      const validScore = numericScore !== undefined && Number.isFinite(numericScore) ? numericScore : undefined;
 
       cards.push({
         type: "health_inspection",
@@ -693,6 +708,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 >
                   Grade: {grade}
                 </span>
+              )}
+              {validScore !== undefined && (
+                <span className="text-gray-600">Score: {validScore}</span>
               )}
             </div>
           </div>
@@ -761,13 +779,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // --- Business License ---
   if (evidence?.business_license) {
     const bl = evidence.business_license;
+    const laCityData = bl.la_city_data ?? bl;
+    const naicsDesc = laCityData?.naics_description ?? laCityData?.naics_code_description ?? bl.naics_description;
+    const ownerName = laCityData?.owner_name ?? laCityData?.business_owner ?? bl.owner_name;
+    const locationStartDate = laCityData?.location_start_date ?? bl.location_start_date;
+    const councilDistrict = laCityData?.council_district ?? bl.council_district;
     cards.push({
       type: "business_license",
-      date: null,
+      date: locationStartDate || null,
       sortOrder: 0,
       render: () => (
         <div key="biz-lic">
-          <CardHeader icon={Building2} title="Business License" />
+          <CardHeader icon={Building2} title="Business License" date={locationStartDate} />
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {bl.license_number && (
               <span className="text-gray-900 font-medium font-mono">
@@ -793,6 +816,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               </span>
             )}
           </div>
+          {naicsDesc && (
+            <p className="text-[11px] text-gray-600 mt-1">{naicsDesc}</p>
+          )}
+          {ownerName && (
+            <p className="text-[11px] text-gray-500 mt-0.5">Owner: {ownerName}</p>
+          )}
+          {councilDistrict && (
+            <p className="text-[11px] text-gray-500 mt-0.5">Council District: {councilDistrict}</p>
+          )}
         </div>
       ),
     });
@@ -800,7 +832,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Google Maps ---
   const gmaps = evidence?.google_maps;
-  if (gmaps) {
+  const gmapsHasPlace = gmaps && gmaps.place_id;
+  if (gmapsHasPlace) {
+    const gmapsPhone = gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone;
+    const gmapsWebsite = gmaps.website ?? gmaps.website_url;
+    const gmapsUrl = gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url;
+    const gmapsAddress = gmaps.address ?? gmaps.formatted_address;
+    const closedBusinesses: any[] = Array.isArray(gmaps.closed_businesses_at_address)
+      ? gmaps.closed_businesses_at_address
+      : [];
+
     cards.push({
       type: "google_maps",
       date: null,
@@ -828,6 +869,56 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               </span>
             )}
           </div>
+          {gmapsPhone && (
+            <a
+              href={`tel:${String(gmapsPhone).replace(/\D/g, "")}`}
+              className="flex items-center gap-1 text-[11px] text-blue-700 hover:underline mt-1"
+            >
+              <Phone className="w-3 h-3" />
+              {gmapsPhone}
+            </a>
+          )}
+          {gmapsAddress && (
+            <p className="text-[11px] text-gray-500 mt-0.5">{gmapsAddress}</p>
+          )}
+          {(gmapsWebsite || gmapsUrl) && (
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
+              {gmapsWebsite && (
+                <a
+                  href={String(gmapsWebsite).startsWith("http") ? gmapsWebsite : `https://${gmapsWebsite}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+                >
+                  <Globe2 className="w-3 h-3" />
+                  Website
+                  <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+                </a>
+              )}
+              {gmapsUrl && (
+                <a
+                  href={gmapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+                >
+                  <Store className="w-3 h-3" />
+                  Google Maps
+                  <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+                </a>
+              )}
+            </div>
+          )}
+          {closedBusinesses.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 mt-1.5">
+              <span className="text-[10px] text-gray-400">Previously:</span>
+              {closedBusinesses.slice(0, 3).map((biz: any, i: number) => (
+                <span key={i} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-gray-100 text-gray-500 border border-gray-200">
+                  {biz.name || biz.business_name || "Closed business"}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       ),
     });
@@ -853,11 +944,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => {
         const sourceDomainGroups = getSourceDomainGroups(normalizedWebResearch.sources);
-        const isSingleSocial =
-          normalizedWebResearch.socialMediaPages.length === 1;
-        const singleSocial = isSingleSocial
-          ? normalizedWebResearch.socialMediaPages[0]
-          : null;
+        const knownSocials = normalizedWebResearch.socialMediaPages.filter((s) => {
+          const p = s.platform.toLowerCase();
+          return p !== "unknown" && p !== "source" && p.length > 0;
+        });
+        const isSingleSocial = knownSocials.length === 1;
+        const singleSocial = isSingleSocial ? knownSocials[0] : null;
         const socialHandle =
           singleSocial?.handle ??
           extractSocialHandle(singleSocial?.platform || "", singleSocial?.url || "");
@@ -1036,38 +1128,46 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               </div>
             )}
 
-            {normalizedWebResearch.socialMediaPages.length > 1 && (
-              <div>
-                <p className="text-[11px] text-gray-500 mb-1.5">Social channels</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {normalizedWebResearch.socialMediaPages
-                    .slice(0, 6)
-                    .map((social, idx) => {
-                      const { icon } = getSourceIconAndDomain(social.url);
-                      const handle = social.handle ?? extractSocialHandle(social.platform, social.url);
-                      const label = formatSocialLabel(social.platform, handle);
-                      return (
-                        <a
-                          key={`${social.platform}-${idx}`}
-                          href={social.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-sky-50 border border-sky-100 text-[11px] text-sky-700 hover:bg-sky-100 transition-colors"
-                        >
-                          {icon && (
-                            <img
-                              src={icon}
-                              alt=""
-                              className="w-3 h-3 object-contain"
-                            />
-                          )}
-                          <span className="font-medium">{label}</span>
-                        </a>
-                      );
-                    })}
+            {normalizedWebResearch.socialMediaPages.length > 1 && (() => {
+              const validSocials = normalizedWebResearch.socialMediaPages
+                .filter((s) => {
+                  const p = s.platform.toLowerCase();
+                  return p !== "unknown" && p !== "source" && p.length > 0;
+                });
+              if (validSocials.length === 0) return null;
+              return (
+                <div>
+                  <p className="text-[11px] text-gray-500 mb-1.5">Social channels</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {validSocials
+                      .slice(0, 6)
+                      .map((social, idx) => {
+                        const { icon } = getSourceIconAndDomain(social.url);
+                        const handle = social.handle ?? extractSocialHandle(social.platform, social.url);
+                        const label = formatSocialLabel(social.platform, handle);
+                        return (
+                          <a
+                            key={`${social.platform}-${idx}`}
+                            href={social.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-sky-50 border border-sky-100 text-[11px] text-sky-700 hover:bg-sky-100 transition-colors"
+                          >
+                            {icon && (
+                              <img
+                                src={icon}
+                                alt=""
+                                className="w-3 h-3 object-contain"
+                              />
+                            )}
+                            <span className="font-medium">{label}</span>
+                          </a>
+                        );
+                      })}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {normalizedWebResearch.deliveryApps.length > 0 && (
               <div>
@@ -1094,6 +1194,281 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         );
       },
     });
+  }
+
+  // --- FBN Filing ---
+  const fbnFiling = evidence?.fbn_filing;
+  if (fbnFiling) {
+    const fbn = fbnFiling.la_county_fbn ?? fbnFiling;
+    const filingNumber = fbn.filing_number ?? fbn.fbn_number ?? fbnFiling.filing_number;
+    const fbnStatus = fbn.status ?? fbnFiling.status;
+    const businessName = fbn.business_name ?? fbnFiling.business_name;
+    const registeredOwner = fbn.registered_owner ?? fbn.owner_name ?? fbnFiling.registered_owner;
+    const filingType = fbn.filing_type ?? fbnFiling.filing_type;
+    const filedDate = fbn.filed_date ?? fbn.filing_date ?? fbnFiling.filed_date ?? fbnFiling.filing_date;
+
+    cards.push({
+      type: "fbn_filing",
+      date: filedDate || null,
+      sortOrder: 0,
+      render: () => (
+        <div key="fbn-filing">
+          <CardHeader icon={ScrollText} title="FBN Filing" date={filedDate} />
+          {businessName && (
+            <p className="text-sm font-medium text-gray-900 mb-1">{businessName}</p>
+          )}
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            {filingNumber && (
+              <span className="text-gray-900 font-medium font-mono">{filingNumber}</span>
+            )}
+            {fbnStatus && (
+              <StatusBadge
+                status={fbnStatus}
+                positiveValues={["active", "filed"]}
+                warningValues={["expired", "abandoned"]}
+              />
+            )}
+            {filingType && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                {filingType}
+              </span>
+            )}
+          </div>
+          {registeredOwner && (
+            <p className="text-[11px] text-gray-500 mt-1">Owner: {registeredOwner}</p>
+          )}
+        </div>
+      ),
+    });
+  }
+
+  // --- Instagram ---
+  const instagramEvidence = evidence?.instagram;
+  if (instagramEvidence) {
+    const igUrl = instagramEvidence.url;
+    const igNote = instagramEvidence.note;
+
+    if (igUrl || igNote) {
+      cards.push({
+        type: "instagram",
+        date: null,
+        sortOrder: 0,
+        render: () => (
+          <div key="instagram">
+            <CardHeader icon={Instagram} title="Instagram" />
+            {igUrl && (
+              <a
+                href={String(igUrl).startsWith("http") ? igUrl : `https://${igUrl}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-pink-700 hover:underline"
+              >
+                <Link className="w-3 h-3" />
+                <span className="truncate">{String(igUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
+                <ExternalLink className="w-2.5 h-2.5 opacity-75 flex-shrink-0" />
+              </a>
+            )}
+            {igNote && (
+              <p className="text-[11px] text-gray-600 mt-1">{igNote}</p>
+            )}
+          </div>
+        ),
+      });
+    }
+  }
+
+  // --- Website ---
+  const websiteEvidence = evidence?.website;
+  if (websiteEvidence) {
+    const siteUrl = websiteEvidence.url;
+
+    if (siteUrl) {
+      cards.push({
+        type: "website",
+        date: null,
+        sortOrder: 0,
+        render: () => (
+          <div key="website">
+            <CardHeader icon={Globe2} title="Website" />
+            <a
+              href={String(siteUrl).startsWith("http") ? siteUrl : `https://${siteUrl}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] hover:border-cyan-300 transition-colors"
+            >
+              <Globe2 className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="truncate">{String(siteUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
+              <ExternalLink className="w-3 h-3 opacity-75 flex-shrink-0" />
+            </a>
+          </div>
+        ),
+      });
+    }
+  }
+
+  // --- Web Presence ---
+  const webPresence = evidence?.web_presence;
+  if (webPresence) {
+    const wpWebsiteRaw = webPresence.official_website?.url ?? webPresence.website_url ?? webPresence.website;
+    const wpWebsite = typeof wpWebsiteRaw === "string" && wpWebsiteRaw.includes(".") ? wpWebsiteRaw : null;
+    const wpSocialMediaRaw = webPresence.social_media && typeof webPresence.social_media === "object"
+      ? webPresence.social_media
+      : null;
+    // Extract social accounts from either flat {instagram: {url}} or nested claude_analysis.accounts_found
+    const wpSocialMedia: Record<string, { url?: string; handle?: string }> | null = (() => {
+      if (!wpSocialMediaRaw) return null;
+      const raw = wpSocialMediaRaw as Record<string, unknown>;
+      // Check for nested claude_analysis.accounts_found structure
+      const claudeAnalysis = raw.claude_analysis as Record<string, unknown> | undefined;
+      const accountsFound = claudeAnalysis?.accounts_found;
+      if (Array.isArray(accountsFound) && accountsFound.length > 0) {
+        const result: Record<string, { url?: string; handle?: string }> = {};
+        for (const acct of accountsFound as any[]) {
+          if (!acct?.platform || !acct?.url) continue;
+          const p = String(acct.platform).toLowerCase();
+          result[p] = { url: acct.url, handle: acct.handle };
+        }
+        return Object.keys(result).length > 0 ? result : null;
+      }
+      // Flat structure: {instagram: {url: "..."}}
+      const WP_SM_KEYS = new Set(["instagram", "facebook", "twitter", "x", "tiktok", "yelp", "linkedin", "youtube", "pinterest", "snapchat", "threads"]);
+      const flat: Record<string, { url?: string; handle?: string }> = {};
+      for (const [key, val] of Object.entries(raw)) {
+        if (!WP_SM_KEYS.has(key.toLowerCase())) continue;
+        if (typeof val === "string" && val.includes(".")) {
+          flat[key] = { url: val };
+        } else if (val && typeof val === "object" && (val as any).url) {
+          flat[key] = val as { url?: string; handle?: string };
+        }
+      }
+      return Object.keys(flat).length > 0 ? flat : null;
+    })();
+    const wpVerifiedSources: any[] = (Array.isArray(webPresence.verified_sources)
+      ? webPresence.verified_sources
+      : []).filter((src: any) => {
+        if (!src || typeof src !== "object") return false;
+        const title = typeof src.title === "string" ? src.title : "";
+        const url = typeof src.url === "string" ? src.url : "";
+        return title.length > 0 || url.length > 0;
+      });
+    const wpEmails: string[] = Array.isArray(webPresence.emails)
+      ? webPresence.emails.filter((e: unknown) => typeof e === "string")
+      : typeof webPresence.email === "string"
+        ? [webPresence.email]
+        : [];
+    const wpSearchQuality = webPresence.search_quality_score ?? webPresence.searchQualityScore;
+    const KNOWN_SOCIAL_PLATFORMS = new Set([
+      "instagram", "facebook", "twitter", "x", "tiktok", "yelp",
+      "linkedin", "youtube", "pinterest", "snapchat", "threads",
+    ]);
+    const wpSocialPlatforms: string[] = Array.isArray(webPresence.social_platforms)
+      ? webPresence.social_platforms
+          .filter((p: unknown) => typeof p === "string")
+          .filter((p: string) => KNOWN_SOCIAL_PLATFORMS.has(p.toLowerCase()))
+      : [];
+
+    const hasSocialEntries = wpSocialMedia && Object.keys(wpSocialMedia).length > 0;
+    const hasContent = wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0 || wpVerifiedSources.length > 0 || wpEmails.length > 0 || wpSearchQuality != null;
+
+    if (hasContent) {
+      cards.push({
+        type: "web_presence",
+        date: null,
+        sortOrder: 0,
+        render: () => (
+          <div key="web-presence" className="space-y-1.5">
+            <CardHeader icon={Globe} title="Web Presence" />
+            {wpWebsite && (
+              <a
+                href={String(wpWebsite).startsWith("http") ? wpWebsite : `https://${wpWebsite}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] hover:border-emerald-300 transition-colors w-full min-w-0"
+              >
+                <Globe2 className="w-3.5 h-3.5 flex-shrink-0" />
+                <span className="truncate font-medium">{String(wpWebsite).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
+                <ExternalLink className="w-3 h-3 opacity-75 flex-shrink-0" />
+              </a>
+            )}
+            {hasSocialEntries && (
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(wpSocialMedia!).map(([platform, data]) => {
+                  const url = data?.url;
+                  if (!url) return null;
+                  const isInstagram = platform.toLowerCase() === "instagram";
+                  return (
+                    <a
+                      key={platform}
+                      href={String(url).startsWith("http") ? url : `https://${url}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] transition-colors ${
+                        isInstagram
+                          ? "bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white hover:from-purple-600 hover:via-pink-600 hover:to-orange-500"
+                          : "bg-sky-50 border border-sky-100 text-sky-700 hover:bg-sky-100"
+                      }`}
+                    >
+                      {isInstagram && <Instagram className="w-3 h-3" />}
+                      <span className="font-medium capitalize">{platform}</span>
+                      {!isInstagram && <ExternalLink className="w-2.5 h-2.5 opacity-50" />}
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+            {!hasSocialEntries && wpSocialPlatforms.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {wpSocialPlatforms.map((p) => (
+                  <Badge key={p} variant="outline" className="text-[10px] capitalize">{p}</Badge>
+                ))}
+              </div>
+            )}
+            {wpVerifiedSources.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {wpVerifiedSources.slice(0, 5).map((src: any, i: number) => {
+                  const srcUrl = src?.url;
+                  const srcTitle = src?.title || (srcUrl ? domainFromUrl(String(srcUrl).startsWith("http") ? srcUrl : `https://${srcUrl}`) : null) || "Source";
+                  return srcUrl ? (
+                    <a
+                      key={i}
+                      href={String(srcUrl).startsWith("http") ? srcUrl : `https://${srcUrl}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 transition-colors"
+                    >
+                      {srcTitle}
+                      <ExternalLink className="w-2.5 h-2.5 opacity-50" />
+                    </a>
+                  ) : (
+                    <span key={i} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-slate-100 text-slate-600 border border-slate-200">
+                      {srcTitle}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {wpEmails.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {wpEmails.slice(0, 3).map((email) => (
+                  <a
+                    key={email}
+                    href={`mailto:${email}`}
+                    className="text-[11px] text-blue-700 hover:underline"
+                  >
+                    {email}
+                  </a>
+                ))}
+              </div>
+            )}
+            {wpSearchQuality != null && (
+              <p className="text-[10px] text-gray-400">
+                Search quality: {typeof wpSearchQuality === "number" ? `${Math.round(wpSearchQuality * (wpSearchQuality <= 1 ? 100 : 1))}%` : wpSearchQuality}
+              </p>
+            )}
+          </div>
+        ),
+      });
+    }
   }
 
   // --- Restaurant Info (phones, emails, description, tags) ---
