@@ -26,6 +26,7 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "web_presence",
   "web_research",
   "fbn_filing",
+  "instagram_analysis",
 ]);
 
 const MULTI_EVIDENCE_SOURCES = new Set([

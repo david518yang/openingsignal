@@ -29,6 +29,8 @@ import {
   Instagram,
   Globe,
   Link,
+  Camera,
+  CheckCircle,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -54,6 +56,7 @@ const typeAccentColors: Record<string, string> = {
   restaurant_info: "border-l-slate-400",
   fbn_filing: "border-l-indigo-400",
   instagram: "border-l-pink-400",
+  instagram_analysis: "border-l-fuchsia-400",
   website: "border-l-cyan-400",
   web_presence: "border-l-emerald-400",
 };
@@ -1475,6 +1478,115 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         ),
       });
     }
+  }
+
+  // --- Instagram Analysis ---
+  const igAnalysis = evidence?.instagram_analysis;
+  if (igAnalysis && typeof igAnalysis === "object") {
+    const ig = igAnalysis as Record<string, any>;
+    const igAccount = ig.account || {};
+    const igSummary = ig.summary || {};
+    const igHandle = igAccount.handle || ig.handle;
+    const igProfileUrl = igAccount.profile_url || ig.profile_url;
+    const igFollowers = igAccount.followers;
+    const igGrand = igSummary.grand_opening_post;
+    const igConfidence = igSummary.confidence;
+    const igEarliest = igSummary.earliest_visible_post_date;
+
+    const fmtCount = (n: number) =>
+      n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
+        : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K`
+        : String(n);
+
+    cards.push({
+      type: "instagram_analysis",
+      date: ig.fetched_at || null,
+      sortOrder: 5,
+      render: () => (
+        <div key="instagram-analysis" className="space-y-1.5">
+          <CardHeader icon={Camera} title="Instagram Analysis" date={ig.fetched_at} />
+
+          {/* Handle + stats */}
+          <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-[11px]">
+            {igHandle && (
+              <a
+                href={igProfileUrl || `https://instagram.com/${igHandle.replace(/^@/, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-fuchsia-600 hover:underline"
+              >
+                @{igHandle.replace(/^@/, "")}
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
+            )}
+            {igAccount.verified && <CheckCircle className="w-3 h-3 text-fuchsia-500" />}
+            <span className="text-gray-500">
+              {[
+                igFollowers != null && `${fmtCount(igFollowers)} followers`,
+                igAccount.posts_count != null && `${fmtCount(igAccount.posts_count)} posts`,
+                igAccount.category,
+              ].filter(Boolean).join(" · ")}
+            </span>
+            {igConfidence != null && (
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
+                igConfidence >= 0.7 ? "bg-green-100 text-green-700"
+                : igConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
+                : "bg-red-100 text-red-700"
+              }`}>
+                {(igConfidence * 100).toFixed(0)}%
+              </span>
+            )}
+          </div>
+
+          {/* Page summary */}
+          {igSummary.instagram_page_summary && (
+            <p className="text-[11px] text-gray-600">{igSummary.instagram_page_summary}</p>
+          )}
+
+          {/* Opening + grand opening */}
+          {(igSummary.opening_summary || igGrand) && (
+            <div className="p-1.5 bg-fuchsia-50 border border-fuchsia-200 rounded text-[11px] space-y-1">
+              {igSummary.opening_summary && (
+                <p className="text-fuchsia-800">{igSummary.opening_summary}</p>
+              )}
+              {igGrand && (
+                <p className="text-pink-700">
+                  <span className="font-medium">Grand opening:</span>{" "}
+                  {igGrand.posted_at && <>{formatDate(igGrand.posted_at)} — </>}
+                  {igGrand.evidence}
+                  {igGrand.post_url && (
+                    <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 ml-1 text-pink-600 hover:underline">
+                      view <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Notable details */}
+          {igSummary.notable_details?.length > 0 && (
+            <ul className="list-disc list-inside text-[11px] text-gray-600 space-y-0.5">
+              {igSummary.notable_details.map((item: string, i: number) => (
+                <li key={i}>{item}</li>
+              ))}
+            </ul>
+          )}
+
+          {/* Earliest post */}
+          {igEarliest && (
+            <p className="text-[10px] text-gray-400">
+              Earliest post: {formatDate(igEarliest)}
+              {igSummary.earliest_visible_post_url && (
+                <a href={igSummary.earliest_visible_post_url} target="_blank" rel="noopener noreferrer" className="ml-1 text-fuchsia-500 hover:underline">
+                  view <ExternalLink className="w-2.5 h-2.5 inline" />
+                </a>
+              )}
+            </p>
+          )}
+        </div>
+      ),
+    });
   }
 
   // --- Restaurant Info (phones, emails, description, tags) ---
