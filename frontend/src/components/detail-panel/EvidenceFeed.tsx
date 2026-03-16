@@ -1492,6 +1492,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const igGrand = igSummary.grand_opening_post;
     const igConfidence = igSummary.confidence;
     const igEarliest = igSummary.earliest_visible_post_date;
+    const igGallery: Array<{ url: string; post_url?: string; date?: string }> = Array.isArray(ig.gallery) ? ig.gallery : [];
 
     const fmtCount = (n: number) =>
       n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
@@ -1503,60 +1504,63 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       date: ig.fetched_at || null,
       sortOrder: 5,
       render: () => (
-        <div key="instagram-analysis" className="space-y-1.5">
-          <CardHeader icon={Camera} title="Instagram Analysis" date={ig.fetched_at} />
-
-          {/* Handle + stats */}
-          <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-[11px]">
-            {igHandle && (
-              <a
-                href={igProfileUrl || `https://instagram.com/${igHandle.replace(/^@/, "")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-fuchsia-600 hover:underline"
-              >
-                @{igHandle.replace(/^@/, "")}
-                <ExternalLink className="w-2.5 h-2.5" />
-              </a>
-            )}
-            {igAccount.verified && <CheckCircle className="w-3 h-3 text-fuchsia-500" />}
-            <span className="text-gray-500">
-              {[
-                igFollowers != null && `${fmtCount(igFollowers)} followers`,
-                igAccount.posts_count != null && `${fmtCount(igAccount.posts_count)} posts`,
-                igAccount.category,
-              ].filter(Boolean).join(" · ")}
-            </span>
-            {igConfidence != null && (
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium ${
-                igConfidence >= 0.7 ? "bg-green-100 text-green-700"
-                : igConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
-                : "bg-red-100 text-red-700"
-              }`}>
-                {(igConfidence * 100).toFixed(0)}%
-              </span>
-            )}
+        <div key="instagram-analysis" className="space-y-2">
+          {/* Instagram-style header: gradient handle button + follower count */}
+          <div className="flex items-center justify-between">
+            <a
+              href={igProfileUrl || `https://instagram.com/${(igHandle || "").replace(/^@/, "")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-xs font-semibold hover:opacity-90 transition-opacity"
+            >
+              <Instagram className="w-3.5 h-3.5" />
+              @{(igHandle || "").replace(/^@/, "")}
+              {igAccount.verified && <CheckCircle className="w-3 h-3" />}
+            </a>
+            <div className="text-right">
+              {igFollowers != null && (
+                <div>
+                  <span className="text-base font-bold text-gray-900">{fmtCount(igFollowers)}</span>
+                  <span className="text-[10px] text-gray-400 ml-1">followers</span>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Page summary */}
-          {igSummary.instagram_page_summary && (
-            <p className="text-[11px] text-gray-600">{igSummary.instagram_page_summary}</p>
+          {/* Photo grid — 4 images in a row */}
+          {igGallery.length > 0 && (
+            <div className="grid grid-cols-4 gap-1">
+              {igGallery.slice(0, 4).map((img, i) => (
+                <a
+                  key={i}
+                  href={img.post_url || img.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    src={img.url}
+                    alt=""
+                    className="w-full aspect-square object-cover rounded hover:opacity-80 transition-opacity"
+                    loading="lazy"
+                  />
+                </a>
+              ))}
+            </div>
           )}
 
-          {/* Opening + grand opening */}
+          {/* Opening intel — the only text block that matters */}
           {(igSummary.opening_summary || igGrand) && (
-            <div className="p-1.5 bg-fuchsia-50 border border-fuchsia-200 rounded text-[11px] space-y-1">
+            <div className="p-1.5 bg-fuchsia-50 border border-fuchsia-200 rounded text-[11px] space-y-0.5">
               {igSummary.opening_summary && (
                 <p className="text-fuchsia-800">{igSummary.opening_summary}</p>
               )}
               {igGrand && (
                 <p className="text-pink-700">
-                  <span className="font-medium">Grand opening:</span>{" "}
-                  {igGrand.posted_at && <>{formatDate(igGrand.posted_at)} — </>}
-                  {igGrand.evidence}
+                  <span className="font-medium">Opening:</span>{" "}
+                  {igGrand.posted_at && <>{formatDate(igGrand.posted_at)} </>}
                   {igGrand.post_url && (
-                    <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 ml-1 text-pink-600 hover:underline">
-                      view <ExternalLink className="w-2.5 h-2.5" />
+                    <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">
+                      view post <ExternalLink className="w-2.5 h-2.5 inline" />
                     </a>
                   )}
                 </p>
@@ -1564,25 +1568,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             </div>
           )}
 
-          {/* Notable details */}
+          {/* Notable — compact chips */}
           {igSummary.notable_details?.length > 0 && (
-            <ul className="list-disc list-inside text-[11px] text-gray-600 space-y-0.5">
-              {igSummary.notable_details.map((item: string, i: number) => (
-                <li key={i}>{item}</li>
+            <div className="flex flex-wrap gap-1">
+              {igSummary.notable_details.slice(0, 3).map((item: string, i: number) => (
+                <span key={i} className="inline-block text-[10px] text-gray-600 bg-gray-100 rounded-full px-2 py-0.5">
+                  {item}
+                </span>
               ))}
-            </ul>
-          )}
-
-          {/* Earliest post */}
-          {igEarliest && (
-            <p className="text-[10px] text-gray-400">
-              Earliest post: {formatDate(igEarliest)}
-              {igSummary.earliest_visible_post_url && (
-                <a href={igSummary.earliest_visible_post_url} target="_blank" rel="noopener noreferrer" className="ml-1 text-fuchsia-500 hover:underline">
-                  view <ExternalLink className="w-2.5 h-2.5 inline" />
-                </a>
-              )}
-            </p>
+            </div>
           )}
         </div>
       ),
