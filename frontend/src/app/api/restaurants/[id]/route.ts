@@ -226,6 +226,29 @@ function toNumberOrNull(value: unknown): number | null {
   return null;
 }
 
+function safeArray(value: unknown): any[] {
+  if (Array.isArray(value)) return value;
+  if (value === null || value === undefined) return [];
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function toPhoneString(p: unknown): string | null {
+  if (typeof p === "string" && p.trim()) return p.trim();
+  if (p && typeof p === "object" && "number" in p) {
+    const num = (p as any).number;
+    return typeof num === "string" && num.trim() ? num.trim() : null;
+  }
+  return null;
+}
+
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
   if (typeof value === "object") return value;
@@ -373,31 +396,17 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const fallbackEvidence = parseJsonSafe(row.evidence) ?? row.evidence ?? null;
   const evidence =
     evidenceOverride === undefined ? fallbackEvidence : evidenceOverride;
-  const parsedPeople = parseJsonSafe(row.people) ?? row.people ?? null;
-  const people = Array.isArray(parsedPeople)
-    ? parsedPeople.map((p: any) => {
-        if (!p || typeof p !== "object") return p;
-        const sanitized = { ...p };
-        if (sanitized.phone && typeof sanitized.phone !== "string") {
-          sanitized.phone = sanitized.phone.number ? String(sanitized.phone.number) : null;
-        }
-        if (sanitized.email && typeof sanitized.email !== "string") {
-          sanitized.email = sanitized.email.address ? String(sanitized.email.address) : null;
-        }
-        return sanitized;
-      })
-    : parsedPeople;
-  const emails = parseJsonSafe(row.emails);
-  const rawPhoneNumbers =
-    Array.isArray(row.phone_numbers) ? row.phone_numbers : row.phone_numbers ?? [];
-  const phoneNumbers = rawPhoneNumbers.map((p: any) => {
-    if (typeof p === "string") return p;
-    if (p && typeof p === "object" && p.number) return String(p.number);
-    return null;
-  }).filter(Boolean);
-  const tags = Array.isArray(row.tags)
-    ? row.tags.filter((t: unknown) => typeof t === "string")
-    : [];
+  const people = safeArray(row.people).map((p: any) => {
+    if (!p || typeof p !== "object") return p;
+    return {
+      ...p,
+      phone: toPhoneString(p.phone),
+      email: typeof p.email === "string" ? p.email : (p.email?.address ? String(p.email.address) : null),
+    };
+  });
+  const emails = safeArray(row.emails);
+  const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
+  const tags = safeArray(row.tags).filter((t: unknown): t is string => typeof t === "string");
 
   const evidenceAddress =
     evidence && typeof evidence === "object" && "google_maps" in evidence
