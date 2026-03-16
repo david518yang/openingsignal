@@ -173,7 +173,7 @@ export function RestaurantMapView({
           restaurantType: r.restaurant_type || "",
           openingDate: formatOpeningDate(r),
           isOpen: isOperational(r),
-          phone: (r as Restaurant).phone_numbers?.[0] || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
+          phone: (() => { const p = (r as Restaurant).phone_numbers?.[0]; return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
           address: normalizeAddress(r.address),
           selected: selectedRestaurant?.id === r.id,
         },

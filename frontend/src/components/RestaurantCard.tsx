@@ -394,7 +394,7 @@ export function RestaurantCard({
   ).map((p: any) => ({
     name: p.name || "Unknown",
     roles: Array.isArray(p.roles) ? p.roles : p.role ? [p.role] : [],
-    phone: p.phone ?? null,
+    phone: typeof p.phone === "string" ? p.phone : (p.phone && typeof p.phone === "object" && p.phone.number ? String(p.phone.number) : null),
     email: p.email ?? null,
     phone_type: p.phone_type ?? null,
     carrier: p.carrier ?? null,
