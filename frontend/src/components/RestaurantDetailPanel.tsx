@@ -25,7 +25,7 @@ interface RestaurantDetailPanelProps {
   hydrationError?: string | null;
   onRetryHydration?: () => void;
   lookupLimitReached?: boolean;
-  onLookupComplete?: () => void;
+  onLookupComplete?: (lookupCount: number) => void;
 }
 
 export function RestaurantDetailPanel({

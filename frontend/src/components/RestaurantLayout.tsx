@@ -220,7 +220,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const zipcodeSaveRequestVersionRef = useRef(0);
 
   // Plan/tier info for zip code limits
-  const { userTier, lookupCount, lookupLimit, lookupLimitReached, refreshLookupCount } = usePaidStatus();
+  const { userTier, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
   const [showLookupBanner, setShowLookupBanner] = useState(false);
 
   // Analytics refs
@@ -1794,7 +1794,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         }
         onPipelineChange={handlePipelineChange}
         lookupLimitReached={lookupLimitReached}
-        onLookupComplete={() => { setShowLookupBanner(true); refreshLookupCount(); }}
+        onLookupComplete={(count) => { setLookupCount(count); setShowLookupBanner(true); }}
       />
 
       {/* User menu (bottom-right) */}

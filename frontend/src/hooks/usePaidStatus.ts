@@ -383,6 +383,7 @@ export function usePaidStatus() {
     teamInfo,
     refreshTeamInfo,
     lookupCount,
+    setLookupCount,
     lookupLimit,
     lookupLimitReached,
     refreshLookupCount,

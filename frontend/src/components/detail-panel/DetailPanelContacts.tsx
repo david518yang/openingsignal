@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Restaurant, enrichContact } from "@/lib/api";
+import { Restaurant, enrichContact, LookupLimitError } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import {
@@ -23,7 +23,7 @@ interface DetailPanelContactsProps {
   restaurant: Restaurant;
   allPeople: Person[];
   lookupLimitReached?: boolean;
-  onLookupComplete?: () => void;
+  onLookupComplete?: (lookupCount: number) => void;
   userEnrichedNames: Set<string>;
 }
 
@@ -87,11 +87,10 @@ export function DetailPanelContacts({
         });
         return next;
       });
-      onLookupComplete?.();
+      onLookupComplete?.(result.lookupCount ?? 0);
     } catch (err) {
       console.error("Contact enrichment error:", err);
-      const isLimitReached =
-        err instanceof Error && err.message === "LOOKUP_LIMIT_REACHED";
+      const isLimitReached = err instanceof LookupLimitError;
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
@@ -103,7 +102,7 @@ export function DetailPanelContacts({
         return next;
       });
       if (isLimitReached) {
-        onLookupComplete?.();
+        onLookupComplete?.((err as LookupLimitError).lookupCount);
       }
     } finally {
       setSearchingContacts((prev) => {

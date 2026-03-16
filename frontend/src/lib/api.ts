@@ -468,6 +468,17 @@ export interface ContactEnrichmentResult {
   lookupMonth?: string;
 }
 
+export class LookupLimitError extends Error {
+  lookupCount: number;
+  lookupLimit: number;
+  constructor(lookupCount: number, lookupLimit: number) {
+    super("LOOKUP_LIMIT_REACHED");
+    this.name = "LookupLimitError";
+    this.lookupCount = lookupCount;
+    this.lookupLimit = lookupLimit;
+  }
+}
+
 export async function enrichContact(
   params: { restaurantId: string | number; personName: string },
   accessToken?: string
@@ -491,10 +502,10 @@ export async function enrichContact(
     try {
       const parsed = JSON.parse(errorBody);
       if (parsed.code === "LOOKUP_LIMIT_REACHED") {
-        throw new Error("LOOKUP_LIMIT_REACHED");
+        throw new LookupLimitError(parsed.lookupCount ?? 0, parsed.lookupLimit ?? 10);
       }
     } catch (e) {
-      if (e instanceof Error && e.message === "LOOKUP_LIMIT_REACHED") throw e;
+      if (e instanceof LookupLimitError) throw e;
     }
     throw new Error(`Contact enrichment failed: ${response.statusText} - ${errorBody}`);
   }
