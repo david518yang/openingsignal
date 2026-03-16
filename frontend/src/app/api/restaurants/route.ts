@@ -104,6 +104,9 @@ function normalizeRestaurantRow(
   const phoneNumbers = Array.isArray(row.phone_numbers)
     ? row.phone_numbers
     : row.phone_numbers ?? [];
+  const tags = Array.isArray(row.tags)
+    ? row.tags.filter((t: unknown) => typeof t === "string")
+    : [];
 
   const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
   const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
@@ -142,6 +145,7 @@ function normalizeRestaurantRow(
     people,
     emails: Array.isArray(emails) ? emails : [],
     phone_numbers: phoneNumbers,
+    tags,
     has_alcohol_license: row.has_alcohol_license ?? false,
     alcohol_license_details: Array.isArray(row.alcohol_license_details) ? row.alcohol_license_details : [],
     alcohol_license_status: row.alcohol_license_status ?? "None",

@@ -377,6 +377,9 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const emails = parseJsonSafe(row.emails);
   const phoneNumbers =
     Array.isArray(row.phone_numbers) ? row.phone_numbers : row.phone_numbers ?? [];
+  const tags = Array.isArray(row.tags)
+    ? row.tags.filter((t: unknown) => typeof t === "string")
+    : [];
 
   const evidenceAddress =
     evidence && typeof evidence === "object" && "google_maps" in evidence
@@ -446,6 +449,7 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     evidence,
     people,
     phone_numbers: phoneNumbers,
+    tags,
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
         ? row.has_alcohol_license

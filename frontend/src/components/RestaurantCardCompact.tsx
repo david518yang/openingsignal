@@ -657,6 +657,7 @@ export function RestaurantCardCompact({
             if (Array.isArray(restaurant.tags)) {
               for (const t of restaurant.tags) {
                 if (tags.length >= 6) break;
+                if (typeof t !== "string") continue;
                 tags.push({ label: t, className: "bg-blue-50 text-blue-700 border-blue-200" });
               }
             }

@@ -1550,7 +1550,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 </Badge>
               )}
             {hasTags &&
-              (restaurant.tags as string[]).map((tag, idx) => (
+              (restaurant.tags as any[]).filter((t): t is string => typeof t === "string").map((tag, idx) => (
                 <Badge
                   key={idx}
                   variant="outline"
