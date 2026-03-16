@@ -63,11 +63,13 @@ export function formatPhoneForTel(
 }
 
 export function getPrimaryEmail(person: Person): string | null {
-  return person.email?.trim() || null;
+  if (typeof person.email === "string") return person.email.trim() || null;
+  return null;
 }
 
 export function getPrimaryPhone(person: Person): string | null {
-  return person.phone?.trim() || null;
+  if (typeof person.phone === "string") return person.phone.trim() || null;
+  return null;
 }
 
 export function normalizePersonRole(person: Person): string[] {
@@ -255,21 +257,32 @@ export function getSourceIconAndDomain(
   }
 }
 
+function toStringOrNull(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object") {
+    // Handle phone objects {notes, number, source, person_name}
+    if ("number" in value && (value as any).number) return String((value as any).number);
+    // Handle email objects {address, source, person_name, notes}
+    if ("address" in value && (value as any).address) return String((value as any).address);
+  }
+  return null;
+}
+
 // Normalize any raw person to Person interface
 export function toPerson(p: any, defaultRole?: string): Person {
   return {
-    name: p.name,
+    name: typeof p.name === "string" ? p.name : String(p.name || "Unknown"),
     roles: Array.isArray(p.roles) ? p.roles : undefined,
     role: p.role || defaultRole,
-    address: p.address,
-    phone: p.phone ?? null,
-    email: p.email ?? null,
-    phone_type: p.phone_type ?? null,
-    carrier: p.carrier ?? null,
-    carrier_type: p.carrier_type ?? null,
+    address: typeof p.address === "string" ? p.address : undefined,
+    phone: toStringOrNull(p.phone),
+    email: toStringOrNull(p.email),
+    phone_type: typeof p.phone_type === "string" ? p.phone_type : null,
+    carrier: typeof p.carrier === "string" ? p.carrier : null,
+    carrier_type: typeof p.carrier_type === "string" ? p.carrier_type : null,
     sources: Array.isArray(p.sources) ? p.sources : undefined,
     confidence: typeof p.confidence === "number" ? p.confidence : undefined,
-    retrieved_at: p.retrieved_at ?? null,
+    retrieved_at: typeof p.retrieved_at === "string" ? p.retrieved_at : null,
   };
 }
 

@@ -395,7 +395,7 @@ export function RestaurantCard({
     name: p.name || "Unknown",
     roles: Array.isArray(p.roles) ? p.roles : p.role ? [p.role] : [],
     phone: typeof p.phone === "string" ? p.phone : (p.phone && typeof p.phone === "object" && p.phone.number ? String(p.phone.number) : null),
-    email: p.email ?? null,
+    email: typeof p.email === "string" ? p.email : (p.email && typeof p.email === "object" && p.email.address ? String(p.email.address) : null),
     phone_type: p.phone_type ?? null,
     carrier: p.carrier ?? null,
     carrier_type: p.carrier_type ?? null,
