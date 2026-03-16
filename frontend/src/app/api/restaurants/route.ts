@@ -99,11 +99,30 @@ function normalizeRestaurantRow(
   const computedAddress = addressParts.filter(Boolean).join(", ");
 
   const peopleRaw = (row as any)?.people;
-  const people = parseJsonSafe(peopleRaw) ?? peopleRaw ?? null;
+  const parsedPeople = parseJsonSafe(peopleRaw) ?? peopleRaw ?? null;
+  // Sanitize people entries: ensure phone/email are strings, not objects
+  const people = Array.isArray(parsedPeople)
+    ? parsedPeople.map((p: any) => {
+        if (!p || typeof p !== "object") return p;
+        const sanitized = { ...p };
+        if (sanitized.phone && typeof sanitized.phone !== "string") {
+          sanitized.phone = sanitized.phone.number ? String(sanitized.phone.number) : null;
+        }
+        if (sanitized.email && typeof sanitized.email !== "string") {
+          sanitized.email = sanitized.email.address ? String(sanitized.email.address) : null;
+        }
+        return sanitized;
+      })
+    : parsedPeople;
   const emails = parseJsonSafe(row.emails);
-  const phoneNumbers = Array.isArray(row.phone_numbers)
+  const rawPhoneNumbers = Array.isArray(row.phone_numbers)
     ? row.phone_numbers
     : row.phone_numbers ?? [];
+  const phoneNumbers = rawPhoneNumbers.map((p: any) => {
+    if (typeof p === "string") return p;
+    if (p && typeof p === "object" && p.number) return String(p.number);
+    return null;
+  }).filter(Boolean);
   const tags = Array.isArray(row.tags)
     ? row.tags.filter((t: unknown) => typeof t === "string")
     : [];
