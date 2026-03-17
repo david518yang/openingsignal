@@ -267,11 +267,23 @@ const getBaseUrl = (url: string | null | undefined): string | null => {
  * Checks if a social media link has a valid URL
  */
 const normalizeSocialLink = (
-  link: SocialMediaLink | null | undefined
+  link: SocialMediaLink | null | undefined,
+  platform?: string
 ): (SocialMediaLink & { url: string }) | null => {
   if (!link) return null;
   const normalized = normalizeUrl(link.url);
   if (!normalized) return null;
+  // For Instagram, hard-validate the URL is actually instagram.com
+  if (platform === "instagram") {
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.hostname.replace(/^www\./, "") !== "instagram.com") return null;
+      // Also reject system/non-profile paths
+      const INSTAGRAM_SYSTEM_PATHS = new Set(["p", "reel", "reels", "stories", "explore", "accounts", "tv", "direct", "share"]);
+      const firstSegment = parsed.pathname.split("/").filter(Boolean)[0]?.toLowerCase();
+      if (firstSegment && INSTAGRAM_SYSTEM_PATHS.has(firstSegment)) return null;
+    } catch { return null; }
+  }
   return { ...link, url: normalized };
 };
 
@@ -313,7 +325,7 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
   const delivery = (webPresence?.delivery_apps ?? []) as DeliveryApp[];
   
   // Validate each social link individually
-  const instagram = normalizeSocialLink(social?.instagram);
+  const instagram = normalizeSocialLink(social?.instagram, "instagram");
   const facebook = normalizeSocialLink(social?.facebook);
   const yelp = normalizeSocialLink(social?.yelp);
   const tiktok = normalizeSocialLink(social?.tiktok);

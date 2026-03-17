@@ -1339,15 +1339,74 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         }
         return Object.keys(result).length > 0 ? result : null;
       }
-      // Flat structure: {instagram: {url: "..."}}
+      // Flat structure: {instagram: {url: "..."}} or {instagram: "@handle"}
       const WP_SM_KEYS = new Set(["instagram", "facebook", "twitter", "x", "tiktok", "yelp", "linkedin", "youtube", "pinterest", "snapchat", "threads"]);
+      // System paths that are not valid Instagram profiles
+      const INSTAGRAM_SYSTEM_PATHS = new Set(["p", "reel", "reels", "stories", "explore", "accounts", "tv", "direct", "share"]);
       const flat: Record<string, { url?: string; handle?: string }> = {};
       for (const [key, val] of Object.entries(raw)) {
-        if (!WP_SM_KEYS.has(key.toLowerCase())) continue;
-        if (typeof val === "string" && val.includes(".")) {
-          flat[key] = { url: val };
+        const platformKey = key.toLowerCase();
+        if (!WP_SM_KEYS.has(platformKey)) continue;
+        const isInstagram = platformKey === "instagram";
+
+        if (typeof val === "string" && val.trim()) {
+          const trimmed = val.trim();
+          if (trimmed.startsWith("http")) {
+            // It's a URL — for Instagram, validate it's a real profile page
+            if (isInstagram) {
+              try {
+                const parsed = new URL(trimmed);
+                if (parsed.hostname.replace(/^www\./, "") !== "instagram.com") continue; // not instagram.com
+                const firstSegment = parsed.pathname.split("/").filter(Boolean)[0]?.toLowerCase();
+                if (firstSegment && INSTAGRAM_SYSTEM_PATHS.has(firstSegment)) continue; // post/reel/explore page
+                // Strip to canonical profile URL
+                const handle = parsed.pathname.split("/").filter(Boolean)[0];
+                flat[key] = { url: `https://www.instagram.com/${handle}/`, handle: handle ? `@${handle}` : undefined };
+              } catch { continue; }
+            } else {
+              flat[key] = { url: trimmed };
+            }
+          } else {
+            // It's a handle (e.g. "@handle", "@handle.ext", "handle")
+            const handle = trimmed.replace(/^@/, "");
+            if (!handle) continue;
+            if (isInstagram) {
+              flat[key] = { handle: `@${handle}`, url: `https://www.instagram.com/${handle}/` };
+            } else if (trimmed.includes(".")) {
+              // Looks like a domain, treat as URL
+              flat[key] = { url: `https://${trimmed}` };
+            }
+          }
         } else if (val && typeof val === "object" && (val as any).url) {
-          flat[key] = val as { url?: string; handle?: string };
+          const entry = val as { url?: string; handle?: string };
+          if (isInstagram && entry.url) {
+            // Validate the stored URL is a real Instagram profile
+            try {
+              const parsed = new URL(entry.url.startsWith("http") ? entry.url : `https://${entry.url}`);
+              if (parsed.hostname.replace(/^www\./, "") !== "instagram.com") {
+                // URL is not instagram.com — fall back to handle if available
+                if (entry.handle) {
+                  const handle = entry.handle.replace(/^@/, "");
+                  flat[key] = { handle: `@${handle}`, url: `https://www.instagram.com/${handle}/` };
+                }
+                continue;
+              }
+              const firstSegment = parsed.pathname.split("/").filter(Boolean)[0]?.toLowerCase();
+              if (firstSegment && INSTAGRAM_SYSTEM_PATHS.has(firstSegment)) {
+                // It's a post/reel/explore page — if we have a handle, use it; otherwise skip
+                if (entry.handle) {
+                  const handle = entry.handle.replace(/^@/, "");
+                  flat[key] = { handle: `@${handle}`, url: `https://www.instagram.com/${handle}/` };
+                }
+                continue;
+              }
+              // Strip to canonical profile URL
+              const profileHandle = parsed.pathname.split("/").filter(Boolean)[0];
+              flat[key] = { url: `https://www.instagram.com/${profileHandle}/`, handle: profileHandle ? `@${profileHandle}` : entry.handle };
+            } catch { continue; }
+          } else {
+            flat[key] = entry;
+          }
         }
       }
       return Object.keys(flat).length > 0 ? flat : null;
@@ -1405,10 +1464,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   const url = data?.url;
                   if (!url) return null;
                   const isInstagram = platform.toLowerCase() === "instagram";
+                  const finalUrl = String(url).startsWith("http") ? url : `https://${url}`;
+                  // For Instagram, hard-validate the URL is actually instagram.com
+                  if (isInstagram) {
+                    try {
+                      const parsed = new URL(finalUrl);
+                      if (parsed.hostname.replace(/^www\./, "") !== "instagram.com") return null;
+                    } catch { return null; }
+                  }
                   return (
                     <a
                       key={platform}
-                      href={String(url).startsWith("http") ? url : `https://${url}`}
+                      href={finalUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] transition-colors ${
