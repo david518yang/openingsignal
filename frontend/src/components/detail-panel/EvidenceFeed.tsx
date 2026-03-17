@@ -1537,7 +1537,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {igSummary.opening_summary && <span className="text-fuchsia-800">{igSummary.opening_summary}</span>}
               {igGrand?.post_url && (
                 <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="ml-1 text-pink-600 hover:underline whitespace-nowrap">
-                  {igGrand.posted_at ? formatDate(igGrand.posted_at) : "view"} <ExternalLink className="w-2.5 h-2.5 inline" />
+                  View post{igGrand.posted_at ? ` from ${formatDate(igGrand.posted_at)}` : ""} <ExternalLink className="w-2.5 h-2.5 inline" />
                 </a>
               )}
             </div>
