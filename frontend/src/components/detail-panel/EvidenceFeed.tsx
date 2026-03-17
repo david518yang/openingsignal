@@ -1491,9 +1491,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const igFollowers = igAccount.followers;
     const igGrand = igSummary.grand_opening_post;
     const igConfidence = igSummary.confidence;
-    const igEarliest = igSummary.earliest_visible_post_date;
-    const igGallery: Array<{ url: string; post_url?: string; date?: string }> = Array.isArray(ig.gallery) ? ig.gallery : [];
-
     const fmtCount = (n: number) =>
       n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
         : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K`
@@ -1504,77 +1501,53 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       date: ig.fetched_at || null,
       sortOrder: 5,
       render: () => (
-        <div key="instagram-analysis" className="space-y-2">
-          {/* Instagram-style header: gradient handle button + follower count */}
-          <div className="flex items-center justify-between">
+        <div key="instagram-analysis" className="space-y-1">
+          {/* Row 1: IG handle pill + followers + confidence */}
+          <div className="flex items-center gap-2">
             <a
               href={igProfileUrl || `https://instagram.com/${(igHandle || "").replace(/^@/, "")}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-xs font-semibold hover:opacity-90 transition-opacity"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-[11px] font-semibold hover:opacity-90 transition-opacity"
             >
-              <Instagram className="w-3.5 h-3.5" />
+              <Instagram className="w-3 h-3" />
               @{(igHandle || "").replace(/^@/, "")}
-              {igAccount.verified && <CheckCircle className="w-3 h-3" />}
+              {igAccount.verified && <CheckCircle className="w-2.5 h-2.5" />}
             </a>
-            <div className="text-right">
-              {igFollowers != null && (
-                <div>
-                  <span className="text-base font-bold text-gray-900">{fmtCount(igFollowers)}</span>
-                  <span className="text-[10px] text-gray-400 ml-1">followers</span>
-                </div>
-              )}
-            </div>
+            {igFollowers != null && (
+              <span className="text-sm font-bold text-gray-800">{fmtCount(igFollowers)}<span className="text-[10px] font-normal text-gray-400 ml-0.5">followers</span></span>
+            )}
+            {igAccount.posts_count != null && (
+              <span className="text-[10px] text-gray-400">{fmtCount(igAccount.posts_count)} posts</span>
+            )}
+            {igConfidence != null && (
+              <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-medium ${
+                igConfidence >= 0.7 ? "bg-green-100 text-green-700"
+                : igConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
+                : "bg-red-100 text-red-700"
+              }`}>
+                {(igConfidence * 100).toFixed(0)}%
+              </span>
+            )}
           </div>
 
-          {/* Photo grid — 4 images in a row */}
-          {igGallery.length > 0 && (
-            <div className="grid grid-cols-4 gap-1">
-              {igGallery.slice(0, 4).map((img, i) => (
-                <a
-                  key={i}
-                  href={img.post_url || img.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <img
-                    src={img.url}
-                    alt=""
-                    className="w-full aspect-square object-cover rounded hover:opacity-80 transition-opacity"
-                    loading="lazy"
-                  />
-                </a>
-              ))}
-            </div>
-          )}
-
-          {/* Opening intel — the only text block that matters */}
+          {/* Row 2: Opening intel (only if exists) */}
           {(igSummary.opening_summary || igGrand) && (
-            <div className="p-1.5 bg-fuchsia-50 border border-fuchsia-200 rounded text-[11px] space-y-0.5">
-              {igSummary.opening_summary && (
-                <p className="text-fuchsia-800">{igSummary.opening_summary}</p>
-              )}
-              {igGrand && (
-                <p className="text-pink-700">
-                  <span className="font-medium">Opening:</span>{" "}
-                  {igGrand.posted_at && <>{formatDate(igGrand.posted_at)} </>}
-                  {igGrand.post_url && (
-                    <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">
-                      view post <ExternalLink className="w-2.5 h-2.5 inline" />
-                    </a>
-                  )}
-                </p>
+            <div className="px-2 py-1 bg-fuchsia-50 border border-fuchsia-100 rounded text-[11px]">
+              {igSummary.opening_summary && <span className="text-fuchsia-800">{igSummary.opening_summary}</span>}
+              {igGrand?.post_url && (
+                <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="ml-1 text-pink-600 hover:underline whitespace-nowrap">
+                  {igGrand.posted_at ? formatDate(igGrand.posted_at) : "view"} <ExternalLink className="w-2.5 h-2.5 inline" />
+                </a>
               )}
             </div>
           )}
 
-          {/* Notable — compact chips */}
+          {/* Row 3: Notable as inline chips */}
           {igSummary.notable_details?.length > 0 && (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-0.5">
               {igSummary.notable_details.slice(0, 3).map((item: string, i: number) => (
-                <span key={i} className="inline-block text-[10px] text-gray-600 bg-gray-100 rounded-full px-2 py-0.5">
-                  {item}
-                </span>
+                <span key={i} className="text-[10px] text-gray-500 bg-gray-50 border border-gray-100 rounded px-1.5 py-0.5">{item}</span>
               ))}
             </div>
           )}
