@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
+import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import {
   callPeopleDataLabsEnrichment,
   type PDLEnrichmentResult,
@@ -42,6 +43,14 @@ interface LookupCounter {
   column: LookupCountColumn | null;
   usageMonth: string | null;
 }
+
+type EnrichmentAccessTier = "basic" | "pro" | "trial" | "team" | "free" | null;
+
+type EnrichmentAccessProfile = {
+  tier?: string | null;
+  team_id?: string | null;
+  subscription_status?: string | null;
+} | null;
 
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
@@ -146,6 +155,31 @@ function monthStartUTC(date = new Date()): string {
 function monthKeyFromDate(value: unknown): string | null {
   if (typeof value !== "string" || value.length < 7) return null;
   return value.slice(0, 7);
+}
+
+function normalizeTier(value: unknown): EnrichmentAccessTier {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  if (
+    normalized === "basic" ||
+    normalized === "pro" ||
+    normalized === "trial" ||
+    normalized === "team" ||
+    normalized === "free"
+  ) {
+    return normalized;
+  }
+  return null;
+}
+
+function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
+  if (!profile) return false;
+  if (profile.team_id) return true;
+
+  const tier = normalizeTier(profile.tier);
+  if (tier !== "pro" && tier !== "team" && tier !== "trial") return false;
+
+  return hasActiveSubscriptionStatus(profile.subscription_status);
 }
 
 function normalizeDigits(raw: string): string {
@@ -586,6 +620,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("tier, team_id, subscription_status")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!hasContactEnrichmentAccess(profile as EnrichmentAccessProfile)) {
+      return NextResponse.json(
+        {
+          error: "Contact enrichment requires Pro",
+          code: "CONTACT_ENRICHMENT_REQUIRES_PRO",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const { restaurantId, personName } = body;
     if (!restaurantId || !personName) {
@@ -844,8 +894,6 @@ export async function POST(request: NextRequest) {
       if (!key || mergedPhoneMap.has(key)) continue;
       mergedPhoneMap.set(key, p);
     }
-    const mergedPhones = Array.from(mergedPhoneMap.values());
-
     const mergedEmailSeen = new Set<string>();
     const mergedEmails: string[] = [];
     for (const email of [...effectivePdlResult.emails, ...(searchbugResult?.emails || [])]) {
@@ -896,17 +944,6 @@ export async function POST(request: NextRequest) {
     const bestPhoneType = bestScored?.type || "";
     const bestEmail = mergedEmails[0] || null;
 
-    const contactInfo = {
-      ...personContactInfo,
-      phone:
-        bestPhone ||
-        (typeof personContactInfo?.phone === "string" ? personContactInfo.phone : null) ||
-        (typeof person.phone_number === "string" ? person.phone_number : null),
-      email:
-        bestEmail ||
-        (typeof personContactInfo?.email === "string" ? personContactInfo.email : null),
-    };
-
     const summaryWithLocalDiagnostics: PDLEnrichmentSummary = {
       ...effectivePdlResult.summary,
       diagnostics: {
@@ -926,27 +963,6 @@ export async function POST(request: NextRequest) {
         local_source: (sourceColumn as "people" | null) ?? null,
       },
     };
-
-    const providerSummaries = [
-      {
-        provider: "pdl",
-        phone_count: effectivePdlResult.phones.length,
-        email_count: effectivePdlResult.emails.length,
-        attempts: [pdlAttempt],
-        summary: summaryWithLocalDiagnostics,
-      },
-      ...(searchbugResult
-        ? [
-            {
-              provider: "searchbug",
-              phone_count: searchbugResult.phones.length,
-              email_count: searchbugResult.emails.length,
-              attempts: [searchbugResult.attempt],
-              summary: null,
-            },
-          ]
-        : []),
-    ];
 
     const lookupId = randomUUID();
     const baseLog = {

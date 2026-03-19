@@ -76,7 +76,7 @@ export interface Restaurant {
   state?: string;
   location_start_date?: string;
   phone_numbers?: Array<string | PhoneNumberRecord>;
-  people?: any;
+  people?: unknown;
   reasoning?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -102,14 +102,14 @@ export interface Restaurant {
   source_count?: number; // Number of data sources
   concept_type?: string;
   alcohol_license_status?: string;
-  alcohol_license_details?: any[];
+  alcohol_license_details?: unknown[];
   latest_permit_date?: string;
   latest_permit_type?: string;
   latest_permit_desc?: string;
   full_permit_desc?: string;
   lat?: number;
   lon?: number;
-  evidence?: any;
+  evidence?: unknown;
   sos_search_results?: BusinessSearchResult;
   has_alcohol_license?: boolean;
   building_permit_number?: string;
@@ -197,7 +197,7 @@ export interface RestaurantPinsResponse {
 
 export interface BusinessSearchResult {
   query: string;
-  results: any[];
+  results: unknown[];
   error?: string;
 }
 
@@ -391,7 +391,7 @@ export class RestaurantAPI {
   async searchGoogleMaps(
     restaurantName: string,
     address: string
-  ): Promise<any> {
+  ): Promise<unknown> {
     const response = await fetch(
       `${this.baseUrl
       }/api/google-maps-search?restaurant_name=${encodeURIComponent(
@@ -479,6 +479,13 @@ export class LookupLimitError extends Error {
   }
 }
 
+export class ContactEnrichmentUpgradeRequiredError extends Error {
+  constructor() {
+    super("CONTACT_ENRICHMENT_REQUIRES_PRO");
+    this.name = "ContactEnrichmentUpgradeRequiredError";
+  }
+}
+
 export async function enrichContact(
   params: { restaurantId: string | number; personName: string },
   accessToken?: string
@@ -504,8 +511,16 @@ export async function enrichContact(
       if (parsed.code === "LOOKUP_LIMIT_REACHED") {
         throw new LookupLimitError(parsed.lookupCount ?? 0, parsed.lookupLimit ?? 10);
       }
+      if (parsed.code === "CONTACT_ENRICHMENT_REQUIRES_PRO") {
+        throw new ContactEnrichmentUpgradeRequiredError();
+      }
     } catch (e) {
-      if (e instanceof LookupLimitError) throw e;
+      if (
+        e instanceof LookupLimitError ||
+        e instanceof ContactEnrichmentUpgradeRequiredError
+      ) {
+        throw e;
+      }
     }
     throw new Error(`Contact enrichment failed: ${response.statusText} - ${errorBody}`);
   }

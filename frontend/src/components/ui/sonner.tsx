@@ -14,6 +14,8 @@ type ToastRecord = {
   description?: string
   variant?: ToastVariant
   duration?: number
+  actionLabel?: string
+  onAction?: () => void
 }
 
 type ToastInput = string | Omit<ToastRecord, "id">
@@ -84,18 +86,30 @@ function Toaster() {
             item.variant === "destructive" && "border-red-200 bg-red-50 text-red-900"
           )}
         >
-          <div className="flex items-start gap-3">
-            <div className="min-w-0 flex-1">
-              {item.title ? (
-                <p className="text-sm font-semibold">{item.title}</p>
-              ) : null}
-              {item.description ? (
-                <p className={cn("text-sm", item.title ? "mt-1 text-current/80" : "text-current")}>
-                  {item.description}
-                </p>
-              ) : null}
-            </div>
-            <Button
+	          <div className="flex items-start gap-3">
+	            <div className="min-w-0 flex-1">
+	              {item.title ? (
+	                <p className="text-sm font-semibold">{item.title}</p>
+	              ) : null}
+	              {item.description ? (
+	                <p className={cn("text-sm", item.title ? "mt-1 text-current/80" : "text-current")}>
+	                  {item.description}
+	                </p>
+	              ) : null}
+	              {item.actionLabel ? (
+	                <button
+	                  type="button"
+	                  className="mt-2 text-sm font-semibold text-current underline-offset-4 transition hover:underline"
+	                  onClick={() => {
+	                    toast.dismiss(item.id)
+	                    item.onAction?.()
+	                  }}
+	                >
+	                  {item.actionLabel}
+	                </button>
+	              ) : null}
+	            </div>
+	            <Button
               type="button"
               variant="ghost"
               size="icon"

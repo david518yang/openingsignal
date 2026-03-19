@@ -1,9 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Restaurant, enrichContact, LookupLimitError } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import {
+  Restaurant,
+  enrichContact,
+  LookupLimitError,
+  ContactEnrichmentUpgradeRequiredError,
+} from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
+import { toast } from "@/components/ui/sonner";
 import {
   Person,
   getPrimaryPhone,
@@ -25,6 +32,7 @@ interface DetailPanelContactsProps {
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
   userEnrichedNames: Set<string>;
+  contactEnrichmentTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
 }
 
 export function DetailPanelContacts({
@@ -33,7 +41,9 @@ export function DetailPanelContacts({
   lookupLimitReached,
   onLookupComplete,
   userEnrichedNames,
+  contactEnrichmentTier,
 }: DetailPanelContactsProps) {
+  const router = useRouter();
   const [searchingContacts, setSearchingContacts] = useState<Set<number>>(
     new Set()
   );
@@ -50,6 +60,15 @@ export function DetailPanelContacts({
     const person = allPeople[personIndex];
     if (!person || !restaurant || searchingContacts.has(personIndex)) return;
     if (lookupLimitReached) return;
+    if (contactEnrichmentTier === "basic" || contactEnrichmentTier === "free") {
+      toast({
+        title: "This is a Pro feature",
+        description: "Contact enrichment is available on Pro and Team plans.",
+        actionLabel: "Upgrade plan",
+        onAction: () => router.push("/pricing"),
+      });
+      return;
+    }
 
     setSearchingContacts((prev) => new Set(prev).add(personIndex));
     setSearchErrors((prev) => {
@@ -90,6 +109,15 @@ export function DetailPanelContacts({
       onLookupComplete?.(result.lookupCount ?? 0);
     } catch (err) {
       console.error("Contact enrichment error:", err);
+      if (err instanceof ContactEnrichmentUpgradeRequiredError) {
+        toast({
+          title: "This is a Pro feature",
+          description: "Contact enrichment is available on Pro and Team plans.",
+          actionLabel: "Upgrade plan",
+          onAction: () => router.push("/pricing"),
+        });
+        return;
+      }
       const isLimitReached = err instanceof LookupLimitError;
       setSearchErrors((prev) => {
         const next = new Map(prev);
@@ -181,9 +209,12 @@ export function DetailPanelContacts({
                         disabled={isLoading || !!lookupLimitReached}
                         className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
                         title={
-                          lookupLimitReached
-                            ? "Phone lookup limit reached"
-                            : "Find phone and email"
+                          contactEnrichmentTier === "basic" ||
+                          contactEnrichmentTier === "free"
+                            ? "Upgrade to Pro to reveal contact info"
+                            : lookupLimitReached
+                              ? "Phone lookup limit reached"
+                              : "Find phone and email"
                         }
                       >
                         {isLoading ? (

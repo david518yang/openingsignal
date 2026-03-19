@@ -1795,6 +1795,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         onPipelineChange={handlePipelineChange}
         lookupLimitReached={lookupLimitReached}
         onLookupComplete={(count) => { setLookupCount(count); setShowLookupBanner(true); }}
+        contactEnrichmentTier={userTier}
       />
 
       {/* User menu (bottom-right) */}

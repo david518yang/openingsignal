@@ -27,6 +27,7 @@ interface RestaurantDetailPanelProps {
   onRetryHydration?: () => void;
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
+  contactEnrichmentTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
 }
 
 export function RestaurantDetailPanel({
@@ -42,6 +43,7 @@ export function RestaurantDetailPanel({
   onRetryHydration,
   lookupLimitReached,
   onLookupComplete,
+  contactEnrichmentTier,
 }: RestaurantDetailPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [userEnrichedNames, setUserEnrichedNames] = useState<Set<string>>(new Set());
@@ -116,6 +118,7 @@ export function RestaurantDetailPanel({
               lookupLimitReached={lookupLimitReached}
               onLookupComplete={onLookupComplete}
               userEnrichedNames={userEnrichedNames}
+              contactEnrichmentTier={contactEnrichmentTier}
             />
 
             <EvidenceFeed restaurant={restaurant} />
