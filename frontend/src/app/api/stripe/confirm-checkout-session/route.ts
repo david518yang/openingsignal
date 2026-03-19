@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 import { createServerClient } from "@/lib/supabase-server";
+import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 
 export const runtime = "nodejs";
 
@@ -12,6 +13,7 @@ export const runtime = "nodejs";
  */
 export async function POST(req: NextRequest) {
   try {
+    const stripe = getStripe();
     const authHeader = req.headers.get("authorization");
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -74,10 +76,12 @@ export async function POST(req: NextRequest) {
       session.status === "complete" &&
       (session.payment_status === "paid" ||
         session.payment_status === "no_payment_required");
+    let confirmed = false;
+    let tier: string | null = null;
 
     if (isPaid) {
       // Read tier from session metadata
-      const tier = session.metadata?.tier || "pro";
+      const requestedTier = session.metadata?.tier || "pro";
       const metadataBilling =
         session.metadata?.billing_cycle === "annual"
           ? "annual"
@@ -103,17 +107,21 @@ export async function POST(req: NextRequest) {
           console.error("Failed to fetch Stripe subscription:", err);
         }
       }
+      const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
+      confirmed = isPaid && isActiveSubscription;
+      tier = confirmed ? requestedTier : null;
+      const profileUpdates = {
+        tier,
+        stripe_customer_id: sessionCustomerId,
+        stripe_subscription_id: subscriptionId,
+        billing_cycle: confirmed ? billingCycle : null,
+        subscription_status: subscriptionStatus,
+      };
 
       // First, try to update existing profile
       const { data: updateData, error: updateError } = await supabase
         .from("profiles")
-        .update({
-          tier: tier,
-          stripe_customer_id: sessionCustomerId,
-          stripe_subscription_id: subscriptionId,
-          billing_cycle: billingCycle,
-          subscription_status: subscriptionStatus,
-        })
+        .update(profileUpdates)
         .eq("user_id", user.id)
         .select();
 
@@ -128,11 +136,7 @@ export async function POST(req: NextRequest) {
           .insert({
             user_id: user.id,
             email: user.email,
-            tier: tier,
-            stripe_customer_id: sessionCustomerId,
-            stripe_subscription_id: subscriptionId,
-            billing_cycle: billingCycle,
-            subscription_status: subscriptionStatus,
+            ...profileUpdates,
           });
 
         if (insertError) {
@@ -144,11 +148,10 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      console.log(`Successfully set tier=${tier} for user ${user.id}`);
+      console.log(`Successfully processed checkout for user ${user.id} confirmed=${confirmed}`);
     }
 
-    const tier = isPaid ? (session.metadata?.tier || "pro") : null;
-    return NextResponse.json({ confirmed: isPaid, tier });
+    return NextResponse.json({ confirmed, tier });
   } catch (e) {
     console.error("Confirm checkout session error:", e);
     return NextResponse.json(

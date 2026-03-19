@@ -1587,6 +1587,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             {igAccount.posts_count != null && (
               <span className="text-[10px] text-gray-400">{fmtCount(igAccount.posts_count)} posts</span>
             )}
+            {igAccount.avg_engagement != null && (
+              <span className="text-[10px] text-gray-400">{(igAccount.avg_engagement * 100).toFixed(1)}% eng</span>
+            )}
             {igConfidence != null && (
               <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-medium ${
                 igConfidence >= 0.7 ? "bg-green-100 text-green-700"
@@ -1607,15 +1610,30 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   View post{igGrand.posted_at ? ` from ${formatDate(igGrand.posted_at)}` : ""} <ExternalLink className="w-2.5 h-2.5 inline" />
                 </a>
               )}
+              {igSummary.earliest_visible_post_date && (
+                <span className="ml-1 text-fuchsia-600 whitespace-nowrap">
+                  First post: {igSummary.earliest_visible_post_url ? (
+                    <a href={igSummary.earliest_visible_post_url} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">
+                      {formatDate(igSummary.earliest_visible_post_date)} <ExternalLink className="w-2.5 h-2.5 inline" />
+                    </a>
+                  ) : formatDate(igSummary.earliest_visible_post_date)}
+                </span>
+              )}
             </div>
           )}
 
-          {/* Row 3: Notable as inline chips */}
-          {igSummary.notable_details?.length > 0 && (
+          {/* Row 3: Notable as inline chips + external URL */}
+          {(igSummary.notable_details?.length > 0 || igAccount.external_url) && (
             <div className="flex flex-wrap gap-0.5">
-              {igSummary.notable_details.slice(0, 3).map((item: string, i: number) => (
+              {igSummary.notable_details?.slice(0, 3).map((item: string, i: number) => (
                 <span key={i} className="text-[10px] text-gray-500 bg-gray-50 border border-gray-100 rounded px-1.5 py-0.5">{item}</span>
               ))}
+              {igAccount.external_url && (
+                <a href={igAccount.external_url} target="_blank" rel="noopener noreferrer"
+                   className="text-[10px] text-blue-600 bg-blue-50 border border-blue-100 rounded px-1.5 py-0.5 hover:underline inline-flex items-center gap-0.5">
+                  {new URL(igAccount.external_url).hostname.replace(/^www\./, "")} <ExternalLink className="w-2.5 h-2.5" />
+                </a>
+              )}
             </div>
           )}
         </div>

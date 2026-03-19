@@ -1,0 +1,114 @@
+"use client"
+
+import * as React from "react"
+import { X } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+
+type ToastVariant = "default" | "success" | "destructive"
+
+type ToastRecord = {
+  id: string
+  title?: string
+  description?: string
+  variant?: ToastVariant
+  duration?: number
+}
+
+type ToastInput = string | Omit<ToastRecord, "id">
+
+let memoryState: ToastRecord[] = []
+const listeners = new Set<(state: ToastRecord[]) => void>()
+
+function emit(state: ToastRecord[]) {
+  memoryState = state
+  listeners.forEach((listener) => listener(memoryState))
+}
+
+function makeToast(input: ToastInput, variant: ToastVariant = "default") {
+  const next =
+    typeof input === "string"
+      ? { description: input, variant }
+      : { variant, ...input }
+
+  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
+  const record: ToastRecord = {
+    id,
+    duration: 4000,
+    ...next,
+  }
+
+  emit([record, ...memoryState].slice(0, 4))
+
+  if (record.duration && record.duration > 0) {
+    window.setTimeout(() => {
+      emit(memoryState.filter((toast) => toast.id !== id))
+    }, record.duration)
+  }
+
+  return id
+}
+
+type ToastFn = ((input: ToastInput) => string) & {
+  success: (input: ToastInput) => string
+  error: (input: ToastInput) => string
+  dismiss: (id?: string) => void
+}
+
+const toast = ((input: ToastInput) => makeToast(input)) as ToastFn
+toast.success = (input: ToastInput) => makeToast(input, "success")
+toast.error = (input: ToastInput) => makeToast(input, "destructive")
+toast.dismiss = (id?: string) => {
+  emit(id ? memoryState.filter((toast) => toast.id !== id) : [])
+}
+
+function Toaster() {
+  const [toasts, setToasts] = React.useState<ToastRecord[]>(memoryState)
+
+  React.useEffect(() => {
+    listeners.add(setToasts)
+    return () => {
+      listeners.delete(setToasts)
+    }
+  }, [])
+
+  return (
+    <div className="pointer-events-none fixed right-4 top-4 z-[120] flex w-full max-w-sm flex-col gap-2">
+      {toasts.map((item) => (
+        <div
+          key={item.id}
+          className={cn(
+            "pointer-events-auto rounded-xl border bg-background p-4 shadow-xl backdrop-blur",
+            item.variant === "success" && "border-emerald-200 bg-emerald-50 text-emerald-900",
+            item.variant === "destructive" && "border-red-200 bg-red-50 text-red-900"
+          )}
+        >
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              {item.title ? (
+                <p className="text-sm font-semibold">{item.title}</p>
+              ) : null}
+              {item.description ? (
+                <p className={cn("text-sm", item.title ? "mt-1 text-current/80" : "text-current")}>
+                  {item.description}
+                </p>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 rounded-full"
+              onClick={() => toast.dismiss(item.id)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export { Toaster, toast }

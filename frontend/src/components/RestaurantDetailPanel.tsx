@@ -5,13 +5,14 @@ import { Restaurant } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
-import { cn } from "@/lib/utils";
 import { collectAllPeople } from "./detail-panel/helpers";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
 import { AiAnalysisSection } from "./detail-panel/AiAnalysisSection";
 import { RestaurantTimeline } from "./RestaurantTimeline";
 import { DetailPanelContacts } from "./detail-panel/DetailPanelContacts";
 import { EvidenceFeed } from "./detail-panel/EvidenceFeed";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
@@ -57,7 +58,7 @@ export function RestaurantDetailPanel({
       .then(({ data }) => {
         setUserEnrichedNames(new Set((data || []).map((r: { person_name: string }) => r.person_name)));
       });
-  }, [restaurant?.id]);
+  }, [restaurant]);
 
   const signalBreakdown = useMemo(
     () => (restaurant ? calculateSignalStrength(restaurant) : null),
@@ -74,69 +75,53 @@ export function RestaurantDetailPanel({
     if (restaurant && scrollRef.current) {
       scrollRef.current.scrollTop = 0;
     }
-  }, [restaurant?.id]);
-
-  // Close on escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [isOpen, onClose]);
+  }, [restaurant]);
 
   if (!restaurant || !signalBreakdown) return null;
 
   return (
-    <div
-      className={cn(
-        "fixed z-50 flex flex-col border border-gray-200 bg-white shadow-2xl transition-all duration-300 ease-out",
-        "left-2 right-2 top-2 bottom-2 rounded-xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl",
-        isOpen
-          ? "translate-x-0 opacity-100"
-          : "translate-x-full opacity-0 pointer-events-none"
-      )}
-    >
-      {/* 1. Header (fixed, non-scrolling) */}
-      <DetailPanelHeader
-        restaurant={restaurant}
-        signalBreakdown={signalBreakdown}
-        onClose={onClose}
-        onPipelineChange={onPipelineChange}
-        isSaved={isSaved}
-        isSavePending={isSavePending}
-        onToggleSaved={onToggleSaved}
-        isHydrating={isHydrating}
-        hydrationError={hydrationError}
-        onRetryHydration={onRetryHydration}
-      />
-
-      {/* Scrollable Content */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden pb-3 space-y-4 pt-3"
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        showCloseButton={false}
+        className="left-2 right-2 top-2 bottom-2 flex w-auto max-w-none flex-col rounded-xl border border-gray-200 bg-white p-0 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl"
       >
-        {/* 2. AI Analysis */}
-        <AiAnalysisSection restaurant={restaurant} />
-
-        {/* 3. Timeline (always visible, prominent) */}
-        <div className="px-3 md:px-4">
-          <RestaurantTimeline restaurant={restaurant} />
-        </div>
-
-        {/* 4. Contacts (always visible if contacts exist) */}
-        <DetailPanelContacts
+        <DetailPanelHeader
           restaurant={restaurant}
-          allPeople={allPeople}
-          lookupLimitReached={lookupLimitReached}
-          onLookupComplete={onLookupComplete}
-          userEnrichedNames={userEnrichedNames}
+          signalBreakdown={signalBreakdown}
+          onClose={onClose}
+          onPipelineChange={onPipelineChange}
+          isSaved={isSaved}
+          isSavePending={isSavePending}
+          onToggleSaved={onToggleSaved}
+          isHydrating={isHydrating}
+          hydrationError={hydrationError}
+          onRetryHydration={onRetryHydration}
         />
 
-        {/* 5. Evidence Feed */}
-        <EvidenceFeed restaurant={restaurant} />
-      </div>
-    </div>
+        <ScrollArea
+          ref={scrollRef}
+          className="flex-1 overflow-x-hidden pb-3 pt-3"
+        >
+          <div className="space-y-4">
+            <AiAnalysisSection restaurant={restaurant} />
+
+            <div className="px-3 md:px-4">
+              <RestaurantTimeline restaurant={restaurant} />
+            </div>
+
+            <DetailPanelContacts
+              restaurant={restaurant}
+              allPeople={allPeople}
+              lookupLimitReached={lookupLimitReached}
+              onLookupComplete={onLookupComplete}
+              userEnrichedNames={userEnrichedNames}
+            />
+
+            <EvidenceFeed restaurant={restaurant} />
+          </div>
+        </ScrollArea>
+      </SheetContent>
+    </Sheet>
   );
 }

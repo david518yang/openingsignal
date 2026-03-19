@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import Mixpanel from "mixpanel";
-import { stripe } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
@@ -30,15 +30,67 @@ async function updateProfileByCustomerId(
     .eq("stripe_customer_id", customerId);
 }
 
-async function createTeamForOwner(
+async function linkOwnerProfileToTeam(
+  ownerId: string,
+  teamId: string,
+  customerId: string,
+  subscriptionId: string
+) {
+  const supabaseServer = createServiceRoleClient();
+  await supabaseServer
+    .from("profiles")
+    .update({
+      team_id: teamId,
+      tier: "team",
+      stripe_customer_id: customerId,
+      stripe_subscription_id: subscriptionId,
+    })
+    .eq("user_id", ownerId);
+}
+
+async function upsertTeamForOwner(
   ownerId: string,
   subscriptionId: string,
   customerId: string,
   seatCount: number
 ) {
   const supabaseServer = createServiceRoleClient();
+  const { data: existingTeam, error: existingError } = await supabaseServer
+    .from("teams")
+    .select("id, owner_id, seat_count")
+    .eq("stripe_subscription_id", subscriptionId)
+    .maybeSingle();
 
-  // Create team
+  if (existingError) {
+    console.error("Error checking for existing team:", existingError);
+    return null;
+  }
+
+  if (existingTeam) {
+    const { data: team, error: updateError } = await supabaseServer
+      .from("teams")
+      .update({
+        owner_id: ownerId,
+        stripe_customer_id: customerId,
+        seat_count: seatCount,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", existingTeam.id)
+      .select()
+      .single();
+
+    if (updateError) {
+      console.error("Error updating team:", updateError);
+      return null;
+    }
+
+    await linkOwnerProfileToTeam(ownerId, team.id, customerId, subscriptionId);
+    console.log(
+      `Updated team ${team.id} for owner ${ownerId} with ${seatCount} seats`
+    );
+    return team;
+  }
+
   const { data: team, error } = await supabaseServer
     .from("teams")
     .insert({
@@ -51,15 +103,55 @@ async function createTeamForOwner(
     .single();
 
   if (error) {
+    if (error.code === "23505") {
+      const { data: conflictedTeam, error: conflictError } = await supabaseServer
+        .from("teams")
+        .select("id, owner_id, seat_count")
+        .eq("stripe_subscription_id", subscriptionId)
+        .maybeSingle();
+
+      if (conflictError) {
+        console.error("Error resolving conflicting team:", conflictError);
+        return null;
+      }
+
+      if (conflictedTeam) {
+        const { data: teamFromConflict, error: conflictUpdateError } =
+          await supabaseServer
+            .from("teams")
+            .update({
+              owner_id: ownerId,
+              stripe_customer_id: customerId,
+              seat_count: seatCount,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", conflictedTeam.id)
+            .select()
+            .single();
+
+        if (conflictUpdateError) {
+          console.error("Error updating conflicted team:", conflictUpdateError);
+          return null;
+        }
+
+        await linkOwnerProfileToTeam(
+          ownerId,
+          teamFromConflict.id,
+          customerId,
+          subscriptionId
+        );
+        console.log(
+          `Resolved duplicate team ${teamFromConflict.id} for owner ${ownerId}`
+        );
+        return teamFromConflict;
+      }
+    }
+
     console.error("Error creating team:", error);
     return null;
   }
 
-  // Link owner's profile to team
-  await supabaseServer
-    .from("profiles")
-    .update({ team_id: team.id })
-    .eq("user_id", ownerId);
+  await linkOwnerProfileToTeam(ownerId, team.id, customerId, subscriptionId);
 
   console.log(`Created team ${team.id} for owner ${ownerId} with ${seatCount} seats`);
   return team;
@@ -67,6 +159,7 @@ async function createTeamForOwner(
 
 export async function POST(req: NextRequest) {
   try {
+    const stripe = getStripe();
     const sig = req.headers.get("stripe-signature");
     if (!sig) {
       return NextResponse.json(
@@ -119,14 +212,18 @@ export async function POST(req: NextRequest) {
               ? "monthly"
               : metadataBilling;
         const subscriptionStatus = subscription?.status ?? null;
+        const isActiveSubscription =
+          subscriptionStatus === "active" ||
+          subscriptionStatus === "trialing" ||
+          subscriptionStatus === "past_due";
 
         if (customerId && userId) {
           // First try to update existing profile
           const profileUpdates: Record<string, unknown> = {
-            tier,
+            tier: isActiveSubscription ? tier : null,
             stripe_customer_id: customerId,
             subscription_status: subscriptionStatus,
-            billing_cycle: billingCycle,
+            billing_cycle: isActiveSubscription ? billingCycle : null,
             stripe_subscription_id: subscriptionId,
           };
           const { data: updateData, error: updateError } = await supabaseServer
@@ -211,15 +308,15 @@ export async function POST(req: NextRequest) {
           if (tier === "team" && subscriptionId && customerId) {
             const seatCount = subscription?.items.data[0]?.quantity || 5;
 
-            await createTeamForOwner(userId, subscriptionId, customerId, seatCount);
+            await upsertTeamForOwner(userId, subscriptionId, customerId, seatCount);
           }
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
           await updateProfileByCustomerId(customerId, {
-            tier,
+            tier: isActiveSubscription ? tier : null,
             stripe_customer_id: customerId,
             stripe_subscription_id: subscriptionId,
-            billing_cycle: billingCycle,
+            billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: subscriptionStatus,
           });
 
@@ -256,12 +353,12 @@ export async function POST(req: NextRequest) {
         const interval = sub.items.data[0]?.price?.recurring?.interval;
         const billingCycle =
           interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
+        const isActiveSubscription =
+          sub.status === "active" ||
+          sub.status === "trialing" ||
+          sub.status === "past_due";
 
         if (customerId) {
-          const isActive = ["active", "trialing", "past_due"].includes(
-            sub.status
-          );
-
           // Update team seat count if team subscription
           if (tier === "team") {
             await supabaseServer
@@ -271,8 +368,8 @@ export async function POST(req: NextRequest) {
           }
 
           await updateProfileByCustomerId(customerId, {
-            tier: isActive ? tier : null,
-            billing_cycle: isActive ? billingCycle : null,
+            tier: isActiveSubscription ? tier : null,
+            billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: sub.status,
             stripe_subscription_id: sub.id,
           });

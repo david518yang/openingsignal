@@ -43,6 +43,7 @@ import {
   Wifi,
   Wine,
 } from "lucide-react";
+import { UserMenu } from "@/components/shared/UserMenu";
 
 type SelectionOption = {
   id: string;
@@ -686,7 +687,6 @@ function TerritoryEntryContent() {
 
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [userTier, setUserTier] = useState<ZipLimitTier | null>(null);
 
   const [leadPreviewCount, setLeadPreviewCount] = useState<number | null>(null);
@@ -698,7 +698,6 @@ function TerritoryEntryContent() {
   const hasZipLimit = Number.isFinite(maxZips);
 
   const openSettings = () => {
-    setShowProfileMenu(false);
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set("settings", "1");
     const nextQuery = nextParams.toString();
@@ -1662,8 +1661,6 @@ function TerritoryEntryContent() {
     return null;
   };
 
-  const getInitials = (email: string) => email.charAt(0).toUpperCase();
-
   if (!isAuthorized) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white">
@@ -1830,45 +1827,15 @@ function TerritoryEntryContent() {
       </main>
 
       <div className="fixed bottom-6 right-6 z-50">
-        <div className="relative">
-          <button
-            onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-slate-700 text-sm font-medium text-white shadow-lg transition-colors hover:bg-slate-600"
-          >
-            {userAvatar ? (
-              <img src={userAvatar} alt="" className="h-full w-full object-cover" />
-            ) : userEmail ? (
-              getInitials(userEmail)
-            ) : (
-              "?"
-            )}
-          </button>
-
-          {showProfileMenu && (
-            <div className="absolute bottom-12 right-0 min-w-[160px] rounded-lg border border-border bg-card py-1 shadow-lg">
-              {userEmail && (
-                <div className="truncate border-b border-border px-3 py-2 text-xs text-muted-foreground">
-                  {userEmail}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={openSettings}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
-              >
-                <Settings className="h-4 w-4" />
-                Settings
-              </button>
-              <button
-                onClick={handleSignOut}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
+        <UserMenu
+          email={userEmail}
+          avatarUrl={userAvatar}
+          className="h-10 w-10 border-slate-300 bg-slate-700 hover:bg-slate-600"
+          items={[
+            { label: "Settings", icon: Settings, onSelect: openSettings },
+            { label: "Sign out", icon: LogOut, onSelect: handleSignOut },
+          ]}
+        />
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
 import { TransitionProvider } from "../components/TransitionProvider";
 import SettingsModalHost from "../components/settings/SettingsModalHost";
+import { Toaster } from "../components/ui/sonner";
 import "./globals.css";
 
 const inter = Inter({
@@ -54,6 +55,7 @@ export default function RootLayout({
             <Suspense fallback={null}>
               <BottomSidebar />
             </Suspense>
+            <Toaster />
             <main>{children}</main>
           </ProfileInitializer>
         </TransitionProvider>

@@ -8,6 +8,14 @@ function requireEnv(name: string): string {
   return v;
 }
 
-export const stripe = new Stripe(requireEnv("STRIPE_SECRET_KEY"), {
-  apiVersion: "2026-01-28.clover",
-});
+let stripeClient: Stripe | null = null;
+
+export function getStripe(): Stripe {
+  if (stripeClient) return stripeClient;
+
+  stripeClient = new Stripe(requireEnv("STRIPE_SECRET_KEY"), {
+    apiVersion: "2026-01-28.clover",
+  });
+
+  return stripeClient;
+}

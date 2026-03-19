@@ -26,7 +26,7 @@ function normalizeSubscriptionStatus(value: unknown): string | null {
 
 export function hasActiveSubscriptionStatus(value: unknown): boolean {
   const normalized = normalizeSubscriptionStatus(value);
-  if (!normalized) return true;
+  if (!normalized) return false;
   return ACTIVE_ACCESS_STATUSES.has(normalized);
 }
 

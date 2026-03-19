@@ -645,26 +645,56 @@ export async function POST(request: NextRequest) {
     }
 
     if (sourceColumn && (person.retrieved_at || person.pdl_lookup_at)) {
-      const nextLookupCount = currentCount + 1;
-      await writeLookupCounter(
-        supabase,
-        user.id,
-        lookupCounter.column,
-        nextLookupCount,
-        activeMonthStart
-      );
+      const cachedMatched = Boolean(person.phone || person.email);
 
-      // Track that this user has access to this enrichment (cache-hit path)
-      await supabase
+      const { data: priorAccess } = await supabase
         .from("user_contact_enrichments")
-        .upsert(
-          { user_id: user.id, restaurant_id: String(restaurantId), person_name: String(personName) },
-          { onConflict: "user_id,restaurant_id,person_name" }
+        .select("user_id")
+        .eq("user_id", user.id)
+        .eq("restaurant_id", String(restaurantId))
+        .eq("person_name", String(personName))
+        .maybeSingle();
+
+      // Align with fresh-enrichment billing: count a lookup only when we surface
+      // contact info, and only the first time this user unlocks this person (not
+      // on every re-click). Enforce the monthly cap before charging.
+      let nextLookupCount = currentCount;
+      const shouldBillCachedReveal = !priorAccess && cachedMatched;
+      if (shouldBillCachedReveal) {
+        if (currentCount >= lookupLimit) {
+          return NextResponse.json(
+            {
+              error: "Monthly enrichment limit reached",
+              code: "LOOKUP_LIMIT_REACHED",
+              lookupCount: currentCount,
+              lookupLimit,
+              lookupMonth: activeMonthStart,
+            },
+            { status: 429 }
+          );
+        }
+        nextLookupCount = currentCount + 1;
+        await writeLookupCounter(
+          supabase,
+          user.id,
+          lookupCounter.column,
+          nextLookupCount,
+          activeMonthStart
         );
+      }
+
+      await supabase.from("user_contact_enrichments").upsert(
+        {
+          user_id: user.id,
+          restaurant_id: String(restaurantId),
+          person_name: String(personName),
+        },
+        { onConflict: "user_id,restaurant_id,person_name" }
+      );
 
       return NextResponse.json({
         cached: true,
-        matched: Boolean(person.phone || person.email),
+        matched: cachedMatched,
         phone: typeof person.phone === "string" ? person.phone : null,
         email: typeof person.email === "string" ? person.email : null,
         phone_type: person.phone_type || null,

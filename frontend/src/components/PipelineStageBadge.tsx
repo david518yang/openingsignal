@@ -1,13 +1,20 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState } from "react";
 import {
   PipelineStage,
   PIPELINE_STAGES,
   getPipelineStageConfig,
 } from "@/types/pipeline";
 import { cn } from "@/lib/utils";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface PipelineStageBadgeProps {
   stage: PipelineStage | undefined | null;
@@ -25,7 +32,6 @@ export function PipelineStageBadge({
   className,
 }: PipelineStageBadgeProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const config = getPipelineStageConfig(stage);
 
   const sizes = {
@@ -34,85 +40,62 @@ export function PipelineStageBadge({
     lg: { badge: "px-3 py-1.5 text-base", dropdown: "text-base" },
   };
 
-  const handleSelect = (e: React.MouseEvent, newStage: PipelineStage) => {
-    e.stopPropagation();
+  const handleSelect = (newStage: PipelineStage) => {
     onChange?.(newStage);
     setIsOpen(false);
   };
 
-  const handleMouseEnter = () => {
-    if (disabled || !onChange) return;
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-    setIsOpen(true);
-  };
-
-  const handleMouseLeave = () => {
-    if (disabled || !onChange) return;
-    // Small delay before closing to allow moving to dropdown
-    timeoutRef.current = setTimeout(() => {
-      setIsOpen(false);
-    }, 150);
-  };
-
   const isEditable = !disabled && onChange;
+  const badgeClassName = cn(
+    "inline-flex items-center gap-1 rounded-md border-2 font-medium shadow-sm transition-all",
+    sizes[size].badge,
+    config.bgColor,
+    config.color,
+    config.borderColor
+  );
+
+  if (!isEditable) {
+    return (
+      <div className={cn("relative inline-block", className)}>
+        <div className={cn(badgeClassName, "cursor-default")}>{config.label}</div>
+      </div>
+    );
+  }
 
   return (
-    <div
-      className={cn("relative inline-block", className)}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className={cn(
-          "inline-flex items-center gap-1 rounded-md font-medium transition-all border-2 shadow-sm",
-          sizes[size].badge,
-          config.bgColor,
-          config.color,
-          config.borderColor,
-          isEditable && "cursor-pointer hover:shadow-md",
-          !isEditable && "cursor-default"
-        )}
-      >
-        {config.label}
-        {isEditable && <ChevronDown className="w-3 h-3 opacity-60" />}
-      </div>
-
-      {isOpen && isEditable && (
-        <div
-          className={cn(
-            "absolute right-0 z-50 mt-1 min-w-[140px] rounded-lg border bg-white shadow-lg py-1",
-            sizes[size].dropdown
-          )}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
+    <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
+      <div className={cn("relative inline-block", className)}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            onClick={(event) => event.stopPropagation()}
+            className={cn(badgeClassName, "cursor-pointer hover:shadow-md")}
+          >
+            {config.label}
+            <ChevronDown className="w-3 h-3 opacity-60" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className={cn("min-w-[160px]", sizes[size].dropdown)}
         >
-          {PIPELINE_STAGES.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              onClick={(e) => handleSelect(e, s.value)}
-              className={cn(
-                "w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-gray-50 transition-colors",
-                s.value === stage && "bg-gray-50"
-              )}
-            >
-              <span className={cn("flex items-center gap-2", s.color)}>
-                <span
-                  className={cn("w-2 h-2 rounded-full", s.bgColor, "ring-1", s.borderColor)}
-                />
-                {s.label}
-              </span>
-              {s.value === stage && (
-                <Check className="w-3.5 h-3.5 text-gray-500" />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+          <DropdownMenuRadioGroup
+            value={stage ?? undefined}
+            onValueChange={(value) => handleSelect(value as PipelineStage)}
+          >
+            {PIPELINE_STAGES.map((item) => (
+              <DropdownMenuRadioItem key={item.value} value={item.value}>
+                <span className={cn("flex items-center gap-2", item.color)}>
+                  <span
+                    className={cn("h-2 w-2 rounded-full ring-1", item.bgColor, item.borderColor)}
+                  />
+                  {item.label}
+                </span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </div>
+    </DropdownMenu>
   );
 }

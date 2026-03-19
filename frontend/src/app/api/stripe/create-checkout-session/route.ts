@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import Mixpanel from "mixpanel";
-import { stripe } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
@@ -31,6 +31,7 @@ const priceIdMap: Record<string, Record<string, string | undefined>> = {
 
 export async function POST(req: NextRequest) {
   try {
+    const stripe = getStripe();
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
     if (!authHeader) {

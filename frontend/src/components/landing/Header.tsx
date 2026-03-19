@@ -5,6 +5,13 @@ import Link from "next/link";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
 import type { Session } from "@supabase/supabase-js";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 interface HeaderProps {
   session?: Session | null;
@@ -88,9 +95,15 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
           </button>
         </div>
 
-        {/* Mobile Menu */}
-        {mobileMenuOpen && (
-          <div className="absolute left-0 right-0 top-full z-50 mx-4 mt-2 rounded-xl border border-slate-200 bg-white/95 px-4 py-4 shadow-lg backdrop-blur-md md:hidden">
+        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <SheetContent
+            side="top"
+            className="rounded-b-2xl border-x-0 border-t-0 bg-white/95 px-6 pb-6 pt-16 backdrop-blur-md md:hidden"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>Navigation</SheetTitle>
+              <SheetDescription>Browse OpeningSignal pages</SheetDescription>
+            </SheetHeader>
             <div className="flex flex-col gap-4">
               <IndustriesDropdown />
               <Link
@@ -100,7 +113,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
               >
                 Pricing
               </Link>
-              {session && (
+              {session ? (
                 <Link
                   href="/referrals"
                   className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
@@ -108,7 +121,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
                 >
                   Referrals
                 </Link>
-              )}
+              ) : null}
               <Link
                 href={session ? "/restaurantmap" : "/sign-in"}
                 className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
@@ -125,8 +138,8 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
                 <ArrowUpRight size={16} />
               </Link>
             </div>
-          </div>
-        )}
+          </SheetContent>
+        </Sheet>
       </div>
     </header>
   );

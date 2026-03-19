@@ -20,7 +20,6 @@ const RestaurantMap = dynamic(
 import { motion } from "framer-motion";
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
 import {
   Select,
   SelectContent,
@@ -40,11 +39,6 @@ import {
   X,
   Settings,
   LogOut,
-  Phone,
-  Calendar,
-  CalendarDays,
-  CalendarRange,
-  TrendingUp,
   Wine,
   Sparkles,
   Store,
@@ -71,8 +65,10 @@ import {
   isRestaurantOpeningWithinDays,
   isRestaurantOpeningWindowPast,
   isRestaurantNowOpen,
-  isRestaurantPermanentlyClosed,
 } from "@/lib/opening-estimate";
+import { SearchBar } from "@/components/shared/SearchBar";
+import { FilterChip } from "@/components/shared/FilterChip";
+import { UserMenu } from "@/components/shared/UserMenu";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -81,6 +77,25 @@ interface RestaurantLayoutProps {
 const LEADS_PER_PAGE = 1000;
 const CARDS_PER_BATCH = 20;
 const ZIPCODE_SAVE_DEBOUNCE_MS = 800;
+
+type ProfileLike = {
+  user_metadata?: Record<string, unknown>;
+  identities?: Array<{
+    identity_data?: Record<string, unknown>;
+  }>;
+} | null | undefined;
+
+type RestaurantEvidence = {
+  building_permits?: Array<{
+    issue_date?: string;
+    permit_issue_date?: string;
+  }>;
+  ca_sos?: {
+    initial_filing_date?: string;
+    status?: string;
+  };
+  cub_entitlement?: unknown;
+} | null;
 
 function normalizeZipcodes(input: unknown): string[] {
   const raw = Array.isArray(input)
@@ -252,7 +267,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, [sortBy]);
 
   useEffect(() => {
-    const resolveAvatarUrl = (user: any): string | null => {
+    const resolveAvatarUrl = (user: ProfileLike): string | null => {
       if (!user) return null;
 
       const meta = user.user_metadata ?? {};
@@ -341,7 +356,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           return;
         }
 
-        const raw = (profile as any)?.zipcodes;
+        const raw = (profile as { zipcodes?: unknown } | null)?.zipcodes;
         const zips = normalizeZipcodes(raw);
         lastSavedZipcodesRef.current = JSON.stringify(zips);
         setProfileZipCodes(zips);
@@ -857,11 +872,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Check if restaurant has recent building permits (last 90 days)
   const hasRecentPermit = (restaurant: Restaurant): boolean => {
-    const permits = (restaurant.evidence as any)?.building_permits;
+    const permits = (restaurant.evidence as RestaurantEvidence)?.building_permits;
     if (Array.isArray(permits) && permits.length > 0) {
       const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-      return permits.some((p: any) => {
-        const dateStr = p.issue_date || p.permit_issue_date;
+      return permits.some((permit) => {
+        const dateStr = permit.issue_date || permit.permit_issue_date;
         return dateStr && new Date(dateStr).getTime() > cutoff;
       });
     }
@@ -872,7 +887,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Check if restaurant filed with SOS recently (last 90 days)
   const hasRecentFiling = (restaurant: Restaurant): boolean => {
-    const filingDate = (restaurant.evidence as any)?.ca_sos?.initial_filing_date;
+    const filingDate = (restaurant.evidence as RestaurantEvidence)?.ca_sos?.initial_filing_date;
     if (!filingDate) return false;
     const filing = new Date(filingDate);
     const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
@@ -886,10 +901,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Check if SOS status is active (from evidence or signal_sos boolean)
   const isSosActive = (restaurant: Restaurant): boolean => {
-    const evidenceStatus = (restaurant.evidence as any)?.ca_sos?.status;
+    const evidenceStatus = (restaurant.evidence as RestaurantEvidence)?.ca_sos?.status;
     if (evidenceStatus) return evidenceStatus.toLowerCase() === 'active';
     // Fallback to signal_sos boolean for list-level (no evidence loaded)
-    return Boolean((restaurant as any).signal_sos);
+    return Boolean((restaurant as { signal_sos?: unknown }).signal_sos);
   };
 
   // Helper to get days until opening (for lead priority scoring)
@@ -1030,7 +1045,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     if (quickFilters.hasAlcoholLicense && !restaurant.has_alcohol_license) return false;
     if (quickFilters.sosActive && !isSosActive(restaurant)) return false;
     if (quickFilters.zoningFiling) {
-      const hasCub = !!(restaurant.evidence as any)?.cub_entitlement;
+      const hasCub = !!(restaurant.evidence as RestaurantEvidence)?.cub_entitlement;
       const hasCases = Array.isArray(restaurant.lead_analysis_json?.entitlement_cases)
         && restaurant.lead_analysis_json.entitlement_cases.length > 0;
       if (!hasCub && !hasCases) return false;
@@ -1186,12 +1201,12 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             </Button>
           </div>
 
-          <Input
-            type="text"
-            placeholder="Search by name or address..."
+          <SearchBar
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="mb-2 w-full text-base"
+            onValueChange={setSearchTerm}
+            placeholder="Search by name or address..."
+            className="mb-2"
+            inputClassName="text-base"
           />
 
           <div className="flex items-center gap-2">
@@ -1210,21 +1225,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 </span>
               )}
             </Button>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className={`h-8 w-full rounded-md border bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                hasActiveSort
-                  ? "border-blue-500 text-blue-700"
-                  : "border-gray-300 text-gray-700"
-              }`}
-            >
-              {sortOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  Sort: {option.label}
-                </option>
-              ))}
-            </select>
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger
+                className={`h-8 w-full text-xs ${
+                  hasActiveSort ? "border-blue-500 text-blue-700" : ""
+                }`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sortOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 
@@ -1262,29 +1278,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
           <div className="flex flex-wrap gap-1.5">
             {/* Primary Filters */}
             {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
-              <button
+              <FilterChip
                 key={key}
+                label={label}
+                icon={Icon}
+                active={quickFilters[key]}
                 onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
                 title={tooltip}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-full border whitespace-nowrap transition-colors ${
-                  quickFilters[key]
-                    ? "bg-blue-100 border-blue-300 text-blue-700"
-                    : "bg-gray-50 border-gray-200 text-gray-600"
-                }`}
-              >
-                <Icon className="w-3 h-3 shrink-0" />
-                {label}
-              </button>
+              />
             ))}
-            {hasActiveQuickFilters && (
-              <button
+            {hasActiveQuickFilters ? (
+              <FilterChip
+                label="Clear"
+                icon={X}
                 onClick={handleClearAllFilters}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-full border border-gray-200 text-gray-500 whitespace-nowrap transition-colors"
-              >
-                <X className="w-3 h-3" />
-                Clear
-              </button>
-            )}
+              />
+            ) : null}
           </div>
         </div>
 
@@ -1531,13 +1540,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                     d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                   />
                 </svg>
-                <input
-                  type="text"
-                  placeholder="Search by name or address..."
+                <SearchBar
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 transition-all focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
-                  style={{ color: "#0B1215" }}
+                  onValueChange={setSearchTerm}
+                  placeholder="Search by name or address..."
+                  inputClassName="text-gray-900"
                 />
               </div>
             </div>
@@ -1634,29 +1641,22 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
               {/* Quick Filter Buttons */}
               <div className="flex flex-wrap gap-1.5 pt-2">
                 {primaryFilters.map(({ key, label, icon: Icon, tooltip }) => (
-                  <button
+                  <FilterChip
                     key={key}
+                    label={label}
+                    icon={Icon}
+                    active={quickFilters[key]}
                     onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
                     title={tooltip}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-full border whitespace-nowrap transition-colors ${
-                      quickFilters[key]
-                        ? "bg-blue-100 border-blue-300 text-blue-700"
-                        : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
-                    }`}
-                  >
-                    <Icon className="w-3 h-3 shrink-0" />
-                    {label}
-                  </button>
+                  />
                 ))}
-                {hasActiveQuickFilters && (
-                  <button
+                {hasActiveQuickFilters ? (
+                  <FilterChip
+                    label="Clear"
+                    icon={X}
                     onClick={handleClearAllFilters}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-full border border-gray-200 text-gray-500 whitespace-nowrap hover:bg-gray-100 hover:text-gray-700 transition-colors"
-                  >
-                    <X className="w-3 h-3" />
-                    Clear
-                  </button>
-                )}
+                  />
+                ) : null}
               </div>
             </div>
           </div>
@@ -1798,110 +1798,80 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       />
 
       {/* User menu (bottom-right) */}
-      <Popover>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className={`fixed right-4 z-[60] flex items-center justify-center overflow-hidden rounded-full border border-border bg-background shadow-lg transition hover:bg-accent focus:outline-none focus:ring-0 ${
-              isMobile ? "bottom-24 h-11 w-11" : "bottom-6 h-12 w-12"
-            }`}
-            title="Account"
-          >
-            {userAvatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={userAvatarUrl}
-                alt="User avatar"
-                className="h-full w-full object-cover"
-                referrerPolicy="no-referrer"
-                onError={() => setUserAvatarUrl(null)}
-              />
-            ) : (
-              <span className="text-sm font-semibold text-foreground">
-                {(userEmail?.[0] || "U").toUpperCase()}
-              </span>
-            )}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="end" side="top" className="z-[80] w-44 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              const nextParams = new URLSearchParams(searchParams.toString());
-              nextParams.set("settings", "1");
-              const nextQuery = nextParams.toString();
-              router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
-                scroll: false,
-              });
-            }}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
-          >
-            <Settings className="h-4 w-4" />
-            Settings
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              const clearSupabaseAuthStorage = () => {
-                if (typeof window === "undefined") return;
-                const storages: Storage[] = [];
-                try {
-                  storages.push(window.localStorage);
-                } catch {}
-                try {
-                  storages.push(window.sessionStorage);
-                } catch {}
+      <div className={`fixed right-4 z-[60] ${isMobile ? "bottom-24" : "bottom-6"}`}>
+        <UserMenu
+          email={userEmail}
+          avatarUrl={userAvatarUrl}
+          className={isMobile ? "h-11 w-11" : "h-12 w-12"}
+          items={[
+            {
+              label: "Settings",
+              icon: Settings,
+              onSelect: () => {
+                const nextParams = new URLSearchParams(searchParams.toString());
+                nextParams.set("settings", "1");
+                const nextQuery = nextParams.toString();
+                router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
+                  scroll: false,
+                });
+              },
+            },
+            {
+              label: "Log out",
+              icon: LogOut,
+              onSelect: async () => {
+                const clearSupabaseAuthStorage = () => {
+                  if (typeof window === "undefined") return;
+                  const storages: Storage[] = [];
+                  try {
+                    storages.push(window.localStorage);
+                  } catch {}
+                  try {
+                    storages.push(window.sessionStorage);
+                  } catch {}
 
-                const patterns = [
-                  /^sb-.*-auth-token$/i,
-                  /^supabase\.auth\.token$/i,
-                ];
+                  const patterns = [/^sb-.*-auth-token$/i, /^supabase\.auth\.token$/i];
 
-                for (const storage of storages) {
-                  const keys: string[] = [];
-                  for (let i = 0; i < storage.length; i++) {
-                    const k = storage.key(i);
-                    if (k) keys.push(k);
-                  }
-                  for (const k of keys) {
-                    if (patterns.some((p) => p.test(k))) {
-                      storage.removeItem(k);
+                  for (const storage of storages) {
+                    const keys: string[] = [];
+                    for (let i = 0; i < storage.length; i++) {
+                      const key = storage.key(i);
+                      if (key) keys.push(key);
+                    }
+                    for (const key of keys) {
+                      if (patterns.some((pattern) => pattern.test(key))) {
+                        storage.removeItem(key);
+                      }
                     }
                   }
-                }
-              };
+                };
 
-              try {
-                localStorage.removeItem("os_ref");
-                // Clear session client-side, then hard-reload to ensure all state resets.
-                // (Some map/worker state can keep the UI feeling "logged in" without a reload.)
-                const supabase = getSupabaseClient();
-                if (supabase) {
-                  await supabase.auth.signOut({ scope: "local" });
-                }
-              } catch {
                 try {
+                  localStorage.removeItem("os_ref");
                   const supabase = getSupabaseClient();
                   if (supabase) {
-                    await supabase.auth.signOut();
+                    await supabase.auth.signOut({ scope: "local" });
                   }
                 } catch {
-                  // ignore
+                  try {
+                    const supabase = getSupabaseClient();
+                    if (supabase) {
+                      await supabase.auth.signOut();
+                    }
+                  } catch {
+                    // ignore
+                  }
+                } finally {
+                  setUserEmail(null);
+                  setUserAvatarUrl(null);
+                  clearSupabaseAuthStorage();
+                  window.location.assign("/");
                 }
-              } finally {
-                setUserEmail(null);
-                setUserAvatarUrl(null);
-                clearSupabaseAuthStorage();
-                window.location.assign("/");
-              }
-            }}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-accent"
-          >
-            <LogOut className="h-4 w-4" />
-            Log out
-          </button>
-        </PopoverContent>
-      </Popover>
+              },
+            },
+          ]}
+        />
+      </div>
     </motion.div>
   );
 };

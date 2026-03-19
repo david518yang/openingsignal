@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Plus, X, Users, Settings, LogOut } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import OnboardingShell from "@/components/onboarding/OnboardingShell";
+import { Switch } from "@/components/ui/switch";
+import { UserMenu } from "@/components/shared/UserMenu";
 
 interface TeamData {
   id: string;
@@ -28,7 +30,6 @@ function TeamOnboardingContent() {
   const [error, setError] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
   // Form state
@@ -198,7 +199,6 @@ function TeamOnboardingContent() {
   };
 
   const openSettings = () => {
-    setShowProfileMenu(false);
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.set("settings", "1");
     const nextQuery = nextParams.toString();
@@ -282,18 +282,7 @@ function TeamOnboardingContent() {
                   : "Admin-only — all seats are for team members"}
               </p>
             </div>
-            <button
-              onClick={() => setOwnerUsesSeat(!ownerUsesSeat)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                ownerUsesSeat ? "bg-blue-500" : "bg-slate-300"
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  ownerUsesSeat ? "translate-x-6" : "translate-x-1"
-                }`}
-              />
-            </button>
+            <Switch checked={ownerUsesSeat} onCheckedChange={setOwnerUsesSeat} />
           </div>
 
           {/* Seat counter */}
@@ -402,49 +391,15 @@ function TeamOnboardingContent() {
 
       {/* Profile menu - bottom right */}
       <div className="fixed bottom-6 right-6 z-50">
-        <div className="relative">
-          <button
-            onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="w-10 h-10 rounded-full bg-slate-700 text-white flex items-center justify-center text-sm font-medium shadow-lg hover:bg-slate-600 transition-colors overflow-hidden"
-          >
-            {userAvatar ? (
-              <img
-                src={userAvatar}
-                alt=""
-                className="w-full h-full object-cover"
-              />
-            ) : userEmail ? (
-              getInitials(userEmail)
-            ) : (
-              "?"
-            )}
-          </button>
-
-          {showProfileMenu && (
-            <div className="absolute bottom-12 right-0 bg-white rounded-lg shadow-lg border border-slate-200 py-1 min-w-[160px]">
-              {userEmail && (
-                <div className="px-3 py-2 text-xs text-slate-500 border-b border-slate-100 truncate">
-                  {userEmail}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={openSettings}
-                className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                <Settings className="w-4 h-4" />
-                Settings
-              </button>
-              <button
-                onClick={handleSignOut}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors w-full text-left"
-              >
-                <LogOut className="w-4 h-4" />
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
+        <UserMenu
+          email={userEmail}
+          avatarUrl={userAvatar}
+          className="h-10 w-10 border-slate-300 bg-slate-700 hover:bg-slate-600"
+          items={[
+            { label: "Settings", icon: Settings, onSelect: openSettings },
+            { label: "Sign out", icon: LogOut, onSelect: handleSignOut },
+          ]}
+        />
       </div>
     </OnboardingShell>
   );

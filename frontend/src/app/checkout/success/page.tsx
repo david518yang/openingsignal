@@ -9,6 +9,7 @@ function CheckoutSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
+  const [statusMessage, setStatusMessage] = React.useState("Confirming subscription...");
   const [isLoaded, setIsLoaded] = React.useState(false);
 
   // Redirect to restaurantmap after payment
@@ -32,9 +33,20 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        // Confirm checkout - REQUIRED before allowing access to onboarding
         let confirmedTier: string | null = null;
-        if (sessionId) {
+        if (!sessionId) {
+          // No session_id means invalid checkout flow
+          router.push("/pricing");
+          return;
+        }
+
+        for (let attempt = 0; attempt < 6; attempt++) {
+          setStatusMessage(
+            attempt === 0
+              ? "Confirming subscription..."
+              : "Waiting for billing to finish syncing..."
+          );
+
           try {
             const confirmRes = await fetch(
               "/api/stripe/confirm-checkout-session",
@@ -60,10 +72,7 @@ function CheckoutSuccessContent() {
             confirmedTier = confirmData.tier;
             if (confirmData.confirmed) {
               trackEvent("Checkout Confirmed", { session_id: sessionId, tier: confirmedTier });
-            } else {
-              console.warn("Payment not confirmed yet, waiting for webhook...");
-              // Payment not confirmed yet - wait a bit for webhook to process
-              await new Promise(resolve => setTimeout(resolve, 2000));
+              break;
             }
           } catch (e) {
             console.error("Checkout confirmation error:", e);
@@ -71,14 +80,14 @@ function CheckoutSuccessContent() {
             router.push("/pricing?error=checkout_error");
             return;
           }
-        } else {
-          // No session_id means invalid checkout flow
-          router.push("/pricing");
-          return;
+
+          await new Promise((resolve) => setTimeout(resolve, 1500));
         }
 
-        // Small delay to ensure DB updates are propagated
-        await new Promise(resolve => setTimeout(resolve, 500));
+        if (!confirmedTier) {
+          router.push("/pricing?error=checkout_pending");
+          return;
+        }
 
         // Redirect based on tier: team goes to team onboarding, others go straight to the map
         if (confirmedTier === "team") {
@@ -103,7 +112,7 @@ function CheckoutSuccessContent() {
     return (
       <div className="flex justify-center items-center min-h-screen">
         <div className="text-center space-y-4">
-          <p className="text-muted-foreground">Processing payment...</p>
+          <p className="text-muted-foreground">{statusMessage}</p>
           <div className="flex items-center justify-center gap-2">
             <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
             <div className="h-2 w-2 bg-primary rounded-full animate-pulse" style={{ animationDelay: "0.2s" }}></div>

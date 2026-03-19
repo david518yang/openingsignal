@@ -4,17 +4,26 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
-  User,
+  Check,
+  Copy,
   CreditCard,
   Mail,
-  Copy,
-  Check,
+  User,
   Users,
-  X,
 } from "lucide-react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 type SettingsPanelProps = {
   onClose?: () => void;
@@ -43,18 +52,28 @@ function normalizeTier(value: unknown): Tier {
   return null;
 }
 
+function isActiveSubscriptionStatus(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const normalized = value.trim().toLowerCase();
+  return ["active", "trialing", "past_due"].includes(normalized);
+}
+
 export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
+  void onClose;
   const { user, isPaid, isLoaded, userTier, teamInfo, subscriptionStatus } =
     usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [directProfile, setDirectProfile] = useState<ProfilePlan | null>(null);
-  const hasActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
+
+  const hasActiveSubscription = isActiveSubscriptionStatus(subscriptionStatus);
   const normalizedDirectTier = normalizeTier(directProfile?.tier);
   const hasDirectTeam = Boolean(directProfile?.team_id);
-  const normalizedDirectStatus = (directProfile?.subscription_status ?? "").trim().toLowerCase();
-  const hasDirectActiveSubscription = hasActiveSubscriptionStatus(
+  const normalizedDirectStatus = (directProfile?.subscription_status ?? "")
+    .trim()
+    .toLowerCase();
+  const hasDirectActiveSubscription = isActiveSubscriptionStatus(
     normalizedDirectStatus
   );
   const hasDirectPaidTier =
@@ -62,7 +81,28 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
     normalizedDirectTier === "pro" ||
     normalizedDirectTier === "trial" ||
     normalizedDirectTier === "team";
-  const hasDisplayPaidAccess = isPaid || (hasDirectPaidTier && hasDirectActiveSubscription);
+  const hasDisplayPaidAccess =
+    isPaid || (hasDirectPaidTier && hasDirectActiveSubscription);
+
+  const currentPlanLabel =
+    teamInfo?.isOwner ||
+    hasDirectTeam ||
+    normalizedDirectTier === "team" ||
+    userTier === "team"
+      ? "Team"
+      : teamInfo && !teamInfo.isOwner
+        ? "Team Member"
+        : userTier === "pro" || normalizedDirectTier === "pro"
+          ? "Pro (Individual)"
+          : userTier === "basic" || normalizedDirectTier === "basic"
+            ? "Basic"
+            : userTier === "trial" || normalizedDirectTier === "trial"
+              ? "Trial"
+              : userTier === "free" || normalizedDirectTier === "free"
+                ? "Free"
+                : hasActiveSubscription || hasDirectActiveSubscription
+                  ? "Pro (Individual)"
+                  : "Free";
 
   useEffect(() => {
     const loadDirectProfile = async () => {
@@ -112,7 +152,9 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
         return;
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (!session) {
         setError("Please sign in to manage your subscription.");
         setLoading(false);
@@ -169,138 +211,146 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
   }
 
   return (
-    <div className="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white px-4 py-5 shadow-xl sm:px-6">
-      <button
-        onClick={onClose}
-        className="absolute right-3 top-3 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-        aria-label="Close settings"
-      >
-        <X className="h-4 w-4" />
-      </button>
+    <Card className="relative w-full max-w-2xl overflow-hidden border-slate-200 bg-white shadow-2xl">
+      <CardHeader className="space-y-1 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white pb-5 pr-14">
+        <CardTitle className="text-2xl text-slate-900">Settings</CardTitle>
+        <CardDescription>
+          Manage your account and preferences
+        </CardDescription>
+      </CardHeader>
 
-      <h1 className="text-2xl font-bold text-slate-900">Settings</h1>
-      <p className="mt-1 text-sm text-slate-500">
-        Manage your account and preferences
-      </p>
-
-      <div className="mt-6 space-y-6">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="mb-4 flex items-center gap-3">
-            <User className="h-5 w-5 text-slate-600" />
-            <h2 className="text-lg font-semibold text-slate-900">Profile</h2>
-          </div>
-          <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="h-12 w-12 rounded-full bg-emerald-600 flex items-center justify-center text-white font-semibold text-lg">
-                {getUserInitial()}
+      <CardContent className="space-y-5 p-4 sm:p-6">
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                <User className="h-5 w-5" />
               </div>
-              <div>
-                <p className="text-sm text-slate-500">Email</p>
-                <p className="font-medium text-slate-900">{user?.email}</p>
+              <div className="space-y-0.5">
+                <CardTitle className="text-lg text-slate-900">Profile</CardTitle>
+                <CardDescription>
+                  Account identity and sign-in details
+                </CardDescription>
               </div>
             </div>
-            <div>
-              <p className="text-sm text-slate-500 mb-1">User ID</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white">
+                {getUserInitial()}
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm text-slate-500">Email</p>
+                <p className="truncate font-medium text-slate-900">
+                  {user?.email}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm text-slate-500">User ID</p>
               <div className="flex items-center gap-2">
-                <code className="font-mono text-sm text-slate-700 bg-slate-100 px-2 py-1 rounded">
+                <code className="max-w-full truncate rounded-md bg-slate-100 px-2 py-1 font-mono text-sm text-slate-700">
                   {user?.id}
                 </code>
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={copyUserId}
-                  className="p-1.5 rounded-md hover:bg-slate-100 transition-colors duration-200"
+                  className="h-9 w-9 shrink-0"
                   title="Copy User ID"
                 >
                   {copied ? (
-                    <Check className="h-4 w-4 text-green-500" />
+                    <Check className="h-4 w-4 text-emerald-600" />
                   ) : (
                     <Copy className="h-4 w-4 text-slate-500" />
                   )}
-                </button>
+                </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="mb-4 flex items-center gap-3">
-            <CreditCard className="h-5 w-5 text-slate-600" />
-            <h2 className="text-lg font-semibold text-slate-900">Subscription</h2>
-          </div>
-          <div className="space-y-4">
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader className="pb-3">
             <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-700">
+                <CreditCard className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <CardTitle className="text-lg text-slate-900">
+                  Subscription
+                </CardTitle>
+                <CardDescription>
+                  Billing plan and access overview
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm text-slate-500">Current Plan</p>
-              {teamInfo?.isOwner || hasDirectTeam || normalizedDirectTier === "team" || userTier === "team" ? (
-                <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-                  Team
-                </span>
-              ) : teamInfo && !teamInfo.isOwner ? (
-                <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-                  Team Member
-                </span>
-              ) : userTier === "pro" || normalizedDirectTier === "pro" ? (
-                <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
-                  Pro (Individual)
-                </span>
-              ) : userTier === "basic" || normalizedDirectTier === "basic" ? (
-                <span className="inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-                  Basic
-                </span>
-              ) : userTier === "trial" || normalizedDirectTier === "trial" ? (
-                <span className="inline-flex items-center rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-700">
-                  Trial
-                </span>
-              ) : userTier === "free" || normalizedDirectTier === "free" ? (
-                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700">
-                  Free
-                </span>
-              ) : hasActiveSubscription || hasDirectActiveSubscription ? (
-                <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700">
-                  Pro (Individual)
-                </span>
-              ) : (
-                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-700">
-                  Free
-                </span>
-              )}
+              <Badge
+                variant={
+                  currentPlanLabel === "Team"
+                    ? "default"
+                    : currentPlanLabel === "Pro (Individual)"
+                      ? "success"
+                      : currentPlanLabel === "Basic"
+                        ? "secondary"
+                        : currentPlanLabel === "Trial"
+                          ? "warning"
+                          : "outline"
+                }
+                className={cn(
+                  currentPlanLabel === "Team" && "bg-blue-600",
+                  currentPlanLabel === "Pro (Individual)" && "bg-emerald-600",
+                  currentPlanLabel === "Basic" && "bg-indigo-600 text-white"
+                )}
+              >
+                {currentPlanLabel}
+              </Badge>
             </div>
 
             {teamInfo?.isOwner && (
-              <div className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500">
                 Seats: {teamInfo.seatsUsed} of {teamInfo.seatCount} claimed
-              </div>
+              </p>
             )}
 
             {teamInfo && !teamInfo.isOwner && (
-              <div className="text-sm text-slate-500">Team: {teamInfo.name}</div>
+              <p className="text-sm text-slate-500">Team: {teamInfo.name}</p>
             )}
 
             <div className="flex flex-wrap gap-2">
               {!teamInfo && hasDisplayPaidAccess && (
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={handleManageSubscription}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors duration-200 disabled:opacity-50"
                 >
                   {loading ? "Loading..." : "Manage Subscription"}
-                </button>
+                </Button>
               )}
 
               {teamInfo?.isOwner && (
                 <>
-                  <Link
-                    href="/settings/team"
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/25 transition-all duration-200 hover:bg-emerald-700"
-                  >
-                    <Users size={14} />
-                    Manage Team
-                  </Link>
-                  <button
+                  <Button asChild>
+                    <Link href="/settings/team">
+                      <Users size={14} />
+                      Manage Team
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
                     onClick={handleManageSubscription}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors duration-200 disabled:opacity-50"
                   >
                     {loading ? "Loading..." : "Manage Billing"}
-                  </button>
+                  </Button>
                 </>
               )}
 
@@ -311,35 +361,50 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
               )}
 
               {!hasDisplayPaidAccess && (
-                <Link
-                  href="/pricing"
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/25 transition-all duration-200 hover:bg-emerald-700"
-                >
-                  Upgrade to Pro
-                  <ArrowUpRight size={14} />
-                </Link>
+                <Button asChild>
+                  <Link href="/pricing">
+                    Upgrade to Pro
+                    <ArrowUpRight size={14} />
+                  </Link>
+                </Button>
               )}
             </div>
-            {error && <p className="text-sm text-red-500">{error}</p>}
-          </div>
-        </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="mb-4 flex items-center gap-3">
-            <Mail className="h-5 w-5 text-slate-600" />
-            <h2 className="text-lg font-semibold text-slate-900">Support</h2>
-          </div>
-          <p className="text-sm text-slate-500">
-            Need help? Contact us at{" "}
-            <a
-              href="mailto:support@openingsignal.com"
-              className="text-emerald-700 hover:underline"
-            >
-              support@openingsignal.com
-            </a>
-          </p>
-        </div>
-      </div>
-    </div>
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 shadow-sm">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700">
+                <Mail className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <CardTitle className="text-lg text-slate-900">Support</CardTitle>
+                <CardDescription>
+                  Need help getting unstuck?
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-slate-500">
+              Contact us at{" "}
+              <a
+                href="mailto:support@openingsignal.com"
+                className="font-medium text-emerald-700 hover:underline"
+              >
+                support@openingsignal.com
+              </a>
+            </p>
+          </CardContent>
+        </Card>
+      </CardContent>
+    </Card>
   );
 }

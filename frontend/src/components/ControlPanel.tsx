@@ -3,7 +3,11 @@ import { useState, useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel, Sparkles } from "lucide-react";
 import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { ScrollArea } from "./ui/scroll-area";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
 import { useMobile } from "@/hooks/useMobile";
+import { FilterChip } from "@/components/shared/FilterChip";
 
 const ZIP_LIMITS: Record<string, number> = {
   basic: 10,
@@ -161,25 +165,23 @@ export function ControlPanel({
       )}
 
       {/* Collapsible Control Panel - Mobile */}
-      {isOpen && isMobile && (
-        <div
-          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[1px]"
-          onClick={onToggle}
+      <Sheet open={isOpen && isMobile} onOpenChange={(open) => !open && onToggle()}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="max-h-[80vh] rounded-t-2xl border-x-0 border-b-0 px-0 pb-0 pt-0 md:hidden"
         >
-          <div
-            className="fixed bottom-0 left-0 right-0 max-h-[80vh] overflow-y-auto rounded-t-2xl bg-white shadow-2xl scrollbar-subtle"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex items-center justify-between rounded-t-2xl">
+          <SheetHeader className="sticky top-0 z-10 rounded-t-2xl border-b border-gray-200 bg-white px-4 py-4">
+            <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Filter className="w-5 h-5 text-blue-600" />
-                <h2 className="text-lg font-semibold text-gray-900">
-                  More Filters
-                </h2>
+                <div>
+                  <SheetTitle>More Filters</SheetTitle>
+                  <SheetDescription>Refine your restaurant lead list.</SheetDescription>
+                </div>
               </div>
               <div className="flex items-center gap-2">
-                {hasActiveFilters && (
+                {hasActiveFilters ? (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -188,37 +190,31 @@ export function ControlPanel({
                   >
                     Clear All
                   </Button>
-                )}
-                <button
-                  onClick={onToggle}
-                  className="p-1 hover:bg-gray-100 rounded"
-                >
+                ) : null}
+                <Button variant="ghost" size="icon" onClick={onToggle} className="h-8 w-8 rounded-full">
                   <X className="w-5 h-5" />
-                </button>
+                </Button>
               </div>
             </div>
+          </SheetHeader>
 
-            {/* Content */}
-            <div className="p-4 space-y-3">
+          <ScrollArea className="max-h-[calc(80vh-5.25rem)] px-4 py-4">
+            <div className="space-y-3">
               {/* Secondary Quick Filters */}
               {quickFilters && onQuickFilterChange && (
                 <div className="space-y-2">
                   <h3 className="text-sm font-semibold text-gray-900">Additional Filters</h3>
                   <div className="flex flex-wrap gap-2">
                     {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
-                      <button
+                      <FilterChip
                         key={key}
+                        label={label}
+                        icon={Icon}
+                        active={isSecondaryFilterActive(key)}
                         onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
                         title={tooltip}
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors ${
-                          isSecondaryFilterActive(key)
-                            ? "border-blue-300 bg-blue-100 text-blue-700"
-                            : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        {label}
-                      </button>
+                        className="text-sm"
+                      />
                     ))}
                   </div>
                 </div>
@@ -259,8 +255,7 @@ export function ControlPanel({
                           </span>
                         )}
                       </div>
-                      <input
-                        type="text"
+                      <Input
                         value={zipCodePaste}
                         onChange={(e) => setZipCodePaste(e.target.value)}
                         onKeyDown={(e) => {
@@ -271,7 +266,7 @@ export function ControlPanel({
                         }}
                         placeholder={isAtLimit ? `${effectiveTier} plan limit reached` : "e.g., 90210 90211 90212"}
                         disabled={isAtLimit}
-                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 disabled:bg-gray-50 disabled:text-gray-400"
+                        className="text-sm"
                       />
                       <div className="flex gap-2">
                         <Button
@@ -354,9 +349,9 @@ export function ControlPanel({
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </ScrollArea>
+        </SheetContent>
+      </Sheet>
 
       {/* Desktop Collapsible Control Panel */}
       {isOpen && !isMobile && (
@@ -375,19 +370,15 @@ export function ControlPanel({
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
                   {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
-                    <button
+                    <FilterChip
                       key={key}
+                      label={label}
+                      icon={Icon}
+                      active={isSecondaryFilterActive(key)}
                       onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
                       title={tooltip}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
-                        isSecondaryFilterActive(key)
-                          ? "border-blue-300 bg-blue-100 text-blue-700"
-                          : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      {label}
-                    </button>
+                      className="text-xs"
+                    />
                   ))}
                 </div>
               </div>
@@ -412,8 +403,7 @@ export function ControlPanel({
               </div>
 
               <div className="space-y-2">
-                <input
-                  type="text"
+                <Input
                   value={zipCodePaste}
                   onChange={(e) => setZipCodePaste(e.target.value)}
                   onKeyDown={(e) => {
@@ -424,7 +414,7 @@ export function ControlPanel({
                   }}
                   placeholder={isAtLimit ? `${effectiveTier} plan limit reached` : "e.g., 90210 90211 90212"}
                   disabled={isAtLimit}
-                  className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 disabled:bg-gray-50 disabled:text-gray-400"
+                  className="text-sm"
                 />
                 <Button
                   variant="default"

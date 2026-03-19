@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import * as Dialog from "@radix-ui/react-dialog";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import SettingsPanel from "./SettingsPanel";
 
 export default function SettingsModalHost() {
@@ -11,13 +14,13 @@ export default function SettingsModalHost() {
 
   const isOpen = searchParams.get("settings") === "1";
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.delete("settings");
     const nextQuery = nextParams.toString();
     const nextLocation = nextQuery ? `${pathname}?${nextQuery}` : pathname;
     router.replace(nextLocation, { scroll: false });
-  };
+  }, [pathname, router, searchParams]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -29,21 +32,37 @@ export default function SettingsModalHost() {
     };
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
-  }, [isOpen, searchParams]);
+  }, [handleClose, isOpen]);
 
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/55 p-4"
-      onClick={handleClose}
-    >
-      <div
-        className="w-full max-w-4xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <SettingsPanel onClose={handleClose} />
-      </div>
-    </div>
+    <Dialog.Root open onOpenChange={(open) => !open && handleClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[95] bg-slate-950/55 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <Dialog.Content
+          className={cn(
+            "fixed left-1/2 top-1/2 z-[96] w-[calc(100vw-1.5rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 outline-none",
+            "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95"
+          )}
+          onInteractOutside={handleClose}
+        >
+          <Dialog.Title className="sr-only">Settings</Dialog.Title>
+          <Dialog.Description className="sr-only">
+            Manage your account and preferences
+          </Dialog.Description>
+          <Dialog.Close asChild>
+            <button
+              type="button"
+              className="absolute right-4 top-4 z-10 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+              aria-label="Close settings"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </Dialog.Close>
+          <SettingsPanel onClose={handleClose} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
