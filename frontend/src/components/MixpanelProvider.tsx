@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
@@ -32,6 +33,7 @@ export default function MixpanelProvider() {
     if (!supabase) {
       setIsAuthenticated(false);
       resetMixpanelIdentity();
+      Sentry.setUser(null);
       return;
     }
 
@@ -43,11 +45,16 @@ export default function MixpanelProvider() {
       if (!session?.user) {
         setIsAuthenticated(false);
         resetMixpanelIdentity();
+        Sentry.setUser(null);
         return;
       }
 
       setIsAuthenticated(true);
       identifyUser(session.user.id, session.user.email ? { $email: session.user.email } : undefined);
+      Sentry.setUser({
+        id: session.user.id,
+        email: session.user.email ?? undefined,
+      });
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => {

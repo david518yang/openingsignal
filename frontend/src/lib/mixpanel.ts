@@ -16,7 +16,7 @@ export function initMixpanel() {
 
   mixpanel.init(MIXPANEL_TOKEN, {
     autocapture: false,
-    record_sessions_percent: 100,
+    record_sessions_percent: 20,
     batch_requests: false,
   });
   isInitialized = true;

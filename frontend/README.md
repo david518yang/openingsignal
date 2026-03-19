@@ -71,7 +71,7 @@ npm run dev
 - `NEXT_PUBLIC_MAPBOX_TOKEN` is required for the landing hero map and authenticated restaurant map.
 - `STRIPE_SECRET_KEY` is required for Stripe API routes. Without it, billing routes will return configuration errors.
 - `STRIPE_WEBHOOK_SECRET` is only required when testing webhook handling.
-- Mixpanel, Resend, Modal, People Data Labs, and Searchbug variables are optional unless you are testing those integrations locally.
+- Mixpanel, Sentry (`NEXT_PUBLIC_SENTRY_DSN` and/or `SENTRY_DSN`), Resend, Modal, People Data Labs, and Searchbug variables are optional unless you are testing those integrations locally.
 
 ## Local Test Routes
 

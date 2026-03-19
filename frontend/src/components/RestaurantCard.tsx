@@ -826,7 +826,7 @@ export function RestaurantCard({
                   >
                     Web presence
                   </div>
-                  <WebPresenceSection evidence={effectiveRestaurant.evidence} />
+                  <WebPresenceSection evidence={evidence} />
                 </div>
               )}
 
