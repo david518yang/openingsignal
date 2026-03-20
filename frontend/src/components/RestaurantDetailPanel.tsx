@@ -86,6 +86,7 @@ export function RestaurantDetailPanel({
       <SheetContent
         side="right"
         showCloseButton={false}
+        showOverlay={false}
         className="left-2 right-2 top-2 bottom-2 flex w-auto max-w-none flex-col rounded-xl border border-gray-200 bg-white p-0 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl"
       >
         <DetailPanelHeader
