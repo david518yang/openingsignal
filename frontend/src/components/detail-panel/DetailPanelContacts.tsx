@@ -54,7 +54,19 @@ export function DetailPanelContacts({
     Map<number, Partial<Person>>
   >(new Map());
 
-  if (allPeople.length === 0) return null;
+  if (allPeople.length === 0) {
+    return (
+      <div className="px-3 md:px-4">
+        <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-2">
+          <Users className="w-3.5 h-3.5" />
+          Contacts
+        </h3>
+        <p className="text-xs text-muted-foreground/70 italic">
+          No contacts found yet.
+        </p>
+      </div>
+    );
+  }
 
   const handleContactEnrichment = async (personIndex: number) => {
     const person = allPeople[personIndex];

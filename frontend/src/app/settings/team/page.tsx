@@ -227,7 +227,7 @@ export default function TeamManagementPage() {
 
   if (!isLoaded) {
     return (
-      <div className="min-h-screen bg-[#d4d7dd] flex items-center justify-center">
+      <div className="min-h-screen bg-muted flex items-center justify-center">
         Loading...
       </div>
     );
@@ -243,7 +243,7 @@ export default function TeamManagementPage() {
   const members = teamInfo.members?.filter((m) => m.user_id !== user?.id) || [];
 
   return (
-    <div className="min-h-screen bg-[#d4d7dd]">
+    <div className="min-h-screen bg-muted">
       {/* Header */}
       <header className="fixed z-50 top-0 left-0 right-0 pt-10 pb-6 px-6 sm:px-12">
         <div className="w-full max-w-7xl mx-auto relative">
@@ -318,7 +318,7 @@ export default function TeamManagementPage() {
                   <button
                     onClick={updateTeamName}
                     disabled={loading}
-                    className="rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2563eb] disabled:opacity-50"
+                    className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50"
                   >
                     Save
                   </button>
@@ -354,7 +354,7 @@ export default function TeamManagementPage() {
                   </div>
                   <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#3B82F6] transition-all duration-300"
+                      className="h-full bg-primary transition-all duration-300"
                       style={{ width: `${Math.min(100, seatPercentage)}%` }}
                     />
                   </div>
@@ -375,7 +375,7 @@ export default function TeamManagementPage() {
                     onClick={toggleOwnerSeat}
                     disabled={loading}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                      teamInfo.ownerUsesSeat ? "bg-[#3B82F6]" : "bg-slate-300"
+                      teamInfo.ownerUsesSeat ? "bg-primary" : "bg-slate-300"
                     } disabled:opacity-50`}
                   >
                     <span
@@ -391,7 +391,7 @@ export default function TeamManagementPage() {
                 <button
                   onClick={handleManageBilling}
                   disabled={loading}
-                  className="inline-flex items-center gap-2 text-sm text-[#3B82F6] hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-2 text-sm text-primary hover:underline disabled:opacity-50"
                 >
                   <CreditCard size={14} />
                   Change seat count in billing portal

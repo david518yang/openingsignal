@@ -76,14 +76,18 @@ function Toaster() {
   }, [])
 
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-[120] flex w-full max-w-sm flex-col gap-2">
+    <div
+      aria-live="polite"
+      role="status"
+      className="pointer-events-none fixed right-4 top-4 z-[120] flex w-full max-w-sm flex-col gap-2"
+    >
       {toasts.map((item) => (
         <div
           key={item.id}
           className={cn(
             "pointer-events-auto rounded-xl border bg-background p-4 shadow-xl backdrop-blur",
-            item.variant === "success" && "border-emerald-200 bg-emerald-50 text-emerald-900",
-            item.variant === "destructive" && "border-red-200 bg-red-50 text-red-900"
+            item.variant === "success" && "border-[hsl(var(--success))]/30 bg-[hsl(var(--success))]/10 text-[hsl(var(--success))]",
+            item.variant === "destructive" && "border-destructive/30 bg-destructive/10 text-destructive"
           )}
         >
 	          <div className="flex items-start gap-3">

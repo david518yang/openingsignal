@@ -26,6 +26,8 @@ export function FilterChip({
   return (
     <button
       type="button"
+      role="button"
+      aria-pressed={active}
       onClick={onClick}
       title={title}
       className={cn(
