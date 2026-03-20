@@ -8,7 +8,7 @@ import {
   Headset,
   Layers,
   MapPin,
-  Mail,
+  Phone,
   Plug,
   Sparkles,
   LucideIcon,
@@ -83,7 +83,7 @@ const tiers: Record<"basic" | "pro" | "team", TierConfig> = {
       { label: "Daily lead updates", icon: Sparkles },
       { label: "Up to 30 zip codes", icon: MapPin },
       { label: "Advanced filtering", icon: Filter },
-      { label: "Reveal owner contact info", icon: Mail },
+      { label: "Reveal owner contact info", icon: Phone },
       { label: "Export data", icon: Download },
     ],
   },
@@ -154,7 +154,7 @@ export default function PricingCard({
   };
 
   const cardHighlightClass = isFeatured
-    ? "border-emerald-500 bg-gradient-to-b from-emerald-50/60 to-white shadow-lg shadow-emerald-100/70 ring-2 ring-emerald-200/70 md:scale-[1.02] md:-translate-y-1"
+    ? "border-emerald-500 bg-gradient-to-b from-emerald-50 via-white to-white shadow-xl shadow-emerald-100/80 ring-2 ring-emerald-200/80 md:scale-[1.04] md:-translate-y-3"
     : isTeam
       ? "border-emerald-400 bg-white shadow-lg ring-1 ring-emerald-200/60"
       : "border-slate-300 bg-white";
@@ -163,6 +163,7 @@ export default function PricingCard({
     <Card
       className={cn(
         "relative flex w-full flex-col rounded-xl md:rounded-2xl border p-3 md:p-5 shadow-sm transition",
+        isFeatured && "md:px-6 md:pb-6 md:pt-7",
         cardHighlightClass
       )}
     >

@@ -256,18 +256,18 @@ export default function LandingPage() {
               className="lg:col-span-7 lg:pr-6"
               variants={itemVariants}
             >
-              <h1 className="mt-4 text-balance text-5xl font-semibold leading-[1] sm:text-[4.2rem] lg:text-[4.85rem]">
-                <span className="inline text-slate-900">
-                  Find new restaurants
+              <h1 className="mt-4 text-[2.05rem] font-semibold leading-[0.98] tracking-tight sm:text-[2.7rem] lg:text-[3.15rem]">
+                <span className="block text-slate-900 md:whitespace-nowrap">
+                  Pre-Opening Restaurants.
                 </span>
-                <span className="mt-3 block text-slate-700">
-                  before they open.
+                <span className="mt-3 block text-emerald-500 md:whitespace-nowrap">
+                  Qualified Sales Opportunities.
                 </span>
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                Save time finding high-intent restaurant buyers. See verified
-                needs and pre-opening stage in one view for your
-                territory.
+                OpeningSignal helps restaurant sales teams find new openings
+                early, verify buying signals, and reach the right contacts
+                before competitors do.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
