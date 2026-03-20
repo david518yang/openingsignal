@@ -1153,3 +1153,373 @@ export async function callPeopleDataLabsEnrichment(params: {
     }),
   };
 }
+
+/* ------------------------------------------------------------------ */
+/*  PDL Person Identify — fallback when Enrichment returns no match   */
+/* ------------------------------------------------------------------ */
+
+const PDL_IDENTIFY_ENDPOINT =
+  "https://api.peopledatalabs.com/v5/person/identify";
+
+export interface PDLIdentifyCandidate {
+  data: Record<string, unknown>;
+  matchScore: number;
+  phones: PhoneCandidate[];
+  emails: string[];
+  scoredPhones: ScoredPhone[];
+}
+
+export async function callPeopleDataLabsIdentify(params: {
+  personName: string;
+  phone?: string | null;
+  company?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+}): Promise<PDLEnrichmentResult | null> {
+  const apiKey = cleanString(process.env.PEOPLEDATALABS_API_KEY);
+  if (!apiKey) return null;
+
+  const name = cleanString(params.personName);
+  const { firstName, lastName } = splitNameParts(name);
+  const locality = cleanString(params.city || "");
+  const region = cleanString(params.state || "");
+  const company = cleanString(params.company || "");
+  const phone = normalizePhone(cleanString(params.phone || ""));
+
+  const searchParams = new URLSearchParams({ api_key: apiKey, titlecase: "true" });
+  if (name) searchParams.set("name", name);
+  if (firstName && lastName) {
+    searchParams.set("first_name", firstName);
+    searchParams.set("last_name", lastName);
+  }
+  if (phone) searchParams.set("phone", phone);
+  if (company) searchParams.set("company", company);
+  if (locality) searchParams.set("locality", locality);
+  if (region) searchParams.set("region", region);
+  if (params.postalCode) searchParams.set("postal_code", cleanString(params.postalCode));
+
+  const url = `${PDL_IDENTIFY_ENDPOINT}?${searchParams.toString()}`;
+  const response = await fetch(url, { method: "GET" });
+  if (!response.ok) return null;
+
+  const body = await response.json().catch(() => null);
+  const matches = Array.isArray(body?.matches) ? body.matches : [];
+  if (matches.length === 0) return null;
+
+  // Find the best candidate that has contact data and a matching name
+  for (const match of matches) {
+    const data = match?.data;
+    if (!data || typeof data !== "object") continue;
+
+    const candidateName = cleanString(data.full_name);
+    if (name && candidateName) {
+      const normA = name.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+      const normB = candidateName.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+      if (normA !== normB) {
+        const aTokens = normA.split(" ").filter(Boolean);
+        const bTokens = normB.split(" ").filter(Boolean);
+        if (aTokens.length >= 2 && bTokens.length >= 2) {
+          const firstMatch = aTokens[0] === bTokens[0] || aTokens[0][0] === bTokens[0][0];
+          const lastMatch = aTokens[aTokens.length - 1] === bTokens[bTokens.length - 1];
+          if (!firstMatch || !lastMatch) continue;
+        } else {
+          continue;
+        }
+      }
+    }
+
+    const phones = extractPhones(data as Record<string, unknown>);
+    const emails = extractEmails(data as Record<string, unknown>);
+    if (phones.length === 0 && emails.length === 0) continue;
+
+    const scoredPhones = scorePhones(phones);
+    const matchScore = Number(match?.match_score || 0);
+    const likelihood = clamp(Math.round(matchScore * 10), 1, 10);
+
+    const summary = computeSummary({
+      attemptedStrategies: ["identify_fallback"],
+      selectedStrategy: "identify_fallback",
+      likelihood,
+      matchedFields: [],
+      inputFieldsUsed: [],
+      data: data as Record<string, unknown>,
+      phones,
+      emails,
+      scoredPhones,
+    });
+    summary.diagnostics = {
+      ...(summary.diagnostics || {
+        provider_outcome: "matched",
+        contact_outcome: "direct_contact",
+        attempted_strategy_count: 1,
+        matched_field_count: 0,
+      }),
+      decision: "accepted",
+      rejection_reason: null,
+      selected_strategy_pass: "identity_recall",
+      selected_min_likelihood: null,
+    };
+
+    return {
+      provider: "peopledatalabs",
+      phones: phones.map((p) => ({
+        number: p.number,
+        type: p.type || "unknown",
+        carrier_type: p.carrierType || "",
+        carrier: p.carrier || "",
+        is_subject_phone: p.isSubjectPhone,
+      })),
+      emails,
+      scored_phones: scoredPhones,
+      summary,
+    };
+  }
+
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Trestle APIs — phone validation and person verification           */
+/* ------------------------------------------------------------------ */
+
+const TRESTLE_BASE = "https://api.trestleiq.com";
+
+export interface TrestlePhoneValidation {
+  is_valid: boolean;
+  phone_type: string;
+  carrier: string;
+  is_prepaid: boolean;
+  is_commercial: boolean;
+  activity_score: number;
+  line_type: string;
+  error: string | null;
+  latency_ms: number;
+}
+
+export async function validatePhoneWithTrestle(
+  phone: string
+): Promise<TrestlePhoneValidation> {
+  const apiKey = cleanString(process.env.TRESTLE_API_KEY);
+  const startMs = Date.now();
+
+  if (!apiKey) {
+    return {
+      is_valid: true, // assume valid when not configured
+      phone_type: "unknown",
+      carrier: "",
+      is_prepaid: false,
+      is_commercial: false,
+      activity_score: -1,
+      line_type: "unknown",
+      error: "Trestle API not configured",
+      latency_ms: 0,
+    };
+  }
+
+  const normalized = normalizePhone(phone);
+  if (!normalized) {
+    return {
+      is_valid: false,
+      phone_type: "unknown",
+      carrier: "",
+      is_prepaid: false,
+      is_commercial: false,
+      activity_score: 0,
+      line_type: "unknown",
+      error: "Invalid phone format",
+      latency_ms: 0,
+    };
+  }
+
+  try {
+    const url = `${TRESTLE_BASE}/3.0/phone_intel?phone=${encodeURIComponent(normalized)}&api_key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(url, { method: "GET" });
+    const elapsed = Date.now() - startMs;
+
+    if (!response.ok) {
+      return {
+        is_valid: true, // assume valid on error
+        phone_type: "unknown",
+        carrier: "",
+        is_prepaid: false,
+        is_commercial: false,
+        activity_score: -1,
+        line_type: "unknown",
+        error: `Trestle HTTP ${response.status}`,
+        latency_ms: elapsed,
+      };
+    }
+
+    const data = await response.json().catch(() => null);
+    if (!data) {
+      return {
+        is_valid: true,
+        phone_type: "unknown",
+        carrier: "",
+        is_prepaid: false,
+        is_commercial: false,
+        activity_score: -1,
+        line_type: "unknown",
+        error: "Trestle returned unparseable response",
+        latency_ms: elapsed,
+      };
+    }
+
+    return {
+      is_valid: data.is_valid !== false,
+      phone_type: cleanString(data.phone_type) || cleanString(data.line_type) || "unknown",
+      carrier: cleanString(data.carrier) || "",
+      is_prepaid: data.is_prepaid === true,
+      is_commercial: data.is_commercial === true,
+      activity_score: typeof data.activity_score === "number" ? data.activity_score : -1,
+      line_type: cleanString(data.line_type) || "unknown",
+      error: null,
+      latency_ms: elapsed,
+    };
+  } catch (err) {
+    return {
+      is_valid: true,
+      phone_type: "unknown",
+      carrier: "",
+      is_prepaid: false,
+      is_commercial: false,
+      activity_score: -1,
+      line_type: "unknown",
+      error: err instanceof Error ? err.message : "Trestle phone validation failed",
+      latency_ms: Date.now() - startMs,
+    };
+  }
+}
+
+export type TrestleContactGrade = "A" | "B" | "C" | "D" | "F" | "unknown";
+
+export interface TrestleRealContactResult {
+  grade: TrestleContactGrade;
+  activity_score: number;
+  phone_name_match: boolean;
+  line_type: string;
+  is_connected: boolean;
+  carrier: string;
+  error: string | null;
+  latency_ms: number;
+}
+
+export async function verifyWithTrestleRealContact(params: {
+  phone: string;
+  firstName: string;
+  lastName: string;
+}): Promise<TrestleRealContactResult> {
+  const apiKey = cleanString(process.env.TRESTLE_API_KEY);
+  const startMs = Date.now();
+
+  if (!apiKey) {
+    return {
+      grade: "unknown",
+      activity_score: -1,
+      phone_name_match: false,
+      line_type: "unknown",
+      is_connected: true,
+      carrier: "",
+      error: "Trestle API not configured",
+      latency_ms: 0,
+    };
+  }
+
+  const normalized = normalizePhone(params.phone);
+  if (!normalized || !params.firstName || !params.lastName) {
+    return {
+      grade: "unknown",
+      activity_score: -1,
+      phone_name_match: false,
+      line_type: "unknown",
+      is_connected: true,
+      carrier: "",
+      error: "Missing required fields for Real Contact",
+      latency_ms: 0,
+    };
+  }
+
+  try {
+    const searchParams = new URLSearchParams({
+      phone: normalized,
+      phone_country_code: "US",
+      first_name: cleanString(params.firstName),
+      last_name: cleanString(params.lastName),
+      api_key: apiKey,
+    });
+    const url = `${TRESTLE_BASE}/3.2/real_contact?${searchParams.toString()}`;
+    const response = await fetch(url, { method: "GET" });
+    const elapsed = Date.now() - startMs;
+
+    if (!response.ok) {
+      return {
+        grade: "unknown",
+        activity_score: -1,
+        phone_name_match: false,
+        line_type: "unknown",
+        is_connected: true,
+        carrier: "",
+        error: `Trestle Real Contact HTTP ${response.status}`,
+        latency_ms: elapsed,
+      };
+    }
+
+    const data = await response.json().catch(() => null);
+    if (!data) {
+      return {
+        grade: "unknown",
+        activity_score: -1,
+        phone_name_match: false,
+        line_type: "unknown",
+        is_connected: true,
+        carrier: "",
+        error: "Trestle Real Contact returned unparseable response",
+        latency_ms: elapsed,
+      };
+    }
+
+    const rawGrade = cleanString(data.contact_grade || data.grade).toUpperCase();
+    const grade: TrestleContactGrade =
+      rawGrade === "A" || rawGrade === "B" || rawGrade === "C" ||
+      rawGrade === "D" || rawGrade === "F"
+        ? rawGrade
+        : "unknown";
+
+    return {
+      grade,
+      activity_score: typeof data.activity_score === "number" ? data.activity_score : -1,
+      phone_name_match: data.phone_name_match === true || data.name_match === true,
+      line_type: cleanString(data.line_type) || "unknown",
+      is_connected: data.is_connected !== false,
+      carrier: cleanString(data.carrier) || "",
+      error: null,
+      latency_ms: elapsed,
+    };
+  } catch (err) {
+    return {
+      grade: "unknown",
+      activity_score: -1,
+      phone_name_match: false,
+      line_type: "unknown",
+      is_connected: true,
+      carrier: "",
+      error: err instanceof Error ? err.message : "Trestle Real Contact failed",
+      latency_ms: Date.now() - startMs,
+    };
+  }
+}
+
+/** Confidence adjustment based on Trestle Real Contact grade */
+export function trestleGradeConfidenceAdjustment(
+  grade: TrestleContactGrade
+): number {
+  switch (grade) {
+    case "A": return 0.20;
+    case "B": return 0.10;
+    case "C": return 0;
+    case "D": return -0.10;
+    case "F": return -0.25;
+    default: return 0;
+  }
+}

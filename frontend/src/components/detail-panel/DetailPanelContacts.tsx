@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   Restaurant,
   enrichContact,
+  ContactEnrichmentResult,
   LookupLimitError,
   ContactEnrichmentUpgradeRequiredError,
 } from "@/lib/api";
@@ -23,8 +24,179 @@ import {
   getAvatarColor,
   getConfidenceClasses,
   getConfidenceLabel,
+  getVerificationClasses,
+  type ProviderStatus,
+  type ProviderIndicator,
 } from "./helpers";
-import { Phone, Mail, Loader2, Users } from "lucide-react";
+import { Phone, Mail, Loader2, Users, Check, Minus, ShieldCheck } from "lucide-react";
+
+/* ── Provider progress indicator ── */
+
+const PROVIDER_DEFS: { id: string; label: string }[] = [
+  { id: "pdl", label: "PDL" },
+  { id: "searchbug", label: "SearchBug" },
+  { id: "verify", label: "Verify" },
+];
+
+function ProviderDot({ status }: { status: ProviderStatus }) {
+  if (status === "found") {
+    return (
+      <span className="flex h-[6px] w-[6px] items-center justify-center rounded-full bg-emerald-400 transition-colors duration-300">
+        <Check className="h-[4px] w-[4px] text-white" strokeWidth={3} />
+      </span>
+    );
+  }
+  if (status === "not_found") {
+    return (
+      <span className="flex h-[6px] w-[6px] items-center justify-center rounded-full bg-gray-300 transition-colors duration-300">
+        <Minus className="h-[4px] w-[4px] text-gray-500" strokeWidth={3} />
+      </span>
+    );
+  }
+  if (status === "error") {
+    return (
+      <span className="h-[6px] w-[6px] rounded-full bg-red-400 transition-colors duration-300" />
+    );
+  }
+  // pending or checking
+  return (
+    <span
+      className={cn(
+        "h-[6px] w-[6px] rounded-full border border-gray-300 transition-colors duration-300",
+        status === "checking" && "animate-pulse border-blue-300 bg-blue-50"
+      )}
+    />
+  );
+}
+
+function ProviderProgressRow({
+  providers,
+  visible,
+}: {
+  providers: ProviderIndicator[];
+  visible: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-3 mt-1.5 transition-opacity duration-500",
+        visible ? "opacity-100" : "opacity-0"
+      )}
+    >
+      {providers.map((p) => (
+        <span key={p.id} className="flex items-center gap-1">
+          <ProviderDot status={p.status} />
+          <span className="text-[10px] text-gray-400 select-none">{p.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function useProviderProgress(isLoading: boolean, result: ContactEnrichmentResult | null) {
+  const [providers, setProviders] = useState<ProviderIndicator[]>(
+    PROVIDER_DEFS.map((d) => ({ ...d, status: "pending" as ProviderStatus }))
+  );
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading) {
+      if (result) {
+        // Resolve based on actual result
+        const sources = new Set(result.sources || []);
+        setProviders([
+          {
+            id: "pdl",
+            label: "PDL",
+            status: sources.has("pdl") ? "found" : "not_found",
+          },
+          {
+            id: "searchbug",
+            label: "SearchBug",
+            status: sources.has("searchbug") ? "found" : "not_found",
+          },
+          {
+            id: "verify",
+            label: "Verify",
+            status:
+              result.verified
+                ? "found"
+                : result.verification_grade === "F"
+                ? "not_found"
+                : sources.has("trestle_verified")
+                ? "found"
+                : "not_found",
+          },
+        ]);
+        // Fade out after 2s
+        const timer = setTimeout(() => setVisible(false), 2000);
+        return () => clearTimeout(timer);
+      } else {
+        setVisible(false);
+      }
+      return;
+    }
+
+    // Loading — stagger animation
+    setVisible(true);
+    setProviders(
+      PROVIDER_DEFS.map((d) => ({ ...d, status: "pending" as ProviderStatus }))
+    );
+
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    timers.push(
+      setTimeout(
+        () =>
+          setProviders((prev) =>
+            prev.map((p) =>
+              p.id === "pdl" ? { ...p, status: "checking" } : p
+            )
+          ),
+        100
+      )
+    );
+    timers.push(
+      setTimeout(
+        () =>
+          setProviders((prev) =>
+            prev.map((p) =>
+              p.id === "searchbug" ? { ...p, status: "checking" } : p
+            )
+          ),
+        300
+      )
+    );
+    timers.push(
+      setTimeout(
+        () =>
+          setProviders((prev) =>
+            prev.map((p) =>
+              p.id === "verify" ? { ...p, status: "checking" } : p
+            )
+          ),
+        600
+      )
+    );
+
+    return () => timers.forEach(clearTimeout);
+  }, [isLoading, result]);
+
+  return { providers, visible };
+}
+
+function ContactProviderProgress({
+  personIndex,
+  isLoading,
+  enrichmentResults,
+}: {
+  personIndex: number;
+  isLoading: boolean;
+  enrichmentResults: Map<number, ContactEnrichmentResult>;
+}) {
+  const result = enrichmentResults.get(personIndex) ?? null;
+  const { providers, visible } = useProviderProgress(isLoading, result);
+  return <ProviderProgressRow providers={providers} visible={visible} />;
+}
 
 interface DetailPanelContactsProps {
   restaurant: Restaurant;
@@ -52,6 +224,9 @@ export function DetailPanelContacts({
   );
   const [contactOverrides, setContactOverrides] = useState<
     Map<number, Partial<Person>>
+  >(new Map());
+  const [enrichmentResults, setEnrichmentResults] = useState<
+    Map<number, ContactEnrichmentResult>
   >(new Map());
 
   if (allPeople.length === 0) {
@@ -104,6 +279,11 @@ export function DetailPanelContacts({
         accessToken
       );
 
+      setEnrichmentResults((prev) => {
+        const next = new Map(prev);
+        next.set(personIndex, result);
+        return next;
+      });
       setContactOverrides((prev) => {
         const next = new Map(prev);
         next.set(personIndex, {
@@ -115,6 +295,8 @@ export function DetailPanelContacts({
           sources: result.sources,
           confidence: result.confidence,
           retrieved_at: result.retrieved_at,
+          verification_grade: result.verification_grade ?? undefined,
+          provider_agreement: result.provider_agreement,
         });
         return next;
       });
@@ -174,7 +356,9 @@ export function DetailPanelContacts({
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
           const isLoading = searchingContacts.has(idx);
-          const confidenceLabel = getConfidenceLabel(confidence);
+          const vGrade = mergedPerson.verification_grade ?? null;
+          const confidenceLabel = getConfidenceLabel(confidence, vGrade);
+          const isVerified = vGrade === "A" || vGrade === "B";
           const lastEnrichedAt = mergedPerson.retrieved_at
             ? formatDate(mergedPerson.retrieved_at)
             : null;
@@ -290,18 +474,25 @@ export function DetailPanelContacts({
                       {(isLoading || hasConfidenceValue) && (
                         <>
                           <span className="text-gray-500">Confidence</span>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex items-center gap-1.5">
                             {isLoading ? (
                               <div className="h-3.5 w-24 animate-pulse rounded bg-gray-200" />
                             ) : (
-                              <span
-                                className={cn(
-                                  "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
-                                  getConfidenceClasses(confidence || 0)
-                                )}
-                              >
-                                {`${confidencePercent}% ${confidenceLabel}`}
-                              </span>
+                              <>
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                                    isVerified
+                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                      : getConfidenceClasses(confidence || 0)
+                                  )}
+                                >
+                                  {isVerified && (
+                                    <ShieldCheck className="h-2.5 w-2.5 mr-0.5" />
+                                  )}
+                                  {`${confidencePercent}% ${confidenceLabel}`}
+                                </span>
+                              </>
                             )}
                           </div>
                         </>
@@ -323,9 +514,16 @@ export function DetailPanelContacts({
                     </p>
                   )}
                   {!searchErrors.has(idx) && isLoading && (
-                    <p className="mt-1 text-[11px] text-gray-500">
-                      {statusText}
-                    </p>
+                    <>
+                      <p className="mt-1 text-[11px] text-gray-500">
+                        {statusText}
+                      </p>
+                      <ContactProviderProgress
+                        personIndex={idx}
+                        isLoading={isLoading}
+                        enrichmentResults={enrichmentResults}
+                      />
+                    </>
                   )}
                   {!searchErrors.has(idx) && isEnriched && hasDirectContact && !isLoading && lastEnrichedAt && (
                     <p className="mt-1 text-[11px] text-gray-400">

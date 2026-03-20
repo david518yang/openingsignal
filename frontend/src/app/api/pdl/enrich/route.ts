@@ -5,8 +5,13 @@ import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import {
   callPeopleDataLabsEnrichment,
+  callPeopleDataLabsIdentify,
+  validatePhoneWithTrestle,
+  verifyWithTrestleRealContact,
+  trestleGradeConfidenceAdjustment,
   type PDLEnrichmentResult,
   type PDLEnrichmentSummary,
+  type TrestleContactGrade,
 } from "./providers";
 
 type JsonRecord = Record<string, unknown>;
@@ -797,16 +802,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const enrichmentParams = {
+      personName: readName(person) || String(personName),
+      phone: existingPersonPhone,
+      company,
+      city: city || null,
+      state: state || null,
+      postalCode: restaurant.zip_code || null,
+    };
+
     const pdlStart = Date.now();
     const pdlPromise = shouldCallPDL
-      ? callPeopleDataLabsEnrichment({
-          personName: readName(person) || String(personName),
-          phone: existingPersonPhone,
-          company,
-          city: city || null,
-          state: state || null,
-          postalCode: restaurant.zip_code || null,
-        })
+      ? callPeopleDataLabsEnrichment(enrichmentParams)
       : Promise.resolve<PDLEnrichmentResult | null>(null);
 
     const searchbugStart = Date.now();
@@ -827,8 +834,28 @@ export async function POST(request: NextRequest) {
         : !shouldCallPDL
         ? "People Data Labs API is not configured"
         : null;
-    const pdlResult =
+    let pdlResult =
       pdlSettled.status === "fulfilled" ? pdlSettled.value : null;
+
+    // PDL Identify fallback — when Enrichment returns no match, try Identify
+    let pdlUsedIdentify = false;
+    if (
+      shouldCallPDL &&
+      !pdlError &&
+      pdlResult &&
+      pdlResult.summary.status !== "matched"
+    ) {
+      try {
+        const identifyResult = await callPeopleDataLabsIdentify(enrichmentParams);
+        if (identifyResult && identifyResult.summary.status === "matched") {
+          pdlResult = identifyResult;
+          pdlUsedIdentify = true;
+        }
+      } catch {
+        // Identify is best-effort, don't fail the enrichment
+      }
+    }
+
     const effectivePdlResult: PDLEnrichmentResult =
       pdlResult || {
         provider: "peopledatalabs",
@@ -846,7 +873,9 @@ export async function POST(request: NextRequest) {
     const pdlMatched = effectivePdlResult.summary.status === "matched";
     const pdlAttempt = {
       strategy: effectivePdlResult.summary.selected_strategy || "none",
-      endpoint: "https://api.peopledatalabs.com/v5/person/enrich",
+      endpoint: pdlUsedIdentify
+        ? "https://api.peopledatalabs.com/v5/person/identify"
+        : "https://api.peopledatalabs.com/v5/person/enrich",
       request_payload: {
         personName: readName(person) || String(personName),
         phone: existingPersonPhone || null,
@@ -854,6 +883,7 @@ export async function POST(request: NextRequest) {
         city: city || null,
         state: state || null,
         postalCode: restaurant.zip_code || null,
+        used_identify_fallback: pdlUsedIdentify,
       },
       response_status: !shouldCallPDL ? null : pdlError ? 500 : pdlMatched ? 200 : 404,
       provider_status: !shouldCallPDL
@@ -877,6 +907,7 @@ export async function POST(request: NextRequest) {
           searchbugResult.emails.length > 0)
     );
 
+    // ── Merge phones from all providers ──
     const mergedPhoneMap = new Map<string, SearchbugPhone>();
     for (const p of effectivePdlResult.phones) {
       const key = normalizeDigits(String(p.number || ""));
@@ -905,6 +936,14 @@ export async function POST(request: NextRequest) {
       mergedEmails.push(cleaned);
     }
 
+    // ── Score phones with enhanced cross-provider corroboration ──
+    const pdlPhoneKeys = new Set(
+      effectivePdlResult.scored_phones.map((p) => normalizeDigits(String(p.number || "")))
+    );
+    const searchbugPhoneKeys = new Set(
+      (searchbugResult?.phones || []).map((p) => normalizeDigits(p.number))
+    );
+
     const scoredMap = new Map<string, { number: string; confidence: number; type: string; sources: string[]; isSubjectPhone: boolean }>();
     for (const phone of effectivePdlResult.scored_phones) {
       const key = normalizeDigits(String(phone.number || ""));
@@ -917,28 +956,140 @@ export async function POST(request: NextRequest) {
         isSubjectPhone: Boolean(phone.isSubjectPhone),
       });
     }
+
+    // Enhanced SearchBug scoring (replaces flat 0.52)
     for (const phone of searchbugResult?.phones || []) {
       const key = normalizeDigits(phone.number);
       if (!key) continue;
+
+      // Cross-provider corroboration check
       if (scoredMap.has(key)) {
         const existing = scoredMap.get(key);
         if (existing && !existing.sources.includes("searchbug")) {
           existing.sources = [...existing.sources, "searchbug"];
-          existing.confidence = Math.min(1, Number((existing.confidence + 0.05).toFixed(2)));
+          // Enhanced corroboration bonus: +0.15 when both providers agree
+          existing.confidence = Math.min(1, Number((existing.confidence + 0.15).toFixed(2)));
           scoredMap.set(key, existing);
         }
         continue;
       }
+
+      // Calculate SearchBug-specific confidence (not flat 0.52)
+      let sbConfidence = 0.35; // base
+      const isMobile = /mobile|wireless|cell/i.test(phone.type || "");
+      if (isMobile) sbConfidence += 0.15;
+      if (phone.is_subject_phone) sbConfidence += 0.10;
+      // Fewer total results = more confident in each
+      const totalSbPhones = searchbugResult?.phones.length || 1;
+      if (totalSbPhones === 1) sbConfidence += 0.10;
+      else if (totalSbPhones <= 3) sbConfidence += 0.05;
+
       scoredMap.set(key, {
         number: phone.number,
-        confidence: 0.52,
+        confidence: Math.min(1, Number(sbConfidence.toFixed(2))),
         type: phone.type || "unknown",
         sources: ["searchbug"],
         isSubjectPhone: phone.is_subject_phone,
       });
     }
 
-    const scoredPhones = Array.from(scoredMap.values()).sort((a, b) => b.confidence - a.confidence);
+    // Determine provider agreement
+    const allPhoneKeys = new Set(Array.from(pdlPhoneKeys).concat(Array.from(searchbugPhoneKeys)).filter(Boolean));
+    const sharedKeys = Array.from(pdlPhoneKeys).filter((k) => k && searchbugPhoneKeys.has(k));
+    let providerAgreement: "unanimous" | "partial" | "conflicting" | "single_source" = "single_source";
+    if (pdlPhoneKeys.size > 0 && searchbugPhoneKeys.size > 0) {
+      if (sharedKeys.length > 0 && sharedKeys.length === allPhoneKeys.size) {
+        providerAgreement = "unanimous";
+      } else if (sharedKeys.length > 0) {
+        providerAgreement = "partial";
+      } else {
+        providerAgreement = "conflicting";
+      }
+    }
+
+    let scoredPhones = Array.from(scoredMap.values()).sort((a, b) => b.confidence - a.confidence);
+
+    // ── Trestle Phone Validation — filter out dead numbers ──
+    const shouldCallTrestle = Boolean(process.env.TRESTLE_API_KEY?.trim());
+    let trestleValidationResults: Array<{ key: string; result: Awaited<ReturnType<typeof validatePhoneWithTrestle>> }> = [];
+
+    if (shouldCallTrestle && scoredPhones.length > 0) {
+      const topCandidates = scoredPhones.slice(0, 3);
+      const validationPromises = topCandidates.map(async (phone) => {
+        const result = await validatePhoneWithTrestle(phone.number);
+        return { key: normalizeDigits(phone.number), result };
+      });
+      trestleValidationResults = await Promise.all(validationPromises);
+
+      // Filter out invalid/disconnected phones
+      const invalidKeys = new Set<string>();
+      for (const { key, result } of trestleValidationResults) {
+        if (!result.is_valid || (result.activity_score >= 0 && result.activity_score < 20)) {
+          invalidKeys.add(key);
+        }
+        // Update carrier/type info from Trestle if better
+        const entry = mergedPhoneMap.get(key);
+        if (entry && result.carrier && !entry.carrier) {
+          entry.carrier = result.carrier;
+        }
+        if (entry && result.line_type && result.line_type !== "unknown") {
+          entry.type = result.line_type;
+        }
+      }
+      if (invalidKeys.size > 0 && invalidKeys.size < scoredPhones.length) {
+        // Only filter if we'd still have candidates left
+        scoredPhones = scoredPhones.filter(
+          (p) => !invalidKeys.has(normalizeDigits(p.number))
+        );
+      }
+    }
+
+    // ── Trestle Real Contact — verify phone-person correlation ──
+    let verificationGrade: TrestleContactGrade = "unknown";
+    let verificationLatency = 0;
+    let verificationError: string | null = null;
+
+    if (shouldCallTrestle && scoredPhones.length > 0) {
+      // Verify top candidate(s) — try up to 2 if first fails
+      for (let vi = 0; vi < Math.min(2, scoredPhones.length); vi++) {
+        const candidate = scoredPhones[vi];
+        const verifyResult = await verifyWithTrestleRealContact({
+          phone: candidate.number,
+          firstName: fname,
+          lastName: lname,
+        });
+        verificationLatency += verifyResult.latency_ms;
+
+        if (verifyResult.error) {
+          verificationError = verifyResult.error;
+          break; // Don't retry on API errors
+        }
+
+        const adjustment = trestleGradeConfidenceAdjustment(verifyResult.grade);
+        candidate.confidence = Math.min(1, Math.max(0, Number((candidate.confidence + adjustment).toFixed(2))));
+        verificationGrade = verifyResult.grade;
+
+        if (verifyResult.grade === "F" && vi === 0 && scoredPhones.length > 1) {
+          // First candidate failed verification — try second
+          continue;
+        }
+
+        if (verifyResult.grade === "F") {
+          // Both candidates failed or only one candidate
+          break;
+        }
+
+        // Grade A-D: accept this candidate (with adjusted confidence)
+        if (vi > 0) {
+          // We promoted the second candidate — re-sort
+          scoredPhones.sort((a, b) => b.confidence - a.confidence);
+        }
+        break;
+      }
+    }
+
+    // Re-sort after all adjustments
+    scoredPhones.sort((a, b) => b.confidence - a.confidence);
     const bestScored = scoredPhones[0] || null;
     const bestPhone = bestScored?.number || "";
     const bestPhoneType = bestScored?.type || "";
@@ -1041,13 +1192,49 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Log Trestle verification if it ran
+    const trestleWasUsed = shouldCallTrestle && verificationGrade !== "unknown";
+    if (trestleWasUsed) {
+      const trestleCost = trestleValidationResults.length * 0.015 + 0.03;
+      usageRows.push({
+        ...baseLog,
+        provider: "trestle",
+        endpoint: "https://api.trestleiq.com/3.2/real_contact",
+        request_strategy: "phone_validation_and_real_contact",
+        request_payload: {
+          phone: bestPhone || null,
+          first_name: fname,
+          last_name: lname,
+          validation_count: trestleValidationResults.length,
+        },
+        response_status: verificationError ? 500 : 200,
+        provider_status: verificationError ? "error" : "matched",
+        matched: verificationGrade === "A" || verificationGrade === "B",
+        likelihood: null,
+        phone_count: 0,
+        email_count: 0,
+        latency_ms: verificationLatency,
+        is_billable: trestleCost > 0,
+        estimated_cost_usd: Number(trestleCost.toFixed(4)),
+        error: verificationError,
+        response_summary: {
+          verification_grade: verificationGrade,
+          provider_agreement: providerAgreement,
+          phones_validated: trestleValidationResults.length,
+        },
+      });
+    }
+
     await insertUsageLogs(supabase, usageRows);
 
     const lookedUpAt = new Date().toISOString();
+    const isVerified = verificationGrade === "A" || verificationGrade === "B";
+
     if (sourceColumn && people && personIndex >= 0) {
       const sources: string[] = [];
       if (pdlMatched) sources.push("pdl");
       if (searchbugMatched) sources.push("searchbug");
+      if (isVerified) sources.push("trestle_verified");
 
       const bestPhoneKey = normalizeDigits(bestPhone);
       const bestPhoneEntry = bestPhoneKey ? mergedPhoneMap.get(bestPhoneKey) : null;
@@ -1065,6 +1252,8 @@ export async function POST(request: NextRequest) {
         sources,
         confidence: bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0,
         retrieved_at: lookedUpAt,
+        verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
+        provider_agreement: providerAgreement,
       };
 
       const { error: updateError } = await supabase
@@ -1101,6 +1290,7 @@ export async function POST(request: NextRequest) {
     const responseSources: string[] = [];
     if (pdlMatched) responseSources.push("pdl");
     if (searchbugMatched) responseSources.push("searchbug");
+    if (isVerified) responseSources.push("trestle_verified");
 
     const responseBestPhoneKey = normalizeDigits(bestPhone);
     const responseBestPhoneEntry = responseBestPhoneKey ? mergedPhoneMap.get(responseBestPhoneKey) : null;
@@ -1119,6 +1309,9 @@ export async function POST(request: NextRequest) {
       lookupCount: nextLookupCount,
       lookupLimit,
       lookupMonth: activeMonthStart,
+      verified: isVerified,
+      verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
+      provider_agreement: providerAgreement,
     });
   } catch (e) {
     console.error("Lookup error:", e);

@@ -11,6 +11,8 @@ export interface Person {
   sources?: string[];
   confidence?: number;
   retrieved_at?: string | null;
+  verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
+  provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
 }
 
 export function formatDate(dateStr: string | null | undefined): string {
@@ -104,13 +106,35 @@ export function getConfidenceClasses(confidence: number): string {
 }
 
 export function getConfidenceLabel(
-  confidence: number | null | undefined
+  confidence: number | null | undefined,
+  verificationGrade?: "A" | "B" | "C" | "D" | "F" | null
 ): string {
+  if (verificationGrade === "A" || verificationGrade === "B") return "Verified";
   if (typeof confidence !== "number") return "Pending";
   if (confidence >= 0.75) return "High";
   if (confidence >= 0.55) return "Medium";
   if (confidence >= 0.35) return "Low";
   return "Needs review";
+}
+
+export function getVerificationClasses(
+  grade: "A" | "B" | "C" | "D" | "F" | null | undefined
+): string | null {
+  if (!grade) return null;
+  if (grade === "A" || grade === "B")
+    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (grade === "C") return "bg-blue-50 text-blue-700 border-blue-200";
+  if (grade === "D") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (grade === "F") return "bg-red-50 text-red-700 border-red-200";
+  return null;
+}
+
+export type ProviderStatus = "pending" | "checking" | "found" | "not_found" | "error";
+
+export interface ProviderIndicator {
+  id: string;
+  label: string;
+  status: ProviderStatus;
 }
 
 const avatarColors = [

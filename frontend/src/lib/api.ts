@@ -466,6 +466,9 @@ export interface ContactEnrichmentResult {
   lookupCount?: number;
   lookupLimit?: number;
   lookupMonth?: string;
+  verified?: boolean;
+  verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
+  provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
 }
 
 export class LookupLimitError extends Error {
