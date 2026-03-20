@@ -266,9 +266,20 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .animate-slideInUp,
+    .animate-slideInDown,
+    .animate-scaleIn,
+    .animate-shimmer,
+    .animate-pulse-subtle,
+    .animate-marker-ping,
     .animate-os-marquee,
     .animate-os-marquee-slow {
       animation: none;
+    }
+
+    .animate-fadeIn {
+      animation: none;
+      opacity: 1;
     }
   }
 
@@ -310,7 +321,6 @@
     box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
   }
 
-  /* Reduced motion preferences */
   @media (prefers-reduced-motion: reduce) {
     .animate-glow-pulse,
     .animate-glow-pulse-blue {
