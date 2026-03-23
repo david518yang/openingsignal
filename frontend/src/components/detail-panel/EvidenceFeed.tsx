@@ -1548,98 +1548,202 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- Instagram Analysis ---
-  const igAnalysis = evidence?.instagram_analysis;
-  if (igAnalysis && typeof igAnalysis === "object") {
-    const ig = igAnalysis as Record<string, any>;
-    const igAccount = ig.account || {};
-    const igSummary = ig.summary || {};
-    const igHandle = igAccount.handle || ig.handle;
-    const igProfileUrl = igAccount.profile_url || ig.profile_url;
-    const igFollowers = igAccount.followers;
-    const igGrand = igSummary.grand_opening_post;
-    const igConfidence = igSummary.confidence;
-    const fmtCount = (n: number) =>
-      n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
-        : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K`
-        : String(n);
+  const rawIgAnalysis = evidence?.instagram_analysis;
+  const igEntries: any[] = Array.isArray(rawIgAnalysis)
+    ? rawIgAnalysis
+    : rawIgAnalysis && typeof rawIgAnalysis === "object"
+      ? [rawIgAnalysis]
+      : [];
 
-    cards.push({
-      type: "instagram_analysis",
-      date: ig.fetched_at || null,
-      sortOrder: 5,
-      render: () => (
-        <div key="instagram-analysis" className="space-y-1">
-          {/* Row 1: IG handle pill + followers + confidence */}
-          <div className="flex items-center gap-2">
-            <a
-              href={igProfileUrl || `https://instagram.com/${(igHandle || "").replace(/^@/, "")}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-[11px] font-semibold hover:opacity-90 transition-opacity"
-            >
-              <Instagram className="w-3 h-3" />
-              @{(igHandle || "").replace(/^@/, "")}
-              {igAccount.verified && <CheckCircle className="w-2.5 h-2.5" />}
-            </a>
-            {igFollowers != null && (
-              <span className="text-sm font-bold text-gray-800">{fmtCount(igFollowers)}<span className="text-[10px] font-normal text-gray-400 ml-0.5">followers</span></span>
-            )}
-            {igAccount.posts_count != null && (
-              <span className="text-[10px] text-gray-400">{fmtCount(igAccount.posts_count)} posts</span>
-            )}
-            {igAccount.avg_engagement != null && (
-              <span className="text-[10px] text-gray-400">{(igAccount.avg_engagement * 100).toFixed(1)}% eng</span>
-            )}
-            {igConfidence != null && (
-              <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-medium ${
-                igConfidence >= 0.7 ? "bg-green-100 text-green-700"
-                : igConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
-                : "bg-red-100 text-red-700"
-              }`}>
-                {(igConfidence * 100).toFixed(0)}%
+  const fmtCount = (n: number) =>
+    n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
+      : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K`
+      : String(n);
+
+  const igSignalTypeConfig: Record<string, { label: string; className: string }> = {
+    now_open: { label: "Now Open", className: "bg-emerald-100 text-emerald-700" },
+    grand_opening: { label: "Grand Opening", className: "bg-emerald-100 text-emerald-700" },
+    coming_soon: { label: "Coming Soon", className: "bg-amber-100 text-amber-700" },
+    soft_opening: { label: "Soft Opening", className: "bg-blue-100 text-blue-700" },
+    reopening: { label: "Reopening", className: "bg-sky-100 text-sky-700" },
+    relocation: { label: "Relocation", className: "bg-purple-100 text-purple-700" },
+    other: { label: "Mentioned", className: "bg-gray-100 text-gray-700" },
+  };
+
+  igEntries.slice(0, 5).forEach((ig: Record<string, any>, idx: number) => {
+    const isThirdParty = ig.source_type === "third_party_news";
+
+    if (isThirdParty) {
+      // Third-party news account mentioning the restaurant
+      const cov = ig.coverage || {};
+      const covDetails = cov.details || {};
+      const sourcePosts: { post_url?: string; date_posted?: string }[] = Array.isArray(cov.source_posts) ? cov.source_posts : [];
+      const signalType = cov.signal_type || "other";
+      const signalConfig = igSignalTypeConfig[signalType] || igSignalTypeConfig.other;
+      const covConfidence = cov.confidence ?? ig.summary?.confidence;
+      const handle = (ig.handle || "").replace(/^@/, "");
+      const profileUrl = ig.profile_url || `https://instagram.com/${handle}`;
+      const openingSummary = ig.summary?.opening_summary;
+
+      cards.push({
+        type: "instagram_analysis",
+        date: sourcePosts[0]?.date_posted || ig.fetched_at || null,
+        sortOrder: 5 + idx,
+        render: () => (
+          <div key={`ig-third-party-${idx}`} className="space-y-1">
+            {/* Row 1: Handle pill + third-party badge + signal type + confidence */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <a
+                href={profileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-[11px] font-semibold hover:opacity-90 transition-opacity"
+              >
+                <Instagram className="w-3 h-3" />
+                @{handle}
+              </a>
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600">Third-party</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${signalConfig.className}`}>
+                {signalConfig.label}
               </span>
-            )}
-          </div>
-
-          {/* Row 2: Opening intel (only if exists) */}
-          {(igSummary.opening_summary || igGrand) && (
-            <div className="px-2 py-1 bg-fuchsia-50 border border-fuchsia-100 rounded text-[11px]">
-              {igSummary.opening_summary && <span className="text-fuchsia-800">{igSummary.opening_summary}</span>}
-              {igGrand?.post_url && (
-                <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="ml-1 text-pink-600 hover:underline whitespace-nowrap">
-                  View post{igGrand.posted_at ? ` from ${formatDate(igGrand.posted_at)}` : ""} <ExternalLink className="w-2.5 h-2.5 inline" />
-                </a>
-              )}
-              {igSummary.earliest_visible_post_date && (
-                <span className="ml-1 text-fuchsia-600 whitespace-nowrap">
-                  First post: {igSummary.earliest_visible_post_url ? (
-                    <a href={igSummary.earliest_visible_post_url} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">
-                      {formatDate(igSummary.earliest_visible_post_date)} <ExternalLink className="w-2.5 h-2.5 inline" />
-                    </a>
-                  ) : formatDate(igSummary.earliest_visible_post_date)}
+              {covConfidence != null && (
+                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-medium ${
+                  covConfidence >= 0.7 ? "bg-green-100 text-green-700"
+                  : covConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
+                  : "bg-red-100 text-red-700"
+                }`}>
+                  {(covConfidence * 100).toFixed(0)}%
                 </span>
               )}
             </div>
-          )}
 
-          {/* Row 3: Notable as inline chips + external URL */}
-          {(igSummary.notable_details?.length > 0 || igAccount.external_url) && (
-            <div className="flex flex-wrap gap-0.5">
-              {igSummary.notable_details?.slice(0, 3).map((item: string, i: number) => (
-                <span key={i} className="text-[10px] text-gray-500 bg-gray-50 border border-gray-100 rounded px-1.5 py-0.5">{item}</span>
-              ))}
-              {igAccount.external_url && (
-                <a href={igAccount.external_url} target="_blank" rel="noopener noreferrer"
-                   className="text-[10px] text-blue-600 bg-blue-50 border border-blue-100 rounded px-1.5 py-0.5 hover:underline inline-flex items-center gap-0.5">
-                  {new URL(igAccount.external_url).hostname.replace(/^www\./, "")} <ExternalLink className="w-2.5 h-2.5" />
-                </a>
+            {/* Row 2: Opening summary */}
+            {openingSummary && (
+              <div className="px-2 py-1 bg-fuchsia-50 border border-fuchsia-100 rounded text-[11px]">
+                <span className="text-fuchsia-800">{openingSummary}</span>
+              </div>
+            )}
+
+            {/* Row 3: Details */}
+            {covDetails.other_notes && (
+              <p className="text-[11px] text-gray-600 line-clamp-2">{covDetails.other_notes}</p>
+            )}
+
+            {/* Row 4: Source post links */}
+            {sourcePosts.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {sourcePosts.map((post, i) => (
+                  post.post_url && (
+                    <a
+                      key={i}
+                      href={post.post_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[10px] text-pink-600 hover:underline inline-flex items-center gap-0.5"
+                    >
+                      View post{post.date_posted ? ` · ${formatDate(post.date_posted)}` : ""} <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )
+                ))}
+              </div>
+            )}
+          </div>
+        ),
+      });
+    } else {
+      // Official restaurant Instagram account analysis
+      const igAccount = ig.account || {};
+      const igSummary = ig.summary || {};
+      const igHandle = igAccount.handle || ig.handle;
+      const igProfileUrl = igAccount.profile_url || ig.profile_url;
+      const igFollowers = igAccount.followers;
+      const igGrand = igSummary.grand_opening_post;
+      const igConfidence = igSummary.confidence;
+
+      cards.push({
+        type: "instagram_analysis",
+        date: ig.fetched_at || null,
+        sortOrder: 5 + idx,
+        render: () => (
+          <div key={`ig-official-${idx}`} className="space-y-1">
+            {/* Row 1: IG handle pill + followers + confidence */}
+            <div className="flex items-center gap-2">
+              <a
+                href={igProfileUrl || `https://instagram.com/${(igHandle || "").replace(/^@/, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-[11px] font-semibold hover:opacity-90 transition-opacity"
+              >
+                <Instagram className="w-3 h-3" />
+                @{(igHandle || "").replace(/^@/, "")}
+                {igAccount.verified && <CheckCircle className="w-2.5 h-2.5" />}
+              </a>
+              {igFollowers != null && (
+                <span className="text-sm font-bold text-gray-800">{fmtCount(igFollowers)}<span className="text-[10px] font-normal text-gray-400 ml-0.5">followers</span></span>
+              )}
+              {igAccount.posts_count != null && (
+                <span className="text-[10px] text-gray-400">{fmtCount(igAccount.posts_count)} posts</span>
+              )}
+              {igAccount.avg_engagement != null && (
+                <span className="text-[10px] text-gray-400">{(igAccount.avg_engagement * 100).toFixed(1)}% eng</span>
+              )}
+              {igConfidence != null && (
+                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-medium ${
+                  igConfidence >= 0.7 ? "bg-green-100 text-green-700"
+                  : igConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
+                  : "bg-red-100 text-red-700"
+                }`}>
+                  {(igConfidence * 100).toFixed(0)}%
+                </span>
               )}
             </div>
-          )}
-        </div>
-      ),
-    });
-  }
+
+            {/* Row 2: Opening intel */}
+            {(igSummary.opening_summary || igGrand) && (
+              <div className="px-2 py-1 bg-fuchsia-50 border border-fuchsia-100 rounded text-[11px]">
+                {igSummary.opening_summary && <span className="text-fuchsia-800">{igSummary.opening_summary}</span>}
+                {igGrand?.post_url && (
+                  <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="ml-1 text-pink-600 hover:underline whitespace-nowrap">
+                    View post{igGrand.posted_at ? ` from ${formatDate(igGrand.posted_at)}` : ""} <ExternalLink className="w-2.5 h-2.5 inline" />
+                  </a>
+                )}
+                {igSummary.earliest_visible_post_date && (
+                  <span className="ml-1 text-fuchsia-600 whitespace-nowrap">
+                    First post: {igSummary.earliest_visible_post_url ? (
+                      <a href={igSummary.earliest_visible_post_url} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">
+                        {formatDate(igSummary.earliest_visible_post_date)} <ExternalLink className="w-2.5 h-2.5 inline" />
+                      </a>
+                    ) : formatDate(igSummary.earliest_visible_post_date)}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Row 3: Notable details + external URL */}
+            {(igSummary.notable_details?.length > 0 || igAccount.external_url) && (
+              <div className="flex flex-wrap gap-0.5">
+                {igSummary.notable_details?.slice(0, 3).map((item: string, i: number) => (
+                  <span key={i} className="text-[10px] text-gray-500 bg-gray-50 border border-gray-100 rounded px-1.5 py-0.5">{item}</span>
+                ))}
+                {igAccount.external_url && (() => {
+                  try {
+                    return (
+                      <a href={igAccount.external_url} target="_blank" rel="noopener noreferrer"
+                         className="text-[10px] text-blue-600 bg-blue-50 border border-blue-100 rounded px-1.5 py-0.5 hover:underline inline-flex items-center gap-0.5">
+                        {new URL(igAccount.external_url).hostname.replace(/^www\./, "")} <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    );
+                  } catch {
+                    return null;
+                  }
+                })()}
+              </div>
+            )}
+          </div>
+        ),
+      });
+    }
+  });
 
   // --- Restaurant Info (phones, emails, description, tags) ---
   const restaurantEmails = normalizeEmails(restaurant.emails);
