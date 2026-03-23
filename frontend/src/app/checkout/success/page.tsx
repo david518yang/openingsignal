@@ -89,11 +89,11 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        // Redirect based on tier: team goes to team onboarding, others go straight to the map
+        // Redirect based on tier: team goes to team onboarding, others go to territory setup
         if (confirmedTier === "team") {
           router.push("/onboarding/team");
         } else {
-          router.push("/restaurantmap");
+          router.push("/onboarding/territory");
         }
       } catch (err) {
         console.error("Error processing checkout success:", err);

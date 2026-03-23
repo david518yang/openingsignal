@@ -1063,9 +1063,9 @@ function TerritoryEntryContent() {
     const tag = target.tagName;
 
     if (activeStepIndex >= STEP_ORDER.length) {
-      if (canSubmit) {
+      if (hasSaved) {
         event.preventDefault();
-        void handleSubmit();
+        navigateWithTransition("/restaurantmap");
       }
       return;
     }
@@ -1090,101 +1090,90 @@ function TerritoryEntryContent() {
     handleContinue();
   };
 
-  const handleSubmit = async () => {
-    if (!canSubmit || isLoading) return;
+  const [hasSaved, setHasSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-    setIsLoading(true);
-    setError(null);
+  // Auto-save survey when all steps are complete and user reaches the final screen
+  useEffect(() => {
+    if (!canSubmit || hasSaved || activeStepIndex < STEP_ORDER.length) return;
 
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      router.push("/sign-in");
-      return;
-    }
+    const saveOnboarding = async () => {
+      setIsLoading(true);
+      setSaveError(null);
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
 
-    if (!session) {
-      router.push("/sign-in");
-      return;
-    }
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) return;
 
-    try {
-      const surveyResponse = await fetch("/api/onboarding/survey", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          company_name: companyName.trim(),
-          industry: [
-            ...selectedIndustries,
-            ...customIndustries.map((industry) => `other:${industry}`),
-          ],
-          lead_timing: selectedTimings,
-          target_types: selectedTargetTypes,
-          current_sourcing: selectedSourcing,
-          lead_priorities: [
-            ...selectedPriorities,
-            ...customPriorities.map((priority) => `other:${priority}`),
-          ],
-        }),
-      });
+      try {
+        const surveyResponse = await fetch("/api/onboarding/survey", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            company_name: companyName.trim(),
+            industry: [
+              ...selectedIndustries,
+              ...customIndustries.map((industry) => `other:${industry}`),
+            ],
+            lead_timing: selectedTimings,
+            target_types: selectedTargetTypes,
+            current_sourcing: selectedSourcing,
+            lead_priorities: [
+              ...selectedPriorities,
+              ...customPriorities.map((priority) => `other:${priority}`),
+            ],
+          }),
+        });
 
-      if (!surveyResponse.ok) {
-        const payload = await surveyResponse.json().catch(() => ({}));
-        throw new Error(payload?.error || "Failed to save onboarding survey");
+        if (!surveyResponse.ok) {
+          const payload = await surveyResponse.json().catch(() => ({}));
+          throw new Error(payload?.error || "Failed to save onboarding survey");
+        }
+
+        const zipResponse = await fetch("/api/users/update-zipcodes", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({ zipcodes: parsedZips }),
+        });
+
+        if (!zipResponse.ok) {
+          const payload = await zipResponse.json().catch(() => ({}));
+          throw new Error(payload?.error || "Failed to save ZIP codes");
+        }
+
+        trackEvent("Onboarding Survey Completed", {
+          industry_count: selectedIndustries.length + customIndustries.length,
+          timing_count: selectedTimings.length,
+          target_types_count: selectedTargetTypes.length,
+          sourcing_count: selectedSourcing.length,
+          priority_count: selectedPriorities.length + customPriorities.length,
+        });
+        trackEvent("Onboarding Completed", { zip_count: parsedZips.length });
+
+        setHasSaved(true);
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : "Failed to save onboarding");
+      } finally {
+        setIsLoading(false);
       }
+    };
 
-      const zipResponse = await fetch("/api/users/update-zipcodes", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ zipcodes: parsedZips }),
-      });
-
-      if (!zipResponse.ok) {
-        const payload = await zipResponse.json().catch(() => ({}));
-        throw new Error(payload?.error || "Failed to save ZIP codes");
-      }
-
-      trackEvent("Onboarding Survey Completed", {
-        industry_count: selectedIndustries.length + customIndustries.length,
-        timing_count: selectedTimings.length,
-        target_types_count: selectedTargetTypes.length,
-        sourcing_count: selectedSourcing.length,
-        priority_count: selectedPriorities.length + customPriorities.length,
-      });
-      trackEvent("Onboarding Completed", { zip_count: parsedZips.length });
-      trackEvent("Onboarding Ended At Map", { zip_count: parsedZips.length });
-
-      navigateWithTransition("/restaurantmap");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save onboarding");
-      setIsLoading(false);
-    }
-  };
+    saveOnboarding();
+  }, [canSubmit, hasSaved, activeStepIndex, companyName, selectedIndustries, customIndustries, selectedTimings, selectedTargetTypes, selectedSourcing, selectedPriorities, customPriorities, parsedZips]);
 
   const renderStepContent = (step: StepId | null) => {
     if (!step) {
-      return (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <p className="text-sm font-medium text-slate-700">
-              {parsedZips.length} ZIP{parsedZips.length === 1 ? "" : "s"} selected
-            </p>
-            <p className="mt-1 text-sm text-slate-700">{companyName.trim()}</p>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            All questions are complete. Continue to load your map.
-          </p>
-        </div>
-      );
+      return null;
     }
 
     if (step === "zip") {
@@ -1673,8 +1662,8 @@ function TerritoryEntryContent() {
     currentStepId && STEP_META[currentStepId]
       ? STEP_META[currentStepId]
       : {
-          title: "Ready to view your map",
-          subtitle: "Everything is complete.",
+          title: "Your map is ready to view",
+          subtitle: "",
           icon: Sparkles,
         };
 
@@ -1751,13 +1740,13 @@ function TerritoryEntryContent() {
                     />
                   ))}
                 </div>
-                <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
-                  <StepIcon className="h-3.5 w-3.5" />
-                  {activeStepIndex < STEP_ORDER.length
-                    ? `Question ${activeStepIndex + 1} of ${STEP_ORDER.length}`
-                    : "Final Step"}
-                </div>
-                <h2 className="text-xl font-semibold text-slate-900 sm:text-2xl">
+                {activeStepIndex < STEP_ORDER.length && (
+                  <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
+                    <StepIcon className="h-3.5 w-3.5" />
+                    Question {activeStepIndex + 1} of {STEP_ORDER.length}
+                  </div>
+                )}
+                <h2 className={`text-xl font-semibold text-slate-900 sm:text-2xl ${activeStepIndex >= STEP_ORDER.length ? "mt-4" : ""}`}>
                   {stepLabel.title}
                 </h2>
                 {stepLabel.subtitle && (
@@ -1767,9 +1756,9 @@ function TerritoryEntryContent() {
 
               <div>{renderStepContent(currentStepId)}</div>
 
-              {error && (
+              {(error || saveError) && (
                 <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                  {error}
+                  {error || saveError}
                 </div>
               )}
 
@@ -1798,14 +1787,14 @@ function TerritoryEntryContent() {
                 ) : (
                   <button
                     type="button"
-                    onClick={handleSubmit}
-                    disabled={isLoading || !canSubmit}
+                    onClick={() => navigateWithTransition("/restaurantmap")}
+                    disabled={!hasSaved}
                     className="ml-auto inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {isLoading ? (
+                    {!hasSaved ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Saving onboarding...
+                        Saving...
                       </>
                     ) : (
                       <>
@@ -1840,16 +1829,6 @@ function TerritoryEntryContent() {
           </div>
         </div>
       </main>
-
-      <div className="fixed bottom-6 left-6 z-50">
-        <button
-          type="button"
-          onClick={() => navigateWithTransition("/restaurantmap")}
-          className="text-xs font-medium text-slate-400 underline underline-offset-2 transition-colors hover:text-slate-600"
-        >
-          Skip, I&apos;ll explore on my own
-        </button>
-      </div>
 
       <div className="fixed bottom-6 right-6 z-50">
         <UserMenu

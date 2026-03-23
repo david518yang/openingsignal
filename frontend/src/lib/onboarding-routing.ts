@@ -8,10 +8,11 @@ export interface OnboardingProfileSnapshot {
 
 export type OnboardingRedirectReason =
   | "requires_pricing"
+  | "requires_onboarding"
   | "ready";
 
 export type OnboardingRedirectResult = {
-  destination: "/pricing" | "/restaurantmap";
+  destination: "/pricing" | "/onboarding/territory" | "/restaurantmap";
   reason: OnboardingRedirectReason;
 };
 
@@ -74,6 +75,14 @@ export function getPostAuthRedirectResult(
     };
   }
 
+  // Paid users who haven't completed the onboarding survey go to territory setup
+  if (!hasCompletedSurvey(profile?.industry) || !hasZipcodes(profile?.zipcodes)) {
+    return {
+      destination: "/onboarding/territory",
+      reason: "requires_onboarding",
+    };
+  }
+
   return {
     destination: "/restaurantmap",
     reason: "ready",
@@ -82,6 +91,6 @@ export function getPostAuthRedirectResult(
 
 export function getPostAuthRedirect(
   profile: OnboardingProfileSnapshot | null | undefined
-): "/pricing" | "/restaurantmap" {
+): "/pricing" | "/onboarding/territory" | "/restaurantmap" {
   return getPostAuthRedirectResult(profile).destination;
 }

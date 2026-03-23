@@ -673,23 +673,6 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             }
           : prev
       );
-
-      setRestaurants((prevRestaurants) =>
-        prevRestaurants.map((existing) =>
-          String(existing.id) === String(restaurant.id)
-            ? {
-                ...existing,
-                ...hydrated,
-                pipeline_stage: existing.pipeline_stage ?? hydrated.pipeline_stage,
-                pipeline_stage_updated_at:
-                  existing.pipeline_stage_updated_at ??
-                  hydrated.pipeline_stage_updated_at,
-                is_saved: existing.is_saved ?? hydrated.is_saved,
-                saved_at: existing.saved_at ?? hydrated.saved_at,
-              }
-            : existing
-        )
-      );
     } catch (err) {
       if (detailHydrationRequestRef.current !== requestId) return;
       console.error("Failed to hydrate restaurant details:", err);
