@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
+import Image from "next/image";
 import ScannerAnimation from "./ScannerAnimation";
 import EnrichmentAnimation from "./EnrichmentAnimation";
 import LeadDetailCard from "./LeadDetailCard";
@@ -77,7 +78,7 @@ export default function WhatItDoesSection() {
                 }}
               >
                 <div className="flex items-center gap-2 mb-3">
-                  <img src={feature.icon} alt="" className="w-6 h-6" />
+                  <Image src={feature.icon} alt="" width={24} height={24} className="w-6 h-6" />
                   <span className="text-sm font-medium uppercase tracking-wider text-slate-500">
                     {feature.label}
                   </span>

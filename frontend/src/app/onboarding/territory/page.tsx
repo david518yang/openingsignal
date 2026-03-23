@@ -1718,6 +1718,7 @@ function TerritoryEntryContent() {
                     type="button"
                     onClick={() => setActiveStepIndex(idx)}
                     disabled={isLoading}
+                    aria-label={`Edit answer for: ${STEP_META[step].title} — ${getSummaryForStep(step)}`}
                     className="w-fit max-w-md rounded-xl bg-slate-50/80 px-3 py-2 text-right transition-colors hover:bg-slate-100"
                   >
                     <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
@@ -1736,6 +1737,20 @@ function TerritoryEntryContent() {
               onKeyDown={handleStepKeyDown}
             >
               <div className="mb-5 flex flex-col items-start text-left">
+                <div className="mb-3 flex items-center gap-3 w-full max-w-xs">
+                  {STEP_ORDER.map((_, idx) => (
+                    <div
+                      key={idx}
+                      className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+                        idx < activeStepIndex
+                          ? "bg-blue-500"
+                          : idx === activeStepIndex
+                            ? "bg-blue-300"
+                            : "bg-slate-200"
+                      }`}
+                    />
+                  ))}
+                </div>
                 <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-600">
                   <StepIcon className="h-3.5 w-3.5" />
                   {activeStepIndex < STEP_ORDER.length
@@ -1825,6 +1840,16 @@ function TerritoryEntryContent() {
           </div>
         </div>
       </main>
+
+      <div className="fixed bottom-6 left-6 z-50">
+        <button
+          type="button"
+          onClick={() => navigateWithTransition("/restaurantmap")}
+          className="text-xs font-medium text-slate-400 underline underline-offset-2 transition-colors hover:text-slate-600"
+        >
+          Skip, I&apos;ll explore on my own
+        </button>
+      </div>
 
       <div className="fixed bottom-6 right-6 z-50">
         <UserMenu

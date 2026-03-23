@@ -33,7 +33,7 @@ export default function Footer() {
           </div>
 
           {/* Industries */}
-          <div className="flex flex-col items-start gap-3">
+          <nav aria-label="Industries" className="flex flex-col items-start gap-3">
             <p className="text-xs sm:text-sm font-semibold text-slate-900">
               Industries
             </p>
@@ -48,10 +48,10 @@ export default function Footer() {
                 </Link>
               ))}
             </div>
-          </div>
+          </nav>
 
           {/* Links */}
-          <div className="flex flex-col items-start gap-3">
+          <nav aria-label="Company" className="flex flex-col items-start gap-3">
             <p className="text-xs sm:text-sm font-semibold text-slate-900">
               Company
             </p>
@@ -75,7 +75,7 @@ export default function Footer() {
                 Contact
               </a>
             </div>
-          </div>
+          </nav>
         </div>
 
         {/* Copyright */}

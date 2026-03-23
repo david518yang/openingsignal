@@ -134,6 +134,7 @@ export function DetailPanelHeader({
             type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+            aria-label="Close detail panel"
           >
             <X className="w-5 h-5 text-gray-500" />
           </button>
@@ -224,11 +225,11 @@ export function DetailPanelHeader({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="p-1 rounded hover:bg-gray-100 transition-colors"
-                  title="Open in Google Maps"
+                  aria-label="Open in Google Maps"
                 >
                   <img
                     src="/google-maps-icon.png"
-                    alt=""
+                    alt="Google Maps"
                     className="w-4 h-4 object-contain"
                   />
                 </a>
@@ -236,7 +237,7 @@ export function DetailPanelHeader({
               <button
                 onClick={handleCopyAddress}
                 className="p-1 rounded hover:bg-gray-100 transition-colors"
-                title="Copy address"
+                aria-label={copiedAddress ? "Address copied" : "Copy address"}
               >
                 {copiedAddress ? (
                   <Check className="w-3.5 h-3.5 text-emerald-500" />

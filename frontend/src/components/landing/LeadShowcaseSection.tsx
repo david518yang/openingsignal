@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
+import Image from "next/image";
 import { Check, Circle, Globe } from "lucide-react";
 
 export default function LeadShowcaseSection() {
@@ -84,10 +85,14 @@ export default function LeadShowcaseSection() {
         >
           {/* Map Image */}
           <div className="rounded-xl overflow-hidden shadow-lg border border-slate-200">
-            <img
+            <Image
               src="/images/restaurant-map-view.png"
-              alt="OpeningSignal restaurant map view"
+              alt="OpeningSignal restaurant map view showing restaurant leads on a map with filters and detail panels"
+              width={1280}
+              height={720}
+              sizes="(max-width: 768px) 100vw, (max-width: 1280px) 90vw, 1080px"
               className="w-full h-auto"
+              priority={false}
             />
           </div>
 
@@ -300,9 +305,11 @@ export default function LeadShowcaseSection() {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs text-red-600 bg-red-50 px-2.5 py-1.5 rounded-md hover:bg-red-100 transition-colors"
                 >
-                  <img
+                  <Image
                     src="/icons/yelp_icon.svg"
                     alt="Yelp"
+                    width={14}
+                    height={14}
                     className="w-3.5 h-3.5"
                   />
                   yelp.com

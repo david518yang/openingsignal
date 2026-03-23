@@ -23,8 +23,15 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
+    let ticking = false;
     const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
+      if (!ticking) {
+        requestAnimationFrame(() => {
+          setScrolled(window.scrollY > 50);
+          ticking = false;
+        });
+        ticking = true;
+      }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -53,7 +60,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
           </div>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-8">
+          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-8">
             <IndustriesDropdown />
             <Link
               href="/pricing"
@@ -82,7 +89,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
               {session ? "Open Map" : "Get Started"}
               <ArrowUpRight size={16} />
             </Link>
-          </div>
+          </nav>
 
           {/* Mobile Menu Button */}
           <button

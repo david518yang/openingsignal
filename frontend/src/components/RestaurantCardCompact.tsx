@@ -476,6 +476,10 @@ export function RestaurantCardCompact({
   return (
     <div
       onClick={handleCardClick}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleCardClick(); } }}
+      role="button"
+      tabIndex={0}
+      aria-selected={isSelected}
       className={cn(
         "group relative rounded-xl border-2 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:shadow-lg",
         isSelected

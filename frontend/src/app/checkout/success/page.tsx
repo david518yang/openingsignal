@@ -110,13 +110,21 @@ function CheckoutSuccessContent() {
   // Just show loading while redirecting
   if (!isLoaded) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="text-center space-y-4">
-          <p className="text-muted-foreground">{statusMessage}</p>
+      <div className="flex justify-center items-center min-h-screen bg-background">
+        <div className="text-center space-y-5 max-w-sm px-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50">
+            <svg className="h-7 w-7 text-emerald-500 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold text-foreground">You&apos;re in!</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{statusMessage}</p>
+          </div>
           <div className="flex items-center justify-center gap-2">
-            <div className="h-2 w-2 bg-primary rounded-full animate-pulse"></div>
-            <div className="h-2 w-2 bg-primary rounded-full animate-pulse" style={{ animationDelay: "0.2s" }}></div>
-            <div className="h-2 w-2 bg-primary rounded-full animate-pulse" style={{ animationDelay: "0.4s" }}></div>
+            <div className="h-1.5 w-1.5 bg-primary rounded-full animate-pulse"></div>
+            <div className="h-1.5 w-1.5 bg-primary rounded-full animate-pulse" style={{ animationDelay: "0.2s" }}></div>
+            <div className="h-1.5 w-1.5 bg-primary rounded-full animate-pulse" style={{ animationDelay: "0.4s" }}></div>
           </div>
         </div>
       </div>

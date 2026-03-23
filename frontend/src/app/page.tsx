@@ -244,7 +244,7 @@ export default function LandingPage() {
 
       <Header session={session} />
 
-      <main className="relative z-10 flex-1 pt-20">
+      <main className="relative z-10 flex-1 pt-20" role="main">
         <section className="w-full px-4 pb-6 sm:px-8 sm:pb-10 lg:px-14">
           <motion.div
             className="mx-auto mt-24 grid max-w-7xl items-start gap-5 lg:grid-cols-12"
@@ -507,9 +507,9 @@ export default function LandingPage() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
                   Live Vendor Marketplace
                 </p>
-                <h3 className="mt-1 text-xl font-semibold text-slate-900 sm:text-2xl">
+                <h2 className="mt-1 text-xl font-semibold text-slate-900 sm:text-2xl">
                   Open bids from restaurants preparing to launch
-                </h3>
+                </h2>
                 <p className="mt-1 text-sm text-slate-600">
                   Prioritized by opening stage, time-to-open, and estimated
                   service budget.
@@ -558,9 +558,9 @@ export default function LandingPage() {
                   <div className="mt-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="text-lg font-semibold leading-tight text-slate-900">
+                        <h3 className="text-lg font-semibold leading-tight text-slate-900">
                           {lead.restaurant}
-                        </h4>
+                        </h3>
                         <p className="mt-0.5 text-xs text-slate-500">
                           {lead.market} • {lead.scope}
                         </p>
@@ -634,9 +634,9 @@ export default function LandingPage() {
                   <div className="mt-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h4 className="text-lg font-semibold leading-tight text-slate-900">
+                        <h3 className="text-lg font-semibold leading-tight text-slate-900">
                           {lead.restaurant}
-                        </h4>
+                        </h3>
                         <p className="mt-0.5 text-xs text-slate-500">
                           {lead.market} • {lead.scope}
                         </p>
@@ -691,9 +691,9 @@ export default function LandingPage() {
               ease: [0.25, 0.46, 0.45, 0.94],
             }}
           >
-            <h3 className="max-w-3xl text-2xl font-semibold leading-tight sm:text-4xl">
+            <h2 className="max-w-3xl text-2xl font-semibold leading-tight sm:text-4xl">
               Every new restaurant in your market, tracked through every stage of the preopening process. Try a month free.
-            </h3>
+            </h2>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <button
                 onClick={() => {

@@ -56,7 +56,7 @@ export default function RootLayout({
               <BottomSidebar />
             </Suspense>
             <Toaster />
-            <main>{children}</main>
+            {children}
           </ProfileInitializer>
         </TransitionProvider>
       </body>

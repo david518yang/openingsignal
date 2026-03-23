@@ -104,7 +104,7 @@ export default function BottomSidebar() {
         <button
           onClick={handleOpenSettings}
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary transition-colors"
-          title="Settings"
+          aria-label="Settings"
         >
           <Settings className="h-5 w-5" />
         </button>
@@ -112,7 +112,7 @@ export default function BottomSidebar() {
         <button
           onClick={handleSignOut}
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-border hover:bg-secondary transition-colors"
-          title="Sign Out"
+          aria-label="Sign out"
         >
           <LogOut className="h-5 w-5" />
         </button>

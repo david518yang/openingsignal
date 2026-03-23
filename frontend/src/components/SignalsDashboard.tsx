@@ -86,6 +86,10 @@ export function SignalsDashboard({
           <div key={signal.id}>
             <div
               onClick={isExpandable ? () => toggleExpand(signal.id) : undefined}
+              onKeyDown={isExpandable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleExpand(signal.id); } } : undefined}
+              role={isExpandable ? "button" : undefined}
+              tabIndex={isExpandable ? 0 : undefined}
+              aria-expanded={isExpandable ? isExpanded : undefined}
               className={cn(
                 "flex items-center gap-3",
                 compact ? "py-1" : "py-2 px-3 rounded-lg bg-gray-50",
@@ -96,7 +100,7 @@ export function SignalsDashboard({
                 {signal.id === "buildingPermit" ? (
                   <img
                     src="/icons/tools-icon.png"
-                    alt=""
+                    alt="Building permit"
                     className="w-4 h-4 flex-shrink-0"
                     style={{
                       filter: signal.present
@@ -146,7 +150,7 @@ export function SignalsDashboard({
                             </>
                           ) : (
                             <>
-                              <img src="/icons/google-maps.png" alt="" className="w-3.5 h-3.5 flex-shrink-0" />
+                              <img src="/icons/google-maps.png" alt="Google Maps" className="w-3.5 h-3.5 flex-shrink-0" />
                               <span className={cn("w-2 h-2 rounded-full flex-shrink-0", statusColor)} />
                               <span className="text-xs font-medium text-gray-900">{signal.status}</span>
                               {(signal.rating !== undefined && signal.rating !== null) && (
@@ -188,7 +192,7 @@ export function SignalsDashboard({
                           </>
                         ) : (
                           <>
-                            <img src="/icons/google-maps.png" alt="" className="w-3.5 h-3.5 flex-shrink-0" />
+                            <img src="/icons/google-maps.png" alt="Google Maps" className="w-3.5 h-3.5 flex-shrink-0" />
                             <span className={cn("w-2 h-2 rounded-full flex-shrink-0", statusColor)} />
                             <span className="text-xs font-medium text-gray-900">{signal.status}</span>
                             {(signal.rating !== undefined && signal.rating !== null) && (

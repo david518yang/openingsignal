@@ -51,14 +51,14 @@ export default function OnboardingShell({
           </div>
         </div>
 
-        <div className="mb-5">
-          <div className="flex items-center justify-between">
+        <nav aria-label="Onboarding progress" className="mb-5">
+          <ol className="flex items-center justify-between">
             {ONBOARDING_STEPS.map((step, index) => {
               const isDone = index < currentIndex;
               const isActive = index === currentIndex;
 
               return (
-                <div key={step.key} className="flex items-center min-w-0 flex-1">
+                <li key={step.key} className="flex items-center min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span
                       className={`inline-flex h-7 w-7 items-center justify-center rounded-full border ${
@@ -66,6 +66,7 @@ export default function OnboardingShell({
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-muted-foreground/40 text-muted-foreground"
                       }`}
+                      aria-hidden="true"
                     >
                       {isDone ? (
                         <CheckCircle2 className="h-4 w-4" />
@@ -83,6 +84,8 @@ export default function OnboardingShell({
                       }`}
                     >
                       {step.label}
+                      {isDone && <span className="sr-only"> (completed)</span>}
+                      {isActive && <span className="sr-only"> (current step)</span>}
                     </span>
                   </div>
                   {index < ONBOARDING_STEPS.length - 1 && (
@@ -90,13 +93,14 @@ export default function OnboardingShell({
                       className={`mx-2 h-px flex-1 ${
                         isDone ? "bg-primary" : "bg-muted-foreground/30"
                       }`}
+                      aria-hidden="true"
                     />
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
-        </div>
+          </ol>
+        </nav>
       </div>
       {children}
     </div>
