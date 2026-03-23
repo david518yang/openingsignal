@@ -23,16 +23,16 @@ export default function PayrollPage() {
         image: "/images/payroll.jpg",
       }}
       timelineSteps={[
-        { event: "Permits", timing: "4-6 mo" },
-        { event: "Construction", timing: "2-4 mo" },
-        { event: "Hiring", timing: "4-8 wks" },
-        { event: "Payroll Setup", timing: "2-4 wks" },
-        { event: "Training", timing: "1-2 wks" },
+        { event: "Permits Filed", timing: "5 mo" },
+        { event: "Buildout", timing: "3 mo" },
+        { event: "Hiring Starts", timing: "6 wks" },
+        { event: "Payroll Setup", timing: "3 wks" },
+        { event: "Staff Training", timing: "1 wk" },
         { event: "Opening" },
       ]}
       engageAt={3}
       insight={{
-        text: "Restaurant owners dread payroll setup. Whoever makes it painless during the hiring scramble earns loyalty—because they'll never want to migrate again.",
+        text: "Whoever makes payroll painless during the hiring scramble earns a customer for life. Nobody migrates payroll providers mid-service.",
       }}
       painPoints={[
         {

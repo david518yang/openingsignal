@@ -77,7 +77,7 @@ export function PipelineStageBadge({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
-          className={cn("min-w-[160px]", sizes[size].dropdown)}
+          className={cn("min-w-[160px] z-[100]", sizes[size].dropdown)}
         >
           <DropdownMenuRadioGroup
             value={stage ?? undefined}

@@ -25,15 +25,15 @@ export default function FoodDistributorsPage() {
         image: "/images/food-distributors.jpg",
       }}
       timelineSteps={[
-        { event: "Lease Signed", timing: "6-8 mo" },
-        { event: "Menu Planning", timing: "4-5 mo" },
-        { event: "Supplier Selection", timing: "3-4 mo" },
-        { event: "Buildout", timing: "1-3 mo" },
-        { event: "Soft Open" },
+        { event: "Lease Signed", timing: "7 mo" },
+        { event: "Menu Planning", timing: "5 mo" },
+        { event: "Supplier Selection", timing: "3 mo" },
+        { event: "Buildout", timing: "2 mo" },
+        { event: "Opening" },
       ]}
       engageAt={2}
       insight={{
-        text: "Chefs build recipes around their suppliers. Once a menu is locked in with specific ingredients and portion specs, switching distributors means rewriting the playbook.",
+        text: "Every recipe a chef locks in uses your competitor's product or yours. Show up during tastings and you're part of the menu. Show up after and you're asking them to start over.",
       }}
       painPoints={[
         {

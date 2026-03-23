@@ -9,7 +9,7 @@ export const metadata = {
 export default function EquipmentPage() {
   return (
     <IndustryPageTemplate
-      headline="Sell During the Buildout — Not After"
+      headline="Sell During the Buildout, Not After"
       badges={[
         { value: "$50-200K", label: "equipment spend" },
         { value: "4-6 mo", label: "before opening" },
@@ -24,16 +24,16 @@ export default function EquipmentPage() {
         image: "/images/equipment.jpg",
       }}
       timelineSteps={[
-        { event: "Permit", timing: "5-6 mo" },
-        { event: "Design", timing: "4-5 mo" },
-        { event: "Spec", timing: "3-4 mo" },
-        { event: "Purchase", timing: "2-3 mo" },
-        { event: "Install", timing: "1-2 mo" },
+        { event: "Permits Filed", timing: "6 mo" },
+        { event: "Kitchen Design", timing: "5 mo" },
+        { event: "Equipment Spec", timing: "3 mo" },
+        { event: "Purchase Order", timing: "2 mo" },
+        { event: "Installation", timing: "1 mo" },
         { event: "Opening" },
       ]}
       engageAt={3}
       insight={{
-        text: "Kitchen layouts are designed around equipment specs. Once the architect draws the hood vents and floor drains, the equipment package is essentially locked.",
+        text: "Once the architect draws the hood vents and floor drains, the equipment package is locked. Your window closes when concrete is poured.",
       }}
       painPoints={[
         {

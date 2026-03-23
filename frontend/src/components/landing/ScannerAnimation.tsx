@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 const counties = [
   {
@@ -31,6 +31,45 @@ const counties = [
     ],
   },
 ];
+
+function useCountUp(target: number, duration = 600) {
+  const [value, setValue] = useState(0);
+  const rafRef = useRef<number>(0);
+  const startRef = useRef<number | null>(null);
+  const prevTarget = useRef(target);
+
+  useEffect(() => {
+    const from = prevTarget.current !== target ? 0 : value;
+    prevTarget.current = target;
+    startRef.current = null;
+
+    const animate = (ts: number) => {
+      if (startRef.current === null) startRef.current = ts;
+      const elapsed = ts - startRef.current;
+      const progress = Math.min(elapsed / duration, 1);
+      // ease-out cubic
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setValue(Math.round(from + (target - from) * eased));
+      if (progress < 1) {
+        rafRef.current = requestAnimationFrame(animate);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [target, duration]);
+
+  return value;
+}
+
+function AnimatedCount({ target, color }: { target: number; color: string }) {
+  const display = useCountUp(target, 700);
+  return (
+    <p className={`text-3xl sm:text-4xl font-mono font-bold ${color} tabular-nums`}>
+      {display}
+    </p>
+  );
+}
 
 export default function ScannerAnimation() {
   const [countyIndex, setCountyIndex] = useState(0);
@@ -78,18 +117,7 @@ export default function ScannerAnimation() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
           {county.signals.map((signal) => (
             <div key={signal.name} className="text-center">
-              <div style={{ perspective: '400px' }}>
-                <p
-                  className={`text-3xl sm:text-4xl font-mono font-bold ${signal.color} transition-transform duration-250 ease-in-out`}
-                  style={{
-                    transformStyle: 'preserve-3d',
-                    transform: isFlipping ? 'rotateX(90deg)' : 'rotateX(0deg)',
-                    transformOrigin: 'center center',
-                  }}
-                >
-                  {signal.count}
-                </p>
-              </div>
+              <AnimatedCount target={signal.count} color={signal.color} />
               <p className="text-xs sm:text-sm text-slate-500 uppercase tracking-wide mt-1 sm:mt-2 leading-tight whitespace-pre-line">{signal.name}</p>
             </div>
           ))}

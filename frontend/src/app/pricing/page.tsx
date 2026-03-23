@@ -345,7 +345,7 @@ function PricingContent() {
 
           {/* Trust signal */}
           <p className="mt-1.5 md:mt-4 text-center text-[11px] md:text-xs text-slate-500">
-            {hasReferral ? "50% off first month · Cancel anytime" : "30-day free trial · Cancel anytime"}
+            {hasReferral ? "50% off your first month · Cancel anytime" : "Free 30 day trial · Cancel anytime"}
           </p>
 
           {/* Pricing Cards - Grid */}

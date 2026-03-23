@@ -7,17 +7,17 @@ const faqs = [
   {
     question: "How often is data updated?",
     answer:
-      "Our data is updated daily. We continuously monitor public records across California — including business filings, health permits, liquor licenses, and building permits — to surface new restaurant leads as soon as they appear.",
+      "Our data is updated daily. We continuously monitor public records across California, including business filings, health permits, liquor licenses, and building permits, to surface new restaurant leads as soon as they appear.",
   },
   {
     question: "What geographies do you cover?",
     answer:
-      "We currently cover California, with comprehensive data for Los Angeles, Orange County, and San Diego. We're actively expanding to additional regions and states — contact us if you're interested in a specific market.",
+      "We currently cover California, with comprehensive data for Los Angeles, Orange County, and San Diego. We're actively expanding to additional regions and states. Reach out if you're interested in a specific market!",
   },
   {
     question: "Can I try it before committing?",
     answer:
-      "Yes! We offer a 30-day free trial so you can see the quality of leads in your territory before committing to a subscription.",
+      "Absolutely. You get a free 30 day trial so you can see the quality of leads in your territory before committing.",
   },
 ];
 

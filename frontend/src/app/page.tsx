@@ -3,6 +3,7 @@
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
 import HeroMap from "@/components/landing/HeroMap";
+import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
@@ -202,29 +203,6 @@ export default function LandingPage() {
     return () => subscription.unsubscribe();
   }, [router]);
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: prefersReducedMotion ? 0 : 0.15,
-        delayChildren: prefersReducedMotion ? 0 : 0.1,
-      },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: prefersReducedMotion ? 0 : 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: {
-        duration: prefersReducedMotion ? 0 : 0.5,
-        ease: [0.25, 0.46, 0.45, 0.94] as const,
-      },
-    },
-  };
-
   return (
     <div
       id="landing-page"
@@ -246,15 +224,11 @@ export default function LandingPage() {
 
       <main className="relative z-10 flex-1 pt-20" role="main">
         <section className="w-full px-4 pb-6 sm:px-8 sm:pb-10 lg:px-14">
-          <motion.div
+          <div
             className="mx-auto mt-24 grid max-w-7xl items-start gap-5 lg:grid-cols-12"
-            initial="hidden"
-            animate="visible"
-            variants={containerVariants}
           >
-            <motion.div
+            <div
               className="lg:col-span-7 lg:pr-6"
-              variants={itemVariants}
             >
               <h1 className="mt-4 text-[2.05rem] font-semibold leading-[0.98] tracking-tight sm:text-[2.7rem] lg:text-[3.15rem]">
                 <span className="block text-slate-900 md:whitespace-nowrap">
@@ -279,12 +253,12 @@ export default function LandingPage() {
                     });
                     router.push(session ? "/restaurantmap" : "/sign-up");
                   }}
-                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:shadow-md active:scale-[0.98]"
                 >
                   Open RestaurantMap
                   <ArrowUpRight
                     size={16}
-                    className="transition-transform duration-200 group-hover:translate-x-0.5"
+                    className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                   />
                 </button>
                 <a
@@ -293,14 +267,14 @@ export default function LandingPage() {
                   rel="noopener noreferrer"
                   onClick={() => {
                     trackEvent("CTA Clicked", {
-                      cta_text: "Book 15-min Demo",
+                      cta_text: "Book a Quick Demo",
                       cta_location: "hero",
                     });
                   }}
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-7 py-3.5 text-base font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md"
                 >
                   <Calendar size={16} />
-                  Book 15-min Demo
+                  Book a Quick Demo
                 </a>
               </div>
 
@@ -325,11 +299,10 @@ export default function LandingPage() {
                   />
                 </div>
               </div>
-            </motion.div>
+            </div>
 
-            <motion.div
+            <div
               className="mx-auto w-full max-w-[34rem] text-slate-900 lg:col-span-5 lg:mx-0 lg:justify-self-end lg:max-w-[30rem]"
-              variants={itemVariants}
             >
               <div className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 sm:p-6">
                 <div className="flex items-start justify-between gap-2">
@@ -468,8 +441,12 @@ export default function LandingPage() {
                 Open full territory view
                 <ArrowRight size={15} />
               </button>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
+
+          <div className="mx-auto mt-12 max-w-7xl sm:mt-14 lg:mt-16">
+            <WhatItDoesSection />
+          </div>
 
           <motion.div
             className="mx-auto mt-12 max-w-7xl rounded-3xl border border-white/70 bg-white/80 p-3 shadow-xl shadow-slate-900/5 sm:mt-14 sm:p-5 lg:mt-16"

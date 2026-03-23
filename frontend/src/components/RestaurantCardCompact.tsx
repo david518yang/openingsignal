@@ -481,7 +481,7 @@ export function RestaurantCardCompact({
       tabIndex={0}
       aria-selected={isSelected}
       className={cn(
-        "group relative rounded-xl border-2 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:shadow-lg",
+        "group relative rounded-xl border-2 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:shadow-lg active:scale-[0.99] active:shadow-sm",
         isSelected
           ? "border-blue-500 bg-blue-50/30 shadow-md ring-2 ring-blue-200"
           : "border-gray-200 hover:border-gray-300",

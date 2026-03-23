@@ -25,16 +25,16 @@ export default function LoyaltyPage() {
         image: "/images/loyalty.jpg",
       }}
       timelineSteps={[
-        { event: "Permits", timing: "4-6 mo" },
-        { event: "Buildout", timing: "2-4 mo" },
-        { event: "Soft Launch", timing: "1-2 wks" },
-        { event: "Grand Opening" },
-        { event: "Retention", timing: "1-2 mo+" },
-        { event: "Growth", timing: "3+ mo" },
+        { event: "Permits Filed", timing: "5 mo" },
+        { event: "Buildout", timing: "3 mo" },
+        { event: "Soft Launch", timing: "2 wks" },
+        { event: "Opening" },
+        { event: "Retention Phase", timing: "2 mo" },
+        { event: "Growth Phase", timing: "3 mo" },
       ]}
       engageAt={4}
       insight={{
-        text: "Gift cards and loyalty programs require stable operations first. Owners won't invest until they've survived the opening chaos—usually 2-3 months in.",
+        text: "Two months after opening, the initial buzz fades and owners notice their regulars. That's when they start asking how to keep them coming back. Reach out then and you're solving a problem they just discovered.",
       }}
       painPoints={[
         {

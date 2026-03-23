@@ -24,16 +24,16 @@ export default function PointOfSalePage() {
         image: "/images/point-of-sale.jpg",
       }}
       timelineSteps={[
-        { event: "Business Filing", timing: "5-6 mo" },
-        { event: "Permits", timing: "4-5 mo" },
-        { event: "Buildout", timing: "2-4 mo" },
-        { event: "POS Selection", timing: "1-2 mo" },
-        { event: "Training", timing: "2-4 wks" },
+        { event: "Business Filed", timing: "6 mo" },
+        { event: "Permits Filed", timing: "5 mo" },
+        { event: "Buildout", timing: "3 mo" },
+        { event: "POS Selection", timing: "6 wks" },
+        { event: "Staff Training", timing: "2 wks" },
         { event: "Opening" },
       ]}
       engageAt={3}
       insight={{
-        text: "Owners research POS systems while waiting for permits, not during the chaos of opening week. The rep who demos during buildout is the one they remember.",
+        text: "Owners Google POS systems during buildout, not opening week. The rep who demos while the drywall is going up is the one who gets the deal.",
       }}
       painPoints={[
         {

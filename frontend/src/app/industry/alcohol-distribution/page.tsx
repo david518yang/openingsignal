@@ -24,16 +24,16 @@ export default function AlcoholDistributionPage() {
         image: "/images/alcohol-distribution.jpg",
       }}
       timelineSteps={[
-        { event: "Lease", timing: "6-8 mo" },
-        { event: "ABC Filed", timing: "4-6 mo" },
-        { event: "Menu Planning", timing: "3-4 mo" },
-        { event: "Bar Design", timing: "2-3 mo" },
-        { event: "Inventory", timing: "2-4 wks" },
+        { event: "Lease Signed", timing: "7 mo" },
+        { event: "License Filed", timing: "5 mo" },
+        { event: "Menu Planning", timing: "3 mo" },
+        { event: "Bar Design", timing: "2 mo" },
+        { event: "Inventory Order", timing: "3 wks" },
         { event: "Opening" },
       ]}
       engageAt={4}
       insight={{
-        text: "Bar programs are built on relationships with reps who showed up early and helped curate the menu. The distributor who's there during tastings usually stays.",
+        text: "The rep who helps build the first drink menu becomes part of the concept. Everyone after that is competing against a relationship that started with tastings.",
       }}
       painPoints={[
         {

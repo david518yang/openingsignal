@@ -24,15 +24,15 @@ export default function OnlineOrderingPage() {
         image: "/images/online-ordering.jpg",
       }}
       timelineSteps={[
-        { event: "Permits", timing: "4-6 mo" },
-        { event: "Buildout", timing: "2-4 mo" },
-        { event: "Grand Opening" },
-        { event: "Stabilizing", timing: "1-2 mo" },
-        { event: "Adding Services" },
+        { event: "Permits Filed", timing: "5 mo" },
+        { event: "Buildout", timing: "3 mo" },
+        { event: "Opening" },
+        { event: "Stabilizing", timing: "2 mo" },
+        { event: "Adding Delivery" },
       ]}
       engageAt={4}
       insight={{
-        text: "New restaurants often wait until after opening to add delivery and online ordering, once they've nailed their in house operations. That's a second window most platforms miss.",
+        text: "Most restaurants open without delivery. Around month two, when the initial buzz fades, owners start asking how to reach more customers. That's your window, and most platforms miss it.",
       }}
       painPoints={[
         {
