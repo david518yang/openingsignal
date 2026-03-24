@@ -148,9 +148,16 @@ function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
   if (profile.team_id) return true;
 
   const tier = normalizeTier(profile.tier);
-  if (tier !== "pro" && tier !== "team" && tier !== "trial") return false;
+  if (tier !== "basic" && tier !== "pro" && tier !== "team" && tier !== "trial") return false;
 
   return hasActiveSubscriptionStatus(profile.subscription_status);
+}
+
+function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
+  if (!profile) return 5;
+  const tier = normalizeTier(profile.tier);
+  if (tier === "pro" || tier === "team" || tier === "trial" || profile.team_id) return 15;
+  return 5;
 }
 
 function normalizeDigits(raw: string): string {
@@ -587,7 +594,7 @@ export async function POST(request: NextRequest) {
     // Source of truth: count enrichments from user_contact_enrichments table.
     // The RPC counts rows with created_at >= start of current UTC month.
     const currentCount = await getMonthlyEnrichmentCount(supabase, user.id);
-    const lookupLimit = 10;
+    const lookupLimit = getLookupLimitForTier(profile as EnrichmentAccessProfile);
 
     if (sourceColumn && (person.retrieved_at || person.pdl_lookup_at)) {
       const cachedMatched = Boolean(person.phone || person.email);

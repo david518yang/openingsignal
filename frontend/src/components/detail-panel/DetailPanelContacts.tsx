@@ -247,10 +247,10 @@ export function DetailPanelContacts({
     const person = allPeople[personIndex];
     if (!person || !restaurant || searchingContacts.has(personIndex)) return;
     if (lookupLimitReached) return;
-    if (contactEnrichmentTier === "basic" || contactEnrichmentTier === "free") {
+    if (contactEnrichmentTier === "free" || !contactEnrichmentTier) {
       toast({
-        title: "This is a Pro feature",
-        description: "Contact enrichment is available on Pro and Team plans.",
+        title: "Upgrade required",
+        description: "Contact enrichment is available on Basic, Pro, and Team plans.",
         actionLabel: "Upgrade plan",
         onAction: () => router.push("/pricing"),
       });
@@ -305,8 +305,8 @@ export function DetailPanelContacts({
       console.error("Contact enrichment error:", err);
       if (err instanceof ContactEnrichmentUpgradeRequiredError) {
         toast({
-          title: "This is a Pro feature",
-          description: "Contact enrichment is available on Pro and Team plans.",
+          title: "Upgrade required",
+          description: "Contact enrichment is available on Basic, Pro, and Team plans.",
           actionLabel: "Upgrade plan",
           onAction: () => router.push("/pricing"),
         });
@@ -405,11 +405,11 @@ export function DetailPanelContacts({
                         disabled={isLoading || !!lookupLimitReached}
                         className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
                         title={
-                          contactEnrichmentTier === "basic" ||
-                          contactEnrichmentTier === "free"
-                            ? "Upgrade to Pro to reveal contact info"
+                          contactEnrichmentTier === "free" ||
+                          !contactEnrichmentTier
+                            ? "Upgrade to reveal contact info"
                             : lookupLimitReached
-                              ? "Phone lookup limit reached"
+                              ? "Monthly enrichment limit reached"
                               : "Find phone and email"
                         }
                       >

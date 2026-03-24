@@ -70,6 +70,7 @@ const tiers: Record<"basic" | "pro" | "team", TierConfig> = {
       { label: "Daily lead updates", icon: Sparkles },
       { label: "Up to 10 zip codes", icon: MapPin },
       { label: "Basic filtering", icon: Filter },
+      { label: "5 contact enrichments/month", icon: Phone },
     ],
   },
   pro: {
@@ -83,7 +84,7 @@ const tiers: Record<"basic" | "pro" | "team", TierConfig> = {
       { label: "Daily lead updates", icon: Sparkles },
       { label: "Up to 30 zip codes", icon: MapPin },
       { label: "Advanced filtering", icon: Filter },
-      { label: "Reveal owner contact info", icon: Phone },
+      { label: "15 contact enrichments/month", icon: Phone },
       { label: "Export data", icon: Download },
     ],
   },
