@@ -456,13 +456,13 @@ export async function POST(req: NextRequest) {
         if (amountPaid <= 0 || !invoiceCustomerId) break;
 
         // Mark subscription as active on real payment (trial→active conversion, renewals)
-        // Also reset phone lookup credits for the new billing cycle
+        // Also reset the enrichment count cache (source of truth is user_contact_enrichments)
         await updateProfileByCustomerId(invoiceCustomerId, {
           subscription_status: "active",
-          pdl_enrichment_count: 0,
+          monthly_enrichment_count: 0,
         });
         console.log(
-          `Webhook: invoice.paid — set subscription_status=active, reset pdl_enrichment_count for customer ${invoiceCustomerId}`
+          `Webhook: invoice.paid — set subscription_status=active, reset monthly_enrichment_count for customer ${invoiceCustomerId}`
         );
 
         // Atomic claim: update status to "rewarded" and return the row only if it was "completed".
