@@ -15,7 +15,6 @@ import {
 } from "./providers";
 
 type JsonRecord = Record<string, unknown>;
-type LookupCountColumn = "pdl_enrichment_count" | "searchbug_lookup_count";
 type ProviderName = "pdl" | "searchbug";
 
 interface SearchbugPhone {
@@ -41,12 +40,6 @@ interface SearchbugResult {
     latency_ms: number;
     error: string | null;
   };
-}
-
-interface LookupCounter {
-  count: number;
-  column: LookupCountColumn | null;
-  usageMonth: string | null;
 }
 
 type EnrichmentAccessTier = "basic" | "pro" | "trial" | "team" | "free" | null;
@@ -128,38 +121,11 @@ function extractRestaurantPhone(restaurant: JsonRecord): string | null {
   return null;
 }
 
-function isMissingColumnError(error: unknown, column: string): boolean {
-  const message =
-    error && typeof error === "object" && "message" in error
-      ? String((error as { message?: unknown }).message || "")
-      : "";
-  return message.includes(column) && message.includes("schema cache");
-}
-
-function isNoRowsError(error: unknown): boolean {
-  const code =
-    error && typeof error === "object" && "code" in error
-      ? String((error as { code?: unknown }).code || "")
-      : "";
-  return code === "PGRST116";
-}
-
 function isMissingTableError(error: unknown, tableName: string): boolean {
   if (!error || typeof error !== "object") return false;
   const code = String((error as { code?: unknown }).code || "");
   const message = String((error as { message?: unknown }).message || "");
   return code === "42P01" || message.includes(`relation \"${tableName}\" does not exist`);
-}
-
-function monthStartUTC(date = new Date()): string {
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${year}-${month}-01`;
-}
-
-function monthKeyFromDate(value: unknown): string | null {
-  if (typeof value !== "string" || value.length < 7) return null;
-  return value.slice(0, 7);
 }
 
 function normalizeTier(value: unknown): EnrichmentAccessTier {
@@ -480,109 +446,40 @@ function findPersonInSources(
   return null;
 }
 
-async function readLookupCounter(
+/**
+ * Get the current month's enrichment count from user_contact_enrichments (source of truth).
+ * Uses a Postgres RPC that counts rows with created_at >= start of current UTC month.
+ * Throws on error so callers fail closed (return 500, not stale data).
+ */
+async function getMonthlyEnrichmentCount(
   supabase: SupabaseClient,
   userId: string
-): Promise<LookupCounter> {
-  const primary = await supabase
-    .from("profiles")
-    .select("pdl_enrichment_count,enrichment_usage_month")
-    .eq("user_id", userId)
-    .single();
-
-  if (!primary.error) {
-    return {
-      count: Number(primary.data?.pdl_enrichment_count ?? 0) || 0,
-      column: "pdl_enrichment_count",
-      usageMonth:
-        typeof primary.data?.enrichment_usage_month === "string"
-          ? primary.data.enrichment_usage_month
-          : null,
-    };
+): Promise<number> {
+  const { data, error } = await supabase.rpc("get_monthly_enrichment_count", {
+    p_user_id: userId,
+  });
+  if (error) {
+    throw new Error(`Failed to read enrichment count: ${error.message}`);
   }
-
-  if (isNoRowsError(primary.error)) {
-    return { count: 0, column: "pdl_enrichment_count", usageMonth: null };
-  }
-
-  const shouldFallbackLegacy =
-    isMissingColumnError(primary.error, "pdl_enrichment_count") ||
-    isMissingColumnError(primary.error, "enrichment_usage_month");
-
-  if (!shouldFallbackLegacy) {
-    console.error("Failed to read enrichment count:", primary.error);
-    return { count: 0, column: null, usageMonth: null };
-  }
-
-  const legacy = await supabase
-    .from("profiles")
-    .select("searchbug_lookup_count,enrichment_usage_month")
-    .eq("user_id", userId)
-    .single();
-
-  if (!legacy.error) {
-    return {
-      count: Number(legacy.data?.searchbug_lookup_count ?? 0) || 0,
-      column: "searchbug_lookup_count",
-      usageMonth:
-        typeof legacy.data?.enrichment_usage_month === "string"
-          ? legacy.data.enrichment_usage_month
-          : null,
-    };
-  }
-
-  if (isNoRowsError(legacy.error)) {
-    return { count: 0, column: "searchbug_lookup_count", usageMonth: null };
-  }
-
-  if (isMissingColumnError(legacy.error, "enrichment_usage_month")) {
-    const legacyNoMonth = await supabase
-      .from("profiles")
-      .select("searchbug_lookup_count")
-      .eq("user_id", userId)
-      .single();
-
-    if (!legacyNoMonth.error) {
-      return {
-        count: Number(legacyNoMonth.data?.searchbug_lookup_count ?? 0) || 0,
-        column: "searchbug_lookup_count",
-        usageMonth: null,
-      };
-    }
-  }
-
-  console.error("Failed to read legacy enrichment count:", legacy.error);
-  return { count: 0, column: null, usageMonth: null };
+  return Number(data ?? 0);
 }
 
-async function writeLookupCounter(
+/**
+ * Best-effort update of the denormalized cache column on profiles.
+ * Not load-bearing — the RPC counts from user_contact_enrichments directly.
+ */
+async function syncEnrichmentCountCache(
   supabase: SupabaseClient,
   userId: string,
-  column: LookupCountColumn | null,
-  countValue: number,
-  monthStart: string
+  count: number
 ) {
-  if (!column) return;
-
-  const payload: Record<string, unknown> = {
-    [column]: countValue,
-    enrichment_usage_month: monthStart,
-  };
-
-  const write = await supabase.from("profiles").update(payload).eq("user_id", userId);
-  if (!write.error) return;
-
-  if (isMissingColumnError(write.error, "enrichment_usage_month")) {
-    const fallback = await supabase
-      .from("profiles")
-      .update({ [column]: countValue })
-      .eq("user_id", userId);
-    if (!fallback.error) return;
-    console.error("Failed to write lookup counter (fallback):", fallback.error);
-    return;
+  const { error } = await supabase
+    .from("profiles")
+    .update({ monthly_enrichment_count: count })
+    .eq("user_id", userId);
+  if (error) {
+    console.warn("Failed to sync enrichment count cache:", error.message);
   }
-
-  console.error("Failed to write lookup counter:", write.error);
 }
 
 function estimatedCost(provider: ProviderName, matched: boolean): number {
@@ -687,17 +584,10 @@ export async function POST(request: NextRequest) {
         ? (person.contact_info as JsonRecord)
         : null;
 
-    const lookupCounter = await readLookupCounter(supabase, user.id);
+    // Source of truth: count enrichments from user_contact_enrichments table.
+    // The RPC counts rows with created_at >= start of current UTC month.
+    const currentCount = await getMonthlyEnrichmentCount(supabase, user.id);
     const lookupLimit = 10;
-    const activeMonthStart = monthStartUTC();
-    const activeMonthKey = activeMonthStart.slice(0, 7);
-    const profileMonthKey = monthKeyFromDate(lookupCounter.usageMonth);
-
-    let currentCount = lookupCounter.count;
-    if (profileMonthKey !== activeMonthKey) {
-      currentCount = 0;
-      await writeLookupCounter(supabase, user.id, lookupCounter.column, 0, activeMonthStart);
-    }
 
     if (sourceColumn && (person.retrieved_at || person.pdl_lookup_at)) {
       const cachedMatched = Boolean(person.phone || person.email);
@@ -710,9 +600,7 @@ export async function POST(request: NextRequest) {
         .eq("person_name", String(personName))
         .maybeSingle();
 
-      // Align with fresh-enrichment billing: count a lookup only when we surface
-      // contact info, and only the first time this user unlocks this person (not
-      // on every re-click). Enforce the monthly cap before charging.
+      // Only bill on first reveal of a contact with data, not on re-clicks.
       let nextLookupCount = currentCount;
       const shouldBillCachedReveal = !priorAccess && cachedMatched;
       if (shouldBillCachedReveal) {
@@ -723,29 +611,28 @@ export async function POST(request: NextRequest) {
               code: "LOOKUP_LIMIT_REACHED",
               lookupCount: currentCount,
               lookupLimit,
-              lookupMonth: activeMonthStart,
             },
             { status: 429 }
           );
         }
-        nextLookupCount = currentCount + 1;
-        await writeLookupCounter(
-          supabase,
-          user.id,
-          lookupCounter.column,
-          nextLookupCount,
-          activeMonthStart
-        );
-      }
 
-      await supabase.from("user_contact_enrichments").upsert(
-        {
-          user_id: user.id,
-          restaurant_id: String(restaurantId),
-          person_name: String(personName),
-        },
-        { onConflict: "user_id,restaurant_id,person_name" }
-      );
+        // The upsert into user_contact_enrichments IS the count increment.
+        const { error: uceError } = await supabase
+          .from("user_contact_enrichments")
+          .upsert(
+            {
+              user_id: user.id,
+              restaurant_id: String(restaurantId),
+              person_name: String(personName),
+            },
+            { onConflict: "user_id,restaurant_id,person_name" }
+          );
+        if (uceError) {
+          throw new Error(`Failed to record enrichment access: ${uceError.message}`);
+        }
+        nextLookupCount = currentCount + 1;
+        await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+      }
 
       return NextResponse.json({
         cached: true,
@@ -760,7 +647,6 @@ export async function POST(request: NextRequest) {
         retrieved_at: person.retrieved_at || person.pdl_lookup_at || null,
         lookupCount: nextLookupCount,
         lookupLimit,
-        lookupMonth: activeMonthStart,
       });
     }
 
@@ -771,7 +657,6 @@ export async function POST(request: NextRequest) {
           code: "LOOKUP_LIMIT_REACHED",
           lookupCount: currentCount,
           lookupLimit,
-          lookupMonth: activeMonthStart,
         },
         { status: 429 }
       );
@@ -1265,26 +1150,22 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Track that this user has access to this enrichment (fresh enrichment path)
-    await supabase
-      .from("user_contact_enrichments")
-      .upsert(
-        { user_id: user.id, restaurant_id: String(restaurantId), person_name: String(personName) },
-        { onConflict: "user_id,restaurant_id,person_name" }
-      );
-
-    // Only charge if we actually found contact info
+    // Only record access and count against quota when we actually found contact info.
+    // Non-matched enrichments don't create rows, so COUNT(*) = billable count.
     const didMatch = pdlMatched || searchbugMatched;
     let nextLookupCount = currentCount;
     if (didMatch) {
+      const { error: uceError } = await supabase
+        .from("user_contact_enrichments")
+        .upsert(
+          { user_id: user.id, restaurant_id: String(restaurantId), person_name: String(personName) },
+          { onConflict: "user_id,restaurant_id,person_name" }
+        );
+      if (uceError) {
+        throw new Error(`Failed to record enrichment access: ${uceError.message}`);
+      }
       nextLookupCount = currentCount + 1;
-      await writeLookupCounter(
-        supabase,
-        user.id,
-        lookupCounter.column,
-        nextLookupCount,
-        activeMonthStart
-      );
+      await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
     }
 
     const responseSources: string[] = [];
@@ -1308,7 +1189,6 @@ export async function POST(request: NextRequest) {
       retrieved_at: lookedUpAt,
       lookupCount: nextLookupCount,
       lookupLimit,
-      lookupMonth: activeMonthStart,
       verified: isVerified,
       verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
       provider_agreement: providerAgreement,

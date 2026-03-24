@@ -59,31 +59,6 @@ function isPaidTier(tier: Tier): boolean {
   );
 }
 
-function isMissingColumnError(error: unknown, columnName: string): boolean {
-  const message =
-    error && typeof error === "object" && "message" in error
-      ? String((error as { message?: unknown }).message || "")
-      : "";
-  return message.includes(columnName) && message.includes("schema cache");
-}
-
-function activeMonthStartUTC(): string {
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-  return `${year}-${month}-01`;
-}
-
-function monthKey(value: string | null | undefined): string | null {
-  if (!value || value.length < 7) return null;
-  return value.slice(0, 7);
-}
-
-function toMonthlyCount(count: number, usageMonth: string | null): number {
-  if (!usageMonth) return count;
-  return monthKey(usageMonth) === monthKey(activeMonthStartUTC()) ? count : 0;
-}
-
 async function fetchProfilePlanOnly(
   supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
   userId: string
@@ -106,66 +81,22 @@ async function fetchProfilePlanOnly(
   return null;
 }
 
-async function fetchLookupCountOnly(
+/**
+ * Get the current month's enrichment count from user_contact_enrichments (source of truth).
+ * Uses a Postgres RPC that counts rows created in the current UTC month.
+ */
+async function fetchLookupCount(
   supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
   userId: string
-): Promise<{ count: number; usageMonth: string | null }> {
-  const primary = await supabase
-    .from("profiles")
-    .select("pdl_enrichment_count, enrichment_usage_month")
-    .eq("user_id", userId)
-    .single();
-
-  if (!primary.error && primary.data) {
-    return {
-      count: Number(primary.data.pdl_enrichment_count ?? 0) || 0,
-      usageMonth:
-        typeof primary.data.enrichment_usage_month === "string"
-          ? primary.data.enrichment_usage_month
-          : null,
-    };
+): Promise<number> {
+  const { data, error } = await supabase.rpc("get_monthly_enrichment_count", {
+    p_user_id: userId,
+  });
+  if (error) {
+    console.error("Error fetching enrichment count:", error);
+    return 0;
   }
-
-  const fallbackToLegacy =
-    isMissingColumnError(primary.error, "pdl_enrichment_count") ||
-    isMissingColumnError(primary.error, "enrichment_usage_month");
-  if (!fallbackToLegacy) {
-    console.error("Error refreshing PDL lookup count:", primary.error);
-    return { count: 0, usageMonth: null };
-  }
-
-  const legacy = await supabase
-    .from("profiles")
-    .select("searchbug_lookup_count, enrichment_usage_month")
-    .eq("user_id", userId)
-    .single();
-
-  if (!legacy.error && legacy.data) {
-    return {
-      count: Number(legacy.data.searchbug_lookup_count ?? 0) || 0,
-      usageMonth:
-        typeof legacy.data.enrichment_usage_month === "string"
-          ? legacy.data.enrichment_usage_month
-          : null,
-    };
-  }
-
-  if (isMissingColumnError(legacy.error, "enrichment_usage_month")) {
-    const noMonth = await supabase
-      .from("profiles")
-      .select("searchbug_lookup_count")
-      .eq("user_id", userId)
-      .single();
-    if (!noMonth.error && noMonth.data) {
-      return {
-        count: Number(noMonth.data.searchbug_lookup_count ?? 0) || 0,
-        usageMonth: null,
-      };
-    }
-  }
-
-  console.error("Error refreshing legacy lookup count:", legacy.error);
-  return { count: 0, usageMonth: null };
+  return Number(data ?? 0);
 }
 
 export function usePaidStatus() {
@@ -226,9 +157,9 @@ export function usePaidStatus() {
         setUser(session.user);
         setUserId(session.user.id);
 
-        const [profile, lookup] = await Promise.all([
+        const [profile, lookupCount_] = await Promise.all([
           fetchProfilePlanOnly(supabase, session.user.id),
-          fetchLookupCountOnly(supabase, session.user.id),
+          fetchLookupCount(supabase, session.user.id),
         ]);
         if (!profile) {
           setUserTier(null);
@@ -246,7 +177,7 @@ export function usePaidStatus() {
         setUserTier(effectiveTier);
         setBillingCycle(profile?.billing_cycle ?? null);
         setSubscriptionStatus(profile?.subscription_status ?? null);
-        setLookupCount(toMonthlyCount(lookup.count, lookup.usageMonth));
+        setLookupCount(lookupCount_);
 
         setIsPaid(
           isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(profile?.subscription_status)
@@ -324,15 +255,10 @@ export function usePaidStatus() {
             isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(payload.new?.subscription_status)
           );
 
+          // Read the cache column for optimistic display; source of truth is the RPC
           const rawCount =
-            Number(
-              payload.new?.pdl_enrichment_count ?? payload.new?.searchbug_lookup_count ?? 0
-            ) || 0;
-          const usageMonth =
-            typeof payload.new?.enrichment_usage_month === "string"
-              ? payload.new.enrichment_usage_month
-              : null;
-          setLookupCount(toMonthlyCount(rawCount, usageMonth));
+            Number(payload.new?.monthly_enrichment_count ?? 0) || 0;
+          setLookupCount(rawCount);
 
           const {
             data: { session },
@@ -369,8 +295,8 @@ export function usePaidStatus() {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    const value = await fetchLookupCountOnly(supabase, userId);
-    setLookupCount(toMonthlyCount(value.count, value.usageMonth));
+    const count = await fetchLookupCount(supabase, userId);
+    setLookupCount(count);
   }, [userId]);
 
   return {
