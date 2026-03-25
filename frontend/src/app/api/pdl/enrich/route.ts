@@ -555,7 +555,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { data: restaurant, error: fetchError } = await supabase
-      .from("restaurants")
+      .from("restaurants_prod")
       .select("*")
       .eq("id", restaurantId)
       .single();
@@ -1149,7 +1149,7 @@ export async function POST(request: NextRequest) {
       };
 
       const { error: updateError } = await supabase
-        .from("restaurants")
+        .from("restaurants_prod")
         .update({ [sourceColumn]: people })
         .eq("id", restaurantId);
       if (updateError) {

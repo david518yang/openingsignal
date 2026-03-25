@@ -13,14 +13,14 @@ async function pickRecentDateColumn(): Promise<CandidateDateColumn | null> {
 
   for (const col of candidates) {
     const { error } = await supabaseServer
-      .from("restaurants")
+      .from("restaurants_prod")
       .select(col)
       .limit(1);
 
     if (!error) return col;
 
     const msg = error.message || "";
-    if (msg.includes(`column restaurants.${col} does not exist`)) {
+    if (msg.includes(`column restaurants_prod.${col} does not exist`)) {
       continue;
     }
 
@@ -48,7 +48,7 @@ export async function GET() {
     // Determine "recently added" using the best available date column:
     // take all rows within 7 days of the most recent value.
     const { data: mostRecentRows, error: mostRecentErr } = await supabaseServer
-      .from("restaurants")
+      .from("restaurants_prod")
       // Use a stable alias so TypeScript doesn't infer a union shape.
       .select(`most_recent_date:${dateColumn}`)
       .not(dateColumn, "is", null)
@@ -86,7 +86,7 @@ export async function GET() {
     const thresholdIso = new Date(thresholdMs).toISOString();
 
     const { data: recentRows, error: recentErr } = await supabaseServer
-      .from("restaurants")
+      .from("restaurants_prod")
       .select(`id, recent_date:${dateColumn}`)
       .gte(dateColumn, thresholdIso)
       .order(dateColumn, { ascending: false })

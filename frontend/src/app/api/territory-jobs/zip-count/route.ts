@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
     const supabase = createServerClient();
     const { count, error } = await supabase
-      .from("restaurants")
+      .from("restaurants_prod")
       .select("*", { count: "exact", head: true })
       .or(`zip_code.eq.${zip},zip_code.like.%${zip}%`);
 

@@ -368,7 +368,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
 
         // Fetch recent restaurants for this job (job_id column may not exist)
         const { data: restaurants } = await supabase
-          .from('restaurants')
+          .from('restaurants_prod')
           .select('restaurant_name, dba_name, llc_name, created_at')
           .eq('job_id', jobId)
           .order('created_at', { ascending: false })

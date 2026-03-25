@@ -269,7 +269,7 @@ async function runRestaurantsQueryWithFallback(opts: {
   for (const orderBy of orderCandidates) {
     const supabaseServer = createServerClient();
     let query = supabaseServer
-      .from("restaurants")
+      .from("restaurants_prod")
       .select("*", { count: "exact" })
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)

@@ -545,7 +545,7 @@ export async function GET(
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
     const supabaseServer = createServerClient(token);
     const { data, error } = await supabaseServer
-      .from("restaurants")
+      .from("restaurants_prod")
       .select("*")
       .eq("id", id)
       .maybeSingle();
@@ -559,7 +559,7 @@ export async function GET(
 
     let mergedEvidence: Record<string, unknown> | null = null;
     const { data: evidenceRows, error: evidenceError } = await supabaseServer
-      .from("restaurant_evidence")
+      .from("restaurant_evidence_prod")
       .select("id, restaurant_id, source, raw_data, collected_at")
       .eq("restaurant_id", id)
       .order("collected_at", { ascending: false, nullsFirst: false });

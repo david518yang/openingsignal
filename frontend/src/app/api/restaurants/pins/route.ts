@@ -123,7 +123,7 @@ async function handlePinsRequest(zipCode: string[]) {
   let result: any = null;
   for (const orderBy of orderCandidates) {
     let query = supabaseServer
-      .from("restaurants")
+      .from("restaurants_prod")
       .select("*", { count: "exact" })
       .order(orderBy, { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
