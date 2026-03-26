@@ -62,12 +62,10 @@ export function DetailPanelHeader({
   const mapsUrl =
     gmaps?.google_maps_url ??
     (placeId
-      ? `https://www.google.com/maps/place/?q=place_id:${placeId}`
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gmaps?.name || restaurant.restaurant_name || '')}&query_place_id=${placeId}`
       : null);
   const addressSearchUrl = restaurant.address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-        restaurant.address
-      )}`
+    ? `https://maps.google.com/?q=${encodeURIComponent(restaurant.address)}`
     : null;
   const mapsLink = mapsUrl ?? addressSearchUrl;
   const homeBasedBusiness = (restaurant.zip_code || "").includes(",");

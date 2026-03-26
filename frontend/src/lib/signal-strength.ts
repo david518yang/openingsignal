@@ -222,11 +222,9 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   if (gmaps.google_maps_url) {
     mapsUrl = gmaps.google_maps_url;
   } else if (gmaps.place_id) {
-    mapsUrl = `https://www.google.com/maps/place/?q=place_id:${gmaps.place_id}`;
+    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gmaps.name || restaurant.restaurant_name || '')}&query_place_id=${gmaps.place_id}`;
   } else if (restaurant.address) {
-    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      restaurant.address
-    )}`;
+    mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(restaurant.address)}`;
   }
 
   // If no real listing but has closed predecessor business - still valuable signal
