@@ -40,17 +40,14 @@ function ExpandableText({ text }: { text: string }) {
 
 export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   const leadAnalysis = restaurant.lead_analysis_json as any;
+  const openingEstimate = restaurant.opening_estimate_json as any;
   const industryOpportunities = restaurant.industry_opportunities_json as any;
 
-  if (!leadAnalysis && !industryOpportunities) return null;
+  if (!leadAnalysis && !openingEstimate && !industryOpportunities) return null;
 
   const leadNotableFlags = Array.isArray(leadAnalysis?.notable_flags)
     ? leadAnalysis.notable_flags
     : [];
-  const opportunities = Array.isArray(industryOpportunities?.opportunities)
-    ? industryOpportunities.opportunities
-    : [];
-  const totalOpportunities = opportunities.length;
 
   // Build a compact set of tags — max 5, each covering a different aspect
   const tags: Array<{ label: string; className: string; title?: string }> = [];
@@ -73,12 +70,6 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
       className: "bg-white/80 text-emerald-700 border-emerald-200",
     });
   }
-  if (totalOpportunities > 0) {
-    tags.push({
-      label: `${totalOpportunities} POS Opp${totalOpportunities > 1 ? "s" : ""}`,
-      className: "bg-emerald-100/80 text-emerald-700 border-emerald-200",
-    });
-  }
   // Notable flags — pick at most 1
   if (leadNotableFlags.length > 0) {
     const flagText = leadNotableFlags[0].includes("_")
@@ -92,6 +83,28 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   }
 
   const displayTags = tags.slice(0, 5);
+  const estimateTags: Array<{ label: string; className: string }> = [];
+
+  if (openingEstimate?.confidence) {
+    estimateTags.push({
+      label: formatSnakeCaseLabel(openingEstimate.confidence) || openingEstimate.confidence,
+      className: "bg-white/80 text-sky-700 border-sky-200",
+    });
+  }
+
+  if (openingEstimate?.lead_status) {
+    estimateTags.push({
+      label: formatSnakeCaseLabel(openingEstimate.lead_status) || openingEstimate.lead_status,
+      className: "bg-white/80 text-slate-700 border-slate-200",
+    });
+  }
+
+  if (openingEstimate?.primary_basis) {
+    estimateTags.push({
+      label: formatSnakeCaseLabel(openingEstimate.primary_basis) || openingEstimate.primary_basis,
+      className: "bg-white/80 text-emerald-700 border-emerald-200",
+    });
+  }
 
   return (
     <div className="px-3 md:px-4">
@@ -124,6 +137,52 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
               <ExpandableText text={leadAnalysis.brief} />
             </p>
           )}
+        </div>
+      )}
+
+      {openingEstimate && (
+        <div className="mt-3 rounded-lg border border-sky-100 bg-gradient-to-r from-sky-50/60 to-cyan-50/60 p-3">
+          <div className="mb-2 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-sky-500" />
+            <span className="text-xs font-semibold text-sky-700">
+              Opening Estimate
+            </span>
+          </div>
+
+          {estimateTags.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              {estimateTags.map((tag, idx) => (
+                <Badge
+                  key={idx}
+                  variant="outline"
+                  className={cn("h-5 text-[11px]", tag.className)}
+                >
+                  {tag.label}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          {openingEstimate.reasoning && (
+            <p className="text-xs leading-relaxed text-slate-700">
+              <ExpandableText text={openingEstimate.reasoning} />
+            </p>
+          )}
+
+          {Array.isArray(openingEstimate.risk_factors) &&
+            openingEstimate.risk_factors.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {openingEstimate.risk_factors.slice(0, 3).map((risk: string, idx: number) => (
+                  <Badge
+                    key={idx}
+                    variant="outline"
+                    className="h-auto whitespace-normal border-amber-200 bg-amber-50 py-0.5 text-[11px] text-amber-800"
+                  >
+                    {risk}
+                  </Badge>
+                ))}
+              </div>
+            )}
         </div>
       )}
     </div>
