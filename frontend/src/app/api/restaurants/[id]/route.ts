@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { RESTAURANT_DETAIL_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
+import {
+  formatRestaurantSignalLabel,
+  hasAlcoholLicenseSignal,
+} from "@/lib/restaurant-signals";
 
 interface RestaurantEvidenceRow {
   id: string;
@@ -485,14 +490,16 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
         ? row.has_alcohol_license
-        : abcLicenses.length > 0,
+        : abcLicenses.length > 0 || hasAlcoholLicenseSignal(row.signal_abc_license),
     alcohol_license_details:
       Array.isArray(row.alcohol_license_details) && row.alcohol_license_details.length
         ? row.alcohol_license_details
         : abcLicenses,
     alcohol_license_status:
       row.alcohol_license_status ??
-      (abcLicenses.length > 0 ? "Active" : "None"),
+      (abcLicenses.length > 0
+        ? "Active"
+        : formatRestaurantSignalLabel(row.signal_abc_license) ?? "None"),
     latest_permit_date:
       row.latest_permit_date ??
       row.permit_issue_date ??
@@ -546,7 +553,7 @@ export async function GET(
     const supabaseServer = createServerClient(token);
     const { data, error } = await supabaseServer
       .from("restaurants_prod")
-      .select("*")
+      .select(RESTAURANT_DETAIL_SELECT)
       .eq("id", id)
       .maybeSingle();
 

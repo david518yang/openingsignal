@@ -12,6 +12,9 @@ export interface OpeningEstimateJson {
   reasoning: string;
   risk_factors: string[];
   already_open: boolean;
+  lead_status?: string;
+  lead_status_reason?: string;
+  manual_lock?: boolean;
 }
 
 export interface LeadAnalysisCase {
@@ -80,6 +83,9 @@ export interface Restaurant {
   reasoning?: string | null;
   created_at?: string;
   updated_at?: string;
+  opening_detected_at?: string | null;
+  signals_updated_at?: string | null;
+  operational_status?: string | null;
 
   // Split prompt outputs
   opening_estimate_json?: OpeningEstimateJson | null;
@@ -90,6 +96,12 @@ export interface Restaurant {
 
   // SOS data fields (detail comes from evidence.ca_sos; scoring uses signal_sos)
   business_description?: string; // SOS purpose statement
+  signal_sos?: string | boolean | null;
+  signal_health_inspection?: string | boolean | null;
+  signal_abc_license?: string | boolean | null;
+  signal_building_permit?: string | boolean | null;
+  signal_business_license?: string | boolean | null;
+  signal_grand_opening?: boolean | null;
 
   // Legacy/canonical fields (kept for backward compatibility across the UI)
   dba_name?: string;

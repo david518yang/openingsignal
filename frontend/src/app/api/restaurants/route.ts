@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { RESTAURANT_LIST_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
+import {
+  formatRestaurantSignalLabel,
+  hasAlcoholLicenseSignal,
+} from "@/lib/restaurant-signals";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -174,9 +179,15 @@ function normalizeRestaurantRow(
     emails: Array.isArray(emails) ? emails : [],
     phone_numbers: phoneNumbers,
     tags,
-    has_alcohol_license: row.has_alcohol_license ?? false,
+    has_alcohol_license:
+      typeof row.has_alcohol_license === "boolean"
+        ? row.has_alcohol_license
+        : hasAlcoholLicenseSignal(row.signal_abc_license),
     alcohol_license_details: Array.isArray(row.alcohol_license_details) ? row.alcohol_license_details : [],
-    alcohol_license_status: row.alcohol_license_status ?? "None",
+    alcohol_license_status:
+      row.alcohol_license_status ??
+      formatRestaurantSignalLabel(row.signal_abc_license) ??
+      "None",
     latest_permit_date: row.latest_permit_date ?? row.permit_issue_date ?? null,
     latest_permit_type: row.latest_permit_type ?? null,
     latest_permit_desc: row.latest_permit_desc ?? null,
@@ -270,7 +281,7 @@ async function runRestaurantsQueryWithFallback(opts: {
     const supabaseServer = createServerClient();
     let query = supabaseServer
       .from("restaurants_prod")
-      .select("*", { count: "exact" })
+      .select(RESTAURANT_LIST_SELECT, { count: "exact" })
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
       // can cause duplicates/missing rows across pages without a deterministic tie-breaker.
@@ -280,9 +291,9 @@ async function runRestaurantsQueryWithFallback(opts: {
     // Confidence filter disabled - column may not exist in all schemas
     // const confidenceOr = buildConfidenceOr(opts.confidence);
     // if (confidenceOr) query = query.or(confidenceOr);
-    if (opts.conceptType.length) query = query.in("concept_type", opts.conceptType);
+    if (opts.conceptType.length) query = query.in("restaurant_type", opts.conceptType);
     if (opts.alcoholStatus.length)
-      query = query.in("alcohol_license_status", opts.alcoholStatus);
+      query = query.in("signal_abc_license", opts.alcoholStatus);
     if (opts.zipCode.length) {
       // Two-part strategy for zip filtering:
       // 1) .in() for exact matches — fast, uses index on zip_code column

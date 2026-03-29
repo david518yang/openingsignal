@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
+import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -57,6 +59,10 @@ function normalizePinRow(row: any) {
     (p) => String(p || "").trim()
   );
   const computedAddress = addressParts.filter(Boolean).join(", ");
+  const legacyEstimate = deriveLegacyOpeningEstimate(
+    row,
+    row.opening_estimate_json ?? null
+  );
 
   return {
     id: row.id,
@@ -71,8 +77,8 @@ function normalizePinRow(row: any) {
     address: computedAddress || street || null,
     zip_code: row.zip_code || zip || null,
     city: row.city ?? city ?? null,
-    estimated_opening_start: row.estimated_opening_start ?? null,
-    estimated_opening_end: row.estimated_opening_end ?? null,
+    estimated_opening_start: legacyEstimate.estimated_opening_start,
+    estimated_opening_end: legacyEstimate.estimated_opening_end,
     location_start_date:
       row.start_date ?? row.location_start_date ?? null,
     created_at: row.created_at ?? null,
@@ -124,7 +130,7 @@ async function handlePinsRequest(zipCode: string[]) {
   for (const orderBy of orderCandidates) {
     let query = supabaseServer
       .from("restaurants_prod")
-      .select("*", { count: "exact" })
+      .select(RESTAURANT_PIN_SELECT, { count: "exact" })
       .order(orderBy, { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
       .limit(10000);
