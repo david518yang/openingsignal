@@ -1,5 +1,10 @@
 import { Restaurant } from './api';
 import { getRestaurantOpeningWindow, isRestaurantOpeningWithinDays } from './opening-estimate';
+import {
+  formatRestaurantSignalLabel,
+  getRestaurantSignalStatus,
+  restaurantSignalMatches,
+} from './restaurant-signals';
 
 export type SignalStrength = 'detected' | 'emerging' | 'developing' | 'imminent' | 'ready';
 
@@ -306,10 +311,12 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
 
 function evaluateSos(restaurant: Restaurant): SignalSource {
   const evidenceSos = (restaurant.evidence as any)?.ca_sos;
-  const signalSos = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_sos"));
-  const status = evidenceSos?.status;
+  const signalSosStatus = getRestaurantSignalStatus(
+    getSignalValue<unknown>(restaurant, "signal_sos")
+  );
+  const status = evidenceSos?.status ?? formatRestaurantSignalLabel(signalSosStatus);
   const filingDate = evidenceSos?.initial_filing_date;
-  const hasData = filingDate || status || signalSos;
+  const hasData = filingDate || status || signalSosStatus;
 
   if (!hasData) {
     return {
@@ -325,8 +332,10 @@ function evaluateSos(restaurant: Restaurant): SignalSource {
   let score = 60;
   const details: string[] = [];
 
-  if (status?.toLowerCase() === 'active') {
+  if (restaurantSignalMatches(status, ['active'])) {
     score += 40;
+  } else if (signalSosStatus) {
+    score += 10;
   }
 
   if (filingDate) {
@@ -358,8 +367,11 @@ function evaluateSos(restaurant: Restaurant): SignalSource {
 
 function evaluateAbcLicense(restaurant: Restaurant): SignalSource {
   const abc = (restaurant.evidence as any)?.abc_licenses ?? restaurant.alcohol_license_details;
+  const signalStatus = getRestaurantSignalStatus(
+    getSignalValue<unknown>(restaurant, "signal_abc_license")
+  );
 
-  if (!abc || !Array.isArray(abc) || abc.length === 0) {
+  if ((!abc || !Array.isArray(abc) || abc.length === 0) && !signalStatus) {
     return {
       id: 'abcLicense',
       name: 'ABC License',
@@ -367,6 +379,21 @@ function evaluateAbcLicense(restaurant: Restaurant): SignalSource {
       present: false,
       score: 0,
       status: 'None found',
+    };
+  }
+
+  if (!abc || !Array.isArray(abc) || abc.length === 0) {
+    const isActive = restaurantSignalMatches(signalStatus, ['active']);
+    const isPending = restaurantSignalMatches(signalStatus, ['pending']);
+
+    return {
+      id: 'abcLicense',
+      name: 'ABC License',
+      icon: 'Wine',
+      present: true,
+      score: isActive ? 100 : isPending ? 60 : 35,
+      status: formatRestaurantSignalLabel(signalStatus) ?? 'Found',
+      details: 'Row signal only',
     };
   }
 
@@ -389,8 +416,11 @@ function evaluateAbcLicense(restaurant: Restaurant): SignalSource {
 
 function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
   const health = (restaurant.evidence as any)?.health_inspection?.inspections;
+  const signalStatus = getRestaurantSignalStatus(
+    getSignalValue<unknown>(restaurant, "signal_health_inspection")
+  );
 
-  if (!health || !Array.isArray(health) || health.length === 0) {
+  if ((!health || !Array.isArray(health) || health.length === 0) && !signalStatus) {
     return {
       id: 'healthInspection',
       name: 'Health Inspection',
@@ -398,6 +428,22 @@ function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
       present: false,
       score: 0,
       status: 'No inspections',
+    };
+  }
+
+  if (!health || !Array.isArray(health) || health.length === 0) {
+    const passed = restaurantSignalMatches(signalStatus, ['passed']);
+    const failed = restaurantSignalMatches(signalStatus, ['failed']);
+
+    return {
+      id: 'healthInspection',
+      name: 'Health Inspection',
+      icon: 'HeartPulse',
+      present: true,
+      score: passed ? 100 : failed ? 30 : 50,
+      status: formatRestaurantSignalLabel(signalStatus) ?? 'Inspected',
+      details: 'Row signal only',
+      rawData: undefined,
     };
   }
 
@@ -447,8 +493,11 @@ function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
 
 function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
   const permits = (restaurant.evidence as any)?.building_permits;
+  const signalStatus = getRestaurantSignalStatus(
+    getSignalValue<unknown>(restaurant, "signal_building_permit")
+  );
 
-  if (!permits || !Array.isArray(permits) || permits.length === 0) {
+  if ((!permits || !Array.isArray(permits) || permits.length === 0) && !signalStatus) {
     return {
       id: 'buildingPermit',
       name: 'Building Permit',
@@ -456,6 +505,22 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
       present: false,
       score: 0,
       status: 'None found',
+    };
+  }
+
+  if (!permits || !Array.isArray(permits) || permits.length === 0) {
+    const issued = restaurantSignalMatches(signalStatus, ['issued']);
+    const pending = restaurantSignalMatches(signalStatus, ['pending']);
+
+    return {
+      id: 'buildingPermit',
+      name: 'Building Permit',
+      icon: 'HardHat',
+      present: true,
+      score: issued ? 90 : pending ? 60 : 35,
+      status: formatRestaurantSignalLabel(signalStatus) ?? 'Found',
+      details: 'Row signal only',
+      rawData: undefined,
     };
   }
 

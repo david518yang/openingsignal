@@ -66,6 +66,7 @@ import {
   isRestaurantOpeningWindowPast,
   isRestaurantNowOpen,
 } from "@/lib/opening-estimate";
+import { restaurantSignalMatches } from "@/lib/restaurant-signals";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
@@ -610,9 +611,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, []);
 
   const handleClearAllFilters = () => {
-    setSelectedFilters({
-      zip_code: [],
-    });
+    setSelectedFilters((prev) => ({
+      zip_code: prev.zip_code,
+    }));
     setQuickFilters({
       // Primary filters
       notOpenYet: false,
@@ -886,8 +887,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const isSosActive = (restaurant: Restaurant): boolean => {
     const evidenceStatus = (restaurant.evidence as RestaurantEvidence)?.ca_sos?.status;
     if (evidenceStatus) return evidenceStatus.toLowerCase() === 'active';
-    // Fallback to signal_sos boolean for list-level (no evidence loaded)
-    return Boolean((restaurant as { signal_sos?: unknown }).signal_sos);
+    return restaurantSignalMatches(
+      (restaurant as { signal_sos?: unknown }).signal_sos,
+      ["active"]
+    );
   };
 
   // Helper to get days until opening (for lead priority scoring)
@@ -1049,34 +1052,55 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sort restaurants based on selected sort option
+  const originalOrder = new Map(
+    restaurants.map((restaurant, index) => [String(restaurant.id), index])
+  );
+
   const sortedRestaurants = [...filteredRestaurants].sort((a, b) => {
+    let comparison = 0;
+
     switch (sortBy) {
       case "lead_priority":
-        // Best leads first (not open yet, opening soon, strong signal, has phone)
-        return getLeadPriorityScore(b) - getLeadPriorityScore(a);
+        comparison = getLeadPriorityScore(b) - getLeadPriorityScore(a);
+        break;
       case "opening_soonest":
-        // Soonest upcoming opening first.
         const openingA = getOpeningTimestamp(a);
         const openingB = getOpeningTimestamp(b);
-        if (!Number.isFinite(openingA) && !Number.isFinite(openingB)) return 0;
-        if (!Number.isFinite(openingA)) return 1;
-        if (!Number.isFinite(openingB)) return -1;
-        return openingA - openingB;
+        if (!Number.isFinite(openingA) && !Number.isFinite(openingB)) {
+          comparison = 0;
+        } else if (!Number.isFinite(openingA)) {
+          comparison = 1;
+        } else if (!Number.isFinite(openingB)) {
+          comparison = -1;
+        } else {
+          comparison = openingA - openingB;
+        }
+        break;
       case "strongest_signal":
-        // Strongest signal first
-        const signalA = calculateSignalStrength(a).score;
-        const signalB = calculateSignalStrength(b).score;
-        return signalB - signalA;
+        comparison =
+          calculateSignalStrength(b).score - calculateSignalStrength(a).score;
+        break;
       case "recently_added":
-        // Most recently added first
-        return getCreatedTimestamp(b) - getCreatedTimestamp(a);
+        comparison = getCreatedTimestamp(b) - getCreatedTimestamp(a);
+        break;
       case "name_asc":
-        return getDisplayName(a).localeCompare(getDisplayName(b));
+        comparison = getDisplayName(a).localeCompare(getDisplayName(b));
+        break;
       case "name_desc":
-        return getDisplayName(b).localeCompare(getDisplayName(a));
+        comparison = getDisplayName(b).localeCompare(getDisplayName(a));
+        break;
       default:
-        return 0;
+        comparison = 0;
+        break;
     }
+
+    if (comparison !== 0) return comparison;
+
+    const originalA = originalOrder.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER;
+    const originalB = originalOrder.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER;
+    if (originalA !== originalB) return originalA - originalB;
+
+    return String(a.id).localeCompare(String(b.id));
   });
   const hasClientSideLeadFilters =
     searchTerm.trim().length > 0 || showRecentlyAdded || hasActiveQuickFilters;
@@ -1094,7 +1118,10 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
 
   // Sync map pins with filtered restaurant list when client-side filters are active
   const hasActiveClientFilters =
-    searchTerm || hasActiveQuickFilters || sortBy === "opening_soonest";
+    searchTerm ||
+    hasActiveQuickFilters ||
+    showRecentlyAdded ||
+    sortBy === "opening_soonest";
   const mapPins = hasActiveClientFilters
     ? (() => {
         const filteredIds = new Set(
