@@ -1,13 +1,12 @@
 "use client";
 
 import {
+  Brain,
   Check,
-  Download,
-  Filter,
   Globe,
   Headset,
   Layers,
-  MapPin,
+  Mail,
   Phone,
   Plug,
   Sparkles,
@@ -25,7 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 
 interface PricingCardProps {
-  tier: "basic" | "pro" | "team";
+  tier: "pro" | "team";
   isAnnual: boolean;
   seats?: number;
   isFeatured?: boolean;
@@ -54,38 +53,30 @@ type TierConfig = {
   description: string;
   monthlyPrice: number;
   annualPrice: number;
+  /** Fixed annual total billed (Pro only) */
+  annualBilledTotalUsd?: number;
+  /** Display per-month when annual (can be a rounded number) */
+  annualDisplayPerMonth?: number;
   perUser?: boolean;
   minSeats?: number;
   features: Feature[];
 };
 
-const tiers: Record<"basic" | "pro" | "team", TierConfig> = {
-  basic: {
-    name: "Basic",
-    kicker: "Getting started",
-    description: "Great for reps exploring new territories\nGet started today",
-    monthlyPrice: 59,
-    annualPrice: 49,
-    features: [
-      { label: "Daily lead updates", icon: Sparkles },
-      { label: "Up to 10 zip codes", icon: MapPin },
-      { label: "Basic filtering", icon: Filter },
-      { label: "5 contact enrichments/month", icon: Phone },
-    ],
-  },
+const tiers: Record<"pro" | "team", TierConfig> = {
   pro: {
     name: "Pro",
     kicker: "For solo operators",
     description:
-      "Perfect for reps covering a larger territory\nMore zip codes, better filtering",
-    monthlyPrice: 99,
-    annualPrice: 79,
+      "Access to the latest developments in your area. Restaurants opening, permits, and filings in one place.",
+    monthlyPrice: 50,
+    annualPrice: 42,
+    annualBilledTotalUsd: 500,
+    annualDisplayPerMonth: 42,
     features: [
       { label: "Daily lead updates", icon: Sparkles },
-      { label: "Up to 30 zip codes", icon: MapPin },
-      { label: "Advanced filtering", icon: Filter },
-      { label: "15 contact enrichments/month", icon: Phone },
-      { label: "Export data", icon: Download },
+      { label: "Weekly newsletter", icon: Mail },
+      { label: "AI analysis", icon: Brain },
+      { label: "10 contact enrichments/month", icon: Phone },
     ],
   },
   team: {
@@ -127,10 +118,14 @@ export default function PricingCard({
   const tierData = tiers[tier];
   const isTeam = tier === "team";
   const showReferralPrice = hasReferral && !isTeam;
-  const currentPrice = isAnnual ? tierData.annualPrice : tierData.monthlyPrice;
+  const currentPrice = isAnnual
+    ? (tierData.annualDisplayPerMonth ?? tierData.annualPrice)
+    : tierData.monthlyPrice;
   const referralPrice = Math.round(currentPrice / 2);
   const totalPrice = isTeam ? currentPrice * seats : currentPrice;
-  const annualTotal = tierData.annualPrice * 12 * (isTeam ? seats : 1);
+  const annualTotal = isTeam
+    ? tierData.annualPrice * 12 * seats
+    : (tierData.annualBilledTotalUsd ?? tierData.annualPrice * 12);
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
   const hasActiveSubscription =
     !normalizedStatus ||
@@ -138,14 +133,12 @@ export default function PricingCard({
   const desiredCycle = isAnnual ? "annual" : "monthly";
   const hasBillingMismatch =
     currentBillingCycle && currentBillingCycle !== desiredCycle;
+  const tierMatchesProfile =
+    userTier === tier || (tier === "pro" && userTier === "basic");
   const isCurrentPlan =
-    isPaid && userTier === tier && hasActiveSubscription && !hasBillingMismatch;
+    isPaid && tierMatchesProfile && hasActiveSubscription && !hasBillingMismatch;
   const isSwitchingBillingCycle =
-    isPaid && userTier === tier && hasActiveSubscription && hasBillingMismatch;
-  // Check if this is an upgrade scenario (basic user viewing pro card)
-  const isUpgradeScenario = isPaid && userTier === "basic" && tier === "pro" && hasActiveSubscription;
-  // Check if this is viewing a lower tier (pro user viewing basic card)
-  const isLowerTierScenario = isPaid && userTier === "pro" && tier === "basic" && hasActiveSubscription;
+    isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
   const minSeats = tiers.team.minSeats ?? 1;
 
   const handleSeatsChange = (value: number) => {
@@ -163,8 +156,8 @@ export default function PricingCard({
   return (
     <Card
       className={cn(
-        "relative flex w-full flex-col rounded-xl md:rounded-2xl border p-3 md:p-5 shadow-sm transition",
-        isFeatured && "md:px-6 md:pb-6 md:pt-7",
+        "relative flex w-full flex-col rounded-xl md:rounded-2xl border p-3 md:p-4 shadow-sm transition",
+        isFeatured && "md:px-5 md:pb-5 md:pt-7",
         cardHighlightClass
       )}
     >
@@ -172,102 +165,62 @@ export default function PricingCard({
         <Badge className="absolute -top-3 left-3 md:left-6 bg-emerald-600 px-2.5 md:px-3 py-1 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600">
           {featuredLabel ?? "Best for individual operators"}
         </Badge>
-      ) : isTeam ? (
-        <Badge className="absolute -top-3 left-3 md:left-6 bg-emerald-600 px-2.5 md:px-3 py-1 text-xs font-semibold text-white shadow-sm hover:bg-emerald-600">
-          Best value
-        </Badge>
       ) : null}
 
-      <CardHeader className="px-0 pt-0 pb-0 md:min-h-[120px]">
-        <div className="mb-1 md:mb-2">
-          <Badge
-            variant="secondary"
-            className={cn(
-              "rounded-full px-2.5 md:px-3 py-0.5 md:py-1 text-xs font-semibold",
-              isTeam && "bg-emerald-50 text-emerald-700 hover:bg-emerald-50"
-            )}
-          >
-            {tierData.kicker}
-          </Badge>
+      <CardHeader className="px-0 pt-0 pb-0">
+        <div className="mb-0.5 md:mb-1 min-h-[1.625rem]">
+          {isTeam && (
+            <Badge
+              variant="secondary"
+              className="rounded-full px-2.5 md:px-3 py-0.5 md:py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-50"
+            >
+              {tierData.kicker}
+            </Badge>
+          )}
         </div>
 
-        <div className="flex items-start justify-between gap-2 md:gap-3">
-          <div className="min-w-0">
-            <CardTitle className="text-lg md:text-[1.65rem] font-semibold text-slate-900 whitespace-nowrap leading-tight">
-              {tierData.name} Plan
-            </CardTitle>
-            <p className="md:hidden mt-0.5 text-[11px] text-slate-500 line-clamp-1">
-              {tierData.description}
-            </p>
-          </div>
-
-          <div className="shrink-0 text-right">
-            <div className="flex items-baseline justify-end gap-1.5">
-              {showReferralPrice && (
-                <span className="text-lg md:text-xl font-semibold text-slate-400 line-through">
-                  ${currentPrice}
+        <div className="flex items-start justify-between gap-2 md:gap-3 md:min-h-[3.5rem]">
+          <CardTitle className="text-lg md:text-[1.65rem] font-semibold text-slate-900 whitespace-nowrap leading-tight">
+            {tierData.name} Plan
+          </CardTitle>
+          {!isTeam && (
+            <div className="shrink-0 text-right flex flex-col items-end">
+              <div className="flex items-baseline justify-end gap-1.5">
+                {showReferralPrice && (
+                  <span className="text-xl md:text-2xl font-semibold text-slate-400 line-through">
+                    ${currentPrice}
+                  </span>
+                )}
+                <span className="text-3xl md:text-4xl font-bold text-slate-900">
+                  ${showReferralPrice ? referralPrice : currentPrice}
                 </span>
-              )}
-              <span className="text-2xl md:text-3xl font-bold text-slate-900">
-                ${showReferralPrice ? referralPrice : currentPrice}
-              </span>
-              <span className="text-xs md:text-sm font-medium text-slate-500">
-                {isTeam ? "/user/mo" : "/mo"}
-              </span>
-            </div>
-	            {isTeam ? (
-	              <div className="mt-0.5 whitespace-nowrap text-[11px] md:text-xs text-slate-500">
-	                <span className="inline-flex items-center gap-0.5 text-xs md:text-[13px] font-semibold text-slate-700">
-	                  <span className="ml-1 inline-flex items-center gap-0.5">
-	                    <Button
-	                      type="button"
-	                      variant="outline"
-	                      onClick={() => handleSeatsChange(seats - 1)}
-	                      disabled={seats <= minSeats}
-	                      className="!h-5 !w-5 rounded-full border-slate-200 bg-white !p-0 text-[9px] shadow-none hover:bg-slate-50"
-	                      aria-label="Decrease seats"
-	                    >
-	                      -
-	                    </Button>
-	                    <span className="min-w-5 text-center">{seats}</span>
-	                    <Button
-	                      type="button"
-	                      variant="outline"
-	                      onClick={() => handleSeatsChange(seats + 1)}
-	                      className="!h-5 !w-5 rounded-full border-slate-200 bg-white !p-0 text-[9px] shadow-none hover:bg-slate-50"
-	                      aria-label="Increase seats"
-	                    >
-	                      +
-	                    </Button>
-	                  </span>
-	                </span>
-                <span className="ml-0.5">seats,</span>
-                <span className="ml-1">
+                <span className="text-xs md:text-sm font-medium text-slate-500">/mo</span>
+              </div>
+              {showReferralPrice ? (
+                <div className="text-[11px] md:text-xs text-emerald-600 font-medium">
+                  First month only, then ${currentPrice}/mo
+                </div>
+              ) : (
+                <div className="text-[11px] md:text-xs text-slate-500">
                   {isAnnual
-                    ? `$${annualTotal.toLocaleString()}/yr`
-                    : `$${totalPrice.toLocaleString()}/mo`}
-                </span>
-              </div>
-            ) : showReferralPrice ? (
-              <div className="mt-0.5 text-[11px] md:text-xs text-emerald-600 font-medium">
-                First month only, then ${currentPrice}/mo
-              </div>
-            ) : (
-              <div className="mt-0.5 text-[11px] md:text-xs text-slate-500">
-                {isAnnual
-                  ? `Billed $${annualTotal.toLocaleString()}/yr`
-                  : "Billed monthly"}
-              </div>
-            )}
-          </div>
+                    ? `Billed $${annualTotal.toLocaleString()}/yr`
+                    : "Billed monthly"}
+                </div>
+              )}
+            </div>
+          )}
         </div>
+
+        <p className="md:hidden mt-0.5 text-[11px] text-slate-500 line-clamp-1">
+          {tierData.description}
+        </p>
 
         <p className="hidden md:block mt-2 text-sm leading-snug text-slate-500">
           {tierData.description}
         </p>
       </CardHeader>
 
-      <CardContent className="mt-2.5 flex-1 px-0 pb-0 pt-0 md:mt-8">
+      <CardContent className="mt-2.5 flex-1 px-0 pb-0 pt-0 md:mt-3">
         <div className="text-[10px] md:text-xs font-semibold uppercase tracking-wide text-slate-400">
           What&apos;s included
         </div>
@@ -315,17 +268,6 @@ export default function PricingCard({
           >
             {loading ? "..." : `Switch to ${isAnnual ? "Annual" : "Monthly"}`}
           </Button>
-        ) : isUpgradeScenario ? (
-          <Button
-            type="button"
-            onClick={onCheckout}
-            disabled={loading}
-            className="w-full rounded-lg md:rounded-xl bg-emerald-600 py-1.5 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50"
-          >
-            {loading ? "..." : "Upgrade to Pro"}
-          </Button>
-        ) : isLowerTierScenario ? (
-          <div className="h-[44px]" />
         ) : isTeam ? (
           <a
             href={calendlyUrl}
@@ -337,7 +279,7 @@ export default function PricingCard({
           </a>
         ) : !isLoggedIn ? (
           <a href="/sign-up" className="inline-flex items-center justify-center rounded-lg md:rounded-xl bg-emerald-600 py-1.5 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50 w-full">
-            {hasReferral && !isTeam ? "Select Plan" : "Start Free Trial"}
+            {hasReferral && !isTeam ? "Select Plan" : "Start free month"}
           </a>
         ) : isPaid ? (
           <Button
@@ -356,7 +298,7 @@ export default function PricingCard({
             disabled={loading}
             className="w-full rounded-lg md:rounded-xl bg-emerald-600 py-1.5 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50"
           >
-            {loading ? "..." : hasReferral && !isTeam ? "Get 50% Off" : "Start Free Trial"}
+            {loading ? "..." : hasReferral && !isTeam ? "Get 50% Off" : "Start free month"}
           </Button>
         )}
       </CardFooter>

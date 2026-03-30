@@ -144,7 +144,7 @@ function PricingContent() {
     checkSession();
   }, []);
 
-  const handleCheckout = async (tier: "basic" | "pro" | "team") => {
+  const handleCheckout = async (tier: "pro" | "team") => {
     checkoutIntentStartedRef.current = true;
 
     trackEvent("Checkout Started", {
@@ -321,7 +321,7 @@ function PricingContent() {
       <Header session={session} hasBanner={false} />
 
       <main className="flex-1 px-3 md:px-4 pt-10 md:pt-24 pb-6 md:pb-16">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-2xl">
           {/* Referral Banner */}
           {hasReferral && (
             <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
@@ -345,34 +345,20 @@ function PricingContent() {
 
           {/* Trust signal */}
           <p className="mt-1.5 md:mt-4 text-center text-[11px] md:text-xs text-slate-500">
-            {hasReferral ? "50% off your first month · Cancel anytime" : "Free 30 day trial · Cancel anytime"}
+            {hasReferral ? "50% off your first month · Cancel anytime" : "Free first month · Cancel anytime"}
           </p>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)_minmax(0,1fr)] md:gap-6">
+          <div className="mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-4">
             <PricingCard
-              tier="basic"
+              tier="pro"
               isAnnual={isAnnual}
-              onCheckout={() => handleCheckout("basic")}
+              onCheckout={() => handleCheckout("pro")}
               loading={loading}
+              isFeatured={true}
+              featuredLabel="Pro"
               isPaid={isPaid}
               userTier={userTier}
-              currentBillingCycle={billingCycle}
-              subscriptionStatus={subscriptionStatus}
-              isLoggedIn={isLoggedIn}
-              onManageSubscription={handleManageSubscription}
-              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-              hasReferral={hasReferral}
-            />
-              <PricingCard
-                tier="pro"
-                isAnnual={isAnnual}
-                onCheckout={() => handleCheckout("pro")}
-                loading={loading}
-                isFeatured={true}
-                featuredLabel="Individual Pro"
-                isPaid={isPaid}
-                userTier={userTier}
               currentBillingCycle={billingCycle}
               subscriptionStatus={subscriptionStatus}
               isLoggedIn={isLoggedIn}
