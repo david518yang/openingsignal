@@ -3,7 +3,7 @@ export type ZipLimitTier = "basic" | "pro" | "trial" | "team";
 type NormalizedTier = ZipLimitTier | "free" | null;
 
 export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
-  basic: 10,
+  basic: 30,
   pro: 30,
   trial: 10,
   team: Infinity,

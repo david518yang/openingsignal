@@ -114,9 +114,11 @@ export function usePaidStatus() {
   );
   const [lookupCount, setLookupCount] = useState(0);
   const lookupLimit =
-    userTier === "basic" || userTier === "free" ? 5
-    : userTier === "pro" || userTier === "team" || userTier === "trial" ? 15
-    : 5;
+    userTier === "free" || userTier === null
+      ? 5
+      : userTier === "team"
+        ? 15
+        : 10;
   const lookupLimitReached = lookupCount >= lookupLimit;
 
   const fetchTeamInfo = useCallback(async (accessToken: string) => {

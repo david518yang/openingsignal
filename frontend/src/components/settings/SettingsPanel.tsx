@@ -92,11 +92,10 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
       ? "Team"
       : teamInfo && !teamInfo.isOwner
         ? "Team Member"
-        : userTier === "pro" || normalizedDirectTier === "pro"
+        : userTier === "pro" || normalizedDirectTier === "pro" ||
+            userTier === "basic" || normalizedDirectTier === "basic"
           ? "Pro (Individual)"
-          : userTier === "basic" || normalizedDirectTier === "basic"
-            ? "Basic"
-            : userTier === "trial" || normalizedDirectTier === "trial"
+          : userTier === "trial" || normalizedDirectTier === "trial"
               ? "Trial"
               : userTier === "free" || normalizedDirectTier === "free"
                 ? "Free"
@@ -297,16 +296,13 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
                     ? "default"
                     : currentPlanLabel === "Pro (Individual)"
                       ? "success"
-                      : currentPlanLabel === "Basic"
-                        ? "secondary"
-                        : currentPlanLabel === "Trial"
+                      : currentPlanLabel === "Trial"
                           ? "warning"
                           : "outline"
                 }
                 className={cn(
                   currentPlanLabel === "Team" && "bg-blue-600",
-                  currentPlanLabel === "Pro (Individual)" && "bg-emerald-600",
-                  currentPlanLabel === "Basic" && "bg-indigo-600 text-white"
+                  currentPlanLabel === "Pro (Individual)" && "bg-emerald-600"
                 )}
               >
                 {currentPlanLabel}

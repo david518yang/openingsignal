@@ -31,10 +31,13 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "web_presence",
   "web_research",
   "fbn_filing",
+  "manual_audit",
+  "opening_analysis",
 ]);
 
 const MULTI_EVIDENCE_SOURCES = new Set([
   "abc_key_people",
+  "media_feed",
 ]);
 
 interface VerifiedSourceInput {

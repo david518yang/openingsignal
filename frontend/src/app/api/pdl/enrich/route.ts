@@ -156,7 +156,8 @@ function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
 function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
   if (!profile) return 5;
   const tier = normalizeTier(profile.tier);
-  if (tier === "pro" || tier === "team" || tier === "trial" || profile.team_id) return 15;
+  if (profile.team_id || tier === "team") return 15;
+  if (tier === "pro" || tier === "basic" || tier === "trial") return 10;
   return 5;
 }
 

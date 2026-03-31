@@ -17,7 +17,7 @@ const faqs = [
   {
     question: "Can I try it before committing?",
     answer:
-      "Absolutely. You get a free 30 day trial so you can see the quality of leads in your territory before committing.",
+      "Absolutely. Your first month is free so you can see the quality of leads in your territory before committing.",
   },
 ];
 

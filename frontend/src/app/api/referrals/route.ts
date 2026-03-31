@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
     }
 
-    // Check user's subscription — must be active basic or pro (not trial, not team)
+    // Check user's subscription — must be active paid individual (not trial, not team)
     const { data: profile } = await supabase
       .from("profiles")
       .select("subscription_status, tier")
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
       !["basic", "pro"].includes(normalizedTier)
     ) {
       return NextResponse.json(
-        { error: "Only active Basic or Pro subscribers can send referrals" },
+        { error: "Only active subscribers can send referrals" },
         { status: 403 }
       );
     }

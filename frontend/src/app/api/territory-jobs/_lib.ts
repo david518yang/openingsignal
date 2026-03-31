@@ -119,12 +119,13 @@ export async function authenticateTerritoryRequest(
     };
   }
 
-  if (profile.tier !== "pro") {
+  const normalizedTier = String(profile.tier ?? "").trim().toLowerCase();
+  if (!["pro", "basic", "team", "trial"].includes(normalizedTier)) {
     return {
       ok: false,
       response: NextResponse.json(
         {
-          error: "Pro tier required to create territory jobs. Please upgrade your plan.",
+          error: "A paid plan is required to create territory jobs. Please subscribe or upgrade.",
         },
         { status: 403 }
       ),

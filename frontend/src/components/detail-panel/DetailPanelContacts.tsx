@@ -250,7 +250,7 @@ export function DetailPanelContacts({
     if (contactEnrichmentTier === "free" || !contactEnrichmentTier) {
       toast({
         title: "Upgrade required",
-        description: "Contact enrichment is available on Basic, Pro, and Team plans.",
+        description: "Contact enrichment is available on Pro and Team plans.",
         actionLabel: "Upgrade plan",
         onAction: () => router.push("/pricing"),
       });
@@ -306,7 +306,7 @@ export function DetailPanelContacts({
       if (err instanceof ContactEnrichmentUpgradeRequiredError) {
         toast({
           title: "Upgrade required",
-          description: "Contact enrichment is available on Basic, Pro, and Team plans.",
+          description: "Contact enrichment is available on Pro and Team plans.",
           actionLabel: "Upgrade plan",
           onAction: () => router.push("/pricing"),
         });

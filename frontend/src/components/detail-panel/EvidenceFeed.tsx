@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Restaurant } from "@/lib/api";
+import type {
+  MediaFeedEvidence,
+  MediaFeedSignalType,
+  Restaurant,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Badge } from "../ui/badge";
 import { RestaurantEmails } from "../RestaurantEmails";
@@ -29,8 +33,11 @@ import {
   Instagram,
   Globe,
   Link,
-  Camera,
   CheckCircle,
+  ClipboardCheck,
+  Eye,
+  AlertTriangle,
+  Rss,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -59,6 +66,10 @@ const typeAccentColors: Record<string, string> = {
   instagram_analysis: "border-l-fuchsia-400",
   website: "border-l-cyan-400",
   web_presence: "border-l-emerald-400",
+  plan_check: "border-l-lime-400",
+  opening_analysis: "border-l-yellow-400",
+  manual_audit: "border-l-red-400",
+  media_feed: "border-l-rose-400",
 };
 
 type CanonicalEvidenceSource = Record<string, unknown> | null;
@@ -81,6 +92,31 @@ interface NormalizedWebResearch {
   socialMediaPages: Array<{ platform: string; url: string; handle?: string }>;
   deliveryApps: Array<{ platform: string; url: string }>;
   sources: NormalizedWebResearchSignal[];
+}
+
+interface NormalizedMediaFeedExtraction {
+  restaurantName?: string;
+  address?: string;
+  city?: string;
+  zipCode?: string;
+  neighborhood?: string;
+  signalType?: MediaFeedSignalType;
+  openingDateEstimate?: string;
+  cuisineType?: string;
+  chefOrOwner?: string;
+  confidence?: number;
+  keyExcerpt?: string;
+}
+
+interface NormalizedMediaFeedEntry {
+  feedSource?: string;
+  feedType?: string;
+  articleUrl?: string;
+  articleTitle?: string;
+  articlePublishedAt?: string;
+  fetchedAt?: string;
+  llmModel?: string;
+  extraction: NormalizedMediaFeedExtraction;
 }
 
 const toStringValue = (value: unknown): string | null => {
@@ -154,6 +190,130 @@ function normalizeSourceType(value: unknown): string | undefined {
   if (!sourceType) return undefined;
   if (/restaurant\s*finder/i.test(sourceType)) return "OpeningSignal";
   return formatSnakeCaseLabel(sourceType) || sourceType;
+}
+
+const MEDIA_FEED_SOURCE_LABELS: Record<string, string> = {
+  whatnow_la: "What Now LA",
+};
+
+const MEDIA_FEED_SIGNAL_TYPE_CONFIG: Record<
+  MediaFeedSignalType,
+  { label: string; className: string }
+> = {
+  coming_soon: {
+    label: "Coming Soon",
+    className: "bg-amber-50 text-amber-700 border-amber-200",
+  },
+  soft_opening: {
+    label: "Soft Opening",
+    className: "bg-sky-50 text-sky-700 border-sky-200",
+  },
+  grand_opening: {
+    label: "Grand Opening",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  now_open: {
+    label: "Now Open",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  expansion: {
+    label: "Expansion",
+    className: "bg-violet-50 text-violet-700 border-violet-200",
+  },
+  relocation: {
+    label: "Relocation",
+    className: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200",
+  },
+};
+
+function formatMediaFeedSourceLabel(value: string | undefined): string | null {
+  if (!value) return null;
+  const lower = value.trim().toLowerCase();
+  if (!lower) return null;
+  if (MEDIA_FEED_SOURCE_LABELS[lower]) {
+    return MEDIA_FEED_SOURCE_LABELS[lower];
+  }
+  return lower
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((token) =>
+      /^[a-z]+$/.test(token) && token.length <= 3
+        ? token.toUpperCase()
+        : token.charAt(0).toUpperCase() + token.slice(1)
+    )
+    .join(" ");
+}
+
+function normalizeMediaFeedSignalType(
+  value: unknown
+): MediaFeedSignalType | undefined {
+  const normalized = toStringValue(value)?.toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized in MEDIA_FEED_SIGNAL_TYPE_CONFIG) {
+    return normalized as MediaFeedSignalType;
+  }
+  return undefined;
+}
+
+function formatConfidencePercent(value: number | undefined): string | null {
+  if (value === undefined || !Number.isFinite(value)) return null;
+  const percent = value <= 1 ? value * 100 : value;
+  return `${Math.round(percent)}% confidence`;
+}
+
+function normalizeMediaFeedPayload(raw: unknown): NormalizedMediaFeedEntry[] {
+  const entries = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object"
+      ? [raw]
+      : [];
+
+  return entries
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+
+      const payload = entry as MediaFeedEvidence & Record<string, unknown>;
+      const extractionRaw =
+        payload.extraction && typeof payload.extraction === "object"
+          ? payload.extraction
+          : null;
+      const extraction =
+        extractionRaw as (MediaFeedEvidence["extraction"] & Record<string, unknown>) | null;
+
+      const normalizedEntry: NormalizedMediaFeedEntry = {
+        feedSource: toStringValue(payload.feed_source) ?? undefined,
+        feedType: toStringValue(payload.feed_type) ?? undefined,
+        articleUrl: normalizeUrl(payload.article_url) ?? undefined,
+        articleTitle: toStringValue(payload.article_title) ?? undefined,
+        articlePublishedAt: toStringValue(payload.article_published_at) ?? undefined,
+        fetchedAt: toStringValue(payload.fetched_at) ?? undefined,
+        llmModel: toStringValue(payload.llm_model) ?? undefined,
+        extraction: {
+          restaurantName: extraction ? toStringValue(extraction.restaurant_name) ?? undefined : undefined,
+          address: extraction ? toStringValue(extraction.address) ?? undefined : undefined,
+          city: extraction ? toStringValue(extraction.city) ?? undefined : undefined,
+          zipCode: extraction ? toStringValue(extraction.zip_code) ?? undefined : undefined,
+          neighborhood: extraction ? toStringValue(extraction.neighborhood) ?? undefined : undefined,
+          signalType: extraction ? normalizeMediaFeedSignalType(extraction.signal_type) : undefined,
+          openingDateEstimate: extraction ? toStringValue(extraction.opening_date_estimate) ?? undefined : undefined,
+          cuisineType: extraction ? toStringValue(extraction.cuisine_type) ?? undefined : undefined,
+          chefOrOwner: extraction ? toStringValue(extraction.chef_or_owner) ?? undefined : undefined,
+          confidence: extraction ? normalizeNumber(extraction.confidence) : undefined,
+          keyExcerpt: extraction ? toStringValue(extraction.key_excerpt) ?? undefined : undefined,
+        },
+      };
+
+      const hasContent =
+        Boolean(normalizedEntry.articleTitle) ||
+        Boolean(normalizedEntry.articleUrl) ||
+        Boolean(normalizedEntry.feedSource) ||
+        Boolean(normalizedEntry.extraction.restaurantName) ||
+        Boolean(normalizedEntry.extraction.keyExcerpt) ||
+        Boolean(normalizedEntry.extraction.signalType);
+
+      return hasContent ? normalizedEntry : null;
+    })
+    .filter((entry): entry is NormalizedMediaFeedEntry => Boolean(entry));
 }
 
 function domainFromUrl(value: string): string | null {
@@ -569,11 +729,41 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- ABC Licenses ---
-  const abcLicenses: any[] = Array.isArray(evidence?.abc_licenses)
+  const abcRawArray: any[] = Array.isArray(evidence?.abc_licenses)
     ? evidence.abc_licenses
     : Array.isArray(restaurant.alcohol_license_details)
       ? restaurant.alcohol_license_details
       : [];
+  // Filter out top-level "not_found" objects that leak through when no licenses exist
+  const abcLicenses = abcRawArray.filter(
+    (lic: any) => lic && lic.license_number && lic.status !== "not_found"
+  );
+  // Extract contextual note from the raw evidence (e.g., "All licenses are PRIOR TENANTS")
+  const abcNote: string | null = (() => {
+    const raw = evidence?.abc_licenses;
+    if (Array.isArray(raw)) {
+      for (const item of raw) {
+        if (item?.note && typeof item.note === "string") return item.note;
+      }
+    }
+    return null;
+  })();
+
+  if (abcNote && abcLicenses.length > 0) {
+    cards.push({
+      type: "abc_license",
+      date: null,
+      sortOrder: -1,
+      render: () => (
+        <div key="abc-note">
+          <CardHeader icon={Wine} title="ABC License Note" />
+          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded px-2 py-1">
+            {abcNote}
+          </p>
+        </div>
+      ),
+    });
+  }
 
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
     const licenseNum = lic.license_number || lic.license_no || lic.number;
@@ -583,6 +773,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const issueDate = lic.issue_date || lic.issued_date;
     const decisionDate = lic.status_date || lic.decision_date;
     const bestDate = filedDate || issueDate || decisionDate;
+    const primaryOwner = lic.primary_owner;
+    const expirationDate = lic.expiration_date;
 
     cards.push({
       type: "abc_license",
@@ -608,9 +800,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               />
             )}
           </div>
-          {issueDate && filedDate && (
+          {primaryOwner && (
             <p className="text-[11px] text-gray-500 mt-1">
+              Owner: {primaryOwner}
+            </p>
+          )}
+          {issueDate && (
+            <p className="text-[11px] text-gray-500 mt-0.5">
               Issued: {formatDate(issueDate)}
+              {expirationDate && <> &middot; Expires: {formatDate(expirationDate)}</>}
             </p>
           )}
         </div>
@@ -629,8 +827,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const permitType = p.type || p.permit_type;
     const workDesc = p.work_description || p.description || p.work_desc;
     const issueDate =
-      p.permit_issue_date || p.issue_date || p.date || p.issued_at || p.issueDate;
-    const valuation = p.valuation;
+      p.permit_issue_date || p.issue_date || p.date || p.issued_at || p.issueDate || p.file_date;
+    const valuation = p.valuation ?? p.project_valuation ?? p.estimated_value;
 
     cards.push({
       type: "building_permit",
@@ -668,8 +866,42 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   });
 
   // --- Health Inspection ---
-  const health = evidence?.health_inspection?.inspections;
-  const healthLastScore = evidence?.health_inspection?.last_score;
+  const healthEvidence = evidence?.health_inspection;
+  const healthRelevant = healthEvidence?.relevant !== false;
+  const healthNote: string | null = typeof healthEvidence?.note === "string" ? healthEvidence.note : null;
+  const healthFacilityName: string | null = typeof healthEvidence?.facility_name === "string" ? healthEvidence.facility_name : null;
+  const healthFacilityAddr: string | null = typeof healthEvidence?.facility_address === "string" ? healthEvidence.facility_address : null;
+  const health = healthEvidence?.inspections;
+  const healthLastScore = healthEvidence?.last_score;
+
+  // Show note/warning card when data may be irrelevant or needs context
+  if (healthNote) {
+    cards.push({
+      type: "health_inspection",
+      date: null,
+      sortOrder: -1,
+      render: () => (
+        <div key="health-note">
+          <CardHeader icon={HeartPulse} title={healthRelevant ? "Health Inspection Note" : "Health Inspection (Flagged)"} />
+          <p className={cn(
+            "text-[11px] rounded px-2 py-1",
+            healthRelevant
+              ? "text-gray-600 bg-gray-50 border border-gray-100"
+              : "text-amber-700 bg-amber-50 border border-amber-100"
+          )}>
+            {healthNote}
+          </p>
+          {healthFacilityName && (
+            <p className="text-[10px] text-gray-500 mt-1">
+              Facility: {healthFacilityName}
+              {healthFacilityAddr && <> &middot; {healthFacilityAddr}</>}
+            </p>
+          )}
+        </div>
+      ),
+    });
+  }
+
   if (health && Array.isArray(health) && health.length > 0) {
     const sortedHealth = [...health].sort((a: any, b: any) => {
       const dateA = new Date(a.inspection_date || a.date || 0).getTime();
@@ -725,6 +957,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // --- CUB/Zoning Entitlement ---
   const cubEntitlement = evidence?.cub_entitlement;
   if (cubEntitlement) {
+    const cubDetermination = cubEntitlement.case_determination || cubEntitlement.status;
+    const cubDescription = cubEntitlement.short_description || cubEntitlement.description;
     cards.push({
       type: "cub_entitlement",
       date: cubEntitlement.filing_date || null,
@@ -747,18 +981,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 {cubEntitlement.case_type}
               </span>
             )}
-            {cubEntitlement.case_determination ? (
+            {cubDetermination ? (
               <span
                 className={cn(
                   "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
-                  getCaseDeterminationStyle(cubEntitlement.case_determination).bg,
-                  getCaseDeterminationStyle(cubEntitlement.case_determination)
-                    .text,
-                  getCaseDeterminationStyle(cubEntitlement.case_determination)
-                    .border
+                  getCaseDeterminationStyle(cubDetermination).bg,
+                  getCaseDeterminationStyle(cubDetermination).text,
+                  getCaseDeterminationStyle(cubDetermination).border
                 )}
               >
-                {cubEntitlement.case_determination}
+                {cubDetermination}
               </span>
             ) : (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-700 border border-gray-200">
@@ -771,8 +1003,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {getCaseTypeLabel(cubEntitlement.case_type)}
             </p>
           )}
-          {cubEntitlement.short_description && (
-            <ExpandableDescription text={cubEntitlement.short_description} />
+          {cubDescription && (
+            <ExpandableDescription text={cubDescription} />
           )}
         </div>
       ),
@@ -783,9 +1015,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   if (evidence?.business_license) {
     const bl = evidence.business_license;
     const laCityData = bl.la_city_data ?? bl;
-    const naicsDesc = laCityData?.naics_description ?? laCityData?.naics_code_description ?? bl.naics_description;
-    const ownerName = laCityData?.owner_name ?? laCityData?.business_owner ?? bl.owner_name;
-    const locationStartDate = laCityData?.location_start_date ?? bl.location_start_date;
+    const firstNestedLic = Array.isArray(bl.licenses) && bl.licenses.length > 0 ? bl.licenses[0] : null;
+    const naicsDesc = laCityData?.naics_description ?? laCityData?.naics_code_description ?? bl.naics_description ?? firstNestedLic?.description;
+    const ownerName = laCityData?.owner_name ?? laCityData?.business_owner ?? bl.owner_name ?? bl.owner ?? bl.company_name;
+    const locationStartDate = laCityData?.location_start_date ?? bl.location_start_date ?? firstNestedLic?.issue_date ?? bl.application_submitted_at;
     const councilDistrict = laCityData?.council_district ?? bl.council_district;
     cards.push({
       type: "business_license",
@@ -833,6 +1066,61 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
+  // --- Plan Check (Health Dept) ---
+  const planCheck = evidence?.plan_check;
+  if (planCheck && typeof planCheck === "object") {
+    const pcStatus = planCheck.status;
+    const pcSrNumber = planCheck.sr_number;
+    const pcApprovedDate = planCheck.approved_date;
+    const pcStage = planCheck.current_stage;
+    const pcProgram = planCheck.program_element;
+    const pcReviews: any[] = Array.isArray(planCheck.plan_reviews) ? planCheck.plan_reviews : [];
+
+    cards.push({
+      type: "plan_check",
+      date: pcApprovedDate || pcReviews[0]?.date || null,
+      sortOrder: 0,
+      render: () => (
+        <div key="plan-check">
+          <CardHeader icon={ClipboardCheck} title="Health Plan Check" date={pcApprovedDate || pcReviews[0]?.date} />
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            {pcSrNumber && (
+              <span className="text-gray-900 font-medium font-mono">
+                {pcSrNumber}
+              </span>
+            )}
+            {pcStatus && (
+              <StatusBadge
+                status={pcStatus}
+                positiveValues={["approved"]}
+                warningValues={["pending", "corrections_required"]}
+              />
+            )}
+          </div>
+          {pcProgram && (
+            <p className="text-[11px] text-gray-600 mt-1">{pcProgram}</p>
+          )}
+          {pcStage && (
+            <p className="text-[11px] text-gray-500 mt-0.5">
+              Stage: {formatSnakeCaseLabel(pcStage)}
+            </p>
+          )}
+          {pcReviews.length > 0 && (
+            <div className="mt-1 space-y-0.5">
+              {pcReviews.slice(0, 3).map((review: any, i: number) => (
+                <p key={i} className="text-[10px] text-gray-500">
+                  {review.review_type && formatSnakeCaseLabel(review.review_type)}
+                  {review.date && <> &middot; {formatDate(review.date)}</>}
+                  {review.status && <> &middot; {review.status}</>}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      ),
+    });
+  }
+
   // --- Google Maps ---
   const gmaps = evidence?.google_maps;
   const gmapsHasPlace = gmaps && gmaps.place_id;
@@ -847,9 +1135,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const gmapsUrl = typeof (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) === "string" ? (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) : null;
     const rawGmapsAddress = gmaps.address ?? gmaps.formatted_address;
     const gmapsAddress = typeof rawGmapsAddress === "string" ? rawGmapsAddress : null;
-    const closedBusinesses: any[] = Array.isArray(gmaps.closed_businesses_at_address)
-      ? gmaps.closed_businesses_at_address
-      : [];
+    const closedBizRaw = gmaps.closed_businesses_at_address;
+    const closedBusinesses: any[] = Array.isArray(closedBizRaw)
+      ? closedBizRaw
+      : Array.isArray(closedBizRaw?.businesses)
+        ? closedBizRaw.businesses
+        : [];
 
     cards.push({
       type: "google_maps",
@@ -1549,11 +1840,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Instagram Analysis ---
   const rawIgAnalysis = evidence?.instagram_analysis;
-  const igEntries: any[] = Array.isArray(rawIgAnalysis)
+  const igEntriesRaw: any[] = Array.isArray(rawIgAnalysis)
     ? rawIgAnalysis
     : rawIgAnalysis && typeof rawIgAnalysis === "object"
       ? [rawIgAnalysis]
       : [];
+  // Filter out entries with no useful data (e.g., status: "no_handle_found")
+  const igEntries = igEntriesRaw.filter(
+    (ig: any) => ig && ig.status !== "no_handle_found" && (ig.handle || ig.account?.handle || ig.coverage || ig.summary)
+  );
 
   const fmtCount = (n: number) =>
     n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
@@ -1743,6 +2038,217 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         ),
       });
     }
+  });
+
+  // --- Opening Analysis ---
+  const openingAnalysis = evidence?.opening_analysis;
+  if (openingAnalysis && typeof openingAnalysis === "object" && openingAnalysis.status) {
+    const oaStatus = openingAnalysis.status;
+    const oaReasoning = openingAnalysis.reasoning;
+    const oaConfidence = openingAnalysis.confidence;
+    const oaKeySignals: string[] = Array.isArray(openingAnalysis.key_signals) ? openingAnalysis.key_signals : [];
+    const oaAnalyzedAt = openingAnalysis.analyzed_at;
+
+    cards.push({
+      type: "opening_analysis",
+      date: oaAnalyzedAt || null,
+      sortOrder: 0,
+      render: () => (
+        <div key="opening-analysis">
+          <CardHeader icon={Eye} title="Opening Analysis" date={oaAnalyzedAt} />
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <StatusBadge
+              status={oaStatus}
+              positiveValues={["RECENTLY_OPENED", "NOW_OPEN"]}
+              warningValues={["COMING_SOON", "PRE_OPEN"]}
+            />
+            {oaConfidence && (
+              <span className="text-gray-500">{oaConfidence} confidence</span>
+            )}
+          </div>
+          {oaReasoning && (
+            <ExpandableDescription text={oaReasoning} />
+          )}
+          {oaKeySignals.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-1">
+              {oaKeySignals.slice(0, 4).map((signal, i) => (
+                <span key={i} className="text-[10px] text-gray-500 bg-gray-50 border border-gray-100 rounded px-1.5 py-0.5">
+                  {signal.length > 80 ? signal.slice(0, 80) + "..." : signal}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      ),
+    });
+  }
+
+  // --- Manual Audit ---
+  const manualAudit = evidence?.manual_audit;
+  if (manualAudit && typeof manualAudit === "object" && (manualAudit.notes || manualAudit.status)) {
+    const maStatus = manualAudit.status;
+    const maNotes = manualAudit.notes;
+    const maDate = manualAudit.date;
+    const maVerifiedBy = manualAudit.verified_by;
+
+    cards.push({
+      type: "manual_audit",
+      date: maDate || null,
+      sortOrder: 0,
+      render: () => (
+        <div key="manual-audit">
+          <CardHeader icon={AlertTriangle} title="Manual Audit" date={maDate} />
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            {maStatus && (
+              <StatusBadge
+                status={maStatus}
+                positiveValues={["OPEN", "VERIFIED"]}
+                warningValues={["PRE-OPEN", "UNDER_REVIEW"]}
+              />
+            )}
+            {maVerifiedBy && (
+              <span className="text-gray-500">Verified by: {maVerifiedBy}</span>
+            )}
+          </div>
+          {maNotes && (
+            <p className="text-[11px] text-gray-600 mt-1">{maNotes}</p>
+          )}
+        </div>
+      ),
+    });
+  }
+
+  // --- Media Feed ---
+  const mediaFeedEntries = normalizeMediaFeedPayload(evidence?.media_feed);
+  mediaFeedEntries.slice(0, 5).forEach((entry, idx) => {
+    const signalConfig = entry.extraction.signalType
+      ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[entry.extraction.signalType]
+      : null;
+    const sourceLabel =
+      formatMediaFeedSourceLabel(entry.feedSource) ??
+      (entry.articleUrl ? domainFromUrl(entry.articleUrl) : null) ??
+      "Media Feed";
+    const feedTypeLabel = entry.feedType
+      ? entry.feedType.length <= 4
+        ? entry.feedType.toUpperCase()
+        : formatSnakeCaseLabel(entry.feedType)
+      : null;
+    const confidenceLabel = formatConfidencePercent(entry.extraction.confidence);
+    const detailChips = [
+      entry.extraction.neighborhood,
+      entry.extraction.city,
+      entry.extraction.cuisineType,
+      entry.extraction.openingDateEstimate,
+    ].filter((value): value is string => Boolean(value));
+    const locationLine = [
+      entry.extraction.address,
+      entry.extraction.zipCode,
+    ].filter((value): value is string => Boolean(value)).join(" • ");
+    const articleLabel =
+      entry.articleTitle ??
+      (entry.articleUrl ? domainFromUrl(entry.articleUrl) : null) ??
+      "View article";
+
+    cards.push({
+      type: "media_feed",
+      date: entry.articlePublishedAt ?? entry.fetchedAt ?? null,
+      sortOrder: idx,
+      render: () => (
+        <div key={`media-feed-${idx}`} className="space-y-2">
+          <CardHeader
+            icon={Rss}
+            title="Media Feed"
+            date={entry.articlePublishedAt ?? entry.fetchedAt}
+          />
+
+          <div className="flex items-center gap-1.5 flex-wrap text-xs">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200">
+              {sourceLabel}
+            </span>
+            {feedTypeLabel && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-50 text-slate-700 border border-slate-200">
+                {feedTypeLabel}
+              </span>
+            )}
+            {signalConfig && (
+              <span
+                className={cn(
+                  "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
+                  signalConfig.className
+                )}
+              >
+                {signalConfig.label}
+              </span>
+            )}
+            {confidenceLabel && (
+              <span className="text-[10px] text-gray-500">{confidenceLabel}</span>
+            )}
+          </div>
+
+          {entry.articleUrl ? (
+            <a
+              href={entry.articleUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-start gap-1.5 text-sm font-medium text-rose-700 hover:underline leading-snug"
+            >
+              <span>{articleLabel}</span>
+              <ExternalLink className="w-3 h-3 mt-0.5 flex-shrink-0 opacity-75" />
+            </a>
+          ) : (
+            entry.articleTitle && (
+              <p className="text-sm font-medium text-gray-900 leading-snug">
+                {entry.articleTitle}
+              </p>
+            )
+          )}
+
+          {entry.extraction.restaurantName && (
+            <p className="text-[11px] text-gray-700">
+              Restaurant: {entry.extraction.restaurantName}
+            </p>
+          )}
+
+          {detailChips.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {detailChips.map((chip) => (
+                <Badge
+                  key={chip}
+                  variant="outline"
+                  className="text-[10px] bg-gray-50 text-gray-700 border-gray-200"
+                >
+                  {chip}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          {entry.extraction.chefOrOwner && (
+            <p className="text-[11px] text-gray-500">
+              Chef / Owner: {entry.extraction.chefOrOwner}
+            </p>
+          )}
+
+          {locationLine && (
+            <p className="text-[11px] text-gray-500">{locationLine}</p>
+          )}
+
+          {entry.extraction.keyExcerpt && (
+            <div className="rounded-md border border-rose-100 bg-rose-50/60 px-2 py-1.5">
+              <p className="text-[11px] leading-relaxed text-rose-900">
+                {entry.extraction.keyExcerpt}
+              </p>
+            </div>
+          )}
+
+          {entry.llmModel && (
+            <p className="text-[10px] text-gray-400">
+              Extracted with {entry.llmModel}
+            </p>
+          )}
+        </div>
+      ),
+    });
   });
 
   // --- Restaurant Info (phones, emails, description, tags) ---

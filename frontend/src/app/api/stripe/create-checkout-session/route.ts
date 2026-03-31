@@ -15,10 +15,6 @@ const mixpanelServer = mixpanelServerToken
 // Price ID mapping for multi-tier pricing
 const env = (name: string) => process.env[name]?.trim() || undefined;
 const priceIdMap: Record<string, Record<string, string | undefined>> = {
-  basic: {
-    monthly: env("NEXT_PUBLIC_STRIPE_BASIC_MONTHLY_PRICE_ID"),
-    annual: env("NEXT_PUBLIC_STRIPE_BASIC_ANNUAL_PRICE_ID"),
-  },
   pro: {
     monthly: env("NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID"),
     annual: env("NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID"),
@@ -55,7 +51,7 @@ export async function POST(req: NextRequest) {
 
     // Parse tier, billing cycle, and seats from request body
     const body = await req.json().catch(() => ({}));
-    const tier = body.tier === "team" ? "team" : body.tier === "basic" ? "basic" : "pro";
+    const tier = body.tier === "team" ? "team" : "pro";
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
     const ref = typeof body.ref === "string" ? body.ref : undefined;

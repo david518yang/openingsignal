@@ -63,6 +63,39 @@ export interface PhoneNumberRecord {
   notes?: string | null;
 }
 
+export type MediaFeedSignalType =
+  | "coming_soon"
+  | "soft_opening"
+  | "grand_opening"
+  | "now_open"
+  | "expansion"
+  | "relocation";
+
+export interface MediaFeedExtraction {
+  restaurant_name?: string | null;
+  address?: string | null;
+  city?: string | null;
+  zip_code?: string | null;
+  neighborhood?: string | null;
+  signal_type?: MediaFeedSignalType | null;
+  opening_date_estimate?: string | null;
+  cuisine_type?: string | null;
+  chef_or_owner?: string | null;
+  confidence?: number | null;
+  key_excerpt?: string | null;
+}
+
+export interface MediaFeedEvidence {
+  feed_source?: string | null;
+  feed_type?: string | null;
+  article_url?: string | null;
+  article_title?: string | null;
+  article_published_at?: string | null;
+  fetched_at?: string | null;
+  llm_model?: string | null;
+  extraction?: MediaFeedExtraction | null;
+}
+
 export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
   // New schema fields (Supabase)

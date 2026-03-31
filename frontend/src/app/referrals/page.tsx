@@ -202,7 +202,7 @@ export default function ReferralsPage() {
                   ? "Referrals are available after your trial ends and you have an active subscription."
                   : normalizedTier === "team"
                     ? "Team users can request referral access in Workspace settings."
-                    : "You need an active Basic or Pro subscription to send referrals."}
+                    : "You need an active subscription to send referrals."}
               </p>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-3">
