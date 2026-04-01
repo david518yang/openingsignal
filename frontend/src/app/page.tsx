@@ -208,19 +208,7 @@ export default function LandingPage() {
       id="landing-page"
       className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#edf1f5] text-slate-900"
     >
-      <div className="fixed z-[60] top-0 left-0 right-0 bg-slate-800 px-4 py-2 text-center text-white">
-        <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium sm:gap-2 sm:text-sm">
-          <span className="relative flex h-2 w-2 flex-shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-          </span>
-          <span>
-            Live Now in Los Angeles, Orange County, San Diego, San Bernardino
-          </span>
-        </div>
-      </div>
-
-      <Header session={session} />
+      <Header session={session} hasBanner={false} />
 
       <main className="relative z-10 flex-1 pt-20" role="main">
         <section className="w-full px-4 pb-6 sm:px-8 sm:pb-10 lg:px-14">
