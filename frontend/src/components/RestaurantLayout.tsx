@@ -50,6 +50,7 @@ import {
   Bookmark,
   UserRound,
   DoorOpen,
+  Clock,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -187,6 +188,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     openingThisMonth: false,
     openingSoon: false, // 60 days
     hasPhone: false,
+    recentlyUpdated: false,
     strongSignal: false,
     newLeads: false,
     saved: false,
@@ -207,6 +209,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
     { key: 'nowOpen' as const, label: 'Newly Open', icon: DoorOpen, tooltip: 'Newly opened - may still need vendors' },
     { key: 'hasPhone' as const, label: 'Has Contact', icon: UserRound, tooltip: 'Has contact info on file' },
+    { key: 'recentlyUpdated' as const, label: 'Recently Updated', icon: Clock, tooltip: 'Sort by most recently updated leads' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
@@ -626,6 +629,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       openingThisMonth: false,
       openingSoon: false,
       hasPhone: false,
+      recentlyUpdated: false,
       strongSignal: false,
       newLeads: false,
       saved: false,
@@ -637,6 +641,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       sosActive: false,
       zoningFiling: false,
     });
+    setSortBy("lead_priority");
     setShowRecentlyAdded(false);
     setExcludeResidential(false);
   };
@@ -973,6 +978,15 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     }
   };
 
+  const getUpdatedTimestamp = (restaurant: Restaurant): number => {
+    if (!restaurant.updated_at) return 0;
+    try {
+      return new Date(restaurant.updated_at).getTime();
+    } catch {
+      return 0;
+    }
+  };
+
   // Helper to get display name for sorting
   const getDisplayName = (restaurant: Restaurant): string => {
     return (
@@ -1091,6 +1105,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
         break;
       case "recently_added":
         comparison = getCreatedTimestamp(b) - getCreatedTimestamp(a);
+        break;
+      case "recently_updated":
+        comparison = getUpdatedTimestamp(b) - getUpdatedTimestamp(a);
         break;
       case "name_asc":
         comparison = getDisplayName(a).localeCompare(getDisplayName(b));
@@ -1304,7 +1321,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                 label={label}
                 icon={Icon}
                 active={quickFilters[key]}
-                onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
+                onClick={() => {
+                  const next = !quickFilters[key];
+                  setQuickFilters(prev => ({ ...prev, [key]: next }));
+                  if (key === 'recentlyUpdated') setSortBy(next ? 'recently_updated' : 'lead_priority');
+                }}
                 title={tooltip}
               />
             ))}
@@ -1669,7 +1690,11 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                     label={label}
                     icon={Icon}
                     active={quickFilters[key]}
-                    onClick={() => setQuickFilters(prev => ({ ...prev, [key]: !prev[key] }))}
+                    onClick={() => {
+                      const next = !quickFilters[key];
+                      setQuickFilters(prev => ({ ...prev, [key]: next }));
+                      if (key === 'recentlyUpdated') setSortBy(next ? 'recently_updated' : 'lead_priority');
+                    }}
                     title={tooltip}
                   />
                 ))}
