@@ -40,6 +40,8 @@ interface ControlPanelProps {
     zoningFiling: boolean;
   };
   onQuickFilterChange?: (key: string, value: boolean) => void;
+  excludeResidential?: boolean;
+  onExcludeResidentialChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
 }
 
@@ -89,6 +91,8 @@ export function ControlPanel({
   userTier,
   quickFilters,
   onQuickFilterChange,
+  excludeResidential = true,
+  onExcludeResidentialChange,
   showMobileFloatingTrigger = true,
 }: ControlPanelProps) {
   const [expandedSections, setExpandedSections] = useState<{
@@ -317,6 +321,28 @@ export function ControlPanel({
                 )}
               </div>
 
+              {/* Exclude Residential Filter - Mobile */}
+              <div className="border border-gray-200 rounded-lg overflow-hidden">
+                <label className="w-full flex items-center gap-2 p-3 hover:bg-gray-50 transition-colors bg-gray-50 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={excludeResidential}
+                    onChange={(e) =>
+                      onExcludeResidentialChange?.(e.target.checked)
+                    }
+                    className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
+                  />
+                  <div className="flex-1">
+                    <span className="font-semibold text-gray-900 text-sm">
+                      Exclude Residential
+                    </span>
+                    <span className="text-xs text-gray-500 block mt-0.5">
+                      Hide leads at residential addresses
+                    </span>
+                  </div>
+                </label>
+              </div>
+
               {/* Recently Added Filter Section - Mobile */}
               {recentlyAddedCount > 0 && mostRecentDate && (
                 <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -454,6 +480,28 @@ export function ControlPanel({
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Exclude Residential Filter */}
+            <div className="pt-3 border-t border-gray-200 space-y-2">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={excludeResidential}
+                  onChange={(e) =>
+                    onExcludeResidentialChange?.(e.target.checked)
+                  }
+                  className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
+                />
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Exclude Residential
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Hide leads at residential addresses
+                  </p>
+                </div>
+              </label>
             </div>
 
             {/* Recently Added Filter Section */}

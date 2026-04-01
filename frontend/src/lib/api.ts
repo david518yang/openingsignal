@@ -163,9 +163,15 @@ export interface Restaurant {
   // Address details (zoning info)
   address_details?: {
     zoning?: {
-      zone_code: string;
-      classification: string;
-      allows_food_service: boolean;
+      is_residential: boolean;
+      classification: string; // "residential" | "commercial" | "mixed_use" | "unknown"
+      source: string; // e.g. "ca_gplu", "geocodio", "none"
+      details: {
+        code?: string;
+        jurisdiction?: string;
+        ucd_description?: string;
+      };
+      coordinates?: { lat: number; lon: number };
       lookup_at?: string;
       error?: string | null;
     };

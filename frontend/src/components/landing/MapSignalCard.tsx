@@ -1,195 +1,74 @@
 "use client";
 
 import { motion } from "framer-motion";
-import Image from "next/image";
-import {
-  Building2,
-  Wine,
-  ClipboardCheck,
-  Heart,
-  MessageCircle,
-  LucideIcon,
-} from "lucide-react";
+import { MapPin, Phone } from "lucide-react";
 
-export type SignalType = "permit" | "sos" | "instagram" | "yelp" | "abc" | "health";
+export type LeadStatus = "newly_opened" | "opening_soon" | "in_planning";
 
-export type MapSignal = {
-  type: SignalType;
-  data: string;
-  detail?: string;
-  date: string;
-};
-
-export type MapRestaurant = {
+export type LeadCard = {
   id: string;
-  name: string;
-  concept: string;
+  restaurantName: string;
+  ownerName: string | null;
+  ownerPhone: string | null;
+  neighborhood: string;
+  status: LeadStatus;
+  sources: string[]; // e.g. ["Building Permit", "ABC License", "Yelp"]
+  estimatedOpening: string | null; // "Jun 2026" or null
   coordinates: {
     latitude: number;
     longitude: number;
   };
-  neighborhood: string;
-  address: string;
-  openingDate?: string;
-  primarySignal: MapSignal;
-  signalTone?: "good" | "warn" | "bad";
-  // Instagram-specific
-  handle?: string;
-  postText?: string;
-  likes?: number;
-  comments?: number;
-  // SOS-specific
-  entityName?: string;
-  // Permit-specific
-  constructionCost?: string;
 };
 
-type SignalConfig = {
-  icon?: LucideIcon;
-  iconSrc?: string;  // for custom image icons
-  iconInvert?: boolean;  // whether to invert icon to white
-  iconSize?: string;  // custom icon size class
+type StatusConfig = {
   label: string;
-  iconBg: string;
+  bg: string;
 };
 
-const signalConfig: Record<SignalType, SignalConfig> = {
-  permit: { iconSrc: "/icons/tools-icon.png", iconInvert: true, label: "Building Permit", iconBg: "bg-amber-500" },
-  sos: { icon: Building2, label: "Secretary of State", iconBg: "bg-slate-500" },
-  instagram: { iconSrc: "/icons/Instagram_icon.png", label: "Instagram", iconBg: "bg-pink-500" },
-  yelp: { iconSrc: "/icons/yelp_icon.svg", iconSize: "w-3.5 h-3.5", label: "Yelp", iconBg: "bg-[#d32323]" },
-  abc: { icon: Wine, label: "Alcohol License", iconBg: "bg-indigo-500" },
-  health: { icon: ClipboardCheck, label: "Health Dept", iconBg: "bg-emerald-500" },
+export const statusConfig: Record<LeadStatus, StatusConfig> = {
+  newly_opened: { label: "NEWLY OPENED", bg: "bg-[#22c55e]" },
+  opening_soon: { label: "OPENING SOON", bg: "bg-[#f59e0b]" },
+  in_planning: { label: "IN PLANNING", bg: "bg-[#3b82f6]" },
 };
 
-type MapSignalCardProps = {
-  restaurant: MapRestaurant;
+type MapLeadCardProps = {
+  lead: LeadCard;
 };
 
-function InstagramCard({ restaurant }: MapSignalCardProps) {
+/** Render compact source pills, truncating with "+N" if they overflow */
+function SourcePills({ sources }: { sources: string[] }) {
+  const maxVisible = 2;
+  const visible = sources.slice(0, maxVisible);
+  const remaining = sources.length - maxVisible;
+
   return (
-    <>
-      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
-        <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px]">{restaurant.name}</p>
-        <p className="hidden sm:block text-pink-500 text-[8px] sm:text-[9px] leading-tight">@{restaurant.handle}</p>
-        <p className="text-slate-700 text-[8px] sm:text-[10px] italic leading-tight line-clamp-1 sm:line-clamp-none">
-          &ldquo;{restaurant.postText}&rdquo;
-        </p>
-        <div className="hidden sm:flex items-center gap-2 text-slate-400 text-[8px] sm:text-[9px]">
-          <span className="flex items-center gap-0.5"><Heart className="w-2.5 h-2.5" />{restaurant.likes?.toLocaleString()}</span>
-          <span className="flex items-center gap-0.5"><MessageCircle className="w-2.5 h-2.5" />{restaurant.comments}</span>
-        </div>
-      </div>
-      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-        <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
-      </div>
-    </>
+    <div className="flex items-center gap-0.5 sm:gap-1 min-w-0 overflow-hidden">
+      {visible.map((s) => (
+        <span
+          key={s}
+          className="inline-block px-1 sm:px-1.5 py-px rounded-full bg-slate-100 text-slate-500 text-[6px] sm:text-[8px] font-medium leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[52px] sm:max-w-[76px]"
+        >
+          {s}
+        </span>
+      ))}
+      {remaining > 0 && (
+        <span className="shrink-0 text-slate-400 text-[6px] sm:text-[8px] font-medium whitespace-nowrap">
+          +{remaining}
+        </span>
+      )}
+    </div>
   );
 }
 
-function PermitCard({ restaurant }: MapSignalCardProps) {
-  return (
-    <>
-      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
-        <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.name}</p>
-        <p className="hidden sm:block text-slate-400 text-[8px] sm:text-[9px]">{restaurant.address}</p>
-        <div className="flex items-center justify-between mt-0.5">
-          <span className="hidden sm:inline text-slate-700 text-[9px] sm:text-[10px]">{restaurant.primarySignal.data}</span>
-          {restaurant.constructionCost && <span className="text-amber-600 text-[8px] sm:text-[10px] font-medium">{restaurant.constructionCost}</span>}
-        </div>
-      </div>
-      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-        <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
-      </div>
-    </>
-  );
-}
+export function MapLeadCard({ lead }: MapLeadCardProps) {
+  const config = statusConfig[lead.status];
 
-function SosCard({ restaurant }: MapSignalCardProps) {
-  return (
-    <>
-      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
-        <p className="text-slate-400 text-[7px] sm:text-[9px] uppercase tracking-wide">{restaurant.primarySignal.data}</p>
-        <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.entityName || restaurant.name}</p>
-        <p className="hidden sm:block text-slate-400 text-[8px] sm:text-[9px]">{restaurant.address}</p>
-      </div>
-      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-        <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
-      </div>
-    </>
-  );
-}
-
-function YelpCard({ restaurant }: MapSignalCardProps) {
-  return (
-    <>
-      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
-        <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px]">{restaurant.name}</p>
-        <p className="hidden sm:block text-slate-500 text-[9px] sm:text-[10px]">{restaurant.concept}</p>
-        <p className="text-orange-500 text-[8px] sm:text-[10px] font-medium mt-0.5">Coming Soon</p>
-      </div>
-      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100">
-        <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-      </div>
-    </>
-  );
-}
-
-function AbcCard({ restaurant }: MapSignalCardProps) {
-  return (
-    <>
-      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
-        <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.name}</p>
-        <p className="text-slate-700 text-[8px] sm:text-[10px] mt-0.5">{restaurant.primarySignal.data}</p>
-        <p className="hidden sm:block text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.detail}</p>
-      </div>
-      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-        <span className="text-slate-400 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</span>
-        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
-      </div>
-    </>
-  );
-}
-
-function HealthCard({ restaurant }: MapSignalCardProps) {
-  return (
-    <>
-      <div className="px-1 pt-0.5 pb-0.5 sm:px-1.5 sm:pt-1">
-        <p className="font-semibold text-slate-900 text-[10px] sm:text-[11px] leading-tight">{restaurant.name}</p>
-        <p className="hidden sm:block text-slate-500 text-[8px] sm:text-[9px]">{restaurant.primarySignal.date}</p>
-        <div className="flex items-center justify-between mt-0.5">
-          <span className="hidden sm:inline text-emerald-600 text-[9px] sm:text-[10px] font-medium">{restaurant.primarySignal.data}</span>
-          {restaurant.primarySignal.detail && (
-            <span className="flex items-center gap-0.5 text-[8px] sm:text-[10px]">
-              <span className="text-slate-600">Grade</span>
-              <span className="bg-emerald-500 text-white font-bold px-1 py-0.5 sm:px-1.5 rounded-sm text-[7px] sm:text-[9px] leading-none inline-flex items-center justify-center min-w-[14px] sm:min-w-[16px]">{restaurant.primarySignal.detail}</span>
-            </span>
-          )}
-        </div>
-      </div>
-      <div className="px-1 py-0.5 sm:px-1.5 sm:py-1 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-        <span className="hidden sm:inline text-emerald-600 text-[8px] sm:text-[9px] font-medium">{restaurant.openingDate}</span>
-      </div>
-    </>
-  );
-}
-
-export function MapSignalCard({ restaurant }: MapSignalCardProps) {
-  const config = signalConfig[restaurant.primarySignal.type];
-
-  const renderContent = () => {
-    switch (restaurant.primarySignal.type) {
-      case "instagram": return <InstagramCard restaurant={restaurant} />;
-      case "permit": return <PermitCard restaurant={restaurant} />;
-      case "sos": return <SosCard restaurant={restaurant} />;
-      case "yelp": return <YelpCard restaurant={restaurant} />;
-      case "abc": return <AbcCard restaurant={restaurant} />;
-      case "health": return <HealthCard restaurant={restaurant} />;
-    }
-  };
+  const openingText =
+    lead.status === "newly_opened"
+      ? "Recently opened"
+      : lead.estimatedOpening
+        ? `Est. opening: ${lead.estimatedOpening}`
+        : "Timeline TBD";
 
   return (
     <motion.div
@@ -197,28 +76,60 @@ export function MapSignalCard({ restaurant }: MapSignalCardProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.96 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
-      className="relative w-[100px] sm:w-[180px] rounded-lg border border-slate-200 bg-white shadow-lg shadow-black/10 overflow-hidden text-left"
+      className="relative w-[130px] sm:w-[210px] rounded-lg border border-slate-200 bg-white shadow-lg shadow-black/10 overflow-hidden text-left"
     >
-      {/* Compact header */}
-      <div className={`px-1 py-0.5 sm:px-1.5 ${config.iconBg} flex items-center gap-1`}>
-        {config.iconSrc ? (
-          <Image
-            src={config.iconSrc}
-            alt=""
-            width={10}
-            height={10}
-            className={`${config.iconSize ?? "w-2 h-2 sm:w-2.5 sm:h-2.5"} ${config.iconInvert ? "brightness-0 invert" : ""}`}
-            aria-hidden="true"
-          />
-        ) : config.icon ? (
-          <config.icon className="w-2 h-2 sm:w-2.5 sm:h-2.5 text-white" />
-        ) : null}
-        <span className="text-[6px] sm:text-[8px] font-semibold text-white uppercase tracking-wide">
+      {/* Status header band */}
+      <div className={`px-1.5 py-[3px] sm:px-2.5 sm:py-1 ${config.bg}`}>
+        <span className="text-[7px] sm:text-[9px] font-bold text-white uppercase tracking-wider">
           {config.label}
         </span>
       </div>
 
-      {renderContent()}
+      {/* Card body */}
+      <div className="px-1.5 pt-1 pb-0.5 sm:px-2.5 sm:pt-1.5 sm:pb-1">
+        <p className="font-bold text-slate-900 text-[9px] sm:text-[12px] leading-tight truncate">
+          {lead.restaurantName}
+        </p>
+        <div className="flex items-center gap-0.5 sm:gap-1 mt-0.5 min-w-0 overflow-hidden">
+          {lead.ownerName ? (
+            <>
+              <span className="text-slate-600 text-[7px] sm:text-[10px] truncate shrink min-w-0">
+                {lead.ownerName}
+              </span>
+              {lead.ownerPhone && (
+                <>
+                  <span className="text-slate-300 text-[7px] sm:text-[10px] shrink-0">&middot;</span>
+                  <a
+                    href={`tel:${lead.ownerPhone}`}
+                    className="text-slate-500 text-[7px] sm:text-[10px] flex items-center gap-0.5 pointer-events-auto shrink-0"
+                  >
+                    <Phone className="w-2 h-2 sm:w-2.5 sm:h-2.5 shrink-0" />
+                    <span className="hidden sm:inline whitespace-nowrap">{lead.ownerPhone}</span>
+                  </a>
+                </>
+              )}
+            </>
+          ) : (
+            <span className="text-slate-400 text-[7px] sm:text-[10px] italic">
+              Owner TBD
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Footer: neighborhood, opening, sources */}
+      <div className="px-1.5 py-[3px] sm:px-2.5 sm:py-1 bg-slate-50 border-t border-slate-100">
+        <div className="flex items-center justify-between gap-1 mb-0.5 min-w-0">
+          <span className="flex items-center gap-0.5 text-slate-400 text-[7px] sm:text-[9px] min-w-0 truncate">
+            <MapPin className="w-2 h-2 sm:w-2.5 sm:h-2.5 shrink-0" />
+            <span className="truncate">{lead.neighborhood}</span>
+          </span>
+          <span className="text-[7px] sm:text-[9px] text-emerald-600 font-medium shrink-0 whitespace-nowrap">
+            {openingText}
+          </span>
+        </div>
+        <SourcePills sources={lead.sources} />
+      </div>
 
       {/* Triangle pointer */}
       <div className="absolute bottom-[-5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-slate-200 bg-white" />
@@ -226,5 +137,4 @@ export function MapSignalCard({ restaurant }: MapSignalCardProps) {
   );
 }
 
-export { signalConfig };
-export default MapSignalCard;
+export default MapLeadCard;

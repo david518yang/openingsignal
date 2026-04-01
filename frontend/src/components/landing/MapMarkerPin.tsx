@@ -1,33 +1,27 @@
 "use client";
 
-import { SignalType } from "./MapSignalCard";
+import { LeadStatus } from "./MapSignalCard";
 
 type MapMarkerPinProps = {
-  signalType: SignalType;
+  status: LeadStatus;
   isActive: boolean;
 };
 
-const markerColors: Record<SignalType, string> = {
-  permit: "bg-amber-500",
-  sos: "bg-slate-500",
-  instagram: "bg-pink-500",
-  yelp: "bg-[#d32323]",
-  abc: "bg-indigo-500",
-  health: "bg-emerald-500",
+const markerColors: Record<LeadStatus, string> = {
+  newly_opened: "bg-[#22c55e]",
+  opening_soon: "bg-[#f59e0b]",
+  in_planning: "bg-[#3b82f6]",
 };
 
-const pulseColors: Record<SignalType, string> = {
-  permit: "bg-amber-400",
-  sos: "bg-slate-400",
-  instagram: "bg-pink-400",
-  yelp: "bg-[#e84545]",
-  abc: "bg-indigo-400",
-  health: "bg-emerald-400",
+const pulseColors: Record<LeadStatus, string> = {
+  newly_opened: "bg-[#4ade80]",
+  opening_soon: "bg-[#fbbf24]",
+  in_planning: "bg-[#60a5fa]",
 };
 
-export function MapMarkerPin({ signalType, isActive }: MapMarkerPinProps) {
-  const baseColor = markerColors[signalType];
-  const pulseColor = pulseColors[signalType];
+export function MapMarkerPin({ status, isActive }: MapMarkerPinProps) {
+  const baseColor = markerColors[status];
+  const pulseColor = pulseColors[status];
 
   return (
     <div className="relative flex items-center justify-center">

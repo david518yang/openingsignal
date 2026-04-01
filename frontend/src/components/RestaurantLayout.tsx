@@ -199,6 +199,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     zoningFiling: false,
   });
 
+  // Exclude residential leads by default
+  const [excludeResidential, setExcludeResidential] = useState(true);
+
   // Filter button configuration with explanations
   const primaryFilters = [
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
@@ -479,6 +482,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const hasActiveFilters =
     selectedFilters.zip_code.length > 0 ||
     showRecentlyAdded ||
+    excludeResidential ||
     hasActiveQuickFilters;
   const hasActiveSort = sortBy !== "lead_priority"; // Default sort doesn't count as "active"
 
@@ -487,7 +491,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const activeFilterCount =
     selectedFilters.zip_code.length +
     activeQuickFilterCount +
-    (showRecentlyAdded ? 1 : 0);
+    (showRecentlyAdded ? 1 : 0) +
+    (excludeResidential ? 1 : 0);
 
   useEffect(() => {
     let isCancelled = false;
@@ -633,6 +638,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       zoningFiling: false,
     });
     setShowRecentlyAdded(false);
+    setExcludeResidential(false);
   };
 
   const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
@@ -1037,6 +1043,9 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
       if (!hasCub && !hasCases) return false;
     }
 
+    // Exclude residential leads (only explicit residential; NULL address_details passes through)
+    if (excludeResidential && restaurant.address_details?.zoning?.is_residential === true) return false;
+
     return true;
   });
 
@@ -1134,7 +1143,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   // Reset visible card count when filters/sort/search change
   useEffect(() => {
     setVisibleCardCount(CARDS_PER_BATCH);
-  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch more from server when we've scrolled through all client-side cards
   useEffect(() => {
@@ -1280,6 +1289,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
             zoningFiling: quickFilters.zoningFiling,
           }}
           onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
+          excludeResidential={excludeResidential}
+          onExcludeResidentialChange={setExcludeResidential}
           showMobileFloatingTrigger={false}
         />
 
@@ -1643,6 +1654,8 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
                         zoningFiling: quickFilters.zoningFiling,
                       }}
                       onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
+                      excludeResidential={excludeResidential}
+                      onExcludeResidentialChange={setExcludeResidential}
                     />
                   </PopoverContent>
                 </Popover>

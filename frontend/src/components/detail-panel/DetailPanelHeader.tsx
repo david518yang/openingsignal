@@ -200,17 +200,20 @@ export function DetailPanelHeader({
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border",
-                        restaurant.address_details.zoning.allows_food_service
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-amber-50 text-amber-700 border-amber-200"
+                        restaurant.address_details.zoning.is_residential
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
                       )}
                     >
                       <Landmark className="w-3 h-3 flex-shrink-0" />
-                      {restaurant.address_details.zoning.zone_code} &middot;{" "}
-                      {restaurant.address_details.zoning.classification} &middot;{" "}
-                      {restaurant.address_details.zoning.allows_food_service
-                        ? "Food OK"
-                        : "No Food"}
+                      {restaurant.address_details.zoning.details?.code && (
+                        <>{restaurant.address_details.zoning.details.code} &middot;{" "}</>
+                      )}
+                      {restaurant.address_details.zoning.is_residential
+                        ? "Residential"
+                        : restaurant.address_details.zoning.classification === "unknown"
+                          ? "Unknown"
+                          : "Commercial"}
                     </span>
                   )}
               </div>
