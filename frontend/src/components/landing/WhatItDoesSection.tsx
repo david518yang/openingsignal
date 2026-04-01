@@ -77,7 +77,7 @@ export default function WhatItDoesSection() {
         return (
           <motion.div
             key={index}
-            className="border-b border-slate-200/60 py-12 sm:py-16 lg:py-20 last:border-0"
+            className="border-b border-slate-200/60 py-10 sm:py-14 lg:py-16 last:border-0"
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
             viewport={{ once: true, amount: 0.2 }}
@@ -85,48 +85,41 @@ export default function WhatItDoesSection() {
               duration: prefersReducedMotion ? 0 : 0.4,
             }}
           >
-            <div
-              className={`grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-0 ${
-                isEven ? "" : ""
-              }`}
-            >
-              {/* Text column */}
+            {/* Constrain to max-w-7xl so content doesn't spread on ultrawide */}
+            <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-12">
               <div
-                className={`px-6 sm:px-8 lg:col-span-5 lg:px-0 ${
-                  isEven ? "lg:order-1" : "lg:order-2"
-                }`}
-                style={{
-                  paddingLeft: isEven
-                    ? "max(1.5rem, calc((100vw - 80rem) / 2 + 3.5rem))"
-                    : undefined,
-                  paddingRight: !isEven
-                    ? "max(1.5rem, calc((100vw - 80rem) / 2 + 3.5rem))"
-                    : undefined,
-                }}
+                className={`grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10 xl:gap-14`}
               >
-                <div className="flex items-center gap-2.5 mb-4">
-                  <feature.Icon className="w-5 h-5 text-slate-400" strokeWidth={1.5} />
-                  <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">
-                    {feature.label}
-                  </span>
+                {/* Text column */}
+                <div
+                  className={`lg:col-span-5 ${
+                    isEven ? "lg:order-1" : "lg:order-2"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 mb-3 sm:mb-4">
+                    <feature.Icon className="w-5 h-5 text-slate-400" strokeWidth={1.5} />
+                    <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+                      {feature.label}
+                    </span>
+                  </div>
+                  <h3 className="text-2xl sm:text-3xl lg:text-4xl xl:text-[2.75rem] font-bold text-slate-900 leading-[1.1] tracking-tight whitespace-pre-line">
+                    {feature.title}
+                  </h3>
+                  <p className="mt-3 sm:mt-4 text-slate-500 text-sm sm:text-base lg:text-lg leading-relaxed max-w-md">
+                    {feature.description}
+                  </p>
                 </div>
-                <h3 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-slate-900 leading-[1.1] tracking-tight whitespace-pre-line">
-                  {feature.title}
-                </h3>
-                <p className="mt-4 text-slate-500 text-base sm:text-lg leading-relaxed max-w-md">
-                  {feature.description}
-                </p>
-              </div>
 
-              {/* Visual column — touches viewport edge */}
-              <div
-                className={`px-6 sm:px-8 lg:col-span-7 lg:px-0 overflow-hidden ${
-                  isEven
-                    ? "lg:order-2 lg:pl-8 lg:pr-6 xl:pr-10 flex justify-center lg:justify-end"
-                    : "lg:order-1 lg:pr-8 lg:pl-6 xl:pl-10 flex justify-center lg:justify-start"
-                }`}
-              >
-                {renderVisual(feature.visual)}
+                {/* Visual column */}
+                <div
+                  className={`lg:col-span-7 flex justify-center ${
+                    isEven
+                      ? "lg:order-2 lg:justify-end"
+                      : "lg:order-1 lg:justify-start"
+                  }`}
+                >
+                  {renderVisual(feature.visual)}
+                </div>
               </div>
             </div>
           </motion.div>
