@@ -3,12 +3,25 @@
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
 
 export default function SignInPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextUrl = searchParams.get("next");
   const [isChecking, setIsChecking] = useState(true);
+
+  // Resolve the post-auth destination, honouring ?next= for deep links
+  const resolveDestination = (defaultDestination: string) => {
+    // Only allow ?next= to override if the default destination is /restaurantmap
+    // (i.e. the user is fully onboarded and paid). This prevents skipping
+    // pricing/onboarding steps via a crafted URL.
+    if (nextUrl && defaultDestination === "/restaurantmap") {
+      return nextUrl;
+    }
+    return defaultDestination;
+  };
 
   useEffect(() => {
     const checkSession = async () => {
@@ -29,7 +42,7 @@ export default function SignInPage() {
           .single();
 
         const { destination } = getPostAuthRedirectResult(profile);
-        router.replace(destination);
+        router.replace(resolveDestination(destination));
         // Don't set isChecking to false - keep showing loading while redirecting
       } else {
         setIsChecking(false);
@@ -54,14 +67,15 @@ export default function SignInPage() {
           .single();
 
         const { destination } = getPostAuthRedirectResult(profile);
-        router.replace(destination);
+        router.replace(resolveDestination(destination));
       }
     });
 
     return () => {
       subscription?.unsubscribe();
     };
-  }, [router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router, nextUrl]);
 
   if (isChecking) {
     return (

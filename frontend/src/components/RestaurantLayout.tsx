@@ -74,6 +74,7 @@ import { UserMenu } from "@/components/shared/UserMenu";
 
 interface RestaurantLayoutProps {
   jobId?: string;
+  deepLinkId?: string;
 }
 
 const LEADS_PER_PAGE = 1000;
@@ -120,7 +121,7 @@ function normalizeZipcodes(input: unknown): string[] {
   return zips.sort();
 }
 
-const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
+const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -155,6 +156,7 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
   const [detailHydrationError, setDetailHydrationError] = useState<string | null>(null);
   const [savingRestaurantIds, setSavingRestaurantIds] = useState<Set<string>>(new Set());
   const detailHydrationRequestRef = useRef(0);
+  const deepLinkHandledRef = useRef(false);
 
   const [selectedFilters, setSelectedFilters] = useState<{
     zip_code: string[];
@@ -560,6 +562,52 @@ const RestaurantLayout = ({ jobId }: RestaurantLayoutProps = {}) => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved]);
+
+  // Deep-link: auto-select restaurant from ?id= query param
+  useEffect(() => {
+    if (!deepLinkId || deepLinkHandledRef.current || loading) return;
+    deepLinkHandledRef.current = true;
+
+    const selectDeepLinkedRestaurant = async () => {
+      try {
+        // Check if it's already in the loaded restaurants
+        const existing = restaurants.find(
+          (r) => String(r.id) === deepLinkId
+        );
+        if (existing) {
+          handleRestaurantSelect(existing);
+          return;
+        }
+
+        // Check if it's in pins (for coordinates)
+        const pin = pins.find((p) => String(p.id) === deepLinkId);
+
+        // Fetch full restaurant data from API
+        const supabase = getSupabaseClient();
+        const session = supabase
+          ? (await supabase.auth.getSession()).data.session
+          : null;
+        const accessToken = session?.access_token;
+
+        const hydrated = await api.getRestaurant(deepLinkId, accessToken);
+        const restaurant: Restaurant = {
+          ...hydrated,
+          id: deepLinkId,
+          lat: pin?.lat ?? hydrated.lat,
+          lon: pin?.lon ?? hydrated.lon,
+        };
+
+        setSelectedRestaurant(restaurant);
+        openDetailPanel(restaurant);
+      } catch (err) {
+        // Fail silently — just show normal map
+        console.warn("[DeepLink] Restaurant not found:", deepLinkId, err);
+      }
+    };
+
+    selectDeepLinkedRestaurant();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepLinkId, loading]);
 
   const handleLoadMore = async () => {
     if (loading || isLoadingMore || !hasMoreOnServer) return;

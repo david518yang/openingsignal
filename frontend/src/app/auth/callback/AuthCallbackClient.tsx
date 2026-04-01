@@ -24,6 +24,10 @@ export default function AuthCallbackClient() {
       return;
     }
 
+    // Check for ?next= deep-link parameter
+    const callbackUrl = new URL(window.location.href);
+    const nextUrl = callbackUrl.searchParams.get("next");
+
     const handleSessionRedirect = async (session: Session) => {
       // Detect new user: on first sign-up, created_at and last_sign_in_at are
       // set simultaneously. On subsequent logins only last_sign_in_at updates.
@@ -63,7 +67,10 @@ export default function AuthCallbackClient() {
         .maybeSingle();
 
       const { destination } = getPostAuthRedirectResult(profile);
-      router.replace(destination);
+      // Honour deep-link redirect if user is fully onboarded
+      const finalDestination =
+        nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
+      router.replace(finalDestination);
     };
 
     const handleCallback = async () => {

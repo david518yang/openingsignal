@@ -63,6 +63,14 @@ export default function RestaurantMapGuard() {
   const routerRef = useRef(router);
   const searchParams = useSearchParams();
   const jobId = searchParams.get("jobId");
+  const deepLinkId = searchParams.get("id");
+  // Build the current full path (including query string) for post-login redirect
+  const currentPath =
+    "/restaurantmap" +
+    (searchParams.toString() ? `?${searchParams.toString()}` : "");
+  const currentPathRef = useRef(currentPath);
+  currentPathRef.current = currentPath;
+
   const [isAccessGranted, setIsAccessGranted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -102,7 +110,8 @@ export default function RestaurantMapGuard() {
     try {
       const supabase = getSupabaseClient();
       if (!supabase) {
-        routerRef.current.push("/sign-in");
+        const signInUrl = `/sign-in?next=${encodeURIComponent(currentPathRef.current)}`;
+        routerRef.current.push(signInUrl);
         if (mountedRef.current) setIsLoading(false);
         return;
       }
@@ -118,7 +127,7 @@ export default function RestaurantMapGuard() {
           const { data: { session } } = await supabase.auth.getSession();
 
           if (!session) {
-            return { action: "redirect", to: "/sign-in" };
+            return { action: "redirect", to: `/sign-in?next=${encodeURIComponent(currentPathRef.current)}` };
           }
 
           // Get user data from profiles table
@@ -183,7 +192,7 @@ export default function RestaurantMapGuard() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!session && mountedRef.current) {
-          routerRef.current.push("/sign-in");
+          routerRef.current.push(`/sign-in?next=${encodeURIComponent(currentPathRef.current)}`);
         }
       }
     );
@@ -258,5 +267,5 @@ export default function RestaurantMapGuard() {
     return <MapSkeleton />;
   }
 
-  return <RestaurantLayout jobId={jobId || undefined} />;
+  return <RestaurantLayout jobId={jobId || undefined} deepLinkId={deepLinkId || undefined} />;
 }
