@@ -4,7 +4,7 @@ import { Check, Circle } from "lucide-react";
 
 export default function LeadDetailCard() {
   return (
-    <div className="w-full max-w-xl lg:max-w-2xl bg-white border border-black/10 shadow-[0_1px_3px_rgba(0,0,0,0.05)] overflow-hidden">
+    <div className="w-full max-w-xl lg:max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-lg shadow-slate-900/5 overflow-hidden">
       {/* Header */}
       <div className="px-6 py-5 border-b border-slate-100">
         <div className="flex items-center justify-between">
@@ -13,7 +13,7 @@ export default function LeadDetailCard() {
             <p className="text-sm text-slate-400">2847 Ocean Ave, Santa Monica</p>
           </div>
           <div className="text-right">
-            <p className="text-sm font-medium text-slate-900">Mar-Apr 2026</p>
+            <p className="text-sm font-medium text-slate-900">May-Jun 2026</p>
             <p className="text-xs text-slate-400">Est. Opening</p>
           </div>
         </div>

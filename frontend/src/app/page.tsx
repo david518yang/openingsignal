@@ -3,6 +3,7 @@
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
 import HeroMap from "@/components/landing/HeroMap";
+import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -219,17 +220,13 @@ export default function LandingPage() {
               className="lg:col-span-7 lg:pr-6"
             >
               <h1 className="mt-4 text-[2.05rem] font-semibold leading-[0.98] tracking-tight sm:text-[2.7rem] lg:text-[3.15rem]">
-                <span className="block text-slate-900 md:whitespace-nowrap">
-                  Pre-Opening Restaurants.
-                </span>
+                <TextPrism />
                 <span className="mt-3 block text-emerald-500 md:whitespace-nowrap">
-                  Qualified Sales Opportunities.
+                  Qualified Sales Opportunities
                 </span>
               </h1>
               <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                OpeningSignal helps restaurant sales teams find new openings
-                early, verify buying signals, and reach the right contacts
-                before competitors do.
+                OpeningSignal provides sales teams with real time visibility into new restaurant openings through an interactive map and personalized weekly newsletters, helping them contact owners before competitors.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -310,7 +307,7 @@ export default function LandingPage() {
                     </p>
                   </div>
                   <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                    Mar 19-Apr 18
+                    May 12-Jun 8
                   </span>
                 </div>
                 <p className="mt-3.5 text-sm font-medium text-slate-800">
@@ -439,10 +436,6 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="mx-auto mt-12 max-w-7xl sm:mt-14 lg:mt-16">
-            <WhatItDoesSection />
-          </div>
-
           <motion.div
             className="mx-auto mt-12 max-w-7xl rounded-3xl border border-white/70 bg-white/80 p-3 shadow-xl shadow-slate-900/5 sm:mt-14 sm:p-5 lg:mt-16"
             initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 24 }}
@@ -470,7 +463,10 @@ export default function LandingPage() {
             </div>
             <HeroMap />
           </motion.div>
+
         </section>
+
+        <WhatItDoesSection />
 
         <section className="hidden px-4 pb-10 sm:px-8 sm:pb-14 lg:px-14">
           <div className="mx-auto max-w-7xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm lg:p-7">

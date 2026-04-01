@@ -1,70 +1,91 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { Users, Phone, Mail, BadgeCheck, Building2 } from "lucide-react";
+
+const contacts = [
+  {
+    initials: "DP",
+    initialsBg: "bg-slate-800",
+    name: "David Park",
+    role: "Owner",
+    phone: "(310) 555-0147",
+    email: "d.park@coastal.co",
+    verified: true,
+  },
+  {
+    initials: "SC",
+    initialsBg: "bg-emerald-700",
+    name: "Sarah Chen",
+    role: "General Manager",
+    phone: "(310) 555-0293",
+    email: "s.chen@coastal.co",
+    verified: true,
+  },
+];
 
 export default function EnrichmentAnimation() {
   return (
-    <div className="w-full max-w-md sm:max-w-xl lg:max-w-2xl bg-white border border-black/10 shadow-[0_1px_3px_rgba(0,0,0,0.05)] overflow-hidden">
+    <div className="w-full max-w-md sm:max-w-xl lg:max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-lg shadow-slate-900/5 overflow-hidden">
       {/* Header */}
       <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-        <div>
-          <p className="text-lg font-semibold text-slate-900">Coastal Brewing Co</p>
-          <p className="text-xs text-slate-400">2847 Ocean Ave, Santa Monica</p>
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center">
+            <Building2 className="w-4.5 h-4.5 text-slate-600" />
+          </div>
+          <div>
+            <p className="text-base font-semibold text-slate-900">Coastal Brewing Co</p>
+            <p className="text-xs text-slate-400">2847 Ocean Ave, Santa Monica</p>
+          </div>
         </div>
-        <div className="flex items-center gap-1 text-emerald-600 bg-emerald-50 px-2 py-1">
+        <div className="flex items-center gap-1.5 text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
           <Users className="w-3.5 h-3.5" />
-          <span className="text-xs font-medium">2 contacts</span>
+          <span className="text-xs font-semibold">2 contacts</span>
         </div>
       </div>
 
-      {/* Contacts Grid */}
-      <div className="p-3 sm:p-4">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          {/* Contact 1 - David Park */}
-          <div className="border border-slate-100 p-3 sm:p-4">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 bg-slate-800 flex items-center justify-center text-white font-mono text-[10px] sm:text-xs shrink-0">
-                DP
+      {/* Contacts */}
+      <div className="p-4 sm:p-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {contacts.map((contact) => (
+            <div
+              key={contact.name}
+              className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 hover:border-slate-200 transition-colors"
+            >
+              {/* Avatar + Name */}
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-10 h-10 ${contact.initialsBg} rounded-xl flex items-center justify-center text-white font-mono text-xs shrink-0`}
+                >
+                  {contact.initials}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-semibold text-slate-900 text-sm">{contact.name}</p>
+                    {contact.verified && (
+                      <BadgeCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-400">{contact.role}</p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <p className="font-medium text-slate-900 text-sm sm:text-base">David Park</p>
-                <p className="text-[10px] sm:text-xs text-slate-400">Owner</p>
-              </div>
-            </div>
-            <div className="mt-1.5 sm:mt-2 pt-1.5 sm:pt-2 border-t border-slate-100 space-y-0.5 sm:space-y-1">
-              <div className="flex items-center justify-between text-[10px] sm:text-xs">
-                <span className="text-slate-400">Phone</span>
-                <span className="font-mono text-slate-700">(310) 555-0147</span>
-              </div>
-              <div className="flex items-center justify-between text-[10px] sm:text-xs">
-                <span className="text-slate-400">Email</span>
-                <span className="font-mono text-slate-700 truncate ml-1">d.park@coastal.co</span>
-              </div>
-            </div>
-          </div>
 
-          {/* Contact 2 - Sarah Chen */}
-          <div className="border border-slate-100 p-3 sm:p-4">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 bg-emerald-700 flex items-center justify-center text-white font-mono text-[10px] sm:text-xs shrink-0">
-                SC
-              </div>
-              <div className="min-w-0">
-                <p className="font-medium text-slate-900 text-sm sm:text-base">Sarah Chen</p>
-                <p className="text-[10px] sm:text-xs text-slate-400 truncate">General Manager</p>
-              </div>
-            </div>
-            <div className="mt-1.5 sm:mt-2 pt-1.5 sm:pt-2 border-t border-slate-100 space-y-0.5 sm:space-y-1">
-              <div className="flex items-center justify-between text-[10px] sm:text-xs">
-                <span className="text-slate-400">Phone</span>
-                <span className="font-mono text-slate-700">(310) 555-0293</span>
-              </div>
-              <div className="flex items-center justify-between text-[10px] sm:text-xs">
-                <span className="text-slate-400">Email</span>
-                <span className="font-mono text-slate-700 truncate ml-1">s.chen@coastal.co</span>
+              {/* Contact details */}
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <div className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                    <Phone className="w-3 h-3 text-slate-500" />
+                  </div>
+                  <span className="font-mono text-slate-700">{contact.phone}</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <div className="w-6 h-6 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                    <Mail className="w-3 h-3 text-slate-500" />
+                  </div>
+                  <span className="font-mono text-slate-700 truncate">{contact.email}</span>
+                </div>
               </div>
             </div>
-          </div>
+          ))}
         </div>
       </div>
     </div>
