@@ -697,6 +697,8 @@ export type RestaurantOpeningPillStatus =
   | "operational"
   | "confirmed_open"
   | "pre_open"
+  | "opening_soon"
+  | "emerging"
   | "unsure"
   | "closed"
   | "other";
@@ -747,6 +749,32 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
       status: "operational",
       label: "Newly Operational",
       tooltip: "This restaurant has recently become operational.",
+    };
+  }
+
+  if (operationalStatus === "opening-soon" || operationalStatus === "imminent") {
+    const openingWindow = getRestaurantOpeningWindow(restaurant);
+    const windowLabel = formatOpeningWindowForTooltip(
+      openingWindow.start,
+      openingWindow.end
+    );
+    return {
+      status: "opening_soon",
+      label: operationalStatus === "imminent" ? "Imminent" : "Opening Soon",
+      tooltip: windowLabel
+        ? `Expected to open: ${windowLabel}.`
+        : "This restaurant is expected to open soon.",
+    };
+  }
+
+  if (operationalStatus === "emerging" || operationalStatus === "detected") {
+    return {
+      status: "emerging",
+      label: operationalStatus === "detected" ? "Detected" : "Emerging",
+      tooltip:
+        operationalStatus === "detected"
+          ? "A new restaurant location has been detected."
+          : "Early-stage signals suggest a restaurant may be opening here.",
     };
   }
 
@@ -808,3 +836,14 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
     tooltip: "No clear opening status signal is currently available.",
   };
 }
+
+export const OPENING_PILL_STYLES: Record<RestaurantOpeningPillStatus, string> = {
+  operational: "bg-emerald-100 text-emerald-700 border border-emerald-200",
+  confirmed_open: "bg-teal-100 text-teal-700 border border-teal-200",
+  pre_open: "bg-blue-50 text-blue-700 border border-blue-200",
+  opening_soon: "bg-violet-50 text-violet-700 border border-violet-200",
+  emerging: "bg-cyan-50 text-cyan-700 border border-cyan-200",
+  unsure: "bg-amber-50 text-amber-700 border border-amber-200",
+  closed: "bg-rose-50 text-rose-700 border border-rose-200",
+  other: "bg-slate-100 text-slate-700 border border-slate-200",
+};

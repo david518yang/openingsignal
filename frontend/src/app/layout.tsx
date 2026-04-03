@@ -6,6 +6,7 @@ import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
 import { TransitionProvider } from "../components/TransitionProvider";
 import SettingsModalHost from "../components/settings/SettingsModalHost";
+import { TooltipProvider } from "../components/ui/tooltip";
 import { Toaster } from "../components/ui/sonner";
 import "./globals.css";
 
@@ -48,16 +49,18 @@ export default function RootLayout({
           <MixpanelProvider />
         </Suspense>
         <TransitionProvider>
-          <ProfileInitializer>
-            <Suspense fallback={null}>
-              <SettingsModalHost />
-            </Suspense>
-            <Suspense fallback={null}>
-              <BottomSidebar />
-            </Suspense>
-            <Toaster />
-            {children}
-          </ProfileInitializer>
+          <TooltipProvider delayDuration={300}>
+            <ProfileInitializer>
+              <Suspense fallback={null}>
+                <SettingsModalHost />
+              </Suspense>
+              <Suspense fallback={null}>
+                <BottomSidebar />
+              </Suspense>
+              <Toaster />
+              {children}
+            </ProfileInitializer>
+          </TooltipProvider>
         </TransitionProvider>
       </body>
     </html>

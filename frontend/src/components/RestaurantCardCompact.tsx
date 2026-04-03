@@ -8,11 +8,12 @@ import { calculateSignalStrength } from "@/lib/signal-strength";
 import {
   getRestaurantOpeningPill,
   getRestaurantOpeningWindow,
-  type RestaurantOpeningPillStatus,
+  OPENING_PILL_STYLES,
 } from "@/lib/opening-estimate";
 import { PipelineStage } from "@/types/pipeline";
 import { PipelineStageBadge } from "./PipelineStageBadge";
 import { Badge } from "./ui/badge";
+import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import {
   MapPin,
   Phone,
@@ -208,14 +209,6 @@ function getDisplayName(restaurant: Restaurant): string {
   );
 }
 
-const OPENING_PILL_STYLES: Record<RestaurantOpeningPillStatus, string> = {
-  operational: "bg-emerald-100 text-emerald-700 border border-emerald-200",
-  confirmed_open: "bg-teal-100 text-teal-700 border border-teal-200",
-  pre_open: "bg-blue-50 text-blue-700 border border-blue-200",
-  unsure: "bg-amber-50 text-amber-700 border border-amber-200",
-  closed: "bg-rose-50 text-rose-700 border border-rose-200",
-  other: "bg-slate-100 text-slate-700 border border-slate-200",
-};
 
 function formatSnakeCaseLabel(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -507,22 +500,24 @@ export function RestaurantCardCompact({
 
             <div className="flex items-start flex-shrink-0">
               {/* Opening Status Badge */}
-              <div className="relative group/date flex-shrink-0">
-                <div
-                  className={cn(
-                    "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium",
-                    OPENING_PILL_STYLES[openingPill.status]
-                  )}
-                >
-                  <OpeningBadgeIcon className="w-2.5 h-2.5" />
-                  <span>{openingPill.label}</span>
-                </div>
-                {openingBadgeTooltip && (
-                  <div className="absolute bottom-full right-0 mb-1 px-2 py-1 bg-gray-900 text-white text-[10px] rounded whitespace-nowrap opacity-0 group-hover/date:opacity-100 transition-opacity pointer-events-none z-10">
-                    {openingBadgeTooltip}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div
+                    className={cn(
+                      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium cursor-default flex-shrink-0",
+                      OPENING_PILL_STYLES[openingPill.status]
+                    )}
+                  >
+                    <OpeningBadgeIcon className="w-2.5 h-2.5" />
+                    <span>{openingPill.label}</span>
                   </div>
+                </TooltipTrigger>
+                {openingBadgeTooltip && (
+                  <TooltipContent side="bottom" className="text-[10px] max-w-xs">
+                    {openingBadgeTooltip}
+                  </TooltipContent>
                 )}
-              </div>
+              </Tooltip>
             </div>
           </div>
 

@@ -5,8 +5,15 @@ import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { PipelineStage } from "@/types/pipeline";
 import { cn } from "@/lib/utils";
+import {
+  getRestaurantOpeningPill,
+  OPENING_PILL_STYLES,
+} from "@/lib/opening-estimate";
 import { SignalStrengthIndicator } from "../SignalStrengthIndicator";
 import { PipelineStageBadge } from "../PipelineStageBadge";
+import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
+import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { formatDate, formatMonthYear, getDisplayName } from "./helpers";
 import {
   MapPin,
@@ -17,6 +24,8 @@ import {
   Loader2,
   Bookmark,
   BookmarkCheck,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 
 interface DetailPanelHeaderProps {
@@ -78,6 +87,13 @@ export function DetailPanelHeader({
     return start || end || null;
   })();
 
+  const openingPill = getRestaurantOpeningPill(restaurant);
+  const showOpeningPill = !isPermanentlyClosed && openingPill.status !== "other";
+  const OpeningPillIcon =
+    openingPill.status === "operational" || openingPill.status === "confirmed_open"
+      ? CheckCircle2
+      : Clock;
+
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
     setIsUpdating(true);
@@ -128,24 +144,25 @@ export function DetailPanelHeader({
               Est: {openingEstimateDisplay}
             </span>
           )}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+            className="h-8 w-8 rounded-lg"
             aria-label="Close detail panel"
           >
             <X className="w-5 h-5 text-gray-500" />
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Permanently closed banner */}
       {isPermanentlyClosed && (
         <div className="flex items-center gap-1.5 mb-1.5">
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-semibold rounded-full border border-red-200">
+          <Badge variant="destructive" className="gap-1 rounded-full bg-red-100 text-red-700 border-red-200 hover:bg-red-100">
             <X className="w-3 h-3" />
             Permanently Closed
-          </span>
+          </Badge>
         </div>
       )}
 
@@ -296,6 +313,27 @@ export function DetailPanelHeader({
           showLabel
           size="sm"
         />
+
+        {showOpeningPill && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div
+                className={cn(
+                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium cursor-default",
+                  OPENING_PILL_STYLES[openingPill.status]
+                )}
+              >
+                <OpeningPillIcon className="w-2.5 h-2.5" />
+                <span>{openingPill.label}</span>
+              </div>
+            </TooltipTrigger>
+            {openingPill.tooltip && (
+              <TooltipContent side="bottom" className="text-xs max-w-xs">
+                {openingPill.tooltip}
+              </TooltipContent>
+            )}
+          </Tooltip>
+        )}
       </div>
 
       {/* Hydration indicator */}
