@@ -1067,10 +1067,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     // Apply quick filters - Primary
     if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
     if (quickFilters.notOpenYet) {
-      // "Not Open" should only show actionable pre-open leads.
-      // Explicitly exclude operational/confirmed-open/closed/other statuses.
+      // "Not Open" shows all pre-operational leads: pre_open, opening_soon,
+      // imminent, detected/emerging, and unsure.
       const openingStatus = getRestaurantOpeningPill(restaurant).status;
-      if (openingStatus !== "pre_open" && openingStatus !== "unsure") {
+      const allowedStatuses = new Set(["pre_open", "unsure", "opening_soon", "emerging"]);
+      if (!allowedStatuses.has(openingStatus)) {
         return false;
       }
 
