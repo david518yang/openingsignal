@@ -38,6 +38,7 @@ import {
   Eye,
   AlertTriangle,
   Rss,
+  Briefcase,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -70,6 +71,7 @@ const typeAccentColors: Record<string, string> = {
   opening_analysis: "border-l-yellow-400",
   manual_audit: "border-l-red-400",
   media_feed: "border-l-rose-400",
+  job_postings: "border-l-purple-400",
 };
 
 type CanonicalEvidenceSource = Record<string, unknown> | null;
@@ -2339,6 +2341,106 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   {tag}
                 </Badge>
               ))}
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  // --- Job Postings ---
+  const evidenceJobPostings = evidence?.job_postings;
+  if (evidenceJobPostings?.jobs?.length > 0) {
+    const jobs = evidenceJobPostings.jobs as Array<{
+      title: string;
+      employment_type: string;
+      posted_days_ago: number;
+    }>;
+    const jobCount = evidenceJobPostings.job_count ?? jobs.length;
+    const entityStatus = evidenceJobPostings.entity_status as string | undefined;
+    const parentGroup = evidenceJobPostings.parent_group as string | null | undefined;
+    const mostRecentDay = Math.min(...jobs.map((j) => j.posted_days_ago));
+    const sortDate = mostRecentDay >= 0
+      ? new Date(Date.now() - mostRecentDay * 86400000).toISOString()
+      : null;
+
+    const entityName = evidenceJobPostings.entity_name as string | undefined;
+    const segment = evidenceJobPostings.segment as string | undefined;
+    const platform = evidenceJobPostings.platform as string | undefined;
+    const sourceName = platform
+      ? platform.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
+      : "Culinary Agents";
+
+    cards.push({
+      type: "job_postings",
+      date: sortDate,
+      sortOrder: 0,
+      render: () => (
+        <div key="job_postings">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex items-center gap-1.5">
+              <Briefcase className="w-3.5 h-3.5 text-purple-500" />
+              <span className="text-xs font-semibold text-gray-800">Job Postings</span>
+              <span className="text-[11px] text-gray-400">via {sourceName}</span>
+            </div>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200">
+              {jobCount} {jobCount === 1 ? "job" : "jobs"}
+            </span>
+          </div>
+
+          {/* Entity info */}
+          <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+            {entityStatus === "opening_soon" && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                opening soon
+              </span>
+            )}
+            {segment && (
+              <span className="text-[11px] text-gray-400">{segment}</span>
+            )}
+          </div>
+
+          {/* Business entities */}
+          {(entityName || parentGroup) && (
+            <div className="mb-2 space-y-0.5">
+              {parentGroup && (
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <Building2 className="w-3 h-3 text-gray-400" />
+                  <span className="text-gray-500">Parent group:</span>
+                  <span className="font-medium text-gray-700">{parentGroup}</span>
+                </div>
+              )}
+              {entityName && (
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <Store className="w-3 h-3 text-gray-400" />
+                  <span className="text-gray-500">{parentGroup ? "Hiring as:" : "Entity:"}</span>
+                  <span className="font-medium text-gray-700">{entityName}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Job pills */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {jobs.map((job, idx) => (
+              <span
+                key={idx}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium shadow-sm",
+                  job.employment_type === "part_time"
+                    ? "bg-gray-50 text-gray-400 border border-dashed border-gray-300"
+                    : "bg-purple-50 text-purple-700 border border-purple-200"
+                )}
+              >
+                {job.title}
+                <span className={cn(
+                  "text-[10px] font-normal",
+                  job.employment_type === "part_time" ? "text-gray-400" : "text-purple-400"
+                )}>
+                  {job.posted_days_ago}d ago
+                </span>
+              </span>
+            ))}
           </div>
         </div>
       ),
