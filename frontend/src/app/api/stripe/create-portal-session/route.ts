@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient } from "@/lib/supabase-server";
 
@@ -58,7 +59,16 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ url: portal.url });
   } catch (error) {
-    console.error("Error creating portal session:", error);
+    const err = error as Error & { raw?: { code?: string; message?: string } };
+    console.error("Error creating portal session:", {
+      message: err?.message,
+      stripeCode: err?.raw?.code,
+      stripeMessage: err?.raw?.message,
+      stack: err?.stack,
+    });
+    Sentry.captureException(error, {
+      tags: { route: "stripe/create-portal-session" },
+    });
     return NextResponse.json(
       { error: "Failed to create portal session" },
       { status: 500 }

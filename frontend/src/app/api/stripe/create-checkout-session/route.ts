@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import Mixpanel from "mixpanel";
+import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 
@@ -253,7 +254,20 @@ export async function POST(req: NextRequest) {
       url: session.url,
     });
   } catch (error) {
-    console.error("Stripe checkout session error:", error);
+    const err = error as Error & { raw?: { code?: string; message?: string } };
+    // Log full details so they show up in Vercel runtime logs
+    console.error("Stripe checkout session error:", {
+      message: err?.message,
+      name: err?.name,
+      stripeCode: err?.raw?.code,
+      stripeMessage: err?.raw?.message,
+      stack: err?.stack,
+    });
+    // Also send to Sentry — this catch block would otherwise swallow the error
+    // and never reach Sentry's auto-instrumentation.
+    Sentry.captureException(error, {
+      tags: { route: "stripe/create-checkout-session" },
+    });
     return NextResponse.json(
       { error: "Failed to create checkout session" },
       { status: 500 }

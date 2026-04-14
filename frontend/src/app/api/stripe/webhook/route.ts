@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import Mixpanel from "mixpanel";
+import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 
@@ -536,7 +537,16 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ received: true });
   } catch (e) {
-    console.error("Stripe webhook handler error:", e);
+    const err = e as Error & { raw?: { code?: string; message?: string } };
+    console.error("Stripe webhook handler error:", {
+      message: err?.message,
+      stripeCode: err?.raw?.code,
+      stripeMessage: err?.raw?.message,
+      stack: err?.stack,
+    });
+    Sentry.captureException(e, {
+      tags: { route: "stripe/webhook" },
+    });
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }

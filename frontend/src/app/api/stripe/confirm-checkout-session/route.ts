@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
@@ -153,7 +154,16 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ confirmed, tier });
   } catch (e) {
-    console.error("Confirm checkout session error:", e);
+    const err = e as Error & { raw?: { code?: string; message?: string } };
+    console.error("Confirm checkout session error:", {
+      message: err?.message,
+      stripeCode: err?.raw?.code,
+      stripeMessage: err?.raw?.message,
+      stack: err?.stack,
+    });
+    Sentry.captureException(e, {
+      tags: { route: "stripe/confirm-checkout-session" },
+    });
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }
