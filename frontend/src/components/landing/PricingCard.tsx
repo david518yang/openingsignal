@@ -84,8 +84,12 @@ const tiers: Record<"pro" | "team", TierConfig> = {
     kicker: "For teams",
     description:
       "Unlimited territories, priority support, & dedicated onboarding. Built for teams that scale",
-    monthlyPrice: 89,
-    annualPrice: 64,
+    // $45/seat/mo · $450/seat/yr (same 2-months-free discount as Pro).
+    // Min 5 seats is enforced server-side in create-checkout-session.
+    monthlyPrice: 45,
+    annualPrice: 38, // displayed per-seat per-month when billed annually
+    annualBilledTotalUsd: 450, // per-seat annual bill
+    annualDisplayPerMonth: 38,
     perUser: true,
     minSeats: 5,
     features: [
@@ -123,9 +127,12 @@ export default function PricingCard({
     : tierData.monthlyPrice;
   const referralPrice = Math.round(currentPrice / 2);
   const totalPrice = isTeam ? currentPrice * seats : currentPrice;
-  const annualTotal = isTeam
-    ? tierData.annualPrice * 12 * seats
-    : (tierData.annualBilledTotalUsd ?? tierData.annualPrice * 12);
+  // Prefer the exact annual bill (annualBilledTotalUsd) over
+  // annualPrice * 12 so rounding of the displayed per-month figure
+  // doesn't inflate the quoted annual total.
+  const annualPerSeat =
+    tierData.annualBilledTotalUsd ?? tierData.annualPrice * 12;
+  const annualTotal = isTeam ? annualPerSeat * seats : annualPerSeat;
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
   const hasActiveSubscription =
     !normalizedStatus ||
