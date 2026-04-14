@@ -89,6 +89,20 @@ export default function AuthCallbackClient() {
       if (code) {
         const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
         if (exchangeError) {
+          // Common cause: PKCE code verifier missing because the link was
+          // opened in a different browser/tab than sign-up, or localStorage
+          // was cleared. If the user already has a live session (e.g. the
+          // original tab completed sign-in), fall through to that instead
+          // of bouncing them to /sign-in.
+          const { data: existing } = await supabase.auth.getSession();
+          if (existing.session) {
+            console.warn(
+              "Code exchange failed but session already exists, proceeding:",
+              exchangeError.message
+            );
+            await handleSessionRedirect(existing.session);
+            return;
+          }
           console.error("Code exchange failed:", exchangeError);
           router.replace("/sign-in");
           return;
