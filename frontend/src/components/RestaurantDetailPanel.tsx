@@ -82,11 +82,19 @@ export function RestaurantDetailPanel({
   if (!restaurant || !signalBreakdown) return null;
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    // modal={false} keeps the rest of the page (map + lead list) interactive
+    // while the panel is open — Radix's default modal behavior otherwise
+    // applies pointer-events:none to all siblings and locks body scroll.
+    <Sheet modal={false} open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
         showCloseButton={false}
         showOverlay={false}
+        // Don't auto-close when the user clicks the map or lead list behind
+        // the panel — those clicks are meant to interact with the map, not
+        // dismiss the panel. The X button is still wired up to onClose.
+        onInteractOutside={(e) => e.preventDefault()}
+        onPointerDownOutside={(e) => e.preventDefault()}
         className="left-2 right-2 top-2 bottom-2 flex w-auto max-w-none flex-col rounded-xl border border-gray-200 bg-white p-0 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl"
       >
         <DetailPanelHeader
