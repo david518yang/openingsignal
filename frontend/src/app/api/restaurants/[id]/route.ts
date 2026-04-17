@@ -419,7 +419,12 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   });
   const emails = safeArray(row.emails);
   const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
-  const tags = safeArray(row.tags).filter((t: unknown): t is string => typeof t === "string");
+  // Hide internal system/provenance tags from the user-facing API. These tags
+  // are used by backend agents (hard-lock protection, sync-proposer state,
+  // resolver attempts) and should never render in the frontend.
+  const tags = safeArray(row.tags)
+    .filter((t: unknown): t is string => typeof t === "string")
+    .filter((t) => !t.startsWith("sys_") && !t.startsWith("sync:"));
 
   const evidenceAddress =
     evidence && typeof evidence === "object" && "google_maps" in evidence

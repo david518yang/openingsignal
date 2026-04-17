@@ -139,7 +139,12 @@ function normalizeRestaurantRow(
   });
   const emails = safeArray(row.emails);
   const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
-  const tags = safeArray(row.tags).filter((t: unknown): t is string => typeof t === "string");
+  // Hide internal system/provenance tags from the user-facing API. These tags
+  // are used by backend agents (hard-lock protection, sync-proposer state,
+  // resolver attempts) and should never render in the frontend.
+  const tags = safeArray(row.tags)
+    .filter((t: unknown): t is string => typeof t === "string")
+    .filter((t) => !t.startsWith("sys_") && !t.startsWith("sync:"));
 
   const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
   const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
