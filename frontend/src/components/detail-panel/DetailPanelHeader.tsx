@@ -213,26 +213,54 @@ export function DetailPanelHeader({
                 </span>
                 {/* Zoning badge inline */}
                 {restaurant.address_details?.zoning &&
-                  !restaurant.address_details.zoning.error && (
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border",
-                        restaurant.address_details.zoning.is_residential
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      )}
-                    >
-                      <Landmark className="w-3 h-3 flex-shrink-0" />
-                      {restaurant.address_details.zoning.details?.code && (
-                        <>{restaurant.address_details.zoning.details.code} &middot;{" "}</>
-                      )}
-                      {restaurant.address_details.zoning.is_residential
-                        ? "Residential"
-                        : restaurant.address_details.zoning.classification === "unknown"
-                          ? "Unknown"
-                          : "Commercial"}
-                    </span>
-                  )}
+                  !restaurant.address_details.zoning.error && (() => {
+                    const zoning = restaurant.address_details!.zoning!;
+                    const rawClass = (zoning.classification || "").toLowerCase();
+                    const baseClass = rawClass.split(":")[0];
+                    const isResidential = zoning.is_residential === true || baseClass === "residential";
+                    const nonCommercial = new Set([
+                      "manufacturing",
+                      "industrial",
+                      "agriculture",
+                      "non_commercial",
+                    ]);
+                    const ambiguous = new Set(["unknown", "other", "mixed_use"]);
+                    const tone = isResidential || nonCommercial.has(baseClass)
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : ambiguous.has(baseClass)
+                        ? "bg-gray-50 text-gray-600 border-gray-200"
+                        : "bg-emerald-50 text-emerald-700 border-emerald-200";
+                    const labelMap: Record<string, string> = {
+                      residential: "Residential",
+                      commercial: "Commercial",
+                      mixed_use: "Mixed Use",
+                      industrial: "Industrial",
+                      manufacturing: "Manufacturing",
+                      agriculture: "Agriculture",
+                      non_commercial: "Non-Commercial",
+                      other: "Other",
+                      unknown: "Unknown",
+                    };
+                    const label = isResidential
+                      ? "Residential"
+                      : labelMap[baseClass] ?? (baseClass
+                          ? baseClass.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+                          : "Unknown");
+                    return (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border",
+                          tone
+                        )}
+                      >
+                        <Landmark className="w-3 h-3 flex-shrink-0" />
+                        {zoning.details?.code && (
+                          <>{zoning.details.code} &middot;{" "}</>
+                        )}
+                        {label}
+                      </span>
+                    );
+                  })()}
               </div>
             </div>
             {/* Compact icon buttons */}

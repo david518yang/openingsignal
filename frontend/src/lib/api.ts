@@ -164,7 +164,7 @@ export interface Restaurant {
   address_details?: {
     zoning?: {
       is_residential: boolean;
-      classification: string; // "residential" | "commercial" | "mixed_use" | "unknown"
+      classification: string; // "residential" | "commercial" | "mixed_use" | "industrial" | "manufacturing" | "agriculture" | "non_commercial" | "other" | "unknown"
       source: string; // e.g. "ca_gplu", "geocodio", "none"
       details: {
         code?: string;

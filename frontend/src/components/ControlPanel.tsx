@@ -40,8 +40,8 @@ interface ControlPanelProps {
     zoningFiling: boolean;
   };
   onQuickFilterChange?: (key: string, value: boolean) => void;
-  excludeResidential?: boolean;
-  onExcludeResidentialChange?: (value: boolean) => void;
+  excludeNonCommercial?: boolean;
+  onExcludeNonCommercialChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
 }
 
@@ -91,8 +91,8 @@ export function ControlPanel({
   userTier,
   quickFilters,
   onQuickFilterChange,
-  excludeResidential = true,
-  onExcludeResidentialChange,
+  excludeNonCommercial = true,
+  onExcludeNonCommercialChange,
   showMobileFloatingTrigger = true,
 }: ControlPanelProps) {
   const [expandedSections, setExpandedSections] = useState<{
@@ -321,23 +321,23 @@ export function ControlPanel({
                 )}
               </div>
 
-              {/* Exclude Residential Filter - Mobile */}
+              {/* Exclude Non-Commercial Filter - Mobile */}
               <div className="border border-gray-200 rounded-lg overflow-hidden">
                 <label className="w-full flex items-center gap-2 p-3 hover:bg-gray-50 transition-colors bg-gray-50 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={excludeResidential}
+                    checked={excludeNonCommercial}
                     onChange={(e) =>
-                      onExcludeResidentialChange?.(e.target.checked)
+                      onExcludeNonCommercialChange?.(e.target.checked)
                     }
                     className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
                   />
                   <div className="flex-1">
                     <span className="font-semibold text-gray-900 text-sm">
-                      Exclude Residential
+                      Exclude Non-Commercial
                     </span>
                     <span className="text-xs text-gray-500 block mt-0.5">
-                      Hide leads at residential addresses
+                      Hide leads at residential and non-commercial addresses
                     </span>
                   </div>
                 </label>
@@ -482,23 +482,23 @@ export function ControlPanel({
               )}
             </div>
 
-            {/* Exclude Residential Filter */}
+            {/* Exclude Non-Commercial Filter */}
             <div className="pt-3 border-t border-gray-200 space-y-2">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={excludeResidential}
+                  checked={excludeNonCommercial}
                   onChange={(e) =>
-                    onExcludeResidentialChange?.(e.target.checked)
+                    onExcludeNonCommercialChange?.(e.target.checked)
                   }
                   className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
                 />
                 <div>
                   <h3 className="text-sm font-semibold text-gray-900">
-                    Exclude Residential
+                    Exclude Non-Commercial
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Hide leads at residential addresses
+                    Hide leads at residential and non-commercial addresses
                   </p>
                 </div>
               </label>
