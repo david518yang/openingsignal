@@ -920,6 +920,56 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       const numericScore = typeof score === "number" ? score : typeof score === "string" ? Number(score) : undefined;
       const validScore = numericScore !== undefined && Number.isFinite(numericScore) ? numericScore : undefined;
 
+      const rawDescription: string =
+        (typeof inspection.description === "string" && inspection.description.trim()) ||
+        (typeof inspection.inspection_type === "string" && inspection.inspection_type.trim()) ||
+        "";
+      const cardTitle = (() => {
+        const d = rawDescription.toUpperCase();
+        if (/PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(d)) return "Health Plan Review";
+        if (/\bCOMMISSARY\b/.test(d)) return "Commissary Permit";
+        if (/\bMOBILE\b|FOOD TRUCK/.test(d)) return "Mobile Food Permit";
+        if (/RE0?\d|RE1\d|ROUTINE/.test(d)) return "Health Permit";
+        if (/WALK ?THR(U|OUGH)/.test(d)) return "Health Walkthrough";
+        return "Health Inspection";
+      })();
+      const tagMatch = rawDescription.match(/\[([^\]]+)\]/);
+      const projectTag = tagMatch ? tagMatch[1] : null; // e.g. NEW BUILD, CONVERSION, REVISION, REMODEL
+      const cleanDescription = rawDescription.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
+      const status: string | undefined =
+        typeof inspection.status === "string" ? inspection.status : undefined;
+      const recordNumber: string | undefined =
+        typeof inspection.record_number === "string" ? inspection.record_number : undefined;
+      const facilityName: string | undefined =
+        typeof inspection.facility_name === "string" && inspection.facility_name.trim()
+          ? inspection.facility_name.trim()
+          : undefined;
+      const detailHref: string | undefined =
+        typeof inspection.detail_href === "string" && /^https?:\/\//i.test(inspection.detail_href)
+          ? inspection.detail_href
+          : undefined;
+
+      const STATUS_STYLES: Record<string, string> = {
+        issued: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        active: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "awaiting final inspection": "bg-blue-50 text-blue-700 border-blue-200",
+        "ready to issue": "bg-blue-50 text-blue-700 border-blue-200",
+        "in review": "bg-sky-50 text-sky-700 border-sky-200",
+        "design in review": "bg-sky-50 text-sky-700 border-sky-200",
+        "application accepted": "bg-sky-50 text-sky-700 border-sky-200",
+        "additional info received": "bg-amber-50 text-amber-700 border-amber-200",
+        "additional info required": "bg-amber-50 text-amber-700 border-amber-200",
+        "revisions required": "bg-amber-50 text-amber-700 border-amber-200",
+        "pending hourly fees": "bg-amber-50 text-amber-700 border-amber-200",
+        pending: "bg-gray-100 text-gray-700 border-gray-200",
+        withdrawn: "bg-gray-100 text-gray-500 border-gray-200",
+        void: "bg-gray-100 text-gray-500 border-gray-200",
+        cancelled: "bg-gray-100 text-gray-500 border-gray-200",
+      };
+      const statusClass = status
+        ? STATUS_STYLES[status.toLowerCase()] ?? "bg-gray-100 text-gray-700 border-gray-200"
+        : "";
+
       cards.push({
         type: "health_inspection",
         date: inspectionDate || null,
@@ -928,10 +978,23 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           <div key={`health-${idx}`}>
             <CardHeader
               icon={HeartPulse}
-              title="Health Inspection"
+              title={cardTitle}
               date={inspectionDate}
             />
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {projectTag && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  {projectTag}
+                </span>
+              )}
+              {status && (
+                <span className={cn(
+                  "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border",
+                  statusClass
+                )}>
+                  {status}
+                </span>
+              )}
               {grade && (
                 <span
                   className={cn(
@@ -950,6 +1013,29 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 <span className="text-gray-600">Score: {validScore}</span>
               )}
             </div>
+            {cleanDescription && (
+              <p className="text-[11px] text-gray-600 mt-1">{cleanDescription}</p>
+            )}
+            {facilityName && facilityName.toLowerCase() !== (restaurant.restaurant_name || "").toLowerCase() && (
+              <p className="text-[11px] text-gray-500 mt-1">Facility: {facilityName}</p>
+            )}
+            {(recordNumber || detailHref) && (
+              <div className="flex items-center gap-2 mt-0.5">
+                {recordNumber && (
+                  <span className="text-[10px] text-gray-400 font-mono">{recordNumber}</span>
+                )}
+                {detailHref && (
+                  <a
+                    href={detailHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline"
+                  >
+                    View source ↗
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         ),
       });

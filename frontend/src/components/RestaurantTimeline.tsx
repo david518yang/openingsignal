@@ -124,7 +124,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
-  // Health Inspection - show first routine inspection chronologically
+  // Health Inspection - show first inspection chronologically
   const health = (restaurant.evidence as any)?.health_inspection?.inspections;
   if (health && Array.isArray(health) && health.length > 0) {
     const sortedHealth = [...health].sort((a: any, b: any) => {
@@ -135,13 +135,35 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     const firstInspection = sortedHealth[0];
     const inspectionDate = firstInspection.inspection_date || firstInspection.date;
     const grade = firstInspection.grade || firstInspection.result;
+    const rawDesc: string =
+      (typeof firstInspection.description === "string" && firstInspection.description.trim()) ||
+      (typeof firstInspection.inspection_type === "string" && firstInspection.inspection_type.trim()) ||
+      "";
+    const descU = rawDesc.toUpperCase();
+    const label = /PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(descU)
+      ? "Health Plan Review"
+      : /\bCOMMISSARY\b/.test(descU)
+        ? "Commissary Permit"
+        : /\bMOBILE\b|FOOD TRUCK/.test(descU)
+          ? "Mobile Food Permit"
+          : /RE0?\d|RE1\d|ROUTINE/.test(descU)
+            ? "Health Permit"
+            : "Health Inspection";
+    const status: string | undefined =
+      typeof firstInspection.status === "string" ? firstInspection.status : undefined;
+    const tagMatch = rawDesc.match(/\[([^\]]+)\]/);
+    const projectTag = tagMatch ? tagMatch[1] : null;
+    const detailParts: string[] = [];
+    if (projectTag) detailParts.push(projectTag);
+    if (status) detailParts.push(status);
+    if (grade) detailParts.push(`Grade: ${grade}`);
 
     if (inspectionDate) {
       events.push({
         id: "health",
-        label: "First Routine Inspection",
+        label,
         date: formatTimelineDate(inspectionDate),
-        detail: grade ? `Grade: ${grade}` : undefined,
+        detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: HeartPulse,
         status: "completed",
       });
