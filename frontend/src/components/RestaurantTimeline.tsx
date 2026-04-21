@@ -170,14 +170,36 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
-  // Google Maps Operational - only if operational
+  // Google Maps Listing — completed whenever we have a real listing.
+  // Serper-sourced records have found=true + cid but no business_status,
+  // so keying on business_status alone drops most valid matches. Treat the
+  // listing as a completed milestone when we've identified it and it isn't
+  // flagged permanently closed.
   const gmaps = (restaurant.evidence as any)?.google_maps;
-  if (gmaps?.business_status?.toUpperCase() === "OPERATIONAL") {
+  const gmapsStatus = gmaps?.business_status?.toUpperCase?.();
+  const hasListing = !!(gmaps?.place_id || gmaps?.cid || gmaps?.google_maps_url || gmaps?.url);
+  if (
+    gmaps?.found === true
+    && hasListing
+    && gmapsStatus !== "CLOSED_PERMANENTLY"
+    && gmaps?.city_mismatch !== true
+  ) {
+    const reviewCount = gmaps.user_rating_count ?? gmaps.review_count;
+    const detailBits: string[] = [];
+    if (gmaps.rating) {
+      detailBits.push(`★ ${gmaps.rating}${reviewCount ? ` (${reviewCount} reviews)` : ''}`);
+    } else if (reviewCount) {
+      detailBits.push(`${reviewCount} reviews`);
+    }
+    if (gmapsStatus && gmapsStatus !== "OPERATIONAL") {
+      detailBits.push(gmapsStatus.toLowerCase().replace(/_/g, " "));
+    }
+    const firstReview = gmaps.first_review_date || gmaps.earliest_review_date;
     events.push({
       id: "operational",
-      label: "Now Open",
-      date: "Currently operational",
-      detail: gmaps.rating ? `★ ${gmaps.rating}${gmaps.user_rating_count ? ` (${gmaps.user_rating_count} reviews)` : ''}` : undefined,
+      label: gmapsStatus === "OPERATIONAL" || !gmapsStatus ? "Now Open" : "Listed on Google Maps",
+      date: firstReview ? formatTimelineDate(firstReview) : "Currently operational",
+      detail: detailBits.length ? detailBits.join(" · ") : undefined,
       icon: Store,
       status: "completed",
     });
