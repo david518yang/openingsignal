@@ -39,6 +39,8 @@ import {
   AlertTriangle,
   Rss,
   Briefcase,
+  MessageSquare,
+  RefreshCw,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -72,6 +74,7 @@ const typeAccentColors: Record<string, string> = {
   manual_audit: "border-l-red-400",
   media_feed: "border-l-rose-400",
   job_postings: "border-l-purple-400",
+  yelp_listing: "border-l-red-500",
 };
 
 type CanonicalEvidenceSource = Record<string, unknown> | null;
@@ -1312,6 +1315,189 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
+  // --- Yelp Listing ---
+  // Populated by backfill_yelp_listing.py + shepherd. Parses yelp.com/biz/{slug}
+  // via BrightData Web Unlocker and classifies the listing against the lead:
+  //   verdict:
+  //     - predecessor_closed  → DIFFERENT-named business at the lead's address
+  //                             is permanently closed = POSITIVE turnover signal
+  //                             (the space is vacating — our lead is likely the
+  //                             incoming tenant).
+  //     - match_open          → lead's own listing is live; oldest_review_date
+  //                             tells us how long they've been on Yelp.
+  //     - match_closed        → lead's own listing is closed (dead lead).
+  //     - predecessor_active  → a different currently-operating tenant at the
+  //                             address — kill-review candidate.
+  //     - no_match            → address on Yelp doesn't align with the lead.
+  const yelp = evidence?.yelp_listing;
+  const yelpHasData = yelp && (yelp.slug || yelp.url);
+  if (yelpHasData) {
+    const yelpVerdict = typeof yelp.verdict === "string" ? yelp.verdict : null;
+    const yelpClosed = typeof yelp.closed_status === "string" ? yelp.closed_status : null;
+    const yelpAddr = typeof yelp.address_on_yelp === "string" ? yelp.address_on_yelp : null;
+    const yelpName = typeof yelp.name === "string" ? yelp.name : null;
+    const yelpUrl = typeof yelp.url === "string" ? yelp.url : (yelp.slug ? `https://www.yelp.com/biz/${yelp.slug}` : null);
+    const yelpOldest = typeof yelp.oldest_review_date === "string" ? yelp.oldest_review_date : null;
+    const yelpNewest = typeof yelp.newest_review_date === "string" ? yelp.newest_review_date : null;
+    const yelpRating = typeof yelp.rating === "number" || typeof yelp.rating === "string" ? yelp.rating : null;
+    const yelpReviewCount = typeof yelp.review_count === "number" || typeof yelp.review_count === "string" ? yelp.review_count : null;
+    const yelpCategories: string[] = Array.isArray(yelp.categories)
+      ? yelp.categories.filter((c: unknown) => typeof c === "string") as string[]
+      : [];
+    const yelpVerdictReasons: string[] = Array.isArray(yelp.verdict_reasons)
+      ? yelp.verdict_reasons.filter((r: unknown) => typeof r === "string") as string[]
+      : [];
+
+    // Days-since-oldest-review = lower bound on how long this listing has been
+    // on Yelp. A business first reviewed >18mo ago is NOT newly_operational
+    // (R17) even if its verdict is match_open.
+    let yelpAgeDays: number | null = null;
+    if (yelpOldest) {
+      const parsed = Date.parse(yelpOldest);
+      if (!isNaN(parsed)) {
+        yelpAgeDays = Math.round((Date.now() - parsed) / 86400000);
+      }
+    }
+    const yelpEstablished = yelpAgeDays !== null && yelpAgeDays > 365;
+    const yelpVeryEstablished = yelpAgeDays !== null && yelpAgeDays > 1825;
+
+    const isPositive = yelpVerdict === "predecessor_closed"; // green: turnover signal
+    const isKillReview = yelpVerdict === "predecessor_active" || yelpVerdict === "match_closed";
+    const isOpenMatch = yelpVerdict === "match_open";
+    // Weak/host signals — not actionable, shouldn't be rendered as kill-review
+    const isWeakSignal = yelpVerdict === "predecessor_dormant"
+      || yelpVerdict === "predecessor_unknown"
+      || yelpVerdict === "host_venue"
+      || yelpVerdict === "suite_mismatch";
+
+    const verdictLabel: Record<string, string> = {
+      predecessor_closed: "Predecessor closed — positive turnover signal",
+      match_open: "Match (open)",
+      match_closed: "Lead listing closed",
+      predecessor_active: "Different tenant active at address",
+      predecessor_dormant: "Yelp listing at address is dormant (no recent reviews)",
+      predecessor_unknown: "Yelp listing at address has no review history",
+      host_venue: "Yelp listing is the host venue (food hall / commissary / airport)",
+      suite_mismatch: "Street number matches but suites differ",
+      no_match: "Address mismatch",
+    };
+
+    const bannerClass = isPositive
+      ? "bg-green-50 border-green-300 text-green-800"
+      : isKillReview
+        ? "bg-rose-50 border-rose-300 text-rose-800"
+        : isOpenMatch && yelpEstablished
+          ? "bg-amber-50 border-amber-300 text-amber-800"
+          : isWeakSignal
+            ? "bg-slate-50 border-slate-200 text-slate-600"
+            : "bg-slate-50 border-slate-200 text-slate-700";
+
+    cards.push({
+      type: "yelp_listing",
+      date: yelpNewest ?? null,
+      sortOrder: isPositive ? -1 : 0, // show predecessor_closed before match_open cards
+      render: () => (
+        <div key="yelp_listing">
+          <CardHeader icon={MessageSquare} title="Yelp" />
+          {/* Verdict banner — color-coded for turnover / kill-review signals */}
+          {yelpVerdict && (
+            <div className={cn("mt-1 flex items-start gap-1.5 rounded border px-2 py-1 text-[11px]", bannerClass)}>
+              {isPositive ? (
+                <RefreshCw className="w-3 h-3 mt-0.5 flex-shrink-0" />
+              ) : isKillReview ? (
+                <AlertTriangle className="w-3 h-3 mt-0.5 flex-shrink-0" />
+              ) : (
+                <Eye className="w-3 h-3 mt-0.5 flex-shrink-0" />
+              )}
+              <div>
+                <span className="font-medium">{verdictLabel[yelpVerdict] ?? yelpVerdict}</span>
+                {isPositive && (
+                  <span className="block mt-0.5 opacity-80">
+                    A different business previously at this address has closed — this address is turning over.
+                  </span>
+                )}
+                {yelpVerdictReasons.length > 0 && (
+                  <span className="block mt-0.5 opacity-75">{yelpVerdictReasons[0]}</span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Business identity line */}
+          <div className="mt-1.5 flex items-center gap-2 flex-wrap text-xs">
+            {yelpName && (
+              <span className="font-medium text-gray-800">{yelpName}</span>
+            )}
+            {yelpClosed && yelpClosed !== "open" && (
+              <StatusBadge
+                status={yelpClosed}
+                positiveValues={isPositive ? ["permanently_closed", "yelpers_report_closed"] : []}
+                warningValues={!isPositive ? ["permanently_closed", "yelpers_report_closed", "temporarily_closed"] : []}
+              />
+            )}
+            {yelpRating !== null && (
+              <span className="text-gray-700">
+                ★ {yelpRating}
+                {yelpReviewCount !== null && (
+                  <span className="text-gray-500"> ({yelpReviewCount} reviews)</span>
+                )}
+              </span>
+            )}
+          </div>
+
+          {yelpCategories.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {yelpCategories.slice(0, 4).map((c, i) => (
+                <span key={i} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-gray-100 text-gray-600 border border-gray-200">
+                  {c}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {yelpAddr && (
+            <p className="text-[11px] text-gray-500 mt-1">{yelpAddr}</p>
+          )}
+
+          {/* Review-age context — particularly relevant when verdict is match_open
+              (tells us whether the Yelp listing is brand new vs. long-established). */}
+          {yelpOldest && (
+            <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px]">
+              <span className="text-gray-500">Reviews:</span>
+              <span className="text-gray-700">
+                {formatDate(yelpOldest)}
+                {yelpNewest && yelpNewest !== yelpOldest && (
+                  <> &rarr; {formatDate(yelpNewest)}</>
+                )}
+              </span>
+              {yelpAgeDays !== null && (
+                <span className="text-gray-400">
+                  ({(yelpAgeDays / 365).toFixed(1)} yr
+                  {yelpVeryEstablished ? ", established 5yr+" : yelpEstablished ? ", established 1yr+" : " — fresh"})
+                </span>
+              )}
+            </div>
+          )}
+
+          {yelpUrl && (
+            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+              <a
+                href={yelpUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+              >
+                <MessageSquare className="w-3 h-3" />
+                View on Yelp
+                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+              </a>
+            </div>
+          )}
+        </div>
+      ),
+    });
+  }
+
   // --- Web Research ---
   const normalizedWebResearch = normalizeWebResearchPayload(
     evidence?.web_research
@@ -1913,6 +2099,55 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                     {email}
                   </a>
                 ))}
+              </div>
+            )}
+            {Array.isArray((webPresence as any).technologies) && (webPresence as any).technologies.length > 0 && (
+              <div className="pt-1">
+                <p className="text-[10px] text-gray-500 mb-1">Technology Stack</p>
+                <div className="flex flex-wrap gap-1">
+                  {((webPresence as any).technologies as Array<{
+                    provider: string;
+                    display_name?: string;
+                    service_categories?: string[];
+                    confidence?: string;
+                    evidence?: Array<{ snippet?: string; source_url?: string }>;
+                  }>).map((tech) => {
+                    const cats: string[] = tech.service_categories ?? [];
+                    const primary = [
+                      "pos","online_ordering","reservations","delivery","gift_cards",
+                      "payments","marketing_automation","email_marketing",
+                      "social_media_marketing","jobs","website_creation","cms",
+                    ].find((c) => cats.includes(c)) ?? cats[0];
+                    const style: Record<string, string> = {
+                      pos: "bg-emerald-50 border border-emerald-200 text-emerald-800",
+                      online_ordering: "bg-emerald-50 border border-emerald-200 text-emerald-800",
+                      reservations: "bg-indigo-50 border border-indigo-200 text-indigo-800",
+                      delivery: "bg-orange-50 border border-orange-200 text-orange-800",
+                      gift_cards: "bg-amber-50 border border-amber-200 text-amber-800",
+                      payments: "bg-amber-50 border border-amber-200 text-amber-800",
+                      marketing_automation: "bg-violet-50 border border-violet-200 text-violet-800",
+                      email_marketing: "bg-violet-50 border border-violet-200 text-violet-800",
+                      social_media_marketing: "bg-violet-50 border border-violet-200 text-violet-800",
+                      jobs: "bg-sky-50 border border-sky-200 text-sky-800",
+                      website_creation: "bg-slate-100 border border-slate-200 text-slate-700",
+                      cms: "bg-slate-100 border border-slate-200 text-slate-700",
+                    };
+                    const chipClass = (primary && style[primary]) || "bg-gray-100 border border-gray-200 text-gray-700";
+                    const fmt = (c: string) => c.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+                    const subLabel = cats.slice(0, 2).map(fmt).join(" · ");
+                    const tooltip = cats.map(fmt).join(", ") + (tech.confidence ? ` (${tech.confidence})` : "");
+                    return (
+                      <span
+                        key={tech.provider}
+                        title={tooltip}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${chipClass}`}
+                      >
+                        <span>{tech.display_name || tech.provider}</span>
+                        {subLabel && <span className="opacity-70">· {subLabel}</span>}
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
             )}
             {wpSearchQuality != null && (

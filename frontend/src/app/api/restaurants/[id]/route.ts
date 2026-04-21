@@ -33,6 +33,11 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "fbn_filing",
   "manual_audit",
   "opening_analysis",
+  // yelp_listing enforces UNIQUE (restaurant_id, source) at the DB level —
+  // treating it as a singleton guarantees evidence.yelp_listing is always an
+  // object (never an array) so EvidenceFeed.tsx can safely read .verdict /
+  // .url / .slug without type-guarding for array form.
+  "yelp_listing",
 ]);
 
 const MULTI_EVIDENCE_SOURCES = new Set([
