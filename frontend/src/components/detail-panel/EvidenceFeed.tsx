@@ -2101,55 +2101,80 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 ))}
               </div>
             )}
-            {Array.isArray((webPresence as any).technologies) && (webPresence as any).technologies.length > 0 && (
-              <div className="pt-1">
-                <p className="text-[10px] text-gray-500 mb-1">Technology Stack</p>
-                <div className="flex flex-wrap gap-1">
-                  {((webPresence as any).technologies as Array<{
-                    provider: string;
-                    display_name?: string;
-                    service_categories?: string[];
-                    confidence?: string;
-                    evidence?: Array<{ snippet?: string; source_url?: string }>;
-                  }>).map((tech) => {
-                    const cats: string[] = tech.service_categories ?? [];
-                    const primary = [
-                      "pos","online_ordering","reservations","delivery","gift_cards",
-                      "payments","marketing_automation","email_marketing",
-                      "social_media_marketing","jobs","website_creation","cms",
-                    ].find((c) => cats.includes(c)) ?? cats[0];
-                    const style: Record<string, string> = {
-                      pos: "bg-emerald-50 border border-emerald-200 text-emerald-800",
-                      online_ordering: "bg-emerald-50 border border-emerald-200 text-emerald-800",
-                      reservations: "bg-indigo-50 border border-indigo-200 text-indigo-800",
-                      delivery: "bg-orange-50 border border-orange-200 text-orange-800",
-                      gift_cards: "bg-amber-50 border border-amber-200 text-amber-800",
-                      payments: "bg-amber-50 border border-amber-200 text-amber-800",
-                      marketing_automation: "bg-violet-50 border border-violet-200 text-violet-800",
-                      email_marketing: "bg-violet-50 border border-violet-200 text-violet-800",
-                      social_media_marketing: "bg-violet-50 border border-violet-200 text-violet-800",
-                      jobs: "bg-sky-50 border border-sky-200 text-sky-800",
-                      website_creation: "bg-slate-100 border border-slate-200 text-slate-700",
-                      cms: "bg-slate-100 border border-slate-200 text-slate-700",
-                    };
-                    const chipClass = (primary && style[primary]) || "bg-gray-100 border border-gray-200 text-gray-700";
-                    const fmt = (c: string) => c.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
-                    const subLabel = cats.slice(0, 2).map(fmt).join(" · ");
-                    const tooltip = cats.map(fmt).join(", ") + (tech.confidence ? ` (${tech.confidence})` : "");
+            {Array.isArray((webPresence as any).technologies) && (webPresence as any).technologies.length > 0 && (() => {
+              type LocMatch = { status: "own" | "other_location" | "ambiguous"; reason?: string; other_slugs?: string[] };
+              type VT = { provider: string; display_name?: string; service_categories?: string[]; confidence?: string; evidence?: Array<{ snippet?: string; source_url?: string }>; detected_urls?: string[]; location_match?: LocMatch };
+              const techs = (webPresence as any).technologies as VT[];
+              const groups: Array<{ key: string; label: string; cats: string[]; dot: string }> = [
+                { key: "ordering", label: "POS & Ordering", cats: ["pos", "online_ordering"], dot: "bg-emerald-500" },
+                { key: "reservations", label: "Reservations", cats: ["reservations"], dot: "bg-indigo-500" },
+                { key: "delivery", label: "Delivery", cats: ["delivery"], dot: "bg-orange-500" },
+                { key: "marketing", label: "Marketing", cats: ["marketing_automation", "email_marketing", "social_media_marketing"], dot: "bg-violet-500" },
+                { key: "payments", label: "Payments", cats: ["gift_cards", "payments"], dot: "bg-amber-500" },
+                { key: "website", label: "Website", cats: ["website_creation", "cms"], dot: "bg-slate-400" },
+              ];
+              const placed = new Set<string>();
+              const rows = groups
+                .map((g) => {
+                  const vendors = techs.filter(
+                    (t) => !placed.has(t.provider) && (t.service_categories ?? []).some((c) => g.cats.includes(c))
+                  );
+                  vendors.forEach((t) => placed.add(t.provider));
+                  return { group: g, vendors };
+                })
+                .filter((r) => r.vendors.length > 0);
+              if (rows.length === 0) return null;
+              return (
+                <div className="pt-1.5 space-y-1">
+                  <p className="text-[10px] text-gray-500">Technology Stack</p>
+                  {rows.map(({ group, vendors }) => {
+                    const vendorEl = vendors.map((v, i) => {
+                      const firstUrl = v.detected_urls?.[0];
+                      const otherLoc = v.location_match?.status === "other_location";
+                      const tooltipParts = [
+                        (v.service_categories ?? []).map((c) => c.replace(/_/g, " ")).join(", "),
+                        v.confidence ? `Confidence: ${v.confidence}` : "",
+                      ];
+                      if (otherLoc && v.location_match?.other_slugs?.length) {
+                        tooltipParts.push(`Links reference: ${v.location_match.other_slugs.join(", ")}`);
+                      }
+                      const tooltip = tooltipParts.filter(Boolean).join(" · ");
+                      const name = v.display_name || v.provider;
+                      return (
+                        <span key={v.provider}>
+                          {i > 0 && <span className="text-gray-300"> · </span>}
+                          {firstUrl ? (
+                            <a
+                              href={firstUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={tooltip}
+                              className={otherLoc
+                                ? "text-gray-600 font-medium hover:underline decoration-dotted underline-offset-2"
+                                : "text-gray-900 font-medium hover:underline decoration-dotted underline-offset-2"}
+                            >
+                              {name}
+                            </a>
+                          ) : (
+                            <span title={tooltip} className={otherLoc ? "text-gray-600 font-medium" : "text-gray-900 font-medium"}>{name}</span>
+                          )}
+                          {otherLoc && <span className="text-gray-400 italic ml-1"> (other location)</span>}
+                        </span>
+                      );
+                    });
                     return (
-                      <span
-                        key={tech.provider}
-                        title={tooltip}
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${chipClass}`}
-                      >
-                        <span>{tech.display_name || tech.provider}</span>
-                        {subLabel && <span className="opacity-70">· {subLabel}</span>}
-                      </span>
+                      <div key={group.key} className="flex items-baseline gap-2 text-[11px] leading-tight">
+                        <span className="flex items-center gap-1.5 text-gray-500 w-[104px] flex-shrink-0">
+                          <span className={`w-1.5 h-1.5 rounded-full ${group.dot}`} />
+                          {group.label}
+                        </span>
+                        <span>{vendorEl}</span>
+                      </div>
                     );
                   })}
                 </div>
-              </div>
-            )}
+              );
+            })()}
             {wpSearchQuality != null && (
               <p className="text-[10px] text-gray-400">
                 Search quality: {typeof wpSearchQuality === "number" ? `${Math.round(wpSearchQuality * (wpSearchQuality <= 1 ? 100 : 1))}%` : wpSearchQuality}

@@ -11,12 +11,28 @@ import {
   SiUbereats,
   SiGrubhub 
 } from "react-icons/si";
-import { Globe, Newspaper } from "lucide-react";
+import { Globe, Newspaper, Cpu } from "lucide-react";
 
 interface SocialMediaLink {
   url?: string | null;
   handle?: string;
   score?: number;
+}
+
+interface VendorLocationMatch {
+  status: "own" | "other_location" | "ambiguous";
+  reason?: string;
+  other_slugs?: string[];
+}
+
+interface VendorTechnology {
+  provider: string;
+  display_name?: string;
+  service_categories?: string[];
+  confidence?: "high" | "medium" | "low" | string;
+  evidence?: Array<{ kind?: string; snippet?: string; source_url?: string }>;
+  detected_urls?: string[];
+  location_match?: VendorLocationMatch;
 }
 
 interface WebPresenceEvidence {
@@ -41,6 +57,7 @@ interface WebPresenceEvidence {
     platform: string;
     url: string;
   }>;
+  technologies?: VendorTechnology[];
 }
 
 type WebPresenceContainer = WebPresenceEvidence & {
@@ -317,8 +334,50 @@ const SocialIcon = ({ platform }: { platform: string }) => {
   }
 };
 
+type TechGroupKey = "ordering" | "reservations" | "delivery" | "marketing" | "payments" | "website";
+
+type TechGroup = {
+  key: TechGroupKey;
+  label: string;
+  categories: string[];
+  dotClass: string;
+};
+
+const TECH_GROUPS: TechGroup[] = [
+  { key: "ordering", label: "POS & Ordering", categories: ["pos", "online_ordering"], dotClass: "bg-emerald-500" },
+  { key: "reservations", label: "Reservations", categories: ["reservations"], dotClass: "bg-indigo-500" },
+  { key: "delivery", label: "Delivery", categories: ["delivery"], dotClass: "bg-orange-500" },
+  { key: "marketing", label: "Marketing", categories: ["marketing_automation", "email_marketing", "social_media_marketing"], dotClass: "bg-violet-500" },
+  { key: "payments", label: "Payments", categories: ["gift_cards", "payments"], dotClass: "bg-amber-500" },
+  { key: "website", label: "Website", categories: ["website_creation", "cms"], dotClass: "bg-slate-400" },
+];
+
+function groupTechnologies(techs: VendorTechnology[]): Map<TechGroupKey, VendorTechnology[]> {
+  const bucketed = new Map<TechGroupKey, VendorTechnology[]>();
+  const placed = new Set<string>();
+  for (const group of TECH_GROUPS) {
+    const inGroup = techs.filter(
+      (t) =>
+        !placed.has(t.provider) &&
+        (t.service_categories ?? []).some((c) => group.categories.includes(c))
+    );
+    if (inGroup.length > 0) {
+      inGroup.forEach((t) => placed.add(t.provider));
+      bucketed.set(group.key, inGroup);
+    }
+  }
+  return bucketed;
+}
+
 export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
   const webPresence = normalizeLegacyWebPresenceEvidence(evidence);
+  // `normalizeLegacyWebPresenceEvidence` may drop unknown fields — pull technologies
+  // directly from the raw payload.
+  const rawContainer = (evidence as Record<string, unknown> | null | undefined);
+  const rawPayload = (rawContainer?.web_presence ?? evidence) as Record<string, unknown> | undefined;
+  const technologies: VendorTechnology[] = Array.isArray(rawPayload?.technologies)
+    ? (rawPayload!.technologies as VendorTechnology[])
+    : [];
   const social = webPresence?.social_media;
   const website = webPresence?.official_website;
   const news = (webPresence?.news_articles ?? []) as NewsArticle[];
@@ -350,11 +409,13 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
   
   // Check if we have ANY valid data to display
   const hasValidSocialMedia = validInstagram || validFacebook || validYelp || validTiktok || validTwitter;
-  const hasAnyValidData = 
+  const hasTechnologies = technologies.length > 0;
+  const hasAnyValidData =
     hasValidSocialMedia ||
     validWebsite ||
     news.length > 0 ||
-    validDeliveryApps.length > 0;
+    validDeliveryApps.length > 0 ||
+    hasTechnologies;
 
   // Don't render section at all if no valid data
   if (!hasAnyValidData) {
@@ -464,6 +525,59 @@ export function WebPresenceSection({ evidence }: WebPresenceSectionProps) {
           </div>
         </div>
       )}
+
+      {/* Technology Stack */}
+      {hasTechnologies && (() => {
+        const grouped = groupTechnologies(technologies);
+        return (
+          <div className="pt-1">
+            <p className="text-xs text-gray-500 mb-1.5 flex items-center gap-1">
+              <Cpu className="w-3 h-3" />
+              Technology Stack
+            </p>
+            <div className="space-y-1">
+              {TECH_GROUPS.map((group) => {
+                const vendors = grouped.get(group.key);
+                if (!vendors?.length) return null;
+                return (
+                  <div
+                    key={group.key}
+                    className="flex items-baseline gap-2 text-[11px] leading-tight"
+                  >
+                    <span className="flex items-center gap-1.5 text-gray-500 w-[92px] flex-shrink-0">
+                      <span className={`w-1.5 h-1.5 rounded-full ${group.dotClass}`} />
+                      {group.label}
+                    </span>
+                    <span>
+                      {vendors.map((v, i) => {
+                        const otherLoc = v.location_match?.status === "other_location";
+                        const name = v.display_name || v.provider;
+                        const tooltip = otherLoc && v.location_match?.other_slugs?.length
+                          ? `Links reference: ${v.location_match.other_slugs.join(", ")}`
+                          : undefined;
+                        return (
+                          <span key={v.provider}>
+                            {i > 0 && <span className="text-gray-300"> · </span>}
+                            <span
+                              title={tooltip}
+                              className={otherLoc ? "text-gray-600 font-medium" : "text-gray-900 font-medium"}
+                            >
+                              {name}
+                            </span>
+                            {otherLoc && (
+                              <span className="text-gray-400 italic ml-1">(other location)</span>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* News Articles */}
       {news.length > 0 && (
