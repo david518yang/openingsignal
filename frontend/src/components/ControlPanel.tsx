@@ -247,8 +247,9 @@ export function ControlPanel({
                           icon={Icon}
                           active={isSecondaryFilterActive(key)}
                           onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
-                          title={tooltip}
-                          className={count === 0 ? "text-sm opacity-60" : "text-sm"}
+                          title={count === 0 ? `${tooltip} — no leads in this stage` : tooltip}
+                          disabled={count === 0}
+                          className="text-sm"
                         />
                       );
                     })}

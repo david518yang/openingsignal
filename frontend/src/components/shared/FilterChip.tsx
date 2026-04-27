@@ -12,6 +12,7 @@ interface FilterChipProps {
   onClick?: () => void
   className?: string
   title?: string
+  disabled?: boolean
 }
 
 export function FilterChip({
@@ -22,19 +23,23 @@ export function FilterChip({
   onClick,
   className,
   title,
+  disabled = false,
 }: FilterChipProps) {
   return (
     <button
       type="button"
       role="button"
       aria-pressed={active}
-      onClick={onClick}
+      aria-disabled={disabled}
+      onClick={disabled ? undefined : onClick}
       title={title}
+      disabled={disabled}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors",
         active
           ? "border-primary/30 bg-primary/10 text-primary"
           : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+        disabled && "cursor-not-allowed opacity-50 hover:bg-background hover:text-muted-foreground",
         className
       )}
     >
