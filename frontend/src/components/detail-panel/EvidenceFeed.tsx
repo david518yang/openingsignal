@@ -1462,7 +1462,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   //     - no_match            → address on Yelp doesn't align with the lead.
   const yelp = evidence?.yelp_listing;
   const yelpHasData = yelp && (yelp.slug || yelp.url);
-  if (yelpHasData) {
+  // Suppress purely-noisy verdicts. `no_match` means the Yelp listing we
+  // found is at a different address (e.g. a hair salon at the same street
+  // number) — surfacing it just confuses the user. The other "weak" verdicts
+  // (suite_mismatch / host_venue / predecessor_dormant / predecessor_unknown)
+  // tell us *something* about the address, so we keep them.
+  const yelpVerdictRaw = typeof yelp?.verdict === "string" ? yelp.verdict : null;
+  const yelpAddressesMatch = typeof yelp?.addresses_match === "boolean" ? yelp.addresses_match : null;
+  const yelpAddressOnYelp = typeof yelp?.address_on_yelp === "string" ? yelp.address_on_yelp : null;
+  const isYelpNoise = yelpVerdictRaw === "no_match"
+    || (yelpAddressesMatch === false && !yelpAddressOnYelp && !yelpVerdictRaw);
+  if (yelpHasData && !isYelpNoise) {
     const yelpVerdict = typeof yelp.verdict === "string" ? yelp.verdict : null;
     const yelpClosed = typeof yelp.closed_status === "string" ? yelp.closed_status : null;
     const yelpAddr = typeof yelp.address_on_yelp === "string" ? yelp.address_on_yelp : null;

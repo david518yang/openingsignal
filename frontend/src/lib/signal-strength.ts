@@ -564,6 +564,24 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
   const social = webPresence?.social_media;
   const instagram = social?.instagram;
 
+  // A community-feed post (e.g. @whatsnewsfv mentioning the lead) IS an
+  // Instagram signal even when we don't have the brand's own handle yet.
+  // Pull the source handle so the pill shows "via @whatsnewsfv" rather
+  // than a generic "Found".
+  const evidence = restaurant.evidence as Record<string, unknown> | undefined;
+  const igCommunityRaw = evidence?.instagram_community_feed;
+  const igCommunity: Record<string, unknown> | null = Array.isArray(igCommunityRaw)
+    ? (igCommunityRaw[0] as Record<string, unknown> | undefined) ?? null
+    : igCommunityRaw && typeof igCommunityRaw === "object"
+      ? (igCommunityRaw as Record<string, unknown>)
+      : null;
+  const communitySourceHandle = isString(igCommunity?.source_handle)
+    ? `@${(igCommunity!.source_handle as string).replace(/^@/, "")}`
+    : null;
+  const communityPostUrl = isString(igCommunity?.post_url)
+    ? (igCommunity!.post_url as string)
+    : null;
+
   if (signalInstagram && (!instagram?.url && !instagram?.handle)) {
     return {
       id: 'instagram',
@@ -578,6 +596,19 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
   }
 
   if (!instagram?.url && !instagram?.handle) {
+    if (igCommunity) {
+      return {
+        id: 'instagram',
+        name: 'Instagram',
+        icon: 'Instagram',
+        present: true,
+        score: 70,
+        status: communitySourceHandle ? `via ${communitySourceHandle}` : 'Mentioned',
+        details: undefined,
+        url: communityPostUrl ?? undefined,
+        rawData: [igCommunity],
+      };
+    }
     return {
       id: 'instagram',
       name: 'Instagram',
