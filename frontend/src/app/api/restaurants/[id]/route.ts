@@ -599,7 +599,23 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(normalizeRestaurantRow(data, mergedEvidence ?? undefined));
+    // Stored photos for the hero card. Server-side filter to is_useful so
+    // classifier-rejected images never reach the panel.
+    const { data: photoRows } = await supabaseServer
+      .from("lead_photos_prod")
+      .select(
+        "id, source, public_url, photo_type, is_primary, width, height, caption, taken_at, source_url, source_url_expires_at, collected_at"
+      )
+      .eq("restaurant_id", id)
+      .neq("is_useful", false)
+      .order("is_primary", { ascending: false })
+      .order("collected_at", { ascending: false });
+
+    const normalized = normalizeRestaurantRow(data, mergedEvidence ?? undefined);
+    return NextResponse.json({
+      ...normalized,
+      photos: photoRows ?? [],
+    });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },

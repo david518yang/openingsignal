@@ -96,6 +96,21 @@ export interface MediaFeedEvidence {
   extraction?: MediaFeedExtraction | null;
 }
 
+export interface LeadPhoto {
+  id: string;
+  source: string;                  // 'instagram_community_feed' | 'loopnet:primary_photo' | 'street_view' | 'yelp_listing' | 'manual'
+  public_url: string;
+  photo_type?: string | null;      // 'storefront' | 'sign' | 'coming_soon_sign' | 'interior' | 'exterior' | 'food' | 'menu' | 'street_view' | ...
+  is_primary?: boolean | null;
+  width?: number | null;
+  height?: number | null;
+  caption?: string | null;
+  taken_at?: string | null;
+  source_url?: string | null;
+  source_url_expires_at?: string | null;
+  collected_at?: string | null;
+}
+
 export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
   // New schema fields (Supabase)
@@ -155,6 +170,9 @@ export interface Restaurant {
   lat?: number;
   lon?: number;
   evidence?: unknown;
+  // Photos curated by scripts/utils/photo_storage.py (Supabase Storage URLs).
+  // Always sorted by is_primary DESC, collected_at DESC at the API layer.
+  photos?: LeadPhoto[] | null;
   sos_search_results?: BusinessSearchResult;
   has_alcohol_license?: boolean;
   building_permit_number?: string;
