@@ -14,7 +14,6 @@ import {
   Sprout,
   Landmark,
   Ship,
-  Megaphone,
   Search,
   type LucideIcon,
 } from "lucide-react";
@@ -81,16 +80,6 @@ function findPipelineTag(tags: string[]): string | null {
   return null;
 }
 
-function findRescueTag(tags: string[]): { label: string; tone: string } | null {
-  if (tags.some((t) => typeof t === "string" && t.includes("user_overlay"))) {
-    return { label: "Human-rescued", tone: "bg-violet-50 text-violet-700 border-violet-200" };
-  }
-  if (tags.some((t) => typeof t === "string" && t.includes("resolver_overlay"))) {
-    return { label: "Auto-resolved", tone: "bg-violet-50 text-violet-700 border-violet-200" };
-  }
-  return null;
-}
-
 function findPressTag(tags: string[]): { label: string; icon: LucideIcon } | null {
   if (tags.some((t) => t === "press_coverage_whatnow")) {
     return { label: "WhatNow coverage", icon: Newspaper };
@@ -120,11 +109,10 @@ function formatRelativeAge(iso: string | null | undefined): string | null {
 export function LeadSourceCard({ restaurant }: { restaurant: Restaurant }) {
   const tags = (restaurant.tags as string[] | null) || [];
   const pipelineTag = findPipelineTag(tags);
-  const rescue = findRescueTag(tags);
   const press = findPressTag(tags);
 
   // If we have nothing to surface, skip — don't render an empty card
-  if (!pipelineTag && !rescue && !press && !restaurant.created_at) return null;
+  if (!pipelineTag && !press && !restaurant.created_at) return null;
 
   const meta = pipelineTag
     ? PIPELINE_SOURCES[pipelineTag] ?? FALLBACK_SOURCE
@@ -158,12 +146,6 @@ export function LeadSourceCard({ restaurant }: { restaurant: Restaurant }) {
           <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-1 text-[11px] font-medium text-emerald-700">
             <press.icon className="w-3 h-3 shrink-0" />
             <span>{press.label}</span>
-          </span>
-        )}
-        {rescue && (
-          <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[11px] font-medium ${rescue.tone}`}>
-            <Megaphone className="w-3 h-3 shrink-0" />
-            <span>{rescue.label}</span>
           </span>
         )}
       </div>
