@@ -38,6 +38,10 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   // object (never an array) so EvidenceFeed.tsx can safely read .verdict /
   // .url / .slug without type-guarding for array form.
   "yelp_listing",
+  // instagram_community_feed has UNIQUE (restaurant_id, source) too —
+  // one row per restaurant with the latest @<aggregator> post that
+  // mentions it.
+  "instagram_community_feed",
 ]);
 
 const MULTI_EVIDENCE_SOURCES = new Set([

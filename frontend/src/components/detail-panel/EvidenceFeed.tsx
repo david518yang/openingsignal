@@ -68,6 +68,7 @@ const typeAccentColors: Record<string, string> = {
   fbn_filing: "border-l-indigo-400",
   instagram: "border-l-pink-400",
   instagram_analysis: "border-l-fuchsia-400",
+  instagram_community_feed: "border-l-pink-500",
   website: "border-l-cyan-400",
   web_presence: "border-l-emerald-400",
   plan_check: "border-l-lime-400",
@@ -685,6 +686,79 @@ function StatusBadge({
       {status}
     </span>
   );
+}
+
+function ExpandableCaption({ text }: { text: string }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  // Instagram captions are typically 200-2200 chars — show ~240 by default,
+  // which is roughly the first paragraph + an action sentence.
+  const maxChars = 240;
+  const needsTruncation = text.length > maxChars;
+
+  return (
+    <p className="text-[12px] leading-relaxed text-gray-800 whitespace-pre-wrap break-words">
+      {isExpanded || !needsTruncation ? text : `${text.slice(0, maxChars).trimEnd()}…`}
+      {needsTruncation && (
+        <button
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="text-pink-700 hover:text-pink-800 ml-0.5 font-medium"
+        >
+          {isExpanded ? " less" : " more"}
+        </button>
+      )}
+    </p>
+  );
+}
+
+function InstagramPostImage({
+  src,
+  postUrl,
+  fallbackCaption,
+}: {
+  src: string;
+  postUrl: string | null;
+  fallbackCaption: string | null;
+}) {
+  const [errored, setErrored] = useState(false);
+
+  if (errored) {
+    // Instagram CDN URLs are signed and expire after ~24-48h. When the image
+    // fails to load, fall back to the visual_summary text the LLM extracted
+    // when the post was scraped — better than a broken image icon.
+    const content = (
+      <div className="rounded-md border border-pink-200 bg-pink-50/60 px-3 py-3 text-[11px] leading-relaxed text-pink-900 italic">
+        {fallbackCaption || "View this post on Instagram to see the photo."}
+      </div>
+    );
+    if (postUrl) {
+      return (
+        <a href={postUrl} target="_blank" rel="noopener noreferrer" className="block">
+          {content}
+        </a>
+      );
+    }
+    return content;
+  }
+
+  const img = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt="Instagram post"
+      onError={() => setErrored(true)}
+      loading="lazy"
+      className="block w-full h-auto max-h-[420px] object-cover rounded-md border border-gray-200 bg-gray-100"
+    />
+  );
+
+  if (postUrl) {
+    return (
+      <a href={postUrl} target="_blank" rel="noopener noreferrer" className="block">
+        {img}
+      </a>
+    );
+  }
+  return img;
 }
 
 function ExpandableDescription({ text }: { text: string }) {
@@ -1873,6 +1947,122 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       ),
     });
   }
+
+  // --- Instagram Community Feed (3rd-party aggregator post that mentions this lead) ---
+  // The post was scraped from accounts like @whatsnewsfv / @sethonthescene that
+  // aggregate restaurant news for a region. raw_data carries the caption,
+  // posted_at, source_handle, signal_type, and (when available) image_urls.
+  const igCommunityRaw = (evidence?.instagram_community_feed ?? null) as unknown;
+  const igCommunityEntries: Record<string, unknown>[] = Array.isArray(igCommunityRaw)
+    ? igCommunityRaw.filter(
+        (entry): entry is Record<string, unknown> =>
+          Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)
+      )
+    : igCommunityRaw && typeof igCommunityRaw === "object"
+      ? [igCommunityRaw as Record<string, unknown>]
+      : [];
+
+  igCommunityEntries.slice(0, 3).forEach((ig, idx) => {
+    const sourceHandleRaw = toStringValue(ig.source_handle);
+    const sourceHandle = sourceHandleRaw ? sourceHandleRaw.replace(/^@/, "") : null;
+    const postUrl = toStringValue(ig.post_url);
+    const postedAt = toStringValue(ig.posted_at);
+    const captionRaw = toStringValue(ig.caption);
+    const summary = toStringValue(ig.summary);
+    const visualSummary = toStringValue(ig.visual_summary);
+    const signalTypeRaw = normalizeMediaFeedSignalType(ig.signal_type);
+    const signalCfg = signalTypeRaw ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[signalTypeRaw] : null;
+    const confidence = normalizeNumber(ig.confidence);
+    const confidenceLabel = formatConfidencePercent(confidence);
+    const openingSignals = Array.isArray(ig.opening_signals)
+      ? (ig.opening_signals as unknown[]).map(toStringValue).filter((s): s is string => Boolean(s))
+      : [];
+    const imageUrls = Array.isArray(ig.image_urls)
+      ? (ig.image_urls as unknown[]).map(toStringValue).filter((s): s is string => Boolean(s))
+      : [];
+
+    if (!postUrl && !captionRaw && !summary && !sourceHandle) return;
+
+    cards.push({
+      type: "instagram_community_feed",
+      date: postedAt,
+      sortOrder: idx,
+      render: () => (
+        <div key={`ig-community-${idx}`} className="space-y-2">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Instagram className="w-3.5 h-3.5 text-pink-500 flex-shrink-0" />
+              <span className="text-xs font-semibold text-gray-800">Instagram</span>
+              {sourceHandle && (
+                <a
+                  href={`https://www.instagram.com/${encodeURIComponent(sourceHandle)}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] text-pink-700 hover:underline truncate"
+                  title={`@${sourceHandle}`}
+                >
+                  @{sourceHandle}
+                </a>
+              )}
+            </div>
+            {postedAt && (
+              <span className="text-[11px] text-gray-400 whitespace-nowrap">
+                {formatDate(postedAt)}
+              </span>
+            )}
+          </div>
+
+          {imageUrls.length > 0 && (
+            <InstagramPostImage
+              src={imageUrls[0]}
+              postUrl={postUrl}
+              fallbackCaption={visualSummary || summary}
+            />
+          )}
+
+          {(signalCfg || confidenceLabel) && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {signalCfg && (
+                <span
+                  className={cn(
+                    "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
+                    signalCfg.className
+                  )}
+                >
+                  {signalCfg.label}
+                </span>
+              )}
+              {confidenceLabel && (
+                <span className="text-[10px] text-gray-500">{confidenceLabel}</span>
+              )}
+            </div>
+          )}
+
+          {captionRaw ? (
+            <ExpandableCaption text={captionRaw} />
+          ) : summary ? (
+            <p className="text-[11px] leading-relaxed text-gray-700">{summary}</p>
+          ) : null}
+
+          {openingSignals.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {openingSignals.slice(0, 4).map((s, sidx) => (
+                <Badge
+                  key={`${s}-${sidx}`}
+                  variant="outline"
+                  className="text-[10px] bg-pink-50 text-pink-800 border-pink-200"
+                >
+                  {s}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          <SourceLink source="instagram_community_feed" record={ig} />
+        </div>
+      ),
+    });
+  });
 
   // --- Instagram ---
   const instagramEvidence = evidence?.instagram;
