@@ -42,6 +42,10 @@ import {
   Briefcase,
   MessageSquare,
   RefreshCw,
+  Newspaper,
+  MapPin,
+  User,
+  Calendar,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -69,6 +73,12 @@ const typeAccentColors: Record<string, string> = {
   instagram: "border-l-pink-400",
   instagram_analysis: "border-l-fuchsia-400",
   instagram_community_feed: "border-l-pink-500",
+  press_article: "border-l-emerald-400",
+  whatnow_press: "border-l-emerald-500",
+  instagram_press_post: "border-l-pink-500",
+  ceqanet_pdf: "border-l-purple-500",
+  yelp_predecessor: "border-l-rose-400",
+  manual_context: "border-l-slate-400",
   website: "border-l-cyan-400",
   web_presence: "border-l-emerald-400",
   plan_check: "border-l-lime-400",
@@ -3147,6 +3157,139 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           <SourceLink source="planning_entitlement" record={planning} />
         </div>
       ),
+    });
+  }
+
+  // --- Press / overlay sources (whatnow_press, ceqanet_pdf, press_article, instagram_press_post, yelp_predecessor) ---
+  // These come from manual rescues + the lead-resolver pipeline. They share a
+  // generic shape: { url, title, summary, signal_date, ... }. Render with the
+  // most appropriate icon based on the source name.
+  type PressLike = {
+    url?: unknown;
+    title?: unknown;
+    summary?: unknown;
+    publisher?: unknown;
+    publisher_host?: unknown;
+    publisher_handle?: unknown;
+    operator_name?: unknown;
+    operator_handle?: unknown;
+    address_disclosed?: unknown;
+    address_confirmed?: unknown;
+    opening_window?: unknown;
+    concept?: unknown;
+    project_summary?: unknown;
+    applicant_name?: unknown;
+    applicant_phone?: unknown;
+    applicant_email?: unknown;
+    ceqa_id?: unknown;
+    signal_date?: unknown;
+    extracted?: unknown;
+  };
+  type PressKey =
+    | "press_article"
+    | "whatnow_press"
+    | "instagram_press_post"
+    | "ceqanet_pdf"
+    | "yelp_predecessor"
+    | "manual_context";
+  const PRESS_META: Record<PressKey, { icon: typeof Newspaper; title: string; tone: string }> = {
+    press_article:        { icon: Newspaper,  title: "Press article",        tone: "border-l-emerald-400" },
+    whatnow_press:        { icon: Newspaper,  title: "WhatNow article",      tone: "border-l-emerald-500" },
+    instagram_press_post: { icon: Instagram,  title: "Instagram mention",    tone: "border-l-pink-500" },
+    ceqanet_pdf:          { icon: FileText,   title: "CEQA filing",          tone: "border-l-purple-500" },
+    yelp_predecessor:     { icon: Globe2,     title: "Yelp predecessor",     tone: "border-l-rose-400" },
+    manual_context:       { icon: FileText,   title: "Manual context",       tone: "border-l-slate-400" },
+  };
+  for (const key of Object.keys(PRESS_META) as PressKey[]) {
+    const raw = evidence?.[key];
+    if (!raw) continue;
+    const items: PressLike[] = Array.isArray(raw) ? (raw as PressLike[]) : [raw as PressLike];
+    items.forEach((item, i) => {
+      if (!item || typeof item !== "object") return;
+      const { icon: Icon, title } = PRESS_META[key];
+      const url = toStringValue(item.url);
+      const itemTitle = toStringValue(item.title);
+      const summary =
+        toStringValue(item.summary) ||
+        toStringValue(item.project_summary) ||
+        toStringValue(item.concept);
+      const operator =
+        toStringValue(item.operator_name) ||
+        toStringValue(item.applicant_name) ||
+        (typeof item.extracted === "object" && item.extracted !== null
+          ? toStringValue((item.extracted as Record<string, unknown>).operator_name)
+          : null);
+      const operatorHandle = toStringValue(item.operator_handle);
+      const publisher =
+        toStringValue(item.publisher) ||
+        toStringValue(item.publisher_host) ||
+        toStringValue(item.publisher_handle);
+      const address =
+        toStringValue(item.address_disclosed) || toStringValue(item.address_confirmed);
+      const openingWindow = toStringValue(item.opening_window);
+      const date = toStringValue(item.signal_date);
+      const ceqaId = toStringValue(item.ceqa_id);
+      const phone = toStringValue(item.applicant_phone);
+      const email = toStringValue(item.applicant_email);
+
+      cards.push({
+        type: key,
+        date,
+        sortOrder: 0,
+        render: () => (
+          <div key={`${key}-${i}`}>
+            <CardHeader icon={Icon} title={itemTitle || title} date={date} />
+            {publisher && (
+              <p className="text-[11px] text-gray-500 mb-1">
+                <span className="font-medium">{publisher}</span>
+                {ceqaId && <span className="ml-1.5 font-mono text-gray-400">#{ceqaId}</span>}
+              </p>
+            )}
+            {address && (
+              <div className="flex items-center gap-1 text-[11px] text-gray-700 mb-0.5">
+                <MapPin className="w-3 h-3 shrink-0 text-gray-400" />
+                <span className="truncate">{address}</span>
+              </div>
+            )}
+            {operator && (
+              <div className="flex items-center gap-1 text-[11px] text-gray-700 mb-0.5">
+                <User className="w-3 h-3 shrink-0 text-gray-400" />
+                <span className="truncate">
+                  {operator}
+                  {operatorHandle && <span className="text-pink-600 ml-1">{operatorHandle}</span>}
+                </span>
+              </div>
+            )}
+            {openingWindow && (
+              <div className="flex items-center gap-1 text-[11px] text-gray-700 mb-0.5">
+                <Calendar className="w-3 h-3 shrink-0 text-gray-400" />
+                <span>Opens {openingWindow}</span>
+              </div>
+            )}
+            {(phone || email) && (
+              <div className="flex items-center gap-1.5 text-[11px] text-gray-600 mb-0.5">
+                {phone && <span className="font-mono">{phone}</span>}
+                {phone && email && <span className="text-gray-300">·</span>}
+                {email && <span className="font-mono truncate">{email}</span>}
+              </div>
+            )}
+            {summary && (
+              <p className="text-[11px] text-gray-700 leading-relaxed mt-1 line-clamp-3">{summary}</p>
+            )}
+            {url && (
+              <a
+                href={String(url).startsWith("http") ? String(url) : `https://${url}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 mt-1.5 text-[11px] text-blue-700 hover:underline"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span className="truncate max-w-[260px]">{String(url).replace(/^https?:\/\/(www\.)?/i, "")}</span>
+              </a>
+            )}
+          </div>
+        ),
+      });
     });
   }
 

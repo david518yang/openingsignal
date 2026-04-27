@@ -7,6 +7,7 @@ import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
+import { LeadSourceCard } from "./detail-panel/LeadSourceCard";
 import { AiAnalysisSection } from "./detail-panel/AiAnalysisSection";
 import { RestaurantTimeline } from "./RestaurantTimeline";
 import { DetailPanelContacts } from "./detail-panel/DetailPanelContacts";
@@ -118,6 +119,8 @@ export function RestaurantDetailPanel({
           className="flex-1 overflow-x-hidden pb-3 pt-3"
         >
           <div className="space-y-4">
+            <LeadSourceCard restaurant={restaurant} />
+
             <AiAnalysisSection restaurant={restaurant} />
 
             <div className="px-3 md:px-4">

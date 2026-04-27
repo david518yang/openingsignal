@@ -16,7 +16,23 @@ interface RestaurantEvidenceRow {
 }
 
 function canonicalEvidenceSource(source: string): string {
-  const normalized = source.trim().toLowerCase().replace(/\s+/g, "_");
+  let normalized = source.trim().toLowerCase().replace(/\s+/g, "_");
+  // Strip overlay suffixes added by manual rescues / lead resolver. Pattern:
+  // `<base>:user_overlay_<DATE>`, `<base>:resolver_overlay_<DATE>`,
+  // `<base>:vN_overlay`, etc. The overlay carries the same shape as the base
+  // source — we want it to render through the same evidence handler.
+  const colonIdx = normalized.indexOf(":");
+  if (colonIdx > 0) {
+    const suffix = normalized.slice(colonIdx + 1);
+    if (
+      suffix.startsWith("user_overlay") ||
+      suffix.startsWith("resolver_overlay") ||
+      suffix.startsWith("v") && suffix.endsWith("_overlay") ||
+      suffix.endsWith("_overlay")
+    ) {
+      normalized = normalized.slice(0, colonIdx);
+    }
+  }
   if (normalized === "health_inspections") return "health_inspection";
   return normalized;
 }
