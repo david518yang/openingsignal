@@ -12,6 +12,7 @@ import {
 } from "@/lib/opening-estimate";
 import { PipelineStage } from "@/types/pipeline";
 import { PipelineStageBadge } from "./PipelineStageBadge";
+import { LeadStageBadgeRow, TIER_ACCENT } from "./LeadStageBadge";
 import { Badge } from "./ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import {
@@ -481,10 +482,18 @@ export function RestaurantCardCompact({
         className
       )}
     >
-      {/* Selection indicator */}
-      {isSelected && (
+      {/* Selection indicator OR display-tier accent */}
+      {isSelected ? (
         <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500 rounded-l-lg" />
-      )}
+      ) : restaurant.display_tier && TIER_ACCENT[restaurant.display_tier] ? (
+        <div
+          className={cn(
+            "absolute left-0 top-0 bottom-0 w-1 rounded-l-lg",
+            TIER_ACCENT[restaurant.display_tier],
+          )}
+          aria-hidden
+        />
+      ) : null}
 
       <div className="p-3">
         {/* Header Section - Name + Status Badges */}
@@ -556,6 +565,13 @@ export function RestaurantCardCompact({
             </button>
           </div>
         </div>
+
+        {/* Computed display badges (tier + coverage + signal chips) */}
+        {restaurant.display_badges && restaurant.display_badges.length > 0 && (
+          <div className="mt-1 mb-1.5">
+            <LeadStageBadgeRow badges={restaurant.display_badges} maxSignals={3} />
+          </div>
+        )}
 
         {/* Signal Strength Section */}
         <div className="pb-2 mb-2">

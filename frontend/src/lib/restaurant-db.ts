@@ -40,6 +40,11 @@ const RESTAURANT_BASE_COLUMNS = [
   "lead_analysis_json",
   "opening_estimate_json",
   "industry_opportunities_json",
+  // Display metadata (computed by lead_display_metadata.py)
+  "display_tier",
+  "display_priority",
+  "display_badges",
+  "display_metadata_at",
 ];
 
 export const RESTAURANT_LIST_SELECT = RESTAURANT_BASE_COLUMNS.join(", ");

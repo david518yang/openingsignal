@@ -192,6 +192,21 @@ export interface Restaurant {
   estimated_opening_start?: string;
   estimated_opening_end?: string;
   opening_estimate_method?: 'weak_signals' | 'review_based' | 'permit_based' | 'filing_based' | 'direct_source' | string;
+
+  // Display metadata (computed by scripts/utils/lead_display_metadata.py)
+  // Tier: which lane the card lives in (drives sort + filter buckets)
+  display_tier?: 'urgent' | 'soon' | 'in_progress' | 'early' | 'radar' | 'name_pending' | null;
+  // Priority: integer 1-99 (lower = appears first); used as the canonical default sort
+  display_priority?: number | null;
+  // Badges: array of {key, label, icon, tone, kind} where icon = lucide-react component name
+  display_badges?: Array<{
+    key: string;
+    label: string;
+    icon: string;
+    tone: 'red' | 'orange' | 'amber' | 'green' | 'blue' | 'purple' | 'slate' | 'emerald' | string;
+    kind: 'primary' | 'coverage' | 'signal';
+  }> | null;
+  display_metadata_at?: string | null;
 }
 
 export interface RestaurantEvidenceRow {

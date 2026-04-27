@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel, Sparkles } from "lucide-react";
+import { ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel, Sparkles, Rocket, CalendarClock, Hammer, Search, Sprout, Radar } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
@@ -38,11 +38,23 @@ interface ControlPanelProps {
     hasAlcoholLicense: boolean;
     sosActive: boolean;
     zoningFiling: boolean;
+    // Tier (display_tier) toggles — each surfaces leads from that bucket only
+    stageUrgent?: boolean;
+    stageSoon?: boolean;
+    stageInProgress?: boolean;
+    stageNamePending?: boolean;
+    stageEarly?: boolean;
+    stageRadar?: boolean;
   };
   onQuickFilterChange?: (key: string, value: boolean) => void;
   excludeNonCommercial?: boolean;
   onExcludeNonCommercialChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
+  // Counts of leads in each tier (helps reps see what's available before clicking)
+  tierCounts?: Partial<Record<
+    'urgent' | 'soon' | 'in_progress' | 'name_pending' | 'early' | 'radar',
+    number
+  >>;
 }
 
 type SecondaryQuickFilters = NonNullable<ControlPanelProps["quickFilters"]>;
@@ -74,6 +86,22 @@ const secondaryFilterConfig: Array<{
   { key: 'zoningFiling', label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
 ];
 
+// Tier-stage filter chips — multi-select OR within stage category. Counts shown.
+const stageFilterConfig: Array<{
+  key: keyof SecondaryQuickFilters;
+  tier: 'urgent' | 'soon' | 'in_progress' | 'name_pending' | 'early' | 'radar';
+  label: string;
+  icon: LucideIcon;
+  tooltip: string;
+}> = [
+  { key: 'stageUrgent',      tier: 'urgent',       label: 'Opening This Month', icon: Rocket,        tooltip: 'Imminent opening (≤30 days) — top sales priority' },
+  { key: 'stageSoon',        tier: 'soon',         label: 'Coming Up (1-3 mo)', icon: CalendarClock, tooltip: 'Opening in 1-3 months OR just opened ≤30 days ago' },
+  { key: 'stageInProgress',  tier: 'in_progress',  label: 'In Progress',        icon: Hammer,        tooltip: 'Pre-open with verified evidence — first-mover sweet spot' },
+  { key: 'stageNamePending', tier: 'name_pending', label: 'Name Pending',       icon: Search,        tooltip: 'Permit/filing confirmed but operator name not yet resolved' },
+  { key: 'stageEarly',       tier: 'early',        label: 'Early Stage',        icon: Sprout,        tooltip: 'Long-range pre-open / detected leads' },
+  { key: 'stageRadar',       tier: 'radar',        label: 'Radar / Watch',      icon: Radar,         tooltip: 'Low-coverage leads — kept for monitoring' },
+];
+
 type SecondaryFilterKey = keyof SecondaryQuickFilters;
 
 export function ControlPanel({
@@ -94,6 +122,7 @@ export function ControlPanel({
   excludeNonCommercial = true,
   onExcludeNonCommercialChange,
   showMobileFloatingTrigger = true,
+  tierCounts = {},
 }: ControlPanelProps) {
   const [expandedSections, setExpandedSections] = useState<{
     zipCode: boolean;
@@ -204,6 +233,29 @@ export function ControlPanel({
 
           <ScrollArea className="max-h-[calc(80vh-5.25rem)] px-4 py-4">
             <div className="space-y-3">
+              {/* Stage filters — multi-select OR within stage category */}
+              {quickFilters && onQuickFilterChange && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-gray-900">By Stage</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {stageFilterConfig.map(({ key, tier, label, icon: Icon, tooltip }) => {
+                      const count = tierCounts[tier] ?? 0;
+                      return (
+                        <FilterChip
+                          key={key}
+                          label={count > 0 ? `${label} (${count})` : label}
+                          icon={Icon}
+                          active={isSecondaryFilterActive(key)}
+                          onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
+                          title={tooltip}
+                          className={count === 0 ? "text-sm opacity-60" : "text-sm"}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Secondary Quick Filters */}
               {quickFilters && onQuickFilterChange && (
                 <div className="space-y-2">
@@ -383,6 +435,29 @@ export function ControlPanel({
       {isOpen && !isMobile && (
         <div className="bg-white">
           <div className="space-y-4">
+            {/* Stage filters — top of the list, multi-select OR within stage */}
+            {quickFilters && onQuickFilterChange && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-gray-900">By Stage</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {stageFilterConfig.map(({ key, tier, label, icon: Icon, tooltip }) => {
+                    const count = tierCounts[tier] ?? 0;
+                    return (
+                      <FilterChip
+                        key={key}
+                        label={count > 0 ? `${label} (${count})` : label}
+                        icon={Icon}
+                        active={isSecondaryFilterActive(key)}
+                        onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
+                        title={tooltip}
+                        className={count === 0 ? "text-xs opacity-60" : "text-xs"}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Secondary Quick Filters */}
             {quickFilters && onQuickFilterChange && (
               <div className="space-y-2">

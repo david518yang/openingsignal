@@ -17,6 +17,7 @@ import {
   getCaseDeterminationStyle,
   getSourceIconAndDomain,
 } from "./helpers";
+import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import {
   FileText,
   Gavel,
@@ -629,6 +630,35 @@ function CardHeader({
   );
 }
 
+/**
+ * Source-attribution footer. Renders one small "View on [Agency] ↗" link
+ * for the underlying record. Returns null if no URL is reconstructable.
+ */
+function SourceLink({
+  source,
+  record,
+  label,
+}: {
+  source: string;
+  record: Record<string, unknown> | null | undefined;
+  label?: string;
+}) {
+  const url = sourceRecordUrl(source, record ?? null);
+  if (!url) return null;
+  const txt = label ?? sourceLabel(source, record);
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-[11px] text-gray-500 hover:text-gray-700 hover:underline mt-1.5"
+    >
+      <ExternalLink className="w-3 h-3" />
+      View on {txt}
+    </a>
+  );
+}
+
 function StatusBadge({
   status,
   positiveValues = [],
@@ -728,6 +758,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 Filing Agent: {evidenceSos.filing_agent}
               </p>
             )}
+          <SourceLink source="ca_sos" record={evidenceSos} />
         </div>
       ),
     });
@@ -816,6 +847,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {expirationDate && <> &middot; Expires: {formatDate(expirationDate)}</>}
             </p>
           )}
+          <SourceLink source="abc_licenses" record={lic} />
         </div>
       ),
     });
@@ -865,6 +897,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             )}
           </div>
           {workDesc && <ExpandableDescription text={workDesc} />}
+          <SourceLink source="building_permits" record={p} />
         </div>
       ),
     });
@@ -1097,19 +1130,41 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {cubDescription && (
             <ExpandableDescription text={cubDescription} />
           )}
+          <SourceLink source="cub_entitlement" record={cubEntitlement} />
         </div>
       ),
     });
   }
 
   // --- Business License ---
+  // Canonical shape (post 2026-04-25 normalization): business_name, owner,
+  // license_number, license_type, status, address, source_portal,
+  // application_date, issue_date, expiration_date.
+  // Legacy fields (la_city_data, licenses[], naics_description) are still
+  // supported as fallbacks for any unmigrated rows.
   if (evidence?.business_license) {
     const bl = evidence.business_license;
-    const laCityData = bl.la_city_data ?? bl;
+    const laCityData = bl.la_city_data ?? {};
     const firstNestedLic = Array.isArray(bl.licenses) && bl.licenses.length > 0 ? bl.licenses[0] : null;
-    const naicsDesc = laCityData?.naics_description ?? laCityData?.naics_code_description ?? bl.naics_description ?? firstNestedLic?.description;
-    const ownerName = laCityData?.owner_name ?? laCityData?.business_owner ?? bl.owner_name ?? bl.owner ?? bl.company_name;
-    const locationStartDate = laCityData?.location_start_date ?? bl.location_start_date ?? firstNestedLic?.issue_date ?? bl.application_submitted_at;
+    const naicsDesc =
+      bl.license_type ??
+      bl.naics_description ??
+      laCityData?.naics_description ??
+      laCityData?.naics_code_description ??
+      firstNestedLic?.description;
+    const ownerName =
+      bl.owner ??
+      bl.owner_name ??
+      bl.company_name ??
+      laCityData?.owner_name ??
+      laCityData?.business_owner;
+    const locationStartDate =
+      bl.application_date ??
+      bl.issue_date ??
+      laCityData?.location_start_date ??
+      bl.location_start_date ??
+      firstNestedLic?.issue_date ??
+      bl.application_submitted_at;
     const councilDistrict = laCityData?.council_district ?? bl.council_district;
     cards.push({
       type: "business_license",
@@ -1152,6 +1207,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {councilDistrict && (
             <p className="text-[11px] text-gray-500 mt-0.5">Council District: {councilDistrict}</p>
           )}
+          <SourceLink source="business_license" record={bl} />
         </div>
       ),
     });
@@ -1207,6 +1263,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               ))}
             </div>
           )}
+          <SourceLink source="plan_check" record={planCheck} />
         </div>
       ),
     });
@@ -1811,6 +1868,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {registeredOwner && (
             <p className="text-[11px] text-gray-500 mt-1">Owner: {registeredOwner}</p>
           )}
+          <SourceLink source="fbn_filing" record={fbn} />
         </div>
       ),
     });
@@ -2788,6 +2846,132 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               </span>
             ))}
           </div>
+        </div>
+      ),
+    });
+  }
+
+  // --- CEQA CUP (CEQAnet filings — earliest pre-opening signal) ---
+  const ceqa = evidence?.ceqa_cup;
+  if (ceqa && (ceqa.case_numbers || ceqa.entitlements || ceqa.project_description)) {
+    const caseNumbers: string[] = Array.isArray(ceqa.case_numbers) ? ceqa.case_numbers : [];
+    const entitlements: string[] = Array.isArray(ceqa.entitlements) ? ceqa.entitlements : [];
+    const submittedDate: string | null = typeof ceqa.submitted_date === "string" ? ceqa.submitted_date : null;
+    const projectDesc: string | null = typeof ceqa.project_description === "string" ? ceqa.project_description : null;
+    const leadAgency: string | null = typeof ceqa.lead_agency === "string" ? ceqa.lead_agency : null;
+    const docType: string | null = typeof ceqa.document_type === "string" ? ceqa.document_type : null;
+    const sqft: number | string | null = (ceqa.square_footage ?? null) as any;
+
+    cards.push({
+      type: "ceqa_cup",
+      date: submittedDate,
+      sortOrder: 0,
+      render: () => (
+        <div key="ceqa-cup">
+          <CardHeader icon={Gavel} title="CEQA Filing" date={submittedDate} />
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            {docType && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-700 border border-violet-200">
+                {docType}
+              </span>
+            )}
+            {entitlements.slice(0, 3).map((ent, i) => (
+              <span key={i} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                {ent}
+              </span>
+            ))}
+            {sqft && (
+              <span className="text-[10px] text-gray-500">{sqft} sq ft</span>
+            )}
+          </div>
+          {caseNumbers.length > 0 && (
+            <p className="text-[11px] text-gray-500 mt-1 font-mono">
+              {caseNumbers.slice(0, 3).join(" · ")}
+            </p>
+          )}
+          {leadAgency && (
+            <p className="text-[11px] text-gray-500 mt-0.5">Lead agency: {leadAgency}</p>
+          )}
+          {projectDesc && <ExpandableDescription text={projectDesc} />}
+          <SourceLink source="ceqa_cup" record={ceqa} />
+        </div>
+      ),
+    });
+  }
+
+  // --- Planning Entitlement (Burbank caselog — CUPs/AUPs/DR) ---
+  const planning = evidence?.planning_entitlement;
+  if (planning?.cases?.length > 0) {
+    const cases = planning.cases as Array<{
+      app_type?: string;
+      project_number?: string;
+      planner?: string;
+      description?: string;
+      application_date?: string;
+      status?: string;
+    }>;
+    const top = cases[0];
+    cards.push({
+      type: "planning_entitlement",
+      date: top.application_date || null,
+      sortOrder: 0,
+      render: () => (
+        <div key="planning-entitlement">
+          <CardHeader icon={Gavel} title="Planning Entitlement" date={top.application_date} />
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            {top.app_type && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-700 border border-violet-200">
+                {top.app_type}
+              </span>
+            )}
+            {top.status && (
+              <StatusBadge
+                status={top.status}
+                positiveValues={["approved", "in process"]}
+                warningValues={["submitted", "under review", "on hold"]}
+              />
+            )}
+            {top.project_number && (
+              <span className="text-[10px] text-gray-500 font-mono">{top.project_number}</span>
+            )}
+          </div>
+          {top.description && <ExpandableDescription text={top.description} />}
+          {top.planner && (
+            <p className="text-[11px] text-gray-500 mt-0.5">Planner: {top.planner}</p>
+          )}
+          {cases.length > 1 && (
+            <p className="text-[11px] text-gray-500 mt-0.5">
+              + {cases.length - 1} more case{cases.length > 2 ? "s" : ""} at this address
+            </p>
+          )}
+          <SourceLink source="planning_entitlement" record={planning} />
+        </div>
+      ),
+    });
+  }
+
+  // --- Burbank EconDev (city press-release biz signal) ---
+  const econdev = evidence?.burbank_econdev;
+  if (econdev?.name || econdev?.scraped_at) {
+    cards.push({
+      type: "burbank_econdev",
+      date: typeof econdev.scraped_at === "string" ? econdev.scraped_at : null,
+      sortOrder: 0,
+      render: () => (
+        <div key="burbank-econdev">
+          <CardHeader icon={Rss} title="Burbank EconDev" date={econdev.scraped_at} />
+          {econdev.name && (
+            <p className="text-sm font-medium text-gray-900 mb-1">{econdev.name}</p>
+          )}
+          {econdev.section && (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-teal-50 text-teal-700 border border-teal-200">
+              {econdev.section}
+            </span>
+          )}
+          {econdev.address && (
+            <p className="text-[11px] text-gray-500 mt-1">{econdev.address}</p>
+          )}
+          <SourceLink source="burbank_econdev" record={econdev} />
         </div>
       ),
     });

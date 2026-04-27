@@ -175,6 +175,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const [sortBy, setSortBy] = useState<string>("lead_priority");
   const sortOptions = [
     { value: "lead_priority", label: "Best leads" },
+    { value: "stage_order", label: "By stage (urgent → radar)" },
     { value: "opening_soonest", label: "Opening soonest" },
     { value: "strongest_signal", label: "Strongest signal" },
     { value: "recently_added", label: "Recently added" },
@@ -201,6 +202,13 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     hasAlcoholLicense: false,
     sosActive: false,
     zoningFiling: false,
+    // Tier filters (computed display_tier — multi-select OR within tier category)
+    stageUrgent: false,        // display_tier === 'urgent'  (≤30d openings)
+    stageSoon: false,          // display_tier === 'soon'    (1–3 mo)
+    stageInProgress: false,    // display_tier === 'in_progress' (verified pre-open)
+    stageNamePending: false,   // display_tier === 'name_pending'
+    stageEarly: false,         // display_tier === 'early'   (long-range)
+    stageRadar: false,         // display_tier === 'radar'   (low coverage)
   });
 
   // Exclude non-commercial leads by default (residential, manufacturing, non_commercial)
@@ -688,6 +696,13 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       hasAlcoholLicense: false,
       sosActive: false,
       zoningFiling: false,
+      // Stage filters
+      stageUrgent: false,
+      stageSoon: false,
+      stageInProgress: false,
+      stageNamePending: false,
+      stageEarly: false,
+      stageRadar: false,
     });
     setSortBy("lead_priority");
     setShowRecentlyAdded(false);
@@ -1106,6 +1121,21 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       if (!hasCub && !hasCases) return false;
     }
 
+    // ── Tier (display_tier) filters: multi-select OR within tier category ──
+    const tierFilters: Array<{ on: boolean; tier: string }> = [
+      { on: quickFilters.stageUrgent,      tier: 'urgent' },
+      { on: quickFilters.stageSoon,        tier: 'soon' },
+      { on: quickFilters.stageInProgress,  tier: 'in_progress' },
+      { on: quickFilters.stageNamePending, tier: 'name_pending' },
+      { on: quickFilters.stageEarly,       tier: 'early' },
+      { on: quickFilters.stageRadar,       tier: 'radar' },
+    ];
+    const activeTiers = tierFilters.filter((t) => t.on).map((t) => t.tier);
+    if (activeTiers.length > 0) {
+      const t = (restaurant as unknown as { display_tier?: string | null }).display_tier;
+      if (!t || !activeTiers.includes(t)) return false;
+    }
+
     // Exclude non-commercial leads (residential, manufacturing, industrial, agriculture, non_commercial; NULL passes through)
     if (excludeNonCommercial) {
       const rawClass = (restaurant.address_details?.zoning?.classification || '').toLowerCase();
@@ -1129,6 +1159,19 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     }
   }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Compute tier counts (from the loaded restaurants list) so the filter chips
+  // can show how many leads are in each stage bucket (no surprise 0-results).
+  const tierCounts: Record<string, number> = (() => {
+    const counts: Record<string, number> = {};
+    for (const r of restaurants) {
+      const t = (r as unknown as { display_tier?: string | null }).display_tier;
+      if (typeof t === "string" && t) {
+        counts[t] = (counts[t] || 0) + 1;
+      }
+    }
+    return counts;
+  })();
+
   // Sort restaurants based on selected sort option
   const originalOrder = new Map(
     restaurants.map((restaurant, index) => [String(restaurant.id), index])
@@ -1139,7 +1182,36 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
     switch (sortBy) {
       case "lead_priority":
-        comparison = getLeadPriorityScore(b) - getLeadPriorityScore(a);
+        // Prefer the DB-computed display_priority (lower = first); fall back to legacy score
+        {
+          const aPri = typeof a.display_priority === "number" ? a.display_priority : null;
+          const bPri = typeof b.display_priority === "number" ? b.display_priority : null;
+          if (aPri !== null && bPri !== null) {
+            comparison = aPri - bPri;
+          } else if (aPri !== null) {
+            comparison = -1;
+          } else if (bPri !== null) {
+            comparison = 1;
+          } else {
+            comparison = getLeadPriorityScore(b) - getLeadPriorityScore(a);
+          }
+        }
+        break;
+      case "stage_order":
+        // Sort by display_tier bucket then display_priority
+        {
+          const TIER_RANK: Record<string, number> = {
+            urgent: 1, soon: 2, in_progress: 3, name_pending: 4, early: 5, radar: 6,
+          };
+          const aRank = TIER_RANK[a.display_tier || ""] || 7;
+          const bRank = TIER_RANK[b.display_tier || ""] || 7;
+          if (aRank !== bRank) { comparison = aRank - bRank; }
+          else {
+            const aPri = typeof a.display_priority === "number" ? a.display_priority : 99;
+            const bPri = typeof b.display_priority === "number" ? b.display_priority : 99;
+            comparison = aPri - bPri;
+          }
+        }
         break;
       case "opening_soonest":
         const openingA = getOpeningTimestamp(a);
@@ -1359,11 +1431,18 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
             hasAlcoholLicense: quickFilters.hasAlcoholLicense,
             sosActive: quickFilters.sosActive,
             zoningFiling: quickFilters.zoningFiling,
+            stageUrgent: quickFilters.stageUrgent,
+            stageSoon: quickFilters.stageSoon,
+            stageInProgress: quickFilters.stageInProgress,
+            stageNamePending: quickFilters.stageNamePending,
+            stageEarly: quickFilters.stageEarly,
+            stageRadar: quickFilters.stageRadar,
           }}
           onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
           excludeNonCommercial={excludeNonCommercial}
           onExcludeNonCommercialChange={setExcludeNonCommercial}
           showMobileFloatingTrigger={false}
+          tierCounts={tierCounts}
         />
 
         {/* Mobile Quick Filters */}
@@ -1728,10 +1807,17 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         hasAlcoholLicense: quickFilters.hasAlcoholLicense,
                         sosActive: quickFilters.sosActive,
                         zoningFiling: quickFilters.zoningFiling,
+                        stageUrgent: quickFilters.stageUrgent,
+                        stageSoon: quickFilters.stageSoon,
+                        stageInProgress: quickFilters.stageInProgress,
+                        stageNamePending: quickFilters.stageNamePending,
+                        stageEarly: quickFilters.stageEarly,
+                        stageRadar: quickFilters.stageRadar,
                       }}
                       onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
                       excludeNonCommercial={excludeNonCommercial}
                       onExcludeNonCommercialChange={setExcludeNonCommercial}
+                      tierCounts={tierCounts}
                     />
                   </PopoverContent>
                 </Popover>
