@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 import { RESTAURANT_DETAIL_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
+import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
 import {
   formatRestaurantSignalLabel,
   hasAlcoholLicenseSignal,
@@ -444,12 +445,10 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   });
   const emails = safeArray(row.emails);
   const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
-  // Hide internal system/provenance tags from the user-facing API. These tags
-  // are used by backend agents (hard-lock protection, sync-proposer state,
-  // resolver attempts) and should never render in the frontend.
-  const tags = safeArray(row.tags)
-    .filter((t: unknown): t is string => typeof t === "string")
-    .filter((t) => !t.startsWith("sys_") && !t.startsWith("sync:"));
+  // Hide internal system/provenance tags. See src/lib/restaurant-tags.ts.
+  const tags = filterPublicTags(row.tags);
+  const lead_source = deriveLeadSource(row.tags);
+  const lead_press_tag = deriveLeadPressTag(row.tags);
 
   const evidenceAddress =
     evidence && typeof evidence === "object" && "google_maps" in evidence
@@ -520,6 +519,8 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     people,
     phone_numbers: phoneNumbers,
     tags,
+    lead_source,
+    lead_press_tag,
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
         ? row.has_alcohol_license

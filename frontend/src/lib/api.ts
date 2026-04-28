@@ -211,6 +211,14 @@ export interface Restaurant {
   estimated_opening_end?: string;
   opening_estimate_method?: 'weak_signals' | 'review_based' | 'permit_based' | 'filing_based' | 'direct_source' | string;
 
+  // Discovery source — derived from the `pipeline:*` tag on the row, surfaced
+  // as a top-level field so LeadSourceCard can render without scanning tags
+  // (the tags array is filtered to public-only at the API level).
+  lead_source?: string | null;
+  // Press-coverage signal (press_coverage_whatnow / name_resolved_via_press /
+  // name_resolved_via_instagram). Drives the press chip in LeadSourceCard.
+  lead_press_tag?: string | null;
+
   // Display metadata (computed by scripts/utils/lead_display_metadata.py)
   // Tier: which lane the card lives in (drives sort + filter buckets)
   display_tier?: 'urgent' | 'soon' | 'in_progress' | 'early' | 'radar' | 'name_pending' | null;

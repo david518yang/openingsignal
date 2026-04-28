@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 import { RESTAURANT_LIST_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
+import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
 import {
   formatRestaurantSignalLabel,
   hasAlcoholLicenseSignal,
@@ -139,12 +140,11 @@ function normalizeRestaurantRow(
   });
   const emails = safeArray(row.emails);
   const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
-  // Hide internal system/provenance tags from the user-facing API. These tags
-  // are used by backend agents (hard-lock protection, sync-proposer state,
-  // resolver attempts) and should never render in the frontend.
-  const tags = safeArray(row.tags)
-    .filter((t: unknown): t is string => typeof t === "string")
-    .filter((t) => !t.startsWith("sys_") && !t.startsWith("sync:"));
+  // Hide internal system/provenance tags from the user-facing API. See
+  // src/lib/restaurant-tags.ts for the full hide list.
+  const tags = filterPublicTags(row.tags);
+  const lead_source = deriveLeadSource(row.tags);
+  const lead_press_tag = deriveLeadPressTag(row.tags);
 
   const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
   const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
@@ -184,6 +184,8 @@ function normalizeRestaurantRow(
     emails: Array.isArray(emails) ? emails : [],
     phone_numbers: phoneNumbers,
     tags,
+    lead_source,
+    lead_press_tag,
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
         ? row.has_alcohol_license

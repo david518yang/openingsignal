@@ -73,23 +73,11 @@ const FALLBACK_SOURCE: SourceMeta = {
   tone: "bg-slate-50 text-slate-700 border-slate-200",
 };
 
-function findPipelineTag(tags: string[]): string | null {
-  for (const t of tags) {
-    if (typeof t === "string" && t.startsWith("pipeline:")) return t.slice("pipeline:".length);
-  }
-  return null;
-}
-
-function findPressTag(tags: string[]): { label: string; icon: LucideIcon } | null {
-  if (tags.some((t) => t === "press_coverage_whatnow")) {
-    return { label: "WhatNow coverage", icon: Newspaper };
-  }
-  if (tags.some((t) => typeof t === "string" && t.startsWith("name_resolved_via_press"))) {
-    return { label: "Resolved via press", icon: Newspaper };
-  }
-  if (tags.some((t) => typeof t === "string" && t.startsWith("name_resolved_via_instagram"))) {
-    return { label: "Resolved via Instagram", icon: Instagram };
-  }
+function pressMetaFromTag(tag: string | null | undefined): { label: string; icon: LucideIcon } | null {
+  if (!tag) return null;
+  if (tag === "press_coverage_whatnow") return { label: "WhatNow coverage", icon: Newspaper };
+  if (tag.startsWith("name_resolved_via_press")) return { label: "Resolved via press", icon: Newspaper };
+  if (tag.startsWith("name_resolved_via_instagram")) return { label: "Resolved via Instagram", icon: Instagram };
   return null;
 }
 
@@ -107,9 +95,8 @@ function formatRelativeAge(iso: string | null | undefined): string | null {
 }
 
 export function LeadSourceCard({ restaurant }: { restaurant: Restaurant }) {
-  const tags = (restaurant.tags as string[] | null) || [];
-  const pipelineTag = findPipelineTag(tags);
-  const press = findPressTag(tags);
+  const pipelineTag = restaurant.lead_source ?? null;
+  const press = pressMetaFromTag(restaurant.lead_press_tag);
 
   // If we have nothing to surface, skip — don't render an empty card
   if (!pipelineTag && !press && !restaurant.created_at) return null;
