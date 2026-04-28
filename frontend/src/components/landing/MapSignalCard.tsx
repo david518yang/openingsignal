@@ -23,12 +23,17 @@ export type LeadCard = {
 type StatusConfig = {
   label: string;
   bg: string;
+  text: string;
 };
 
 export const statusConfig: Record<LeadStatus, StatusConfig> = {
-  newly_opened: { label: "NEWLY OPENED", bg: "bg-[#22c55e]" },
-  opening_soon: { label: "OPENING SOON", bg: "bg-[#f59e0b]" },
-  in_planning: { label: "IN PLANNING", bg: "bg-[#3b82f6]" },
+  newly_opened: { label: "NEWLY OPENED", bg: "bg-[#315748]", text: "text-white" },
+  opening_soon: {
+    label: "OPENING SOON",
+    bg: "bg-[#fbbf24]",
+    text: "text-[#3f2a08]",
+  },
+  in_planning: { label: "IN PLANNING", bg: "bg-[#596f7a]", text: "text-white" },
 };
 
 type MapLeadCardProps = {
@@ -42,17 +47,17 @@ function SourcePills({ sources }: { sources: string[] }) {
   const remaining = sources.length - maxVisible;
 
   return (
-    <div className="flex items-center gap-0.5 sm:gap-1 min-w-0 overflow-hidden">
+    <div className="flex min-w-0 items-center gap-0.5 overflow-hidden sm:gap-1">
       {visible.map((s) => (
         <span
           key={s}
-          className="inline-block px-1 sm:px-1.5 py-px rounded-full bg-slate-100 text-slate-500 text-[6px] sm:text-[8px] font-medium leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[52px] sm:max-w-[76px]"
+          className="inline-block max-w-[62px] overflow-hidden text-ellipsis whitespace-nowrap rounded-full bg-[#fbf8f2] px-1.5 py-px text-[7px] font-medium leading-tight text-[#697267] sm:max-w-[76px] sm:px-1.5 sm:text-[8px]"
         >
           {s}
         </span>
       ))}
       {remaining > 0 && (
-        <span className="shrink-0 text-slate-400 text-[6px] sm:text-[8px] font-medium whitespace-nowrap">
+        <span className="shrink-0 whitespace-nowrap text-[7px] font-medium text-[#9a968b] sm:text-[8px]">
           +{remaining}
         </span>
       )}
@@ -76,41 +81,43 @@ export function MapLeadCard({ lead }: MapLeadCardProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.96 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
-      className="relative w-[130px] sm:w-[210px] rounded-lg border border-slate-200 bg-white shadow-lg shadow-black/10 overflow-hidden text-left"
+      className="relative w-[148px] overflow-hidden rounded-[0.9rem] border border-[#ded7ca] bg-[#fffdf8] text-left shadow-[0_16px_32px_rgba(31,42,35,0.14)] sm:w-[210px]"
     >
       {/* Status header band */}
-      <div className={`px-1.5 py-[3px] sm:px-2.5 sm:py-1 ${config.bg}`}>
-        <span className="text-[7px] sm:text-[9px] font-bold text-white uppercase tracking-wider">
+      <div className={`px-1.5 py-1 sm:px-2.5 sm:py-1 ${config.bg}`}>
+        <span
+          className={`text-[7.5px] font-bold uppercase tracking-normal sm:text-[9px] ${config.text}`}
+        >
           {config.label}
         </span>
       </div>
 
       {/* Card body */}
-      <div className="px-1.5 pt-1 pb-0.5 sm:px-2.5 sm:pt-1.5 sm:pb-1">
-        <p className="font-bold text-slate-900 text-[9px] sm:text-[12px] leading-tight truncate">
+      <div className="px-2 pt-1.5 pb-1 sm:px-2.5 sm:pt-1.5 sm:pb-1">
+        <p className="truncate text-[10px] font-bold leading-tight text-[#1f2c24] sm:text-[12px]">
           {lead.restaurantName}
         </p>
-        <div className="flex items-center gap-0.5 sm:gap-1 mt-0.5 min-w-0 overflow-hidden">
+        <div className="mt-0.5 flex min-w-0 items-center gap-0.5 overflow-hidden sm:gap-1">
           {lead.ownerName ? (
             <>
-              <span className="text-slate-600 text-[7px] sm:text-[10px] truncate shrink min-w-0">
+              <span className="min-w-0 shrink truncate text-[8px] text-[#62685f] sm:text-[10px]">
                 {lead.ownerName}
               </span>
               {lead.ownerPhone && (
                 <>
-                  <span className="text-slate-300 text-[7px] sm:text-[10px] shrink-0">&middot;</span>
+                  <span className="shrink-0 text-[8px] text-[#d3cabd] sm:text-[10px]">&middot;</span>
                   <a
                     href={`tel:${lead.ownerPhone}`}
-                    className="text-slate-500 text-[7px] sm:text-[10px] flex items-center gap-0.5 pointer-events-auto shrink-0"
+                    className="pointer-events-auto flex shrink-0 items-center gap-0.5 text-[8px] text-[#62685f] sm:text-[10px]"
                   >
-                    <Phone className="w-2 h-2 sm:w-2.5 sm:h-2.5 shrink-0" />
-                    <span className="hidden sm:inline whitespace-nowrap">{lead.ownerPhone}</span>
+                    <Phone className="h-2.5 w-2.5 shrink-0 sm:h-2.5 sm:w-2.5" />
+                    <span className="hidden whitespace-nowrap sm:inline">{lead.ownerPhone}</span>
                   </a>
                 </>
               )}
             </>
           ) : (
-            <span className="text-slate-400 text-[7px] sm:text-[10px] italic">
+            <span className="text-[8px] italic text-[#9a968b] sm:text-[10px]">
               Owner TBD
             </span>
           )}
@@ -118,13 +125,13 @@ export function MapLeadCard({ lead }: MapLeadCardProps) {
       </div>
 
       {/* Footer: neighborhood, opening, sources */}
-      <div className="px-1.5 py-[3px] sm:px-2.5 sm:py-1 bg-slate-50 border-t border-slate-100">
-        <div className="flex items-center justify-between gap-1 mb-0.5 min-w-0">
-          <span className="flex items-center gap-0.5 text-slate-400 text-[7px] sm:text-[9px] min-w-0 truncate">
-            <MapPin className="w-2 h-2 sm:w-2.5 sm:h-2.5 shrink-0" />
+      <div className="border-t border-[#eee7dc] bg-[#fbf8f2] px-2 py-1 sm:px-2.5 sm:py-1">
+        <div className="mb-0.5 flex min-w-0 items-center justify-between gap-1">
+          <span className="flex min-w-0 items-center gap-0.5 truncate text-[8px] text-[#8c887d] sm:text-[9px]">
+            <MapPin className="h-2.5 w-2.5 shrink-0 sm:h-2.5 sm:w-2.5" />
             <span className="truncate">{lead.neighborhood}</span>
           </span>
-          <span className="text-[7px] sm:text-[9px] text-emerald-600 font-medium shrink-0 whitespace-nowrap">
+          <span className="shrink-0 whitespace-nowrap text-[8px] font-medium text-[#315748] sm:text-[9px]">
             {openingText}
           </span>
         </div>
@@ -132,7 +139,7 @@ export function MapLeadCard({ lead }: MapLeadCardProps) {
       </div>
 
       {/* Triangle pointer */}
-      <div className="absolute bottom-[-5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r border-b border-slate-200 bg-white" />
+      <div className="absolute bottom-[-5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#ded7ca] bg-[#fffdf8]" />
     </motion.div>
   );
 }

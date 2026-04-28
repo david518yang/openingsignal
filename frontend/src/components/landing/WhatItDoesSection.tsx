@@ -1,130 +1,121 @@
 "use client";
 
+import MechanismDiagram from "@/components/MechanismDiagram";
 import { motion, useReducedMotion } from "framer-motion";
-import { Radar, GitMerge, UserSearch, Mail } from "lucide-react";
+import { GitMerge, Mail, UserSearch } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import ScannerAnimation from "./ScannerAnimation";
 import EnrichmentAnimation from "./EnrichmentAnimation";
-import LeadDetailCard from "./LeadDetailCard";
 import NewsletterAnimation from "./NewsletterAnimation";
 
+type FeatureVisual = "diagram" | "contacts" | "newsletter";
+
 interface Feature {
-  label: string;
+  eyebrow: string;
   Icon: LucideIcon;
   title: string;
   description: string;
-  visual: string;
+  visual: FeatureVisual;
 }
 
 const features: Feature[] = [
   {
-    label: "Real time Monitoring",
-    Icon: Radar,
-    title: "Restaurants surface\nas soon as permits are filed",
-    description:
-      "AI agents monitor building permits, health inspections, licensing filings, social media, and business registrations daily across sources.",
-    visual: "scanner",
-  },
-  {
-    label: "Unified Timeline",
+    eyebrow: "Data sources",
     Icon: GitMerge,
-    title: "All the paperwork, connected",
+    title: "Signals become one sales-ready lead",
     description:
-      "Registrations, permits, inspections, and licenses — all linked so you see the full opening timeline in one place.",
-    visual: "detail",
+      "OpeningSignal combines permits and planning documents, inspections and licenses, Yelp and Google listings, web activity, and social or media signals into a lead record with opening estimate, signal strength, evidence snippets, and the best outreach angle.",
+    visual: "diagram",
   },
   {
-    label: "Direct Owner Contact",
+    eyebrow: "Owner contact",
     Icon: UserSearch,
-    title: "Reach owners directly",
+    title: "Direct Owner Contacts",
     description:
-      "Verified names, emails, and phone numbers for every restaurant owner and operator.",
-    visual: "enrichment",
+      "Each qualified opening is enriched with the people behind the business, including owner names, phone numbers, emails, and verification context when available.",
+    visual: "contacts",
   },
   {
-    label: "Weekly Newsletter",
+    eyebrow: "Personalized Newsletter",
     Icon: Mail,
-    title: "Your market, summarized weekly",
+    title: "Curated Weekly Newsletter",
     description:
-      "Personalized weekly digest with the latest openings, permit activity, and actionable leads in your territory.",
+      "Every user gets a territory-specific digest of newly added openings, changed timelines, and fresh evidence so reps know which accounts moved this week.",
     visual: "newsletter",
   },
 ];
 
-const renderVisual = (visual: string) => {
+function renderVisual(visual: FeatureVisual) {
   switch (visual) {
-    case "scanner":
-      return <ScannerAnimation />;
-    case "detail":
-      return <LeadDetailCard />;
-    case "enrichment":
-      return <EnrichmentAnimation />;
+    case "diagram":
+      return <MechanismDiagram className="max-w-[760px]" />;
+    case "contacts":
+      return (
+        <div className="w-full max-w-[680px]">
+          <EnrichmentAnimation />
+        </div>
+      );
     case "newsletter":
-      return <NewsletterAnimation />;
-    default:
-      return null;
+      return (
+        <div className="w-full max-w-[620px]">
+          <NewsletterAnimation />
+        </div>
+      );
   }
-};
+}
 
 export default function WhatItDoesSection() {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <section className="mt-12 sm:mt-14 lg:mt-16">
-      {features.map((feature, index) => {
-        const isEven = index % 2 === 0;
+    <section className="select-none border-y border-[#e1d9cd] bg-[#f8f4ec]/80 cursor-default">
+      <div className="mx-auto max-w-[1280px] px-5 py-14 sm:px-8 sm:py-[4.5rem] lg:px-10 xl:px-12">
+        <div className="divide-y divide-[#dfd7ca]">
+          {features.map((feature, index) => {
+            const isEven = index % 2 === 0;
 
-        return (
-          <motion.div
-            key={index}
-            className="border-b border-slate-200/60 py-10 sm:py-14 lg:py-16 last:border-0"
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{
-              duration: prefersReducedMotion ? 0 : 0.4,
-            }}
-          >
-            {/* Constrain to max-w-7xl so content doesn't spread on ultrawide */}
-            <div className="mx-auto max-w-7xl px-6 sm:px-8 lg:px-12">
-              <div
-                className={`grid grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10 xl:gap-14`}
+            return (
+              <motion.article
+                className="mx-auto grid w-full max-w-[1160px] grid-cols-1 items-center gap-8 py-11 first:pt-7 last:pb-0 lg:grid-cols-12 lg:gap-9 xl:gap-10"
+                initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 18 }}
+                key={feature.title}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.44,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                viewport={{ once: true, amount: 0.24 }}
+                whileInView={{ opacity: 1, y: 0 }}
               >
-                {/* Text column */}
                 <div
-                  className={`lg:col-span-5 ${
+                  className={`mx-auto w-full max-w-[500px] lg:col-span-5 ${
                     isEven ? "lg:order-1" : "lg:order-2"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 mb-3 sm:mb-4">
-                    <feature.Icon className="w-5 h-5 text-slate-400" strokeWidth={1.5} />
-                    <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">
-                      {feature.label}
-                    </span>
+                  <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ded7ca] bg-[#fffdf8]/70 px-3 py-1.5 text-xs font-semibold uppercase tracking-normal text-[#6f685d]">
+                    <feature.Icon className="h-3.5 w-3.5 text-[#315748]" />
+                    {feature.eyebrow}
                   </div>
-                  <h3 className="text-2xl sm:text-3xl lg:text-4xl xl:text-[2.75rem] font-bold text-slate-900 leading-[1.1] tracking-tight whitespace-pre-line">
+                  <h3 className="max-w-lg text-3xl font-semibold leading-[1.06] tracking-normal text-[#17211c] sm:text-4xl lg:text-[2.6rem]">
                     {feature.title}
                   </h3>
-                  <p className="mt-3 sm:mt-4 text-slate-500 text-sm sm:text-base lg:text-lg leading-relaxed max-w-md">
+                  <p className="mt-5 max-w-md text-base leading-relaxed text-[#62685f] sm:text-lg">
                     {feature.description}
                   </p>
                 </div>
 
-                {/* Visual column */}
                 <div
-                  className={`lg:col-span-7 flex justify-center ${
-                    isEven
-                      ? "lg:order-2 lg:justify-end"
-                      : "lg:order-1 lg:justify-start"
+                  className={`mx-auto w-full lg:col-span-7 ${
+                    isEven ? "lg:order-2" : "lg:order-1"
                   }`}
                 >
-                  {renderVisual(feature.visual)}
+                  <div className="flex justify-center">
+                    {renderVisual(feature.visual)}
+                  </div>
                 </div>
-              </div>
-            </div>
-          </motion.div>
-        );
-      })}
+              </motion.article>
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 }

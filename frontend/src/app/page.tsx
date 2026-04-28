@@ -2,179 +2,91 @@
 
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
-import HeroMap from "@/components/landing/HeroMap";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Calendar,
-  CheckCircle2,
-  Clock3,
-  Search,
-  Wine,
-} from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { ArrowUpRight, Calendar } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 
-const marketplaceNeeds = [
+const HeroMap = dynamic(
+  () => import("@/components/landing/HeroMap").then((mod) => mod.HeroMap),
   {
-    restaurant: "Northside Pasta Lab",
-    market: "Silver Lake",
-    image: "/images/point-of-sale.jpg",
-    service: "POS + KDS",
-    bid: "KDS terminals + handheld checkout setup",
-    stage: "Build-Out Active",
-    stageTone: "bg-amber-100 text-amber-800 border-amber-200",
-    opensIn: "36 days",
-    bidWindow: "Open 4 days",
-    budget: "$24k-$38k",
-    scope: "80-seat full service",
+    ssr: false,
+    loading: () => null,
+  }
+);
+
+const customerLogos = [
+  {
+    alt: "Sysco",
+    className: "h-8 sm:h-9",
+    height: 40,
+    src: "/logos/sysco.png",
+    width: 160,
   },
   {
-    restaurant: "Westline Grill House",
-    market: "Culver City",
-    image: "/images/payroll.jpg",
-    service: "Payroll",
-    bid: "Payroll + tip compliance onboarding",
-    stage: "Health Pre-Inspection",
-    stageTone: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    opensIn: "14 days",
-    bidWindow: "Open 2 days",
-    budget: "$900-$1.4k/mo",
-    scope: "55 launch staff",
+    alt: "Toast",
+    className: "h-7 sm:h-8",
+    height: 40,
+    src: "/logos/toast.png",
+    width: 120,
   },
   {
-    restaurant: "Sunset Bento Kitchen",
-    market: "Koreatown",
-    image: "/images/loyalty.jpg",
-    service: "Loyalty",
-    bid: "Rewards app + SMS sign-up flow",
-    stage: "Permit Signed-Off",
-    stageTone: "bg-sky-100 text-sky-800 border-sky-200",
-    opensIn: "27 days",
-    bidWindow: "Open 5 days",
-    budget: "$6k-$12k",
-    scope: "65-seat fast casual",
+    alt: "Paychex",
+    className: "h-6 sm:h-7",
+    height: 30,
+    src: "/logos/paychex.png",
+    width: 138,
   },
   {
-    restaurant: "Harborline Oyster Bar",
-    market: "Long Beach",
-    image: "/images/alcohol-distribution.jpg",
-    service: "Alcohol Distributor",
-    bid: "Wine + spirits distributor onboarding",
-    stage: "ABC 41 Passed",
-    stageTone: "bg-amber-100 text-amber-800 border-amber-200",
-    opensIn: "19 days",
-    bidWindow: "Open 3 days",
-    budget: "$8k-$14k/mo",
-    scope: "95-seat bar + dining",
-  },
-  {
-    restaurant: "Fresco Verde Trattoria",
-    market: "Pasadena",
-    image: "/images/food-distributors.jpg",
-    service: "Food Distribution",
-    bid: "Produce + proteins primary vendor bid",
-    stage: "Pre-Opening Ops",
-    stageTone: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    opensIn: "22 days",
-    bidWindow: "Open 4 days",
-    budget: "$18k-$26k/mo",
-    scope: "120-seat upscale casual",
-  },
-  {
-    restaurant: "Riverside Smokehouse",
-    market: "Downtown LA",
-    image: "/images/equipment.jpg",
-    service: "Kitchen Equipment",
-    bid: "Line equipment + final install package",
-    stage: "Final Plan Check",
-    stageTone: "bg-indigo-100 text-indigo-800 border-indigo-200",
-    opensIn: "31 days",
-    bidWindow: "Open 6 days",
-    budget: "$42k-$68k",
-    scope: "110-seat full service",
+    alt: "Global Payments",
+    className: "h-6 sm:h-7",
+    height: 93,
+    src: "/logos/global-payments.png",
+    width: 640,
   },
 ];
 
-const heroSourceLogos = [
-  { src: "/icons/google-maps.png", alt: "Google Maps" },
-  { src: "/icons/yelp_icon.svg", alt: "Yelp" },
-  { src: "/icons/Instagram_icon.png", alt: "Instagram" },
-  { src: "/icons/eater.svg", alt: "Eater" },
-];
-
-const heroLeadStages = [
-  {
-    key: "business-registration",
-    labelTop: "Business",
-    labelBottom: "Registration",
-    complete: true,
-  },
-  {
-    key: "building-permit",
-    labelTop: "Building",
-    labelBottom: "Permit",
-    complete: true,
-  },
-  {
-    key: "alcohol-license",
-    labelTop: "Alcohol",
-    labelBottom: "License",
-    complete: false,
-    pending: true,
-  },
-  {
-    key: "health-inspection",
-    labelTop: "Health",
-    labelBottom: "Inspection",
-    complete: false,
-  },
-  {
-    key: "grand-opening",
-    labelTop: "Grand",
-    labelBottom: "Opening",
-    complete: false,
-  },
-];
-
-const heroLeadSignals = [
-  {
-    source: "LA County Public Health",
-    logo: "/icons/ladph.png",
-    signal: "Pre-open inspection scheduled",
-    evidence: "inspection confirmed for first week of april",
-    updated: "2h ago",
-    tone: "border-amber-200 bg-amber-50",
-  },
-  {
-    source: "LA Building & Safety",
-    logo: "/icons/tools-icon.png",
-    signal: "Construction completed",
-    evidence: "Tenant Improvement construction finalized, $75k valuation",
-    updated: "5d ago",
-    tone: "border-emerald-200 bg-emerald-50",
-  },
-  {
-    source: "California ABC",
-    logo: "/icons/caabc.png",
-    signal: "Type 47 pending",
-    evidence: "Type 47 enables on-sale beer, wine, and spirits at eating places.",
-    updated: "20d ago",
-    tone: "border-amber-200 bg-amber-50",
-  },
-];
+function CustomerLogoStrip() {
+  return (
+    <div className="mx-auto mt-5 flex w-full max-w-4xl flex-col items-center gap-3 sm:mt-6">
+      <p className="text-[11px] font-semibold uppercase tracking-normal text-[#756f63]">
+        Built for teams selling into restaurants
+      </p>
+      <div className="flex w-full flex-wrap items-center justify-center gap-x-9 gap-y-4">
+        {customerLogos.map((logo) => (
+          <div
+            className="flex h-12 items-center justify-center px-1"
+            key={logo.alt}
+          >
+            <Image
+              alt={logo.alt}
+              className={`${logo.className} w-auto max-w-full object-contain`}
+              height={logo.height}
+              src={logo.src}
+              style={{ width: "auto" }}
+              width={logo.width}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
+  const [shouldLoadHeroMap, setShouldLoadHeroMap] = useState(false);
+  const [isHeroMapReady, setIsHeroMapReady] = useState(false);
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
+  const handleHeroMapReady = useCallback(() => {
+    setIsHeroMapReady(true);
+  }, []);
 
   useEffect(() => {
     // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
@@ -204,32 +116,58 @@ export default function LandingPage() {
     return () => subscription.unsubscribe();
   }, [router]);
 
+  useEffect(() => {
+    const loadHeroMap = () => {
+      startTransition(() => {
+        setShouldLoadHeroMap(true);
+      });
+    };
+
+    const idleWindow = window as Window & {
+      cancelIdleCallback?: (handle: number) => void;
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number }
+      ) => number;
+    };
+
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      const idleId = idleWindow.requestIdleCallback(loadHeroMap, {
+        timeout: 1200,
+      });
+      return () => idleWindow.cancelIdleCallback?.(idleId);
+    }
+
+    const timeoutId = window.setTimeout(loadHeroMap, 300);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
   return (
     <div
       id="landing-page"
-      className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#edf1f5] text-slate-900"
+      className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f5f0e8] text-[#18211c]"
     >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[58rem] bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.92),transparent_28%),radial-gradient(circle_at_70%_18%,rgba(188,210,198,0.34),transparent_28%),radial-gradient(circle_at_48%_42%,rgba(217,225,214,0.34),transparent_34%),linear-gradient(180deg,rgba(245,240,232,0.98),rgba(245,240,232,0))]" />
       <Header session={session} hasBanner={false} />
 
-      <main className="relative z-10 flex-1 pt-20" role="main">
-        <section className="w-full px-4 pb-6 sm:px-8 sm:pb-10 lg:px-14">
-          <div
-            className="mx-auto mt-24 grid max-w-7xl items-start gap-5 lg:grid-cols-12"
-          >
-            <div
-              className="lg:col-span-7 lg:pr-6"
-            >
-              <h1 className="mt-4 text-[2.05rem] font-semibold leading-[0.98] tracking-tight sm:text-[2.7rem] lg:text-[3.15rem]">
-                <TextPrism />
-                <span className="mt-3 block text-emerald-500 md:whitespace-nowrap">
-                  Qualified Sales Opportunities
-                </span>
+      <main className="relative z-10 flex-1 pt-16 sm:pt-20" role="main">
+        <section className="w-full px-4 pb-12 sm:px-6 sm:pb-16 lg:px-10 xl:px-14">
+          <div className="mx-auto flex min-h-[calc(100svh-5rem)] max-w-[1180px] flex-col items-center pt-[clamp(2rem,4vh,3.25rem)]">
+            <div className="mx-auto flex max-w-[48rem] flex-col items-center text-center">
+              <h1
+                aria-label="One Place for Finding New Restaurant Openings"
+                className="w-full max-w-[46rem] text-[2.16rem] font-semibold leading-[1.01] tracking-normal text-[#17211c] sm:text-[2.65rem] lg:text-[3.18rem] xl:text-[3.48rem]"
+              >
+                <span className="block">One Place for Finding</span>
+                <TextPrism className="mt-0 text-[0.78em] text-[#17211c] sm:text-[0.88em] lg:text-[0.96em]" />
               </h1>
-              <p className="mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                OpeningSignal provides sales teams with real time visibility into new restaurant openings through an interactive map and personalized weekly newsletters, helping them contact owners before competitors.
+              <p className="mt-4 max-w-[37rem] text-[0.96rem] leading-[1.55] text-[#60675c] sm:text-[1.03rem]">
+                Reach restaurant operators before opening day with permits,
+                inspections, licenses, web activity, and social signals in one
+                territory map.
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <div className="mt-6 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
                 <button
                   onClick={() => {
                     trackEvent("CTA Clicked", {
@@ -238,7 +176,7 @@ export default function LandingPage() {
                     });
                     router.push(session ? "/restaurantmap" : "/sign-up");
                   }}
-                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-7 py-3.5 text-base font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:shadow-md active:scale-[0.98]"
+                  className="group inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-[0.95rem] font-semibold text-white shadow-[0_18px_30px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_22px_34px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] sm:w-auto"
                 >
                   Open RestaurantMap
                   <ArrowUpRight
@@ -252,417 +190,78 @@ export default function LandingPage() {
                   rel="noopener noreferrer"
                   onClick={() => {
                     trackEvent("CTA Clicked", {
-                      cta_text: "Book a Quick Demo",
+                      cta_text: "Book a Demo",
                       cta_location: "hero",
                     });
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-7 py-3.5 text-base font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fffdf8] px-6 py-3 text-[0.95rem] font-semibold text-[#353c35] shadow-[0_8px_20px_rgba(53,60,53,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
                 >
                   <Calendar size={16} />
-                  Book a Quick Demo
+                  Book a Demo
                 </a>
-              </div>
-
-              <div className="mt-8 border-t border-slate-200 pt-5">
-                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">
-                  Used by teams selling into opening restaurants
-                </p>
-                <div className="mt-4 flex flex-wrap items-center gap-7">
-                  <Image
-                    src="/logos/sysco.png"
-                    alt="Sysco"
-                    width={160}
-                    height={40}
-                    className="h-9 w-auto object-contain"
-                  />
-                  <Image
-                    src="/logos/paychex.png"
-                    alt="Paychex"
-                    width={138}
-                    height={30}
-                    className="h-7 w-auto object-contain"
-                  />
-                  <Image
-                    src="/logos/toast.png"
-                    alt="Toast"
-                    width={120}
-                    height={40}
-                    className="h-8 w-auto object-contain"
-                  />
-                </div>
               </div>
             </div>
 
             <div
-              className="mx-auto w-full max-w-[34rem] text-slate-900 lg:col-span-5 lg:mx-0 lg:justify-self-end lg:max-w-[30rem]"
+              className={`hero-map-shell mx-auto mt-7 w-full max-w-[1160px] sm:mt-8 ${
+                isHeroMapReady
+                  ? "hero-map-shell-visible"
+                  : "pointer-events-none opacity-0"
+              }`}
             >
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 sm:p-6">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xl font-semibold leading-tight">
-                      Boo&apos;s Silverlake
-                    </p>
-                    <p className="mt-0.5 text-sm text-slate-500">
-                      1411 W Sunset Blvd, Los Angeles
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                    May 12-Jun 8
-                  </span>
-                </div>
-                <p className="mt-3.5 text-sm font-medium text-slate-800">
-                  Needs now: POS setup and payroll onboarding before opening
-                </p>
-                <div className="mt-3 flex w-full flex-col gap-2">
-                  {heroLeadSignals.map((signal) => (
-                    <div
-                      key={`${signal.source}-${signal.signal}`}
-                      className={`w-full rounded-xl border px-2.5 py-2 ${signal.tone}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
-                          <Image
-                            src={signal.logo}
-                            alt={signal.source}
-                            width={12}
-                            height={12}
-                            className="h-3 w-3 object-contain"
-                          />
-                          {signal.source}
-                        </span>
-                        <span className="inline-flex max-w-[56%] items-center justify-end gap-1 text-right text-[11px] font-semibold text-slate-900">
-                          {signal.source === "California ABC" && (
-                            <Wine className="h-3 w-3 shrink-0 text-amber-700" />
-                          )}
-                          <span className="truncate">{signal.signal}</span>
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-end justify-between gap-2">
-                        <p
-                          className="min-w-0 flex-1 truncate text-[10px] leading-tight text-slate-600"
-                          title={signal.evidence}
-                        >
-                          {signal.evidence}
-                        </p>
-                        <span className="shrink-0 text-[10px] font-medium leading-tight text-slate-500">
-                          {signal.updated}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                    Timeline
-                  </p>
-                  <div className="mt-2 grid grid-cols-5">
-                    {heroLeadStages.map((stage, index) => (
-                      <div key={stage.key} className="relative flex flex-col items-center text-center">
-                        {index < heroLeadStages.length - 1 ? (
-                          <span
-                            className={`pointer-events-none absolute left-1/2 top-2.5 h-0.5 w-full -translate-y-1/2 ${
-                              stage.complete
-                                ? "bg-emerald-500"
-                                : stage.pending
-                                ? "bg-amber-300"
-                                : "bg-slate-200"
-                            }`}
-                          />
-                        ) : null}
-                        <div
-                          className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                            stage.complete
-                              ? "bg-emerald-500 text-white"
-                              : stage.pending
-                              ? "bg-amber-200 text-amber-800"
-                              : "bg-slate-200 text-slate-400"
-                          }`}
-                        >
-                          {stage.complete ? "✓" : "•"}
-                        </div>
-                        <span
-                          className={`mt-1.5 text-[9px] font-medium leading-[1.15] ${
-                            stage.complete
-                              ? "text-slate-700"
-                              : stage.pending
-                              ? "text-amber-700"
-                              : "text-slate-500"
-                          }`}
-                        >
-                          <span className="block">{stage.labelTop}</span>
-                          <span className="block">{stage.labelBottom}</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <p className="mt-4 text-right text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                  Updated 3h ago
-                </p>
+              <div className="min-h-[20rem] overflow-hidden rounded-[1.65rem] bg-[#fffdf8]/94 shadow-[0_30px_84px_rgba(36,42,38,0.16)] backdrop-blur sm:min-h-[29rem] sm:rounded-[2rem] md:min-h-[32rem] lg:min-h-[39.5rem]">
+                {shouldLoadHeroMap ? (
+                  <HeroMap onReady={handleHeroMapReady} />
+                ) : null}
               </div>
 
-              <div className="mt-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                  Verified From
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {heroSourceLogos.map((source) => (
-                    <span
-                      key={source.alt}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1"
-                    >
-                      <Image
-                        src={source.src}
-                        alt={source.alt}
-                        width={14}
-                        height={14}
-                        className="h-3.5 w-3.5 object-contain"
-                      />
-                      <span className="text-[10px] text-slate-700">{source.alt}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                onClick={() => router.push(session ? "/restaurantmap" : "/sign-up")}
-                className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-sky-700 transition-colors hover:text-sky-800"
-              >
-                Open full territory view
-                <ArrowRight size={15} />
-              </button>
+              <CustomerLogoStrip />
             </div>
+            <style jsx>{`
+              @keyframes heroMapShellRise {
+                from {
+                  opacity: 0;
+                  transform: translate3d(0, 22px, 0);
+                }
+                to {
+                  opacity: 1;
+                  transform: translate3d(0, 0, 0);
+                }
+              }
+
+              @keyframes heroMapShellFloat {
+                0%,
+                100% {
+                  transform: translate3d(0, 0, 0);
+                }
+                50% {
+                  transform: translate3d(0, -7px, 0);
+                }
+              }
+
+              .hero-map-shell-visible {
+                animation:
+                  heroMapShellRise 560ms cubic-bezier(0.22, 1, 0.36, 1) both,
+                  heroMapShellFloat 7s ease-in-out 760ms infinite;
+              }
+
+              @media (prefers-reduced-motion: reduce) {
+                .hero-map-shell-visible {
+                  animation: heroMapShellRise 1ms linear both;
+                }
+              }
+            `}</style>
           </div>
-
-          <motion.div
-            className="mx-auto mt-12 max-w-7xl rounded-3xl border border-white/70 bg-white/80 p-3 shadow-xl shadow-slate-900/5 sm:mt-14 sm:p-5 lg:mt-16"
-            initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{
-              duration: prefersReducedMotion ? 0 : 0.55,
-              ease: [0.25, 0.46, 0.45, 0.94],
-            }}
-          >
-            <div className="mb-3 flex flex-col justify-between gap-3 px-1 sm:flex-row sm:items-center sm:px-0">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.1em] text-slate-500 sm:text-base">
-                  Territory Restaurant Map View
-                </p>
-                <p className="mt-1 text-base text-slate-600 sm:text-lg">
-                  Explore opportunities by verified need, buyer signal, and
-                  opening stage in one workspace.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                <CheckCircle2 size={14} />
-                Signals are validated before surfacing
-              </span>
-            </div>
-            <HeroMap />
-          </motion.div>
-
         </section>
 
         <WhatItDoesSection />
 
-        <section className="hidden px-4 pb-10 sm:px-8 sm:pb-14 lg:px-14">
-          <div className="mx-auto max-w-7xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm lg:p-7">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-                  Live Vendor Marketplace
-                </p>
-                <h2 className="mt-1 text-xl font-semibold text-slate-900 sm:text-2xl">
-                  Open bids from restaurants preparing to launch
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Prioritized by opening stage, time-to-open, and estimated
-                  service budget.
-                </p>
-              </div>
-              <div className="w-full lg:max-w-md">
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-500">
-                  <Search size={15} className="text-slate-400" />
-                  <span>Search for locations and services...</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {marketplaceNeeds.slice(0, 3).map((lead) => (
-                <motion.article
-                  key={`${lead.restaurant}-${lead.service}`}
-                  className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-                  initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.25 }}
-                  transition={{
-                    duration: prefersReducedMotion ? 0 : 0.45,
-                    ease: [0.25, 0.46, 0.45, 0.94],
-                  }}
-                >
-                  <div className="relative h-36 overflow-hidden rounded-xl border border-slate-200">
-                    <Image
-                      src={lead.image}
-                      alt={`${lead.restaurant} open vendor bid`}
-                      fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                      className="object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/35 via-transparent to-transparent" />
-                    <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
-                      Open Bid
-                    </span>
-                    <span
-                      className={`absolute right-2 top-2 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${lead.stageTone}`}
-                    >
-                      {lead.stage}
-                    </span>
-                  </div>
-
-                  <div className="mt-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-lg font-semibold leading-tight text-slate-900">
-                          {lead.restaurant}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {lead.market} • {lead.scope}
-                        </p>
-                      </div>
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {lead.service}
-                      </span>
-                    </div>
-
-                    <p className="mt-2 text-sm font-medium text-slate-800">
-                      {lead.bid}
-                    </p>
-
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                          Opens In
-                        </p>
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-slate-800">
-                          <Clock3 size={12} className="text-slate-500" />
-                          {lead.opensIn}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                          Est. Budget
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold text-slate-800">
-                          {lead.budget}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="mt-2 text-[11px] font-medium text-slate-500">
-                      {lead.bidWindow}
-                    </p>
-                  </div>
-                </motion.article>
-              ))}
-              {marketplaceNeeds.slice(3).map((lead) => (
-                <motion.article
-                  key={`${lead.restaurant}-${lead.service}`}
-                  className="hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md md:block"
-                  initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.25 }}
-                  transition={{
-                    duration: prefersReducedMotion ? 0 : 0.45,
-                    ease: [0.25, 0.46, 0.45, 0.94],
-                  }}
-                >
-                  <div className="relative h-36 overflow-hidden rounded-xl border border-slate-200">
-                    <Image
-                      src={lead.image}
-                      alt={`${lead.restaurant} open vendor bid`}
-                      fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                      className="object-cover"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/35 via-transparent to-transparent" />
-                    <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
-                      Open Bid
-                    </span>
-                    <span
-                      className={`absolute right-2 top-2 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${lead.stageTone}`}
-                    >
-                      {lead.stage}
-                    </span>
-                  </div>
-
-                  <div className="mt-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-lg font-semibold leading-tight text-slate-900">
-                          {lead.restaurant}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {lead.market} • {lead.scope}
-                        </p>
-                      </div>
-                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                        {lead.service}
-                      </span>
-                    </div>
-
-                    <p className="mt-2 text-sm font-medium text-slate-800">
-                      {lead.bid}
-                    </p>
-
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                          Opens In
-                        </p>
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-slate-800">
-                          <Clock3 size={12} className="text-slate-500" />
-                          {lead.opensIn}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                          Est. Budget
-                        </p>
-                        <p className="mt-0.5 text-sm font-semibold text-slate-800">
-                          {lead.budget}
-                        </p>
-                      </div>
-                    </div>
-
-                    <p className="mt-2 text-[11px] font-medium text-slate-500">
-                      {lead.bidWindow}
-                    </p>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="px-4 pb-12 sm:px-8 sm:pb-16 lg:px-14">
-          <motion.div
-            className="mx-auto max-w-7xl overflow-hidden rounded-3xl border border-slate-200 bg-white px-6 py-10 text-slate-900 shadow-sm sm:px-10"
-            initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.35 }}
-            transition={{
-              duration: prefersReducedMotion ? 0 : 0.45,
-              ease: [0.25, 0.46, 0.45, 0.94],
-            }}
-          >
-            <h2 className="max-w-3xl text-2xl font-semibold leading-tight sm:text-4xl">
-              Every new restaurant in your market, tracked through every stage of the preopening process. Try a month free.
+        <section className="px-4 py-14 sm:px-6 sm:py-16 lg:px-10 xl:px-14">
+          <div className="mx-auto flex max-w-7xl flex-col gap-7 overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] px-5 py-8 text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:px-8 sm:py-10 lg:flex-row lg:items-center lg:justify-between lg:px-10">
+            <h2 className="max-w-3xl text-2xl font-semibold leading-tight tracking-normal sm:text-4xl">
+              Every new restaurant in your market, tracked from first signal to opening day.
             </h2>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <button
                 onClick={() => {
                   trackEvent("CTA Clicked", {
@@ -671,7 +270,7 @@ export default function LandingPage() {
                   });
                   router.push(session ? "/restaurantmap" : "/sign-up");
                 }}
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+                className="group inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
               >
                 Open RestaurantMap
                 <ArrowUpRight
@@ -689,13 +288,13 @@ export default function LandingPage() {
                     cta_location: "final",
                   });
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-400 hover:shadow-md"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fbf8f2] px-6 py-3 text-sm font-semibold text-[#353c35] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
               >
                 Talk to Sales
                 <Calendar size={16} />
               </a>
             </div>
-          </motion.div>
+          </div>
         </section>
       </main>
 
