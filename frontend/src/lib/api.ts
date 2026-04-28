@@ -98,7 +98,7 @@ export interface MediaFeedEvidence {
 
 export interface LeadPhoto {
   id: string;
-  source: string;                  // 'instagram_community_feed' | 'loopnet:primary_photo' | 'street_view' | 'yelp_listing' | 'manual'
+  source: string;                  // 'instagram_community_feed' | 'instagram_analysis' | 'loopnet:primary_photo' | 'street_view' | 'yelp_listing' | 'manual'
   public_url: string;
   photo_type?: string | null;      // 'storefront' | 'sign' | 'coming_soon_sign' | 'interior' | 'exterior' | 'food' | 'menu' | 'street_view' | ...
   is_primary?: boolean | null;

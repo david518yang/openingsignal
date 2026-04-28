@@ -239,10 +239,8 @@ function getStageBadgeClass(stage: string | null | undefined): string {
 // Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Social → Google Maps
 function SignalIconsCompact({
   signals,
-  restaurant,
 }: {
   signals: any[];
-  restaurant: Restaurant;
 }) {
   // Define signal order from earliest to latest in the restaurant opening lifecycle
   // Core business signals first, then web presence signals
@@ -581,7 +579,6 @@ export function RestaurantCardCompact({
             />
             <SignalIconsCompact
               signals={signalBreakdown.signals}
-              restaurant={restaurant}
             />
           </div>
         </div>
@@ -595,27 +592,23 @@ export function RestaurantCardCompact({
               <span className="text-sm font-medium text-blue-900 truncate">
                 {phoneDisplay}
               </span>
-              <span
-                className={cn(
-                  "ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
-                  phoneConfidence !== null
-                    ? phoneConfidence >= 75
+              {phoneConfidence !== null && (
+                <span
+                  className={cn(
+                    "ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                    phoneConfidence >= 75
                       ? "border-emerald-200 bg-emerald-100 text-emerald-700"
                       : phoneConfidence >= 55
                       ? "border-blue-200 bg-blue-100 text-blue-700"
                       : phoneConfidence >= 35
                       ? "border-amber-200 bg-amber-100 text-amber-700"
                       : "border-rose-200 bg-rose-100 text-rose-700"
-                    : "border-gray-200 bg-white text-gray-500"
-                )}
-                title={
-                  phoneConfidence !== null
-                    ? `Phone confidence ${phoneConfidence}%`
-                    : "Phone confidence pending"
-                }
-              >
-                {phoneConfidence !== null ? `${phoneConfidence}%` : "Pending"}
-              </span>
+                  )}
+                  title={`Phone confidence ${phoneConfidence}%`}
+                >
+                  {phoneConfidence}%
+                </span>
+              )}
             </div>
           ) : fallbackEmail ? (
             <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">

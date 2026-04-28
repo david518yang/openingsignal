@@ -8,6 +8,7 @@ import { Camera, Instagram, Building2, MapPin, Image as ImageIcon } from "lucide
 
 const SOURCE_LABELS: Record<string, { label: string; Icon: React.ComponentType<{ className?: string }> }> = {
   instagram_community_feed: { label: "Instagram", Icon: Instagram },
+  instagram_analysis: { label: "Instagram", Icon: Instagram },
   loopnet: { label: "LoopNet", Icon: Building2 },
   "loopnet:primary_photo": { label: "LoopNet", Icon: Building2 },
   street_view: { label: "Street View", Icon: MapPin },
@@ -45,8 +46,8 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
   const photoTypeLabel = active.photo_type ? PHOTO_TYPE_LABELS[active.photo_type] : null;
 
   return (
-    <div className="px-2 pt-2 md:px-3 md:pt-3">
-      <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-100 aspect-[4/3]">
+    <div className="relative">
+      <div className="relative aspect-[16/9] overflow-hidden rounded-t-xl bg-slate-100 md:rounded-t-2xl">
         <Image
           key={active.id}
           src={active.public_url}
@@ -59,8 +60,10 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
           priority={idx === 0}
         />
 
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/50 via-black/15 to-transparent" />
+
         {/* Top-left source pill */}
-        <div className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+        <div className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-4rem)] items-center gap-1 rounded-full border border-white/30 bg-black/55 px-2 py-1 text-[10px] font-medium text-white shadow-sm backdrop-blur-md">
           <SourceIcon className="w-3 h-3" />
           {sourceLabel}
           {photoTypeLabel && (
@@ -68,49 +71,41 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
           )}
         </div>
 
-        {/* Pagination dots — only when there's more than one photo */}
+        {/* Thumbnail gallery overlays the image so the top region stays compact. */}
         {safe.length > 1 && (
-          <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
-            {safe.map((p, i) => (
+          <div className="absolute bottom-2.5 left-1/2 flex max-w-[calc(100%-1.25rem)] -translate-x-1/2 items-center justify-center gap-1.5 overflow-x-auto rounded-lg bg-black/20 px-1.5 py-1 shadow-sm backdrop-blur-sm">
+            {safe.slice(0, 5).map((p, i) => (
               <button
                 key={p.id}
+                type="button"
                 onClick={() => setActiveIdx(i)}
                 aria-label={`Show photo ${i + 1}`}
                 className={cn(
-                  "h-1.5 w-1.5 rounded-full border border-white/60 transition",
-                  i === idx ? "bg-white" : "bg-white/30 hover:bg-white/60"
+                  "relative h-10 w-14 flex-shrink-0 overflow-hidden rounded-md border bg-black/20 shadow-sm transition",
+                  i === idx
+                    ? "border-white ring-2 ring-white/70"
+                    : "border-white/45 opacity-75 hover:opacity-100"
                 )}
-              />
+              >
+                <Image
+                  src={p.public_url}
+                  alt=""
+                  fill
+                  sizes="56px"
+                  className="object-cover"
+                  unoptimized
+                  onError={() => setErrored((prev) => ({ ...prev, [p.id]: true }))}
+                />
+              </button>
             ))}
+            {safe.length > 5 && (
+              <span className="inline-flex h-10 flex-shrink-0 items-center rounded-md border border-white/40 bg-black/45 px-2 text-[10px] font-medium text-white shadow-sm backdrop-blur-md">
+                +{safe.length - 5}
+              </span>
+            )}
           </div>
         )}
       </div>
-
-      {/* Thumbnail strip — small, only shown when 2-5 photos */}
-      {safe.length > 1 && safe.length <= 5 && (
-        <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-0.5">
-          {safe.map((p, i) => (
-            <button
-              key={p.id}
-              onClick={() => setActiveIdx(i)}
-              className={cn(
-                "relative h-12 w-16 flex-shrink-0 overflow-hidden rounded-md border transition",
-                i === idx ? "border-gray-900" : "border-gray-200 opacity-70 hover:opacity-100"
-              )}
-            >
-              <Image
-                src={p.public_url}
-                alt=""
-                fill
-                sizes="64px"
-                className="object-cover"
-                unoptimized
-                onError={() => setErrored((prev) => ({ ...prev, [p.id]: true }))}
-              />
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

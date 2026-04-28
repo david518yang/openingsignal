@@ -16,6 +16,23 @@ interface RestaurantEvidenceRow {
   collected_at: string | null;
 }
 
+interface LeadPhotoRow {
+  id?: string;
+  restaurant_id?: string;
+  source?: string | null;
+  storage_path?: string | null;
+  public_url?: string | null;
+  source_url?: string | null;
+  photo_type?: string | null;
+  is_primary?: boolean | null;
+  width?: number | null;
+  height?: number | null;
+  caption?: string | null;
+  taken_at?: string | null;
+  source_url_expires_at?: string | null;
+  collected_at?: string | null;
+}
+
 function canonicalEvidenceSource(source: string): string {
   let normalized = source.trim().toLowerCase().replace(/\s+/g, "_");
   // Strip overlay suffixes added by manual rescues / lead resolver. Pattern:
@@ -294,6 +311,23 @@ function parseJsonSafe(value: unknown) {
   } catch {
     return null;
   }
+}
+
+async function loadLeadPhotos(
+  supabaseServer: ReturnType<typeof createServerClient>,
+  restaurantId: string
+): Promise<LeadPhotoRow[]> {
+  const { data } = await supabaseServer
+    .from("lead_photos_prod")
+    .select(
+      "id, source, storage_path, public_url, photo_type, is_primary, width, height, caption, taken_at, source_url, source_url_expires_at, collected_at"
+    )
+    .eq("restaurant_id", restaurantId)
+    .neq("is_useful", false)
+    .order("is_primary", { ascending: false })
+    .order("collected_at", { ascending: false });
+
+  return (data as LeadPhotoRow[] | null) ?? [];
 }
 
 /**
@@ -616,22 +650,14 @@ export async function GET(
       );
     }
 
-    // Stored photos for the hero card. Server-side filter to is_useful so
-    // classifier-rejected images never reach the panel.
-    const { data: photoRows } = await supabaseServer
-      .from("lead_photos_prod")
-      .select(
-        "id, source, public_url, photo_type, is_primary, width, height, caption, taken_at, source_url, source_url_expires_at, collected_at"
-      )
-      .eq("restaurant_id", id)
-      .neq("is_useful", false)
-      .order("is_primary", { ascending: false })
-      .order("collected_at", { ascending: false });
+    // Stored photos for the hero card and visual evidence blocks. Server-side
+    // filter to is_useful so classifier-rejected images never reach the panel.
+    const photoRows = await loadLeadPhotos(supabaseServer, id);
 
     const normalized = normalizeRestaurantRow(data, mergedEvidence ?? undefined);
     return NextResponse.json({
       ...normalized,
-      photos: photoRows ?? [],
+      photos: photoRows,
     });
   } catch (e) {
     return NextResponse.json(

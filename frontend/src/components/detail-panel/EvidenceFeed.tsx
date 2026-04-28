@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type {
+  LeadPhoto,
   MediaFeedEvidence,
   MediaFeedSignalType,
   Restaurant,
@@ -33,7 +34,6 @@ import {
   ScrollText,
   Instagram,
   Globe,
-  Link,
   CheckCircle,
   ClipboardCheck,
   Eye,
@@ -59,35 +59,206 @@ interface EvidenceCard {
   render: () => React.ReactNode;
 }
 
-const typeAccentColors: Record<string, string> = {
-  ca_sos: "border-l-blue-400",
-  abc_license: "border-l-amber-400",
-  building_permit: "border-l-sky-400",
-  health_inspection: "border-l-rose-400",
-  cub_entitlement: "border-l-violet-400",
-  business_license: "border-l-teal-400",
-  google_maps: "border-l-green-400",
-  web_research: "border-l-orange-400",
-  restaurant_info: "border-l-slate-400",
-  fbn_filing: "border-l-indigo-400",
-  instagram: "border-l-pink-400",
-  instagram_analysis: "border-l-fuchsia-400",
-  instagram_community_feed: "border-l-pink-500",
-  press_article: "border-l-emerald-400",
-  whatnow_press: "border-l-emerald-500",
-  instagram_press_post: "border-l-pink-500",
-  ceqanet_pdf: "border-l-purple-500",
-  yelp_predecessor: "border-l-rose-400",
-  manual_context: "border-l-slate-400",
-  website: "border-l-cyan-400",
-  web_presence: "border-l-emerald-400",
-  plan_check: "border-l-lime-400",
-  opening_analysis: "border-l-yellow-400",
-  manual_audit: "border-l-red-400",
-  media_feed: "border-l-rose-400",
-  job_postings: "border-l-purple-400",
-  yelp_listing: "border-l-red-500",
+interface EvidenceTheme {
+  accent: string;
+  surface: string;
+  iconBg: string;
+  iconColor: string;
+}
+
+const FALLBACK_EVIDENCE_THEME: EvidenceTheme = {
+  accent: "border-l-slate-300",
+  surface: "border-slate-200 bg-white",
+  iconBg: "#f1f5f9",
+  iconColor: "#475569",
 };
+
+const evidenceThemes: Record<string, EvidenceTheme> = {
+  ca_sos: {
+    accent: "border-l-blue-400",
+    surface: "border-blue-100 bg-gradient-to-br from-white to-blue-50/35",
+    iconBg: "#dbeafe",
+    iconColor: "#1d4ed8",
+  },
+  abc_license: {
+    accent: "border-l-amber-400",
+    surface: "border-amber-100 bg-gradient-to-br from-white to-amber-50/40",
+    iconBg: "#fef3c7",
+    iconColor: "#b45309",
+  },
+  building_permit: {
+    accent: "border-l-sky-400",
+    surface: "border-sky-100 bg-gradient-to-br from-white to-sky-50/40",
+    iconBg: "#e0f2fe",
+    iconColor: "#0369a1",
+  },
+  health_inspection: {
+    accent: "border-l-rose-400",
+    surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
+    iconBg: "#ffe4e6",
+    iconColor: "#be123c",
+  },
+  cub_entitlement: {
+    accent: "border-l-violet-400",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
+  business_license: {
+    accent: "border-l-teal-400",
+    surface: "border-teal-100 bg-gradient-to-br from-white to-teal-50/35",
+    iconBg: "#ccfbf1",
+    iconColor: "#0f766e",
+  },
+  google_maps: {
+    accent: "border-l-green-400",
+    surface: "border-green-100 bg-gradient-to-br from-white to-green-50/35",
+    iconBg: "#dcfce7",
+    iconColor: "#15803d",
+  },
+  web_research: {
+    accent: "border-l-orange-400",
+    surface: "border-orange-100 bg-gradient-to-br from-white to-orange-50/30",
+    iconBg: "#ffedd5",
+    iconColor: "#c2410c",
+  },
+  restaurant_info: {
+    accent: "border-l-slate-400",
+    surface: "border-slate-200 bg-gradient-to-br from-white to-slate-50/60",
+    iconBg: "#e2e8f0",
+    iconColor: "#334155",
+  },
+  fbn_filing: {
+    accent: "border-l-indigo-400",
+    surface: "border-indigo-100 bg-gradient-to-br from-white to-indigo-50/35",
+    iconBg: "#e0e7ff",
+    iconColor: "#4338ca",
+  },
+  instagram: {
+    accent: "border-l-pink-400",
+    surface: "border-pink-100 bg-gradient-to-br from-white to-pink-50/35",
+    iconBg: "#fce7f3",
+    iconColor: "#be185d",
+  },
+  instagram_analysis: {
+    accent: "border-l-fuchsia-400",
+    surface: "border-fuchsia-100 bg-gradient-to-br from-white to-fuchsia-50/35",
+    iconBg: "#fae8ff",
+    iconColor: "#a21caf",
+  },
+  instagram_community_feed: {
+    accent: "border-l-pink-500",
+    surface: "border-pink-100 bg-gradient-to-br from-white to-pink-50/35",
+    iconBg: "#fce7f3",
+    iconColor: "#be185d",
+  },
+  press_article: {
+    accent: "border-l-emerald-400",
+    surface: "border-emerald-100 bg-gradient-to-br from-white to-emerald-50/35",
+    iconBg: "#d1fae5",
+    iconColor: "#047857",
+  },
+  whatnow_press: {
+    accent: "border-l-emerald-500",
+    surface: "border-emerald-100 bg-gradient-to-br from-white to-emerald-50/35",
+    iconBg: "#d1fae5",
+    iconColor: "#047857",
+  },
+  instagram_press_post: {
+    accent: "border-l-pink-500",
+    surface: "border-pink-100 bg-gradient-to-br from-white to-pink-50/35",
+    iconBg: "#fce7f3",
+    iconColor: "#be185d",
+  },
+  ceqanet_pdf: {
+    accent: "border-l-purple-500",
+    surface: "border-purple-100 bg-gradient-to-br from-white to-purple-50/35",
+    iconBg: "#f3e8ff",
+    iconColor: "#7e22ce",
+  },
+  ceqa_cup: {
+    accent: "border-l-purple-500",
+    surface: "border-purple-100 bg-gradient-to-br from-white to-purple-50/35",
+    iconBg: "#f3e8ff",
+    iconColor: "#7e22ce",
+  },
+  planning_entitlement: {
+    accent: "border-l-violet-400",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
+  yelp_predecessor: {
+    accent: "border-l-rose-400",
+    surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
+    iconBg: "#ffe4e6",
+    iconColor: "#be123c",
+  },
+  manual_context: {
+    accent: "border-l-slate-400",
+    surface: "border-slate-200 bg-gradient-to-br from-white to-slate-50/60",
+    iconBg: "#e2e8f0",
+    iconColor: "#334155",
+  },
+  website: {
+    accent: "border-l-cyan-400",
+    surface: "border-cyan-100 bg-gradient-to-br from-white to-cyan-50/35",
+    iconBg: "#cffafe",
+    iconColor: "#0e7490",
+  },
+  web_presence: {
+    accent: "border-l-emerald-400",
+    surface: "border-emerald-100 bg-gradient-to-br from-white to-emerald-50/35",
+    iconBg: "#d1fae5",
+    iconColor: "#047857",
+  },
+  plan_check: {
+    accent: "border-l-lime-400",
+    surface: "border-lime-100 bg-gradient-to-br from-white to-lime-50/35",
+    iconBg: "#ecfccb",
+    iconColor: "#4d7c0f",
+  },
+  opening_analysis: {
+    accent: "border-l-yellow-400",
+    surface: "border-yellow-100 bg-gradient-to-br from-white to-yellow-50/35",
+    iconBg: "#fef9c3",
+    iconColor: "#a16207",
+  },
+  manual_audit: {
+    accent: "border-l-red-400",
+    surface: "border-red-100 bg-gradient-to-br from-white to-red-50/35",
+    iconBg: "#fee2e2",
+    iconColor: "#b91c1c",
+  },
+  media_feed: {
+    accent: "border-l-rose-400",
+    surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
+    iconBg: "#ffe4e6",
+    iconColor: "#be123c",
+  },
+  job_postings: {
+    accent: "border-l-purple-400",
+    surface: "border-purple-100 bg-gradient-to-br from-white to-purple-50/35",
+    iconBg: "#f3e8ff",
+    iconColor: "#7e22ce",
+  },
+  yelp_listing: {
+    accent: "border-l-red-500",
+    surface: "border-red-100 bg-gradient-to-br from-white to-red-50/30",
+    iconBg: "#fee2e2",
+    iconColor: "#b91c1c",
+  },
+  burbank_econdev: {
+    accent: "border-l-teal-400",
+    surface: "border-teal-100 bg-gradient-to-br from-white to-teal-50/35",
+    iconBg: "#ccfbf1",
+    iconColor: "#0f766e",
+  },
+};
+
+function getEvidenceTheme(type: string): EvidenceTheme {
+  return evidenceThemes[type] ?? FALLBACK_EVIDENCE_THEME;
+}
 
 type CanonicalEvidenceSource = Record<string, unknown> | null;
 
@@ -142,12 +313,110 @@ const toStringValue = (value: unknown): string | null => {
   return trimmed.length > 0 ? trimmed : null;
 };
 
+const toRecordValue = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
 const normalizeUrl = (value: unknown): string | null => {
   const raw = toStringValue(value);
   if (!raw) return null;
   if (/^https?:\/\//i.test(raw)) return raw;
   return `https://${raw}`;
 };
+
+const comparableUrl = (value: unknown): string | null => {
+  const normalized = normalizeUrl(value);
+  if (!normalized) return null;
+
+  try {
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    const pathname = parsed.pathname.replace(/\/+$/, "").toLowerCase();
+    return `${host}${pathname}`;
+  } catch {
+    return normalized.split(/[?#]/)[0].replace(/\/+$/, "").toLowerCase();
+  }
+};
+
+function isInstagramPhoto(photo: LeadPhoto): boolean {
+  const source = photo.source?.toLowerCase() ?? "";
+  return source.includes("instagram") || source === "ig" || source.startsWith("ig_");
+}
+
+function collectInstagramPostUrls(record: Record<string, unknown>): string[] {
+  const urls = [
+    record.post_url,
+    record.source_url,
+    record.url,
+    record.permalink,
+    record.instagram_url,
+  ]
+    .map(toStringValue)
+    .filter((url): url is string => Boolean(url));
+
+  const sourcePosts = Array.isArray(record.source_posts)
+    ? (record.source_posts as unknown[])
+    : [];
+  sourcePosts.forEach((post) => {
+    if (!post || typeof post !== "object") return;
+    const postUrl = toStringValue((post as Record<string, unknown>).post_url);
+    if (postUrl) urls.push(postUrl);
+  });
+
+  return Array.from(new Set(urls));
+}
+
+function collectPostImageUrls(record: Record<string, unknown>): string[] {
+  const singleUrls = [
+    record.stored_image_url,
+    record.storage_image_url,
+    record.supabase_image_url,
+    record.public_image_url,
+    record.image_public_url,
+    record.image_url,
+  ]
+    .map(toStringValue)
+    .filter((url): url is string => Boolean(url));
+
+  const arrayUrls = [
+    record.stored_image_urls,
+    record.storage_image_urls,
+    record.supabase_image_urls,
+    record.public_image_urls,
+    record.image_public_urls,
+    record.image_urls,
+  ].flatMap((value) =>
+    Array.isArray(value)
+      ? value.map(toStringValue).filter((url): url is string => Boolean(url))
+      : []
+  );
+
+  return Array.from(new Set([...singleUrls, ...arrayUrls]));
+}
+
+function getStoredInstagramPhotos(
+  photos: LeadPhoto[] | null | undefined,
+  postUrls: string[],
+  fallbackIndex: number
+): LeadPhoto[] {
+  const instagramPhotos = (photos ?? []).filter(
+    (photo) => photo.public_url && isInstagramPhoto(photo)
+  );
+  if (instagramPhotos.length === 0) return [];
+
+  const postKeys = postUrls.map(comparableUrl).filter((key): key is string => Boolean(key));
+  if (postKeys.length > 0) {
+    const matched = instagramPhotos.filter((photo) => {
+      const sourceKey = comparableUrl(photo.source_url);
+      return Boolean(sourceKey && postKeys.includes(sourceKey));
+    });
+    if (matched.length > 0) return matched;
+  }
+
+  const fallback = instagramPhotos[fallbackIndex];
+  return fallback ? [fallback] : [];
+}
 
 function normalizeOpeningDate(rawDate: unknown): {
   text: string | null;
@@ -627,13 +896,18 @@ function CardHeader({
   date?: string | null;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 mb-1.5">
-      <div className="flex items-center gap-1.5">
-        <Icon className="w-3.5 h-3.5 text-gray-500" />
-        <span className="text-xs font-semibold text-gray-800">{title}</span>
+    <div className="mb-2 flex items-start justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-[var(--evidence-icon-bg)] text-[var(--evidence-icon-color)] ring-1 ring-inset ring-black/5">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <span className="min-w-0 truncate text-xs font-semibold text-slate-900">
+          {title}
+        </span>
       </div>
       {date && (
-        <span className="text-[11px] text-gray-400 whitespace-nowrap">
+        <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+          <Calendar className="h-3 w-3" />
           {formatDate(date)}
         </span>
       )}
@@ -662,10 +936,10 @@ function SourceLink({
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-[11px] text-gray-500 hover:text-gray-700 hover:underline mt-1.5"
+      className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white/75 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
     >
-      <ExternalLink className="w-3 h-3" />
-      View on {txt}
+      <ExternalLink className="h-3 w-3 flex-shrink-0" />
+      <span className="truncate">View on {txt}</span>
     </a>
   );
 }
@@ -682,10 +956,11 @@ function StatusBadge({
   const lower = status.toLowerCase();
   const isPositive = positiveValues.some((v) => lower.includes(v));
   const isWarning = warningValues.some((v) => lower.includes(v));
+  const StatusIcon = isPositive ? CheckCircle : isWarning ? AlertTriangle : Eye;
   return (
     <span
       className={cn(
-        "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
+        "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
         isPositive
           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
           : isWarning
@@ -693,6 +968,7 @@ function StatusBadge({
             : "bg-gray-100 text-gray-700 border-gray-200"
       )}
     >
+      <StatusIcon className="h-2.5 w-2.5" />
       {status}
     </span>
   );
@@ -700,44 +976,56 @@ function StatusBadge({
 
 function ExpandableCaption({ text }: { text: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
-  // Instagram captions are typically 200-2200 chars — show ~240 by default,
-  // which is roughly the first paragraph + an action sentence.
-  const maxChars = 240;
+  // Keep Instagram evidence scannable; sales users can expand only when the
+  // post copy is useful enough to inspect.
+  const maxChars = 150;
   const needsTruncation = text.length > maxChars;
 
   return (
-    <p className="text-[12px] leading-relaxed text-gray-800 whitespace-pre-wrap break-words">
+    <p className="text-[11px] leading-relaxed text-slate-700 whitespace-pre-wrap break-words">
       {isExpanded || !needsTruncation ? text : `${text.slice(0, maxChars).trimEnd()}…`}
       {needsTruncation && (
         <button
           onClick={() => setIsExpanded(!isExpanded)}
-          className="text-pink-700 hover:text-pink-800 ml-0.5 font-medium"
+          className="ml-1 font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-pink-700"
         >
-          {isExpanded ? " less" : " more"}
+          {isExpanded ? "Show less" : "Read more"}
         </button>
       )}
     </p>
   );
 }
 
+interface InstagramPostImageCandidate {
+  id: string;
+  src: string;
+  alt: string;
+}
+
 function InstagramPostImage({
-  src,
+  images,
   postUrl,
   fallbackCaption,
+  compact = false,
 }: {
-  src: string;
+  images: InstagramPostImageCandidate[];
   postUrl: string | null;
   fallbackCaption: string | null;
+  compact?: boolean;
 }) {
-  const [errored, setErrored] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const [errored, setErrored] = useState<Record<string, boolean>>({});
+  const available = images.filter((image) => !errored[image.id]);
+  const active = available[Math.min(activeIdx, Math.max(available.length - 1, 0))];
 
-  if (errored) {
-    // Instagram CDN URLs are signed and expire after ~24-48h. When the image
-    // fails to load, fall back to the visual_summary text the LLM extracted
-    // when the post was scraped — better than a broken image icon.
+  if (!active) {
+    // Legacy Instagram CDN URLs are signed and expire after ~24-48h. Supabase
+    // storage photos should keep loading; if every source fails, use the
+    // scraped visual summary instead of showing a broken-image state.
     const content = (
-      <div className="rounded-md border border-pink-200 bg-pink-50/60 px-3 py-3 text-[11px] leading-relaxed text-pink-900 italic">
-        {fallbackCaption || "View this post on Instagram to see the photo."}
+      <div className="rounded-lg border border-pink-200 bg-pink-50/70 px-2.5 py-2 text-[10px] leading-relaxed text-pink-950">
+        {fallbackCaption || "Open the Instagram post to view the image."}
       </div>
     );
     if (postUrl) {
@@ -750,25 +1038,129 @@ function InstagramPostImage({
     return content;
   }
 
-  const img = (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt="Instagram post"
-      onError={() => setErrored(true)}
-      loading="lazy"
-      className="block w-full h-auto max-h-[420px] object-cover rounded-md border border-gray-200 bg-gray-100"
-    />
+  const activeLoaded = loaded[active.id];
+  const mainImage = (
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-lg border border-pink-100 bg-pink-50/50",
+        compact ? "aspect-square" : "aspect-[4/3]"
+      )}
+    >
+      {!activeLoaded && (
+        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-pink-50 via-white to-rose-50" />
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={active.src}
+        alt={active.alt}
+        onError={() => setErrored((prev) => ({ ...prev, [active.id]: true }))}
+        onLoad={() => setLoaded((prev) => ({ ...prev, [active.id]: true }))}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        className={cn(
+          "block h-full w-full object-cover transition-opacity duration-200",
+          activeLoaded ? "opacity-100" : "opacity-0"
+        )}
+      />
+    </div>
   );
 
-  if (postUrl) {
-    return (
-      <a href={postUrl} target="_blank" rel="noopener noreferrer" className="block">
-        {img}
-      </a>
-    );
-  }
-  return img;
+  const linkedMainImage = postUrl ? (
+    <a href={postUrl} target="_blank" rel="noopener noreferrer" className="block">
+      {mainImage}
+    </a>
+  ) : (
+    mainImage
+  );
+
+  return (
+    <div className="space-y-1.5">
+      {linkedMainImage}
+
+      {available.length > 1 && (
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+          {available.slice(0, 5).map((imageCandidate, idx) => (
+            <button
+              key={imageCandidate.id}
+              type="button"
+              onClick={() => setActiveIdx(idx)}
+              aria-label={`Show Instagram image ${idx + 1}`}
+              className={cn(
+                "flex-shrink-0 overflow-hidden rounded-md border bg-pink-50 transition",
+                compact ? "h-7 w-9" : "h-9 w-12",
+                imageCandidate.id === active.id
+                  ? "border-pink-500 opacity-100"
+                  : "border-pink-100 opacity-70 hover:opacity-100"
+              )}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageCandidate.src}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setErrored((prev) => ({ ...prev, [imageCandidate.id]: true }))}
+                className="h-full w-full object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InstagramEvidenceHeader({
+  title,
+  handle,
+  date,
+  actionUrl,
+  actionLabel = "Open post",
+}: {
+  title: string;
+  handle?: string | null;
+  date?: string | null;
+  actionUrl?: string | null;
+  actionLabel?: string;
+}) {
+  const normalizedHandle = handle ? handle.replace(/^@/, "") : null;
+  const meta = [
+    normalizedHandle ? `@${normalizedHandle}` : null,
+    date ? formatDate(date) : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="flex items-start justify-between gap-2">
+      <div className="flex min-w-0 items-start gap-1.5">
+        <span className="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md bg-pink-50 text-pink-600 ring-1 ring-pink-100">
+          <Instagram className="h-3 w-3" />
+        </span>
+        <div className="min-w-0">
+          <div className="truncate text-[11px] font-semibold text-slate-900">
+            {title}
+          </div>
+          {meta.length > 0 && (
+            <div className="truncate text-[10px] text-slate-500">
+              {meta.join(" · ")}
+            </div>
+          )}
+        </div>
+      </div>
+      {actionUrl && (
+        <a
+          href={actionUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-pink-100 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-pink-700 transition hover:border-pink-200 hover:bg-pink-50"
+        >
+          {actionLabel}
+          <ExternalLink className="h-2.5 w-2.5" />
+        </a>
+      )}
+    </div>
+  );
 }
 
 function ExpandableDescription({ text }: { text: string }) {
@@ -1992,14 +2384,27 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const visualSummary = toStringValue(ig.visual_summary);
     const signalTypeRaw = normalizeMediaFeedSignalType(ig.signal_type);
     const signalCfg = signalTypeRaw ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[signalTypeRaw] : null;
-    const confidence = normalizeNumber(ig.confidence);
-    const confidenceLabel = formatConfidencePercent(confidence);
-    const openingSignals = Array.isArray(ig.opening_signals)
-      ? (ig.opening_signals as unknown[]).map(toStringValue).filter((s): s is string => Boolean(s))
-      : [];
-    const imageUrls = Array.isArray(ig.image_urls)
-      ? (ig.image_urls as unknown[]).map(toStringValue).filter((s): s is string => Boolean(s))
-      : [];
+    const postImageUrls = collectPostImageUrls(ig);
+    const storedPhotos = getStoredInstagramPhotos(
+      restaurant.photos,
+      collectInstagramPostUrls(ig),
+      idx
+    );
+    const imageCandidates: InstagramPostImageCandidate[] = [
+      ...storedPhotos.map((photo, photoIdx) => ({
+        id: `stored-${photo.id || `${idx}-${photoIdx}`}`,
+        src: photo.public_url,
+        alt: photo.caption || `${sourceHandle ? `@${sourceHandle}` : "Instagram"} post image`,
+      })),
+      ...postImageUrls.map((src, imageIdx) => ({
+        id: `post-url-${idx}-${imageIdx}-${src}`,
+        src,
+        alt: `${sourceHandle ? `@${sourceHandle}` : "Instagram"} post image`,
+      })),
+    ].filter(
+      (image, imageIdx, allImages) =>
+        image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
+    );
 
     if (!postUrl && !captionRaw && !summary && !sourceHandle) return;
 
@@ -2009,76 +2414,43 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: idx,
       render: () => (
         <div key={`ig-community-${idx}`} className="space-y-2">
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Instagram className="w-3.5 h-3.5 text-pink-500 flex-shrink-0" />
-              <span className="text-xs font-semibold text-gray-800">Instagram</span>
-              {sourceHandle && (
-                <a
-                  href={`https://www.instagram.com/${encodeURIComponent(sourceHandle)}/`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[11px] text-pink-700 hover:underline truncate"
-                  title={`@${sourceHandle}`}
-                >
-                  @{sourceHandle}
-                </a>
-              )}
-            </div>
-            {postedAt && (
-              <span className="text-[11px] text-gray-400 whitespace-nowrap">
-                {formatDate(postedAt)}
-              </span>
+          <InstagramEvidenceHeader
+            title="Community Instagram mention"
+            handle={sourceHandle}
+            date={postedAt}
+            actionUrl={postUrl}
+          />
+
+          <div
+            className={cn(
+              "gap-2",
+              imageCandidates.length > 0
+                ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
+                : "block"
             )}
-          </div>
+          >
+            {imageCandidates.length > 0 && (
+              <InstagramPostImage
+                images={imageCandidates}
+                postUrl={null}
+                fallbackCaption={visualSummary || summary}
+                compact
+              />
+            )}
 
-          {imageUrls.length > 0 && (
-            <InstagramPostImage
-              src={imageUrls[0]}
-              postUrl={postUrl}
-              fallbackCaption={visualSummary || summary}
-            />
-          )}
-
-          {(signalCfg || confidenceLabel) && (
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="min-w-0 space-y-1">
               {signalCfg && (
-                <span
-                  className={cn(
-                    "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
-                    signalCfg.className
-                  )}
-                >
+                <p className="text-[10px] font-medium uppercase text-pink-700">
                   {signalCfg.label}
-                </span>
+                </p>
               )}
-              {confidenceLabel && (
-                <span className="text-[10px] text-gray-500">{confidenceLabel}</span>
-              )}
+              {captionRaw ? (
+                <ExpandableCaption text={captionRaw} />
+              ) : summary ? (
+                <p className="text-[11px] leading-relaxed text-slate-700">{summary}</p>
+              ) : null}
             </div>
-          )}
-
-          {captionRaw ? (
-            <ExpandableCaption text={captionRaw} />
-          ) : summary ? (
-            <p className="text-[11px] leading-relaxed text-gray-700">{summary}</p>
-          ) : null}
-
-          {openingSignals.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {openingSignals.slice(0, 4).map((s, sidx) => (
-                <Badge
-                  key={`${s}-${sidx}`}
-                  variant="outline"
-                  className="text-[10px] bg-pink-50 text-pink-800 border-pink-200"
-                >
-                  {s}
-                </Badge>
-              ))}
-            </div>
-          )}
-
-          <SourceLink source="instagram_community_feed" record={ig} />
+          </div>
         </div>
       ),
     });
@@ -2089,6 +2461,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   if (instagramEvidence) {
     const igUrl = instagramEvidence.url;
     const igNote = instagramEvidence.note;
+    const igUrlNormalized = igUrl
+      ? String(igUrl).startsWith("http")
+        ? String(igUrl)
+        : `https://${igUrl}`
+      : null;
 
     if (igUrl || igNote) {
       cards.push({
@@ -2096,22 +2473,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         date: null,
         sortOrder: 0,
         render: () => (
-          <div key="instagram">
-            <CardHeader icon={Instagram} title="Instagram" />
-            {igUrl && (
-              <a
-                href={String(igUrl).startsWith("http") ? igUrl : `https://${igUrl}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-pink-700 hover:underline"
-              >
-                <Link className="w-3 h-3" />
-                <span className="truncate">{String(igUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
-                <ExternalLink className="w-2.5 h-2.5 opacity-75 flex-shrink-0" />
-              </a>
-            )}
+          <div key="instagram" className="space-y-1.5">
+            <InstagramEvidenceHeader
+              title="Official Instagram account"
+              handle={igUrl ? extractSocialHandle("instagram", String(igUrl)) : null}
+              actionUrl={igUrlNormalized}
+              actionLabel="Open profile"
+            />
             {igNote && (
-              <p className="text-[11px] text-gray-600 mt-1">{igNote}</p>
+              <p className="text-[11px] leading-relaxed text-slate-700">{igNote}</p>
             )}
           </div>
         ),
@@ -2456,15 +2826,21 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Instagram Analysis ---
   const rawIgAnalysis = evidence?.instagram_analysis;
-  const igEntriesRaw: any[] = Array.isArray(rawIgAnalysis)
-    ? rawIgAnalysis
-    : rawIgAnalysis && typeof rawIgAnalysis === "object"
-      ? [rawIgAnalysis]
+  const igEntriesRaw: Record<string, unknown>[] = Array.isArray(rawIgAnalysis)
+    ? rawIgAnalysis.filter(
+        (entry): entry is Record<string, unknown> => Boolean(toRecordValue(entry))
+      )
+    : toRecordValue(rawIgAnalysis)
+      ? [rawIgAnalysis as Record<string, unknown>]
       : [];
   // Filter out entries with no useful data (e.g., status: "no_handle_found")
-  const igEntries = igEntriesRaw.filter(
-    (ig: any) => ig && ig.status !== "no_handle_found" && (ig.handle || ig.account?.handle || ig.coverage || ig.summary)
-  );
+  const igEntries = igEntriesRaw.filter((ig) => {
+    const account = toRecordValue(ig.account);
+    return (
+      toStringValue(ig.status) !== "no_handle_found" &&
+      Boolean(ig.handle || account?.handle || ig.coverage || ig.summary)
+    );
+  });
 
   const fmtCount = (n: number) =>
     n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
@@ -2481,175 +2857,206 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     other: { label: "Mentioned", className: "bg-gray-100 text-gray-700" },
   };
 
-  igEntries.slice(0, 5).forEach((ig: Record<string, any>, idx: number) => {
+  igEntries.slice(0, 5).forEach((ig, idx: number) => {
     const isThirdParty = ig.source_type === "third_party_news";
 
     if (isThirdParty) {
       // Third-party news account mentioning the restaurant
-      const cov = ig.coverage || {};
-      const covDetails = cov.details || {};
-      const sourcePosts: { post_url?: string; date_posted?: string }[] = Array.isArray(cov.source_posts) ? cov.source_posts : [];
-      const signalType = cov.signal_type || "other";
+      const cov = toRecordValue(ig.coverage) ?? {};
+      const covDetails = toRecordValue(cov.details) ?? {};
+      const sourcePosts: Record<string, unknown>[] = Array.isArray(cov.source_posts)
+        ? cov.source_posts.filter(
+            (post: unknown): post is Record<string, unknown> =>
+              Boolean(post) && typeof post === "object" && !Array.isArray(post)
+          )
+        : [];
+      const signalType = toStringValue(cov.signal_type) || "other";
       const signalConfig = igSignalTypeConfig[signalType] || igSignalTypeConfig.other;
-      const covConfidence = cov.confidence ?? ig.summary?.confidence;
-      const handle = (ig.handle || "").replace(/^@/, "");
-      const profileUrl = ig.profile_url || `https://instagram.com/${handle}`;
-      const openingSummary = ig.summary?.opening_summary;
+      const handle = (toStringValue(ig.handle) || "").replace(/^@/, "");
+      const profileUrl =
+        toStringValue(ig.profile_url) || (handle ? `https://instagram.com/${handle}` : null);
+      const summaryRecord = toRecordValue(ig.summary);
+      const openingSummary = toStringValue(summaryRecord?.opening_summary);
+      const sourcePostUrls = sourcePosts
+        .map((post) => toStringValue(post.post_url))
+        .filter((url): url is string => Boolean(url));
+      const firstSourcePostDate = toStringValue(sourcePosts[0]?.date_posted);
+      const fetchedAt = toStringValue(ig.fetched_at);
+      const otherNotes = toStringValue(covDetails.other_notes);
+      const storedPhotos = getStoredInstagramPhotos(restaurant.photos, sourcePostUrls, idx);
+      const imageCandidates: InstagramPostImageCandidate[] = [
+        ...storedPhotos.map((photo, photoIdx) => ({
+          id: `analysis-stored-${photo.id || `${idx}-${photoIdx}`}`,
+          src: photo.public_url,
+          alt: photo.caption || `${handle ? `@${handle}` : "Instagram"} post image`,
+        })),
+        ...sourcePosts.flatMap((post, postIdx) =>
+          collectPostImageUrls(post).map((src, imageIdx) => ({
+            id: `analysis-post-url-${idx}-${postIdx}-${imageIdx}-${src}`,
+            src,
+            alt: `${handle ? `@${handle}` : "Instagram"} post image`,
+          }))
+        ),
+      ].filter(
+        (image, imageIdx, allImages) =>
+          image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
+      );
 
       cards.push({
         type: "instagram_analysis",
-        date: sourcePosts[0]?.date_posted || ig.fetched_at || null,
+        date: firstSourcePostDate || fetchedAt || null,
         sortOrder: 5 + idx,
         render: () => (
-          <div key={`ig-third-party-${idx}`} className="space-y-1">
-            {/* Row 1: Handle pill + third-party badge + signal type + confidence */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <a
-                href={profileUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-[11px] font-semibold hover:opacity-90 transition-opacity"
-              >
-                <Instagram className="w-3 h-3" />
-                @{handle}
-              </a>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600">Third-party</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${signalConfig.className}`}>
-                {signalConfig.label}
-              </span>
-              {covConfidence != null && (
-                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-medium ${
-                  covConfidence >= 0.7 ? "bg-green-100 text-green-700"
-                  : covConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
-                  : "bg-red-100 text-red-700"
-                }`}>
-                  {(covConfidence * 100).toFixed(0)}%
-                </span>
+          <div key={`ig-third-party-${idx}`} className="space-y-2">
+            <InstagramEvidenceHeader
+              title="Community Instagram mention"
+              handle={handle}
+              date={firstSourcePostDate || fetchedAt || null}
+              actionUrl={sourcePostUrls[0] ?? profileUrl}
+              actionLabel={sourcePostUrls[0] ? "Open post" : "Open profile"}
+            />
+
+            <div
+              className={cn(
+                "gap-2",
+                imageCandidates.length > 0
+                  ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
+                  : "block"
               )}
+            >
+              {imageCandidates.length > 0 && (
+                <InstagramPostImage
+                  images={imageCandidates}
+                  postUrl={null}
+                  fallbackCaption={openingSummary || otherNotes || null}
+                  compact
+                />
+              )}
+
+              <div className="min-w-0 space-y-1">
+                {signalConfig?.label && signalConfig.label !== "Mentioned" && (
+                  <p className="text-[10px] font-medium uppercase text-pink-700">
+                    {signalConfig.label}
+                  </p>
+                )}
+                {openingSummary ? (
+                  <ExpandableCaption text={openingSummary} />
+                ) : otherNotes ? (
+                  <ExpandableCaption text={otherNotes} />
+                ) : null}
+              </div>
             </div>
-
-            {/* Row 2: Opening summary */}
-            {openingSummary && (
-              <div className="px-2 py-1 bg-fuchsia-50 border border-fuchsia-100 rounded text-[11px]">
-                <span className="text-fuchsia-800">{openingSummary}</span>
-              </div>
-            )}
-
-            {/* Row 3: Details */}
-            {covDetails.other_notes && (
-              <p className="text-[11px] text-gray-600 line-clamp-2">{covDetails.other_notes}</p>
-            )}
-
-            {/* Row 4: Source post links */}
-            {sourcePosts.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {sourcePosts.map((post, i) => (
-                  post.post_url && (
-                    <a
-                      key={i}
-                      href={post.post_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[10px] text-pink-600 hover:underline inline-flex items-center gap-0.5"
-                    >
-                      View post{post.date_posted ? ` · ${formatDate(post.date_posted)}` : ""} <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )
-                ))}
-              </div>
-            )}
           </div>
         ),
       });
     } else {
       // Official restaurant Instagram account analysis
-      const igAccount = ig.account || {};
-      const igSummary = ig.summary || {};
-      const igHandle = igAccount.handle || ig.handle;
-      const igProfileUrl = igAccount.profile_url || ig.profile_url;
-      const igFollowers = igAccount.followers;
+      const igAccount = toRecordValue(ig.account) ?? {};
+      const igSummary = toRecordValue(ig.summary) ?? {};
+      const igHandle = toStringValue(igAccount.handle) || toStringValue(ig.handle);
+      const igProfileUrl =
+        toStringValue(igAccount.profile_url) || toStringValue(ig.profile_url);
+      const igFollowers = normalizeNumber(igAccount.followers);
+      const postCount = normalizeNumber(igAccount.posts_count);
       const igGrand = igSummary.grand_opening_post;
-      const igConfidence = igSummary.confidence;
+      const grandPost = igGrand && typeof igGrand === "object"
+        ? (igGrand as Record<string, unknown>)
+        : null;
+      const grandPostUrl = toStringValue(grandPost?.post_url);
+      const profileUrl =
+        igProfileUrl ||
+        (igHandle ? `https://instagram.com/${String(igHandle).replace(/^@/, "")}` : null);
+      const officialDate =
+        toStringValue(grandPost?.posted_at) ||
+        toStringValue(grandPost?.date_posted) ||
+        toStringValue(ig.fetched_at) ||
+        null;
+      const openingSummary = toStringValue(igSummary.opening_summary);
+      const earliestVisiblePostDate = toStringValue(igSummary.earliest_visible_post_date);
+      const notableDetails = Array.isArray(igSummary.notable_details)
+        ? igSummary.notable_details
+            .map(toStringValue)
+            .filter((item): item is string => Boolean(item))
+        : [];
+      const accountMeta = [
+        igFollowers != null ? `${fmtCount(igFollowers)} followers` : null,
+        postCount != null ? `${fmtCount(postCount)} posts` : null,
+        igAccount.verified ? "verified" : null,
+      ].filter(Boolean);
+      const grandImageCandidates: InstagramPostImageCandidate[] = grandPost
+        ? [
+            ...getStoredInstagramPhotos(
+              restaurant.photos,
+              grandPostUrl ? [grandPostUrl] : [],
+              idx
+            ).map((photo, photoIdx) => ({
+              id: `official-stored-${photo.id || `${idx}-${photoIdx}`}`,
+              src: photo.public_url,
+              alt: photo.caption || `${igHandle ? `@${String(igHandle).replace(/^@/, "")}` : "Instagram"} post image`,
+            })),
+            ...collectPostImageUrls(grandPost).map((src, imageIdx) => ({
+              id: `official-post-url-${idx}-${imageIdx}-${src}`,
+              src,
+              alt: `${igHandle ? `@${String(igHandle).replace(/^@/, "")}` : "Instagram"} post image`,
+            })),
+          ].filter(
+            (image, imageIdx, allImages) =>
+              image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
+          )
+        : [];
 
       cards.push({
         type: "instagram_analysis",
-        date: ig.fetched_at || null,
+        date: toStringValue(ig.fetched_at),
         sortOrder: 5 + idx,
         render: () => (
-          <div key={`ig-official-${idx}`} className="space-y-1">
-            {/* Row 1: IG handle pill + followers + confidence */}
-            <div className="flex items-center gap-2">
-              <a
-                href={igProfileUrl || `https://instagram.com/${(igHandle || "").replace(/^@/, "")}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400 text-white text-[11px] font-semibold hover:opacity-90 transition-opacity"
-              >
-                <Instagram className="w-3 h-3" />
-                @{(igHandle || "").replace(/^@/, "")}
-                {igAccount.verified && <CheckCircle className="w-2.5 h-2.5" />}
-              </a>
-              {igFollowers != null && (
-                <span className="text-sm font-bold text-gray-800">{fmtCount(igFollowers)}<span className="text-[10px] font-normal text-gray-400 ml-0.5">followers</span></span>
+          <div key={`ig-official-${idx}`} className="space-y-2">
+            <InstagramEvidenceHeader
+              title={grandPostUrl ? "Official opening post" : "Official Instagram account"}
+              handle={igHandle}
+              date={officialDate}
+              actionUrl={grandPostUrl || profileUrl}
+              actionLabel={grandPostUrl ? "Open post" : "Open profile"}
+            />
+
+            {accountMeta.length > 0 && (
+              <p className="truncate text-[10px] text-slate-500">
+                {accountMeta.join(" · ")}
+              </p>
+            )}
+
+            <div
+              className={cn(
+                "gap-2",
+                grandImageCandidates.length > 0
+                  ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
+                  : "block"
               )}
-              {igAccount.posts_count != null && (
-                <span className="text-[10px] text-gray-400">{fmtCount(igAccount.posts_count)} posts</span>
+            >
+              {grandImageCandidates.length > 0 && (
+                <InstagramPostImage
+                  images={grandImageCandidates}
+                  postUrl={null}
+                  fallbackCaption={openingSummary}
+                  compact
+                />
               )}
-              {igAccount.avg_engagement != null && (
-                <span className="text-[10px] text-gray-400">{(igAccount.avg_engagement * 100).toFixed(1)}% eng</span>
-              )}
-              {igConfidence != null && (
-                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[9px] font-medium ${
-                  igConfidence >= 0.7 ? "bg-green-100 text-green-700"
-                  : igConfidence >= 0.4 ? "bg-yellow-100 text-yellow-700"
-                  : "bg-red-100 text-red-700"
-                }`}>
-                  {(igConfidence * 100).toFixed(0)}%
-                </span>
-              )}
+
+              <div className="min-w-0 space-y-1">
+                {openingSummary ? (
+                  <ExpandableCaption text={openingSummary} />
+                ) : earliestVisiblePostDate ? (
+                  <p className="text-[11px] leading-relaxed text-slate-700">
+                    Earliest visible post: {formatDate(earliestVisiblePostDate)}
+                  </p>
+                ) : null}
+                {notableDetails.length > 0 && (
+                  <p className="line-clamp-2 text-[10px] leading-relaxed text-slate-500">
+                    {notableDetails.slice(0, 2).join(" · ")}
+                  </p>
+                )}
+              </div>
             </div>
-
-            {/* Row 2: Opening intel */}
-            {(igSummary.opening_summary || igGrand) && (
-              <div className="px-2 py-1 bg-fuchsia-50 border border-fuchsia-100 rounded text-[11px]">
-                {igSummary.opening_summary && <span className="text-fuchsia-800">{igSummary.opening_summary}</span>}
-                {igGrand?.post_url && (
-                  <a href={igGrand.post_url} target="_blank" rel="noopener noreferrer" className="ml-1 text-pink-600 hover:underline whitespace-nowrap">
-                    View post{igGrand.posted_at ? ` from ${formatDate(igGrand.posted_at)}` : ""} <ExternalLink className="w-2.5 h-2.5 inline" />
-                  </a>
-                )}
-                {igSummary.earliest_visible_post_date && (
-                  <span className="ml-1 text-fuchsia-600 whitespace-nowrap">
-                    First post: {igSummary.earliest_visible_post_url ? (
-                      <a href={igSummary.earliest_visible_post_url} target="_blank" rel="noopener noreferrer" className="text-pink-600 hover:underline">
-                        {formatDate(igSummary.earliest_visible_post_date)} <ExternalLink className="w-2.5 h-2.5 inline" />
-                      </a>
-                    ) : formatDate(igSummary.earliest_visible_post_date)}
-                  </span>
-                )}
-              </div>
-            )}
-
-            {/* Row 3: Notable details + external URL */}
-            {(igSummary.notable_details?.length > 0 || igAccount.external_url) && (
-              <div className="flex flex-wrap gap-0.5">
-                {igSummary.notable_details?.slice(0, 3).map((item: string, i: number) => (
-                  <span key={i} className="text-[10px] text-gray-500 bg-gray-50 border border-gray-100 rounded px-1.5 py-0.5">{item}</span>
-                ))}
-                {igAccount.external_url && (() => {
-                  try {
-                    return (
-                      <a href={igAccount.external_url} target="_blank" rel="noopener noreferrer"
-                         className="text-[10px] text-blue-600 bg-blue-50 border border-blue-100 rounded px-1.5 py-0.5 hover:underline inline-flex items-center gap-0.5">
-                        {new URL(igAccount.external_url).hostname.replace(/^www\./, "")} <ExternalLink className="w-2.5 h-2.5" />
-                      </a>
-                    );
-                  } catch {
-                    return null;
-                  }
-                })()}
-              </div>
-            )}
           </div>
         ),
       });
@@ -2990,16 +3397,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="job_postings">
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <div className="flex items-center gap-1.5">
-              <Briefcase className="w-3.5 h-3.5 text-purple-500" />
-              <span className="text-xs font-semibold text-gray-800">Job Postings</span>
-              <span className="text-[11px] text-gray-400">via {sourceName}</span>
-            </div>
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-purple-50 text-purple-700 border border-purple-200">
+          <CardHeader icon={Briefcase} title="Job Postings" date={sortDate} />
+
+          <div className="mb-1.5 flex items-center gap-1.5 flex-wrap">
+            <span className="inline-flex items-center rounded-full border border-purple-200 bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700">
               {jobCount} {jobCount === 1 ? "job" : "jobs"}
             </span>
+            <span className="text-[11px] text-gray-500">via {sourceName}</span>
           </div>
 
           {/* Entity info */}
@@ -3339,7 +3743,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   if (cards.length === 0) {
     return (
       <div className="px-3 md:px-4">
-        <p className="text-xs text-gray-400 italic text-center py-4">
+        <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 py-4 text-center text-xs italic text-slate-400">
           No evidence available yet
         </p>
       </div>
@@ -3347,23 +3751,42 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   }
 
   return (
-    <div className="px-3 md:px-4 space-y-2">
-      <h3 className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-        <FileText className="w-3.5 h-3.5" />
-        Evidence
-      </h3>
+    <div className="space-y-2.5 px-3 md:px-4">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-800">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
+            <FileText className="h-3.5 w-3.5" />
+          </span>
+          <span>Evidence</span>
+        </h3>
+        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500">
+          {cards.length} {cards.length === 1 ? "source" : "sources"}
+        </span>
+      </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {cards.map((card, idx) => (
-          <div
-            key={idx}
-            className={cn(
-              "rounded-lg border border-gray-200 bg-white p-2.5 border-l-4",
-              typeAccentColors[card.type] || "border-l-gray-300"
-            )}
-          >
-            {card.render()}
-          </div>
+          (() => {
+            const theme = getEvidenceTheme(card.type);
+            return (
+              <div
+                key={idx}
+                className={cn(
+                  "overflow-hidden rounded-lg border border-l-4 p-3 shadow-sm transition-colors",
+                  theme.accent,
+                  theme.surface
+                )}
+                style={
+                  {
+                    "--evidence-icon-bg": theme.iconBg,
+                    "--evidence-icon-color": theme.iconColor,
+                  } as React.CSSProperties
+                }
+              >
+                {card.render()}
+              </div>
+            );
+          })()
         ))}
       </div>
     </div>

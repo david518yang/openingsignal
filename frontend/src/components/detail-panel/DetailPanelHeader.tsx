@@ -11,7 +11,6 @@ import {
 } from "@/lib/opening-estimate";
 import { SignalStrengthIndicator } from "../SignalStrengthIndicator";
 import { PipelineStageBadge } from "../PipelineStageBadge";
-import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { formatDate, formatMonthYear, getDisplayName } from "./helpers";
@@ -35,7 +34,6 @@ interface DetailPanelHeaderProps {
     score: number;
     signals: any[];
   };
-  onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
   isSaved: boolean;
   isSavePending: boolean;
@@ -43,12 +41,12 @@ interface DetailPanelHeaderProps {
   isHydrating: boolean;
   hydrationError: string | null;
   onRetryHydration?: () => void;
+  hasPhotoHero?: boolean;
 }
 
 export function DetailPanelHeader({
   restaurant,
   signalBreakdown,
-  onClose,
   onPipelineChange,
   isSaved,
   isSavePending,
@@ -56,6 +54,7 @@ export function DetailPanelHeader({
   isHydrating,
   hydrationError,
   onRetryHydration,
+  hasPhotoHero = false,
 }: DetailPanelHeaderProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
@@ -132,33 +131,27 @@ export function DetailPanelHeader({
   const saveButtonLabel = isSaved ? "Saved" : "Save";
 
   return (
-    <div className="z-10 rounded-t-xl bg-white px-3 pt-3 pb-2 md:rounded-t-2xl md:px-4 md:pt-4 md:pb-2 border-b border-gray-100">
-      {/* Row 1: Name + Opening Estimate + Close */}
-      <div className="flex items-start justify-between gap-2 mb-1">
-        <h2 className="text-base font-semibold leading-tight text-gray-900 md:text-lg flex-1 min-w-0 pr-2">
+    <div
+      className={cn(
+        "z-10 border-b border-gray-100 bg-white px-3 pb-2 pt-2.5 md:px-4",
+        !hasPhotoHero && "pr-12 md:pr-12"
+      )}
+    >
+      {/* Row 1: Name + Opening Estimate */}
+      <div className="mb-1 flex items-start justify-between gap-2">
+        <h2 className="min-w-0 flex-1 text-base font-semibold leading-tight text-gray-900 md:text-[17px]">
           {displayName}
         </h2>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {openingEstimateDisplay && (
-            <span className="text-xs font-medium text-gray-500 whitespace-nowrap">
-              Est: {openingEstimateDisplay}
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            className="h-8 w-8 rounded-lg"
-            aria-label="Close detail panel"
-          >
-            <X className="w-5 h-5 text-gray-500" />
-          </Button>
-        </div>
+        {openingEstimateDisplay && (
+          <span className="mt-0.5 flex-shrink-0 whitespace-nowrap rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+            Est. {openingEstimateDisplay}
+          </span>
+        )}
       </div>
 
       {/* Permanently closed banner */}
       {isPermanentlyClosed && (
-        <div className="flex items-center gap-1.5 mb-1.5">
+        <div className="mb-1.5 flex items-center gap-1.5">
           <Badge variant="destructive" className="gap-1 rounded-full bg-red-100 text-red-700 border-red-200 hover:bg-red-100">
             <X className="w-3 h-3" />
             Permanently Closed
@@ -168,14 +161,14 @@ export function DetailPanelHeader({
 
       {/* Row 2: Updated date */}
       {restaurant.updated_at && (
-        <p className="text-[11px] text-gray-400 mb-1.5">
+        <p className="mb-1 text-[10px] text-gray-400">
           Updated {formatDate(restaurant.updated_at)}
         </p>
       )}
 
       {/* Row 3: Address */}
       {homeBasedBusiness ? (
-        <div className="flex items-center gap-1.5 text-xs text-orange-700 mb-1.5">
+        <div className="mb-1.5 flex items-center gap-1.5 text-xs text-orange-700">
           <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
           <span className="font-medium">Mobile / Home-Based</span>
           {restaurant.city && (
@@ -299,7 +292,7 @@ export function DetailPanelHeader({
       )}
 
       {/* Row 4: Action bar */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="-mx-0.5 flex items-center gap-1.5 overflow-x-auto px-0.5 pb-0.5">
         <button
           type="button"
           onClick={() => {
@@ -311,6 +304,7 @@ export function DetailPanelHeader({
           aria-pressed={isSaved}
           className={cn(
             "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-semibold transition-all duration-200",
+            "flex-shrink-0",
             isSaved
               ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
               : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100",
@@ -329,25 +323,29 @@ export function DetailPanelHeader({
           <span>{saveButtonLabel}</span>
         </button>
 
-        <PipelineStageBadge
-          stage={restaurant.pipeline_stage}
-          onChange={handlePipelineChange}
-          disabled={isUpdating}
-          size="sm"
-        />
+        <div className="flex-shrink-0">
+          <PipelineStageBadge
+            stage={restaurant.pipeline_stage}
+            onChange={handlePipelineChange}
+            disabled={isUpdating}
+            size="sm"
+          />
+        </div>
 
-        <SignalStrengthIndicator
-          strength={signalBreakdown.overall}
-          showLabel
-          size="sm"
-        />
+        <div className="flex-shrink-0">
+          <SignalStrengthIndicator
+            strength={signalBreakdown.overall}
+            showLabel
+            size="sm"
+          />
+        </div>
 
         {showOpeningPill && (
           <Tooltip>
             <TooltipTrigger asChild>
               <div
                 className={cn(
-                  "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium cursor-default",
+                  "inline-flex flex-shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium cursor-default",
                   OPENING_PILL_STYLES[openingPill.status]
                 )}
               >

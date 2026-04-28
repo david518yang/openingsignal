@@ -7,7 +7,6 @@ import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
-import { LeadSourceCard } from "./detail-panel/LeadSourceCard";
 import { AiAnalysisSection } from "./detail-panel/AiAnalysisSection";
 import { RestaurantTimeline } from "./RestaurantTimeline";
 import { DetailPanelContacts } from "./detail-panel/DetailPanelContacts";
@@ -15,6 +14,7 @@ import { EvidenceFeed } from "./detail-panel/EvidenceFeed";
 import { LeadPhotoHero } from "./detail-panel/LeadPhotoHero";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { X } from "lucide-react";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
@@ -83,6 +83,10 @@ export function RestaurantDetailPanel({
 
   if (!restaurant || !signalBreakdown) return null;
 
+  const hasPhotoHero = Boolean(
+    restaurant.photos?.some((photo) => photo?.public_url)
+  );
+
   return (
     // modal={false} keeps the rest of the page (map + lead list) interactive
     // while the panel is open — Radix's default modal behavior otherwise
@@ -97,14 +101,22 @@ export function RestaurantDetailPanel({
         // dismiss the panel. The X button is still wired up to onClose.
         onInteractOutside={(e) => e.preventDefault()}
         onPointerDownOutside={(e) => e.preventDefault()}
-        className="left-2 right-2 top-2 bottom-2 flex w-auto max-w-none flex-col rounded-xl border border-gray-200 bg-white p-0 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl"
+        className="left-2 right-2 top-2 bottom-2 flex w-auto max-w-none flex-col overflow-hidden rounded-xl border border-gray-200 bg-white p-0 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl"
       >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close detail panel"
+          className="absolute right-2.5 top-2.5 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/60 bg-black/70 text-white shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40"
+        >
+          <X className="h-5 w-5" />
+        </button>
+
         <LeadPhotoHero photos={restaurant.photos} />
 
         <DetailPanelHeader
           restaurant={restaurant}
           signalBreakdown={signalBreakdown}
-          onClose={onClose}
           onPipelineChange={onPipelineChange}
           isSaved={isSaved}
           isSavePending={isSavePending}
@@ -112,20 +124,15 @@ export function RestaurantDetailPanel({
           isHydrating={isHydrating}
           hydrationError={hydrationError}
           onRetryHydration={onRetryHydration}
+          hasPhotoHero={hasPhotoHero}
         />
 
         <ScrollArea
           ref={scrollRef}
-          className="flex-1 overflow-x-hidden pb-3 pt-3"
+          className="flex-1 overflow-x-hidden pb-3 pt-2.5"
         >
-          <div className="space-y-4">
-            <LeadSourceCard restaurant={restaurant} />
-
+          <div className="space-y-3">
             <AiAnalysisSection restaurant={restaurant} />
-
-            <div className="px-3 md:px-4">
-              <RestaurantTimeline restaurant={restaurant} />
-            </div>
 
             <DetailPanelContacts
               restaurant={restaurant}
@@ -135,6 +142,10 @@ export function RestaurantDetailPanel({
               userEnrichedNames={userEnrichedNames}
               contactEnrichmentTier={contactEnrichmentTier}
             />
+
+            <div className="px-3 md:px-4">
+              <RestaurantTimeline restaurant={restaurant} />
+            </div>
 
             <EvidenceFeed restaurant={restaurant} />
           </div>
