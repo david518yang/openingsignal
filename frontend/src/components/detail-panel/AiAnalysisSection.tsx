@@ -4,12 +4,7 @@ import { Restaurant } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getRestaurantOpeningPill } from "@/lib/opening-estimate";
 import { Badge } from "../ui/badge";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardList,
-  Sparkles,
-} from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 interface AiAnalysisSectionProps {
   restaurant: Restaurant;
@@ -21,11 +16,6 @@ interface SnapshotTag {
   label: string;
   tone: Tone;
   title?: string;
-}
-
-interface MissingItem {
-  label: string;
-  detail: string;
 }
 
 const LEGAL_SUFFIX_RE =
@@ -146,41 +136,6 @@ function getIdentityState(restaurant: Restaurant): {
   return { label: null, missing: false, resolvedName: externalName };
 }
 
-function hasContactInfo(restaurant: Restaurant): boolean {
-  if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) {
-    return true;
-  }
-  if (Array.isArray(restaurant.emails) && restaurant.emails.length > 0) {
-    return true;
-  }
-  return asArray(restaurant.people).some((person) => {
-    if (!person || typeof person !== "object") return false;
-    const row = asRecord(person);
-    return Boolean(row.phone || row.email);
-  });
-}
-
-function hasNamedOperator(restaurant: Restaurant): boolean {
-  return asArray(restaurant.people).some((person) => {
-    const name = toCleanString(asRecord(person).name);
-    return Boolean(name && !PLACEHOLDER_NAME_RE.test(name));
-  });
-}
-
-function hasWebPresence(restaurant: Restaurant): boolean {
-  const evidence = asRecord(restaurant.evidence);
-  return Boolean(
-    restaurant.signal_web_presence ||
-      restaurant.signal_website ||
-      restaurant.signal_instagram ||
-      restaurant.signal_yelp ||
-      asRecord(evidence.web_presence).found ||
-      asRecord(evidence.web_research).found ||
-      asRecord(evidence.google_maps).found ||
-      asRecord(evidence.yelp_listing).url
-  );
-}
-
 function getStatusLabel(restaurant: Restaurant): string {
   const opStatus = toCleanString(restaurant.operational_status)?.toLowerCase();
   if (opStatus === "newly_operational") return "Newly operational";
@@ -276,98 +231,49 @@ function getFirstUsefulSentence(text: unknown): string | null {
   return sentence;
 }
 
+// Phrases in the server-generated `brief` field that read as failure messages
+// to end users. ~21% of briefs contain one of these patterns. When we detect
+// them, fall through to the computed positive summary instead.
+const NEGATIVE_BRIEF_PATTERNS = [
+  /\bfailed to (return|find|locate|retrieve)\b/i,
+  /\bsearch results? (failed|returned no|did not return)\b/i,
+  /\binsufficient (data|information|evidence)\b/i,
+  /\bunable to (find|determine|verify|locate)\b/i,
+  /\bcould not (find|determine|verify|locate)\b/i,
+  /\bno (data|information|evidence) (was )?(returned|found|available)\b/i,
+  /\b(status|details?) (remains?|is) unclear\b/i,
+  /\bmissing (key |critical )?(data|information|details?)\b/i,
+];
+
+function isNegativeBrief(text: string): boolean {
+  return NEGATIVE_BRIEF_PATTERNS.some((re) => re.test(text));
+}
+
 function buildSummary(restaurant: Restaurant, evidenceSignals: string[]): string {
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const firstSentence = getFirstUsefulSentence(leadAnalysis.brief);
-  if (firstSentence) return firstSentence;
+  if (firstSentence && !isNegativeBrief(firstSentence)) return firstSentence;
 
-  const status = getStatusLabel(restaurant).toLowerCase();
+  const status = getStatusLabel(restaurant);
   const type =
     toCleanString(leadAnalysis.establishment_type_label) ||
     (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
       ? restaurant.restaurant_type
       : "restaurant");
   const city = restaurant.city ? ` in ${restaurant.city}` : "";
-  const basis =
+  const evidence =
     evidenceSignals.length > 0
-      ? ` Evidence: ${evidenceSignals.join(", ")}.`
+      ? ` Backed by ${evidenceSignals.slice(0, 3).join(", ").toLowerCase()}.`
       : "";
+  const statusPhrase = status && status !== "Lead" ? `${status} ` : "";
 
-  return `${titleize(status) || "Lead"} ${type.toLowerCase()} lead${city}.${basis}`;
-}
-
-function getMissingItems(
-  restaurant: Restaurant,
-  identityState: ReturnType<typeof getIdentityState>
-): MissingItem[] {
-  const items: MissingItem[] = [];
-  const evidenceSignals = getEvidenceSignals(restaurant);
-  const hasLeadEvidence = evidenceSignals.length > 0;
-
-  if (identityState.missing) {
-    items.push({
-      label: identityState.label || "DBA pending",
-      detail: hasLeadEvidence
-        ? `Still worth tracking: ${evidenceSignals.slice(0, 2).join(" and ")} evidence supports the lead.`
-        : "Use the address or entity name until a public DBA is confirmed.",
-    });
-  }
-
-  if (!restaurant.address) {
-    items.push({
-      label: "Address pending",
-      detail: "Confirm the site before assigning outreach.",
-    });
-  }
-
-  if (!hasContactInfo(restaurant)) {
-    items.push({
-      label: "No phone/email yet",
-      detail: hasNamedOperator(restaurant)
-        ? "Owner/operator names are present; enrich contact before calling."
-        : "Find the operator or owner contact before outreach.",
-    });
-  }
-
-  if (!hasWebPresence(restaurant)) {
-    items.push({
-      label: "No web footprint",
-      detail: "Likely early-stage or unresolved; monitor for DBA and launch pages.",
-    });
-  }
-
-  return items.slice(0, 3);
-}
-
-function getNextStep(
-  restaurant: Restaurant,
-  missingItems: MissingItem[],
-  identityState: ReturnType<typeof getIdentityState>
-): string {
-  if (identityState.missing) {
-    return "Resolve the public DBA, then enrich contacts.";
-  }
-  if (missingItems.some((item) => item.label === "No phone/email yet")) {
-    return "Enrich owner/operator contact before outreach.";
-  }
-
-  const status = getStatusLabel(restaurant).toLowerCase();
-  if (status.includes("newly operational")) {
-    return "Use the recent opening or license activity as the outreach hook.";
-  }
-  if (status.includes("soon") || status.includes("imminent")) {
-    return "Prioritize setup vendors now; timing is close.";
-  }
-  if (status.includes("pre")) {
-    return "Track construction and reach out before vendor decisions lock in.";
-  }
-  return "Review evidence, then assign the next sales action.";
+  return `${statusPhrase}${type.toLowerCase()} lead${city}.${evidence}`.replace(/^\s+/, "").replace(/^\w/, (m) => m.toUpperCase());
 }
 
 function getOpportunityTags(restaurant: Restaurant): SnapshotTag[] {
   const opportunities = asArray(asRecord(restaurant.industry_opportunities_json).opportunities);
   return opportunities
-    .slice(0, 3)
+    .slice(0, 8)
     .flatMap((opportunity): SnapshotTag[] => {
       const label =
         toCleanString(asRecord(opportunity).industry_label) ||
@@ -386,6 +292,48 @@ function getOpportunityTags(restaurant: Restaurant): SnapshotTag[] {
     });
 }
 
+// Renders a string that may contain inline markdown links of the form
+// [anchor text](https://...). Anything that doesn't match the link pattern
+// is rendered as plain text. No other markdown is parsed — this is a tight
+// allowlist to keep the surface area small and avoid pulling in a markdown
+// dependency. URLs are validated to start with http(s):// before linking.
+const INLINE_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+
+function InlineMarkdown({ text }: { text: string }) {
+  if (!text) return null;
+  const parts: (string | { anchor: string; href: string })[] = [];
+  let cursor = 0;
+  const regex = new RegExp(INLINE_LINK_RE.source, INLINE_LINK_RE.flags);
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const start = match.index ?? 0;
+    if (start > cursor) parts.push(text.slice(cursor, start));
+    parts.push({ anchor: match[1], href: match[2] });
+    cursor = start + match[0].length;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+
+  return (
+    <>
+      {parts.map((part, i) =>
+        typeof part === "string" ? (
+          <span key={i}>{part}</span>
+        ) : (
+          <a
+            key={i}
+            href={part.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 underline decoration-dotted underline-offset-2 hover:text-blue-800"
+          >
+            {part.anchor}
+          </a>
+        )
+      )}
+    </>
+  );
+}
+
 export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   const openingEstimate = asRecord(restaurant.opening_estimate_json);
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
@@ -401,24 +349,26 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   const statusLabel = getStatusLabel(restaurant);
   const identityState = getIdentityState(restaurant);
   const evidenceSignals = getEvidenceSignals(restaurant);
-  const missingItems = getMissingItems(restaurant, identityState);
   const summary = buildSummary(restaurant, evidenceSignals);
-  const nextStep = getNextStep(restaurant, missingItems, identityState);
-  const confidence = titleize(toCleanString(openingEstimate.confidence));
-  const basis = titleize(toCleanString(openingEstimate.primary_basis));
+  const confidenceRaw = toCleanString(openingEstimate.confidence)?.toLowerCase();
+  // Only surface confidence when it's an actual quality signal — hide
+  // "low" / "insufficient_data" since those read as weakness to users.
+  const confidence =
+    confidenceRaw === "high" || confidenceRaw === "moderate" || confidenceRaw === "medium"
+      ? titleize(confidenceRaw)
+      : null;
   const opportunityTags = getOpportunityTags(restaurant);
 
   const tags: SnapshotTag[] = [
     { label: statusLabel, tone: getStatusTone(statusLabel) },
-    ...(identityState.label
+    ...(identityState.label && !identityState.missing
       ? [
           {
             label: identityState.label,
-            tone: identityState.missing ? "amber" : "green",
+            tone: "green",
           } satisfies SnapshotTag,
         ]
       : []),
-    ...(basis ? [{ label: basis, tone: "gray" } satisfies SnapshotTag] : []),
     ...(confidence
       ? [{ label: `${confidence} confidence`, tone: "blue" } satisfies SnapshotTag]
       : []),
@@ -430,24 +380,11 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   return (
     <div className="px-3 md:px-4">
       <section className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-slate-500" />
-            <span className="text-xs font-semibold text-slate-800">
-              Lead Snapshot
-            </span>
-          </div>
-          {missingItems.length === 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-              <CheckCircle2 className="h-3 w-3" />
-              Ready to review
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-              <AlertTriangle className="h-3 w-3" />
-              Missing info
-            </span>
-          )}
+        <div className="mb-2 flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-slate-500" />
+          <span className="text-xs font-semibold text-slate-800">
+            AI Analysis
+          </span>
         </div>
 
         {tags.length > 0 && (
@@ -468,47 +405,32 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
           </div>
         )}
 
-        <p className="text-xs leading-relaxed text-slate-700">{summary}</p>
-
-        {missingItems.length > 0 && (
-          <div className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2">
-            <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-amber-900">
-              <AlertTriangle className="h-3.5 w-3.5" />
-              Missing: {missingItems.map((item) => item.label).join(", ")}
-            </div>
-            <p className="text-[11px] leading-relaxed text-amber-800">
-              {missingItems[0].detail}
-            </p>
-          </div>
-        )}
-
-        <div className="mt-2 flex items-start gap-2 rounded-md bg-slate-50 px-2.5 py-2">
-          <ClipboardList className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-slate-500" />
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-slate-700">Next step</p>
-            <p className="text-[11px] leading-relaxed text-slate-600">
-              {nextStep}
-            </p>
-          </div>
-        </div>
+        <p className="text-xs leading-relaxed text-slate-700">
+          <InlineMarkdown text={summary} />
+        </p>
 
         {opportunityTags.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-500">
-              Best pitch:
+          <div className="mt-2 flex items-center gap-1.5 min-w-0">
+            <span className="flex-shrink-0 whitespace-nowrap text-[11px] font-semibold text-slate-500">
+              Industry opportunities:
             </span>
-            {opportunityTags.map((tag, index) => (
-              <Badge
-                key={`${tag.label}-${index}`}
-                variant="outline"
-                className={cn(
-                  "h-auto max-w-full whitespace-normal px-1.5 py-0.5 text-[10px] font-medium leading-tight",
-                  TAG_CLASS[tag.tone]
-                )}
-              >
-                {tag.label}
-              </Badge>
-            ))}
+            <div
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-md border border-slate-200 bg-slate-50/40 px-1.5 py-1"
+              style={{ scrollbarWidth: "thin" }}
+            >
+              {opportunityTags.map((tag, index) => (
+                <Badge
+                  key={`${tag.label}-${index}`}
+                  variant="outline"
+                  className={cn(
+                    "h-auto flex-shrink-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight whitespace-nowrap",
+                    TAG_CLASS[tag.tone]
+                  )}
+                >
+                  {tag.label}
+                </Badge>
+              ))}
+            </div>
           </div>
         )}
       </section>

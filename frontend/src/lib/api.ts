@@ -360,16 +360,21 @@ export class RestaurantAPI {
 
   async getRestaurantPins(params?: {
     zip_code?: string[];
-  }): Promise<RestaurantPinsResponse> {
+  }, accessToken?: string): Promise<RestaurantPinsResponse> {
     const url = `${this.baseUrl}/api/restaurants/pins`;
     console.log("Fetching restaurant pins from:", url, "with params:", params);
+
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+    };
+    if (accessToken) {
+      headers['Authorization'] = `Bearer ${accessToken}`;
+    }
 
     try {
       const response = await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify(params || {})
       });
       if (!response.ok) {

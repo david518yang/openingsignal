@@ -528,9 +528,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
             : undefined;
 
         // Phase 1: Fetch lightweight pins for ALL restaurants (fast — no evidence)
-        // and first page of detailed cards in parallel
+        // and first page of detailed cards in parallel. Both endpoints need
+        // the user's JWT now that restaurants_prod is RLS-locked to
+        // `authenticated`.
         const [pinsData, cardsData] = await Promise.all([
-          api.getRestaurantPins({ zip_code: zipFilters }),
+          api.getRestaurantPins({ zip_code: zipFilters }, accessToken),
           api.getRestaurants(
             { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters },
             accessToken
@@ -661,7 +663,16 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   useEffect(() => {
     const loadRecentlyAddedRestaurants = async () => {
       try {
-        const response = await fetch("/api/restaurants/recently-added");
+        const supabase = getSupabaseClient();
+        const session = supabase
+          ? (await supabase.auth.getSession()).data.session
+          : null;
+        const accessToken = session?.access_token;
+        const headers: HeadersInit = {};
+        if (accessToken) {
+          headers["Authorization"] = `Bearer ${accessToken}`;
+        }
+        const response = await fetch("/api/restaurants/recently-added", { headers });
         if (response.ok) {
           const data = await response.json();
           setRecentlyAddedIds(new Set(data.restaurant_ids));
