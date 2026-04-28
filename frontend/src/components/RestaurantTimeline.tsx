@@ -2,7 +2,24 @@
 
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
-import { FileText, HardHat, Calendar, Store, Clock, Wine, HeartPulse, Gavel, MapPin } from "lucide-react";
+import {
+  FileText,
+  HardHat,
+  Calendar,
+  Store,
+  Clock,
+  Wine,
+  HeartPulse,
+  Gavel,
+  MapPin,
+  Newspaper,
+  Building2,
+  ScrollText,
+  ClipboardCheck,
+  Briefcase,
+  Instagram,
+  MessageSquare,
+} from "lucide-react";
 
 interface TimelineEvent {
   id: string;
@@ -11,6 +28,7 @@ interface TimelineEvent {
   detail?: string;
   icon: React.ComponentType<{ className?: string }>;
   status: "completed" | "upcoming" | "recent" | "pending";
+  href?: string;
 }
 
 interface RestaurantTimelineProps {
@@ -63,6 +81,47 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       detail: sosStatus ? `Status: ${sosStatus}` : undefined,
       icon: FileText,
       status: filingTs <= now ? "completed" : "upcoming",
+    });
+  }
+
+  // FBN (Fictitious Business Name / DBA) filing — county-level, co-equal to
+  // the state-level CA SOS filing. la_county_fbn shape exposes filed_date.
+  const fbn = (restaurant.evidence as any)?.fbn_filing;
+  const fbnFiledDate =
+    fbn?.la_county_fbn?.filed_date ??
+    fbn?.filed_date ??
+    fbn?.signal_date;
+  if (fbnFiledDate) {
+    const ts = new Date(fbnFiledDate).getTime();
+    const fbnNumber = fbn?.la_county_fbn?.filing_number ?? fbn?.license_number;
+    events.push({
+      id: "fbn_filing",
+      label: "DBA / FBN Filed",
+      date: formatTimelineDate(fbnFiledDate),
+      detail: fbnNumber ? `#${fbnNumber}` : undefined,
+      icon: ScrollText,
+      status: ts <= now ? "completed" : "upcoming",
+    });
+  }
+
+  // CEQA filings (Conditional Use Permit / Notice of Exemption). Submitted
+  // date marks the start of the entitlement clock.
+  const ceqaCup = (restaurant.evidence as any)?.ceqa_cup;
+  const ceqaSubmitted =
+    ceqaCup?.submitted_date ?? ceqaCup?.signal_date;
+  if (ceqaSubmitted) {
+    const ts = new Date(ceqaSubmitted).getTime();
+    const caseLabel: string | undefined =
+      Array.isArray(ceqaCup?.case_numbers) && ceqaCup.case_numbers.length > 0
+        ? String(ceqaCup.case_numbers[0])
+        : ceqaCup?.document_type;
+    events.push({
+      id: "ceqa",
+      label: "CEQA Filing",
+      date: formatTimelineDate(ceqaSubmitted),
+      detail: caseLabel,
+      icon: Gavel,
+      status: ts <= now ? "completed" : "upcoming",
     });
   }
 
@@ -121,8 +180,272 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         icon: Wine,
         status: licenseStatus?.toLowerCase().includes("active") ? "completed" : "upcoming",
       });
+    } else if (licenseStatus?.toLowerCase().includes("active")) {
+      // We know the license is active but issue date is missing — still surface it.
+      events.push({
+        id: "alcohol",
+        label: "Alcohol License",
+        date: "Active",
+        detail: license.license_number ? `#${license.license_number}` : undefined,
+        icon: Wine,
+        status: "completed",
+      });
     }
   }
+
+  // Business License — separate from SOS. Some portals (LA, Lakewood, Whittier)
+  // expose an issue_date; others (la_city_naics) only confirm active status.
+  const bizLic = (restaurant.evidence as any)?.business_license;
+  if (bizLic && typeof bizLic === "object") {
+    const bizDate =
+      bizLic.issue_date ||
+      bizLic.application_date ||
+      bizLic.la_city_data?.location_start_date ||
+      bizLic.location_start_date ||
+      (Array.isArray(bizLic.licenses) && bizLic.licenses[0]?.issue_date);
+    const bizStatus: string | undefined =
+      typeof bizLic.status === "string" ? bizLic.status : undefined;
+    const bizType: string | undefined =
+      bizLic.license_type || bizLic.naics_description;
+    const detailParts: string[] = [];
+    if (bizLic.license_number) detailParts.push(`#${bizLic.license_number}`);
+    if (bizType) detailParts.push(bizType);
+    if (bizDate) {
+      const ts = new Date(bizDate).getTime();
+      events.push({
+        id: "business_license",
+        label: "Business License",
+        date: formatTimelineDate(bizDate),
+        detail: detailParts.length ? detailParts.join(" · ") : undefined,
+        icon: Building2,
+        status: ts <= now ? "completed" : "upcoming",
+      });
+    } else if (bizStatus?.toLowerCase() === "active" || bizStatus?.toLowerCase() === "issued") {
+      events.push({
+        id: "business_license",
+        label: "Business License",
+        date: "Active",
+        detail: detailParts.length ? detailParts.join(" · ") : undefined,
+        icon: Building2,
+        status: "completed",
+      });
+    }
+  }
+
+  // Health-dept Plan Check — sits between zoning and the first health
+  // inspection. Submission date is the "filed" event; approved_date is the
+  // unblock event. Surface whichever is available, preferring approved.
+  const planCheck = (restaurant.evidence as any)?.plan_check;
+  const planCheckDate: string | undefined =
+    planCheck?.approved_date ??
+    planCheck?.submission_date ??
+    planCheck?.first_activity_date;
+  if (planCheckDate) {
+    const ts = new Date(planCheckDate).getTime();
+    const stage =
+      typeof planCheck?.current_stage === "string"
+        ? planCheck.current_stage.replace(/_/g, " ")
+        : null;
+    const program =
+      typeof planCheck?.program_element === "string"
+        ? planCheck.program_element
+        : null;
+    events.push({
+      id: "plan_check",
+      label: planCheck?.approved_date ? "Plan Check Approved" : "Plan Check Filed",
+      date: formatTimelineDate(planCheckDate),
+      detail: [program, stage].filter(Boolean).join(" · ") || undefined,
+      icon: ClipboardCheck,
+      status: ts <= now ? "completed" : "upcoming",
+    });
+  }
+
+  // SD County Dept of Environmental Health permit — county-specific
+  // pre-opening permit. ingested_at is when we first saw it on the portal.
+  const sdDeh = (restaurant.evidence as any)?.sd_deh_permit;
+  const sdDehDate: string | undefined =
+    sdDeh?.signal_date ?? sdDeh?.ingested_at;
+  if (sdDehDate && sdDeh) {
+    const ts = new Date(sdDehDate).getTime();
+    const detailParts: string[] = [];
+    if (sdDeh.permit_type) detailParts.push(String(sdDeh.permit_type));
+    if (sdDeh.permit_status) detailParts.push(String(sdDeh.permit_status));
+    events.push({
+      id: "sd_deh",
+      label: "SD Health Permit",
+      date: formatTimelineDate(sdDehDate),
+      detail: detailParts.length ? detailParts.join(" · ") : undefined,
+      icon: HeartPulse,
+      status: ts <= now ? "completed" : "upcoming",
+    });
+  }
+
+  // Job postings — hiring is the strongest "opening within weeks" signal.
+  // Use the job's posted_at if present, else the evidence collected_at.
+  const jobs = (restaurant.evidence as any)?.job_postings;
+  const jobArray: any[] = Array.isArray(jobs?.jobs) ? jobs.jobs : [];
+  if (jobArray.length > 0 || (jobs && jobs.entity_status === "opening_soon")) {
+    const firstJob = jobArray[0];
+    const jobDate: string | undefined =
+      firstJob?.posted_at ??
+      firstJob?.published_at ??
+      jobs?.collected_at;
+    if (jobDate) {
+      const ts = new Date(jobDate).getTime();
+      const platformName =
+        typeof jobs?.platform === "string"
+          ? jobs.platform.replace(/_/g, " ")
+          : null;
+      const detail = jobArray.length > 0
+        ? `${jobArray.length} role${jobArray.length === 1 ? "" : "s"}${platformName ? ` on ${platformName}` : ""}`
+        : (platformName ? `Listed on ${platformName}` : undefined);
+      events.push({
+        id: "jobs",
+        label: "Now Hiring",
+        date: formatTimelineDate(jobDate),
+        detail,
+        icon: Briefcase,
+        status: ts <= now ? "completed" : "upcoming",
+        href: typeof jobs?.url === "string" ? jobs.url : undefined,
+      });
+    }
+  }
+
+  // Instagram grand-opening post — an explicit public "we're open"
+  // announcement, often before the Google listing flips to OPERATIONAL.
+  const igAnalysis = (restaurant.evidence as any)?.instagram_analysis;
+  const igRecord = Array.isArray(igAnalysis) ? igAnalysis[0] : igAnalysis;
+  const igGrandOpening = igRecord?.summary?.grand_opening_post;
+  if (igGrandOpening?.posted_at) {
+    const ts = new Date(igGrandOpening.posted_at).getTime();
+    events.push({
+      id: "ig_grand_opening",
+      label: "Instagram Announcement",
+      date: formatTimelineDate(igGrandOpening.posted_at),
+      detail:
+        typeof igGrandOpening.evidence === "string"
+          ? igGrandOpening.evidence
+          : "Grand-opening post",
+      icon: Instagram,
+      status: ts <= now ? "completed" : "upcoming",
+      href:
+        typeof igGrandOpening.post_url === "string"
+          ? igGrandOpening.post_url
+          : undefined,
+    });
+  }
+
+  // Yelp first review — earliest review date on the matched listing means
+  // real customers were there. Skip "no_match" verdicts.
+  const yelp = (restaurant.evidence as any)?.yelp_listing;
+  const yelpRecord = Array.isArray(yelp) ? yelp[0] : yelp;
+  if (yelpRecord && yelpRecord.verdict !== "no_match" && yelpRecord.oldest_review_date) {
+    const ts = new Date(yelpRecord.oldest_review_date).getTime();
+    events.push({
+      id: "yelp_first_review",
+      label: "First Yelp Review",
+      date: formatTimelineDate(yelpRecord.oldest_review_date),
+      detail:
+        typeof yelpRecord.review_count === "number"
+          ? `${yelpRecord.review_count} reviews total`
+          : undefined,
+      icon: MessageSquare,
+      status: ts <= now ? "completed" : "upcoming",
+      href: typeof yelpRecord.url === "string" ? yelpRecord.url : undefined,
+    });
+  }
+
+  // Media feed — RSS-sourced news mentions (oc_register, eater, etc.).
+  // Stored as a singleton or array; surface up to 3 most recent as
+  // chronological press events in addition to press_coverage articles.
+  const mediaFeed = (restaurant.evidence as any)?.media_feed;
+  const mediaItems: any[] = Array.isArray(mediaFeed) ? mediaFeed : (mediaFeed ? [mediaFeed] : []);
+  mediaItems
+    .filter((m) => m?.article_published_at)
+    .sort((a, b) =>
+      new Date(b.article_published_at).getTime() -
+      new Date(a.article_published_at).getTime()
+    )
+    .slice(0, 3)
+    .forEach((m, idx) => {
+      const ts = new Date(m.article_published_at).getTime();
+      const feed = typeof m.feed_source === "string" ? m.feed_source.replace(/_/g, " ") : null;
+      events.push({
+        id: `media-${idx}`,
+        label: "News Mention",
+        date: formatTimelineDate(m.article_published_at),
+        detail: m.article_title
+          ? feed
+            ? `${feed} · ${m.article_title}`
+            : m.article_title
+          : feed ?? undefined,
+        icon: Newspaper,
+        status: ts <= now ? "completed" : "upcoming",
+        href: typeof m.article_url === "string" ? m.article_url : undefined,
+      });
+    });
+
+  // Overlay press items — press_article, whatnow_press, instagram_press_post,
+  // ceqanet_pdf — single-record evidence keys that come from the lead
+  // resolver / manual rescues. Each carries its own signal_date.
+  const overlayPressKeys: Array<{ key: string; label: string; icon: typeof Newspaper }> = [
+    { key: "press_article", label: "Press Article", icon: Newspaper },
+    { key: "whatnow_press", label: "WhatNow Article", icon: Newspaper },
+    { key: "instagram_press_post", label: "Instagram Mention", icon: Instagram },
+    { key: "ceqanet_pdf", label: "CEQA Document", icon: FileText },
+  ];
+  for (const { key, label, icon } of overlayPressKeys) {
+    const raw = (restaurant.evidence as any)?.[key];
+    const items: any[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    items
+      .filter((it) => it?.signal_date)
+      .slice(0, 2)
+      .forEach((it, idx) => {
+        const ts = new Date(it.signal_date).getTime();
+        const itemTitle: string | undefined =
+          (typeof it.title === "string" && it.title) ||
+          (typeof it.publisher === "string" && it.publisher) ||
+          undefined;
+        events.push({
+          id: `${key}-${idx}`,
+          label,
+          date: formatTimelineDate(it.signal_date),
+          detail: itemTitle,
+          icon,
+          status: ts <= now ? "completed" : "upcoming",
+          href: typeof it.url === "string" ? it.url : undefined,
+        });
+      });
+  }
+
+  // Press coverage — render each article on the timeline by its publish date.
+  // Source: press_coverage evidence row's `articles` array.
+  const pressCoverage = (restaurant.evidence as any)?.press_coverage;
+  const pressArticles: any[] = Array.isArray(pressCoverage?.articles)
+    ? pressCoverage.articles
+    : [];
+  pressArticles
+    .filter((a) => a?.published_date)
+    .slice(0, 4)
+    .forEach((article, idx) => {
+      const ts = new Date(article.published_date).getTime();
+      const publication = article.publication
+        ? String(article.publication).replace(/\s*\([^)]+\)\s*$/, "")
+        : null;
+      events.push({
+        id: `press-${idx}`,
+        label: "Press Coverage",
+        date: formatTimelineDate(article.published_date),
+        detail: publication
+          ? article.title
+            ? `${publication} · ${article.title}`
+            : publication
+          : article.title,
+        icon: Newspaper,
+        status: ts <= now ? "completed" : "upcoming",
+        href: typeof article.url === "string" ? article.url : undefined,
+      });
+    });
 
   // Health Inspection - show first inspection chronologically
   const health = (restaurant.evidence as any)?.health_inspection?.inspections;
@@ -216,13 +539,20 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       dateDisplay = `${formatTimelineDate(restaurant.estimated_opening_start)} - ${formatTimelineDate(restaurant.estimated_opening_end)}`;
     }
 
+    // opening_estimate_method values look like "review_based", "permit_based",
+    // "filing_based" — strip the redundant "_based" suffix before formatting
+    // so we don't render "Based on review based".
+    const methodLabel = restaurant.opening_estimate_method
+      ? restaurant.opening_estimate_method
+          .replace(/[_-]?based$/i, "")
+          .replace(/[_-]/g, " ")
+          .trim()
+      : null;
     events.push({
       id: "opening",
       label: "Est. Opening",
       date: dateDisplay,
-      detail: restaurant.opening_estimate_method
-        ? `Based on ${restaurant.opening_estimate_method.replace(/_/g, " ")}`
-        : undefined,
+      detail: methodLabel ? `Based on ${methodLabel}` : undefined,
       icon: Calendar,
       status: openingTs <= now ? "completed" : "upcoming",
     });
@@ -338,8 +668,8 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
           };
           const colors = statusColors[event.status];
 
-          return (
-            <div key={event.id} className="relative flex items-start gap-4">
+          const content = (
+            <>
               {/* Icon circle */}
               <div
                 className={cn(
@@ -352,14 +682,14 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               </div>
 
               {/* Content */}
-              <div className="flex-1 pt-0.5">
+              <div className="flex-1 pt-0.5 min-w-0">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <span className={cn("font-medium text-sm", colors.text)}>
                       {event.label}
                     </span>
                     {event.detail && (
-                      <p className={cn("text-xs mt-0.5", colors.detailText)}>
+                      <p className={cn("text-xs mt-0.5 line-clamp-2", colors.detailText)}>
                         {event.detail}
                       </p>
                     )}
@@ -371,6 +701,22 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                   )}
                 </div>
               </div>
+            </>
+          );
+
+          return event.href ? (
+            <a
+              key={event.id}
+              href={event.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative flex items-start gap-4 -mx-1 px-1 rounded-md transition-colors hover:bg-slate-50"
+            >
+              {content}
+            </a>
+          ) : (
+            <div key={event.id} className="relative flex items-start gap-4">
+              {content}
             </div>
           );
         })}

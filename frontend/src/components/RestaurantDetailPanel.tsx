@@ -107,7 +107,7 @@ export function RestaurantDetailPanel({
           type="button"
           onClick={onClose}
           aria-label="Close detail panel"
-          className="absolute right-2.5 top-2.5 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/60 bg-black/70 text-white shadow-lg shadow-black/20 backdrop-blur-md transition-colors hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40"
+          className="absolute right-2 top-2 z-30 inline-flex h-7 w-7 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
         >
           <X className="h-5 w-5" />
         </button>
@@ -129,7 +129,7 @@ export function RestaurantDetailPanel({
 
         <ScrollArea
           ref={scrollRef}
-          className="flex-1 overflow-x-hidden pb-3 pt-2.5"
+          className="flex-1 overflow-x-hidden pb-3"
         >
           <div className="space-y-3">
             <AiAnalysisSection restaurant={restaurant} />

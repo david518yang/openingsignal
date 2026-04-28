@@ -110,11 +110,10 @@ export function getConfidenceLabel(
   verificationGrade?: "A" | "B" | "C" | "D" | "F" | null
 ): string {
   if (verificationGrade === "A" || verificationGrade === "B") return "Verified";
-  if (typeof confidence !== "number") return "Pending";
+  if (typeof confidence !== "number") return "—";
   if (confidence >= 0.75) return "High";
   if (confidence >= 0.55) return "Medium";
-  if (confidence >= 0.35) return "Low";
-  return "Needs review";
+  return "—";
 }
 
 export function getVerificationClasses(

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { LeadPhoto } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Camera, Instagram, Building2, MapPin, Image as ImageIcon } from "lucide-react";
+import { Camera, Instagram, Building2, MapPin, Image as ImageIcon, ExternalLink } from "lucide-react";
 
 const SOURCE_LABELS: Record<string, { label: string; Icon: React.ComponentType<{ className?: string }> }> = {
   instagram_community_feed: { label: "Instagram", Icon: Instagram },
@@ -45,8 +45,24 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
   const { label: sourceLabel, Icon: SourceIcon } = sourceMeta(active.source);
   const photoTypeLabel = active.photo_type ? PHOTO_TYPE_LABELS[active.photo_type] : null;
 
+  const sourceUrl =
+    typeof active.source_url === "string" && /^https?:\/\//i.test(active.source_url)
+      ? active.source_url
+      : null;
+
+  const sourcePillContent = (
+    <>
+      <SourceIcon className="w-3 h-3" />
+      {sourceLabel}
+      {photoTypeLabel && (
+        <span className="ml-1 opacity-80">· {photoTypeLabel}</span>
+      )}
+      {sourceUrl && <ExternalLink className="w-2.5 h-2.5 opacity-70" />}
+    </>
+  );
+
   return (
-    <div className="relative">
+    <div className="group/hero relative">
       <div className="relative aspect-[16/9] overflow-hidden rounded-t-xl bg-slate-100 md:rounded-t-2xl">
         <Image
           key={active.id}
@@ -62,18 +78,26 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/50 via-black/15 to-transparent" />
 
-        {/* Top-left source pill */}
-        <div className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-4rem)] items-center gap-1 rounded-full border border-white/30 bg-black/55 px-2 py-1 text-[10px] font-medium text-white shadow-sm backdrop-blur-md">
-          <SourceIcon className="w-3 h-3" />
-          {sourceLabel}
-          {photoTypeLabel && (
-            <span className="ml-1 opacity-80">· {photoTypeLabel}</span>
-          )}
-        </div>
+        {/* Top-left source pill — links to origin page when source_url present */}
+        {sourceUrl ? (
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-4rem)] items-center gap-1 rounded-full border border-white/30 bg-black/55 px-2 py-1 text-[10px] font-medium text-white shadow-sm backdrop-blur-md transition-colors hover:bg-black/75"
+            title={`Open source: ${sourceUrl}`}
+          >
+            {sourcePillContent}
+          </a>
+        ) : (
+          <div className="absolute left-2.5 top-2.5 inline-flex max-w-[calc(100%-4rem)] items-center gap-1 rounded-full border border-white/30 bg-black/55 px-2 py-1 text-[10px] font-medium text-white shadow-sm backdrop-blur-md">
+            {sourcePillContent}
+          </div>
+        )}
 
-        {/* Thumbnail gallery overlays the image so the top region stays compact. */}
+        {/* Thumbnail gallery overlays the image; fades when not hovered. */}
         {safe.length > 1 && (
-          <div className="absolute bottom-2.5 left-1/2 flex max-w-[calc(100%-1.25rem)] -translate-x-1/2 items-center justify-center gap-1.5 overflow-x-auto rounded-lg bg-black/20 px-1.5 py-1 shadow-sm backdrop-blur-sm">
+          <div className="absolute bottom-2.5 left-1/2 flex max-w-[calc(100%-1.25rem)] -translate-x-1/2 items-center justify-center gap-1.5 overflow-x-auto rounded-lg bg-black/20 px-1.5 py-1 shadow-sm backdrop-blur-sm opacity-35 transition-opacity duration-200 group-hover/hero:opacity-100 focus-within:opacity-100">
             {safe.slice(0, 5).map((p, i) => (
               <button
                 key={p.id}

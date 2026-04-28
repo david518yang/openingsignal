@@ -44,6 +44,63 @@ interface DetailPanelHeaderProps {
   hasPhotoHero?: boolean;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function stripLocationSuffix(
+  address: string,
+  city?: string,
+  state?: string,
+  zip?: string
+): string {
+  const parts = [city, state, zip].filter(Boolean).map((part) => escapeRegExp(part!));
+  if (parts.length === 0) return address;
+
+  const suffixPattern = new RegExp("[,\\s]+" + parts.join("[,\\s]+") + "\\s*$", "i");
+  const stripped = address.replace(suffixPattern, "").trim();
+  return stripped || address;
+}
+
+function getZoningMeta(restaurant: Restaurant): {
+  label: string;
+  tone: string;
+} | null {
+  const zoning = restaurant.address_details?.zoning;
+  if (!zoning || zoning.error) return null;
+
+  const rawClass = (zoning.classification || "").toLowerCase();
+  const baseClass = rawClass.split(":")[0];
+  const isResidential = zoning.is_residential === true || baseClass === "residential";
+  const nonCommercial = new Set(["manufacturing", "industrial", "agriculture"]);
+
+  // Plain-English labels keyed off the canonical classification values
+  // observed in the DB. Skip the chip entirely for unknown/other since
+  // those carry no useful signal.
+  const labelMap: Record<string, string> = {
+    commercial: "Commercial zoning",
+    residential: "Residential zoning",
+    mixed_use: "Mixed-use zoning",
+    industrial: "Industrial zoning",
+    manufacturing: "Manufacturing zoning",
+    agriculture: "Agricultural zoning",
+    non_commercial: "Non-commercial zoning",
+  };
+
+  const label = isResidential ? labelMap.residential : labelMap[baseClass];
+  if (!label) return null;
+
+  return {
+    label,
+    tone:
+      isResidential || nonCommercial.has(baseClass)
+        ? "border-amber-200 bg-amber-50 text-amber-700"
+        : baseClass === "mixed_use"
+          ? "border-slate-200 bg-slate-50 text-slate-600"
+          : "border-emerald-200 bg-emerald-50 text-emerald-700",
+  };
+}
+
 export function DetailPanelHeader({
   restaurant,
   signalBreakdown,
@@ -77,6 +134,17 @@ export function DetailPanelHeader({
     : null;
   const mapsLink = mapsUrl ?? addressSearchUrl;
   const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
+  const streetAddress = restaurant.address
+    ? stripLocationSuffix(
+        restaurant.address,
+        restaurant.city,
+        restaurant.state,
+        restaurant.zip_code
+      )
+    : null;
+  const cityLine = [restaurant.city, restaurant.state].filter(Boolean).join(", ");
+  const locationLine = [cityLine, restaurant.zip_code].filter(Boolean).join(" ");
+  const zoningMeta = getZoningMeta(restaurant);
 
   const openingEstimateDisplay = (() => {
     if (isPermanentlyClosed) return null;
@@ -133,17 +201,24 @@ export function DetailPanelHeader({
   return (
     <div
       className={cn(
-        "z-10 border-b border-gray-100 bg-white px-3 pb-2 pt-2.5 md:px-4",
-        !hasPhotoHero && "pr-12 md:pr-12"
+        "z-10 border-b border-gray-100 bg-white px-3 md:px-4",
+        !hasPhotoHero && "pt-3 pb-1 pr-10 md:pr-10"
       )}
     >
-      {/* Row 1: Name + Opening Estimate */}
+      {/* Row 1: Name + Updated + Opening Estimate */}
       <div className="mb-1 flex items-start justify-between gap-2">
-        <h2 className="min-w-0 flex-1 text-base font-semibold leading-tight text-gray-900 md:text-[17px]">
-          {displayName}
-        </h2>
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h2 className="min-w-0 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]">
+            {displayName}
+          </h2>
+          {restaurant.updated_at && (
+            <span className="whitespace-nowrap text-[10px] font-medium leading-none text-gray-400">
+              Updated {formatDate(restaurant.updated_at)}
+            </span>
+          )}
+        </div>
         {openingEstimateDisplay && (
-          <span className="mt-0.5 flex-shrink-0 whitespace-nowrap rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+          <span className="mt-0.5 flex-shrink-0 whitespace-nowrap rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium leading-none text-gray-600">
             Est. {openingEstimateDisplay}
           </span>
         )}
@@ -159,16 +234,9 @@ export function DetailPanelHeader({
         </div>
       )}
 
-      {/* Row 2: Updated date */}
-      {restaurant.updated_at && (
-        <p className="mb-1 text-[10px] text-gray-400">
-          Updated {formatDate(restaurant.updated_at)}
-        </p>
-      )}
-
-      {/* Row 3: Address */}
+      {/* Row 2: Address */}
       {homeBasedBusiness ? (
-        <div className="mb-1.5 flex items-center gap-1.5 text-xs text-orange-700">
+        <div className="mb-1.5 flex items-center gap-1.5 text-xs leading-tight text-orange-700">
           <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
           <span className="font-medium">Mobile / Home-Based</span>
           {restaurant.city && (
@@ -178,152 +246,124 @@ export function DetailPanelHeader({
           )}
         </div>
       ) : restaurant.address ? (
-        <div className="mb-1.5 space-y-1">
-          <div className="flex items-start gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-gray-400 mt-0.5 flex-shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-gray-900">
-                {(() => {
-                  // Strip city/state/zip from address if they appear as a suffix
-                  // to avoid duplicating them with the line below
-                  const addr = restaurant.address;
-                  const parts: string[] = [];
-                  if (restaurant.city) parts.push(restaurant.city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-                  if (restaurant.state) parts.push(restaurant.state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-                  if (restaurant.zip_code) parts.push(restaurant.zip_code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-                  if (parts.length === 0) return addr;
-                  const suffixPattern = new RegExp("[,\\s]+" + parts.join("[,\\s]+") + "\\s*$", "i");
-                  const stripped = addr.replace(suffixPattern, "").trim();
-                  return stripped || addr;
-                })()}
-              </p>
-              <div className="flex items-center gap-2 text-xs text-gray-600">
-                <span>
-                  {[restaurant.city, restaurant.state]
-                    .filter(Boolean)
-                    .join(", ")}
-                  {restaurant.zip_code && ` ${restaurant.zip_code}`}
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyAddress}
+            aria-label={copiedAddress ? "Address copied" : "Copy address"}
+            title={copiedAddress ? "Copied" : "Click to copy address"}
+            className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-1 -mx-1.5 -my-1 text-left transition-colors hover:border-gray-200 hover:bg-gray-50"
+          >
+            <MapPin className="h-3.5 w-3.5 flex-shrink-0 text-gray-400" />
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold leading-tight text-gray-900">
+              {streetAddress}
+              {locationLine && (
+                <span className="ml-1.5 font-normal text-gray-500">
+                  {locationLine}
                 </span>
-                {/* Zoning badge inline */}
-                {restaurant.address_details?.zoning &&
-                  !restaurant.address_details.zoning.error && (() => {
-                    const zoning = restaurant.address_details!.zoning!;
-                    const rawClass = (zoning.classification || "").toLowerCase();
-                    const baseClass = rawClass.split(":")[0];
-                    const isResidential = zoning.is_residential === true || baseClass === "residential";
-                    const nonCommercial = new Set([
-                      "manufacturing",
-                      "industrial",
-                      "agriculture",
-                      "non_commercial",
-                    ]);
-                    const ambiguous = new Set(["unknown", "other", "mixed_use"]);
-                    const tone = isResidential || nonCommercial.has(baseClass)
-                      ? "bg-amber-50 text-amber-700 border-amber-200"
-                      : ambiguous.has(baseClass)
-                        ? "bg-gray-50 text-gray-600 border-gray-200"
-                        : "bg-emerald-50 text-emerald-700 border-emerald-200";
-                    const labelMap: Record<string, string> = {
-                      residential: "Residential",
-                      commercial: "Commercial",
-                      mixed_use: "Mixed Use",
-                      industrial: "Industrial",
-                      manufacturing: "Manufacturing",
-                      agriculture: "Agriculture",
-                      non_commercial: "Non-Commercial",
-                      other: "Other",
-                      unknown: "Unknown",
-                    };
-                    const label = isResidential
-                      ? "Residential"
-                      : labelMap[baseClass] ?? (baseClass
-                          ? baseClass.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-                          : "Unknown");
-                    return (
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium border",
-                          tone
-                        )}
-                      >
-                        <Landmark className="w-3 h-3 flex-shrink-0" />
-                        {zoning.details?.code && (
-                          <>{zoning.details.code} &middot;{" "}</>
-                        )}
-                        {label}
-                      </span>
-                    );
-                  })()}
-              </div>
-            </div>
-            {/* Compact icon buttons */}
-            <div className="flex items-center gap-1 flex-shrink-0">
-              {mapsLink && (
-                <a
-                  href={mapsLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-1 rounded hover:bg-gray-100 transition-colors"
-                  aria-label="Open in Google Maps"
-                >
-                  <img
-                    src="/google-maps-icon.png"
-                    alt="Google Maps"
-                    className="w-4 h-4 object-contain"
-                  />
-                </a>
               )}
-              <button
-                onClick={handleCopyAddress}
-                className="p-1 rounded hover:bg-gray-100 transition-colors"
-                aria-label={copiedAddress ? "Address copied" : "Copy address"}
-              >
-                {copiedAddress ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5 text-gray-400" />
-                )}
-              </button>
-            </div>
-          </div>
+            </span>
+            {copiedAddress ? (
+              <span className="inline-flex flex-shrink-0 items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">
+                <Check className="h-2.5 w-2.5" />
+                Copied
+              </span>
+            ) : (
+              <Copy className="h-3 w-3 flex-shrink-0 text-gray-300 opacity-0 transition-opacity group-hover:opacity-100" />
+            )}
+          </button>
+          {zoningMeta && (
+            <span
+              className={cn(
+                "inline-flex flex-shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium leading-none",
+                zoningMeta.tone
+              )}
+            >
+              <Landmark className="h-2.5 w-2.5 flex-shrink-0" />
+              {zoningMeta.label}
+            </span>
+          )}
+          {mapsLink && (
+            <a
+              href={mapsLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-shrink-0 rounded p-1 transition-colors hover:bg-gray-100"
+              aria-label="Open in Google Maps"
+            >
+              <img
+                src="/google-maps-icon.png"
+                alt="Google Maps"
+                className="w-4 h-4 object-contain"
+              />
+            </a>
+          )}
         </div>
       ) : (
         <p className="text-xs text-gray-400 mb-1.5">Address pending</p>
       )}
 
-      {/* Row 4: Action bar */}
-      <div className="-mx-0.5 flex items-center gap-1.5 overflow-x-auto px-0.5 pb-0.5">
-        <button
-          type="button"
-          onClick={() => {
-            if (isSavePending) return;
-            onToggleSaved?.(restaurant);
-          }}
-          disabled={!onToggleSaved || isSavePending}
-          aria-label={isSaved ? "Unsave location" : "Save location"}
-          aria-pressed={isSaved}
-          className={cn(
-            "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-xs font-semibold transition-all duration-200",
-            "flex-shrink-0",
-            isSaved
-              ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
-              : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100",
-            (!onToggleSaved || isSavePending) &&
-              "cursor-not-allowed opacity-70",
-            "active:scale-95"
-          )}
-        >
-          {isSavePending ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : isSaved ? (
-            <BookmarkCheck className="w-3.5 h-3.5 text-emerald-600 transition-transform duration-200" />
-          ) : (
-            <Bookmark className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
-          )}
-          <span>{saveButtonLabel}</span>
-        </button>
+      {/* Row 4: Status left, actions right */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <SignalStrengthIndicator
+            strength={signalBreakdown.overall}
+            showLabel
+            size="sm"
+          />
 
-        <div className="flex-shrink-0">
+          {showOpeningPill && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div
+                  className={cn(
+                    "inline-flex flex-shrink-0 cursor-default items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                    OPENING_PILL_STYLES[openingPill.status]
+                  )}
+                >
+                  <OpeningPillIcon className="h-2.5 w-2.5" />
+                  <span>{openingPill.label}</span>
+                </div>
+              </TooltipTrigger>
+              {openingPill.tooltip && (
+                <TooltipContent side="bottom" className="text-xs max-w-xs">
+                  {openingPill.tooltip}
+                </TooltipContent>
+              )}
+            </Tooltip>
+          )}
+        </div>
+
+        <div className="ml-auto flex flex-shrink-0 items-center justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (isSavePending) return;
+              onToggleSaved?.(restaurant);
+            }}
+            disabled={!onToggleSaved || isSavePending}
+            aria-label={isSaved ? "Unsave location" : "Save location"}
+            aria-pressed={isSaved}
+            className={cn(
+              "inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] font-semibold transition-all duration-200",
+              isSaved
+                ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100",
+              (!onToggleSaved || isSavePending) &&
+                "cursor-not-allowed opacity-70",
+              "active:scale-95"
+            )}
+          >
+            {isSavePending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : isSaved ? (
+              <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600 transition-transform duration-200" />
+            ) : (
+              <Bookmark className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110" />
+            )}
+            <span>{saveButtonLabel}</span>
+          </button>
+
           <PipelineStageBadge
             stage={restaurant.pipeline_stage}
             onChange={handlePipelineChange}
@@ -331,35 +371,6 @@ export function DetailPanelHeader({
             size="sm"
           />
         </div>
-
-        <div className="flex-shrink-0">
-          <SignalStrengthIndicator
-            strength={signalBreakdown.overall}
-            showLabel
-            size="sm"
-          />
-        </div>
-
-        {showOpeningPill && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div
-                className={cn(
-                  "inline-flex flex-shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium cursor-default",
-                  OPENING_PILL_STYLES[openingPill.status]
-                )}
-              >
-                <OpeningPillIcon className="w-2.5 h-2.5" />
-                <span>{openingPill.label}</span>
-              </div>
-            </TooltipTrigger>
-            {openingPill.tooltip && (
-              <TooltipContent side="bottom" className="text-xs max-w-xs">
-                {openingPill.tooltip}
-              </TooltipContent>
-            )}
-          </Tooltip>
-        )}
       </div>
 
       {/* Hydration indicator */}

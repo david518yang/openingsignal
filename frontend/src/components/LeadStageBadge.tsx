@@ -66,6 +66,28 @@ export function LeadStageBadge({
   );
 }
 
+// Internal-quality labels we never want to expose to end users. These come
+// from server-side display_badges enrichment but read as negative or as
+// internal jargon.
+//
+// Kept "Turnover Signal" (fires on sig_yelp_predecessor_closed_at_address —
+// previous tenant closed, this is the incoming concept) and
+// "Address Corrected" (we proactively fixed bad address data) — both are
+// useful sales intel.
+const HIDDEN_BADGE_LABELS = new Set([
+  // coverage
+  'Pending',
+  'Partial',
+  'Thin',
+  // primary
+  'Past Window',
+  'Status Unknown',
+]);
+
+function isUserFacingBadge(badge: LeadBadge): boolean {
+  return !HIDDEN_BADGE_LABELS.has(badge.label);
+}
+
 /** Render the array; primary first, coverage second, signals last. */
 export function LeadStageBadgeRow({
   badges,
@@ -78,9 +100,10 @@ export function LeadStageBadgeRow({
 }) {
   if (!badges || badges.length === 0) return null;
 
-  const primary = badges.find((b) => b.kind === 'primary');
-  const coverage = badges.find((b) => b.kind === 'coverage');
-  const signals = badges.filter((b) => b.kind === 'signal').slice(0, maxSignals);
+  const visible = badges.filter(isUserFacingBadge);
+  const primary = visible.find((b) => b.kind === 'primary');
+  const coverage = visible.find((b) => b.kind === 'coverage');
+  const signals = visible.filter((b) => b.kind === 'signal').slice(0, maxSignals);
 
   return (
     <div className={cn('flex flex-wrap items-center gap-1', className)}>

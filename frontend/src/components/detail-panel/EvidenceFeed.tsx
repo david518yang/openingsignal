@@ -158,6 +158,12 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconBg: "#d1fae5",
     iconColor: "#047857",
   },
+  press_coverage: {
+    accent: "border-l-emerald-500",
+    surface: "border-emerald-100 bg-gradient-to-br from-white to-emerald-50/35",
+    iconBg: "#d1fae5",
+    iconColor: "#047857",
+  },
   whatnow_press: {
     accent: "border-l-emerald-500",
     surface: "border-emerald-100 bg-gradient-to-br from-white to-emerald-50/35",
@@ -1235,6 +1241,182 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               </p>
             )}
           <SourceLink source="ca_sos" record={evidenceSos} />
+        </div>
+      ),
+    });
+  }
+
+  // --- Press Coverage ---
+  // press_coverage evidence is keyed by `articles[]` and contains rich, hand-
+  // structured fields (concept_summary, key_quotes, anticipated_opening,
+  // operator_name, design_details). These are the strongest qualitative signals
+  // for a lead — render them prominently with their headline image when present.
+  const pressCoverage = evidence?.press_coverage;
+  const pressCoverageArticles: any[] = Array.isArray(pressCoverage?.articles)
+    ? pressCoverage.articles
+    : [];
+  if (pressCoverageArticles.length > 0) {
+    const sortedArticles = [...pressCoverageArticles].sort((a, b) => {
+      const ta = a?.published_date ? new Date(a.published_date).getTime() : 0;
+      const tb = b?.published_date ? new Date(b.published_date).getTime() : 0;
+      return tb - ta;
+    });
+    const latestDate = sortedArticles[0]?.published_date ?? null;
+    cards.push({
+      type: "press_coverage",
+      date: latestDate,
+      sortOrder: 0,
+      render: () => (
+        <div key="press-coverage" className="space-y-3">
+          <CardHeader
+            icon={Newspaper}
+            title={`Press Coverage (${sortedArticles.length})`}
+          />
+          <div className="space-y-2.5">
+            {sortedArticles.map((article: any, idx: number) => {
+              const url = typeof article.url === "string" ? article.url : null;
+              const title = typeof article.title === "string" ? article.title : null;
+              const publication = typeof article.publication === "string"
+                ? article.publication.replace(/\s*\([^)]+\)\s*$/, "")
+                : null;
+              const summary = typeof article.concept_summary === "string"
+                ? article.concept_summary
+                : null;
+              const operator = typeof article.operator_name === "string"
+                ? article.operator_name
+                : null;
+              const anticipatedOpening = typeof article.anticipated_opening === "string"
+                ? article.anticipated_opening
+                : null;
+              const designDetails = typeof article.design_details === "string"
+                ? article.design_details
+                : null;
+              const investmentIndicators: string[] = Array.isArray(article.investment_indicators)
+                ? article.investment_indicators
+                    .filter((s: unknown) => typeof s === "string" && (s as string).trim().length > 0)
+                    .slice(0, 1)
+                : [];
+              const menuThemes: string[] = Array.isArray(article.menu_themes)
+                ? article.menu_themes
+                    .filter((s: unknown) => typeof s === "string" && (s as string).trim().length > 0)
+                    .slice(0, 3)
+                : [];
+              const keyQuotes: string[] = Array.isArray(article.key_quotes)
+                ? article.key_quotes.filter((s: unknown) => typeof s === "string").slice(0, 1)
+                : [];
+              const heroImage =
+                Array.isArray(article.ingested_images)
+                  ? (article.ingested_images.find((img: any) => img?.is_hero) ??
+                     article.ingested_images.find((img: any) => img?.public_url))
+                  : null;
+
+              return (
+                <div
+                  key={`press-article-${idx}`}
+                  className="rounded-md border border-emerald-100 bg-white/70 p-2.5"
+                >
+                  <div className="flex items-start gap-2.5">
+                    {heroImage?.public_url && (
+                      <a
+                        href={url ?? heroImage.public_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block h-14 w-14 flex-shrink-0 overflow-hidden rounded-md border border-emerald-100 bg-emerald-50"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={heroImage.public_url}
+                          alt={typeof heroImage.alt === "string" ? heroImage.alt : title ?? "Press image"}
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      </a>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                          {publication ?? "Press"}
+                        </span>
+                        {article.published_date && (
+                          <span className="text-[10px] text-slate-500 whitespace-nowrap">
+                            {formatDate(article.published_date)}
+                          </span>
+                        )}
+                      </div>
+                      {title && (
+                        url ? (
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-0.5 block text-[12px] font-semibold text-slate-900 leading-snug hover:text-emerald-700"
+                          >
+                            {title}
+                          </a>
+                        ) : (
+                          <p className="mt-0.5 text-[12px] font-semibold text-slate-900 leading-snug">
+                            {title}
+                          </p>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  {summary && (
+                    <p className="mt-2 text-[11px] leading-relaxed text-slate-700 line-clamp-2">
+                      {summary}
+                    </p>
+                  )}
+
+                  {keyQuotes.length > 0 && (
+                    <blockquote className="mt-2 border-l-2 border-emerald-300 pl-2 text-[11px] italic text-slate-600 line-clamp-2">
+                      &ldquo;{keyQuotes[0]}&rdquo;
+                    </blockquote>
+                  )}
+
+                  {(operator || anticipatedOpening || menuThemes.length > 0 || investmentIndicators.length > 0) && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {operator && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 max-w-[160px]">
+                          <User className="h-2.5 w-2.5 shrink-0" />
+                          <span className="truncate">{operator}</span>
+                        </span>
+                      )}
+                      {anticipatedOpening && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-700 border border-indigo-100">
+                          <Calendar className="h-2.5 w-2.5" />
+                          Opens {anticipatedOpening}
+                        </span>
+                      )}
+                      {menuThemes.map((theme) => (
+                        <span
+                          key={`menu-${theme}`}
+                          className="inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700 border border-emerald-100"
+                        >
+                          {theme}
+                        </span>
+                      ))}
+                      {investmentIndicators.map((ind) => (
+                        <span
+                          key={`inv-${ind}`}
+                          className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700 border border-amber-100 max-w-[160px]"
+                          title={ind}
+                        >
+                          <span className="truncate">{ind}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {designDetails && (
+                    <p className="mt-1.5 text-[10px] text-slate-500 leading-relaxed line-clamp-2">
+                      {designDetails}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       ),
     });
