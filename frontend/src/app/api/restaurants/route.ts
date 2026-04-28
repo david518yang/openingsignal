@@ -273,6 +273,7 @@ async function runRestaurantsQueryWithFallback(opts: {
   conceptType: string[];
   alcoholStatus: string[];
   zipCode: string[];
+  token?: string;
 }) {
   // Use wildcard select to be resilient to schema differences.
   // The normalization function will handle missing fields with defaults.
@@ -285,7 +286,10 @@ async function runRestaurantsQueryWithFallback(opts: {
   ];
 
   for (const orderBy of orderCandidates) {
-    const supabaseServer = createServerClient();
+    // Forward the user's JWT so the request runs as `authenticated` against
+    // RLS — without a token we'd hit Postgres as `anon` and the new
+    // restaurants_prod policy would return zero rows.
+    const supabaseServer = createServerClient(opts.token);
     let query = supabaseServer
       .from("restaurants_prod")
       .select(RESTAURANT_LIST_SELECT, { count: "exact" })
@@ -413,6 +417,8 @@ async function handleRestaurantsRequest(
   const from = (page - 1) * perPage;
   const to = from + perPage - 1;
 
+  const token = request.headers.get("authorization")?.replace("Bearer ", "");
+
   const { data: restaurants, error, count } =
     await runRestaurantsQueryWithFallback({
       from,
@@ -421,6 +427,7 @@ async function handleRestaurantsRequest(
       conceptType,
       alcoholStatus,
       zipCode,
+      token,
     });
   if (error) {
     return NextResponse.json(
@@ -429,8 +436,7 @@ async function handleRestaurantsRequest(
     );
   }
 
-  // Get auth token and fetch user's pipeline statuses
-  const token = request.headers.get("authorization")?.replace("Bearer ", "");
+  // Reuse the already-extracted token to fetch user's pipeline statuses.
   let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();
   let savedMap = new Map<string, string>();
 

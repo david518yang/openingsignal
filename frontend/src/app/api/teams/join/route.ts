@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -170,7 +170,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const supabase = createServerClient();
+    // Use service-role for the join-flow lookup: the requester isn't a team
+    // member yet, so RLS on `teams` would otherwise hide the row. We only
+    // expose non-sensitive fields needed to render the join screen.
+    const supabase = createServiceRoleClient();
 
     // Find team by ID
     const { data: team, error: teamError } = await supabase

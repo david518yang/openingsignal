@@ -89,7 +89,8 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const zipCode = getMulti(searchParams, "zip_code");
-    return handlePinsRequest(zipCode);
+    const token = request.headers.get("authorization")?.replace("Bearer ", "");
+    return handlePinsRequest(zipCode, token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -101,11 +102,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const zipCode = Array.isArray(body.zip_code) 
-      ? body.zip_code 
+    const zipCode = Array.isArray(body.zip_code)
+      ? body.zip_code
       : (body.zip_code ? [body.zip_code] : []);
-    
-    return handlePinsRequest(zipCode);
+
+    const token = request.headers.get("authorization")?.replace("Bearer ", "");
+    return handlePinsRequest(zipCode, token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -114,9 +116,11 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function handlePinsRequest(zipCode: string[]) {
-  // Fetch ALL restaurants with minimal columns, no pagination limit
-  const supabaseServer = createServerClient();
+async function handlePinsRequest(zipCode: string[], token?: string) {
+  // Fetch ALL restaurants with minimal columns, no pagination limit.
+  // Forward the user's JWT so the request runs as `authenticated` against
+  // RLS — without it, restaurants_prod returns zero rows.
+  const supabaseServer = createServerClient(token);
   // Try ordering by common columns, fall back as needed
   const orderCandidates = [
     "location_start_date",

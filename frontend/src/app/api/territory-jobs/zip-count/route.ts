@@ -12,7 +12,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "zip must be a 5-digit ZIP code" }, { status: 400 });
     }
 
-    const supabase = createServerClient();
+    const token = request.headers.get("authorization")?.replace("Bearer ", "");
+    const supabase = createServerClient(token);
     const { count, error } = await supabase
       .from("restaurants_prod")
       .select("*", { count: "exact", head: true })
