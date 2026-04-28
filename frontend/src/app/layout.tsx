@@ -28,6 +28,15 @@ export const metadata: Metadata = {
   title: "OpeningSignal",
   description:
     "Find upcoming restaurant openings in Los Angeles with POS sales opportunities",
+  icons: {
+    icon: [
+      {
+        url: "/icon.svg",
+        type: "image/svg+xml",
+      },
+    ],
+    shortcut: "/icon.svg",
+  },
 };
 
 export const viewport = {

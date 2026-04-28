@@ -52,11 +52,11 @@ export function ResolverNode({ inView, reducedMotion }: ResolverNodeProps) {
       />
       <Radar
         color="var(--resolver-icon-stroke)"
-        height={20}
-        strokeWidth={2.1}
-        width={20}
-        x={iconCx - 10}
-        y={iconCy - 10}
+        height={24}
+        strokeWidth={2.15}
+        width={24}
+        x={iconCx - 12}
+        y={iconCy - 12}
       />
 
       <text

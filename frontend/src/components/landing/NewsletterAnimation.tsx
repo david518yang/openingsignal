@@ -56,7 +56,7 @@ const newsletterLeads: NewsletterLead[] = [
           "Posts preview nigiri sets, chirashi bowls, and friends-and-family tasting trays at the Westside storefront.",
         Icon: Instagram,
         label: "Official Instagram Account",
-        meta: "12.4k followers",
+        meta: "12k",
         source: "@kozo.la",
       },
       {
@@ -230,7 +230,9 @@ function EvidenceLine({ item }: { item: EvidenceItem }) {
       <div className="flex min-w-0 items-start justify-between gap-1.5">
         <span className="flex min-w-0 items-center gap-1">
           <span
-            className={`inline-flex min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[8.5px] font-semibold leading-none ${sourceClass}`}
+            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8.5px] font-semibold leading-none ${
+              isInstagram ? "shrink-0" : "min-w-0"
+            } ${sourceClass}`}
           >
             {item.iconSrc ? (
               <Image
@@ -244,10 +246,12 @@ function EvidenceLine({ item }: { item: EvidenceItem }) {
             ) : Icon ? (
               <Icon className="h-3 w-3 shrink-0" />
             ) : null}
-            <span className="truncate">{item.source}</span>
+            <span className={isInstagram ? "whitespace-nowrap" : "truncate"}>
+              {item.source}
+            </span>
           </span>
           {isInstagram && item.meta ? (
-            <span className="min-w-0 truncate text-[8.5px] font-semibold leading-none text-[#8a867c]">
+            <span className="shrink-0 whitespace-nowrap text-[8.5px] font-semibold leading-none text-[#8a867c]">
               {item.meta}
             </span>
           ) : null}

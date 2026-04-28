@@ -32,12 +32,64 @@ type MechanismDiagramProps = {
 
 const SOURCE_ICON_MAP: Record<string, { src: string; size: number }> = {
   "abc-badge": { src: "/icons/caabc.png", size: 20 },
+  "california-sos": { src: "/icons/california-sos-seal.png", size: 22 },
   "city-seal": { src: "/icons/city-of-los-angeles-seal.webp", size: 20 },
   "county-seal": { src: "/icons/la-county-seal.svg", size: 20 },
-  "instagram-official": { src: "/icons/Instagram_icon.png", size: 22 },
+  "facebook-official": { src: "/icons/facebook-official.svg", size: 22 },
+  "google-maps": { src: "/icons/google-maps.png", size: 17 },
+  "google-official": { src: "/icons/google-official.svg", size: 22 },
+  "instagram-official": { src: "/icons/Instagram_icon.png", size: 16 },
   "public-health": { src: "/icons/la-county-public-health.png", size: 16 },
+  "san-bernardino-dph": { src: "/icons/san-bernardino-dph.svg", size: 22 },
+  "san-diego-pds": { src: "/icons/san-diego-pds.png", size: 22 },
+  "tiktok-official": { src: "/icons/tiktok-official.svg", size: 24 },
   "yelp-official": { src: "/icons/yelp_icon.svg", size: 20 },
 };
+
+function CompactSourceIcons({ node }: { node: (typeof SOURCE_NODES)[number] }) {
+  const iconKeys = node.iconStack?.length ? node.iconStack : [node.icon];
+  const icons = iconKeys
+    .map((iconKey) => ({ iconKey, icon: SOURCE_ICON_MAP[iconKey] }))
+    .filter(({ icon }) => Boolean(icon));
+  const stacked = icons.length > 1;
+  const iconFrameSize = stacked ? 34 : 32;
+  const iconOverlap = icons.length === 2 ? 16 : 18;
+  const iconGroupWidth = iconFrameSize + iconOverlap * Math.max(icons.length - 1, 0);
+  const iconGroupOffset = stacked ? (80 - iconGroupWidth) / 2 : 4;
+
+  return (
+    <span
+      className={cn(
+        "relative flex h-10 shrink-0 items-center",
+        stacked ? "w-[5rem]" : "w-10"
+      )}
+    >
+      {icons.map(({ iconKey, icon }, iconIndex) => {
+        return icon ? (
+          <span
+            className="absolute flex h-8 w-8 items-center justify-center rounded-full border border-[#d9ded5] bg-white shadow-sm"
+            key={iconKey}
+            style={{
+              height: iconFrameSize,
+              left: stacked ? iconGroupOffset + iconIndex * iconOverlap : 4,
+              width: iconFrameSize,
+              zIndex: iconIndex + 1,
+            }}
+          >
+            <Image
+              alt=""
+              aria-hidden="true"
+              className="h-auto w-auto"
+              height={icon.size}
+              src={icon.src}
+              width={icon.size}
+            />
+          </span>
+        ) : null;
+      })}
+    </span>
+  );
+}
 
 function CompactMechanismDiagram({
   inView,
@@ -61,8 +113,6 @@ function CompactMechanismDiagram({
         }}
       >
         {SOURCE_NODES.map((node, index) => {
-          const icon = SOURCE_ICON_MAP[node.icon];
-
           return (
             <div
               key={node.id}
@@ -77,24 +127,7 @@ function CompactMechanismDiagram({
               }}
             >
               <div className="flex items-center gap-3">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-white/80"
-                  style={{
-                    background: "var(--icon-badge-bg)",
-                    borderColor: "var(--icon-badge-border)",
-                  }}
-                >
-                  {icon ? (
-                    <Image
-                      alt=""
-                      aria-hidden="true"
-                      className="h-auto w-auto"
-                      height={icon.size}
-                      src={icon.src}
-                      width={icon.size}
-                    />
-                  ) : null}
-                </span>
+                <CompactSourceIcons node={node} />
                 <div className="min-w-0">
                   <p
                     className="text-[12px] font-semibold leading-snug sm:text-[13px]"
@@ -102,7 +135,7 @@ function CompactMechanismDiagram({
                   >
                     {node.title}
                   </p>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-normal text-[#6c746a]">
+                  <p className="mt-0.5 text-[10px] tracking-normal text-[#6c746a]">
                     {node.subtitle}
                   </p>
                 </div>
@@ -152,7 +185,7 @@ function CompactMechanismDiagram({
               background: "var(--resolver-icon-bg)",
             }}
           >
-            <Radar className="h-5 w-5 text-[#1a1f1b]" strokeWidth={2.1} />
+            <Radar className="h-6 w-6 text-[#1a1f1b]" strokeWidth={2.15} />
           </span>
           <div className="min-w-0">
             <p

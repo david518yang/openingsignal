@@ -50,14 +50,13 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
           }`}
         />
         <div className="relative flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
-            >
-              OpeningSignal
-            </Link>
-          </div>
+          <Link
+            href="/"
+            className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
+            aria-label="OpeningSignal home"
+          >
+            OpeningSignal
+          </Link>
 
           {/* Desktop Navigation */}
           <nav aria-label="Main navigation" className="hidden md:flex items-center gap-8">
