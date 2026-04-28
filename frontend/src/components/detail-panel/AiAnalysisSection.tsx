@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import { Restaurant } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getRestaurantOpeningPill } from "@/lib/opening-estimate";
@@ -251,7 +252,17 @@ function isNegativeBrief(text: string): boolean {
 
 function buildSummary(restaurant: Restaurant, evidenceSignals: string[]): string {
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
-  const firstSentence = getFirstUsefulSentence(leadAnalysis.brief);
+  const brief = toCleanString(leadAnalysis.brief);
+
+  // Briefs from the 2026-04-28 sweep onward are 4-6 sentences (~70-140 words)
+  // with optional inline markdown citations. Render them in full. Fall back to
+  // the legacy first-sentence path only when the stored brief is empty,
+  // unusably short, or trips the negative-phrasing detector (legacy data).
+  if (brief && brief.length >= 220 && !isNegativeBrief(brief)) {
+    return brief;
+  }
+
+  const firstSentence = getFirstUsefulSentence(brief);
   if (firstSentence && !isNegativeBrief(firstSentence)) return firstSentence;
 
   const status = getStatusLabel(restaurant);
@@ -298,6 +309,53 @@ function getOpportunityTags(restaurant: Restaurant): SnapshotTag[] {
 // allowlist to keep the surface area small and avoid pulling in a markdown
 // dependency. URLs are validated to start with http(s):// before linking.
 const INLINE_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+
+// Renders the brief clamped to 3 lines with a "Read more" toggle when the
+// content actually overflows. Uses scrollHeight vs clientHeight on the
+// clamped element so the toggle only appears when needed (no false positives
+// on short briefs). Re-measures when the text changes.
+function TruncatedBrief({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const ref = useRef<HTMLSpanElement | null>(null);
+
+  useLayoutEffect(() => {
+    setExpanded(false);
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      if (el.scrollHeight - el.clientHeight > 1) setOverflowing(true);
+      else setOverflowing(false);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text]);
+
+  return (
+    <>
+      <span
+        ref={ref}
+        className={cn(
+          "block text-xs leading-relaxed text-slate-700",
+          !expanded && "line-clamp-3"
+        )}
+      >
+        <InlineMarkdown text={text} />
+      </span>
+      {overflowing && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="mt-1 text-[11px] font-medium text-slate-500 hover:text-slate-700"
+        >
+          {expanded ? "Show less" : "Read more"}
+        </button>
+      )}
+    </>
+  );
+}
 
 function InlineMarkdown({ text }: { text: string }) {
   if (!text) return null;
@@ -405,9 +463,9 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
           </div>
         )}
 
-        <p className="text-xs leading-relaxed text-slate-700">
-          <InlineMarkdown text={summary} />
-        </p>
+        <div className="text-xs">
+          <TruncatedBrief text={summary} />
+        </div>
 
         {opportunityTags.length > 0 && (
           <div className="mt-2 flex items-center gap-1.5 min-w-0">
