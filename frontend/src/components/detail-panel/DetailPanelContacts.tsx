@@ -230,17 +230,9 @@ export function DetailPanelContacts({
   >(new Map());
 
   if (allPeople.length === 0) {
-    return (
-      <div className="px-3 md:px-4">
-        <h3 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground mb-2">
-          <Users className="w-3.5 h-3.5" />
-          Contacts
-        </h3>
-        <p className="text-xs text-muted-foreground/70 italic">
-          No contacts found yet.
-        </p>
-      </div>
-    );
+    // Hide the section entirely when there are no contacts — the empty
+    // state was reading as a failure to users on every pre-open lead.
+    return null;
   }
 
   const handleContactEnrichment = async (personIndex: number) => {
