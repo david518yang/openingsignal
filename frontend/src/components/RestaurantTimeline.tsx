@@ -518,10 +518,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       detailBits.push(gmapsStatus.toLowerCase().replace(/_/g, " "));
     }
     const firstReview = gmaps.first_review_date || gmaps.earliest_review_date;
+    // Only show "Currently operational" if status is actually OPERATIONAL
+    const dateDisplay = firstReview
+      ? formatTimelineDate(firstReview)
+      : (gmapsStatus === "OPERATIONAL" || !gmapsStatus ? "Currently operational" : "");
     events.push({
       id: "operational",
       label: gmapsStatus === "OPERATIONAL" || !gmapsStatus ? "Now Open" : "Listed on Google Maps",
-      date: firstReview ? formatTimelineDate(firstReview) : "Currently operational",
+      date: dateDisplay,
       detail: detailBits.length ? detailBits.join(" · ") : undefined,
       icon: Store,
       status: "completed",
