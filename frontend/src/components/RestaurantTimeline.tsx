@@ -143,6 +143,140 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
+  // LA City Planning bi-weekly case (CUB / RBPA / ZAA / DIR / ENV).
+  // 6-12mo pre-open signal — the earliest entitlement event in LA City.
+  const laPlanning = (restaurant.evidence as any)?.la_city_planning_case;
+  if (laPlanning?.case_number) {
+    const filingDate =
+      laPlanning.application_date ||
+      laPlanning.signal_date ||
+      laPlanning.biweekly_report_date;
+    if (filingDate) {
+      const ts = new Date(filingDate).getTime();
+      const caseNum: string = String(laPlanning.case_number || "").toUpperCase();
+      const subtype: string =
+        laPlanning.case_subtype || laPlanning.case_type || "";
+      let caseLabel = "LA Planning Case";
+      if (caseNum.includes("RBPA")) caseLabel = "Restaurant Beverage Program";
+      else if (caseNum.includes("CUB")) caseLabel = "Conditional Use Beverage";
+      else if (caseNum.includes("CUC") || caseNum.includes("CUX"))
+        caseLabel = "Conditional Use";
+      else if (caseNum.startsWith("ZA")) caseLabel = "Zoning Administrator";
+      else if (caseNum.startsWith("ENV")) caseLabel = "CEQA Exemption";
+      else if (caseNum.startsWith("DIR")) caseLabel = "Director Determination";
+      else if (subtype) caseLabel = String(subtype);
+      const detailParts: string[] = [caseNum];
+      if (laPlanning.has_alcohol === true) detailParts.push("alcohol");
+      if (laPlanning.concept_hint) detailParts.push(String(laPlanning.concept_hint));
+      events.push({
+        id: "la_planning_case",
+        label: caseLabel,
+        date: formatTimelineDate(filingDate),
+        detail: detailParts.join(" · "),
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+      });
+    }
+  }
+
+  // SD County DEH (Socrata feed OR live ACA portal). Plan check / permit
+  // issuance — 1-3mo pre-open through to opening day.
+  const sdDehLive = (restaurant.evidence as any)?.sd_deh_permit ||
+    (restaurant.evidence as any)?.sd_county_deh_aca;
+  if (sdDehLive?.record_id || sdDehLive?.record_number) {
+    const dehDate =
+      sdDehLive.signal_date ||
+      sdDehLive.application_date ||
+      sdDehLive.last_updated ||
+      sdDehLive.issue_date;
+    if (dehDate) {
+      const ts = new Date(dehDate).getTime();
+      const recordId = sdDehLive.record_id || sdDehLive.record_number;
+      const status = sdDehLive.permit_status || sdDehLive.status || "Submitted";
+      const isLive = String(status).toLowerCase().includes("issued") ||
+        String(status).toLowerCase().includes("active");
+      events.push({
+        id: "sd_deh_permit",
+        label: "SD County DEH Permit",
+        date: formatTimelineDate(dehDate),
+        detail: `${recordId} · ${status}`,
+        icon: ClipboardCheck,
+        status: ts <= now ? (isLive ? "completed" : "recent") : "upcoming",
+      });
+    }
+  }
+
+  // SB County DPH official portal — operating-facility evidence with
+  // earliest-visible inspection date as the opening proxy.
+  const sbOfficial = (restaurant.evidence as any)?.sb_county_official;
+  if (sbOfficial?.facility_id) {
+    const inspDate =
+      sbOfficial.earliest_inspection_date ||
+      sbOfficial.signal_date ||
+      sbOfficial.latest_inspection_date;
+    if (inspDate) {
+      const ts = new Date(inspDate).getTime();
+      events.push({
+        id: "sb_county_official",
+        label: "SB County Health Permit",
+        date: formatTimelineDate(inspDate),
+        detail: sbOfficial.pe_description
+          ? String(sbOfficial.pe_description).slice(0, 40)
+          : `Facility ${sbOfficial.facility_id}`,
+        icon: HeartPulse,
+        status: ts <= now ? "completed" : "upcoming",
+      });
+    }
+  }
+
+  // SD City development permits (DSD building permits — restaurant TI /
+  // change-of-use). 2-6mo pre-open.
+  const sdCityPermit = (restaurant.evidence as any)?.sd_city_dev_permit;
+  if (sdCityPermit?.approval_id || sdCityPermit?.permit_number) {
+    const permitDate =
+      sdCityPermit.issue_date ||
+      sdCityPermit.application_date ||
+      sdCityPermit.signal_date;
+    if (permitDate) {
+      const ts = new Date(permitDate).getTime();
+      const status = sdCityPermit.permit_status || sdCityPermit.approval_status || "Issued";
+      events.push({
+        id: "sd_city_dev_permit",
+        label: "SD City Building Permit",
+        date: formatTimelineDate(permitDate),
+        detail: `${sdCityPermit.approval_id || sdCityPermit.permit_number} · ${status}`,
+        icon: HardHat,
+        status: ts <= now ? "completed" : "upcoming",
+      });
+    }
+  }
+
+  // Chula Vista + Anaheim Accela — generic Accela case events.
+  for (const src of [
+    "chula_vista_building",
+    "chula_vista_planning",
+    "anaheim_planning",
+  ]) {
+    const ev = (restaurant.evidence as any)?.[src];
+    if (!ev?.record_number) continue;
+    const evDate = ev.signal_date || ev.application_date || ev.date;
+    if (!evDate) continue;
+    const ts = new Date(evDate).getTime();
+    const labelMap: Record<string, string> = {
+      chula_vista_building: "Chula Vista Building Permit",
+      chula_vista_planning: "Chula Vista Planning Case",
+      anaheim_planning: "Anaheim Planning Case",
+    };
+    events.push({
+      id: src,
+      label: labelMap[src],
+      date: formatTimelineDate(evDate),
+      detail: `${ev.record_number}${ev.status ? ` · ${ev.status}` : ""}`,
+      icon: src.includes("building") ? HardHat : Gavel,
+      status: ts <= now ? "completed" : "upcoming",
+    });
+  }
+
   // Building Permits - only if date exists
   const permits = (restaurant.evidence as any)?.building_permits;
   if (restaurant.latest_permit_date || (permits && permits.length > 0)) {
@@ -493,21 +627,107 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
-  // Google Maps Listing — completed whenever we have a real listing.
-  // Serper-sourced records have found=true + cid but no business_status,
-  // so keying on business_status alone drops most valid matches. Treat the
-  // listing as a completed milestone when we've identified it and it isn't
-  // flagged permanently closed.
+  // Google Maps Listing — milestone, but DON'T claim "Now Open" unless we
+  // have verified ground-truth evidence of operation. A GM listing alone is
+  // weak — restaurants get listed during pre-open phase (claimed listing,
+  // "Coming Soon" entries) and the listing's `business_status: OPERATIONAL`
+  // is set by Google heuristically, not by the operator. Require at least
+  // one corroborating signal:
+  //
+  //   1. Routine health inspection at this address (lagging proof of operation)
+  //   2. >= 5 Google Maps reviews (real customers have visited)
+  //   3. Yelp listing matched-open with >= 5 reviews
+  //   4. Active ABC license (not pending) — alcohol service requires a real
+  //      open premises
+  //   5. Press coverage of an actual grand opening (past date)
+  //
+  // If none of those are present, render the listing as "Listed on Google
+  // Maps" without an "Open" claim. The lead's `operational_status` already
+  // reflects the truth (pre_open / opening_soon / imminent) — the timeline
+  // shouldn't contradict it.
+  //
+  // Postmortem: 2026-04-30. Pista House Joint (Eastvale) + Dough Bros Pizza
+  // & Pints (Norco) both showed "Now Open / Currently operational" in
+  // timeline despite being clearly pre-open (IG bio "Coming Soon", Facebook
+  // "Grand Opening Coming Soon"). Their GM listings had 0 reviews and no
+  // first_review_date — sparse claimed listings, not proof of operation.
   const gmaps = (restaurant.evidence as any)?.google_maps;
   const gmapsStatus = gmaps?.business_status?.toUpperCase?.();
   const hasListing = !!(gmaps?.place_id || gmaps?.cid || gmaps?.google_maps_url || gmaps?.url);
+
+  // Pre-open status is itself a strong signal that the lead is NOT yet open
+  // — when the analysis pipeline has set this status, the timeline must not
+  // contradict it.
+  const PRE_OPEN_STATUSES = new Set([
+    "pre_open", "opening_soon", "imminent", "detected", "emerging", "unknown",
+  ]);
+  const leadStatus = (restaurant.operational_status as string | null) ?? "";
+  const leadIsPreOpen = PRE_OPEN_STATUSES.has(leadStatus);
+
+  // Aggregate ground-truth open signals from the evidence sources.
+  const reviewCount: number = gmaps?.user_rating_count ?? gmaps?.review_count ?? 0;
+  const firstReview = gmaps?.first_review_date || gmaps?.earliest_review_date;
+  const newestReview = gmaps?.newest_review_date || gmaps?.most_recent_review_date;
+  const REVIEW_OPEN_THRESHOLD = 5;
+
+  const healthInspections = (restaurant.evidence as any)?.health_inspection?.inspections;
+  const hasInspectionAtAddress: boolean =
+    Array.isArray(healthInspections) &&
+    healthInspections.some((i: any) => {
+      // Must be a real inspection (not a plan check / mobile / commissary)
+      const desc = String(i?.description ?? i?.inspection_type ?? "").toUpperCase();
+      const isPlanReviewOnly = /PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(desc);
+      const isPermitOnly = /PERMIT|APPLICATION/.test(desc) && !/ROUTINE|RE0?\d|RE1\d/.test(desc);
+      return !isPlanReviewOnly && !isPermitOnly && (i?.facility_address_matches_lead !== false);
+    });
+
+  const yelpForOpen = (restaurant.evidence as any)?.yelp_listing;
+  const yelpRec = Array.isArray(yelpForOpen) ? yelpForOpen[0] : yelpForOpen;
+  const yelpVerdict = yelpRec?.verdict;
+  const yelpReviewCount: number = yelpRec?.review_count ?? 0;
+  const hasYelpOpen =
+    yelpVerdict === "match_open" &&
+    yelpReviewCount >= REVIEW_OPEN_THRESHOLD &&
+    yelpRec?.closed_status !== "closed";
+
+  const abcLicensesRaw = (restaurant.evidence as any)?.abc_licenses;
+  const abcLicenses: any[] = Array.isArray(abcLicensesRaw)
+    ? abcLicensesRaw
+    : Array.isArray(abcLicensesRaw?.licenses)
+      ? abcLicensesRaw.licenses
+      : [];
+  const hasActiveAbc = abcLicenses.some((l: any) => {
+    const s = String(l?.status ?? l?.license_status ?? "").toUpperCase();
+    return s === "ACTIVE";
+  });
+
+  const pressCoverageForOpen = (restaurant.evidence as any)?.press_coverage?.articles;
+  const hasPastGrandOpeningPress: boolean =
+    Array.isArray(pressCoverageForOpen) &&
+    pressCoverageForOpen.some((a: any) => {
+      const text = `${a?.title ?? ""} ${a?.concept_summary ?? ""}`.toLowerCase();
+      const mentionsOpening = /\b(now open|grand opening|just opened|recently opened|opens? today)\b/.test(
+        text,
+      );
+      const dateStr = a?.published_date;
+      const dateOk = dateStr ? new Date(dateStr).getTime() <= now : false;
+      return mentionsOpening && dateOk;
+    });
+
+  const hasVerifiedOpenSignal =
+    hasInspectionAtAddress ||
+    reviewCount >= REVIEW_OPEN_THRESHOLD ||
+    hasYelpOpen ||
+    hasActiveAbc ||
+    hasPastGrandOpeningPress ||
+    !!firstReview;
+
   if (
     gmaps?.found === true
     && hasListing
     && gmapsStatus !== "CLOSED_PERMANENTLY"
     && gmaps?.city_mismatch !== true
   ) {
-    const reviewCount = gmaps.user_rating_count ?? gmaps.review_count;
     const detailBits: string[] = [];
     if (gmaps.rating) {
       detailBits.push(`★ ${gmaps.rating}${reviewCount ? ` (${reviewCount} reviews)` : ''}`);
@@ -517,18 +737,37 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     if (gmapsStatus && gmapsStatus !== "OPERATIONAL") {
       detailBits.push(gmapsStatus.toLowerCase().replace(/_/g, " "));
     }
-    const firstReview = gmaps.first_review_date || gmaps.earliest_review_date;
-    // Only show "Currently operational" if status is actually OPERATIONAL
-    const dateDisplay = firstReview
-      ? formatTimelineDate(firstReview)
-      : (gmapsStatus === "OPERATIONAL" || !gmapsStatus ? "Currently operational" : "");
+
+    // Decide whether this listing represents a verified open business.
+    // Lead's pre-open status overrides everything: never claim "Now Open"
+    // for a lead the analysis pipeline has flagged as pre-opening.
+    const claimOpen =
+      !leadIsPreOpen &&
+      (gmapsStatus === "OPERATIONAL" || !gmapsStatus) &&
+      hasVerifiedOpenSignal;
+
+    let label: string;
+    let dateDisplay: string;
+    if (claimOpen) {
+      label = "Now Open";
+      dateDisplay = firstReview ? formatTimelineDate(firstReview) : "Currently operational";
+    } else if (gmapsStatus === "COMING_SOON") {
+      label = "Coming Soon (Google Maps)";
+      dateDisplay = "";
+    } else {
+      // Listing exists but no proof of operation — render as a milestone
+      // without claiming the place is open.
+      label = "Listed on Google Maps";
+      dateDisplay = newestReview ? `Latest review ${formatTimelineDate(newestReview)}` : "";
+    }
+
     events.push({
       id: "operational",
-      label: gmapsStatus === "OPERATIONAL" || !gmapsStatus ? "Now Open" : "Listed on Google Maps",
+      label,
       date: dateDisplay,
       detail: detailBits.length ? detailBits.join(" · ") : undefined,
       icon: Store,
-      status: "completed",
+      status: claimOpen ? "completed" : "pending",
     });
   }
 

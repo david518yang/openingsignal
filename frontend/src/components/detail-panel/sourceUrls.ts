@@ -305,7 +305,14 @@ export function sourceLabel(source: string, record?: Json | null): string {
     }
     case "plan_check": return "Plan Check (Accela)";
     case "cub_entitlement": return "LA City Planning";
+    case "la_city_planning_case": return "LA City Planning (bi-weekly)";
     case "ceqa_cup": return "CEQAnet";
+    case "sd_county_deh_aca": return "SD County DEH (Accela)";
+    case "sb_county_official": return "SB County DPH";
+    case "sd_city_dev_permit": return "SD City Building Permit";
+    case "chula_vista_building": return "Chula Vista Building";
+    case "chula_vista_planning": return "Chula Vista Planning";
+    case "anaheim_planning": return "Anaheim Planning";
     case "planning_entitlement": return "Burbank Planning";
     case "burbank_econdev": return "Burbank Economic Development";
     case "burbank_pdf": return "Burbank Business License";

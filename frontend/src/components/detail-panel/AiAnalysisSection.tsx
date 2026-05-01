@@ -186,8 +186,22 @@ function getEvidenceSignals(restaurant: Restaurant): string[] {
   );
   add("SOS", Boolean(restaurant.signal_sos || evidence.ca_sos));
   add(
-    "Health",
-    Boolean(restaurant.signal_health_inspection || evidence.health_inspection)
+    "Health inspection",
+    Boolean(
+      restaurant.signal_health_inspection ||
+        evidence.health_inspection ||
+        evidence.sb_county_official ||
+        evidence.sd_county_deh_aca
+    )
+  );
+  add(
+    "Plan check",
+    Boolean(
+      evidence.plan_check ||
+        evidence.sd_deh_permit ||
+        evidence.la_city_planning_case ||
+        evidence.sd_city_dev_permit
+    )
   );
   add(
     "ABC",
@@ -262,7 +276,18 @@ function buildSummary(restaurant: Restaurant, evidenceSignals: string[]): string
     return brief;
   }
 
-  const firstSentence = getFirstUsefulSentence(brief);
+  // Fallback to opening_estimate_json.reasoning — shepherd populates this
+  // for every analyzed lead even when the brief field is sparse. Surfaced
+  // 2026-05-01 after the LA Planning cohort showed reasoning paragraphs but
+  // empty briefs.
+  const openingEstimate = asRecord(restaurant.opening_estimate_json);
+  const reasoning = toCleanString(openingEstimate.reasoning);
+  if (reasoning && reasoning.length >= 120 && !isNegativeBrief(reasoning)) {
+    return reasoning;
+  }
+
+  const firstSentence =
+    getFirstUsefulSentence(brief) || getFirstUsefulSentence(reasoning);
   if (firstSentence && !isNegativeBrief(firstSentence)) return firstSentence;
 
   const status = getStatusLabel(restaurant);

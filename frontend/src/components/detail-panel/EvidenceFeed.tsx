@@ -104,6 +104,54 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconBg: "#ede9fe",
     iconColor: "#6d28d9",
   },
+  la_city_planning_case: {
+    accent: "border-l-violet-500",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
+  sd_county_deh_aca: {
+    accent: "border-l-rose-500",
+    surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
+    iconBg: "#ffe4e6",
+    iconColor: "#be123c",
+  },
+  sd_deh_permit: {
+    accent: "border-l-rose-500",
+    surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
+    iconBg: "#ffe4e6",
+    iconColor: "#be123c",
+  },
+  sb_county_official: {
+    accent: "border-l-rose-400",
+    surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
+    iconBg: "#ffe4e6",
+    iconColor: "#be123c",
+  },
+  sd_city_dev_permit: {
+    accent: "border-l-sky-500",
+    surface: "border-sky-100 bg-gradient-to-br from-white to-sky-50/40",
+    iconBg: "#e0f2fe",
+    iconColor: "#0369a1",
+  },
+  chula_vista_building: {
+    accent: "border-l-sky-400",
+    surface: "border-sky-100 bg-gradient-to-br from-white to-sky-50/40",
+    iconBg: "#e0f2fe",
+    iconColor: "#0369a1",
+  },
+  chula_vista_planning: {
+    accent: "border-l-violet-400",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
+  anaheim_planning: {
+    accent: "border-l-violet-400",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
   business_license: {
     accent: "border-l-teal-400",
     surface: "border-teal-100 bg-gradient-to-br from-white to-teal-50/35",
@@ -1118,30 +1166,83 @@ function InstagramPostImage({
   );
 }
 
-function InstagramEvidenceHeader({
+// Theme tokens for the unified social-post header used across IG, press,
+// and RSS sources. Each kind paints the icon chip + the action pill in a
+// matching palette so the four sources share visual rhythm without losing
+// their identity. Keep these in sync with `evidenceThemes` above.
+const SOCIAL_POST_KIND_THEME = {
+  instagram: {
+    icon: Instagram,
+    chipBg: "bg-pink-50",
+    chipText: "text-pink-600",
+    chipRing: "ring-pink-100",
+    pillBorder: "border-pink-100",
+    pillText: "text-pink-700",
+    pillHoverBg: "hover:bg-pink-50",
+    pillHoverBorder: "hover:border-pink-200",
+  },
+  press: {
+    icon: Newspaper,
+    chipBg: "bg-emerald-50",
+    chipText: "text-emerald-700",
+    chipRing: "ring-emerald-100",
+    pillBorder: "border-emerald-100",
+    pillText: "text-emerald-700",
+    pillHoverBg: "hover:bg-emerald-50",
+    pillHoverBorder: "hover:border-emerald-200",
+  },
+  rss: {
+    icon: Rss,
+    chipBg: "bg-rose-50",
+    chipText: "text-rose-700",
+    chipRing: "ring-rose-100",
+    pillBorder: "border-rose-100",
+    pillText: "text-rose-700",
+    pillHoverBg: "hover:bg-rose-50",
+    pillHoverBorder: "hover:border-rose-200",
+  },
+} as const;
+
+type SocialPostKind = keyof typeof SOCIAL_POST_KIND_THEME;
+
+// Shared header for IG, press, and RSS source cards. Identical layout +
+// typography across the three so the EvidenceFeed reads as one cohesive
+// stream. Replaces the bespoke headers each source had grown over time.
+function SocialPostHeader({
+  kind,
   title,
-  handle,
+  source,
   date,
   actionUrl,
-  actionLabel = "Open post",
+  actionLabel,
 }: {
+  kind: SocialPostKind;
   title: string;
-  handle?: string | null;
+  // Subhead context: @handle for IG, publication name for press, feed source
+  // for RSS. Rendered next to the date in the meta row.
+  source?: string | null;
   date?: string | null;
   actionUrl?: string | null;
   actionLabel?: string;
 }) {
-  const normalizedHandle = handle ? handle.replace(/^@/, "") : null;
-  const meta = [
-    normalizedHandle ? `@${normalizedHandle}` : null,
-    date ? formatDate(date) : null,
-  ].filter(Boolean);
+  const theme = SOCIAL_POST_KIND_THEME[kind];
+  const Icon = theme.icon;
+  const defaultActionLabel =
+    kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
+  const meta = [source, date ? formatDate(date) : null].filter(Boolean);
 
   return (
     <div className="flex items-start justify-between gap-2">
       <div className="flex min-w-0 items-start gap-1.5">
-        <span className="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md bg-pink-50 text-pink-600 ring-1 ring-pink-100">
-          <Instagram className="h-3 w-3" />
+        <span
+          className={cn(
+            "mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md ring-1",
+            theme.chipBg,
+            theme.chipText,
+            theme.chipRing,
+          )}
+        >
+          <Icon className="h-3 w-3" />
         </span>
         <div className="min-w-0">
           <div className="truncate text-[11px] font-semibold text-slate-900">
@@ -1159,11 +1260,259 @@ function InstagramEvidenceHeader({
           href={actionUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-pink-100 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-pink-700 transition hover:border-pink-200 hover:bg-pink-50"
+          className={cn(
+            "inline-flex flex-shrink-0 items-center gap-1 rounded-full border bg-white/80 px-2 py-0.5 text-[10px] font-semibold transition",
+            theme.pillBorder,
+            theme.pillText,
+            theme.pillHoverBg,
+            theme.pillHoverBorder,
+          )}
         >
-          {actionLabel}
+          {actionLabel ?? defaultActionLabel}
           <ExternalLink className="h-2.5 w-2.5" />
         </a>
+      )}
+    </div>
+  );
+}
+
+// Backward-compatible alias used by the IG branches. Keeping the name lets
+// the existing instagram_community_feed and instagram_analysis branches stay
+// untouched while press_coverage and media_feed migrate to SocialPostHeader.
+function InstagramEvidenceHeader({
+  title,
+  handle,
+  date,
+  actionUrl,
+  actionLabel = "Open post",
+}: {
+  title: string;
+  handle?: string | null;
+  date?: string | null;
+  actionUrl?: string | null;
+  actionLabel?: string;
+}) {
+  const normalizedHandle = handle ? handle.replace(/^@/, "") : null;
+  return (
+    <SocialPostHeader
+      kind="instagram"
+      title={title}
+      source={normalizedHandle ? `@${normalizedHandle}` : null}
+      date={date}
+      actionUrl={actionUrl}
+      actionLabel={actionLabel}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Unified social-post card — reads the normalized contract written by
+// `scripts/utils/social_post_normalize` (Python). Every IG / press / RSS
+// evidence row carries `raw_data.normalized.cards[]` and this component
+// renders one card. Single visual rhythm across all four sources.
+// ---------------------------------------------------------------------------
+
+type SocialPostCardKind =
+  | "ig_official"
+  | "ig_community"
+  | "ig_third_party"
+  | "press_article"
+  | "rss_article";
+
+type SocialPostCardSource = {
+  handle?: string | null;
+  publication?: string | null;
+  feed_source?: string | null;
+  profile_url?: string | null;
+  post_url?: string | null;
+};
+
+type SocialPostCardImage = {
+  src: string;
+  alt?: string | null;
+  photo_id?: string | null;
+  is_primary?: boolean;
+  date?: string | null;
+};
+
+type SocialPostCardSignal = {
+  type: string;
+  label: string;
+  confidence?: number | null;
+};
+
+type SocialPostCardChip = { kind: string; label: string };
+
+type SocialPostCardData = {
+  kind: SocialPostCardKind;
+  source: SocialPostCardSource;
+  posted_at: string | null;
+  post_url: string | null;
+  title: string | null;
+  caption: string | null;
+  summary: string | null;
+  quote: string | null;
+  images: SocialPostCardImage[];
+  signal: SocialPostCardSignal | null;
+  meta: {
+    followers?: number | null;
+    posts_count?: number | null;
+    verified?: boolean | null;
+    bio?: string | null;
+    category?: string | null;
+  };
+  chips: SocialPostCardChip[];
+  pre_open_signal?: { is_pre_open?: boolean; phrases?: string[] } | null;
+  notable_details?: string[];
+};
+
+const KIND_TO_THEME: Record<SocialPostCardKind, "instagram" | "press" | "rss"> = {
+  ig_official: "instagram",
+  ig_community: "instagram",
+  ig_third_party: "instagram",
+  press_article: "press",
+  rss_article: "rss",
+};
+
+function readNormalizedCards(rawData: unknown): SocialPostCardData[] {
+  if (!rawData || typeof rawData !== "object") return [];
+  const obj = rawData as Record<string, unknown>;
+  const block = obj.normalized;
+  if (!block || typeof block !== "object") return [];
+  const cards = (block as Record<string, unknown>).cards;
+  if (!Array.isArray(cards)) return [];
+  return cards.filter(
+    (c): c is SocialPostCardData =>
+      Boolean(c) && typeof c === "object" && typeof (c as { kind?: unknown }).kind === "string",
+  );
+}
+
+function fmtCardCount(n: number | null | undefined): string {
+  if (n == null) return "";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
+}
+
+function SocialPostCardRender({ card }: { card: SocialPostCardData }) {
+  const themeKind = KIND_TO_THEME[card.kind];
+  const handle = card.source?.handle ?? null;
+  const publication = card.source?.publication ?? null;
+  const feedSource = card.source?.feed_source ?? null;
+  // Subhead context line under the title.
+  const sourceLabel =
+    handle ?? publication ?? feedSource ?? null;
+
+  // Compose images for the existing InstagramPostImage subcomponent (it
+  // dedupes + handles fallbacks for IG CDN expirations).
+  const imageCandidates: InstagramPostImageCandidate[] = (card.images ?? [])
+    .filter((img) => Boolean(img?.src))
+    .map((img, idx) => ({
+      id: img.photo_id || `${card.kind}-${idx}-${img.src}`,
+      src: img.src,
+      alt: img.alt || (handle ? `${handle} post` : "Image"),
+    }));
+
+  const captionText = card.caption ?? card.summary ?? null;
+  const showQuote = Boolean(card.quote);
+
+  return (
+    <div className="space-y-2">
+      <SocialPostHeader
+        kind={themeKind}
+        title={card.title || sourceLabel || "Mention"}
+        source={sourceLabel}
+        date={card.posted_at}
+        actionUrl={card.post_url || card.source?.profile_url || null}
+      />
+
+      {(card.meta?.followers != null || card.meta?.posts_count != null || card.meta?.verified) && (
+        <p className="truncate text-[10px] text-slate-500">
+          {[
+            card.meta?.followers != null ? `${fmtCardCount(card.meta.followers)} followers` : null,
+            card.meta?.posts_count != null ? `${fmtCardCount(card.meta.posts_count)} posts` : null,
+            card.meta?.verified ? "verified" : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+
+      <div
+        className={cn(
+          "gap-2",
+          imageCandidates.length > 0
+            ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
+            : "block",
+        )}
+      >
+        {imageCandidates.length > 0 && (
+          <InstagramPostImage
+            images={imageCandidates}
+            postUrl={null}
+            fallbackCaption={captionText}
+            compact
+          />
+        )}
+
+        <div className="min-w-0 space-y-1">
+          {card.signal && card.signal.label && (
+            <p
+              className={cn(
+                "text-[10px] font-medium uppercase tracking-wide",
+                themeKind === "instagram"
+                  ? "text-pink-700"
+                  : themeKind === "press"
+                    ? "text-emerald-700"
+                    : "text-rose-700",
+              )}
+            >
+              {card.signal.label}
+            </p>
+          )}
+          {captionText && <ExpandableCaption text={captionText} />}
+          {showQuote && (
+            <blockquote
+              className={cn(
+                "border-l-2 pl-2 text-[11px] italic text-slate-600 line-clamp-2",
+                themeKind === "press" ? "border-emerald-300" : "border-pink-300",
+              )}
+            >
+              &ldquo;{card.quote}&rdquo;
+            </blockquote>
+          )}
+          {card.notable_details && card.notable_details.length > 0 && (
+            <p className="line-clamp-2 text-[10px] leading-relaxed text-slate-500">
+              {card.notable_details.slice(0, 2).join(" · ")}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {card.chips && card.chips.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {card.chips.slice(0, 6).map((chip, idx) => {
+            const chipBase =
+              "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] max-w-[180px]";
+            // Color by chip kind — operator/restaurant gray, opening_date
+            // indigo, menu themed by source, investment amber.
+            const cls =
+              chip.kind === "opening_date"
+                ? `${chipBase} bg-indigo-50 text-indigo-700 border border-indigo-100`
+                : chip.kind === "investment"
+                  ? `${chipBase} bg-amber-50 text-amber-700 border border-amber-100`
+                  : chip.kind === "menu"
+                    ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
+                    : chip.kind === "signal"
+                      ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : themeKind === "rss" ? "bg-rose-50 text-rose-700 border border-rose-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
+                      : `${chipBase} bg-slate-100 text-slate-700`;
+            return (
+              <span key={`${chip.kind}-${idx}`} className={cls} title={chip.label}>
+                <span className="truncate">{chip.label}</span>
+              </span>
+            );
+          })}
+        </div>
       )}
     </div>
   );
@@ -1252,9 +1601,47 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // operator_name, design_details). These are the strongest qualitative signals
   // for a lead — render them prominently with their headline image when present.
   const pressCoverage = evidence?.press_coverage;
-  const pressCoverageArticles: any[] = Array.isArray(pressCoverage?.articles)
-    ? pressCoverage.articles
-    : [];
+
+  // Prefer the normalized contract — one card per article, written by
+  // press_extraction.py via attach_normalized.
+  const pressCoverageNormalized = readNormalizedCards(pressCoverage);
+  if (pressCoverageNormalized.length > 0) {
+    cards.push({
+      type: "press_coverage",
+      date: pressCoverageNormalized[0]?.posted_at ?? null,
+      sortOrder: 0,
+      render: () => (
+        <div key="press-coverage-norm" className="space-y-2.5">
+          {pressCoverageNormalized.length > 1 && (
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                Press coverage
+              </span>
+              <span className="text-[10px] text-slate-500">
+                {pressCoverageNormalized.length} articles
+              </span>
+            </div>
+          )}
+          <div className="space-y-2.5">
+            {pressCoverageNormalized.map((card, idx) => (
+              <div
+                key={`press-norm-${idx}`}
+                className="rounded-md border border-emerald-100 bg-white/70 p-2.5"
+              >
+                <SocialPostCardRender card={card} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ),
+    });
+  }
+
+  const pressCoverageArticles: any[] = pressCoverageNormalized.length > 0
+    ? []
+    : Array.isArray(pressCoverage?.articles)
+      ? pressCoverage.articles
+      : [];
   if (pressCoverageArticles.length > 0) {
     const sortedArticles = [...pressCoverageArticles].sort((a, b) => {
       const ta = a?.published_date ? new Date(a.published_date).getTime() : 0;
@@ -1267,11 +1654,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       date: latestDate,
       sortOrder: 0,
       render: () => (
-        <div key="press-coverage" className="space-y-3">
-          <CardHeader
-            icon={Newspaper}
-            title={`Press Coverage (${sortedArticles.length})`}
-          />
+        <div key="press-coverage" className="space-y-2.5">
+          {sortedArticles.length > 1 && (
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                Press coverage
+              </span>
+              <span className="text-[10px] text-slate-500">
+                {sortedArticles.length} articles
+              </span>
+            </div>
+          )}
           <div className="space-y-2.5">
             {sortedArticles.map((article: any, idx: number) => {
               const url = typeof article.url === "string" ? article.url : null;
@@ -1313,15 +1706,30 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               return (
                 <div
                   key={`press-article-${idx}`}
-                  className="rounded-md border border-emerald-100 bg-white/70 p-2.5"
+                  className="space-y-2 rounded-md border border-emerald-100 bg-white/70 p-2.5"
                 >
-                  <div className="flex items-start gap-2.5">
+                  <SocialPostHeader
+                    kind="press"
+                    title={title ?? publication ?? "Press article"}
+                    source={publication}
+                    date={article.published_date}
+                    actionUrl={url}
+                  />
+
+                  <div
+                    className={cn(
+                      "gap-2",
+                      heroImage?.public_url
+                        ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
+                        : "block",
+                    )}
+                  >
                     {heroImage?.public_url && (
                       <a
                         href={url ?? heroImage.public_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="block h-14 w-14 flex-shrink-0 overflow-hidden rounded-md border border-emerald-100 bg-emerald-50"
+                        className="block aspect-square overflow-hidden rounded-lg border border-emerald-100 bg-emerald-50"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -1332,50 +1740,23 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         />
                       </a>
                     )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                          {publication ?? "Press"}
-                        </span>
-                        {article.published_date && (
-                          <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                            {formatDate(article.published_date)}
-                          </span>
-                        )}
-                      </div>
-                      {title && (
-                        url ? (
-                          <a
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-0.5 block text-[12px] font-semibold text-slate-900 leading-snug hover:text-emerald-700"
-                          >
-                            {title}
-                          </a>
-                        ) : (
-                          <p className="mt-0.5 text-[12px] font-semibold text-slate-900 leading-snug">
-                            {title}
-                          </p>
-                        )
+
+                    <div className="min-w-0 space-y-1">
+                      {summary && (
+                        <p className="text-[11px] leading-relaxed text-slate-700 line-clamp-2">
+                          {summary}
+                        </p>
+                      )}
+                      {keyQuotes.length > 0 && (
+                        <blockquote className="border-l-2 border-emerald-300 pl-2 text-[11px] italic text-slate-600 line-clamp-2">
+                          &ldquo;{keyQuotes[0]}&rdquo;
+                        </blockquote>
                       )}
                     </div>
                   </div>
 
-                  {summary && (
-                    <p className="mt-2 text-[11px] leading-relaxed text-slate-700 line-clamp-2">
-                      {summary}
-                    </p>
-                  )}
-
-                  {keyQuotes.length > 0 && (
-                    <blockquote className="mt-2 border-l-2 border-emerald-300 pl-2 text-[11px] italic text-slate-600 line-clamp-2">
-                      &ldquo;{keyQuotes[0]}&rdquo;
-                    </blockquote>
-                  )}
-
                   {(operator || anticipatedOpening || menuThemes.length > 0 || investmentIndicators.length > 0) && (
-                    <div className="mt-2 flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1">
                       {operator && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 max-w-[160px]">
                           <User className="h-2.5 w-2.5 shrink-0" />
@@ -1409,7 +1790,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   )}
 
                   {designDetails && (
-                    <p className="mt-1.5 text-[10px] text-slate-500 leading-relaxed line-clamp-2">
+                    <p className="text-[10px] text-slate-500 leading-relaxed line-clamp-2">
                       {designDetails}
                     </p>
                   )}
@@ -2547,7 +2928,29 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // aggregate restaurant news for a region. raw_data carries the caption,
   // posted_at, source_handle, signal_type, and (when available) image_urls.
   const igCommunityRaw = (evidence?.instagram_community_feed ?? null) as unknown;
-  const igCommunityEntries: Record<string, unknown>[] = Array.isArray(igCommunityRaw)
+
+  // Prefer the normalized contract written by the backend
+  // `social_post_normalize` helper. Falls back to legacy parsing below if a
+  // row predates the normalized backfill.
+  const igCommunityNormalized = readNormalizedCards(igCommunityRaw);
+  if (igCommunityNormalized.length > 0) {
+    igCommunityNormalized.slice(0, 3).forEach((card, idx) => {
+      cards.push({
+        type: "instagram_community_feed",
+        date: card.posted_at,
+        sortOrder: idx,
+        render: () => (
+          <div key={`ig-community-norm-${idx}`}>
+            <SocialPostCardRender card={card} />
+          </div>
+        ),
+      });
+    });
+  }
+
+  const igCommunityEntries: Record<string, unknown>[] = igCommunityNormalized.length > 0
+    ? []
+    : Array.isArray(igCommunityRaw)
     ? igCommunityRaw.filter(
         (entry): entry is Record<string, unknown> =>
           Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)
@@ -3008,7 +3411,29 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Instagram Analysis ---
   const rawIgAnalysis = evidence?.instagram_analysis;
-  const igEntriesRaw: Record<string, unknown>[] = Array.isArray(rawIgAnalysis)
+
+  // Prefer the normalized contract — applies to both official IG accounts and
+  // third-party news mentions (the normalizer emits ig_official / ig_third_party
+  // cards depending on raw shape).
+  const igAnalysisNormalized = readNormalizedCards(rawIgAnalysis);
+  if (igAnalysisNormalized.length > 0) {
+    igAnalysisNormalized.slice(0, 5).forEach((card, idx) => {
+      cards.push({
+        type: "instagram_analysis",
+        date: card.posted_at,
+        sortOrder: 5 + idx,
+        render: () => (
+          <div key={`ig-analysis-norm-${idx}`}>
+            <SocialPostCardRender card={card} />
+          </div>
+        ),
+      });
+    });
+  }
+
+  const igEntriesRaw: Record<string, unknown>[] = igAnalysisNormalized.length > 0
+    ? []
+    : Array.isArray(rawIgAnalysis)
     ? rawIgAnalysis.filter(
         (entry): entry is Record<string, unknown> => Boolean(toRecordValue(entry))
       )
@@ -3324,7 +3749,26 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- Media Feed ---
-  const mediaFeedEntries = normalizeMediaFeedPayload(evidence?.media_feed);
+  const mediaFeedRaw = evidence?.media_feed;
+
+  // Prefer the normalized contract written by mcp_server/media_feeds/storage.
+  const mediaFeedNormalized = readNormalizedCards(mediaFeedRaw);
+  if (mediaFeedNormalized.length > 0) {
+    mediaFeedNormalized.slice(0, 5).forEach((card, idx) => {
+      cards.push({
+        type: "media_feed",
+        date: card.posted_at,
+        sortOrder: idx,
+        render: () => (
+          <div key={`media-feed-norm-${idx}`}>
+            <SocialPostCardRender card={card} />
+          </div>
+        ),
+      });
+    });
+  }
+
+  const mediaFeedEntries = mediaFeedNormalized.length > 0 ? [] : normalizeMediaFeedPayload(mediaFeedRaw);
   mediaFeedEntries.slice(0, 5).forEach((entry, idx) => {
     const signalConfig = entry.extraction.signalType
       ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[entry.extraction.signalType]
@@ -3360,67 +3804,64 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: idx,
       render: () => (
         <div key={`media-feed-${idx}`} className="space-y-2">
-          <CardHeader
-            icon={Rss}
-            title="Media Feed"
+          <SocialPostHeader
+            kind="rss"
+            title={articleLabel ?? "Media Feed"}
+            source={sourceLabel}
             date={entry.articlePublishedAt ?? entry.fetchedAt}
+            actionUrl={entry.articleUrl}
           />
 
-          <div className="flex items-center gap-1.5 flex-wrap text-xs">
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-rose-50 text-rose-700 border border-rose-200">
-              {sourceLabel}
-            </span>
-            {feedTypeLabel && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-50 text-slate-700 border border-slate-200">
-                {feedTypeLabel}
-              </span>
-            )}
-            {signalConfig && (
-              <span
-                className={cn(
-                  "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
-                  signalConfig.className
-                )}
-              >
-                {signalConfig.label}
-              </span>
-            )}
-            {confidenceLabel && (
-              <span className="text-[10px] text-gray-500">{confidenceLabel}</span>
-            )}
-          </div>
+          {(signalConfig || feedTypeLabel || confidenceLabel) && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {signalConfig && (
+                <span
+                  className={cn(
+                    "inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium border",
+                    signalConfig.className,
+                  )}
+                >
+                  {signalConfig.label}
+                </span>
+              )}
+              {feedTypeLabel && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-50 text-slate-700 border border-slate-200">
+                  {feedTypeLabel}
+                </span>
+              )}
+              {confidenceLabel && (
+                <span className="text-[10px] text-slate-500">{confidenceLabel}</span>
+              )}
+            </div>
+          )}
 
-          {entry.articleUrl ? (
-            <a
-              href={entry.articleUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-start gap-1.5 text-sm font-medium text-rose-700 hover:underline leading-snug"
-            >
-              <span>{articleLabel}</span>
-              <ExternalLink className="w-3 h-3 mt-0.5 flex-shrink-0 opacity-75" />
-            </a>
-          ) : (
-            entry.articleTitle && (
-              <p className="text-sm font-medium text-gray-900 leading-snug">
-                {entry.articleTitle}
+          {entry.extraction.keyExcerpt && (
+            <div className="rounded-md border border-rose-100 bg-rose-50/60 px-2 py-1.5">
+              <p className="text-[11px] leading-relaxed text-rose-900 line-clamp-3">
+                {entry.extraction.keyExcerpt}
               </p>
-            )
+            </div>
           )}
 
-          {entry.extraction.restaurantName && (
-            <p className="text-[11px] text-gray-700">
-              Restaurant: {entry.extraction.restaurantName}
-            </p>
-          )}
-
-          {detailChips.length > 0 && (
+          {(entry.extraction.restaurantName || entry.extraction.chefOrOwner || detailChips.length > 0) && (
             <div className="flex flex-wrap gap-1">
+              {entry.extraction.restaurantName && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 max-w-[200px]">
+                  <Store className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">{entry.extraction.restaurantName}</span>
+                </span>
+              )}
+              {entry.extraction.chefOrOwner && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 max-w-[160px]">
+                  <User className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">{entry.extraction.chefOrOwner}</span>
+                </span>
+              )}
               {detailChips.map((chip) => (
                 <Badge
                   key={chip}
                   variant="outline"
-                  className="text-[10px] bg-gray-50 text-gray-700 border-gray-200"
+                  className="text-[10px] bg-slate-50 text-slate-700 border-slate-200"
                 >
                   {chip}
                 </Badge>
@@ -3428,27 +3869,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             </div>
           )}
 
-          {entry.extraction.chefOrOwner && (
-            <p className="text-[11px] text-gray-500">
-              Chef / Owner: {entry.extraction.chefOrOwner}
-            </p>
-          )}
-
           {locationLine && (
-            <p className="text-[11px] text-gray-500">{locationLine}</p>
-          )}
-
-          {entry.extraction.keyExcerpt && (
-            <div className="rounded-md border border-rose-100 bg-rose-50/60 px-2 py-1.5">
-              <p className="text-[11px] leading-relaxed text-rose-900">
-                {entry.extraction.keyExcerpt}
-              </p>
-            </div>
-          )}
-
-          {entry.llmModel && (
-            <p className="text-[10px] text-gray-400">
-              Extracted with {entry.llmModel}
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              <MapPin className="inline h-2.5 w-2.5 mr-0.5 -mt-0.5" />
+              {locationLine}
             </p>
           )}
         </div>
@@ -3879,6 +4303,207 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
+  // --- Press Coverage (rich articles ingested by press_extraction.py) ---
+  // Shape: { articles: [{ url, title, publication, published_date,
+  //   concept_summary, operator_name, anticipated_opening, address_confirmation,
+  //   menu_themes:[], design_details, investment_indicators:[], key_quotes:[{quote, speaker?, role?}],
+  //   ingested_images:[{photo_id, alt, relevance, is_hero, ok, public_url}]
+  // }], article_count, last_extracted_at }
+  const pressCoverageRaw = evidence?.press_coverage as
+    | { articles?: unknown }
+    | { articles?: unknown }[]
+    | null
+    | undefined;
+  const pressCoverageEntries = Array.isArray(pressCoverageRaw)
+    ? pressCoverageRaw
+    : pressCoverageRaw
+      ? [pressCoverageRaw]
+      : [];
+  const pressArticles: Record<string, unknown>[] = [];
+  for (const entry of pressCoverageEntries) {
+    const arr = (entry as { articles?: unknown })?.articles;
+    if (Array.isArray(arr)) {
+      for (const a of arr) {
+        if (a && typeof a === "object" && !Array.isArray(a)) {
+          pressArticles.push(a as Record<string, unknown>);
+        }
+      }
+    }
+  }
+  if (pressArticles.length > 0) {
+    // photo_id -> public_url map for resolving ingested_images to stored photos.
+    const photoById = new Map<string, string>();
+    for (const p of restaurant.photos ?? []) {
+      if (p?.id && p.public_url) photoById.set(p.id, p.public_url);
+    }
+    pressArticles.forEach((a, i) => {
+      const url = toStringValue(a.url);
+      const title = toStringValue(a.title);
+      const publication = toStringValue(a.publication);
+      const publishedDate = toStringValue(a.published_date);
+      const concept = toStringValue(a.concept_summary);
+      const operator = toStringValue(a.operator_name);
+      const anticipated = toStringValue(a.anticipated_opening);
+      const addressConfirm = toStringValue(a.address_confirmation);
+      const designDetails = toStringValue(a.design_details);
+      const menuThemes = Array.isArray(a.menu_themes)
+        ? (a.menu_themes as unknown[]).map(toStringValue).filter((s): s is string => Boolean(s))
+        : [];
+      const investmentIndicators = Array.isArray(a.investment_indicators)
+        ? (a.investment_indicators as unknown[]).map(toStringValue).filter((s): s is string => Boolean(s))
+        : [];
+      const keyQuotes = Array.isArray(a.key_quotes)
+        ? (a.key_quotes as unknown[])
+            .map((q) => (q && typeof q === "object" ? (q as Record<string, unknown>) : null))
+            .filter((q): q is Record<string, unknown> => q !== null)
+        : [];
+      const ingestedImages = Array.isArray(a.ingested_images)
+        ? (a.ingested_images as unknown[])
+            .map((img) => (img && typeof img === "object" ? (img as Record<string, unknown>) : null))
+            .filter((img): img is Record<string, unknown> => img !== null)
+        : [];
+
+      // Resolve images to stable public URLs (prefer matched stored photo,
+      // fall back to the public_url already in the payload).
+      const imageUrls: { src: string; alt: string }[] = [];
+      for (const img of ingestedImages) {
+        if (img.ok === false) continue;
+        const photoId = toStringValue(img.photo_id);
+        const fallback = toStringValue(img.public_url);
+        const src = (photoId && photoById.get(photoId)) || fallback;
+        if (!src) continue;
+        const relevance = toStringValue(img.relevance) || "";
+        const altText = toStringValue(img.alt) || "";
+        imageUrls.push({
+          src,
+          alt: [relevance, altText].filter(Boolean).join(": ") || "press photo",
+        });
+        if (imageUrls.length >= 4) break;
+      }
+
+      cards.push({
+        type: "press_coverage",
+        date: publishedDate,
+        sortOrder: i,
+        render: () => (
+          <div key={`press-coverage-${i}`} className="space-y-2">
+            <CardHeader icon={Newspaper} title={title || "Press article"} date={publishedDate} />
+            {publication && (
+              <p className="text-[11px] text-gray-500 -mt-0.5">
+                <span className="font-medium">{publication}</span>
+              </p>
+            )}
+
+            {imageUrls.length > 0 && (
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {imageUrls.map((img, idx) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={`${i}-${idx}`}
+                    src={img.src}
+                    alt={img.alt}
+                    className="h-20 w-28 flex-shrink-0 rounded-md border border-emerald-100 object-cover shadow-sm"
+                    loading="lazy"
+                  />
+                ))}
+              </div>
+            )}
+
+            {(operator || anticipated || addressConfirm) && (
+              <div className="space-y-0.5 text-[11px] text-gray-700">
+                {operator && (
+                  <div className="flex items-center gap-1">
+                    <User className="w-3 h-3 shrink-0 text-gray-400" />
+                    <span className="truncate">{operator}</span>
+                  </div>
+                )}
+                {anticipated && (
+                  <div className="flex items-center gap-1">
+                    <Calendar className="w-3 h-3 shrink-0 text-gray-400" />
+                    <span>Opens {anticipated}</span>
+                  </div>
+                )}
+                {addressConfirm && (
+                  <div className="flex items-center gap-1">
+                    <MapPin className="w-3 h-3 shrink-0 text-gray-400" />
+                    <span className="truncate">{addressConfirm}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {concept && (
+              <p className="text-[11px] leading-relaxed text-gray-700">{concept}</p>
+            )}
+
+            {menuThemes.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {menuThemes.slice(0, 6).map((m, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700"
+                  >
+                    {m}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {designDetails && (
+              <p className="text-[10.5px] italic leading-relaxed text-gray-600">
+                {designDetails}
+              </p>
+            )}
+
+            {keyQuotes.length > 0 && (
+              <div className="space-y-1.5">
+                {keyQuotes.slice(0, 2).map((q, idx) => {
+                  const quote = toStringValue(q.quote);
+                  const speaker = toStringValue(q.speaker);
+                  const role = toStringValue(q.role);
+                  if (!quote) return null;
+                  return (
+                    <blockquote
+                      key={idx}
+                      className="border-l-2 border-emerald-300 pl-2 text-[11px] italic leading-relaxed text-gray-700"
+                    >
+                      “{quote}”
+                      {(speaker || role) && (
+                        <footer className="mt-0.5 not-italic text-[10px] text-gray-500">
+                          — {[speaker, role].filter(Boolean).join(", ")}
+                        </footer>
+                      )}
+                    </blockquote>
+                  );
+                })}
+              </div>
+            )}
+
+            {investmentIndicators.length > 0 && (
+              <p className="text-[10.5px] text-gray-600">
+                {investmentIndicators.join(" · ")}
+              </p>
+            )}
+
+            {url && (
+              <a
+                href={String(url).startsWith("http") ? String(url) : `https://${url}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span className="truncate max-w-[260px]">
+                  {String(url).replace(/^https?:\/\/(www\.)?/i, "")}
+                </span>
+              </a>
+            )}
+          </div>
+        ),
+      });
+    });
+  }
+
   // --- Burbank EconDev (city press-release biz signal) ---
   const econdev = evidence?.burbank_econdev;
   if (econdev?.name || econdev?.scraped_at) {
@@ -3901,6 +4526,217 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             <p className="text-[11px] text-gray-500 mt-1">{econdev.address}</p>
           )}
           <SourceLink source="burbank_econdev" record={econdev} />
+        </div>
+      ),
+    });
+  }
+
+  // --- LA City Planning bi-weekly case (la_city_planning_case) ---
+  // 6-12mo pre-open: CUB / RBPA / ZAA / DIR / ENV cases for restaurants.
+  const laPlan: any = (evidence as any)?.la_city_planning_case;
+  if (laPlan?.case_number) {
+    const filingDate =
+      laPlan.application_date || laPlan.signal_date || laPlan.biweekly_report_date;
+    const caseNum = String(laPlan.case_number || "").toUpperCase();
+    let caseLabel = "LA Planning Case";
+    if (caseNum.includes("RBPA")) caseLabel = "Restaurant Beverage Program";
+    else if (caseNum.includes("CUB")) caseLabel = "Conditional Use Beverage";
+    else if (caseNum.includes("CUC") || caseNum.includes("CUX")) caseLabel = "Conditional Use";
+    else if (caseNum.startsWith("ENV")) caseLabel = "CEQA Exemption";
+    else if (caseNum.startsWith("ZA")) caseLabel = "Zoning Administrator";
+    else if (caseNum.startsWith("DIR")) caseLabel = "Director Determination";
+    cards.push({
+      type: "la_city_planning_case",
+      date: filingDate || null,
+      sortOrder: 1,
+      render: () => (
+        <div key="la_planning">
+          <CardHeader icon={Gavel} title={caseLabel} date={filingDate} />
+          <p className="text-sm font-medium text-slate-900 mb-1">
+            {caseNum}
+          </p>
+          {laPlan.request_summary && (
+            <p className="text-xs text-slate-700 mb-1.5 leading-snug">
+              {String(laPlan.request_summary).slice(0, 220)}
+            </p>
+          )}
+          <div className="flex items-center gap-2 flex-wrap text-[11px]">
+            {laPlan.has_alcohol === true && (
+              <span className="inline-flex items-center gap-0.5 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-800">
+                🍺 alcohol
+              </span>
+            )}
+            {laPlan.concept_hint && (
+              <span className="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-violet-700">
+                {String(laPlan.concept_hint)}
+              </span>
+            )}
+            {laPlan.council_district && (
+              <span className="text-slate-500">CD{laPlan.council_district}</span>
+            )}
+            {laPlan.owner_name && (
+              <span className="text-slate-500">applicant: {String(laPlan.owner_name)}</span>
+            )}
+          </div>
+          <SourceLink source="la_city_planning_case" record={laPlan} />
+        </div>
+      ),
+    });
+  }
+
+  // --- SD County DEH (live ACA portal OR Socrata feed) ---
+  // Plan check / permit issuance — Online Application = earliest pre-open SD.
+  const sdDehAca: any = (evidence as any)?.sd_county_deh_aca;
+  const sdDeh: any = (evidence as any)?.sd_deh_permit;
+  const sdDehSource = sdDehAca?.record_number ? sdDehAca : sdDeh;
+  const sdDehKey = sdDehAca?.record_number ? "sd_county_deh_aca" : "sd_deh_permit";
+  if (sdDehSource && (sdDehSource.record_id || sdDehSource.record_number)) {
+    const dehDate =
+      sdDehSource.signal_date ||
+      sdDehSource.application_date ||
+      sdDehSource.last_updated ||
+      sdDehSource.issue_date;
+    const recordId = sdDehSource.record_id || sdDehSource.record_number;
+    const status = sdDehSource.permit_status || sdDehSource.status;
+    cards.push({
+      type: sdDehKey,
+      date: dehDate || null,
+      sortOrder: 1,
+      render: () => (
+        <div key="sd_deh">
+          <CardHeader icon={ClipboardCheck} title="SD County DEH Permit" date={dehDate} />
+          <p className="text-sm font-medium text-slate-900 mb-1">{recordId}</p>
+          <div className="flex items-center gap-2 flex-wrap text-[11px]">
+            {status && (
+              <StatusBadge
+                status={String(status)}
+                positiveValues={["issued", "active"]}
+                warningValues={["plan in-review", "application in-review", "pending consult"]}
+              />
+            )}
+            {sdDehSource.business_type && (
+              <span className="text-slate-600">{String(sdDehSource.business_type)}</span>
+            )}
+            {sdDehSource.permit_owner_full && (
+              <span className="text-slate-500">
+                owner: {String(sdDehSource.permit_owner_full)}
+              </span>
+            )}
+          </div>
+          <SourceLink source={sdDehKey} record={sdDehSource} />
+        </div>
+      ),
+    });
+  }
+
+  // --- SB County DPH official portal ---
+  const sbOfficial: any = (evidence as any)?.sb_county_official;
+  if (sbOfficial?.facility_id) {
+    const inspDate =
+      sbOfficial.earliest_inspection_date ||
+      sbOfficial.signal_date ||
+      sbOfficial.latest_inspection_date;
+    const insps = Array.isArray(sbOfficial.inspections) ? sbOfficial.inspections : [];
+    cards.push({
+      type: "sb_county_official",
+      date: inspDate || null,
+      sortOrder: 2,
+      render: () => (
+        <div key="sb_official">
+          <CardHeader icon={HeartPulse} title="SB County Health Permit" date={inspDate} />
+          <p className="text-sm font-medium text-slate-900 mb-1">
+            {sbOfficial.facility_name || `Facility ${sbOfficial.facility_id}`}
+          </p>
+          <div className="flex items-center gap-2 flex-wrap text-[11px]">
+            {sbOfficial.pe_description && (
+              <span className="text-slate-600">{String(sbOfficial.pe_description)}</span>
+            )}
+            {insps.length > 0 && (
+              <span className="text-slate-500">{insps.length} inspections</span>
+            )}
+          </div>
+          <SourceLink source="sb_county_official" record={sbOfficial} />
+        </div>
+      ),
+    });
+  }
+
+  // --- SD City development permits ---
+  const sdCity: any = (evidence as any)?.sd_city_dev_permit;
+  if (sdCity?.approval_id || sdCity?.permit_number) {
+    const permitDate =
+      sdCity.issue_date || sdCity.application_date || sdCity.signal_date;
+    cards.push({
+      type: "sd_city_dev_permit",
+      date: permitDate || null,
+      sortOrder: 1,
+      render: () => (
+        <div key="sd_city_permit">
+          <CardHeader icon={HardHat} title="SD City Building Permit" date={permitDate} />
+          <p className="text-sm font-medium text-slate-900 mb-1">
+            {sdCity.approval_id || sdCity.permit_number}
+          </p>
+          {(sdCity.scope || sdCity.description || sdCity.project_scope) && (
+            <p className="text-xs text-slate-700 mb-1.5 leading-snug">
+              {String(sdCity.scope || sdCity.description || sdCity.project_scope).slice(0, 200)}
+            </p>
+          )}
+          <div className="flex items-center gap-2 flex-wrap text-[11px]">
+            {(sdCity.permit_status || sdCity.approval_status) && (
+              <StatusBadge
+                status={String(sdCity.permit_status || sdCity.approval_status)}
+                positiveValues={["issued", "active"]}
+                warningValues={["plan check", "in-review", "submitted"]}
+              />
+            )}
+            {sdCity.permit_holder && (
+              <span className="text-slate-500">holder: {String(sdCity.permit_holder)}</span>
+            )}
+          </div>
+          <SourceLink source="sd_city_dev_permit" record={sdCity} />
+        </div>
+      ),
+    });
+  }
+
+  // --- Chula Vista + Anaheim Accela cases (generic Accela renderer) ---
+  for (const src of ["chula_vista_building", "chula_vista_planning", "anaheim_planning"] as const) {
+    const ev: any = (evidence as any)?.[src];
+    if (!ev?.record_number) continue;
+    const evDate = ev.signal_date || ev.application_date || ev.date;
+    const labelMap: Record<string, string> = {
+      chula_vista_building: "Chula Vista Building",
+      chula_vista_planning: "Chula Vista Planning",
+      anaheim_planning: "Anaheim Planning",
+    };
+    const Icon = src.includes("building") ? HardHat : Gavel;
+    const sourceCopy: string = src;
+    const evCopy = ev;
+    cards.push({
+      type: src,
+      date: evDate || null,
+      sortOrder: 2,
+      render: () => (
+        <div key={sourceCopy}>
+          <CardHeader icon={Icon} title={labelMap[sourceCopy]} date={evDate} />
+          <p className="text-sm font-medium text-slate-900 mb-1">
+            {evCopy.record_number}
+          </p>
+          {(evCopy.description || evCopy.project_description) && (
+            <p className="text-xs text-slate-700 mb-1.5 leading-snug">
+              {String(evCopy.description || evCopy.project_description).slice(0, 200)}
+            </p>
+          )}
+          {evCopy.status && (
+            <div className="text-[11px]">
+              <StatusBadge
+                status={String(evCopy.status)}
+                positiveValues={["issued", "active"]}
+                warningValues={["in review", "submitted", "pending"]}
+              />
+            </div>
+          )}
+          <SourceLink source={sourceCopy} record={evCopy} />
         </div>
       ),
     });
