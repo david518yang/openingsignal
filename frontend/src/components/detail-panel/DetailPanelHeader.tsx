@@ -9,7 +9,6 @@ import {
   getRestaurantOpeningPill,
   OPENING_PILL_STYLES,
 } from "@/lib/opening-estimate";
-import { SignalStrengthIndicator } from "../SignalStrengthIndicator";
 import { PipelineStageBadge } from "../PipelineStageBadge";
 import { Badge } from "../ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
@@ -29,11 +28,6 @@ import {
 
 interface DetailPanelHeaderProps {
   restaurant: Restaurant;
-  signalBreakdown: {
-    overall: any;
-    score: number;
-    signals: any[];
-  };
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
   isSaved: boolean;
   isSavePending: boolean;
@@ -103,7 +97,6 @@ function getZoningMeta(restaurant: Restaurant): {
 
 export function DetailPanelHeader({
   restaurant,
-  signalBreakdown,
   onPipelineChange,
   isSaved,
   isSavePending,
@@ -306,12 +299,6 @@ export function DetailPanelHeader({
       {/* Row 4: Status left, actions right */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <SignalStrengthIndicator
-            strength={signalBreakdown.overall}
-            showLabel
-            size="sm"
-          />
-
           {showOpeningPill && (
             <Tooltip>
               <TooltipTrigger asChild>

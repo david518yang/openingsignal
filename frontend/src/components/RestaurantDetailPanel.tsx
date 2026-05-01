@@ -3,7 +3,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Restaurant } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { calculateSignalStrength } from "@/lib/signal-strength";
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
@@ -64,11 +63,6 @@ export function RestaurantDetailPanel({
       });
   }, [restaurant]);
 
-  const signalBreakdown = useMemo(
-    () => (restaurant ? calculateSignalStrength(restaurant) : null),
-    [restaurant]
-  );
-
   const allPeople = useMemo(
     () => (restaurant ? collectAllPeople(restaurant) : []),
     [restaurant]
@@ -81,7 +75,7 @@ export function RestaurantDetailPanel({
     }
   }, [restaurant]);
 
-  if (!restaurant || !signalBreakdown) return null;
+  if (!restaurant) return null;
 
   const hasPhotoHero = Boolean(
     restaurant.photos?.some((photo) => photo?.public_url)
@@ -116,7 +110,6 @@ export function RestaurantDetailPanel({
 
         <DetailPanelHeader
           restaurant={restaurant}
-          signalBreakdown={signalBreakdown}
           onPipelineChange={onPipelineChange}
           isSaved={isSaved}
           isSavePending={isSavePending}

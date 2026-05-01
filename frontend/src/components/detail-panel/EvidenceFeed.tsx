@@ -2565,9 +2565,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             <p className="text-[11px] text-gray-500 mt-1">{yelpAddr}</p>
           )}
 
-          {/* Review-age context — particularly relevant when verdict is match_open
-              (tells us whether the Yelp listing is brand new vs. long-established). */}
-          {yelpOldest && (
+          {/* Review-age belongs to the lead only when Yelp classified the
+              listing as the open business itself. For predecessor/host/mismatch
+              verdicts, old review history is not part of this rollout. */}
+          {isOpenMatch && yelpOldest && (
             <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px]">
               <span className="text-gray-500">Reviews:</span>
               <span className="text-gray-700">

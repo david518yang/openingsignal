@@ -21,11 +21,7 @@ import {
   Building2,
   Wine,
   ClipboardCheck,
-  TrendingUp,
   CheckCircle2,
-  Sparkles,
-  ArrowUpRight,
-  Zap,
   Clock,
   Gavel,
   Bookmark,
@@ -314,68 +310,6 @@ function SignalIconsCompact({
   );
 }
 
-// Signal strength badge with icon and label
-function SignalStrengthBadge({
-  strength,
-}: {
-  strength: "detected" | "emerging" | "developing" | "imminent" | "ready";
-}) {
-  const config = {
-    detected: {
-      bg: "bg-emerald-50/40",
-      text: "text-emerald-600",
-      border: "border-emerald-200",
-      icon: Sparkles,
-      label: "Detected",
-    },
-    emerging: {
-      bg: "bg-emerald-50/50",
-      text: "text-emerald-600",
-      border: "border-emerald-200",
-      icon: TrendingUp,
-      label: "Emerging",
-    },
-    developing: {
-      bg: "bg-emerald-50/70",
-      text: "text-emerald-700",
-      border: "border-emerald-300",
-      icon: ArrowUpRight,
-      label: "Developing",
-    },
-    imminent: {
-      bg: "bg-emerald-50",
-      text: "text-emerald-700",
-      border: "border-emerald-300",
-      icon: Zap,
-      label: "Imminent",
-    },
-    ready: {
-      bg: "bg-emerald-100",
-      text: "text-emerald-800",
-      border: "border-emerald-400",
-      icon: CheckCircle2,
-      label: "Ready to Open",
-    },
-  };
-
-  const c = config[strength];
-  const Icon = c.icon;
-
-  return (
-    <div
-      className={cn(
-        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium border",
-        c.bg,
-        c.text,
-        c.border
-      )}
-    >
-      <Icon className="w-3 h-3" />
-      <span>{c.label}</span>
-    </div>
-  );
-}
-
 export function RestaurantCardCompact({
   restaurant,
   isSelected = false,
@@ -571,16 +505,9 @@ export function RestaurantCardCompact({
           </div>
         )}
 
-        {/* Signal Strength Section */}
+        {/* Source signal icons only. Opening-stage copy comes from vetted status badges. */}
         <div className="pb-2 mb-2">
-          <div className="flex items-center justify-between gap-2">
-            <SignalStrengthBadge
-              strength={signalBreakdown.overall}
-            />
-            <SignalIconsCompact
-              signals={signalBreakdown.signals}
-            />
-          </div>
+          <SignalIconsCompact signals={signalBreakdown.signals} />
         </div>
 
         {/* Details Section - Phone, Tags, Pipeline */}

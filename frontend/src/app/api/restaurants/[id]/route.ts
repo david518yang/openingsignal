@@ -313,6 +313,285 @@ function parseJsonSafe(value: unknown) {
   }
 }
 
+interface InstagramPhotoSourceCandidate {
+  postUrl: string;
+  imageUrls: string[];
+}
+
+const INSTAGRAM_DIRECT_POST_URL_KEYS = [
+  "post_url",
+  "url",
+  "permalink",
+  "instagram_url",
+  "source_url",
+] as const;
+
+const INSTAGRAM_IMAGE_URL_KEYS = [
+  "stored_image_url",
+  "storage_image_url",
+  "supabase_image_url",
+  "public_image_url",
+  "image_public_url",
+  "image_url",
+  "thumbnail_url",
+  "media_url",
+  "display_url",
+  "cdn_url",
+  "photo_url",
+  "public_url",
+  "source_url",
+] as const;
+
+const INSTAGRAM_IMAGE_ARRAY_KEYS = [
+  "stored_image_urls",
+  "storage_image_urls",
+  "supabase_image_urls",
+  "public_image_urls",
+  "image_urls",
+  "images",
+  "media",
+  "photos",
+  "image_gallery",
+] as const;
+
+function normalizeHttpUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+function isInstagramPostUrl(value: unknown): value is string {
+  const url = normalizeHttpUrl(value);
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    return (
+      host === "instagram.com" &&
+      /^\/(?:p|reel|tv)\//i.test(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isInstagramPhotoSource(source: unknown): boolean {
+  return (
+    typeof source === "string" &&
+    /\b(?:instagram|ig)\b/i.test(source.replace(/[_:.-]+/g, " "))
+  );
+}
+
+function isLikelyExpiringInstagramMediaUrl(value: unknown): boolean {
+  const url = normalizeHttpUrl(value);
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return (
+      host.includes("cdninstagram") ||
+      host.includes("fbcdn.net") ||
+      host.startsWith("scontent") ||
+      host.includes(".scontent")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asUnknownArray(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (value === null || value === undefined) return [];
+  return [value];
+}
+
+function collectInstagramPostUrls(record: Record<string, unknown>): string[] {
+  const urls = new Set<string>();
+  for (const key of INSTAGRAM_DIRECT_POST_URL_KEYS) {
+    const value = record[key];
+    if (isInstagramPostUrl(value)) {
+      urls.add(value.trim());
+    }
+  }
+  return Array.from(urls);
+}
+
+function collectInstagramImageUrls(value: unknown, depth = 0): string[] {
+  const record = asRecord(value);
+  if (!record || depth > 2) return [];
+
+  const urls = new Set<string>();
+  for (const key of INSTAGRAM_IMAGE_URL_KEYS) {
+    const url = normalizeHttpUrl(record[key]);
+    if (url) urls.add(url);
+  }
+
+  for (const key of INSTAGRAM_IMAGE_ARRAY_KEYS) {
+    const entry = record[key];
+    if (!entry) continue;
+    for (const item of asUnknownArray(entry)) {
+      const itemUrl = normalizeHttpUrl(item);
+      if (itemUrl) {
+        urls.add(itemUrl);
+        continue;
+      }
+      for (const nested of collectInstagramImageUrls(item, depth + 1)) {
+        urls.add(nested);
+      }
+    }
+  }
+
+  return Array.from(urls);
+}
+
+function appendInstagramCandidate(
+  candidates: InstagramPhotoSourceCandidate[],
+  postUrl: string,
+  imageUrls: string[]
+) {
+  const existing = candidates.find((candidate) => candidate.postUrl === postUrl);
+  if (existing) {
+    existing.imageUrls = Array.from(new Set(existing.imageUrls.concat(imageUrls)));
+    return;
+  }
+  candidates.push({ postUrl, imageUrls: Array.from(new Set(imageUrls)) });
+}
+
+function collectInstagramCandidatesFromPayload(
+  payload: unknown,
+  candidates: InstagramPhotoSourceCandidate[]
+) {
+  const record = asRecord(payload);
+  if (!record) return;
+
+  const postUrls = collectInstagramPostUrls(record);
+  const imageUrls = collectInstagramImageUrls(record);
+  for (const postUrl of postUrls) {
+    appendInstagramCandidate(candidates, postUrl, imageUrls);
+  }
+
+  for (const nested of asUnknownArray(record.source_posts)) {
+    collectInstagramCandidatesFromPayload(nested, candidates);
+  }
+
+  const coverage = asRecord(record.coverage);
+  if (coverage) {
+    for (const nested of asUnknownArray(coverage.source_posts)) {
+      collectInstagramCandidatesFromPayload(nested, candidates);
+    }
+  }
+
+  const summary = asRecord(record.summary);
+  if (summary) {
+    collectInstagramCandidatesFromPayload(summary.grand_opening_post, candidates);
+  }
+
+  collectInstagramCandidatesFromPayload(record.grand_opening_post, candidates);
+  collectInstagramCandidatesFromPayload(record.latest_post, candidates);
+  collectInstagramCandidatesFromPayload(record.post, candidates);
+}
+
+function collectInstagramPhotoSourceCandidates(
+  evidence: unknown,
+  source: unknown
+): InstagramPhotoSourceCandidate[] {
+  const record = asRecord(evidence);
+  if (!record) return [];
+
+  const normalizedSource = typeof source === "string" ? source.toLowerCase() : "";
+  const evidenceKeys =
+    normalizedSource.includes("instagram_community_feed")
+      ? ["instagram_community_feed"]
+      : normalizedSource.includes("instagram_analysis")
+        ? ["instagram_analysis"]
+        : ["instagram_community_feed", "instagram_analysis"];
+
+  const candidates: InstagramPhotoSourceCandidate[] = [];
+  for (const key of evidenceKeys) {
+    for (const payload of asUnknownArray(record[key])) {
+      collectInstagramCandidatesFromPayload(payload, candidates);
+    }
+  }
+
+  return candidates;
+}
+
+function comparableUrl(value: unknown): string | null {
+  const url = normalizeHttpUrl(value);
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return `${parsed.hostname.toLowerCase()}${parsed.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+function resolveInstagramPostUrlForPhoto(
+  photo: LeadPhotoRow,
+  evidence: unknown
+): string | null {
+  if (isInstagramPostUrl(photo.source_url)) {
+    return photo.source_url.trim();
+  }
+
+  const candidates = collectInstagramPhotoSourceCandidates(evidence, photo.source);
+  if (!candidates.length) return null;
+
+  const photoUrlKeys = [
+    comparableUrl(photo.source_url),
+    comparableUrl(photo.public_url),
+  ].filter(Boolean);
+
+  const matched = candidates.find((candidate) =>
+    candidate.imageUrls.some((imageUrl) =>
+      photoUrlKeys.includes(comparableUrl(imageUrl))
+    )
+  );
+  if (matched) return matched.postUrl;
+
+  const hasExpiringMediaUrl =
+    Boolean(photo.source_url_expires_at) ||
+    isLikelyExpiringInstagramMediaUrl(photo.source_url);
+  if (hasExpiringMediaUrl && candidates.length === 1) {
+    return candidates[0].postUrl;
+  }
+
+  return null;
+}
+
+function enrichLeadPhotoSourceUrls(
+  photos: LeadPhotoRow[],
+  evidence: unknown
+): LeadPhotoRow[] {
+  if (!photos.length || !evidence) return photos;
+
+  return photos.map((photo) => {
+    if (!isInstagramPhotoSource(photo.source)) return photo;
+    const postUrl = resolveInstagramPostUrlForPhoto(photo, evidence);
+    if (!postUrl) return photo;
+    return {
+      ...photo,
+      source_url: postUrl,
+      source_url_expires_at: null,
+    };
+  });
+}
+
 async function loadLeadPhotos(
   supabaseServer: ReturnType<typeof createServerClient>,
   restaurantId: string
@@ -652,7 +931,10 @@ export async function GET(
 
     // Stored photos for the hero card and visual evidence blocks. Server-side
     // filter to is_useful so classifier-rejected images never reach the panel.
-    const photoRows = await loadLeadPhotos(supabaseServer, id);
+    const photoRows = enrichLeadPhotoSourceUrls(
+      await loadLeadPhotos(supabaseServer, id),
+      mergedEvidence
+    );
 
     const normalized = normalizeRestaurantRow(data, mergedEvidence ?? undefined);
     return NextResponse.json({

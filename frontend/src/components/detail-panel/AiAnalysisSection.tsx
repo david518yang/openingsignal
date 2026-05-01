@@ -46,6 +46,94 @@ function toCleanString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function normalizeToken(value: unknown): string {
+  return typeof value === "string"
+    ? value.trim().toLowerCase().replace(/[\s-]+/g, "_")
+    : "";
+}
+
+function hasTrueFlag(record: Record<string, unknown>, keys: string[]): boolean {
+  return keys.some((key) => record[key] === true);
+}
+
+function hasExplicitFalseMatch(record: Record<string, unknown>, keys: string[]): boolean {
+  return keys.some((key) => record[key] === false);
+}
+
+function hasMisleadingListingVerdict(record: Record<string, unknown>): boolean {
+  const verdict = [
+    record.verdict,
+    record.match_verdict,
+    record.listing_verdict,
+    record.relationship,
+    record.classification,
+    record.match_status,
+  ]
+    .map(normalizeToken)
+    .find(Boolean);
+
+  if (!verdict) return false;
+  return [
+    "predecessor",
+    "closed_predecessor",
+    "different_tenant",
+    "host_venue",
+    "suite_mismatch",
+    "no_match",
+    "mismatch",
+    "match_closed",
+  ].some((term) => verdict.includes(term));
+}
+
+function isOfficialGoogleMapsRecord(record: Record<string, unknown>): boolean {
+  if (record.found !== true && !record.place_id && !record.cid) return false;
+
+  const status = normalizeToken(record.business_status);
+  if (status === "closed_permanently" || status === "closed_temporarily") {
+    return false;
+  }
+
+  if (
+    hasTrueFlag(record, [
+      "city_mismatch",
+      "address_mismatch",
+      "name_mismatch",
+      "is_predecessor",
+      "predecessor",
+      "closed_predecessor",
+      "is_closed_predecessor",
+      "different_tenant",
+      "is_different_tenant",
+      "host_venue",
+    ])
+  ) {
+    return false;
+  }
+
+  if (
+    hasExplicitFalseMatch(record, [
+      "matches_lead",
+      "lead_match",
+      "is_match",
+      "name_matches",
+      "address_matches",
+      "same_business",
+      "official_match",
+    ])
+  ) {
+    return false;
+  }
+
+  return !hasMisleadingListingVerdict(record);
+}
+
+function isOfficialYelpRecord(record: Record<string, unknown>): boolean {
+  if (normalizeToken(record.verdict) !== "match_open") return false;
+  if (record.addresses_match === false || record.name_matches === false) return false;
+  const closedStatus = normalizeToken(record.closed_status);
+  return !closedStatus || closedStatus === "open";
+}
+
 function titleize(value: string | null | undefined): string | null {
   if (!value) return null;
   const normalized = value.replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
@@ -75,16 +163,14 @@ function getExternalPublicName(restaurant: Restaurant): string | null {
   const evidence = asRecord(restaurant.evidence);
   const yelp = asRecord(evidence.yelp_listing);
   const yelpName = toCleanString(yelp.name);
-  const yelpVerdict = toCleanString(yelp.verdict)?.toLowerCase() || "";
 
-  if (yelpName && (yelpVerdict.includes("match") || yelpVerdict.includes("open"))) {
+  if (yelpName && isOfficialYelpRecord(yelp)) {
     return yelpName;
   }
 
   const googleMaps = asRecord(evidence.google_maps);
   const mapsName = toCleanString(googleMaps.name);
-  const mapsFound = googleMaps.found === true || Boolean(googleMaps.place_id || googleMaps.cid);
-  if (mapsName && mapsFound && googleMaps.city_mismatch !== true) {
+  if (mapsName && isOfficialGoogleMapsRecord(googleMaps)) {
     return mapsName;
   }
 
@@ -211,14 +297,8 @@ function getEvidenceSignals(restaurant: Restaurant): string[] {
         asArray(restaurant.alcohol_license_details).length > 0
     )
   );
-  add(
-    "Maps/Yelp",
-    Boolean(
-      asRecord(evidence.google_maps).found ||
-        asRecord(evidence.yelp_listing).url ||
-        restaurant.signal_yelp
-    )
-  );
+  add("Google listing", isOfficialGoogleMapsRecord(asRecord(evidence.google_maps)));
+  add("Yelp open match", isOfficialYelpRecord(asRecord(evidence.yelp_listing)));
   add(
     "Web/media",
     Boolean(
