@@ -52,6 +52,18 @@ function canonicalEvidenceSource(source: string): string {
     }
   }
   if (normalized === "health_inspections") return "health_inspection";
+  if (normalized === "building_permit") return "building_permits";
+  if (normalized === "bakersfield_pdf" || normalized === "burbank_pdf") {
+    return "business_license";
+  }
+  if (normalized === "ca_sos_filing") return "ca_sos";
+  if (normalized === "google_maps_manual") return "google_maps";
+  if (normalized === "instagram_manual") return "instagram";
+  if (normalized.startsWith("matt_overlay_v13_")) return "web_presence";
+  if (normalized === "social_media" || normalized === "website_contacts") {
+    return "web_presence";
+  }
+  if (normalized === "web_search") return "web_research";
   return normalized;
 }
 
@@ -72,6 +84,7 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   // object (never an array) so EvidenceFeed.tsx can safely read .verdict /
   // .url / .slug without type-guarding for array form.
   "yelp_listing",
+  "instagram",
   // instagram_community_feed has UNIQUE (restaurant_id, source) too —
   // one row per restaurant with the latest @<aggregator> post that
   // mentions it.
@@ -101,6 +114,7 @@ function detectWebsiteUrl(payload: Record<string, unknown>): string | null {
       : null;
 
   const candidates = [
+    payload?.has_website,
     payload?.website_url,
     payload?.website,
     payload?.url,
@@ -142,8 +156,120 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     Object.prototype.hasOwnProperty.call(payload, "news_articles") ||
     Object.prototype.hasOwnProperty.call(payload, "delivery_apps");
 
+  const socialMediaRaw = payload.social_media;
+  const socialMediaIsCanonicalObject =
+    socialMediaRaw &&
+    typeof socialMediaRaw === "object" &&
+    !Array.isArray(socialMediaRaw);
+
+  const directUrlArray = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? (value as unknown[])
+          .map(toStringValue)
+          .filter((url): url is string => Boolean(url))
+      : [];
+  const directWebsiteUrls = [
+    ...directUrlArray(payload.websites),
+    ...directUrlArray(payload.website_urls),
+  ];
+  const directSocialMedia: Record<string, { url: string; handle?: string }> = {};
+  for (const [platform, value] of [
+    ["instagram", payload.instagram_urls],
+    ["facebook", payload.facebook_urls],
+    ["yelp", payload.yelp_urls],
+    ["tiktok", payload.tiktok_urls],
+    ["twitter", payload.twitter_urls ?? payload.x_urls],
+  ] as const) {
+    const firstUrl = directUrlArray(value)[0];
+    if (!firstUrl) continue;
+    const normalizedUrl = firstUrl.startsWith("http") ? firstUrl : `https://${firstUrl}`;
+    directSocialMedia[platform] = {
+      url: normalizedUrl,
+      handle: toHandleFromUrl(normalizedUrl),
+    };
+  }
+
+  if (
+    !hasCanonicalShape &&
+    (directWebsiteUrls.length > 0 || Object.keys(directSocialMedia).length > 0)
+  ) {
+    const websiteUrl = directWebsiteUrls[0];
+    return {
+      ...payload,
+      social_media: directSocialMedia,
+      official_website: websiteUrl
+        ? {
+            url: websiteUrl.startsWith("http") ? websiteUrl : `https://${websiteUrl}`,
+            title: "Official Website",
+          }
+        : undefined,
+    };
+  }
+
+  if (hasCanonicalShape && socialMediaIsCanonicalObject) {
+    const officialWebsiteUrl = detectWebsiteUrl(payload);
+    if (
+      officialWebsiteUrl &&
+      !Object.prototype.hasOwnProperty.call(payload, "official_website")
+    ) {
+      return {
+        ...payload,
+        official_website: {
+          url: officialWebsiteUrl.startsWith("http")
+            ? officialWebsiteUrl
+            : `https://${officialWebsiteUrl}`,
+          title: "Official Website",
+        },
+      };
+    }
+  }
+
   if (hasCanonicalShape) {
-    return payload;
+    const socialMedia: Record<string, { url: string; handle?: string }> = {};
+    if (Array.isArray(socialMediaRaw)) {
+      for (const item of socialMediaRaw) {
+        const rawUrl = toStringValue(item);
+        if (!rawUrl) continue;
+        const normalizedUrl = rawUrl.startsWith("http")
+          ? rawUrl
+          : `https://${rawUrl}`;
+        let platform = "website";
+        try {
+          const host = new URL(normalizedUrl).hostname
+            .replace(/^www\./, "")
+            .toLowerCase();
+          platform = host.split(".")[0] || "website";
+          if (host === "x.com") platform = "x";
+        } catch {
+          // Keep the generic key; malformed URLs are filtered below.
+        }
+        socialMedia[platform] = {
+          url: normalizedUrl,
+          handle: toHandleFromUrl(normalizedUrl),
+        };
+      }
+    }
+
+    const officialWebsiteUrl = detectWebsiteUrl(payload);
+    if (Object.keys(socialMedia).length === 0 && !officialWebsiteUrl) {
+      return payload;
+    }
+
+    return {
+      ...payload,
+      social_media: socialMediaIsCanonicalObject
+        ? socialMediaRaw
+        : socialMedia,
+      official_website:
+        officialWebsiteUrl
+          ? {
+              url: officialWebsiteUrl.startsWith("http")
+                ? officialWebsiteUrl
+                : `https://${officialWebsiteUrl}`,
+              title: "Official Website",
+            }
+          : payload.official_website,
+    };
   }
 
   const socialPlatforms = Array.isArray(payload.social_platforms)
