@@ -77,7 +77,6 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "web_presence",
   "web_research",
   "fbn_filing",
-  "manual_audit",
   "opening_analysis",
   // yelp_listing enforces UNIQUE (restaurant_id, source) at the DB level —
   // treating it as a singleton guarantees evidence.yelp_listing is always an
@@ -94,6 +93,11 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
 const MULTI_EVIDENCE_SOURCES = new Set([
   "abc_key_people",
   "media_feed",
+]);
+
+const HIDDEN_EVIDENCE_SOURCES = new Set([
+  "manual_audit",
+  "manual_context",
 ]);
 
 interface VerifiedSourceInput {
@@ -780,6 +784,7 @@ function mergeEvidenceRows(
   for (const row of sortedRows) {
     const source = canonicalEvidenceSource(String(row.source ?? "").trim());
     if (!source) continue;
+    if (HIDDEN_EVIDENCE_SOURCES.has(source)) continue;
 
     const parsed = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
     if (parsed === null) continue;

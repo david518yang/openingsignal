@@ -551,6 +551,7 @@ export class RestaurantAPI {
 export interface ContactEnrichmentResult {
   cached: boolean;
   matched: boolean;
+  has_direct_contact?: boolean;
   phone: string | null;
   email: string | null;
   phone_type: string | null;
