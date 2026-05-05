@@ -51,11 +51,15 @@ export default function EvidenceGalleryPage({
   searchParams?: { group?: string };
 }) {
   const selectedGroup = searchParams?.group;
-  const examples = (data.examples as Example[]).filter(
+  // The JSON snapshot contains nullable fields (e.g. business_entity_name)
+  // that don't structurally match the Restaurant type's `string | undefined`.
+  // The runtime renderer handles null fine, so cast through `unknown`.
+  const allExamples = data.examples as unknown as Example[];
+  const examples = allExamples.filter(
     (example) => !selectedGroup || example.group === selectedGroup
   );
   const groups = GROUP_ORDER.filter((group) =>
-    (data.examples as Example[]).some((example) => example.group === group)
+    allExamples.some((example) => example.group === group)
   );
 
   return (
