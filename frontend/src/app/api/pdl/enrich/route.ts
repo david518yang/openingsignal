@@ -50,6 +50,12 @@ type EnrichmentAccessProfile = {
   subscription_status?: string | null;
 } | null;
 
+interface PriorContactAccess {
+  exists: boolean;
+  hasDirectContact: boolean;
+  personName?: string;
+}
+
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
   if (typeof value === "object") return value;
@@ -126,6 +132,157 @@ function isMissingTableError(error: unknown, tableName: string): boolean {
   const code = String((error as { code?: unknown }).code || "");
   const message = String((error as { message?: unknown }).message || "");
   return code === "42P01" || message.includes(`relation \"${tableName}\" does not exist`);
+}
+
+function isMissingColumnError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = String((error as { code?: unknown }).code || "");
+  const message = String((error as { message?: unknown }).message || "");
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    (message.includes("column") && message.includes("does not exist")) ||
+    (message.includes("Could not find") && message.includes("column"))
+  );
+}
+
+function hasDirectContact(phone: unknown, email: unknown): boolean {
+  return Boolean(
+    (typeof phone === "string" && phone.trim()) ||
+      (typeof email === "string" && email.trim())
+  );
+}
+
+function buildUserContactAccessRow(params: {
+  userId: string;
+  restaurantId: string | number;
+  personName: string;
+  phone: string | null;
+  email: string | null;
+  phoneType: string | null;
+  carrier: string | null;
+  carrierType: string | null;
+  sources: string[];
+  confidence: number;
+  retrievedAt: string;
+  verificationGrade: TrestleContactGrade | null;
+  providerAgreement: "unanimous" | "partial" | "conflicting" | "single_source" | null;
+  unlockedAt?: string;
+}): Record<string, unknown> {
+  return {
+    user_id: params.userId,
+    restaurant_id: String(params.restaurantId),
+    person_name: params.personName,
+    phone: params.phone,
+    email: params.email,
+    phone_type: params.phoneType,
+    carrier: params.carrier,
+    carrier_type: params.carrierType,
+    sources: params.sources,
+    confidence: params.confidence,
+    retrieved_at: params.retrievedAt,
+    verification_grade:
+      params.verificationGrade && params.verificationGrade !== "unknown"
+        ? params.verificationGrade
+        : null,
+    provider_agreement: params.providerAgreement,
+    has_direct_contact: hasDirectContact(params.phone, params.email),
+    updated_at: new Date().toISOString(),
+    ...(params.unlockedAt ? { unlocked_at: params.unlockedAt } : {}),
+  };
+}
+
+async function getPriorContactAccess(
+  supabase: SupabaseClient,
+  userId: string,
+  restaurantId: string | number,
+  personName: string
+): Promise<PriorContactAccess> {
+  const query = supabase
+    .from("user_contact_enrichments")
+    .select("person_name, has_direct_contact, phone, email")
+    .eq("user_id", userId)
+    .eq("restaurant_id", String(restaurantId))
+    .eq("person_name", String(personName))
+    .maybeSingle();
+
+  const { data, error } = await query;
+  if (!error) {
+    const row = (data || null) as Record<string, unknown> | null;
+    if (!row) {
+      const nearby = await supabase
+        .from("user_contact_enrichments")
+        .select("person_name, has_direct_contact, phone, email")
+        .eq("user_id", userId)
+        .eq("restaurant_id", String(restaurantId));
+      const match = ((nearby.data || []) as Array<Record<string, unknown>>).find(
+        (candidate) =>
+          namesLikelyMatch(String(candidate.person_name || ""), String(personName))
+      );
+      if (match) {
+        return {
+          exists: true,
+          hasDirectContact: Boolean(
+            match.has_direct_contact === true ||
+              hasDirectContact(match.phone, match.email)
+          ),
+          personName: String(match.person_name || personName),
+        };
+      }
+    }
+    return {
+      exists: Boolean(row),
+      hasDirectContact: Boolean(
+        row?.has_direct_contact === true || hasDirectContact(row?.phone, row?.email)
+      ),
+      personName: row ? String(row.person_name || personName) : undefined,
+    };
+  }
+
+  if (!isMissingColumnError(error)) {
+    return { exists: false, hasDirectContact: false };
+  }
+
+  const fallback = await supabase
+    .from("user_contact_enrichments")
+    .select("user_id")
+    .eq("user_id", userId)
+    .eq("restaurant_id", String(restaurantId))
+    .eq("person_name", String(personName))
+    .maybeSingle();
+
+  return {
+    exists: Boolean(fallback.data),
+    // Before the payload columns existed, a row meant the contact was already
+    // unlocked. Treat it as direct access so users are not charged twice.
+    hasDirectContact: Boolean(fallback.data),
+    personName: fallback.data ? String(personName) : undefined,
+  };
+}
+
+async function upsertUserContactAccess(
+  supabase: SupabaseClient,
+  row: Record<string, unknown>
+) {
+  const { error } = await supabase
+    .from("user_contact_enrichments")
+    .upsert(row, { onConflict: "user_id,restaurant_id,person_name" });
+  if (!error) return;
+  if (!isMissingColumnError(error)) {
+    throw new Error(`Failed to record enrichment access: ${error.message}`);
+  }
+
+  const fallback = {
+    user_id: row.user_id,
+    restaurant_id: row.restaurant_id,
+    person_name: row.person_name,
+  };
+  const { error: fallbackError } = await supabase
+    .from("user_contact_enrichments")
+    .upsert(fallback, { onConflict: "user_id,restaurant_id,person_name" });
+  if (fallbackError) {
+    throw new Error(`Failed to record enrichment access: ${fallbackError.message}`);
+  }
 }
 
 function normalizeTier(value: unknown): EnrichmentAccessTier {
@@ -455,8 +612,8 @@ function findPersonInSources(
 }
 
 /**
- * Get the current month's enrichment count from user_contact_enrichments (source of truth).
- * Uses a Postgres RPC that counts rows with created_at >= start of current UTC month.
+ * Get the current month's direct-contact unlock count from user_contact_enrichments.
+ * The database RPC owns the exact month boundary and direct-contact criteria.
  * Throws on error so callers fail closed (return 500, not stale data).
  */
 async function getMonthlyEnrichmentCount(
@@ -592,25 +749,55 @@ export async function POST(request: NextRequest) {
         ? (person.contact_info as JsonRecord)
         : null;
 
-    // Source of truth: count enrichments from user_contact_enrichments table.
-    // The RPC counts rows with created_at >= start of current UTC month.
+    // Source of truth: count direct contact unlocks from
+    // user_contact_enrichments. Provider matches without a phone/email are
+    // logged for cost analytics, but do not consume the user's visible quota.
     const currentCount = await getMonthlyEnrichmentCount(supabase, user.id);
     const lookupLimit = getLookupLimitForTier(profile as EnrichmentAccessProfile);
+    const priorAccess = await getPriorContactAccess(
+      supabase,
+      user.id,
+      restaurantId,
+      String(personName)
+    );
+    const accessPersonName = priorAccess.personName || String(personName);
 
-    if (sourceColumn && (person.retrieved_at || person.pdl_lookup_at)) {
-      const cachedMatched = Boolean(person.phone || person.email);
+    const cachedPhone = typeof person.phone === "string" ? person.phone : null;
+    const cachedEmail = typeof person.email === "string" ? person.email : null;
+    const cachedHasDirectContact = hasDirectContact(cachedPhone, cachedEmail);
 
-      const { data: priorAccess } = await supabase
-        .from("user_contact_enrichments")
-        .select("user_id")
-        .eq("user_id", user.id)
-        .eq("restaurant_id", String(restaurantId))
-        .eq("person_name", String(personName))
-        .maybeSingle();
+    if (
+      sourceColumn &&
+      (person.retrieved_at || person.pdl_lookup_at) &&
+      cachedHasDirectContact
+    ) {
+      const cachedSources = Array.isArray(person.sources)
+        ? person.sources.map((source) => String(source || "")).filter(Boolean)
+        : [];
+      const cachedRetrievedAt = String(person.retrieved_at || person.pdl_lookup_at);
+      const cachedVerificationGrade =
+        person.verification_grade === "A" ||
+        person.verification_grade === "B" ||
+        person.verification_grade === "C" ||
+        person.verification_grade === "D" ||
+        person.verification_grade === "F"
+          ? (person.verification_grade as TrestleContactGrade)
+          : null;
+      const cachedProviderAgreement =
+        person.provider_agreement === "unanimous" ||
+        person.provider_agreement === "partial" ||
+        person.provider_agreement === "conflicting" ||
+        person.provider_agreement === "single_source"
+          ? (person.provider_agreement as
+              | "unanimous"
+              | "partial"
+              | "conflicting"
+              | "single_source")
+          : null;
 
       // Only bill on first reveal of a contact with data, not on re-clicks.
       let nextLookupCount = currentCount;
-      const shouldBillCachedReveal = !priorAccess && cachedMatched;
+      const shouldBillCachedReveal = !priorAccess.hasDirectContact;
       if (shouldBillCachedReveal) {
         if (currentCount >= lookupLimit) {
           return NextResponse.json(
@@ -624,37 +811,69 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        // The upsert into user_contact_enrichments IS the count increment.
-        const { error: uceError } = await supabase
-          .from("user_contact_enrichments")
-          .upsert(
-            {
-              user_id: user.id,
-              restaurant_id: String(restaurantId),
-              person_name: String(personName),
-            },
-            { onConflict: "user_id,restaurant_id,person_name" }
-          );
-        if (uceError) {
-          throw new Error(`Failed to record enrichment access: ${uceError.message}`);
-        }
+        await upsertUserContactAccess(
+          supabase,
+          buildUserContactAccessRow({
+            userId: user.id,
+            restaurantId,
+            personName: accessPersonName,
+            phone: cachedPhone,
+            email: cachedEmail,
+            phoneType: typeof person.phone_type === "string" ? person.phone_type : null,
+            carrier: typeof person.carrier === "string" ? person.carrier : null,
+            carrierType:
+              typeof person.carrier_type === "string" ? person.carrier_type : null,
+            sources: cachedSources,
+            confidence: typeof person.confidence === "number" ? person.confidence : 0,
+            retrievedAt: cachedRetrievedAt,
+            verificationGrade: cachedVerificationGrade,
+            providerAgreement: cachedProviderAgreement,
+            unlockedAt: new Date().toISOString(),
+          })
+        );
         nextLookupCount = currentCount + 1;
         await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+      } else if (priorAccess.exists) {
+        await upsertUserContactAccess(
+          supabase,
+          buildUserContactAccessRow({
+            userId: user.id,
+            restaurantId,
+            personName: accessPersonName,
+            phone: cachedPhone,
+            email: cachedEmail,
+            phoneType: typeof person.phone_type === "string" ? person.phone_type : null,
+            carrier: typeof person.carrier === "string" ? person.carrier : null,
+            carrierType:
+              typeof person.carrier_type === "string" ? person.carrier_type : null,
+            sources: cachedSources,
+            confidence: typeof person.confidence === "number" ? person.confidence : 0,
+            retrievedAt: cachedRetrievedAt,
+            verificationGrade: cachedVerificationGrade,
+            providerAgreement: cachedProviderAgreement,
+          })
+        );
       }
 
       return NextResponse.json({
         cached: true,
-        matched: cachedMatched,
-        phone: typeof person.phone === "string" ? person.phone : null,
-        email: typeof person.email === "string" ? person.email : null,
+        matched: cachedHasDirectContact,
+        has_direct_contact: cachedHasDirectContact,
+        phone: cachedPhone,
+        email: cachedEmail,
         phone_type: person.phone_type || null,
         carrier: person.carrier || null,
         carrier_type: person.carrier_type || null,
-        sources: Array.isArray(person.sources) ? person.sources : [],
+        sources: cachedSources,
         confidence: typeof person.confidence === "number" ? person.confidence : 0,
-        retrieved_at: person.retrieved_at || person.pdl_lookup_at || null,
+        retrieved_at: cachedRetrievedAt,
         lookupCount: nextLookupCount,
         lookupLimit,
+        verified:
+          cachedVerificationGrade === "A" ||
+          cachedVerificationGrade === "B",
+        verification_grade: cachedVerificationGrade,
+        provider_agreement: cachedProviderAgreement,
       });
     }
 
@@ -798,6 +1017,14 @@ export async function POST(request: NextRequest) {
         (searchbugResult.attempt.matched ||
           searchbugResult.phones.length > 0 ||
           searchbugResult.emails.length > 0)
+    );
+    const pdlReturnedDirectContact = Boolean(
+      pdlMatched &&
+        (effectivePdlResult.phones.length > 0 || effectivePdlResult.emails.length > 0)
+    );
+    const searchbugReturnedDirectContact = Boolean(
+      searchbugResult &&
+        (searchbugResult.phones.length > 0 || searchbugResult.emails.length > 0)
     );
 
     // ── Merge phones from all providers ──
@@ -1122,16 +1349,19 @@ export async function POST(request: NextRequest) {
 
     const lookedUpAt = new Date().toISOString();
     const isVerified = verificationGrade === "A" || verificationGrade === "B";
+    const responseBestPhoneKey = normalizeDigits(bestPhone);
+    const responseBestPhoneEntry = responseBestPhoneKey
+      ? mergedPhoneMap.get(responseBestPhoneKey)
+      : null;
+    const responseSources: string[] = [];
+    if (pdlReturnedDirectContact) responseSources.push("pdl");
+    if (searchbugReturnedDirectContact) responseSources.push("searchbug");
+    if (isVerified) responseSources.push("trestle_verified");
+    const responseConfidence =
+      bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0;
+    const foundDirectContact = hasDirectContact(bestPhone, bestEmail);
 
     if (sourceColumn && people && personIndex >= 0) {
-      const sources: string[] = [];
-      if (pdlMatched) sources.push("pdl");
-      if (searchbugMatched) sources.push("searchbug");
-      if (isVerified) sources.push("trestle_verified");
-
-      const bestPhoneKey = normalizeDigits(bestPhone);
-      const bestPhoneEntry = bestPhoneKey ? mergedPhoneMap.get(bestPhoneKey) : null;
-
       people[personIndex] = {
         name: person.name,
         roles: person.roles,
@@ -1140,10 +1370,10 @@ export async function POST(request: NextRequest) {
         phone: bestPhone || null,
         email: bestEmail || null,
         phone_type: bestPhoneType || null,
-        carrier: bestPhoneEntry?.carrier || null,
-        carrier_type: bestPhoneEntry?.carrier_type || null,
-        sources,
-        confidence: bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0,
+        carrier: responseBestPhoneEntry?.carrier || null,
+        carrier_type: responseBestPhoneEntry?.carrier_type || null,
+        sources: responseSources,
+        confidence: responseConfidence,
         retrieved_at: lookedUpAt,
         verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
         provider_agreement: providerAgreement,
@@ -1159,41 +1389,61 @@ export async function POST(request: NextRequest) {
     }
 
     // Only record access and count against quota when we actually found contact info.
-    // Non-matched enrichments don't create rows, so COUNT(*) = billable count.
-    const didMatch = pdlMatched || searchbugMatched;
+    // Provider-only matches and availability-only responses are logged above,
+    // but do not consume the user's visible enrichment allowance.
+    const didMatch = foundDirectContact;
     let nextLookupCount = currentCount;
     if (didMatch) {
-      const { error: uceError } = await supabase
-        .from("user_contact_enrichments")
-        .upsert(
-          { user_id: user.id, restaurant_id: String(restaurantId), person_name: String(personName) },
-          { onConflict: "user_id,restaurant_id,person_name" }
-        );
-      if (uceError) {
-        throw new Error(`Failed to record enrichment access: ${uceError.message}`);
+      const shouldCountDirectUnlock = !priorAccess.hasDirectContact;
+      if (shouldCountDirectUnlock) {
+        if (currentCount >= lookupLimit) {
+          return NextResponse.json(
+            {
+              error: "Monthly enrichment limit reached",
+              code: "LOOKUP_LIMIT_REACHED",
+              lookupCount: currentCount,
+              lookupLimit,
+            },
+            { status: 429 }
+          );
+        }
+        nextLookupCount = currentCount + 1;
       }
-      nextLookupCount = currentCount + 1;
-      await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+      await upsertUserContactAccess(
+        supabase,
+        buildUserContactAccessRow({
+          userId: user.id,
+          restaurantId,
+          personName: accessPersonName,
+          phone: bestPhone || null,
+          email: bestEmail || null,
+          phoneType: bestPhoneType || null,
+          carrier: responseBestPhoneEntry?.carrier || null,
+          carrierType: responseBestPhoneEntry?.carrier_type || null,
+          sources: responseSources,
+          confidence: responseConfidence,
+          retrievedAt: lookedUpAt,
+          verificationGrade: verificationGrade !== "unknown" ? verificationGrade : null,
+          providerAgreement,
+          unlockedAt: shouldCountDirectUnlock ? lookedUpAt : undefined,
+        })
+      );
+      if (shouldCountDirectUnlock) {
+        await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+      }
     }
-
-    const responseSources: string[] = [];
-    if (pdlMatched) responseSources.push("pdl");
-    if (searchbugMatched) responseSources.push("searchbug");
-    if (isVerified) responseSources.push("trestle_verified");
-
-    const responseBestPhoneKey = normalizeDigits(bestPhone);
-    const responseBestPhoneEntry = responseBestPhoneKey ? mergedPhoneMap.get(responseBestPhoneKey) : null;
 
     return NextResponse.json({
       cached: false,
       matched: didMatch,
+      has_direct_contact: foundDirectContact,
       phone: bestPhone || null,
       email: bestEmail || null,
       phone_type: bestPhoneType || null,
       carrier: responseBestPhoneEntry?.carrier || null,
       carrier_type: responseBestPhoneEntry?.carrier_type || null,
       sources: responseSources,
-      confidence: bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0,
+      confidence: responseConfidence,
       retrieved_at: lookedUpAt,
       lookupCount: nextLookupCount,
       lookupLimit,
