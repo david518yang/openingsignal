@@ -8,14 +8,25 @@ export function cn(...inputs: ClassValue[]) {
 /**
  * Public app base URL used for absolute redirects (OAuth/email links, etc).
  *
- * ALWAYS prefers window.location.origin on the client to ensure local dev
- * and staging environments work correctly without hardcoded production URLs.
+ * ALWAYS prefers the browser origin on the client to ensure local dev and
+ * staging environments work correctly without hardcoded production URLs.
+ * For loopback dev URLs, normalize 127.0.0.1 / 0.0.0.0 to localhost because
+ * OAuth providers commonly allowlist localhost callbacks but not every
+ * numeric loopback host variant.
  * Only falls back to NEXT_PUBLIC_APP_URL for server-side rendering.
  */
 export function getPublicAppUrl(): string {
-  // Always prefer the actual browser origin on the client
-  // This ensures localhost, staging, and production all work correctly
   if (typeof window !== "undefined" && window.location?.origin) {
+    const { hostname, port, protocol } = window.location;
+    if (
+      hostname === "127.0.0.1" ||
+      hostname === "0.0.0.0" ||
+      hostname === "[::1]" ||
+      hostname === "::1"
+    ) {
+      return `${protocol}//localhost${port ? `:${port}` : ""}`;
+    }
+
     return window.location.origin;
   }
 
