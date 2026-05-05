@@ -10,6 +10,16 @@ import { TooltipProvider } from "../components/ui/tooltip";
 import { Toaster } from "../components/ui/sonner";
 import "./globals.css";
 
+const configuredSiteUrl = process.env.NEXT_PUBLIC_APP_URL;
+const siteUrl = configuredSiteUrl?.startsWith("https://")
+  ? configuredSiteUrl
+  : "https://openingsignal.com";
+const siteDescription =
+  "Find upcoming restaurant openings in Los Angeles with POS sales opportunities";
+const faviconSvg = "/icon.svg";
+const faviconPng = "/favicon-192.png";
+const appleTouchIcon = "/apple-touch-icon.png";
+
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -25,17 +35,53 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "OpeningSignal",
-  description:
-    "Find upcoming restaurant openings in Los Angeles with POS sales opportunities",
+  description: siteDescription,
+  alternates: {
+    canonical: "/",
+  },
   icons: {
     icon: [
       {
-        url: "/icon.svg",
+        url: faviconSvg,
         type: "image/svg+xml",
       },
+      {
+        url: faviconPng,
+        type: "image/png",
+        sizes: "192x192",
+      },
     ],
-    shortcut: "/icon.svg",
+    shortcut: faviconSvg,
+    apple: [
+      {
+        url: appleTouchIcon,
+        type: "image/png",
+        sizes: "180x180",
+      },
+    ],
+  },
+  openGraph: {
+    title: "OpeningSignal",
+    description: siteDescription,
+    url: "/",
+    siteName: "OpeningSignal",
+    type: "website",
+    images: [
+      {
+        url: faviconPng,
+        width: 192,
+        height: 192,
+        alt: "OpeningSignal",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "OpeningSignal",
+    description: siteDescription,
+    images: [faviconPng],
   },
 };
 

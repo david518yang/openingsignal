@@ -66,11 +66,13 @@ export function useInitializeUserProfile() {
  * 2. On landing page for all signed-in users
  * 3. As a safety check on protected pages
  *
- * It's safe to call multiple times - uses upsert with on_conflict
+ * It's safe to call multiple times. The API route inserts defaults for new
+ * profiles and fills only missing tier/status fields on existing profiles.
  */
-async function initializeUserProfile(
+export async function initializeUserProfile(
   userId: string,
-  email: string | undefined
+  email: string | undefined,
+  accessToken?: string
 ) {
   try {
     console.log("[Profile Init] Checking profile for user:", userId);
@@ -79,11 +81,12 @@ async function initializeUserProfile(
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    const sessionResult = accessToken
+      ? null
+      : await supabase.auth.getSession();
+    const token = accessToken ?? sessionResult?.data.session?.access_token;
 
-    if (!session) {
+    if (!token) {
       console.error("[Profile Init] No session available");
       return;
     }
@@ -93,7 +96,7 @@ async function initializeUserProfile(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
         user_id: userId,
