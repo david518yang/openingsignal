@@ -19,6 +19,7 @@ yarn-error.log*
 out/
 dist/
 build/
+*.tsbuildinfo
 
 # IDE
 .idea/
