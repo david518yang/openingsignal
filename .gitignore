@@ -75,3 +75,8 @@ Thumbs.db
 playwright-report/
 test-results/
 
+# Claude Code agent session worktrees (created by EnterWorktree, not real
+# git worktrees — never commit these to the repo).
+.claude/worktrees/
+.codex/
+
