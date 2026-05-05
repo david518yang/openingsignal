@@ -4,7 +4,7 @@
  *
  * Internal tags (hidden):
  *   - sys_* / sync:* — backend agent state
- *   - pipeline:* — discovery source (rendered by LeadSourceCard instead)
+ *   - pipeline:* — discovery source/provenance, not a user-facing signal
  *   - resolver_* / audit_* / queue_lane_* / enriched_via_* — agent process
  *   - name_resolved_via_* / address_corrected_* / lead_brand_per_* — process
  *   - user_verified_genuine, user_reviewed_*, manually_recovered_*,
@@ -74,9 +74,8 @@ export function filterPublicTags(tags: unknown): string[] {
 
 /**
  * Pull the discovery-pipeline source from the raw tags. This is one of the
- * `pipeline:*` tags, surfaced as a top-level field on the API payload so
- * the LeadSourceCard can render it without scanning the (filtered) public
- * tag list.
+ * `pipeline:*` tags, surfaced as a top-level field on the API payload for
+ * internal provenance without exposing it as a sales signal chip.
  */
 export function deriveLeadSource(tags: unknown): string | null {
   if (!Array.isArray(tags)) return null;
@@ -89,8 +88,8 @@ export function deriveLeadSource(tags: unknown): string | null {
 }
 
 /**
- * True iff the lead has a press-coverage tag the LeadSourceCard should
- * render as a separate chip (e.g., "WhatNow coverage").
+ * True iff the lead has a press-coverage tag worth preserving as structured
+ * provenance (e.g., "WhatNow coverage").
  */
 export function deriveLeadPressTag(tags: unknown): string | null {
   if (!Array.isArray(tags)) return null;

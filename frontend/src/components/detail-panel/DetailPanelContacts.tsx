@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Restaurant,
@@ -10,6 +10,12 @@ import {
   ContactEnrichmentUpgradeRequiredError,
 } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  hasSavedDirectContact,
+  normalizeEnrichmentName,
+  normalizeEnrichmentSources,
+  type UserContactEnrichment,
+} from "@/lib/contact-enrichment-access";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -24,7 +30,6 @@ import {
   getAvatarColor,
   getConfidenceClasses,
   getConfidenceLabel,
-  getVerificationClasses,
   type ProviderStatus,
   type ProviderIndicator,
 } from "./helpers";
@@ -203,7 +208,8 @@ interface DetailPanelContactsProps {
   allPeople: Person[];
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
-  userEnrichedNames: Set<string>;
+  userEnrichedContacts: Map<string, UserContactEnrichment>;
+  onContactUnlocked?: (personName: string, result: ContactEnrichmentResult) => void;
   contactEnrichmentTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
 }
 
@@ -212,7 +218,8 @@ export function DetailPanelContacts({
   allPeople,
   lookupLimitReached,
   onLookupComplete,
-  userEnrichedNames,
+  userEnrichedContacts,
+  onContactUnlocked,
   contactEnrichmentTier,
 }: DetailPanelContactsProps) {
   const router = useRouter();
@@ -228,6 +235,36 @@ export function DetailPanelContacts({
   const [enrichmentResults, setEnrichmentResults] = useState<
     Map<number, ContactEnrichmentResult>
   >(new Map());
+
+  useEffect(() => {
+    const nextOverrides = new Map<number, Partial<Person>>();
+    allPeople.forEach((person, idx) => {
+      const saved = userEnrichedContacts.get(normalizeEnrichmentName(person.name));
+      if (!saved || !hasSavedDirectContact(saved)) return;
+      const savedConfidence =
+        typeof saved.confidence === "number"
+          ? saved.confidence
+          : typeof saved.confidence === "string"
+            ? Number(saved.confidence)
+            : undefined;
+      nextOverrides.set(idx, {
+        phone: saved.phone ?? null,
+        email: saved.email ?? null,
+        phone_type: saved.phone_type ?? null,
+        carrier: saved.carrier ?? null,
+        carrier_type: saved.carrier_type ?? null,
+        sources: normalizeEnrichmentSources(saved.sources),
+        confidence: Number.isFinite(savedConfidence) ? savedConfidence : undefined,
+        retrieved_at: saved.retrieved_at ?? null,
+        verification_grade: saved.verification_grade ?? null,
+        provider_agreement: saved.provider_agreement ?? undefined,
+      });
+    });
+    setContactOverrides(nextOverrides);
+    setEnrichmentResults(new Map());
+    setSearchErrors(new Map());
+    setSearchingContacts(new Set());
+  }, [restaurant.id, allPeople, userEnrichedContacts]);
 
   if (allPeople.length === 0) {
     // Hide the section entirely when there are no contacts — the empty
@@ -293,6 +330,7 @@ export function DetailPanelContacts({
         return next;
       });
       onLookupComplete?.(result.lookupCount ?? 0);
+      onContactUnlocked?.(person.name, result);
     } catch (err) {
       console.error("Contact enrichment error:", err);
       if (err instanceof ContactEnrichmentUpgradeRequiredError) {
@@ -336,14 +374,29 @@ export function DetailPanelContacts({
 
       <div className="space-y-1.5">
         {allPeople.slice(0, 6).map((person, idx) => {
+          const savedContact = userEnrichedContacts.get(
+            normalizeEnrichmentName(person.name)
+          );
           const overrides = contactOverrides.get(idx);
           const mergedPerson = overrides
             ? { ...person, ...overrides }
             : person;
-          const primaryPhone = getPrimaryPhone(mergedPerson);
+          const rawPrimaryPhone = getPrimaryPhone(mergedPerson);
+          const rawPrimaryEmail = getPrimaryEmail(mergedPerson);
+          const hasProviderEnrichedPayload = Boolean(
+            mergedPerson.retrieved_at ||
+              mergedPerson.sources?.some((source) =>
+                ["pdl", "searchbug", "trestle_verified"].includes(source)
+              )
+          );
+          const isUserEnriched =
+            Boolean(savedContact) || contactOverrides.has(idx);
+          const canRevealDirectContact =
+            !hasProviderEnrichedPayload || isUserEnriched;
+          const primaryPhone = canRevealDirectContact ? rawPrimaryPhone : null;
           const phoneDisplay = formatPhoneForDisplay(primaryPhone);
           const phoneHref = formatPhoneForTel(primaryPhone);
-          const primaryEmail = getPrimaryEmail(mergedPerson);
+          const primaryEmail = canRevealDirectContact ? rawPrimaryEmail : null;
           const confidence = typeof mergedPerson.confidence === "number" ? mergedPerson.confidence : undefined;
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
@@ -355,7 +408,6 @@ export function DetailPanelContacts({
             ? formatDate(mergedPerson.retrieved_at)
             : null;
           const hasBeenEnriched = Boolean(mergedPerson.retrieved_at);
-          const isUserEnriched = userEnrichedNames.has(person.name) || contactOverrides.has(idx);
           const isEnriched = hasBeenEnriched && isUserEnriched;
           const hasDirectContact = Boolean(phoneDisplay || primaryEmail);
           const hasConfidenceValue =

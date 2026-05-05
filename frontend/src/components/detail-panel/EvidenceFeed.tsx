@@ -194,17 +194,17 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconBg: "#ede9fe",
     iconColor: "#6d28d9",
   },
+  la_city_planning_case: {
+    accent: "border-l-violet-500",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
   yelp_predecessor: {
     accent: "border-l-rose-400",
     surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
     iconBg: "#ffe4e6",
     iconColor: "#be123c",
-  },
-  manual_context: {
-    accent: "border-l-slate-400",
-    surface: "border-slate-200 bg-gradient-to-br from-white to-slate-50/60",
-    iconBg: "#e2e8f0",
-    iconColor: "#334155",
   },
   website: {
     accent: "border-l-cyan-400",
@@ -230,12 +230,6 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconBg: "#fef9c3",
     iconColor: "#a16207",
   },
-  manual_audit: {
-    accent: "border-l-red-400",
-    surface: "border-red-100 bg-gradient-to-br from-white to-red-50/35",
-    iconBg: "#fee2e2",
-    iconColor: "#b91c1c",
-  },
   media_feed: {
     accent: "border-l-rose-400",
     surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
@@ -259,6 +253,18 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     surface: "border-teal-100 bg-gradient-to-br from-white to-teal-50/35",
     iconBg: "#ccfbf1",
     iconColor: "#0f766e",
+  },
+  pv_blogs: {
+    accent: "border-l-emerald-400",
+    surface: "border-emerald-100 bg-gradient-to-br from-white to-emerald-50/35",
+    iconBg: "#d1fae5",
+    iconColor: "#047857",
+  },
+  sd_deh_permit: {
+    accent: "border-l-rose-400",
+    surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
+    iconBg: "#ffe4e6",
+    iconColor: "#be123c",
   },
 };
 
@@ -616,6 +622,870 @@ function domainFromUrl(value: string): string | null {
   }
 }
 
+function asRecordArray(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (entry): entry is Record<string, unknown> =>
+        Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)
+    );
+  }
+  const record = toRecordValue(value);
+  return record ? [record] : [];
+}
+
+function firstStringValue(...values: unknown[]): string | null {
+  for (const value of values) {
+    const str = toStringValue(value);
+    if (str) return str;
+  }
+  return null;
+}
+
+function formatPortalLabel(value: unknown): string | null {
+  const raw = toStringValue(value);
+  if (!raw) return null;
+  const known: Record<string, string> = {
+    ladbs: "LA DBS",
+    chino_hills_energov: "Chino Hills EnerGov",
+    glendale_energov: "Glendale EnerGov",
+    burbank_ccpa: "Burbank Public Access",
+    sd_deh: "SD DEH",
+  };
+  const lower = raw.toLowerCase();
+  return known[lower] ?? formatSnakeCaseLabel(lower) ?? raw;
+}
+
+function formatCurrency(value: unknown): string | null {
+  const amount = normalizeNumber(value);
+  if (amount === undefined || amount <= 0) return null;
+  return `$${Math.round(amount).toLocaleString()}`;
+}
+
+function formatNumberLabel(value: unknown, suffix: string): string | null {
+  const number = normalizeNumber(value);
+  if (number === undefined || number <= 0) return null;
+  return `${Math.round(number).toLocaleString()} ${suffix}`;
+}
+
+function getPermitSignalTitle(
+  permitType: string | null,
+  workclass: string | null,
+  workDesc: string | null
+): string {
+  const combined = [permitType, workclass, workDesc].filter(Boolean).join(" ").toLowerCase();
+  if (/\brestaurant\b|\bcafe\b|\bcoffee\b|\bkitchen\b|\bfood\b|\bbar\b/.test(combined)) {
+    return "Restaurant Buildout";
+  }
+  if (/tenant improvement|t\.?i\.?|\bti\b|alter\/repair|alteration/.test(combined)) {
+    return "Tenant Improvement";
+  }
+  if (/sign|awning/.test(combined)) {
+    return "Sign Permit";
+  }
+  if (/plan check|review/.test(combined)) {
+    return "Plan Check";
+  }
+  return "Building Permit";
+}
+
+type RegulatoryTone =
+  | "neutral"
+  | "slate"
+  | "blue"
+  | "green"
+  | "amber"
+  | "violet"
+  | "rose"
+  | "sky"
+  | "teal";
+
+interface RegulatoryChip {
+  label: string;
+  tone?: RegulatoryTone;
+}
+
+interface RegulatoryMetric {
+  label: string;
+  value: string;
+  tone?: RegulatoryTone;
+}
+
+interface RegulatoryLink {
+  label: string;
+  url: string;
+}
+
+interface NormalizedRegulatoryEvidence {
+  type: string;
+  source: string;
+  key: string;
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  date: string | null;
+  record: Record<string, unknown>;
+  identifier?: string | null;
+  status?: string | null;
+  statusPositiveValues?: string[];
+  statusWarningValues?: string[];
+  headline?: string | null;
+  summary?: string | null;
+  description?: string | null;
+  address?: string | null;
+  actorLabel?: string;
+  actor?: string | null;
+  chips?: RegulatoryChip[];
+  metrics?: RegulatoryMetric[];
+  secondaryMeta?: string[];
+  missingFields?: string[];
+  links?: RegulatoryLink[];
+}
+
+function toDisplayValue(value: unknown): string | null {
+  const stringValue = toStringValue(value);
+  if (stringValue) return stringValue;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return null;
+}
+
+function firstDisplayValue(...values: unknown[]): string | null {
+  for (const value of values) {
+    const display = toDisplayValue(value);
+    if (display) return display;
+  }
+  return null;
+}
+
+function valueFromKeys(record: Record<string, unknown>, keys: string[]): string | null {
+  return firstDisplayValue(...keys.map((key) => record[key]));
+}
+
+function recordArrayFromRaw(
+  raw: unknown,
+  nestedKeys: string[] = []
+): Record<string, unknown>[] {
+  if (Array.isArray(raw)) return asRecordArray(raw);
+  const record = toRecordValue(raw);
+  if (!record) return [];
+  for (const key of nestedKeys) {
+    if (Array.isArray(record[key])) return asRecordArray(record[key]);
+  }
+  return [record];
+}
+
+function appendDistinctAddressPart(parts: string[], value: string | null) {
+  if (!value) return;
+  const normalizedValue = value.toLowerCase();
+  if (parts.some((part) => part.toLowerCase().includes(normalizedValue))) return;
+  parts.push(value);
+}
+
+function addressFromRecord(
+  record: Record<string, unknown>,
+  streetKeys: string[] = ["address", "street_address", "facility_address", "permit_address"],
+  cityKeys: string[] = ["city", "facility_city"],
+  stateKeys: string[] = ["state"],
+  zipKeys: string[] = ["zip_code", "zip", "postal_code"]
+): string | null {
+  const street = valueFromKeys(record, streetKeys);
+  const city = valueFromKeys(record, cityKeys);
+  const state = valueFromKeys(record, stateKeys);
+  const zip = valueFromKeys(record, zipKeys);
+  const parts: string[] = [];
+  appendDistinctAddressPart(parts, street);
+  appendDistinctAddressPart(parts, city);
+  appendDistinctAddressPart(parts, state);
+  appendDistinctAddressPart(parts, zip);
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
+function missingFieldLabels(
+  entries: Array<[label: string, value: unknown]>
+): string[] {
+  return entries
+    .filter(([, value]) => {
+      if (typeof value === "number") return !Number.isFinite(value);
+      if (typeof value === "string") return value.trim().length === 0;
+      return !value;
+    })
+    .map(([label]) => label);
+}
+
+function isRegulatoryEvidenceRenderable(item: NormalizedRegulatoryEvidence): boolean {
+  return Boolean(
+    item.identifier ||
+      item.status ||
+      item.headline ||
+      item.summary ||
+      item.description ||
+      item.address ||
+      item.actor ||
+      item.date ||
+      item.chips?.length ||
+      item.metrics?.length
+  );
+}
+
+function regulatoryChipClasses(tone: RegulatoryTone = "neutral"): string {
+  const classes: Record<RegulatoryTone, string> = {
+    neutral: "border-slate-200 bg-slate-50 text-slate-600",
+    slate: "border-slate-200 bg-slate-50 text-slate-600",
+    blue: "border-blue-200 bg-blue-50 text-blue-700",
+    green: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    amber: "border-amber-200 bg-amber-50 text-amber-700",
+    violet: "border-violet-200 bg-violet-50 text-violet-700",
+    rose: "border-rose-200 bg-rose-50 text-rose-700",
+    sky: "border-sky-200 bg-sky-50 text-sky-700",
+    teal: "border-teal-200 bg-teal-50 text-teal-700",
+  };
+  return classes[tone];
+}
+
+function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }) {
+  const chips = item.chips?.filter((chip) => chip.label) ?? [];
+  const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
+  const meta = item.secondaryMeta?.filter(Boolean) ?? [];
+  const missing = item.missingFields?.filter(Boolean) ?? [];
+
+  return (
+    <div key={item.key}>
+      <CardHeader icon={item.icon} title={item.title} date={item.date} />
+      {item.headline && (
+        <p className="mb-1 text-sm font-medium leading-snug text-slate-950">
+          {item.headline}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        {item.identifier && (
+          <span className="font-mono font-medium text-slate-950">
+            {item.identifier}
+          </span>
+        )}
+        {item.status && (
+          <StatusBadge
+            status={item.status}
+            positiveValues={item.statusPositiveValues}
+            warningValues={item.statusWarningValues}
+          />
+        )}
+        {chips.map((chip) => (
+          <span
+            key={`${item.key}-${chip.label}`}
+            className={cn(
+              "inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
+              regulatoryChipClasses(chip.tone)
+            )}
+          >
+            <span className="truncate">{chip.label}</span>
+          </span>
+        ))}
+      </div>
+      {item.summary && (
+        <p className="mt-1 text-[11px] font-medium leading-relaxed text-slate-800">
+          {item.summary}
+        </p>
+      )}
+      {metrics.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[10px]">
+          {metrics.map((metric) => (
+            <span key={`${item.key}-${metric.label}`} className="inline-flex items-baseline gap-1">
+              <span className="text-slate-400">{metric.label}</span>
+              <span className={cn(
+                "font-semibold",
+                metric.tone === "green" ? "text-emerald-700" :
+                  metric.tone === "amber" ? "text-amber-700" :
+                    metric.tone === "rose" ? "text-rose-700" :
+                      "text-slate-800"
+              )}>
+                {metric.value}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+      {item.address && (
+        <p className="mt-1.5 flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
+          <MapPin className="h-3 w-3 flex-shrink-0 text-slate-400" />
+          <span className="truncate">{item.address}</span>
+        </p>
+      )}
+      {item.actor && (
+        <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
+          <User className="h-3 w-3 flex-shrink-0 text-slate-400" />
+          <span className="truncate">
+            {item.actorLabel ?? "Contact"}: {item.actor}
+          </span>
+        </p>
+      )}
+      {item.description && <ExpandableDescription text={item.description} />}
+      {meta.length > 0 && (
+        <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+          {meta.join(" · ")}
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="mt-1.5 flex items-center gap-1 text-[10px] text-amber-700">
+          <AlertTriangle className="h-3 w-3 flex-shrink-0" />
+          <span>Source missing {missing.slice(0, 3).join(", ")}</span>
+        </p>
+      )}
+      {(item.links?.length ?? 0) > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {item.links!.map((link) => (
+            <a
+              key={`${item.key}-${link.url}`}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
+            >
+              <ExternalLink className="h-3 w-3 flex-shrink-0" />
+              <span className="truncate">{link.label}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      <SourceLink source={item.source} record={item.record} />
+    </div>
+  );
+}
+
+function pushRegulatoryCard(
+  cards: EvidenceCard[],
+  item: NormalizedRegulatoryEvidence | null,
+  sortOrder: number
+) {
+  if (!item || !isRegulatoryEvidenceRenderable(item)) return;
+  cards.push({
+    type: item.type,
+    date: item.date,
+    sortOrder,
+    render: () => <RegulatoryEvidenceCard item={item} />,
+  });
+}
+
+function compactRegulatoryChips(
+  chips: Array<RegulatoryChip | null | undefined>
+): RegulatoryChip[] {
+  return chips.filter((chip): chip is RegulatoryChip => Boolean(chip?.label));
+}
+
+function compactRegulatoryMetrics(
+  metrics: Array<RegulatoryMetric | null | undefined>
+): RegulatoryMetric[] {
+  return metrics.filter((metric): metric is RegulatoryMetric =>
+    Boolean(metric?.label && metric.value)
+  );
+}
+
+function normalizeBuildingPermitRecord(
+  permit: Record<string, unknown>,
+  idx: number
+): NormalizedRegulatoryEvidence | null {
+  const identifier = firstDisplayValue(
+    permit.permit_number,
+    permit.permit_id,
+    permit.record_id,
+    permit.project_number,
+    permit.number,
+    permit.case_number
+  );
+  const headline = firstDisplayValue(
+    permit.project_name,
+    permit.business_name,
+    permit.dba,
+    permit.tenant_name
+  );
+  const status = firstDisplayValue(
+    permit.permit_status,
+    permit.status,
+    permit.status_desc,
+    permit.record_status
+  );
+  const permitType = firstDisplayValue(
+    permit.permit_type,
+    permit.type,
+    permit.permit_group,
+    permit.permit_category,
+    permit.permit_sub_type
+  );
+  const workclass = firstDisplayValue(
+    permit.workclass,
+    permit.work_class,
+    permit.business_unit,
+    permit.record_type
+  );
+  const workDescription = firstDisplayValue(
+    permit.work_description,
+    permit.project_description,
+    permit.description,
+    permit.permit_description,
+    permit.work_desc,
+    permit.scope_of_work,
+    permit.request_summary,
+    permit.job_description
+  );
+  const date = firstDisplayValue(
+    permit.permit_issue_date,
+    permit.issue_date,
+    permit.issued_date,
+    permit.permit_date,
+    permit.date,
+    permit.issued_at,
+    permit.issueDate,
+    permit.file_date,
+    permit.submitted_date,
+    permit.application_date,
+    permit.applied_date
+  );
+  const valuation = formatCurrency(
+    permit.valuation ?? permit.project_valuation ?? permit.estimated_value ?? permit.job_value
+  );
+  const squareFootage = formatNumberLabel(
+    permit.square_footage ?? permit.sqft ?? permit.area,
+    "sq ft"
+  );
+  const applicant = firstDisplayValue(
+    permit.applicant_name,
+    permit.contractor_name,
+    permit.owner_name,
+    permit.licensed_professional,
+    permit.contact_name
+  );
+  const portalLabel = formatPortalLabel(permit.source_portal);
+  const address = addressFromRecord(permit);
+  const title = getPermitSignalTitle(permitType, workclass, workDescription);
+  const chips = [
+    permitType ? { label: permitType, tone: "sky" as const } : null,
+    workclass && workclass !== permitType ? { label: workclass, tone: "blue" as const } : null,
+    portalLabel ? { label: portalLabel, tone: "slate" as const } : null,
+  ];
+  const metrics = [
+    valuation ? { label: "Valuation", value: valuation, tone: "green" as const } : null,
+    squareFootage ? { label: "Size", value: squareFootage } : null,
+  ];
+
+  return {
+    type: "building_permit",
+    source: "building_permits",
+    key: `permit-${idx}`,
+    title,
+    icon: HardHat,
+    date,
+    record: permit,
+    identifier,
+    status,
+    statusPositiveValues: ["issued", "approved", "completed", "finaled", "ready"],
+    statusWarningValues: ["pending", "plan check", "review", "correction", "revision"],
+    headline,
+    description: workDescription,
+    address,
+    actorLabel: "Applicant",
+    actor: applicant,
+    chips: compactRegulatoryChips(chips),
+    metrics: compactRegulatoryMetrics(metrics),
+    missingFields: missingFieldLabels([
+      ["permit number", identifier],
+      ["status", status],
+      ["date", date],
+      ["scope", workDescription ?? headline],
+    ]),
+  };
+}
+
+function getHealthSignalTitle(description: string | null, fallback = "Health Inspection"): string {
+  const combined = (description ?? "").toUpperCase();
+  if (/PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(combined)) return "Health Plan Review";
+  if (/\bCOMMISSARY\b/.test(combined)) return "Commissary Permit";
+  if (/\bMOBILE\b|FOOD TRUCK/.test(combined)) return "Mobile Food Permit";
+  if (/WALK ?THR(U|OUGH)/.test(combined)) return "Health Walkthrough";
+  if (/RE0?\d|RE1\d|ROUTINE/.test(combined)) return "Health Permit";
+  return fallback;
+}
+
+function stripTrailingTag(value: string | null): { tag: string | null; text: string | null } {
+  if (!value) return { tag: null, text: null };
+  const tagMatch = value.match(/\[([^\]]+)\]\s*$/);
+  const tag = tagMatch ? tagMatch[1] : null;
+  const text = value.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
+  return { tag, text: text || value };
+}
+
+function normalizeHealthFacilityRecord(
+  facility: Record<string, unknown>,
+  idx: number
+): NormalizedRegulatoryEvidence | null {
+  const headline = firstDisplayValue(facility.name, facility.facility_name, facility.business_name);
+  const address = addressFromRecord(facility, ["address", "facility_address", "street_address"]);
+  const date = firstDisplayValue(
+    facility.last_inspection_date,
+    facility.inspection_date,
+    facility.date,
+    facility.collected_at
+  );
+  const rawScore = facility.score ?? facility.inspection_score;
+  const score = firstDisplayValue(rawScore);
+  const city = firstDisplayValue(facility.city, facility.facility_city);
+  const identifier = firstDisplayValue(
+    facility.facility_id,
+    facility.record_number,
+    facility.record_id,
+    facility.id
+  );
+
+  return {
+    type: "health_inspection",
+    source: "health_inspection",
+    key: `health-facility-${idx}`,
+    title: "Health Facility Match",
+    icon: HeartPulse,
+    date,
+    record: facility,
+    identifier: identifier ? `Facility ${identifier}` : null,
+    headline,
+    address,
+    chips: city ? [{ label: city, tone: "slate" }] : [],
+    metrics: score ? [{ label: "Score", value: score, tone: "green" }] : [],
+    missingFields: missingFieldLabels([
+      ["facility name", headline],
+      ["date", date],
+      ["address", address],
+    ]),
+  };
+}
+
+function normalizeHealthInspectionRecord(
+  inspection: Record<string, unknown>,
+  idx: number,
+  lastScore?: unknown
+): NormalizedRegulatoryEvidence | null {
+  const date = firstDisplayValue(
+    inspection.inspection_date,
+    inspection.date,
+    inspection.last_inspection_date,
+    inspection.approved_date,
+    inspection.collected_at
+  );
+  const rawDescription = firstDisplayValue(
+    inspection.description,
+    inspection.inspection_type,
+    inspection.permit_type,
+    inspection.program_element,
+    inspection.result_description
+  );
+  const { tag, text: description } = stripTrailingTag(rawDescription);
+  const status = firstDisplayValue(inspection.status, inspection.result, inspection.disposition);
+  const grade = firstDisplayValue(inspection.grade);
+  const score = firstDisplayValue(
+    inspection.score,
+    inspection.inspection_score,
+    idx === 0 ? lastScore : undefined
+  );
+  const headline = firstDisplayValue(
+    inspection.facility_name,
+    inspection.business_name,
+    inspection.dba,
+    inspection.name
+  );
+  const identifier = firstDisplayValue(
+    inspection.record_number,
+    inspection.record_id,
+    inspection.facility_id,
+    inspection.permit_number,
+    inspection.id
+  );
+  const address = addressFromRecord(inspection, [
+    "facility_address",
+    "address",
+    "street_address",
+  ]);
+  const jurisdiction = firstDisplayValue(inspection.jurisdiction, inspection.county, inspection.source_portal);
+  const detailHref = normalizeUrl(inspection.detail_href);
+
+  return {
+    type: "health_inspection",
+    source: "health_inspection",
+    key: `health-${idx}`,
+    title: getHealthSignalTitle(description, "Health Inspection"),
+    icon: HeartPulse,
+    date,
+    record: inspection,
+    identifier,
+    status: status ?? grade,
+    statusPositiveValues: ["pass", "approved", "issued", "active", "satisfactory", "a"],
+    statusWarningValues: ["pending", "review", "correction", "violation", "closed", "b", "c"],
+    headline,
+    description,
+    address,
+    chips: compactRegulatoryChips([
+      tag ? { label: tag, tone: "violet" as const } : null,
+      grade && status !== grade ? { label: `Grade ${grade}`, tone: grade === "A" ? "green" as const : "amber" as const } : null,
+      jurisdiction ? { label: jurisdiction, tone: "slate" as const } : null,
+    ]),
+    metrics: score ? [{ label: "Score", value: score, tone: "green" }] : [],
+    missingFields: missingFieldLabels([
+      ["record number", identifier],
+      ["date", date],
+      ["result", status ?? grade],
+      ["description", description],
+    ]),
+    links: detailHref ? [{ label: "View health record", url: detailHref }] : [],
+  };
+}
+
+function normalizeSdDehPermitRecord(
+  permit: Record<string, unknown>,
+  idx: number
+): NormalizedRegulatoryEvidence | null {
+  const headline = firstDisplayValue(permit.dba, permit.business_name, permit.name);
+  const permitType = firstDisplayValue(permit.permit_type, permit.type);
+  const status = firstDisplayValue(permit.permit_status, permit.status);
+  const identifier = firstDisplayValue(permit.record_id, permit.permit_number, permit.id);
+  const owner = firstDisplayValue(permit.owner, permit.owner_name);
+  const date = firstDisplayValue(permit.signal_date, permit.issue_date, permit.ingested_at, permit.collected_at);
+  const address = addressFromRecord(permit, ["street_address", "address", "facility_address"]);
+  const gateReason = firstDisplayValue(permit.gate_reason, permit.reason, permit.description);
+  const gateUrl = normalizeUrl(permit.gate_url);
+  const conceptType = firstDisplayValue(permit.gate_concept_type, permit.concept_type);
+
+  return {
+    type: "sd_deh_permit",
+    source: "sd_deh_permit",
+    key: `sd-deh-${idx}`,
+    title: "SD Food Permit",
+    icon: HeartPulse,
+    date,
+    record: permit,
+    identifier,
+    status,
+    statusPositiveValues: ["issued", "approved", "active"],
+    statusWarningValues: ["pending", "review", "inspection", "applicant"],
+    headline,
+    description: gateReason,
+    address,
+    actorLabel: "Owner",
+    actor: owner,
+    chips: compactRegulatoryChips([
+      permitType ? { label: permitType, tone: "rose" as const } : null,
+      conceptType ? { label: formatSnakeCaseLabel(conceptType) ?? conceptType, tone: "slate" as const } : null,
+      permit.gate_prior_tenant_closed === true
+        ? { label: "Prior tenant closed", tone: "green" as const }
+        : null,
+      permit.gate_online_evidence_found === true
+        ? { label: "Online evidence found", tone: "blue" as const }
+        : null,
+    ]),
+    missingFields: missingFieldLabels([
+      ["record id", identifier],
+      ["status", status],
+      ["date", date],
+      ["address", address],
+    ]),
+    links: gateUrl ? [{ label: "Web evidence", url: gateUrl }] : [],
+  };
+}
+
+function normalizePlanningCaseRecord(
+  planningCase: Record<string, unknown>,
+  idx: number
+): NormalizedRegulatoryEvidence | null {
+  const identifier = firstDisplayValue(planningCase.case_number, planningCase.project_number);
+  const caseType = firstDisplayValue(planningCase.case_subtype, planningCase.case_type, planningCase.type);
+  const caseTypeLabel = caseType ? getCaseTypeLabel(caseType) || caseType : null;
+  const summary = firstDisplayValue(planningCase.request_summary, planningCase.project_name);
+  const description = firstDisplayValue(planningCase.description, planningCase.scope, planningCase.notes);
+  const date = firstDisplayValue(
+    planningCase.signal_date,
+    planningCase.application_date,
+    planningCase.biweekly_report_date,
+    planningCase.filing_date,
+    planningCase.date
+  );
+  const status = firstDisplayValue(
+    planningCase.status,
+    planningCase.case_status,
+    planningCase.case_determination,
+    planningCase.determination
+  );
+  const address = addressFromRecord(planningCase, [
+    "facility_address",
+    "project_address",
+    "address",
+  ]);
+  const owner = firstDisplayValue(planningCase.owner_name, planningCase.applicant_name);
+  const conceptHint = firstDisplayValue(planningCase.concept_hint);
+  const confidence = firstDisplayValue(planningCase.relevance_confidence);
+
+  return {
+    type: "la_city_planning_case",
+    source: "la_city_planning_case",
+    key: `la-planning-${idx}`,
+    title: "Planning Case",
+    icon: Gavel,
+    date,
+    record: planningCase,
+    identifier,
+    status,
+    statusPositiveValues: ["approved", "determined", "issued", "complete"],
+    statusWarningValues: ["pending", "review", "hearing", "filed"],
+    summary,
+    description,
+    address,
+    actorLabel: "Owner",
+    actor: owner,
+    chips: compactRegulatoryChips([
+      caseTypeLabel ? { label: caseTypeLabel, tone: "violet" as const } : null,
+      planningCase.has_alcohol === true ? { label: "Alcohol", tone: "amber" as const } : null,
+      planningCase.is_change_of_use === true ? { label: "Change of use", tone: "sky" as const } : null,
+      planningCase.is_new_construction === true ? { label: "New construction", tone: "green" as const } : null,
+    ]),
+    secondaryMeta: [
+      conceptHint ?? undefined,
+      confidence ? `${confidence} confidence` : undefined,
+    ].filter((value): value is string => Boolean(value)),
+    missingFields: missingFieldLabels([
+      ["case number", identifier],
+      ["date", date],
+      ["request", summary ?? description],
+    ]),
+  };
+}
+
+function normalizeBusinessLicenseRecord(
+  license: Record<string, unknown>
+): NormalizedRegulatoryEvidence | null {
+  const laCityData = toRecordValue(license.la_city_data) ?? {};
+  const firstNestedLic = Array.isArray(license.licenses) && license.licenses.length > 0
+    ? toRecordValue(license.licenses[0]) ?? {}
+    : {};
+  const licenseType = firstDisplayValue(
+    license.license_type,
+    license.naics_description,
+    laCityData.naics_description,
+    laCityData.naics_code_description,
+    firstNestedLic.description
+  );
+  const owner = firstDisplayValue(
+    license.owner,
+    license.owner_name,
+    license.company_name,
+    laCityData.owner_name,
+    laCityData.business_owner
+  );
+  const headline = firstDisplayValue(
+    license.business_name,
+    license.dba,
+    license.dba_name,
+    laCityData.business_name,
+    laCityData.dba_name
+  );
+  const date = firstDisplayValue(
+    license.application_date,
+    license.issue_date,
+    laCityData.location_start_date,
+    license.location_start_date,
+    firstNestedLic.issue_date,
+    license.application_submitted_at
+  );
+  const expirationDate = firstDisplayValue(
+    license.expiration_date,
+    license.expiry_date,
+    firstNestedLic.expiration_date
+  );
+  const address = addressFromRecord(
+    { ...laCityData, ...firstNestedLic, ...license },
+    ["address", "street_address", "business_address"]
+  );
+  const portalLabel = formatPortalLabel(license.source_portal ?? laCityData.source_portal);
+  const councilDistrict = firstDisplayValue(laCityData.council_district, license.council_district);
+  const status = firstDisplayValue(license.status, firstNestedLic.status);
+  const identifier = firstDisplayValue(license.license_number, firstNestedLic.license_number);
+
+  return {
+    type: "business_license",
+    source: "business_license",
+    key: "biz-lic",
+    title: "Business License",
+    icon: Building2,
+    date,
+    record: license,
+    identifier,
+    status,
+    statusPositiveValues: ["active", "issued", "approved"],
+    statusWarningValues: ["intake", "pending", "review"],
+    headline,
+    summary: licenseType,
+    address,
+    actorLabel: "Owner",
+    actor: owner,
+    chips: compactRegulatoryChips([
+      portalLabel ? { label: portalLabel, tone: "teal" as const } : null,
+      typeof license.has_alcohol === "boolean"
+        ? { label: `Alcohol: ${license.has_alcohol ? "Yes" : "No"}`, tone: license.has_alcohol ? "violet" as const : "slate" as const }
+        : null,
+    ]),
+    secondaryMeta: [
+      date ? `Issued ${formatDate(date)}` : undefined,
+      expirationDate ? `Expires ${formatDate(expirationDate)}` : undefined,
+      councilDistrict ? `Council District ${councilDistrict}` : undefined,
+    ].filter((value): value is string => Boolean(value)),
+    missingFields: missingFieldLabels([
+      ["license number", identifier],
+      ["status", status],
+      ["business name", headline],
+      ["date", date],
+    ]),
+  };
+}
+
+function normalizePlanCheckRecord(
+  planCheck: Record<string, unknown>
+): NormalizedRegulatoryEvidence | null {
+  const reviews = Array.isArray(planCheck.plan_reviews)
+    ? asRecordArray(planCheck.plan_reviews)
+    : [];
+  const firstReviewDate = reviews.length > 0
+    ? firstDisplayValue(reviews[0].date, reviews[0].review_date)
+    : null;
+  const date = firstDisplayValue(planCheck.approved_date, planCheck.date, firstReviewDate);
+  const status = firstDisplayValue(planCheck.status, planCheck.result);
+  const identifier = firstDisplayValue(planCheck.sr_number, planCheck.record_number, planCheck.id);
+  const stage = firstDisplayValue(planCheck.current_stage, planCheck.stage);
+  const program = firstDisplayValue(planCheck.program_element, planCheck.program, planCheck.description);
+  const reviewMeta = reviews.slice(0, 3).map((review) => {
+    const reviewType = firstDisplayValue(review.review_type, review.type);
+    const reviewDate = firstDisplayValue(review.date, review.review_date);
+    const reviewStatus = firstDisplayValue(review.status, review.result);
+    return [
+      reviewType ? formatSnakeCaseLabel(reviewType) ?? reviewType : null,
+      reviewDate ? formatDate(reviewDate) : null,
+      reviewStatus,
+    ].filter(Boolean).join(" · ");
+  }).filter(Boolean);
+
+  return {
+    type: "plan_check",
+    source: "plan_check",
+    key: "plan-check",
+    title: "Health Plan Check",
+    icon: ClipboardCheck,
+    date,
+    record: planCheck,
+    identifier,
+    status,
+    statusPositiveValues: ["approved", "complete", "issued"],
+    statusWarningValues: ["pending", "corrections", "review"],
+    summary: program,
+    chips: stage ? [{ label: formatSnakeCaseLabel(stage) ?? stage, tone: "green" }] : [],
+    secondaryMeta: reviewMeta,
+    missingFields: missingFieldLabels([
+      ["record number", identifier],
+      ["status", status],
+      ["date", date],
+      ["program", program],
+    ]),
+  };
+}
+
 function extractSocialHandle(platform: string, rawUrl: string): string | undefined {
   const platformKey = platform.toLowerCase();
   try {
@@ -830,7 +1700,9 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
     ? (payload.sources as unknown[])
     : Array.isArray(payload.signals)
       ? (payload.signals as unknown[])
-      : [];
+      : Array.isArray(payload.results)
+        ? (payload.results as unknown[])
+        : [];
 
   const newsArticles: Array<NormalizedWebResearchSignal> = [];
   if (Array.isArray(payload.news_articles)) {
@@ -857,9 +1729,13 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
       const title =
         toStringValue((entry as Record<string, unknown>).title) ||
         toStringValue((entry as Record<string, unknown>).headline) ||
-        toStringValue((entry as Record<string, unknown>).name);
+        toStringValue((entry as Record<string, unknown>).name) ||
+        toStringValue((entry as Record<string, unknown>).details);
       if (!title) return null;
-      const url = normalizeUrl((entry as Record<string, unknown>).url);
+      const url = normalizeUrl(
+        (entry as Record<string, unknown>).url ??
+          (entry as Record<string, unknown>).link
+      );
       const sourceType =
         normalizeSourceType(
           (entry as Record<string, unknown>).source_type ??
@@ -1512,229 +2388,83 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   });
 
   // --- Building Permits ---
-  const buildingPermits: any[] = Array.isArray(evidence?.building_permits)
-    ? evidence.building_permits
-    : [];
-
-  buildingPermits.slice(0, 5).forEach((p: any, idx: number) => {
-    const permitNum = p.permit_number || p.number || "Permit";
-    const status = p.permit_status || p.status || p.status_desc;
-    const permitType = p.type || p.permit_type;
-    const workDesc = p.work_description || p.description || p.work_desc;
-    const issueDate =
-      p.permit_issue_date || p.issue_date || p.date || p.issued_at || p.issueDate || p.file_date;
-    const valuation = p.valuation ?? p.project_valuation ?? p.estimated_value;
-
-    cards.push({
-      type: "building_permit",
-      date: issueDate || null,
-      sortOrder: idx,
-      render: () => (
-        <div key={`permit-${idx}`}>
-          <CardHeader icon={HardHat} title="Building Permit" date={issueDate} />
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            <span className="text-gray-900 font-medium font-mono">
-              {permitNum}
-            </span>
-            {status && (
-              <StatusBadge
-                status={status}
-                positiveValues={["issued", "completed", "finaled"]}
-                warningValues={["pending", "plan check"]}
-              />
-            )}
-            {permitType && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border bg-gray-100 text-gray-600 border-gray-200">
-                {permitType}
-              </span>
-            )}
-            {valuation != null && valuation > 0 && (
-              <span className="text-gray-500">
-                ${Number(valuation).toLocaleString()}
-              </span>
-            )}
-          </div>
-          {workDesc && <ExpandableDescription text={workDesc} />}
-          <SourceLink source="building_permits" record={p} />
-        </div>
-      ),
+  recordArrayFromRaw(evidence?.building_permits, [
+    "permits",
+    "records",
+    "results",
+    "items",
+  ])
+    .slice(0, 5)
+    .forEach((permit, idx) => {
+      pushRegulatoryCard(cards, normalizeBuildingPermitRecord(permit, idx), idx);
     });
-  });
 
   // --- Health Inspection ---
-  const healthEvidence = evidence?.health_inspection;
+  const healthEvidence = toRecordValue(evidence?.health_inspection);
   const healthRelevant = healthEvidence?.relevant !== false;
   const healthNote: string | null = typeof healthEvidence?.note === "string" ? healthEvidence.note : null;
   const healthFacilityName: string | null = typeof healthEvidence?.facility_name === "string" ? healthEvidence.facility_name : null;
   const healthFacilityAddr: string | null = typeof healthEvidence?.facility_address === "string" ? healthEvidence.facility_address : null;
   const health = healthEvidence?.inspections;
   const healthLastScore = healthEvidence?.last_score;
+  const healthFacilities = Array.isArray(healthEvidence?.facilities)
+    ? asRecordArray(healthEvidence.facilities)
+    : [];
 
   // Show note/warning card when data may be irrelevant or needs context
   if (healthNote) {
-    cards.push({
+    pushRegulatoryCard(cards, {
       type: "health_inspection",
+      source: "health_inspection",
+      key: "health-note",
       date: null,
-      sortOrder: -1,
-      render: () => (
-        <div key="health-note">
-          <CardHeader icon={HeartPulse} title={healthRelevant ? "Health Inspection Note" : "Health Inspection (Flagged)"} />
-          <p className={cn(
-            "text-[11px] rounded px-2 py-1",
-            healthRelevant
-              ? "text-gray-600 bg-gray-50 border border-gray-100"
-              : "text-amber-700 bg-amber-50 border border-amber-100"
-          )}>
-            {healthNote}
-          </p>
-          {healthFacilityName && (
-            <p className="text-[10px] text-gray-500 mt-1">
-              Facility: {healthFacilityName}
-              {healthFacilityAddr && <> &middot; {healthFacilityAddr}</>}
-            </p>
-          )}
-        </div>
-      ),
+      title: healthRelevant ? "Health Inspection Note" : "Health Inspection Flag",
+      icon: HeartPulse,
+      record: healthEvidence ?? {},
+      headline: healthFacilityName,
+      summary: healthNote,
+      address: healthFacilityAddr,
+      chips: healthRelevant ? [] : [{ label: "Needs review", tone: "amber" }],
+    }, -1);
+  }
+
+  if (healthRelevant && healthEvidence?.found === true && healthFacilities.length > 0) {
+    const sortedFacilities = [...healthFacilities].sort((a, b) => {
+      const dateA = firstStringValue(a.last_inspection_date, a.inspection_date, a.date);
+      const dateB = firstStringValue(b.last_inspection_date, b.inspection_date, b.date);
+      return new Date(dateB || 0).getTime() - new Date(dateA || 0).getTime();
+    });
+
+    sortedFacilities.slice(0, 3).forEach((facility, idx) => {
+      pushRegulatoryCard(cards, normalizeHealthFacilityRecord(facility, idx), idx);
     });
   }
 
   if (health && Array.isArray(health) && health.length > 0) {
-    const sortedHealth = [...health].sort((a: any, b: any) => {
-      const dateA = new Date(a.inspection_date || a.date || 0).getTime();
-      const dateB = new Date(b.inspection_date || b.date || 0).getTime();
+    const sortedHealth = asRecordArray(health).sort((a, b) => {
+      const dateA = new Date(firstDisplayValue(a.inspection_date, a.date) || 0).getTime();
+      const dateB = new Date(firstDisplayValue(b.inspection_date, b.date) || 0).getTime();
       return dateB - dateA; // newest first
     });
 
-    sortedHealth.slice(0, 3).forEach((inspection: any, idx: number) => {
-      const inspectionDate =
-        inspection.inspection_date || inspection.date;
-      const grade = inspection.grade || inspection.result;
-      const score =
-        inspection.score ?? inspection.inspection_score ?? (idx === 0 ? healthLastScore : undefined);
-      const numericScore = typeof score === "number" ? score : typeof score === "string" ? Number(score) : undefined;
-      const validScore = numericScore !== undefined && Number.isFinite(numericScore) ? numericScore : undefined;
-
-      const rawDescription: string =
-        (typeof inspection.description === "string" && inspection.description.trim()) ||
-        (typeof inspection.inspection_type === "string" && inspection.inspection_type.trim()) ||
-        "";
-      const cardTitle = (() => {
-        const d = rawDescription.toUpperCase();
-        if (/PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(d)) return "Health Plan Review";
-        if (/\bCOMMISSARY\b/.test(d)) return "Commissary Permit";
-        if (/\bMOBILE\b|FOOD TRUCK/.test(d)) return "Mobile Food Permit";
-        if (/RE0?\d|RE1\d|ROUTINE/.test(d)) return "Health Permit";
-        if (/WALK ?THR(U|OUGH)/.test(d)) return "Health Walkthrough";
-        return "Health Inspection";
-      })();
-      const tagMatch = rawDescription.match(/\[([^\]]+)\]/);
-      const projectTag = tagMatch ? tagMatch[1] : null; // e.g. NEW BUILD, CONVERSION, REVISION, REMODEL
-      const cleanDescription = rawDescription.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
-      const status: string | undefined =
-        typeof inspection.status === "string" ? inspection.status : undefined;
-      const recordNumber: string | undefined =
-        typeof inspection.record_number === "string" ? inspection.record_number : undefined;
-      const facilityName: string | undefined =
-        typeof inspection.facility_name === "string" && inspection.facility_name.trim()
-          ? inspection.facility_name.trim()
-          : undefined;
-      const detailHref: string | undefined =
-        typeof inspection.detail_href === "string" && /^https?:\/\//i.test(inspection.detail_href)
-          ? inspection.detail_href
-          : undefined;
-
-      const STATUS_STYLES: Record<string, string> = {
-        issued: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        active: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        "awaiting final inspection": "bg-blue-50 text-blue-700 border-blue-200",
-        "ready to issue": "bg-blue-50 text-blue-700 border-blue-200",
-        "in review": "bg-sky-50 text-sky-700 border-sky-200",
-        "design in review": "bg-sky-50 text-sky-700 border-sky-200",
-        "application accepted": "bg-sky-50 text-sky-700 border-sky-200",
-        "additional info received": "bg-amber-50 text-amber-700 border-amber-200",
-        "additional info required": "bg-amber-50 text-amber-700 border-amber-200",
-        "revisions required": "bg-amber-50 text-amber-700 border-amber-200",
-        "pending hourly fees": "bg-amber-50 text-amber-700 border-amber-200",
-        pending: "bg-gray-100 text-gray-700 border-gray-200",
-        withdrawn: "bg-gray-100 text-gray-500 border-gray-200",
-        void: "bg-gray-100 text-gray-500 border-gray-200",
-        cancelled: "bg-gray-100 text-gray-500 border-gray-200",
-      };
-      const statusClass = status
-        ? STATUS_STYLES[status.toLowerCase()] ?? "bg-gray-100 text-gray-700 border-gray-200"
-        : "";
-
-      cards.push({
-        type: "health_inspection",
-        date: inspectionDate || null,
-        sortOrder: idx,
-        render: () => (
-          <div key={`health-${idx}`}>
-            <CardHeader
-              icon={HeartPulse}
-              title={cardTitle}
-              date={inspectionDate}
-            />
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              {projectTag && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  {projectTag}
-                </span>
-              )}
-              {status && (
-                <span className={cn(
-                  "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border",
-                  statusClass
-                )}>
-                  {status}
-                </span>
-              )}
-              {grade && (
-                <span
-                  className={cn(
-                    "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
-                    grade === "A"
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      : grade === "B"
-                        ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : "bg-gray-100 text-gray-700 border-gray-200"
-                  )}
-                >
-                  Grade: {grade}
-                </span>
-              )}
-              {validScore !== undefined && (
-                <span className="text-gray-600">Score: {validScore}</span>
-              )}
-            </div>
-            {cleanDescription && (
-              <p className="text-[11px] text-gray-600 mt-1">{cleanDescription}</p>
-            )}
-            {facilityName && facilityName.toLowerCase() !== (restaurant.restaurant_name || "").toLowerCase() && (
-              <p className="text-[11px] text-gray-500 mt-1">Facility: {facilityName}</p>
-            )}
-            {(recordNumber || detailHref) && (
-              <div className="flex items-center gap-2 mt-0.5">
-                {recordNumber && (
-                  <span className="text-[10px] text-gray-400 font-mono">{recordNumber}</span>
-                )}
-                {detailHref && (
-                  <a
-                    href={detailHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline"
-                  >
-                    View source ↗
-                  </a>
-                )}
-              </div>
-            )}
-          </div>
-        ),
-      });
+    sortedHealth.slice(0, 3).forEach((inspection, idx: number) => {
+      pushRegulatoryCard(
+        cards,
+        normalizeHealthInspectionRecord(inspection, idx, healthLastScore),
+        idx
+      );
     });
   }
+
+  // --- San Diego DEH food permit ---
+  const sdDehPermits = recordArrayFromRaw(evidence?.sd_deh_permit, [
+    "permits",
+    "records",
+    "results",
+  ]);
+  sdDehPermits.slice(0, 3).forEach((permit, idx) => {
+    pushRegulatoryCard(cards, normalizeSdDehPermitRecord(permit, idx), idx);
+  });
 
   // --- CUB/Zoning Entitlement ---
   const cubEntitlement = evidence?.cub_entitlement;
@@ -1794,6 +2524,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
+  // --- LA City Planning Case (bi-weekly planning reports) ---
+  const laPlanningCases = recordArrayFromRaw(evidence?.la_city_planning_case, [
+    "cases",
+    "records",
+    "results",
+  ]);
+  laPlanningCases.slice(0, 3).forEach((planningCase, idx) => {
+    pushRegulatoryCard(cards, normalizePlanningCaseRecord(planningCase, idx), idx);
+  });
+
   // --- Business License ---
   // Canonical shape (post 2026-04-25 normalization): business_name, owner,
   // license_number, license_type, status, address, source_portal,
@@ -1801,135 +2541,26 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // Legacy fields (la_city_data, licenses[], naics_description) are still
   // supported as fallbacks for any unmigrated rows.
   if (evidence?.business_license) {
-    const bl = evidence.business_license;
-    const laCityData = bl.la_city_data ?? {};
-    const firstNestedLic = Array.isArray(bl.licenses) && bl.licenses.length > 0 ? bl.licenses[0] : null;
-    const naicsDesc =
-      bl.license_type ??
-      bl.naics_description ??
-      laCityData?.naics_description ??
-      laCityData?.naics_code_description ??
-      firstNestedLic?.description;
-    const ownerName =
-      bl.owner ??
-      bl.owner_name ??
-      bl.company_name ??
-      laCityData?.owner_name ??
-      laCityData?.business_owner;
-    const locationStartDate =
-      bl.application_date ??
-      bl.issue_date ??
-      laCityData?.location_start_date ??
-      bl.location_start_date ??
-      firstNestedLic?.issue_date ??
-      bl.application_submitted_at;
-    const councilDistrict = laCityData?.council_district ?? bl.council_district;
-    cards.push({
-      type: "business_license",
-      date: locationStartDate || null,
-      sortOrder: 0,
-      render: () => (
-        <div key="biz-lic">
-          <CardHeader icon={Building2} title="Business License" date={locationStartDate} />
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            {bl.license_number && (
-              <span className="text-gray-900 font-medium font-mono">
-                {bl.license_number}
-              </span>
-            )}
-            {bl.status && (
-              <StatusBadge
-                status={bl.status}
-                positiveValues={["active", "issued"]}
-                warningValues={["intake", "pending"]}
-              />
-            )}
-            {bl.has_alcohol !== undefined && (
-              <span
-                className={
-                  bl.has_alcohol
-                    ? "text-purple-700 font-medium"
-                    : "text-gray-500"
-                }
-              >
-                Alcohol: {bl.has_alcohol ? "Yes" : "No"}
-              </span>
-            )}
-          </div>
-          {naicsDesc && (
-            <p className="text-[11px] text-gray-600 mt-1">{naicsDesc}</p>
-          )}
-          {ownerName && (
-            <p className="text-[11px] text-gray-500 mt-0.5">Owner: {ownerName}</p>
-          )}
-          {councilDistrict && (
-            <p className="text-[11px] text-gray-500 mt-0.5">Council District: {councilDistrict}</p>
-          )}
-          <SourceLink source="business_license" record={bl} />
-        </div>
-      ),
-    });
+    asRecordArray(evidence.business_license)
+      .slice(0, 2)
+      .forEach((license, idx) => {
+        pushRegulatoryCard(cards, normalizeBusinessLicenseRecord(license), idx);
+      });
   }
 
   // --- Plan Check (Health Dept) ---
-  const planCheck = evidence?.plan_check;
-  if (planCheck && typeof planCheck === "object") {
-    const pcStatus = planCheck.status;
-    const pcSrNumber = planCheck.sr_number;
-    const pcApprovedDate = planCheck.approved_date;
-    const pcStage = planCheck.current_stage;
-    const pcProgram = planCheck.program_element;
-    const pcReviews: any[] = Array.isArray(planCheck.plan_reviews) ? planCheck.plan_reviews : [];
-
-    cards.push({
-      type: "plan_check",
-      date: pcApprovedDate || pcReviews[0]?.date || null,
-      sortOrder: 0,
-      render: () => (
-        <div key="plan-check">
-          <CardHeader icon={ClipboardCheck} title="Health Plan Check" date={pcApprovedDate || pcReviews[0]?.date} />
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            {pcSrNumber && (
-              <span className="text-gray-900 font-medium font-mono">
-                {pcSrNumber}
-              </span>
-            )}
-            {pcStatus && (
-              <StatusBadge
-                status={pcStatus}
-                positiveValues={["approved"]}
-                warningValues={["pending", "corrections_required"]}
-              />
-            )}
-          </div>
-          {pcProgram && (
-            <p className="text-[11px] text-gray-600 mt-1">{pcProgram}</p>
-          )}
-          {pcStage && (
-            <p className="text-[11px] text-gray-500 mt-0.5">
-              Stage: {formatSnakeCaseLabel(pcStage)}
-            </p>
-          )}
-          {pcReviews.length > 0 && (
-            <div className="mt-1 space-y-0.5">
-              {pcReviews.slice(0, 3).map((review: any, i: number) => (
-                <p key={i} className="text-[10px] text-gray-500">
-                  {review.review_type && formatSnakeCaseLabel(review.review_type)}
-                  {review.date && <> &middot; {formatDate(review.date)}</>}
-                  {review.status && <> &middot; {review.status}</>}
-                </p>
-              ))}
-            </div>
-          )}
-          <SourceLink source="plan_check" record={planCheck} />
-        </div>
-      ),
+  recordArrayFromRaw(evidence?.plan_check, ["plan_checks", "records", "results"])
+    .slice(0, 2)
+    .forEach((planCheck, idx) => {
+      pushRegulatoryCard(cards, normalizePlanCheckRecord(planCheck), idx);
     });
-  }
 
   // --- Google Maps ---
   const gmaps = evidence?.google_maps;
-  const gmapsHasPlace = gmaps && gmaps.place_id;
+  const gmapsHasPlace =
+    gmaps &&
+    gmaps.found !== false &&
+    (gmaps.place_id || gmaps.cid || gmaps.name || gmaps.address || gmaps.business_status);
   if (gmapsHasPlace) {
     const rawGmapsPhone = gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone;
     const gmapsPhone = typeof rawGmapsPhone === "string"
@@ -1941,6 +2572,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const gmapsUrl = typeof (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) === "string" ? (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) : null;
     const rawGmapsAddress = gmaps.address ?? gmaps.formatted_address;
     const gmapsAddress = typeof rawGmapsAddress === "string" ? rawGmapsAddress : null;
+    const gmapsName = typeof gmaps.name === "string" ? gmaps.name : null;
+    const gmapsCategory = typeof gmaps.category === "string" ? gmaps.category : null;
+    const gmapsMatchType = typeof gmaps.match_type === "string" ? gmaps.match_type : null;
+    const gmapsAddressMatched =
+      typeof gmaps.address_matched === "boolean" ? gmaps.address_matched : null;
     const closedBizRaw = gmaps.closed_businesses_at_address;
     const closedBusinesses: any[] = Array.isArray(closedBizRaw)
       ? closedBizRaw
@@ -1955,6 +2591,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       render: () => (
         <div key="gmaps">
           <CardHeader icon={Store} title="Google Maps" />
+          {gmapsName && (
+            <p className="mb-1 text-sm font-medium text-gray-900">
+              {gmapsName}
+            </p>
+          )}
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {typeof gmaps.business_status === "string" && gmaps.business_status && (
               <StatusBadge
@@ -1972,6 +2613,23 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                     ({gmaps.user_rating_count} reviews)
                   </span>
                 )}
+              </span>
+            )}
+            {gmapsCategory && (
+              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-600">
+                {gmapsCategory}
+              </span>
+            )}
+            {gmapsMatchType && (
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px]",
+                  gmapsAddressMatched === false
+                    ? "border-amber-200 bg-amber-50 text-amber-700"
+                    : "border-slate-200 bg-slate-50 text-slate-600"
+                )}
+              >
+                {formatSnakeCaseLabel(gmapsMatchType)}
               </span>
             )}
           </div>
@@ -2028,6 +2686,131 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         </div>
       ),
     });
+  }
+
+  // --- Combined Closed Predecessor card (Yelp + Google Maps) ---
+  // When the lead's address has a DIFFERENT-named business that's permanently
+  // closed on Yelp AND/OR Google Maps, surface them together as a single
+  // "closed predecessors at this address" card — this is the strongest
+  // positive turnover signal (predecessor cleared the space, our lead is
+  // likely the incoming tenant). When BOTH sources confirm independently the
+  // signal is strongest. Added 2026-05-02 (Niko's @ 14939 Leffingwell case).
+  {
+    const yelpEv: any = evidence?.yelp_listing;
+    const gmapsEv: any = evidence?.google_maps;
+
+    const yelpPredClosed =
+      yelpEv && typeof yelpEv.verdict === "string" && yelpEv.verdict === "predecessor_closed";
+    const yelpPredName = yelpPredClosed ? (typeof yelpEv?.name === "string" ? yelpEv.name : null) : null;
+    const yelpPredUrl = yelpPredClosed
+      ? (typeof yelpEv?.url === "string"
+          ? yelpEv.url
+          : yelpEv?.slug
+            ? `https://www.yelp.com/biz/${yelpEv.slug}`
+            : null)
+      : null;
+
+    // GMaps closed-predecessor detection: business_status=CLOSED_PERMANENTLY AND
+    // the GMaps-matched name doesn't equal the lead's name (which means GMaps
+    // matched the previous tenant rather than our lead).
+    const leadName = (typeof restaurant?.restaurant_name === "string"
+      ? restaurant.restaurant_name : "").trim().toLowerCase();
+    const gmapsName = typeof gmapsEv?.name === "string" ? gmapsEv.name : null;
+    const gmapsBusinessStatus = typeof gmapsEv?.business_status === "string"
+      ? gmapsEv.business_status.toUpperCase() : null;
+    const gmapsAddrMatched = gmapsEv?.address_matched !== false;
+    const gmapsPredClosed = !!(
+      gmapsName &&
+      leadName &&
+      gmapsBusinessStatus === "CLOSED_PERMANENTLY" &&
+      gmapsAddrMatched &&
+      gmapsName.trim().toLowerCase() !== leadName
+    );
+    const gmapsPredUrl = gmapsPredClosed
+      ? (typeof gmapsEv?.google_maps_url === "string" ? gmapsEv.google_maps_url
+        : typeof gmapsEv?.url === "string" ? gmapsEv.url : null)
+      : null;
+
+    if (yelpPredClosed || gmapsPredClosed) {
+      const bothConfirmed = yelpPredClosed && gmapsPredClosed;
+      cards.push({
+        type: "closed_predecessor_combined",
+        date: null,
+        sortOrder: -2, // before all other cards — strongest turnover signal
+        render: () => (
+          <div key="closed_predecessor_combined">
+            <CardHeader icon={RefreshCw} title="Closed predecessor at this address" />
+            <div className="mt-1 rounded border border-green-300 bg-green-50 px-2 py-1.5 text-[11px] text-green-800">
+              <div className="flex items-start gap-1.5">
+                <RefreshCw className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                <div>
+                  <span className="font-medium">
+                    {bothConfirmed
+                      ? "Predecessor closed — confirmed by Yelp AND Google Maps (strongest turnover signal)"
+                      : "Predecessor closed — positive turnover signal"}
+                  </span>
+                  <span className="block mt-0.5 opacity-80">
+                    A different business previously at this address has closed.
+                    The space is turning over and this lead is likely the incoming tenant.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Side-by-side source citations */}
+            <div className={cn(
+              "mt-2 grid gap-2 text-xs",
+              bothConfirmed ? "grid-cols-2" : "grid-cols-1"
+            )}>
+              {yelpPredClosed && (
+                <div className="rounded border border-slate-200 bg-white px-2 py-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] text-gray-500 mb-1">
+                    <MessageSquare className="w-3 h-3" />
+                    <span className="font-medium uppercase tracking-wide">Yelp</span>
+                  </div>
+                  <p className="text-gray-800 font-medium leading-tight">
+                    {yelpPredName || "Closed predecessor"}
+                  </p>
+                  <p className="text-[10px] text-gray-500 mt-0.5">permanently closed</p>
+                  {yelpPredUrl && (
+                    <a
+                      href={yelpPredUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] text-blue-700 hover:underline mt-1"
+                    >
+                      View listing <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+                    </a>
+                  )}
+                </div>
+              )}
+              {gmapsPredClosed && (
+                <div className="rounded border border-slate-200 bg-white px-2 py-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] text-gray-500 mb-1">
+                    <Store className="w-3 h-3" />
+                    <span className="font-medium uppercase tracking-wide">Google Maps</span>
+                  </div>
+                  <p className="text-gray-800 font-medium leading-tight">
+                    {gmapsName || "Closed predecessor"}
+                  </p>
+                  <p className="text-[10px] text-gray-500 mt-0.5">permanently closed</p>
+                  {gmapsPredUrl && (
+                    <a
+                      href={gmapsPredUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] text-blue-700 hover:underline mt-1"
+                    >
+                      View listing <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ),
+      });
+    }
   }
 
   // --- Yelp Listing ---
@@ -2184,9 +2967,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             <p className="text-[11px] text-gray-500 mt-1">{yelpAddr}</p>
           )}
 
-          {/* Review-age context — particularly relevant when verdict is match_open
-              (tells us whether the Yelp listing is brand new vs. long-established). */}
-          {yelpOldest && (
+          {/* Review-age belongs to the lead only when Yelp classified the
+              listing as the open business itself. For predecessor/host/mismatch
+              verdicts, old review history is not part of this rollout. */}
+          {isOpenMatch && yelpOldest && (
             <div className="mt-1 flex items-center gap-2 flex-wrap text-[11px]">
               <span className="text-gray-500">Reviews:</span>
               <span className="text-gray-700">
@@ -3040,10 +3824,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   };
 
   igEntries.slice(0, 5).forEach((ig, idx: number) => {
-    const isThirdParty = ig.source_type === "third_party_news";
+    // Two coverage shapes share the `coverage.source_posts` schema:
+    // - third_party_news: a publication/aggregator IG account mentioning the lead.
+    // - operator_account: the operator's personal/brand IG account announcing
+    //   the spot. Treated as a stronger signal — labeled "Operator post" with
+    //   a larger image, since it's the owner's own visual reveal.
+    const sourceType = toStringValue(ig.source_type);
+    const isOperatorAccount = sourceType === "operator_account";
+    const usesCoverageShape =
+      sourceType === "third_party_news" || isOperatorAccount;
 
-    if (isThirdParty) {
-      // Third-party news account mentioning the restaurant
+    if (usesCoverageShape) {
       const cov = toRecordValue(ig.coverage) ?? {};
       const covDetails = toRecordValue(cov.details) ?? {};
       const sourcePosts: Record<string, unknown>[] = Array.isArray(cov.source_posts)
@@ -3054,11 +3845,25 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         : [];
       const signalType = toStringValue(cov.signal_type) || "other";
       const signalConfig = igSignalTypeConfig[signalType] || igSignalTypeConfig.other;
-      const handle = (toStringValue(ig.handle) || "").replace(/^@/, "");
+      const accountRecord = toRecordValue(ig.account);
+      const handle = (
+        toStringValue(accountRecord?.handle) ||
+        toStringValue(ig.handle) ||
+        ""
+      ).replace(/^@/, "");
       const profileUrl =
-        toStringValue(ig.profile_url) || (handle ? `https://instagram.com/${handle}` : null);
+        toStringValue(accountRecord?.profile_url) ||
+        toStringValue(ig.profile_url) ||
+        (handle ? `https://instagram.com/${handle}` : null);
       const summaryRecord = toRecordValue(ig.summary);
       const openingSummary = toStringValue(summaryRecord?.opening_summary);
+      const notableDetails = Array.isArray(summaryRecord?.notable_details)
+        ? (summaryRecord.notable_details as unknown[])
+            .map(toStringValue)
+            .filter((item): item is string => Boolean(item))
+        : [];
+      const followers = normalizeNumber(accountRecord?.followers);
+      const verified = Boolean(accountRecord?.verified);
       const sourcePostUrls = sourcePosts
         .map((post) => toStringValue(post.post_url))
         .filter((url): url is string => Boolean(url));
@@ -3084,50 +3889,100 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
       );
 
+      const headerTitle = isOperatorAccount
+        ? "Operator's Instagram post"
+        : "Community Instagram mention";
+
+      const accountMeta = [
+        followers != null ? `${fmtCount(followers)} followers` : null,
+        verified ? "verified" : null,
+      ].filter(Boolean);
+
       cards.push({
         type: "instagram_analysis",
         date: firstSourcePostDate || fetchedAt || null,
         sortOrder: 5 + idx,
         render: () => (
-          <div key={`ig-third-party-${idx}`} className="space-y-2">
+          <div
+            key={`ig-${isOperatorAccount ? "operator" : "third-party"}-${idx}`}
+            className="space-y-2"
+          >
             <InstagramEvidenceHeader
-              title="Community Instagram mention"
+              title={headerTitle}
               handle={handle}
               date={firstSourcePostDate || fetchedAt || null}
               actionUrl={sourcePostUrls[0] ?? profileUrl}
               actionLabel={sourcePostUrls[0] ? "Open post" : "Open profile"}
             />
 
-            <div
-              className={cn(
-                "gap-2",
-                imageCandidates.length > 0
-                  ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
-                  : "block"
-              )}
-            >
-              {imageCandidates.length > 0 && (
-                <InstagramPostImage
-                  images={imageCandidates}
-                  postUrl={null}
-                  fallbackCaption={openingSummary || otherNotes || null}
-                  compact
-                />
-              )}
+            {isOperatorAccount && accountMeta.length > 0 && (
+              <p className="truncate text-[10px] text-slate-500">
+                {accountMeta.join(" · ")}
+              </p>
+            )}
 
-              <div className="min-w-0 space-y-1">
-                {signalConfig?.label && signalConfig.label !== "Mentioned" && (
-                  <p className="text-[10px] font-medium uppercase text-pink-700">
-                    {signalConfig.label}
-                  </p>
+            {/* Operator-account posts get a stacked layout with a larger image
+                (the visual reveal IS the signal). Third-party mentions stay
+                compact since they're secondary corroboration. */}
+            {isOperatorAccount ? (
+              <div className="space-y-2">
+                {imageCandidates.length > 0 && (
+                  <InstagramPostImage
+                    images={imageCandidates}
+                    postUrl={sourcePostUrls[0] ?? null}
+                    fallbackCaption={openingSummary || otherNotes || null}
+                  />
                 )}
-                {openingSummary ? (
-                  <ExpandableCaption text={openingSummary} />
-                ) : otherNotes ? (
-                  <ExpandableCaption text={otherNotes} />
-                ) : null}
+                <div className="min-w-0 space-y-1">
+                  {signalConfig?.label && signalConfig.label !== "Mentioned" && (
+                    <p className="text-[10px] font-medium uppercase text-pink-700">
+                      {signalConfig.label}
+                    </p>
+                  )}
+                  {openingSummary ? (
+                    <ExpandableCaption text={openingSummary} />
+                  ) : otherNotes ? (
+                    <ExpandableCaption text={otherNotes} />
+                  ) : null}
+                  {notableDetails.length > 0 && (
+                    <p className="line-clamp-2 text-[10px] leading-relaxed text-slate-500">
+                      {notableDetails.slice(0, 3).join(" · ")}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div
+                className={cn(
+                  "gap-2",
+                  imageCandidates.length > 0
+                    ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
+                    : "block"
+                )}
+              >
+                {imageCandidates.length > 0 && (
+                  <InstagramPostImage
+                    images={imageCandidates}
+                    postUrl={null}
+                    fallbackCaption={openingSummary || otherNotes || null}
+                    compact
+                  />
+                )}
+
+                <div className="min-w-0 space-y-1">
+                  {signalConfig?.label && signalConfig.label !== "Mentioned" && (
+                    <p className="text-[10px] font-medium uppercase text-pink-700">
+                      {signalConfig.label}
+                    </p>
+                  )}
+                  {openingSummary ? (
+                    <ExpandableCaption text={openingSummary} />
+                  ) : otherNotes ? (
+                    <ExpandableCaption text={otherNotes} />
+                  ) : null}
+                </div>
+              </div>
+            )}
           </div>
         ),
       });
@@ -3282,41 +4137,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 </span>
               ))}
             </div>
-          )}
-        </div>
-      ),
-    });
-  }
-
-  // --- Manual Audit ---
-  const manualAudit = evidence?.manual_audit;
-  if (manualAudit && typeof manualAudit === "object" && (manualAudit.notes || manualAudit.status)) {
-    const maStatus = manualAudit.status;
-    const maNotes = manualAudit.notes;
-    const maDate = manualAudit.date;
-    const maVerifiedBy = manualAudit.verified_by;
-
-    cards.push({
-      type: "manual_audit",
-      date: maDate || null,
-      sortOrder: 0,
-      render: () => (
-        <div key="manual-audit">
-          <CardHeader icon={AlertTriangle} title="Manual Audit" date={maDate} />
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            {maStatus && (
-              <StatusBadge
-                status={maStatus}
-                positiveValues={["OPEN", "VERIFIED"]}
-                warningValues={["PRE-OPEN", "UNDER_REVIEW"]}
-              />
-            )}
-            {maVerifiedBy && (
-              <span className="text-gray-500">Verified by: {maVerifiedBy}</span>
-            )}
-          </div>
-          {maNotes && (
-            <p className="text-[11px] text-gray-600 mt-1">{maNotes}</p>
           )}
         </div>
       ),
@@ -3551,27 +4371,44 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- Job Postings ---
-  const evidenceJobPostings = evidence?.job_postings;
-  if (evidenceJobPostings?.jobs?.length > 0) {
-    const jobs = evidenceJobPostings.jobs as Array<{
+  const evidenceJobPostings = asRecordArray(evidence?.job_postings)[0];
+  if (
+    evidenceJobPostings &&
+    (
+      Array.isArray(evidenceJobPostings.jobs) ||
+      evidenceJobPostings.entity_status ||
+      evidenceJobPostings.entity_name ||
+      evidenceJobPostings.url
+    )
+  ) {
+    const jobs = Array.isArray(evidenceJobPostings.jobs)
+      ? evidenceJobPostings.jobs as Array<{
       title: string;
       employment_type: string;
       posted_days_ago: number;
-    }>;
-    const jobCount = evidenceJobPostings.job_count ?? jobs.length;
-    const entityStatus = evidenceJobPostings.entity_status as string | undefined;
-    const parentGroup = evidenceJobPostings.parent_group as string | null | undefined;
+    }>
+      : [];
+    const jobCount = normalizeNumber(evidenceJobPostings.job_count) ?? jobs.length;
+    const entityStatus = firstStringValue(evidenceJobPostings.entity_status) ?? undefined;
+    const parentGroup = firstStringValue(evidenceJobPostings.parent_group);
     const mostRecentDay = Math.min(...jobs.map((j) => j.posted_days_ago));
-    const sortDate = mostRecentDay >= 0
+    const collectedAt = firstStringValue(evidenceJobPostings.collected_at);
+    const sortDate = jobs.length > 0 && mostRecentDay >= 0
       ? new Date(Date.now() - mostRecentDay * 86400000).toISOString()
-      : null;
+      : collectedAt;
 
-    const entityName = evidenceJobPostings.entity_name as string | undefined;
-    const segment = evidenceJobPostings.segment as string | undefined;
-    const platform = evidenceJobPostings.platform as string | undefined;
+    const entityName = firstStringValue(evidenceJobPostings.entity_name) ?? undefined;
+    const segment = firstStringValue(evidenceJobPostings.segment) ?? undefined;
+    const platform = firstStringValue(evidenceJobPostings.platform) ?? undefined;
     const sourceName = platform
       ? platform.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
       : "Culinary Agents";
+    const sourceUrl = firstStringValue(evidenceJobPostings.url);
+    const instagramUrl = firstStringValue(evidenceJobPostings.instagram_url);
+    const facebookUrl = firstStringValue(evidenceJobPostings.facebook_url);
+    const entityStatusLabel = entityStatus
+      ? formatSnakeCaseLabel(entityStatus) ?? entityStatus
+      : null;
 
     cards.push({
       type: "job_postings",
@@ -3590,9 +4427,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
           {/* Entity info */}
           <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-            {entityStatus === "opening_soon" && (
+            {entityStatusLabel && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                opening soon
+                {entityStatusLabel}
               </span>
             )}
             {segment && (
@@ -3621,8 +4458,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           )}
 
           {/* Job pills */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {jobs.map((job, idx) => (
+          {jobs.length > 0 ? (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {jobs.map((job, idx) => (
               <span
                 key={idx}
                 className={cn(
@@ -3640,8 +4478,53 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   {job.posted_days_ago}d ago
                 </span>
               </span>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-gray-600">
+              Listed as {entityStatusLabel?.toLowerCase() || "active"} on {sourceName}.
+            </p>
+          )}
+
+          {(sourceUrl || instagramUrl || facebookUrl) && (
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {sourceUrl && (
+                <a
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+                >
+                  <Briefcase className="h-3 w-3" />
+                  Open listing
+                  <ExternalLink className="h-2.5 w-2.5 opacity-75" />
+                </a>
+              )}
+              {instagramUrl && (
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-pink-700 hover:underline"
+                >
+                  <Instagram className="h-3 w-3" />
+                  Instagram
+                  <ExternalLink className="h-2.5 w-2.5 opacity-75" />
+                </a>
+              )}
+              {facebookUrl && (
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+                >
+                  Facebook
+                  <ExternalLink className="h-2.5 w-2.5 opacity-75" />
+                </a>
+              )}
+            </div>
+          )}
         </div>
       ),
     });
@@ -3776,15 +4659,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     | "whatnow_press"
     | "instagram_press_post"
     | "ceqanet_pdf"
-    | "yelp_predecessor"
-    | "manual_context";
+    | "yelp_predecessor";
   const PRESS_META: Record<PressKey, { icon: typeof Newspaper; title: string; tone: string }> = {
     press_article:        { icon: Newspaper,  title: "Press article",        tone: "border-l-emerald-400" },
     whatnow_press:        { icon: Newspaper,  title: "WhatNow article",      tone: "border-l-emerald-500" },
     instagram_press_post: { icon: Instagram,  title: "Instagram mention",    tone: "border-l-pink-500" },
     ceqanet_pdf:          { icon: FileText,   title: "CEQA filing",          tone: "border-l-purple-500" },
     yelp_predecessor:     { icon: Globe2,     title: "Yelp predecessor",     tone: "border-l-rose-400" },
-    manual_context:       { icon: FileText,   title: "Manual context",       tone: "border-l-slate-400" },
   };
   for (const key of Object.keys(PRESS_META) as PressKey[]) {
     const raw = evidence?.[key];
@@ -3878,6 +4759,47 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       });
     });
   }
+
+  // --- Local blog / chamber listings ---
+  const pvBlogs = asRecordArray(evidence?.pv_blogs);
+  pvBlogs.slice(0, 2).forEach((entry, idx) => {
+    const businessName = firstDisplayValue(entry.business_name, entry.name, entry.title);
+    const blogSource = firstDisplayValue(entry.blog_source, entry.source, entry.publication);
+    const date = firstDisplayValue(entry.scraped_at, entry.published_at, entry.date);
+    const address = addressFromRecord(entry);
+    const summary = firstDisplayValue(entry.description, entry.summary, entry.notes);
+
+    if (!businessName && !blogSource && !summary && !entry.source_url) return;
+
+    cards.push({
+      type: "pv_blogs",
+      date,
+      sortOrder: idx,
+      render: () => (
+        <div key={`pv-blog-${idx}`}>
+          <CardHeader icon={Rss} title="Local Web Mention" date={date} />
+          {businessName && (
+            <p className="mb-1 text-sm font-medium text-slate-950">
+              {businessName}
+            </p>
+          )}
+          {blogSource && (
+            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+              {blogSource}
+            </span>
+          )}
+          {summary && <ExpandableDescription text={summary} />}
+          {address && (
+            <p className="mt-1.5 flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
+              <MapPin className="h-3 w-3 flex-shrink-0 text-slate-400" />
+              <span className="truncate">{address}</span>
+            </p>
+          )}
+          <SourceLink source="pv_blogs" record={entry} />
+        </div>
+      ),
+    });
+  });
 
   // --- Burbank EconDev (city press-release biz signal) ---
   const econdev = evidence?.burbank_econdev;

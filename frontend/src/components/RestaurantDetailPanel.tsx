@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
-import { Restaurant } from "@/lib/api";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { ContactEnrichmentResult, Restaurant } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { calculateSignalStrength } from "@/lib/signal-strength";
+import {
+  contactEnrichmentFromResult,
+  normalizeEnrichmentName,
+  type UserContactEnrichment,
+} from "@/lib/contact-enrichment-access";
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
@@ -48,25 +52,67 @@ export function RestaurantDetailPanel({
   contactEnrichmentTier,
 }: RestaurantDetailPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [userEnrichedNames, setUserEnrichedNames] = useState<Set<string>>(new Set());
+  const [userEnrichedContacts, setUserEnrichedContacts] = useState<
+    Map<string, UserContactEnrichment>
+  >(new Map());
 
   // Fetch which contacts this user has enriched for this restaurant
   useEffect(() => {
-    if (!restaurant) return;
+    if (!restaurant || !isOpen) return;
     const supabase = getSupabaseClient();
     if (!supabase) return;
+
+    let cancelled = false;
+    const buildMap = (rows: UserContactEnrichment[]) => {
+      const next = new Map<string, UserContactEnrichment>();
+      for (const row of rows || []) {
+        const key = normalizeEnrichmentName(row.person_name);
+        if (key) next.set(key, row);
+      }
+      return next;
+    };
+
     supabase
       .from("user_contact_enrichments")
-      .select("person_name")
+      .select(
+        "person_name, phone, email, phone_type, carrier, carrier_type, sources, confidence, retrieved_at, verification_grade, provider_agreement, has_direct_contact"
+      )
       .eq("restaurant_id", String(restaurant.id))
-      .then(({ data }) => {
-        setUserEnrichedNames(new Set((data || []).map((r: { person_name: string }) => r.person_name)));
+      .then(async ({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          // Older databases may not have the saved payload columns yet. The
+          // name-only fallback still preserves legacy access when the lead row
+          // already contains enriched contact data.
+          const fallback = await supabase
+            .from("user_contact_enrichments")
+            .select("person_name")
+            .eq("restaurant_id", String(restaurant.id));
+          if (!cancelled) {
+            setUserEnrichedContacts(buildMap((fallback.data || []) as UserContactEnrichment[]));
+          }
+          return;
+        }
+        setUserEnrichedContacts(buildMap((data || []) as UserContactEnrichment[]));
       });
-  }, [restaurant]);
 
-  const signalBreakdown = useMemo(
-    () => (restaurant ? calculateSignalStrength(restaurant) : null),
-    [restaurant]
+    return () => {
+      cancelled = true;
+    };
+  }, [restaurant?.id, isOpen]);
+
+  const handleContactUnlocked = useCallback(
+    (personName: string, result: ContactEnrichmentResult) => {
+      const snapshot = contactEnrichmentFromResult(personName, result);
+      const key = normalizeEnrichmentName(personName);
+      if (!key || !snapshot.has_direct_contact) return;
+      setUserEnrichedContacts((prev) => {
+        const next = new Map(prev);
+        next.set(key, snapshot);
+        return next;
+      });
+    },
+    []
   );
 
   const allPeople = useMemo(
@@ -81,7 +127,7 @@ export function RestaurantDetailPanel({
     }
   }, [restaurant]);
 
-  if (!restaurant || !signalBreakdown) return null;
+  if (!restaurant) return null;
 
   const hasPhotoHero = Boolean(
     restaurant.photos?.some((photo) => photo?.public_url)
@@ -116,7 +162,6 @@ export function RestaurantDetailPanel({
 
         <DetailPanelHeader
           restaurant={restaurant}
-          signalBreakdown={signalBreakdown}
           onPipelineChange={onPipelineChange}
           isSaved={isSaved}
           isSavePending={isSavePending}
@@ -139,7 +184,8 @@ export function RestaurantDetailPanel({
               allPeople={allPeople}
               lookupLimitReached={lookupLimitReached}
               onLookupComplete={onLookupComplete}
-              userEnrichedNames={userEnrichedNames}
+              userEnrichedContacts={userEnrichedContacts}
+              onContactUnlocked={handleContactUnlocked}
               contactEnrichmentTier={contactEnrichmentTier}
             />
 

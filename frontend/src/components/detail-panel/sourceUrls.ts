@@ -85,7 +85,11 @@ export function buildingPermitUrl(permit: Json): string | null {
   if (Array.isArray(arr) && arr.length > 0 && typeof arr[0] === "string") {
     return arr[0];
   }
-  return asString(permit.url) ?? asString(permit.permit_url);
+  return (
+    asString(permit.url) ??
+    asString(permit.permit_url) ??
+    asString(permit.detail_url)
+  );
 }
 
 /** Business license — almost no portal exposes a real per-record URL.
@@ -122,6 +126,7 @@ export function ceqaCupUrl(record: Json): string | null {
  *  (a human can ctrl-F for the project number). */
 export function planningEntitlementUrl(record: Json): string | null {
   return (
+    asString(record.biweekly_report_url) ??
     asString(record.source_caselog_pdf_url) ??
     asString(record.source_active_projects_url) ??
     null
@@ -210,12 +215,15 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
     case "ceqa_cup":
       return ceqaCupUrl(record);
     case "planning_entitlement":
+    case "la_city_planning_case":
       return planningEntitlementUrl(record);
     case "burbank_econdev":
       return burbankEconDevUrl(record);
     case "burbank_pdf":
       // Migrating to business_license — fall through to that template.
       return businessLicenseUrl({ ...record, source_portal: "burbank_pdf" });
+    case "bakersfield_pdf":
+      return businessLicenseUrl({ ...record, source_portal: "bakersfield_pdf" });
     case "media_feed":
       return mediaFeedUrl(record);
     case "instagram":
@@ -274,6 +282,7 @@ export function sourceLabel(source: string, record?: Json | null): string {
     }
     case "building_permits": {
       const portal = (asString(record?.source_portal) ?? "").toLowerCase();
+      if (portal.includes("chino_hills")) return "Chino Hills EnerGov";
       if (portal.includes("glendale")) return "Glendale EnerGov";
       if (portal.includes("west_hollywood") || portal.includes("weho")) return "WeHo EnerGov";
       if (portal.includes("burbank")) return "Burbank Public Access";
@@ -305,6 +314,7 @@ export function sourceLabel(source: string, record?: Json | null): string {
     }
     case "plan_check": return "Plan Check (Accela)";
     case "cub_entitlement": return "LA City Planning";
+    case "la_city_planning_case": return "LA City Planning";
     case "ceqa_cup": return "CEQAnet";
     case "planning_entitlement": return "Burbank Planning";
     case "burbank_econdev": return "Burbank Economic Development";

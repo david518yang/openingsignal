@@ -293,6 +293,22 @@ function toStringOrNull(value: unknown): string | null {
 
 // Normalize any raw person to Person interface
 export function toPerson(p: any, defaultRole?: string): Person {
+  const verificationGrade =
+    p.verification_grade === "A" ||
+    p.verification_grade === "B" ||
+    p.verification_grade === "C" ||
+    p.verification_grade === "D" ||
+    p.verification_grade === "F"
+      ? p.verification_grade
+      : null;
+  const providerAgreement =
+    p.provider_agreement === "unanimous" ||
+    p.provider_agreement === "partial" ||
+    p.provider_agreement === "conflicting" ||
+    p.provider_agreement === "single_source"
+      ? p.provider_agreement
+      : undefined;
+
   return {
     name: typeof p.name === "string" ? p.name : String(p.name || "Unknown"),
     roles: Array.isArray(p.roles) ? p.roles : undefined,
@@ -306,6 +322,8 @@ export function toPerson(p: any, defaultRole?: string): Person {
     sources: Array.isArray(p.sources) ? p.sources : undefined,
     confidence: typeof p.confidence === "number" ? p.confidence : undefined,
     retrieved_at: typeof p.retrieved_at === "string" ? p.retrieved_at : null,
+    verification_grade: verificationGrade,
+    provider_agreement: providerAgreement,
   };
 }
 

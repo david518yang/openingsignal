@@ -7,7 +7,6 @@ import {
   HardHat,
   Calendar,
   Store,
-  Clock,
   Wine,
   HeartPulse,
   Gavel,
@@ -35,6 +34,8 @@ interface RestaurantTimelineProps {
   restaurant: Restaurant;
   className?: string;
 }
+
+type EvidenceRecord = Record<string, unknown>;
 
 // Canonical milestone sequence for next-step logic
 const MILESTONE_SEQUENCE: Array<{
@@ -64,9 +65,112 @@ function formatTimelineDate(dateStr: string): string {
   }
 }
 
+function asRecord(value: unknown): EvidenceRecord | null {
+  return value && typeof value === "object" ? (value as EvidenceRecord) : null;
+}
+
+function firstRecord(value: unknown): EvidenceRecord | null {
+  if (Array.isArray(value)) {
+    return asRecord(value[0]);
+  }
+  return asRecord(value);
+}
+
+function normalizedToken(value: unknown): string {
+  return typeof value === "string"
+    ? value.trim().toLowerCase().replace(/[\s-]+/g, "_")
+    : "";
+}
+
+function hasTrueFlag(record: EvidenceRecord, keys: string[]): boolean {
+  return keys.some((key) => record[key] === true);
+}
+
+function hasExplicitFalseMatch(record: EvidenceRecord, keys: string[]): boolean {
+  return keys.some((key) => record[key] === false);
+}
+
+function hasMisleadingRolloutVerdict(record: EvidenceRecord): boolean {
+  const verdict = [
+    record.verdict,
+    record.match_verdict,
+    record.listing_verdict,
+    record.relationship,
+    record.classification,
+    record.match_status,
+  ]
+    .map(normalizedToken)
+    .find(Boolean);
+
+  if (!verdict) return false;
+  return [
+    "predecessor",
+    "closed_predecessor",
+    "different_tenant",
+    "host_venue",
+    "suite_mismatch",
+    "no_match",
+    "mismatch",
+    "match_closed",
+  ].some((term) => verdict.includes(term));
+}
+
+function isOfficialYelpRolloutEvidence(
+  record: EvidenceRecord | null
+): record is EvidenceRecord {
+  if (!record?.oldest_review_date) return false;
+  if (normalizedToken(record.verdict) !== "match_open") return false;
+  if (record.addresses_match === false || record.name_matches === false) return false;
+  const closedStatus = normalizedToken(record.closed_status);
+  return !closedStatus || closedStatus === "open";
+}
+
+function isOfficialGoogleMapsRolloutEvidence(
+  record: EvidenceRecord | null
+): record is EvidenceRecord {
+  if (!record?.found) return false;
+
+  const status = normalizedToken(record.business_status);
+  if (status === "closed_permanently" || status === "closed_temporarily") return false;
+
+  if (
+    hasTrueFlag(record, [
+      "city_mismatch",
+      "address_mismatch",
+      "name_mismatch",
+      "is_predecessor",
+      "predecessor",
+      "closed_predecessor",
+      "is_closed_predecessor",
+      "different_tenant",
+      "is_different_tenant",
+      "host_venue",
+    ])
+  ) {
+    return false;
+  }
+
+  if (
+    hasExplicitFalseMatch(record, [
+      "matches_lead",
+      "lead_match",
+      "is_match",
+      "name_matches",
+      "address_matches",
+      "same_business",
+      "official_match",
+    ])
+  ) {
+    return false;
+  }
+
+  return !hasMisleadingRolloutVerdict(record);
+}
+
 function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const now = Date.now();
   const events: TimelineEvent[] = [];
+  const evidence = asRecord(restaurant.evidence);
   const evidenceSos = (restaurant.evidence as any)?.ca_sos;
   const sosFilingDate = evidenceSos?.initial_filing_date;
   const sosStatus = evidenceSos?.status;
@@ -335,16 +439,17 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Yelp first review — earliest review date on the matched listing means
-  // real customers were there. Skip "no_match" verdicts.
-  const yelp = (restaurant.evidence as any)?.yelp_listing;
-  const yelpRecord = Array.isArray(yelp) ? yelp[0] : yelp;
-  if (yelpRecord && yelpRecord.verdict !== "no_match" && yelpRecord.oldest_review_date) {
-    const ts = new Date(yelpRecord.oldest_review_date).getTime();
+  // Yelp first review is a rollout milestone only for the lead's own open
+  // listing. Predecessor/host/mismatch listings can be useful evidence, but
+  // their old review history is not part of the new restaurant's timeline.
+  const yelpRecord = firstRecord(evidence?.yelp_listing);
+  if (isOfficialYelpRolloutEvidence(yelpRecord)) {
+    const oldestReviewDate = String(yelpRecord.oldest_review_date);
+    const ts = new Date(oldestReviewDate).getTime();
     events.push({
       id: "yelp_first_review",
       label: "First Yelp Review",
-      date: formatTimelineDate(yelpRecord.oldest_review_date),
+      date: formatTimelineDate(oldestReviewDate),
       detail:
         typeof yelpRecord.review_count === "number"
           ? `${yelpRecord.review_count} reviews total`
@@ -493,31 +598,44 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
-  // Google Maps Listing — completed whenever we have a real listing.
+  // Google Maps Listing — completed only when the listing belongs to this lead.
   // Serper-sourced records have found=true + cid but no business_status,
   // so keying on business_status alone drops most valid matches. Treat the
-  // listing as a completed milestone when we've identified it and it isn't
-  // flagged permanently closed.
-  const gmaps = (restaurant.evidence as any)?.google_maps;
-  const gmapsStatus = gmaps?.business_status?.toUpperCase?.();
+  // listing as a completed milestone only when it isn't flagged as a
+  // predecessor, mismatch, host venue, or closed tenant.
+  const gmaps = firstRecord(evidence?.google_maps);
+  const gmapsStatus = typeof gmaps?.business_status === "string"
+    ? gmaps.business_status.toUpperCase()
+    : undefined;
   const hasListing = !!(gmaps?.place_id || gmaps?.cid || gmaps?.google_maps_url || gmaps?.url);
   if (
-    gmaps?.found === true
+    isOfficialGoogleMapsRolloutEvidence(gmaps)
     && hasListing
-    && gmapsStatus !== "CLOSED_PERMANENTLY"
-    && gmaps?.city_mismatch !== true
   ) {
-    const reviewCount = gmaps.user_rating_count ?? gmaps.review_count;
+    const rawReviewCount = gmaps.user_rating_count ?? gmaps.review_count;
+    const reviewCount =
+      typeof rawReviewCount === "number" || typeof rawReviewCount === "string"
+        ? rawReviewCount
+        : null;
+    const rating =
+      typeof gmaps.rating === "number" || typeof gmaps.rating === "string"
+        ? gmaps.rating
+        : null;
     const detailBits: string[] = [];
-    if (gmaps.rating) {
-      detailBits.push(`★ ${gmaps.rating}${reviewCount ? ` (${reviewCount} reviews)` : ''}`);
+    if (rating) {
+      detailBits.push(`★ ${rating}${reviewCount ? ` (${reviewCount} reviews)` : ''}`);
     } else if (reviewCount) {
       detailBits.push(`${reviewCount} reviews`);
     }
     if (gmapsStatus && gmapsStatus !== "OPERATIONAL") {
       detailBits.push(gmapsStatus.toLowerCase().replace(/_/g, " "));
     }
-    const firstReview = gmaps.first_review_date || gmaps.earliest_review_date;
+    const firstReview =
+      typeof gmaps.first_review_date === "string"
+        ? gmaps.first_review_date
+        : typeof gmaps.earliest_review_date === "string"
+          ? gmaps.earliest_review_date
+          : null;
     events.push({
       id: "operational",
       label: gmapsStatus === "OPERATIONAL" || !gmapsStatus ? "Now Open" : "Listed on Google Maps",
