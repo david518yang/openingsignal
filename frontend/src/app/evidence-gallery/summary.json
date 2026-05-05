@@ -1,0 +1,360 @@
+{
+  "generatedAt": "2026-05-02T02:48:37.884Z",
+  "exampleCount": 28,
+  "missingCount": 11,
+  "examples": [
+    {
+      "key": "ca_sos",
+      "label": "CA SOS Filing",
+      "group": "regulatory",
+      "dbSource": "ca_sos",
+      "restaurantId": "f395b5cf-5526-4dd8-9356-9b1d8ba120e7",
+      "restaurantName": "Esme",
+      "score": 117
+    },
+    {
+      "key": "abc_licenses",
+      "label": "ABC License",
+      "group": "regulatory",
+      "dbSource": "abc_licenses",
+      "restaurantId": "689de5b9-574a-44e6-9268-9166e271471a",
+      "restaurantName": "Joy",
+      "score": 91
+    },
+    {
+      "key": "building_permits",
+      "label": "Building Permit",
+      "group": "regulatory",
+      "dbSource": "building_permits",
+      "restaurantId": "8f8605f6-c17d-430d-b147-743a8d735cf9",
+      "restaurantName": "1245 W WILSHIRE BLVD",
+      "score": 106
+    },
+    {
+      "key": "health_inspection",
+      "label": "Health Inspection",
+      "group": "regulatory",
+      "dbSource": "health_inspection",
+      "restaurantId": "5915bcc5-6d44-4518-9ede-b615a11b6c9b",
+      "restaurantName": "KLK VINEYARD, LLC",
+      "score": 105
+    },
+    {
+      "key": "sd_deh_permit",
+      "label": "SD DEH Food Permit",
+      "group": "regulatory",
+      "dbSource": "sd_deh_permit",
+      "restaurantId": "0f496803-3158-4df2-b57b-b8d2bbcdb282",
+      "restaurantName": "NEW YORK GIANT PIZZA",
+      "score": 54
+    },
+    {
+      "key": "sd_county_deh_aca",
+      "label": "SD County DEH ACA",
+      "group": "regulatory",
+      "dbSource": "sd_county_deh_aca",
+      "restaurantId": "0c36c294-3524-4bfd-a274-d741e9230a3a",
+      "restaurantName": "GUISADOS Y TACOS EL JAROCHO",
+      "score": 47
+    },
+    {
+      "key": "cub_entitlement",
+      "label": "CUB / Zoning Entitlement",
+      "group": "planning",
+      "dbSource": "cub_entitlement",
+      "restaurantId": "ddd894f5-1f5d-4195-9463-58539773018c",
+      "restaurantName": "3014 Worthen Ave",
+      "score": 42
+    },
+    {
+      "key": "la_city_planning_case",
+      "label": "LA City Planning Case",
+      "group": "planning",
+      "dbSource": "la_city_planning_case",
+      "restaurantId": "52e11f23-c732-481c-8058-5f284cd62ef9",
+      "restaurantName": "1240 S FIGUEROA ST",
+      "score": 65
+    },
+    {
+      "key": "ceqa_cup",
+      "label": "CEQA CUP Filing",
+      "group": "planning",
+      "dbSource": "ceqa_cup",
+      "restaurantId": "23b15ad7-843b-438a-96fe-c7c355d35fc5",
+      "restaurantName": "Perse Restaurant",
+      "score": 52
+    },
+    {
+      "key": "planning_entitlement",
+      "label": "Planning Entitlement",
+      "group": "planning",
+      "dbSource": "planning_entitlement",
+      "restaurantId": "d498433e-dc96-4b58-a315-4919ceca2b04",
+      "restaurantName": "New Restaurant at 2019 W MAGNOLIA BLVD (Administrative Use Permit)",
+      "score": 44
+    },
+    {
+      "key": "plan_check",
+      "label": "Health Plan Check",
+      "group": "planning",
+      "dbSource": "plan_check",
+      "restaurantId": "e0f086ee-6ce3-4957-8aa8-8c2587e695df",
+      "restaurantName": "CHUAN MEN ER",
+      "score": 58
+    },
+    {
+      "key": "business_license",
+      "label": "Business License",
+      "group": "business-records",
+      "dbSource": "business_license",
+      "restaurantId": "760f7777-85a5-4732-919e-3ff531910f36",
+      "restaurantName": "BUCK CAFE BAR JUCTION",
+      "score": 54
+    },
+    {
+      "key": "fbn_filing",
+      "label": "FBN Filing",
+      "group": "business-records",
+      "dbSource": "fbn_filing",
+      "restaurantId": "7f5af6c9-3131-4d65-9816-e61c02f7f793",
+      "restaurantName": "CAFE IZZI",
+      "score": 43
+    },
+    {
+      "key": "google_maps",
+      "label": "Google Maps",
+      "group": "web-listings",
+      "dbSource": "google_maps",
+      "restaurantId": "40dd4147-5c26-46a2-ba86-36eedaaff880",
+      "restaurantName": "349 N LA CIENEGA BLVD",
+      "score": 52
+    },
+    {
+      "key": "yelp_listing",
+      "label": "Yelp Listing",
+      "group": "web-listings",
+      "dbSource": "yelp_listing",
+      "restaurantId": "7736149e-758a-4a69-9c77-941292b4b942",
+      "restaurantName": "Schezwan Club",
+      "score": 56
+    },
+    {
+      "key": "web_research",
+      "label": "Web Research",
+      "group": "web-listings",
+      "dbSource": "web_research",
+      "restaurantId": "9669710d-5927-4e6e-98f3-ab61a050063c",
+      "restaurantName": "832 S OLIVE ST",
+      "score": 62
+    },
+    {
+      "key": "web_presence",
+      "label": "Web Presence",
+      "group": "web-listings",
+      "dbSource": "web_presence",
+      "restaurantId": "6d856526-fff3-4302-b355-429766ebebc3",
+      "restaurantName": "Al Hamdani Sweets",
+      "score": 113
+    },
+    {
+      "key": "instagram",
+      "label": "Official Instagram Account",
+      "group": "social-media",
+      "dbSource": "instagram",
+      "restaurantId": "a1aa2ea3-884c-45e9-96da-34b00c0030dc",
+      "restaurantName": "Kafe Coffee",
+      "score": 29
+    },
+    {
+      "key": "instagram_analysis",
+      "label": "Instagram Analysis",
+      "group": "social-media",
+      "dbSource": "instagram_analysis",
+      "restaurantId": "af2d28cc-16ad-4d42-bc70-7535ca713639",
+      "restaurantName": "A Single Restaurant Tenant Space",
+      "score": 123
+    },
+    {
+      "key": "instagram_community_feed",
+      "label": "Instagram Community Feed",
+      "group": "social-media",
+      "dbSource": "instagram_community_feed",
+      "restaurantId": "ee60ce9d-aaff-4806-9e10-cfd7efe6bf67",
+      "restaurantName": "Tacali Taco",
+      "score": 68
+    },
+    {
+      "key": "media_feed",
+      "label": "Media Feed",
+      "group": "press-media",
+      "dbSource": "media_feed",
+      "restaurantId": "c7b6d2af-cb3c-4a6e-992a-95685319bdac",
+      "restaurantName": "Jun BBQ",
+      "score": 56
+    },
+    {
+      "key": "press_coverage",
+      "label": "Press Coverage",
+      "group": "press-media",
+      "dbSource": "press_coverage",
+      "restaurantId": "080addda-0898-433a-9045-65eaf2be2623",
+      "restaurantName": "THE ITALIAN DELI CO.",
+      "score": 58
+    },
+    {
+      "key": "pv_blogs",
+      "label": "Local Blog Mention",
+      "group": "press-media",
+      "dbSource": "pv_blogs",
+      "restaurantId": "f1456653-9759-4afa-8ecd-efa24cde0358",
+      "restaurantName": "THE JAVA WAVE COFFEESHOP",
+      "score": 34
+    },
+    {
+      "key": "burbank_econdev",
+      "label": "Burbank EconDev",
+      "group": "press-media",
+      "dbSource": "burbank_econdev",
+      "restaurantId": "14024a79-777d-4d42-8e23-f7ea024695ef",
+      "restaurantName": "Flow Wine Bar",
+      "score": 37
+    },
+    {
+      "key": "job_postings",
+      "label": "Job Postings",
+      "group": "operations",
+      "dbSource": "job_postings",
+      "restaurantId": "77c2f616-3b73-4c16-ae88-e61c0d163799",
+      "restaurantName": "Coucou - Manhattan Beach",
+      "score": 41
+    },
+    {
+      "key": "opening_analysis",
+      "label": "Opening Analysis",
+      "group": "audit-analysis",
+      "dbSource": "opening_analysis",
+      "restaurantId": "ed6fbd28-51a1-47f4-8957-358652e55ab3",
+      "restaurantName": "LUMEN COFFEE",
+      "score": 40
+    },
+    {
+      "key": "manual_audit",
+      "label": "Manual Audit",
+      "group": "audit-analysis",
+      "dbSource": "manual_audit",
+      "restaurantId": "03c4916f-205e-41ca-95bc-9f8c920287cb",
+      "restaurantName": "COFFEE BURMUNQ",
+      "score": 37
+    },
+    {
+      "key": "manual_context",
+      "label": "Manual Context",
+      "group": "audit-analysis",
+      "dbSource": "manual_context",
+      "restaurantId": "a920ba16-e465-4c94-83e1-c7176ea7d74c",
+      "restaurantName": "Pizza On Pearl",
+      "score": 42
+    }
+  ],
+  "missing": [
+    {
+      "key": "sb_county_official",
+      "label": "SB County Health Permit",
+      "group": "regulatory",
+      "source": "sb_county_official",
+      "evidenceKey": "sb_county_official",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "sd_city_dev_permit",
+      "label": "SD City Building Permit",
+      "group": "regulatory",
+      "source": "sd_city_dev_permit",
+      "evidenceKey": "sd_city_dev_permit",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "chula_vista_building",
+      "label": "Chula Vista Building",
+      "group": "regulatory",
+      "source": "chula_vista_building",
+      "evidenceKey": "chula_vista_building",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "chula_vista_planning",
+      "label": "Chula Vista Planning",
+      "group": "regulatory",
+      "source": "chula_vista_planning",
+      "evidenceKey": "chula_vista_planning",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "anaheim_planning",
+      "label": "Anaheim Planning",
+      "group": "regulatory",
+      "source": "anaheim_planning",
+      "evidenceKey": "anaheim_planning",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "website",
+      "label": "Website",
+      "group": "web-listings",
+      "source": "website",
+      "evidenceKey": "website",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "instagram_press_post",
+      "label": "Instagram Press Post",
+      "group": "social-media",
+      "source": "instagram_press_post",
+      "evidenceKey": "instagram_press_post",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "press_article",
+      "label": "Press Article",
+      "group": "press-media",
+      "source": "press_article",
+      "evidenceKey": "press_article",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "whatnow_press",
+      "label": "WhatNow Press",
+      "group": "press-media",
+      "source": "whatnow_press",
+      "evidenceKey": "whatnow_press",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "ceqanet_pdf",
+      "label": "CEQAnet PDF",
+      "group": "press-media",
+      "source": "ceqanet_pdf",
+      "evidenceKey": "ceqanet_pdf",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    },
+    {
+      "key": "yelp_predecessor",
+      "label": "Yelp Predecessor",
+      "group": "web-listings",
+      "source": "yelp_predecessor",
+      "evidenceKey": "yelp_predecessor",
+      "reason": "No restaurant_evidence_prod rows found",
+      "rowCount": 0
+    }
+  ]
+}
