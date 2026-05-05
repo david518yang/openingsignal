@@ -19,16 +19,51 @@ function requireEnv(name: string): string {
   return v;
 }
 
+function hasActiveSubscriptionStatus(status: string | null | undefined) {
+  return status === "active" || status === "trialing" || status === "past_due";
+}
+
+function profileTierForSubscription(
+  tier: string,
+  status: string | null | undefined
+) {
+  return hasActiveSubscriptionStatus(status) ? tier : "free";
+}
+
+function billingCycleFromSubscription(subscription: Stripe.Subscription | null) {
+  const interval = subscription?.items.data[0]?.price?.recurring?.interval;
+  if (interval === "year") return "annual";
+  if (interval === "month") return "monthly";
+  return null;
+}
+
+function tierFromMetadata(metadata: Stripe.Metadata | null | undefined) {
+  const tier = metadata?.tier;
+  return typeof tier === "string" && tier.trim().length > 0
+    ? tier.trim()
+    : null;
+}
+
+function subscriptionIdFromInvoice(invoice: Stripe.Invoice) {
+  const subscription = invoice.parent?.subscription_details?.subscription;
+  if (typeof subscription === "string") return subscription;
+  return subscription?.id ?? null;
+}
+
 async function updateProfileByCustomerId(
   customerId: string,
   updates: Record<string, unknown>
 ) {
   // We store stripe_customer_id on profiles, so we can update profiles by customer.
   const supabaseServer = createServiceRoleClient();
-  await supabaseServer
+  const { error } = await supabaseServer
     .from("profiles")
     .update(updates)
     .eq("stripe_customer_id", customerId);
+
+  if (error) {
+    console.error("Webhook: Error updating profile by customer:", error);
+  }
 }
 
 async function linkOwnerProfileToTeam(
@@ -185,7 +220,7 @@ export async function POST(req: NextRequest) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        const tier = session.metadata?.tier || "pro";
+        const tier = tierFromMetadata(session.metadata) || "pro";
         const metadataBilling =
           session.metadata?.billing_cycle === "annual"
             ? "annual"
@@ -205,23 +240,15 @@ export async function POST(req: NextRequest) {
           subscription = await stripe.subscriptions.retrieve(subscriptionId);
         }
 
-        const interval = subscription?.items.data[0]?.price?.recurring?.interval;
-        const billingCycle =
-          interval === "year"
-            ? "annual"
-            : interval === "month"
-              ? "monthly"
-              : metadataBilling;
+        const billingCycle = billingCycleFromSubscription(subscription) ?? metadataBilling;
         const subscriptionStatus = subscription?.status ?? null;
-        const isActiveSubscription =
-          subscriptionStatus === "active" ||
-          subscriptionStatus === "trialing" ||
-          subscriptionStatus === "past_due";
+        const profileTier = profileTierForSubscription(tier, subscriptionStatus);
+        const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
 
         if (customerId && userId) {
           // First try to update existing profile
           const profileUpdates: Record<string, unknown> = {
-            tier: isActiveSubscription ? tier : null,
+            tier: profileTier,
             stripe_customer_id: customerId,
             subscription_status: subscriptionStatus,
             billing_cycle: isActiveSubscription ? billingCycle : null,
@@ -243,10 +270,10 @@ export async function POST(req: NextRequest) {
               .from("profiles")
               .insert({
                 user_id: userId,
-                tier,
+                tier: profileTier,
                 stripe_customer_id: customerId,
                 stripe_subscription_id: subscriptionId,
-                billing_cycle: billingCycle,
+                billing_cycle: isActiveSubscription ? billingCycle : null,
                 subscription_status: subscriptionStatus,
               });
 
@@ -314,7 +341,7 @@ export async function POST(req: NextRequest) {
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
           await updateProfileByCustomerId(customerId, {
-            tier: isActiveSubscription ? tier : null,
+            tier: profileTier,
             stripe_customer_id: customerId,
             stripe_subscription_id: subscriptionId,
             billing_cycle: isActiveSubscription ? billingCycle : null,
@@ -347,17 +374,12 @@ export async function POST(req: NextRequest) {
       case "customer.subscription.created":
       case "customer.subscription.updated": {
         const sub = event.data.object as Stripe.Subscription;
-        const tier = sub.metadata?.tier || "pro";
+        const tier = tierFromMetadata(sub.metadata) || "pro";
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
         const seatCount = sub.items.data[0]?.quantity || 1;
-        const interval = sub.items.data[0]?.price?.recurring?.interval;
-        const billingCycle =
-          interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
-        const isActiveSubscription =
-          sub.status === "active" ||
-          sub.status === "trialing" ||
-          sub.status === "past_due";
+        const billingCycle = billingCycleFromSubscription(sub);
+        const isActiveSubscription = hasActiveSubscriptionStatus(sub.status);
 
         if (customerId) {
           // Update team seat count if team subscription
@@ -369,7 +391,7 @@ export async function POST(req: NextRequest) {
           }
 
           await updateProfileByCustomerId(customerId, {
-            tier: isActiveSubscription ? tier : null,
+            tier: profileTierForSubscription(tier, sub.status),
             billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: sub.status,
             stripe_subscription_id: sub.id,
@@ -412,7 +434,13 @@ export async function POST(req: NextRequest) {
           if (team) {
             await supabaseServer
               .from("profiles")
-              .update({ team_id: null, tier: "free" })
+              .update({
+                team_id: null,
+                tier: "free",
+                billing_cycle: null,
+                subscription_status: "inactive",
+                stripe_subscription_id: null,
+              })
               .eq("team_id", team.id);
 
             console.log(`Webhook: Cleared team_id for all members of team ${team.id}`);
@@ -452,18 +480,54 @@ export async function POST(req: NextRequest) {
         const amountPaid = invoice.amount_paid ?? 0;
         const invoiceCustomerId =
           typeof invoice.customer === "string" ? invoice.customer : null;
+        const invoiceSubscriptionId = subscriptionIdFromInvoice(invoice);
 
         // Skip $0 invoices (e.g. trial starts)
         if (amountPaid <= 0 || !invoiceCustomerId) break;
 
+        let subscription: Stripe.Subscription | null = null;
+        if (invoiceSubscriptionId) {
+          try {
+            subscription = await stripe.subscriptions.retrieve(invoiceSubscriptionId);
+          } catch (err) {
+            console.error(
+              `Webhook: Failed to fetch subscription ${invoiceSubscriptionId} for paid invoice ${invoice.id}:`,
+              err
+            );
+          }
+        }
+
+        const invoiceTier =
+          tierFromMetadata(subscription?.metadata) ??
+          tierFromMetadata(invoice.parent?.subscription_details?.metadata) ??
+          (invoiceSubscriptionId ? "pro" : null);
+        const invoiceStatus = subscription?.status ?? "active";
+        const invoiceBillingCycle = billingCycleFromSubscription(subscription);
+        const paidInvoiceProfileUpdates: Record<string, unknown> = {
+          subscription_status: invoiceStatus,
+          monthly_enrichment_count: 0,
+        };
+
+        if (invoiceSubscriptionId) {
+          paidInvoiceProfileUpdates.stripe_subscription_id = invoiceSubscriptionId;
+        }
+
+        if (invoiceTier) {
+          paidInvoiceProfileUpdates.tier = profileTierForSubscription(
+            invoiceTier,
+            invoiceStatus
+          );
+        }
+
+        if (invoiceBillingCycle) {
+          paidInvoiceProfileUpdates.billing_cycle = invoiceBillingCycle;
+        }
+
         // Mark subscription as active on real payment (trial→active conversion, renewals)
         // Also reset the enrichment count cache (source of truth is user_contact_enrichments)
-        await updateProfileByCustomerId(invoiceCustomerId, {
-          subscription_status: "active",
-          monthly_enrichment_count: 0,
-        });
+        await updateProfileByCustomerId(invoiceCustomerId, paidInvoiceProfileUpdates);
         console.log(
-          `Webhook: invoice.paid — set subscription_status=active, reset monthly_enrichment_count for customer ${invoiceCustomerId}`
+          `Webhook: invoice.paid — synced tier=${invoiceTier ?? "unchanged"}, subscription_status=${invoiceStatus}, reset monthly_enrichment_count for customer ${invoiceCustomerId}`
         );
 
         // Atomic claim: update status to "rewarded" and return the row only if it was "completed".

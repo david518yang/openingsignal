@@ -19,8 +19,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
 import { useTrackOnMount } from "@/hooks/useTrackEvent";
+import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 
 import Image from "next/image";
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback;
+}
 
 export function SignUpForm({
   className,
@@ -64,12 +69,11 @@ export function SignUpForm({
       // If auto-confirm is enabled, we may already have a session.
       // Create profile and send them to pricing to complete checkout.
       if (data?.session) {
-        await supabase
-          .from("profiles")
-          .upsert(
-            { user_id: data.session.user.id, email: data.session.user.email },
-            { onConflict: "user_id" }
-          );
+        await initializeUserProfile(
+          data.session.user.id,
+          data.session.user.email,
+          data.session.access_token
+        );
 
         initMixpanel();
         identifyUser(data.session.user.id, {
@@ -90,9 +94,13 @@ export function SignUpForm({
       // Otherwise, email confirmation is required.
       alert("Check your email for the confirmation link!");
       router.push("/sign-in");
-    } catch (err: any) {
-      setError(err.message || "Failed to sign up");
-      trackEvent("Signup Failed", { method: "email", error_type: err.message || "unknown" });
+    } catch (err: unknown) {
+      const errorMessage = getErrorMessage(err, "Failed to sign up");
+      setError(errorMessage);
+      trackEvent("Signup Failed", {
+        method: "email",
+        error_type: errorMessage || "unknown",
+      });
     } finally {
       setLoading(false);
     }
@@ -118,9 +126,16 @@ export function SignUpForm({
         },
       });
       if (error) throw error;
-    } catch (err: any) {
-      setError(err.message || "Failed to sign in with Google");
-      trackEvent("Signup Failed", { method: "google", error_type: err.message || "unknown" });
+    } catch (err: unknown) {
+      const errorMessage = getErrorMessage(
+        err,
+        "Failed to sign in with Google"
+      );
+      setError(errorMessage);
+      trackEvent("Signup Failed", {
+        method: "google",
+        error_type: errorMessage || "unknown",
+      });
       setLoading(false);
     }
   };

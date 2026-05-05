@@ -1,5 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import {
+  createServerClient,
+  createServiceRoleClient,
+} from "@/lib/supabase-server";
+
+function isMissingProfileValue(value: unknown) {
+  return typeof value !== "string" || value.trim().length === 0;
+}
+
+function hasActiveProfileStatus(value: unknown) {
+  if (typeof value !== "string") return false;
+  return ["active", "trialing", "past_due"].includes(value.trim().toLowerCase());
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -38,13 +50,70 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { error: upsertError } = await supabase.from("profiles").upsert(
-      {
+    let profileClient = supabase;
+    try {
+      profileClient = createServiceRoleClient();
+    } catch (serviceRoleError) {
+      console.warn(
+        "Profile init falling back to user-scoped Supabase client:",
+        serviceRoleError
+      );
+    }
+
+    const profileEmail = email ?? user.email ?? null;
+    const { data: existingProfile, error: lookupError } = await profileClient
+      .from("profiles")
+      .select("email, tier, subscription_status")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (lookupError) {
+      return NextResponse.json({ error: lookupError.message }, { status: 500 });
+    }
+
+    if (!existingProfile) {
+      const { error: insertError } = await profileClient.from("profiles").insert({
         user_id: userId,
-        email: email ?? user.email ?? null,
-      },
-      { onConflict: "user_id" }
-    );
+        email: profileEmail,
+        tier: "free",
+        subscription_status: "inactive",
+      });
+
+      if (insertError) {
+        if (insertError.code === "23505") {
+          return NextResponse.json({ success: true });
+        }
+
+        return NextResponse.json({ error: insertError.message }, { status: 500 });
+      }
+
+      return NextResponse.json({ success: true });
+    }
+
+    const updates: Record<string, unknown> = {};
+    if (!existingProfile.email && profileEmail) {
+      updates.email = profileEmail;
+    }
+
+    if (isMissingProfileValue(existingProfile.subscription_status)) {
+      updates.subscription_status = "inactive";
+    }
+
+    if (
+      isMissingProfileValue(existingProfile.tier) &&
+      !hasActiveProfileStatus(existingProfile.subscription_status)
+    ) {
+      updates.tier = "free";
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return NextResponse.json({ success: true });
+    }
+
+    const { error: upsertError } = await profileClient
+      .from("profiles")
+      .update(updates)
+      .eq("user_id", userId);
 
     if (upsertError) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });

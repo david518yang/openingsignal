@@ -8,6 +8,7 @@ import {
   getPostAuthRedirectResult,
 } from "@/lib/onboarding-routing";
 import type { Session } from "@supabase/supabase-js";
+import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 
 export default function AuthCallbackClient() {
   const router = useRouter();
@@ -59,7 +60,14 @@ export default function AuthCallbackClient() {
         });
       }
 
-      // Query profile for routing (ProfileInitializer may have already created it)
+      // Ensure signups and OAuth callbacks persist the profile before routing.
+      await initializeUserProfile(
+        session.user.id,
+        session.user.email,
+        session.access_token
+      );
+
+      // Query profile for routing.
       const { data: profile } = await supabase
         .from("profiles")
         .select("tier, team_id, zipcodes, industry, subscription_status")

@@ -169,6 +169,8 @@ export async function POST(req: NextRequest) {
           .insert({
             user_id: userId,
             email: userEmail ?? null,
+            tier: "free",
+            subscription_status: "inactive",
             stripe_customer_id: stripeCustomerId,
           });
 
