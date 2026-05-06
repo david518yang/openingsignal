@@ -1640,7 +1640,30 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
 
   const payload = raw as CanonicalEvidenceSource as Record<string, unknown>;
 
-  const summary = toStringValue(payload.summary);
+  // Summary fallback chain (extended 2026-05-06):
+  //   1. payload.summary (canonical)
+  //   2. payload.ai_summary (sd_enrich agent + new web_intel writes)
+  //   3. payload.answer / payload.results_summary (older shapes)
+  //   4. snippet aggregation from payload.results — used when the LLM
+  //      classifier silently failed (`classifier_failed: true`) and we'd
+  //      otherwise render a card with no summary even though Serper found
+  //      results. See feedback_evidence_pipeline_gaps_2026_05_06.
+  let summary =
+    toStringValue(payload.summary) ||
+    toStringValue(payload.ai_summary) ||
+    toStringValue(payload.answer) ||
+    toStringValue(payload.results_summary);
+  if (!summary && Array.isArray(payload.results)) {
+    const snippets: string[] = [];
+    for (const r of (payload.results as unknown[]).slice(0, 3)) {
+      if (!r || typeof r !== "object") continue;
+      const snip =
+        toStringValue((r as Record<string, unknown>).snippet) ||
+        toStringValue((r as Record<string, unknown>).title);
+      if (snip) snippets.push(snip.length > 160 ? snip.slice(0, 160) + "…" : snip);
+    }
+    if (snippets.length > 0) summary = snippets.join(" · ");
+  }
   const opening = normalizeOpeningDate(payload.opening_date);
 
   const ownWebsite = normalizeUrl(

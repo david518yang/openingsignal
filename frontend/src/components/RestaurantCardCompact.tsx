@@ -5,6 +5,7 @@ import { normalizeEmails } from "@/lib/restaurant-contacts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import { calculateSignalStrength } from "@/lib/signal-strength";
+import { userFacingTags } from "@/lib/tag-filter";
 import {
   getRestaurantOpeningPill,
   getRestaurantOpeningWindow,
@@ -588,13 +589,13 @@ export function RestaurantCardCompact({
               tags.push({ label: "Home-Based", className: "bg-orange-50 text-orange-700 border-orange-200" });
             }
 
-            // 7. DB tags (opening-related signals)
-            if (Array.isArray(restaurant.tags)) {
-              for (const t of restaurant.tags) {
-                if (tags.length >= 6) break;
-                if (typeof t !== "string") continue;
-                tags.push({ label: t, className: "bg-blue-50 text-blue-700 border-blue-200" });
-              }
+            // 7. DB tags (opening-related signals) — filter internal/audit
+            // patterns (web_gate:*, audit_*, sync:*, pipeline:*, etc.) which
+            // are load-bearing for backend logic but shouldn't render as
+            // user-facing pills.
+            for (const t of userFacingTags(restaurant.tags)) {
+              if (tags.length >= 6) break;
+              tags.push({ label: t, className: "bg-blue-50 text-blue-700 border-blue-200" });
             }
 
             // Truncate any tag over 15 characters
