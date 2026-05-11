@@ -84,7 +84,6 @@ export function SignUpForm({
         });
         await trackEvent("Sign Up", {
           method: "email",
-          email: data.session.user.email,
         });
 
         router.push("/pricing");

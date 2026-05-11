@@ -579,13 +579,37 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     deepLinkHandledRef.current = true;
 
     const selectDeepLinkedRestaurant = async () => {
+      const trackDeepLinkOpened = (restaurant: Restaurant | RestaurantPin) => {
+        const props: Record<string, unknown> = {
+          restaurant_id: restaurant.id,
+          restaurant_name: restaurant.dba_name || restaurant.llc_name,
+          selection_source: "deep_link",
+        };
+
+        for (const key of [
+          "utm_source",
+          "utm_medium",
+          "utm_campaign",
+          "utm_content",
+          "utm_term",
+          "utm_id",
+        ]) {
+          const value = searchParams.get(key)?.trim();
+          if (value) props[key] = value;
+        }
+
+        trackEvent("Restaurant Deep Link Opened", props);
+      };
+
       try {
         // Check if it's already in the loaded restaurants
         const existing = restaurants.find(
           (r) => String(r.id) === deepLinkId
         );
         if (existing) {
-          handleRestaurantSelect(existing);
+          trackDeepLinkOpened(existing);
+          setSelectedRestaurant(existing);
+          openDetailPanel(existing);
           return;
         }
 
@@ -609,6 +633,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
         setSelectedRestaurant(restaurant);
         openDetailPanel(restaurant);
+        trackDeepLinkOpened(restaurant);
       } catch (err) {
         // Fail silently — just show normal map
         console.warn("[DeepLink] Restaurant not found:", deepLinkId, err);

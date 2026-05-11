@@ -54,9 +54,12 @@ export default function AuthCallbackClient() {
       // Track sign-up for new users only — await so the request completes
       // before we navigate away
       if (isNewUser) {
+        const provider =
+          typeof session.user.app_metadata?.provider === "string"
+            ? session.user.app_metadata.provider
+            : "email";
         await trackEvent("Sign Up", {
-          method: "google",
-          email: session.user.email,
+          method: provider === "google" ? "google" : "email",
         });
       }
 
