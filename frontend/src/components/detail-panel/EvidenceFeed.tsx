@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import type {
   LeadPhoto,
@@ -40,7 +41,6 @@ import {
   AlertTriangle,
   Rss,
   Briefcase,
-  MessageSquare,
   RefreshCw,
   Newspaper,
   MapPin,
@@ -1841,30 +1841,96 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
 
 function CardHeader({
   icon: Icon,
+  iconSrc,
+  iconAlt = "",
   title,
   date,
+  action,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string }>;
+  iconSrc?: string;
+  iconAlt?: string;
   title: string;
   date?: string | null;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="mb-2 flex items-start justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         <span className="inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-[var(--evidence-icon-bg)] text-[var(--evidence-icon-color)] ring-1 ring-inset ring-black/5">
-          <Icon className="h-3.5 w-3.5" />
+          {iconSrc ? (
+            <Image
+              src={iconSrc}
+              alt={iconAlt}
+              width={16}
+              height={16}
+              unoptimized
+              className="h-4 w-4 object-contain"
+            />
+          ) : Icon ? (
+            <Icon className="h-3.5 w-3.5" />
+          ) : null}
         </span>
         <span className="min-w-0 truncate text-xs font-semibold text-slate-900">
           {title}
         </span>
       </div>
-      {date && (
-        <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-          <Calendar className="h-3 w-3" />
-          {formatDate(date)}
-        </span>
+      {(date || action) && (
+        <div className="flex flex-shrink-0 items-center gap-1.5">
+          {date && (
+            <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+              <Calendar className="h-3 w-3" />
+              {formatDate(date)}
+            </span>
+          )}
+          {action}
+        </div>
       )}
     </div>
+  );
+}
+
+function EvidenceSourcePill({
+  href,
+  label,
+  iconSrc,
+  iconAlt = "",
+  tone,
+}: {
+  href: string | null | undefined;
+  label: string;
+  iconSrc: string;
+  iconAlt?: string;
+  tone: "yelp" | "maps";
+}) {
+  if (!href) return null;
+  const toneClass =
+    tone === "yelp"
+      ? "border-red-200 bg-red-50 text-red-700 hover:border-red-300 hover:bg-red-100 hover:text-red-800 focus-visible:ring-red-400/45"
+      : "border-sky-200 bg-sky-50 text-sky-700 hover:border-sky-300 hover:bg-sky-100 hover:text-sky-800 focus-visible:ring-sky-400/45";
+
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Open ${label}`}
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2",
+        toneClass
+      )}
+    >
+      <Image
+        src={iconSrc}
+        alt={iconAlt}
+        width={14}
+        height={14}
+        unoptimized
+        className="h-3.5 w-3.5 flex-shrink-0 object-contain"
+      />
+      <span>{label}</span>
+      <ExternalLink className="h-3 w-3 flex-shrink-0 opacity-70" />
+    </a>
   );
 }
 
@@ -2973,7 +3039,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         ? String(rawGmapsPhone.number)
         : null;
     const gmapsWebsite = typeof (gmaps.website ?? gmaps.website_url) === "string" ? (gmaps.website ?? gmaps.website_url) : null;
-    const gmapsUrl = typeof (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) === "string" ? (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) : null;
+    const gmapsUrl = sourceRecordUrl("google_maps", gmaps);
     const rawGmapsAddress = gmaps.address ?? gmaps.formatted_address;
     const gmapsAddress = typeof rawGmapsAddress === "string" ? rawGmapsAddress : null;
     const gmapsName = typeof gmaps.name === "string" ? gmaps.name : null;
@@ -2994,7 +3060,19 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="gmaps">
-          <CardHeader icon={Store} title="Google Maps" />
+          <CardHeader
+            icon={Store}
+            title="Google Maps"
+            action={
+              <EvidenceSourcePill
+                href={gmapsUrl}
+                label="Maps"
+                iconSrc="/icons/google-maps.png"
+                iconAlt="Google Maps"
+                tone="maps"
+              />
+            }
+          />
           {gmapsName && (
             <p className="mb-1 text-sm font-medium text-gray-900">
               {gmapsName}
@@ -3049,32 +3127,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {gmapsAddress && (
             <p className="text-[11px] text-gray-500 mt-0.5">{gmapsAddress}</p>
           )}
-          {(gmapsWebsite || gmapsUrl) && (
+          {gmapsWebsite && (
             <div className="flex items-center gap-2 mt-1 flex-wrap">
-              {gmapsWebsite && (
-                <a
-                  href={String(gmapsWebsite).startsWith("http") ? gmapsWebsite : `https://${gmapsWebsite}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
-                >
-                  <Globe2 className="w-3 h-3" />
-                  Website
-                  <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-                </a>
-              )}
-              {gmapsUrl && (
-                <a
-                  href={gmapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
-                >
-                  <Store className="w-3 h-3" />
-                  Google Maps
-                  <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-                </a>
-              )}
+              <a
+                href={String(gmapsWebsite).startsWith("http") ? gmapsWebsite : `https://${gmapsWebsite}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+              >
+                <Globe2 className="w-3 h-3" />
+                Website
+                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+              </a>
             </div>
           )}
           {closedBusinesses.length > 0 && (
@@ -3185,7 +3249,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: isPositive ? -1 : 0, // show predecessor_closed before match_open cards
       render: () => (
         <div key="yelp_listing">
-          <CardHeader icon={MessageSquare} title="Yelp" />
+          <CardHeader
+            iconSrc="/icons/yelp_icon.svg"
+            iconAlt="Yelp"
+            title="Yelp"
+            action={
+              <EvidenceSourcePill
+                href={yelpUrl}
+                label="Yelp"
+                iconSrc="/icons/yelp_icon.svg"
+                iconAlt="Yelp"
+                tone="yelp"
+              />
+            }
+          />
           {/* Verdict banner — color-coded for turnover / kill-review signals */}
           {yelpVerdict && (
             <div className={cn("mt-1 flex items-start gap-1.5 rounded border px-2 py-1 text-[11px]", bannerClass)}>
@@ -3267,20 +3344,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             </div>
           )}
 
-          {yelpUrl && (
-            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-              <a
-                href={yelpUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
-              >
-                <MessageSquare className="w-3 h-3" />
-                View on Yelp
-                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-              </a>
-            </div>
-          )}
         </div>
       ),
     });
