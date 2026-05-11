@@ -19,6 +19,13 @@ const siteDescription =
 const faviconSvg = "/icon.svg";
 const faviconPng = "/favicon-192.png";
 const appleTouchIcon = "/apple-touch-icon.png";
+const googleAnalyticsId = "G-CY3FVLJFQ6";
+const googleAnalyticsScript = `
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', '${googleAnalyticsId}');
+`;
 
 const inter = Inter({
   subsets: ["latin"],
@@ -97,6 +104,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <script
+          async
+          src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
+        />
+        <script
+          dangerouslySetInnerHTML={{ __html: googleAnalyticsScript }}
+        />
+      </head>
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} min-h-screen bg-background font-sans antialiased`}
       >
