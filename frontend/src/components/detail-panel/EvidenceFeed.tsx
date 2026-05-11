@@ -2134,9 +2134,9 @@ function InstagramPostImage({
 }
 
 // Theme tokens for the unified social-post header used across IG, press,
-// and RSS sources. Each kind paints the icon chip + the action pill in a
-// matching palette so the four sources share visual rhythm without losing
-// their identity. Keep these in sync with `evidenceThemes` above.
+// and RSS sources. Each kind paints the linked header icon in a matching
+// palette so the sources share visual rhythm without losing their identity.
+// Keep these in sync with `evidenceThemes` above.
 const SOCIAL_POST_KIND_THEME = {
   instagram: {
     icon: Instagram,
@@ -2194,6 +2194,7 @@ function SocialPostHeader({
 }) {
   const theme = SOCIAL_POST_KIND_THEME[kind];
   const Icon = theme.icon;
+  const iconSrc = kind === "instagram" ? "/icons/Instagram_icon.png" : undefined;
   const defaultActionLabel =
     kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
   const meta = [source, date ? formatDate(date) : null].filter(Boolean);
@@ -2209,6 +2210,8 @@ function SocialPostHeader({
       <div className="flex min-w-0 items-start gap-1.5">
         <HeaderIconLink
           icon={Icon}
+          iconSrc={iconSrc}
+          iconAlt={kind === "instagram" ? "Instagram" : ""}
           link={headerLink}
           className={cn(
             "relative mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md ring-1",
@@ -2217,6 +2220,7 @@ function SocialPostHeader({
             theme.chipRing,
           )}
           iconClassName="h-3 w-3"
+          imageClassName="h-3.5 w-3.5 object-contain"
         />
         <div className="min-w-0">
           <div className="truncate text-[11px] font-semibold text-slate-900">
@@ -5120,6 +5124,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       const ceqaId = toStringValue(item.ceqa_id);
       const phone = toStringValue(item.applicant_phone);
       const email = toStringValue(item.applicant_email);
+      const href = url
+        ? String(url).startsWith("http")
+          ? String(url)
+          : `https://${url}`
+        : null;
+      const isInstagramPressPost = key === "instagram_press_post";
 
       cards.push({
         type: key,
@@ -5127,7 +5137,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         sortOrder: 0,
         render: () => (
           <div key={`${key}-${i}`}>
-            <CardHeader icon={Icon} title={itemTitle || title} date={date} />
+            <CardHeader
+              icon={Icon}
+              iconSrc={isInstagramPressPost ? "/icons/Instagram_icon.png" : undefined}
+              iconAlt={isInstagramPressPost ? "Instagram" : ""}
+              title={itemTitle || title}
+              date={date}
+              link={href ? { url: href, label: `Open ${itemTitle || title}` } : null}
+            />
             {publisher && (
               <p className="text-[11px] text-gray-500 mb-1">
                 <span className="font-medium">{publisher}</span>
@@ -5165,9 +5182,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             {summary && (
               <p className="text-[11px] text-gray-700 leading-relaxed mt-1 line-clamp-3">{summary}</p>
             )}
-            {url && (
+            {href && !isInstagramPressPost && (
               <a
-                href={String(url).startsWith("http") ? String(url) : `https://${url}`}
+                href={href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 mt-1.5 text-[11px] text-blue-700 hover:underline"
