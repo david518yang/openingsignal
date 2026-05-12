@@ -6,6 +6,24 @@ const MIXPANEL_TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 
 let isInitialized = false;
 
+const ATTRIBUTION_STORAGE_KEY = "os_attribution";
+const ATTRIBUTION_KEYS = [
+  "ref",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_content",
+  "utm_term",
+  "gclid",
+  "gbraid",
+  "wbraid",
+] as const;
+
+export type AttributionProps = Partial<Record<(typeof ATTRIBUTION_KEYS)[number], string>> & {
+  landing_page?: string;
+  landing_url?: string;
+};
+
 export function initMixpanel() {
   if (isInitialized) return;
 
@@ -22,18 +40,47 @@ export function initMixpanel() {
   isInitialized = true;
 }
 
+function readStoredAttribution(): AttributionProps {
+  if (typeof window === "undefined") return {};
+
+  try {
+    const stored = localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
+    return stored ? (JSON.parse(stored) as AttributionProps) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredAttribution(props: AttributionProps) {
+  localStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(props));
+}
+
+export function getAttributionProperties(): AttributionProps {
+  const stored = readStoredAttribution();
+  if (stored.ref) return stored;
+
+  const legacyRef = typeof window !== "undefined" ? localStorage.getItem("os_ref") : null;
+  return legacyRef ? { ...stored, ref: legacyRef } : stored;
+}
+
 /**
- * Reads `?ref=` from URL on first visit, stores in localStorage as `os_ref`,
- * and registers as a Mixpanel super property so it's attached to every event.
+ * Captures one simple campaign/source payload on first load and registers it
+ * as Mixpanel super properties so attribution follows signup and product events.
  */
-export function captureSource() {
-  if (typeof window === "undefined") return;
+export function captureSource(): AttributionProps {
+  if (typeof window === "undefined") return {};
 
+  const stored = readStoredAttribution();
   const params = new URLSearchParams(window.location.search);
-  const ref = params.get("ref");
+  const captured: AttributionProps = {};
 
-  if (ref) {
-    localStorage.setItem("os_ref", ref);
+  for (const key of ATTRIBUTION_KEYS) {
+    const value = params.get(key);
+    if (value) captured[key] = value;
+  }
+
+  if (captured.ref) {
+    localStorage.setItem("os_ref", captured.ref);
     params.delete("ref");
     const newUrl = params.toString()
       ? `${window.location.pathname}?${params}`
@@ -41,10 +88,25 @@ export function captureSource() {
     window.history.replaceState({}, "", newUrl);
   }
 
-  const storedRef = localStorage.getItem("os_ref");
-  if (storedRef && isInitialized) {
-    mixpanel.register({ ref: storedRef });
+  const nextAttribution =
+    Object.keys(captured).length > 0
+      ? {
+          ...stored,
+          ...captured,
+          landing_page: stored.landing_page ?? window.location.pathname,
+          landing_url: stored.landing_url ?? window.location.href,
+        }
+      : getAttributionProperties();
+
+  if (Object.keys(captured).length > 0) {
+    writeStoredAttribution(nextAttribution);
   }
+
+  if (Object.keys(nextAttribution).length > 0 && isInitialized) {
+    mixpanel.register(nextAttribution);
+  }
+
+  return nextAttribution;
 }
 
 /**
