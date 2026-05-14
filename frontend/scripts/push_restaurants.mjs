@@ -44,7 +44,7 @@ function transformRestaurant(r) {
 
 async function main() {
   console.log('Loading restaurant data...');
-  const data = JSON.parse(readFileSync('/home/ubuntu/clawd/data/la-restaurants-aggressive-2026-01-29.json', 'utf8'));
+  const data = JSON.parse(readFileSync('/home/clawd/data/la-restaurants-aggressive-2026-01-29.json', 'utf8'));
   const restaurants = data.restaurants;
   console.log(`Loaded ${restaurants.length} restaurants`);
   
