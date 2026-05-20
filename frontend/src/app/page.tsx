@@ -4,6 +4,7 @@ import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
+import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { ArrowUpRight, Calendar } from "lucide-react";
@@ -18,7 +19,7 @@ const HeroMap = dynamic(
   {
     ssr: false,
     loading: () => null,
-  }
+  },
 );
 
 const customerLogos = [
@@ -69,7 +70,7 @@ function CustomerLogoStrip() {
               className={`${logo.className} w-auto max-w-full object-contain`}
               height={logo.height}
               src={logo.src}
-              style={{ width: "auto" }}
+              style={{ height: "auto", width: "auto" }}
               width={logo.width}
             />
           </div>
@@ -127,7 +128,7 @@ export default function LandingPage() {
       cancelIdleCallback?: (handle: number) => void;
       requestIdleCallback?: (
         callback: () => void,
-        options?: { timeout: number }
+        options?: { timeout: number },
       ) => number;
     };
 
@@ -168,7 +169,8 @@ export default function LandingPage() {
               </p>
 
               <div className="mt-6 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
-                <button
+                <Button
+                  type="button"
                   onClick={() => {
                     trackEvent("CTA Clicked", {
                       cta_text: "Open RestaurantMap",
@@ -176,29 +178,34 @@ export default function LandingPage() {
                     });
                     router.push(session ? "/restaurantmap" : "/sign-up");
                   }}
-                  className="group inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-[0.95rem] font-semibold text-white shadow-[0_18px_30px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_22px_34px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] sm:w-auto"
+                  className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-[0.95rem] font-semibold text-white shadow-[0_18px_30px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_22px_34px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] sm:w-auto"
                 >
                   Open RestaurantMap
                   <ArrowUpRight
                     size={16}
                     className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                   />
-                </button>
-                <a
-                  href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    trackEvent("CTA Clicked", {
-                      cta_text: "Book a Demo",
-                      cta_location: "hero",
-                    });
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fffdf8] px-6 py-3 text-[0.95rem] font-semibold text-[#353c35] shadow-[0_8px_20px_rgba(53,60,53,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fffdf8] px-6 py-3 text-[0.95rem] font-semibold text-[#353c35] shadow-[0_8px_20px_rgba(53,60,53,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
                 >
-                  <Calendar size={16} />
-                  Book a Demo
-                </a>
+                  <a
+                    href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      trackEvent("CTA Clicked", {
+                        cta_text: "Book a Demo",
+                        cta_location: "hero",
+                      });
+                    }}
+                  >
+                    <Calendar size={16} />
+                    Book a Demo
+                  </a>
+                </Button>
               </div>
             </div>
 
@@ -259,10 +266,12 @@ export default function LandingPage() {
         <section className="px-4 py-14 sm:px-6 sm:py-16 lg:px-10 xl:px-14">
           <div className="mx-auto flex max-w-7xl flex-col gap-7 overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] px-5 py-8 text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:px-8 sm:py-10 lg:flex-row lg:items-center lg:justify-between lg:px-10">
             <h2 className="max-w-3xl text-2xl font-semibold leading-tight tracking-normal sm:text-4xl">
-              Every new restaurant in your market, tracked from first signal to opening day.
+              Every new restaurant in your market, tracked from first signal to
+              opening day.
             </h2>
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
-              <button
+              <Button
+                type="button"
                 onClick={() => {
                   trackEvent("CTA Clicked", {
                     cta_text: "Open RestaurantMap",
@@ -270,29 +279,34 @@ export default function LandingPage() {
                   });
                   router.push(session ? "/restaurantmap" : "/sign-up");
                 }}
-                className="group inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
+                className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
               >
                 Open RestaurantMap
                 <ArrowUpRight
                   size={16}
                   className="transition-transform duration-200 group-hover:translate-x-0.5"
                 />
-              </button>
-              <a
-                href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  trackEvent("CTA Clicked", {
-                    cta_text: "Talk to Sales",
-                    cta_location: "final",
-                  });
-                }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fbf8f2] px-6 py-3 text-sm font-semibold text-[#353c35] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fbf8f2] px-6 py-3 text-sm font-semibold text-[#353c35] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
               >
-                Talk to Sales
-                <Calendar size={16} />
-              </a>
+                <a
+                  href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    trackEvent("CTA Clicked", {
+                      cta_text: "Talk to Sales",
+                      cta_location: "final",
+                    });
+                  }}
+                >
+                  Talk to Sales
+                  <Calendar size={16} />
+                </a>
+              </Button>
             </div>
           </div>
         </section>
