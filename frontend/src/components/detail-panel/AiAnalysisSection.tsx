@@ -297,6 +297,10 @@ function getEvidenceSignals(restaurant: Restaurant): string[] {
         asArray(restaurant.alcohol_license_details).length > 0
     )
   );
+  add(
+    "Business license",
+    Boolean(restaurant.signal_business_license || evidence.business_license)
+  );
   add("Google listing", isOfficialGoogleMapsRecord(asRecord(evidence.google_maps)));
   add("Yelp open match", isOfficialYelpRecord(asRecord(evidence.yelp_listing)));
   add(

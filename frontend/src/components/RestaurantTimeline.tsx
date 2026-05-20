@@ -440,13 +440,21 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       bizLic.application_date ||
       bizLic.la_city_data?.location_start_date ||
       bizLic.location_start_date ||
-      (Array.isArray(bizLic.licenses) && bizLic.licenses[0]?.issue_date);
+      (Array.isArray(bizLic.licenses) && bizLic.licenses[0]?.issue_date) ||
+      bizLic.source_query_to_date ||
+      bizLic.query_to_date ||
+      bizLic.source_query_from_date ||
+      bizLic.query_from_date;
     const bizStatus: string | undefined =
-      typeof bizLic.status === "string" ? bizLic.status : undefined;
+      typeof bizLic.status === "string"
+        ? bizLic.status
+        : (bizLic.source_query_to_date || bizLic.query_to_date ? "recently listed" : undefined);
     const bizType: string | undefined =
-      bizLic.license_type || bizLic.naics_description;
+      bizLic.license_type || bizLic.business_type || bizLic.naics_description;
     const detailParts: string[] = [];
-    if (bizLic.license_number) detailParts.push(`#${bizLic.license_number}`);
+    if (bizLic.license_number || bizLic.account_num) {
+      detailParts.push(`#${bizLic.license_number || bizLic.account_num}`);
+    }
     if (bizType) detailParts.push(bizType);
     if (bizDate) {
       const ts = new Date(bizDate).getTime();

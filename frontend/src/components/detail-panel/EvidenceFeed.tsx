@@ -1411,6 +1411,7 @@ function normalizeBusinessLicenseRecord(
     : {};
   const licenseType = firstDisplayValue(
     license.license_type,
+    license.business_type,
     license.naics_description,
     laCityData.naics_description,
     laCityData.naics_code_description,
@@ -1430,7 +1431,7 @@ function normalizeBusinessLicenseRecord(
     laCityData.business_name,
     laCityData.dba_name
   );
-  const date = firstDisplayValue(
+  const actualDate = firstDisplayValue(
     license.application_date,
     license.issue_date,
     laCityData.location_start_date,
@@ -1438,6 +1439,9 @@ function normalizeBusinessLicenseRecord(
     firstNestedLic.issue_date,
     license.application_submitted_at
   );
+  const queryFromDate = firstDisplayValue(license.source_query_from_date, license.query_from_date);
+  const queryToDate = firstDisplayValue(license.source_query_to_date, license.query_to_date);
+  const date = actualDate ?? queryToDate ?? queryFromDate;
   const expirationDate = firstDisplayValue(
     license.expiration_date,
     license.expiry_date,
@@ -1449,8 +1453,27 @@ function normalizeBusinessLicenseRecord(
   );
   const portalLabel = formatPortalLabel(license.source_portal ?? laCityData.source_portal);
   const councilDistrict = firstDisplayValue(laCityData.council_district, license.council_district);
-  const status = firstDisplayValue(license.status, firstNestedLic.status);
-  const identifier = firstDisplayValue(license.license_number, firstNestedLic.license_number);
+  const status = firstDisplayValue(
+    license.status,
+    license.license_status,
+    firstNestedLic.status,
+    queryToDate || queryFromDate ? "recently listed" : undefined
+  );
+  const identifier = firstDisplayValue(
+    license.license_number,
+    license.account_num,
+    firstNestedLic.license_number
+  );
+  const queryWindow =
+    queryFromDate && queryToDate
+      ? `${formatDate(queryFromDate)}-${formatDate(queryToDate)}`
+      : queryToDate
+        ? `through ${formatDate(queryToDate)}`
+        : queryFromDate
+          ? `since ${formatDate(queryFromDate)}`
+          : null;
+  const portalDoesNotExposeLicenseNumber =
+    String(license.source_portal ?? "").toLowerCase().endsWith("_hdl");
 
   return {
     type: "business_license",
@@ -1476,12 +1499,13 @@ function normalizeBusinessLicenseRecord(
         : null,
     ]),
     secondaryMeta: [
-      date ? `Issued ${formatDate(date)}` : undefined,
+      actualDate ? `Issued ${formatDate(actualDate)}` : undefined,
+      !actualDate && queryWindow ? `Observed ${queryWindow}` : undefined,
       expirationDate ? `Expires ${formatDate(expirationDate)}` : undefined,
       councilDistrict ? `Council District ${councilDistrict}` : undefined,
     ].filter((value): value is string => Boolean(value)),
     missingFields: missingFieldLabels([
-      ["license number", identifier],
+      ["license number", portalDoesNotExposeLicenseNumber ? "not_applicable" : identifier],
       ["status", status],
       ["business name", headline],
       ["date", date],
@@ -4723,6 +4747,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         ? String(phone.number)
                         : "";
                   if (!phoneStr) return null;
+                  const phoneSource =
+                    phone && typeof phone === "object" && typeof phone.source === "string"
+                      ? formatPortalLabel(phone.source.replace(/^quality_gate:/, ""))
+                      : null;
                   const digits = phoneStr.replace(/\D/g, "");
                   const display =
                     digits.length === 10
@@ -4731,14 +4759,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         ? `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`
                         : phoneStr;
                   return (
-                    <a
-                      key={idx}
-                      href={`tel:${digits}`}
-                      className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline"
-                    >
-                      <Phone className="w-3 h-3" />
-                      {display}
-                    </a>
+                    <div key={idx} className="space-y-0.5">
+                      <a
+                        href={`tel:${digits}`}
+                        className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline"
+                      >
+                        <Phone className="w-3 h-3" />
+                        {display}
+                      </a>
+                      {phoneSource && (
+                        <p className="pl-4 text-[10px] text-slate-400">
+                          Source: {phoneSource}
+                        </p>
+                      )}
+                    </div>
                   );
                 }
               )}
