@@ -54,7 +54,8 @@ const MILESTONE_SEQUENCE: Array<{
 
 function formatTimelineDate(dateStr: string): string {
   try {
-    const date = new Date(dateStr);
+    const date = parseTimelineDate(dateStr);
+    if (!date) return dateStr;
     return date.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
@@ -63,6 +64,41 @@ function formatTimelineDate(dateStr: string): string {
   } catch {
     return dateStr;
   }
+}
+
+const MONTH_ABBR: Record<string, string> = {
+  JAN: "01",
+  FEB: "02",
+  MAR: "03",
+  APR: "04",
+  MAY: "05",
+  JUN: "06",
+  JUL: "07",
+  AUG: "08",
+  SEP: "09",
+  SEPT: "09",
+  OCT: "10",
+  NOV: "11",
+  DEC: "12",
+};
+
+function normalizeDateInput(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const raw = value.trim();
+  if (!raw) return null;
+  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+  if (abc) {
+    const month = MONTH_ABBR[abc[2].toUpperCase()];
+    if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
+  }
+  return raw;
+}
+
+function parseTimelineDate(value: unknown): Date | null {
+  const normalized = normalizeDateInput(value);
+  if (!normalized) return null;
+  const date = new Date(normalized);
+  return Number.isFinite(date.getTime()) ? date : null;
 }
 
 function asRecord(value: unknown): EvidenceRecord | null {
@@ -74,6 +110,28 @@ function firstRecord(value: unknown): EvidenceRecord | null {
     return asRecord(value[0]);
   }
   return asRecord(value);
+}
+
+function recordArray(value: unknown, nestedKey?: string): EvidenceRecord[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is EvidenceRecord =>
+      Boolean(item) && typeof item === "object" && !Array.isArray(item)
+    );
+  }
+  const record = asRecord(value);
+  if (!record) return [];
+  if (nestedKey && Array.isArray(record[nestedKey])) {
+    return recordArray(record[nestedKey]);
+  }
+  return [record];
+}
+
+function firstDateValue(...values: unknown[]): string | null {
+  for (const value of values) {
+    const normalized = normalizeDateInput(value);
+    if (normalized && parseTimelineDate(normalized)) return normalized;
+  }
+  return null;
 }
 
 function normalizedToken(value: unknown): string {
@@ -402,23 +460,59 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
-  // ABC License - only if exists
+  // ABC License / pending application. ABC evidence may arrive as either a
+  // flattened array from the route handler or the raw { licenses: [...] } blob.
   const abc = (restaurant.evidence as any)?.abc_licenses ?? restaurant.alcohol_license_details;
-  if (abc && Array.isArray(abc) && abc.length > 0) {
-    const license = abc[0];
-    const licenseDate = license.issue_date || license.issued_date;
-    const licenseStatus = license.status || license.license_status;
+  const abcTimelineLicenses = recordArray(abc, "licenses").filter((license) => {
+    const status = normalizedToken(license.status ?? license.license_status);
+    return Boolean(license.license_number) && status !== "not_found";
+  });
+  if (abcTimelineLicenses.length > 0) {
+    const license = abcTimelineLicenses[0];
+    const licenseStatus = String(license.status ?? license.license_status ?? "");
+    const licenseStatusToken = normalizedToken(licenseStatus);
+    const isPending =
+      licenseStatusToken.includes("pending") ||
+      normalizedToken(license.type_status) === "pend" ||
+      normalizedToken(license.lic_or_app) === "app";
+    const isActive = licenseStatusToken.includes("active");
+    const applicationDate = firstDateValue(
+      license.applied_date,
+      license.application_date,
+      license.application_status_date,
+      license.status_date,
+      license.report_date,
+      license.abc_export_report_date,
+      license.collected_at
+    );
+    const issuedDate = firstDateValue(
+      license.issue_date,
+      license.issued_date,
+      license.original_issue_date
+    );
+    const licenseDate = isPending
+      ? applicationDate ?? issuedDate
+      : issuedDate ?? applicationDate;
+    const licenseType =
+      typeof license.license_type === "string"
+        ? license.license_type.replace(/^(\d+)\s*-\s*/, "Type $1 ")
+        : null;
+    const detailParts = [
+      license.license_number ? `#${license.license_number}` : null,
+      licenseType,
+      licenseStatus ? `Status: ${licenseStatus}` : null,
+    ].filter(Boolean);
 
     if (licenseDate) {
       events.push({
         id: "alcohol",
-        label: "Alcohol License",
+        label: isPending ? "ABC Application Pending" : "Alcohol License",
         date: formatTimelineDate(licenseDate),
-        detail: licenseStatus ? `Status: ${licenseStatus}` : undefined,
+        detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
-        status: licenseStatus?.toLowerCase().includes("active") ? "completed" : "upcoming",
+        status: isActive ? "completed" : isPending ? "pending" : "upcoming",
       });
-    } else if (licenseStatus?.toLowerCase().includes("active")) {
+    } else if (isActive) {
       // We know the license is active but issue date is missing — still surface it.
       events.push({
         id: "alcohol",

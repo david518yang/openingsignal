@@ -373,6 +373,42 @@ const toStringValue = (value: unknown): string | null => {
   return trimmed.length > 0 ? trimmed : null;
 };
 
+const ABC_MONTH_ABBR: Record<string, string> = {
+  JAN: "01",
+  FEB: "02",
+  MAR: "03",
+  APR: "04",
+  MAY: "05",
+  JUN: "06",
+  JUL: "07",
+  AUG: "08",
+  SEP: "09",
+  SEPT: "09",
+  OCT: "10",
+  NOV: "11",
+  DEC: "12",
+};
+
+function normalizeEvidenceDate(value: unknown): string | null {
+  const raw = toStringValue(value);
+  if (!raw) return null;
+  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+  if (abc) {
+    const month = ABC_MONTH_ABBR[abc[2].toUpperCase()];
+    if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
+  }
+  const parsed = new Date(raw);
+  return Number.isFinite(parsed.getTime()) ? raw : null;
+}
+
+function firstDateValue(...values: unknown[]): string | null {
+  for (const value of values) {
+    const normalized = normalizeEvidenceDate(value);
+    if (normalized) return normalized;
+  }
+  return null;
+}
+
 const toRecordValue = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -2831,14 +2867,41 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
     const licenseNum = lic.license_number || lic.license_no || lic.number;
-    const licenseType = lic.type || lic.license_type;
+    const licenseType = lic.type || lic.license_type || lic.license_type_description;
     const licenseStatus = lic.status || lic.license_status;
-    const filedDate = lic.filed_date || lic.file_date || lic.filing_date;
-    const issueDate = lic.issue_date || lic.issued_date;
-    const decisionDate = lic.status_date || lic.decision_date;
-    const bestDate = filedDate || issueDate || decisionDate;
+    const statusToken = String(
+      licenseStatus || lic.type_status || lic.lic_or_app || ""
+    ).toLowerCase();
+    const isPending =
+      statusToken.includes("pending") ||
+      String(lic.type_status || "").toUpperCase() === "PEND" ||
+      String(lic.lic_or_app || "").toUpperCase() === "APP";
+    const filedDate = firstDateValue(
+      lic.applied_date,
+      lic.application_date,
+      lic.application_status_date,
+      lic.filed_date,
+      lic.file_date,
+      lic.filing_date,
+      lic.status_date,
+      lic.decision_date
+    );
+    const issueDate = firstDateValue(
+      lic.issue_date,
+      lic.issued_date,
+      lic.original_issue_date
+    );
+    const reportDate = firstDateValue(
+      lic.report_date,
+      lic.abc_export_report_date,
+      lic.collected_at
+    );
+    const bestDate = isPending
+      ? filedDate || reportDate || issueDate
+      : issueDate || filedDate || reportDate;
     const primaryOwner = lic.primary_owner;
-    const expirationDate = lic.expiration_date;
+    const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
+    const cardTitle = isPending ? "ABC Application" : "ABC License";
 
     cards.push({
       type: "abc_license",
@@ -2848,7 +2911,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         <div key={`abc-${idx}`}>
           <CardHeader
             icon={Wine}
-            title="ABC License"
+            title={cardTitle}
             date={bestDate}
             link={sourceHeaderLink("abc_licenses", lic)}
           />
@@ -2874,11 +2937,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               Owner: {primaryOwner}
             </p>
           )}
-          {issueDate && (
-            <p className="text-[11px] text-gray-500 mt-0.5">
-              Issued: {formatDate(issueDate)}
-              {expirationDate && <> &middot; Expires: {formatDate(expirationDate)}</>}
-            </p>
+          {(filedDate || issueDate || expirationDate || reportDate) && (
+            <div className="mt-1 grid gap-0.5 text-[11px] text-gray-500">
+              {filedDate && (
+                <p>
+                  {isPending ? "Applied / status date" : "Filed"}: {formatDate(filedDate)}
+                </p>
+              )}
+              {issueDate && <p>Issued: {formatDate(issueDate)}</p>}
+              {expirationDate && <p>Expires: {formatDate(expirationDate)}</p>}
+              {reportDate && <p>ABC report: {formatDate(reportDate)}</p>}
+            </div>
           )}
         </div>
       ),
