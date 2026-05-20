@@ -430,6 +430,16 @@ function toPhoneString(p: unknown): string | null {
   return null;
 }
 
+function normalizePhoneRecord(p: unknown): string | Record<string, unknown> | null {
+  const phone = toPhoneString(p);
+  if (!phone) return null;
+  if (!p || typeof p !== "object" || Array.isArray(p)) return phone;
+  return {
+    ...(p as Record<string, unknown>),
+    number: phone,
+  };
+}
+
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
   if (typeof value === "object") return value;
@@ -888,7 +898,9 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     };
   });
   const emails = safeArray(row.emails);
-  const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
+  const phoneNumbers = safeArray(row.phone_numbers)
+    .map(normalizePhoneRecord)
+    .filter(Boolean);
   // Hide internal system/provenance tags. See src/lib/restaurant-tags.ts.
   const tags = filterPublicTags(row.tags);
   const lead_source = deriveLeadSource(row.tags);
