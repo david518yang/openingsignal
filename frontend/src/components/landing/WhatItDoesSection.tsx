@@ -19,27 +19,27 @@ interface Feature {
 
 const features: Feature[] = [
   {
-    eyebrow: "Data sources",
+    eyebrow: "Prospect Finder",
     Icon: GitMerge,
-    title: "Signals become one sales-ready lead",
+    title: "Every signal becomes one sales-ready lead",
     description:
-      "OpeningSignal combines permits and planning documents, inspections and licenses, web research across Yelp, Google, and Maps, plus social media signals into a lead record with timing, evidence, and the best outreach angle.",
+      "Permits, inspections, licenses, social media activity, press coverage, and Google Maps, synthesized into an actionable lead with owner contact, opening timeline, and concept type.",
     visual: "diagram",
   },
   {
-    eyebrow: "Owner contact",
+    eyebrow: "Contact Hub",
     Icon: UserSearch,
-    title: "Direct Owner Contacts",
+    title: "Reach operators directly",
     description:
-      "Each qualified opening is enriched with the people behind the business, including owner names, phone numbers, emails, and verification context when available.",
+      "Owner and operator names and contact info are extracted directly from documents and filings. Optional enrichment surfaces deeper contact info, like direct phone numbers, when you need it.",
     visual: "contacts",
   },
   {
-    eyebrow: "Personalized Newsletter",
+    eyebrow: "Weekly Newsletter",
     Icon: Mail,
-    title: "Curated Weekly Newsletter",
+    title: "Know which accounts moved this week",
     description:
-      "Every user gets a territory-specific digest of newly added openings, changed timelines, and fresh evidence so reps know which accounts moved this week.",
+      "Every Monday, reps get a territory-specific briefing of newly added openings, changed timelines, and fresh evidence.",
     visual: "newsletter",
   },
 ];

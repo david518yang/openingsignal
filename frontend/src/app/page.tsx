@@ -163,9 +163,9 @@ export default function LandingPage() {
                 <TextPrism className="mt-0 text-[0.78em] text-[#17211c] sm:text-[0.88em] lg:text-[0.96em]" />
               </h1>
               <p className="mt-4 max-w-[37rem] text-[0.96rem] leading-[1.55] text-[#60675c] sm:text-[1.03rem]">
-                Reach restaurant operators before opening day with permits,
-                inspections, licenses, web activity, and social signals in one
-                territory map.
+                The AI alternative to monthly restaurant research reports.
+                Permits, inspections, licenses, web activity, and social
+                signals, synthesized live in your territory map.
               </p>
 
               <div className="mt-6 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
