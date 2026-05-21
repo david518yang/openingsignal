@@ -683,8 +683,6 @@ function TerritoryEntryContent() {
   const [furthestStepIndex, setFurthestStepIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [userTier, setUserTier] = useState<ZipLimitTier | null>(null);
@@ -1682,7 +1680,7 @@ function TerritoryEntryContent() {
   ].join(" ");
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="notranslate min-h-screen bg-white" translate="no">
       <header className="px-4 pb-2 pt-4 sm:px-6">
         <div className="mx-auto max-w-6xl">
           <Link
@@ -1756,9 +1754,9 @@ function TerritoryEntryContent() {
 
               <div>{renderStepContent(currentStepId)}</div>
 
-              {(error || saveError) && (
+              {saveError && (
                 <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                  {error || saveError}
+                  {saveError}
                 </div>
               )}
 
