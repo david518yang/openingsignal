@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import BottomSidebar from "../components/BottomSidebar";
@@ -134,6 +135,7 @@ export default function RootLayout({
             </ProfileInitializer>
           </TooltipProvider>
         </TransitionProvider>
+        <Analytics />
       </body>
     </html>
   );
