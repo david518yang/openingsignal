@@ -15,7 +15,7 @@ import {
 } from "./providers";
 
 type JsonRecord = Record<string, unknown>;
-type ProviderName = "pdl" | "searchbug";
+type ProviderName = "pdl" | "searchbug" | "trestle";
 
 interface SearchbugPhone {
   number: string;
@@ -647,20 +647,26 @@ async function syncEnrichmentCountCache(
   }
 }
 
-function estimatedCost(provider: ProviderName, matched: boolean): number {
-  if (!matched) return 0;
-  const searchbugCost = Number(process.env.SEARCHBUG_ESTIMATED_HIT_COST_USD || "0.76");
+function estimatedCost(provider: ProviderName, billable: boolean): number {
+  if (!billable) return 0;
+  const searchbugCost = Number(
+    process.env.SEARCHBUG_ESTIMATED_CALL_COST_USD ||
+      process.env.SEARCHBUG_ESTIMATED_HIT_COST_USD ||
+      "0.79"
+  );
   const pdlCost = Number(process.env.PDL_ESTIMATED_MATCH_COST_USD || "0.28");
+  const trestleCost = Number(process.env.TRESTLE_ESTIMATED_REAL_CONTACT_COST_USD || "0.03");
   if (provider === "searchbug") return Number.isFinite(searchbugCost) ? searchbugCost : 0;
+  if (provider === "trestle") return Number.isFinite(trestleCost) ? trestleCost : 0;
   return Number.isFinite(pdlCost) ? pdlCost : 0;
 }
 
-async function insertUsageLogs(
+async function insertRowsBestEffort(
   supabase: SupabaseClient,
+  table: string,
   rows: Array<Record<string, unknown>>
 ) {
   if (rows.length === 0) return;
-  const table = "contact_enrichment_api_calls";
   const { error } = await supabase.from(table).insert(rows);
   if (!error) return;
   if (isMissingTableError(error, table)) {
@@ -669,7 +675,64 @@ async function insertUsageLogs(
     );
     return;
   }
-  console.error("Failed to insert contact enrichment logs:", error);
+  if (isMissingColumnError(error)) {
+    console.warn(
+      `[Lookup] Usage table '${table}' has an older schema. Run the latest Supabase migrations.`
+    );
+    return;
+  }
+  console.error(`Failed to insert ${table} logs:`, error);
+}
+
+function escalationLevelForProvider(provider: string): number {
+  if (provider === "searchbug") return 2;
+  if (provider === "trestle") return 3;
+  return 1;
+}
+
+function toApiCallRows(rows: Array<Record<string, unknown>>) {
+  return rows.map((row) => {
+    const provider = String(row.provider || "unknown");
+    return {
+      lookup_id: row.lookup_id,
+      user_id: row.user_id,
+      feature: "contact_enrichment",
+      provider,
+      endpoint: row.endpoint,
+      method: "POST",
+      status_code: row.response_status,
+      success: !row.error,
+      is_billable: row.is_billable,
+      estimated_cost_usd: row.estimated_cost_usd,
+      units: 1,
+      escalation_level: escalationLevelForProvider(provider),
+      restaurant_id: row.restaurant_id,
+      restaurant_name: row.restaurant_name,
+      person_name: row.person_name,
+      metadata: {
+        request_strategy: row.request_strategy,
+        provider_status: row.provider_status,
+        matched: row.matched,
+        likelihood: row.likelihood,
+        phone_count: row.phone_count,
+        email_count: row.email_count,
+        latency_ms: row.latency_ms,
+        city: row.city,
+        state: row.state,
+        error: row.error,
+        response_summary: row.response_summary,
+      },
+    };
+  });
+}
+
+async function insertUsageLogs(
+  supabase: SupabaseClient,
+  rows: Array<Record<string, unknown>>
+) {
+  if (rows.length === 0) return;
+  await insertRowsBestEffort(supabase, "contact_enrichment_api_calls", rows);
+  await insertRowsBestEffort(supabase, "api_calls", toApiCallRows(rows));
 }
 
 export async function POST(request: NextRequest) {
@@ -924,30 +987,21 @@ export async function POST(request: NextRequest) {
     };
 
     const pdlStart = Date.now();
-    const pdlPromise = shouldCallPDL
-      ? callPeopleDataLabsEnrichment(enrichmentParams)
-      : Promise.resolve<PDLEnrichmentResult | null>(null);
+    let pdlError: string | null = !shouldCallPDL
+      ? "People Data Labs API is not configured"
+      : null;
+    let pdlResult: PDLEnrichmentResult | null = null;
 
-    const searchbugStart = Date.now();
-    const searchbugPromise = shouldCallSearchbug
-      ? callSearchBug({ fname, lname, mname, city, state })
-      : Promise.resolve<SearchbugResult | null>(null);
-
-    const [pdlSettled, searchbugSettled] = await Promise.allSettled([
-      pdlPromise,
-      searchbugPromise,
-    ]);
-
-    const pdlError =
-      pdlSettled.status === "rejected"
-        ? pdlSettled.reason instanceof Error
-          ? pdlSettled.reason.message
-          : "People Data Labs enrichment failed"
-        : !shouldCallPDL
-        ? "People Data Labs API is not configured"
-        : null;
-    let pdlResult =
-      pdlSettled.status === "fulfilled" ? pdlSettled.value : null;
+    if (shouldCallPDL) {
+      try {
+        pdlResult = await callPeopleDataLabsEnrichment(enrichmentParams);
+      } catch (error) {
+        pdlError =
+          error instanceof Error
+            ? error.message
+            : "People Data Labs enrichment failed";
+      }
+    }
 
     // PDL Identify fallback — when Enrichment returns no match, try Identify
     let pdlUsedIdentify = false;
@@ -978,11 +1032,21 @@ export async function POST(request: NextRequest) {
       };
 
     const pdlLatency = Date.now() - pdlStart;
-    const searchbugResult =
-      searchbugSettled.status === "fulfilled" ? searchbugSettled.value : null;
-    const searchbugLatency = Date.now() - searchbugStart;
-
     const pdlMatched = effectivePdlResult.summary.status === "matched";
+    const pdlReturnedDirectContact = Boolean(
+      pdlMatched &&
+        (effectivePdlResult.phones.length > 0 || effectivePdlResult.emails.length > 0)
+    );
+    const shouldEscalateToSearchbug =
+      shouldCallSearchbug && (!shouldCallPDL || !pdlReturnedDirectContact);
+    const searchbugStart = Date.now();
+    const searchbugResult = shouldEscalateToSearchbug
+      ? await callSearchBug({ fname, lname, mname, city, state })
+      : null;
+    const searchbugLatency = shouldEscalateToSearchbug
+      ? Date.now() - searchbugStart
+      : 0;
+
     const pdlAttempt = {
       strategy: effectivePdlResult.summary.selected_strategy || "none",
       endpoint: pdlUsedIdentify
@@ -1017,10 +1081,6 @@ export async function POST(request: NextRequest) {
         (searchbugResult.attempt.matched ||
           searchbugResult.phones.length > 0 ||
           searchbugResult.emails.length > 0)
-    );
-    const pdlReturnedDirectContact = Boolean(
-      pdlMatched &&
-        (effectivePdlResult.phones.length > 0 || effectivePdlResult.emails.length > 0)
     );
     const searchbugReturnedDirectContact = Boolean(
       searchbugResult &&
@@ -1282,6 +1342,8 @@ export async function POST(request: NextRequest) {
         estimated_cost_usd: Number(pdlCost.toFixed(4)),
         error: pdlAttempt.error,
         response_summary: {
+          escalation_level: 1,
+          escalated_to_searchbug: shouldEscalateToSearchbug,
           matched_fields: pdlAttempt.matched_fields,
           summary: summaryWithLocalDiagnostics,
         },
@@ -1289,7 +1351,10 @@ export async function POST(request: NextRequest) {
     ];
 
     if (searchbugResult) {
-      const sbCost = estimatedCost("searchbug", searchbugMatched);
+      // SearchBug is only treated as billable when it returns a match.
+      // Misses/no-result calls should log for observability with $0 cost.
+      const searchbugBillable = searchbugMatched;
+      const sbCost = estimatedCost("searchbug", searchbugBillable);
       usageRows.push({
         ...baseLog,
         provider: "searchbug",
@@ -1307,6 +1372,8 @@ export async function POST(request: NextRequest) {
         estimated_cost_usd: Number(sbCost.toFixed(4)),
         error: searchbugResult.attempt.error,
         response_summary: {
+          escalation_level: 2,
+          escalated_from_provider: "pdl",
           matched_fields: searchbugResult.attempt.matched_fields,
         },
       });
@@ -1338,6 +1405,10 @@ export async function POST(request: NextRequest) {
         estimated_cost_usd: Number(trestleCost.toFixed(4)),
         error: verificationError,
         response_summary: {
+          escalation_level: 3,
+          escalated_from_provider: bestScored?.sources?.includes("searchbug")
+            ? "searchbug"
+            : "pdl",
           verification_grade: verificationGrade,
           provider_agreement: providerAgreement,
           phones_validated: trestleValidationResults.length,
