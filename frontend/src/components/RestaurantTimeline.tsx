@@ -439,21 +439,61 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Building Permits - only if date exists
+  // Building Permits — one timeline event PER PERMIT (was: one summary entry).
+  // Permits arrive as an already-flattened array via the API merger
+  // (`flattenObjectArrayField(payloads, "permits")`). Each permit's date,
+  // number, type, status, contractor, and portal URL come through and become
+  // their own dated event. Sorted newest first by issue_date.
   const permits = (restaurant.evidence as any)?.building_permits;
-  if (restaurant.latest_permit_date || (permits && permits.length > 0)) {
-    const permitDate = restaurant.latest_permit_date || permits?.[0]?.permit_issue_date || permits?.[0]?.issue_date;
-    const permitType = restaurant.latest_permit_type || permits?.[0]?.permit_type;
-
-    if (permitDate) {
+  const permitArray: Array<Record<string, any>> = Array.isArray(permits)
+    ? permits
+    : (permits && typeof permits === "object" && Array.isArray((permits as any).permits))
+      ? (permits as any).permits
+      : (permits && typeof permits === "object")
+        ? [permits as Record<string, any>]
+        : [];
+  if (permitArray.length > 0) {
+    const sorted = [...permitArray].sort((a, b) => {
+      const da = new Date(String(a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
+      const db = new Date(String(b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
+      return db - da;
+    });
+    sorted.forEach((p, i) => {
+      const permitDate = String(p.issue_date || p.permit_issue_date || p.issued || "");
+      if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
       const permitTs = new Date(permitDate).getTime();
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
-
+      const permitType = String(p.permit_type || p.permittypemapped || "Permit");
+      const permitNumber = String(p.permit_number || p.permit_no || p.permitnum || "");
+      const status = String(p.status || p.statuscurrent || "");
+      const contractor = String(p.contractor || p.companyname || "");
+      const useDesc = String(p.use_desc || p.proposed_use || "");
+      const detailParts = [
+        permitNumber && `#${permitNumber}`,
+        status,
+        useDesc.startsWith("Restaurant") ? "Restaurant (A-2)" : useDesc || null,
+        contractor || null,
+      ].filter(Boolean);
+      events.push({
+        id: `permit_${permitNumber || i}`,
+        label: permitType.length > 32 ? permitType.slice(0, 30) + "…" : permitType,
+        date: formatTimelineDate(permitDate),
+        detail: detailParts.join(" · ") || undefined,
+        icon: HardHat,
+        status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
+        href: typeof p.portal_url === "string" ? p.portal_url : (typeof p.url === "string" ? p.url : undefined),
+      });
+    });
+  } else if (restaurant.latest_permit_date) {
+    // Fallback for rows that only have the flat latest_permit_date column
+    const permitDate = restaurant.latest_permit_date;
+    const permitTs = new Date(permitDate).getTime();
+    if (Number.isFinite(permitTs)) {
+      const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
       events.push({
         id: "permit",
-        label: permitType ? `Permit: ${permitType}` : "Building Permit",
+        label: restaurant.latest_permit_type ? `Permit: ${restaurant.latest_permit_type}` : "Building Permit",
         date: formatTimelineDate(permitDate),
-        detail: permits?.length > 1 ? `${permits.length} permits total` : undefined,
         icon: HardHat,
         status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
       });

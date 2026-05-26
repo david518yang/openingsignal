@@ -320,6 +320,37 @@ function getEvidenceTheme(type: string): EvidenceTheme {
   return evidenceThemes[type] ?? FALLBACK_EVIDENCE_THEME;
 }
 
+// Card types that are dated regulatory/permit events. These are rendered on
+// the RestaurantTimeline (each as a discrete dot/event) and should NOT also
+// appear in the bottom Evidence feed — keep the bottom for content sources
+// (news articles, Instagram, web research, Yelp listing).
+const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
+  "ca_sos",
+  "abc_license",
+  "abc_licenses",
+  "building_permit",
+  "building_permits",
+  "health_inspection",
+  "business_license",
+  "fbn_filing",
+  "cub_entitlement",
+  "la_city_planning_case",
+  "sd_deh_permit",
+  "sd_county_deh_aca",
+  "sb_county_official",
+  "sd_city_dev_permit",
+  "chula_vista_building",
+  "chula_vista_planning",
+  "anaheim_planning",
+  "ceqanet_pdf",
+  "ceqa_cup",
+  "planning_entitlement",
+  "plan_check",
+  "kern_county_eh",
+  "glendale_energov",
+  "job_postings",
+]);
+
 type CanonicalEvidenceSource = Record<string, unknown> | null;
 
 interface NormalizedWebResearchSignal {
@@ -5563,7 +5594,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 }
 
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  const cards = buildEvidenceFeed(restaurant);
+  // Filter out timeline-event cards (permits, licenses, inspections, filings)
+  // — those are rendered on the RestaurantTimeline. The bottom Evidence feed
+  // holds content-type sources (news articles, Instagram, web research, Yelp).
+  const cards = buildEvidenceFeed(restaurant).filter(
+    (card) => !TIMELINE_EVENT_CARD_TYPES.has(card.type)
+  );
 
   if (cards.length === 0) {
     return (
