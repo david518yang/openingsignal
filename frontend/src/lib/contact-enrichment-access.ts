@@ -23,6 +23,38 @@ export function normalizeEnrichmentName(value: string | null | undefined): strin
     .trim();
 }
 
+export function enrichmentNamesLikelyMatch(
+  candidateName: string | null | undefined,
+  inputName: string | null | undefined
+): boolean {
+  const candidate = normalizeEnrichmentName(candidateName);
+  const input = normalizeEnrichmentName(inputName);
+  if (!candidate || !input) return false;
+  if (candidate === input) return true;
+
+  const minOverlapLength = 6;
+  if (candidate.length >= minOverlapLength && input.length >= minOverlapLength) {
+    if (candidate.includes(input) || input.includes(candidate)) return true;
+  }
+
+  const candidateTokens = candidate.split(" ").filter(Boolean);
+  const inputTokens = input.split(" ").filter(Boolean);
+  if (candidateTokens.length >= 2 && inputTokens.length >= 2) {
+    const candidateFirst = candidateTokens[0];
+    const candidateLast = candidateTokens[candidateTokens.length - 1];
+    const inputFirst = inputTokens[0];
+    const inputLast = inputTokens[inputTokens.length - 1];
+    return (
+      candidateLast === inputLast &&
+      (candidateFirst === inputFirst ||
+        candidateFirst[0] === inputFirst[0] ||
+        inputFirst[0] === candidateFirst[0])
+    );
+  }
+
+  return false;
+}
+
 export function normalizeEnrichmentSources(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value

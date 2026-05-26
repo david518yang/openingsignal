@@ -3,6 +3,10 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Restaurant } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  normalizeEnrichmentName,
+  type UserContactEnrichment,
+} from "@/lib/contact-enrichment-access";
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
@@ -47,20 +51,42 @@ export function RestaurantDetailPanel({
   contactEnrichmentTier,
 }: RestaurantDetailPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [userEnrichedNames, setUserEnrichedNames] = useState<Set<string>>(new Set());
+  const [userContactEnrichments, setUserContactEnrichments] = useState<
+    Map<string, UserContactEnrichment>
+  >(new Map());
 
   // Fetch which contacts this user has enriched for this restaurant
   useEffect(() => {
+    setUserContactEnrichments(new Map());
     if (!restaurant) return;
     const supabase = getSupabaseClient();
     if (!supabase) return;
+    let cancelled = false;
+
     supabase
       .from("user_contact_enrichments")
-      .select("person_name")
+      .select(
+        "person_name, phone, email, phone_type, carrier, carrier_type, sources, confidence, retrieved_at, verification_grade, provider_agreement, has_direct_contact"
+      )
       .eq("restaurant_id", String(restaurant.id))
-      .then(({ data }) => {
-        setUserEnrichedNames(new Set((data || []).map((r: { person_name: string }) => r.person_name)));
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          console.warn("Failed to load user contact enrichments:", error.message);
+          setUserContactEnrichments(new Map());
+          return;
+        }
+
+        const next = new Map<string, UserContactEnrichment>();
+        for (const row of (data || []) as UserContactEnrichment[]) {
+          const key = normalizeEnrichmentName(row.person_name);
+          if (key) next.set(key, row);
+        }
+        setUserContactEnrichments(next);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [restaurant]);
 
   const allPeople = useMemo(
@@ -128,11 +154,12 @@ export function RestaurantDetailPanel({
             <AiAnalysisSection restaurant={restaurant} />
 
             <DetailPanelContacts
+              key={String(restaurant.id)}
               restaurant={restaurant}
               allPeople={allPeople}
               lookupLimitReached={lookupLimitReached}
               onLookupComplete={onLookupComplete}
-              userEnrichedNames={userEnrichedNames}
+              userContactEnrichments={userContactEnrichments}
               contactEnrichmentTier={contactEnrichmentTier}
             />
 

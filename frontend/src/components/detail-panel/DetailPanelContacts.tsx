@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Restaurant,
@@ -10,6 +10,13 @@ import {
   ContactEnrichmentUpgradeRequiredError,
 } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  enrichmentNamesLikelyMatch,
+  hasSavedDirectContact,
+  normalizeEnrichmentName,
+  normalizeEnrichmentSources,
+  type UserContactEnrichment,
+} from "@/lib/contact-enrichment-access";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -24,7 +31,6 @@ import {
   getAvatarColor,
   getConfidenceClasses,
   getConfidenceLabel,
-  getVerificationClasses,
   type ProviderStatus,
   type ProviderIndicator,
 } from "./helpers";
@@ -185,15 +191,15 @@ function useProviderProgress(isLoading: boolean, result: ContactEnrichmentResult
 }
 
 function ContactProviderProgress({
-  personIndex,
+  personKey,
   isLoading,
   enrichmentResults,
 }: {
-  personIndex: number;
+  personKey: string;
   isLoading: boolean;
-  enrichmentResults: Map<number, ContactEnrichmentResult>;
+  enrichmentResults: Map<string, ContactEnrichmentResult>;
 }) {
-  const result = enrichmentResults.get(personIndex) ?? null;
+  const result = enrichmentResults.get(personKey) ?? null;
   const { providers, visible } = useProviderProgress(isLoading, result);
   return <ProviderProgressRow providers={providers} visible={visible} />;
 }
@@ -203,8 +209,78 @@ interface DetailPanelContactsProps {
   allPeople: Person[];
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
-  userEnrichedNames: Set<string>;
+  userContactEnrichments: Map<string, UserContactEnrichment>;
   contactEnrichmentTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
+}
+
+function getPersonKey(restaurantId: string | number, person: Person, index: number): string {
+  const normalizedName = normalizeEnrichmentName(person.name);
+  return `${restaurantId}:${normalizedName || `person-${index}`}:${index}`;
+}
+
+function mergeSavedAccess(person: Person, savedAccess?: UserContactEnrichment): Person {
+  if (!savedAccess || !hasSavedDirectContact(savedAccess)) return person;
+  const confidence =
+    typeof savedAccess.confidence === "number"
+      ? savedAccess.confidence
+      : typeof savedAccess.confidence === "string"
+        ? Number(savedAccess.confidence)
+        : undefined;
+
+  return {
+    ...person,
+    phone: savedAccess.phone ?? person.phone ?? null,
+    email: savedAccess.email ?? person.email ?? null,
+    phone_type: savedAccess.phone_type ?? person.phone_type ?? null,
+    carrier: savedAccess.carrier ?? person.carrier ?? null,
+    carrier_type: savedAccess.carrier_type ?? person.carrier_type ?? null,
+    sources: normalizeEnrichmentSources(savedAccess.sources),
+    confidence: Number.isFinite(confidence) ? confidence : person.confidence,
+    retrieved_at: savedAccess.retrieved_at ?? person.retrieved_at ?? null,
+    verification_grade: savedAccess.verification_grade ?? person.verification_grade ?? null,
+    provider_agreement: savedAccess.provider_agreement ?? person.provider_agreement,
+  };
+}
+
+function hasProviderEnrichment(person: Person): boolean {
+  if (person.retrieved_at) return true;
+  return Boolean(
+    person.sources?.some((source) =>
+      ["pdl", "searchbug", "trestle_verified"].includes(String(source).toLowerCase())
+    )
+  );
+}
+
+function hideProviderContact(person: Person): Person {
+  return {
+    ...person,
+    phone: null,
+    email: null,
+    phone_type: null,
+    carrier: null,
+    carrier_type: null,
+    sources: [],
+    confidence: undefined,
+    retrieved_at: null,
+    verification_grade: null,
+    provider_agreement: undefined,
+  };
+}
+
+function findSavedAccessForPerson(
+  person: Person,
+  userContactEnrichments: Map<string, UserContactEnrichment>
+): UserContactEnrichment | undefined {
+  const exact = userContactEnrichments.get(normalizeEnrichmentName(person.name));
+  if (exact) return exact;
+
+  for (const row of Array.from(userContactEnrichments.values())) {
+    if (enrichmentNamesLikelyMatch(row.person_name, person.name)) {
+      return row;
+    }
+  }
+
+  return undefined;
 }
 
 export function DetailPanelContacts({
@@ -212,21 +288,21 @@ export function DetailPanelContacts({
   allPeople,
   lookupLimitReached,
   onLookupComplete,
-  userEnrichedNames,
+  userContactEnrichments,
   contactEnrichmentTier,
 }: DetailPanelContactsProps) {
   const router = useRouter();
-  const [searchingContacts, setSearchingContacts] = useState<Set<number>>(
+  const [searchingContacts, setSearchingContacts] = useState<Set<string>>(
     new Set()
   );
-  const [searchErrors, setSearchErrors] = useState<Map<number, string>>(
+  const [searchErrors, setSearchErrors] = useState<Map<string, string>>(
     new Map()
   );
   const [contactOverrides, setContactOverrides] = useState<
-    Map<number, Partial<Person>>
+    Map<string, Partial<Person>>
   >(new Map());
   const [enrichmentResults, setEnrichmentResults] = useState<
-    Map<number, ContactEnrichmentResult>
+    Map<string, ContactEnrichmentResult>
   >(new Map());
 
   if (allPeople.length === 0) {
@@ -235,9 +311,9 @@ export function DetailPanelContacts({
     return null;
   }
 
-  const handleContactEnrichment = async (personIndex: number) => {
+  const handleContactEnrichment = async (personIndex: number, personKey: string) => {
     const person = allPeople[personIndex];
-    if (!person || !restaurant || searchingContacts.has(personIndex)) return;
+    if (!person || !restaurant || searchingContacts.has(personKey)) return;
     if (lookupLimitReached) return;
     if (contactEnrichmentTier === "free" || !contactEnrichmentTier) {
       toast({
@@ -249,10 +325,10 @@ export function DetailPanelContacts({
       return;
     }
 
-    setSearchingContacts((prev) => new Set(prev).add(personIndex));
+    setSearchingContacts((prev) => new Set(prev).add(personKey));
     setSearchErrors((prev) => {
       const next = new Map(prev);
-      next.delete(personIndex);
+      next.delete(personKey);
       return next;
     });
 
@@ -273,12 +349,12 @@ export function DetailPanelContacts({
 
       setEnrichmentResults((prev) => {
         const next = new Map(prev);
-        next.set(personIndex, result);
+        next.set(personKey, result);
         return next;
       });
       setContactOverrides((prev) => {
         const next = new Map(prev);
-        next.set(personIndex, {
+        next.set(personKey, {
           phone: result.phone,
           email: result.email,
           phone_type: result.phone_type,
@@ -308,10 +384,10 @@ export function DetailPanelContacts({
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
-          personIndex,
+          personKey,
           isLimitReached
             ? "Phone lookup limit reached"
-            : "Enrichment failed \u2014 try again later."
+            : "Enrichment failed - try again later."
         );
         return next;
       });
@@ -321,7 +397,7 @@ export function DetailPanelContacts({
     } finally {
       setSearchingContacts((prev) => {
         const next = new Set(prev);
-        next.delete(personIndex);
+        next.delete(personKey);
         return next;
       });
     }
@@ -336,10 +412,18 @@ export function DetailPanelContacts({
 
       <div className="space-y-1.5">
         {allPeople.slice(0, 6).map((person, idx) => {
-          const overrides = contactOverrides.get(idx);
-          const mergedPerson = overrides
-            ? { ...person, ...overrides }
-            : person;
+          const personKey = getPersonKey(restaurant.id, person, idx);
+          const savedAccess = findSavedAccessForPerson(person, userContactEnrichments);
+          const hasSavedAccess = Boolean(savedAccess && hasSavedDirectContact(savedAccess));
+          const overrides = contactOverrides.get(personKey);
+          const hasSessionAccess = Boolean(overrides);
+          const accessMergedPerson = mergeSavedAccess(person, savedAccess);
+          const mergedPerson =
+            hasProviderEnrichment(person) && !hasSavedAccess && !hasSessionAccess
+              ? hideProviderContact(accessMergedPerson)
+              : overrides
+                ? { ...accessMergedPerson, ...overrides }
+                : accessMergedPerson;
           const primaryPhone = getPrimaryPhone(mergedPerson);
           const phoneDisplay = formatPhoneForDisplay(primaryPhone);
           const phoneHref = formatPhoneForTel(primaryPhone);
@@ -347,7 +431,7 @@ export function DetailPanelContacts({
           const confidence = typeof mergedPerson.confidence === "number" ? mergedPerson.confidence : undefined;
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
-          const isLoading = searchingContacts.has(idx);
+          const isLoading = searchingContacts.has(personKey);
           const vGrade = mergedPerson.verification_grade ?? null;
           const confidenceLabel = getConfidenceLabel(confidence, vGrade);
           const isVerified = vGrade === "A" || vGrade === "B";
@@ -355,9 +439,9 @@ export function DetailPanelContacts({
             ? formatDate(mergedPerson.retrieved_at)
             : null;
           const hasBeenEnriched = Boolean(mergedPerson.retrieved_at);
-          const isUserEnriched = userEnrichedNames.has(person.name) || contactOverrides.has(idx);
-          const isEnriched = hasBeenEnriched && isUserEnriched;
+          const isUserEnriched = hasSavedAccess || hasSessionAccess;
           const hasDirectContact = Boolean(phoneDisplay || primaryEmail);
+          const isEnriched = isUserEnriched && (hasBeenEnriched || hasDirectContact);
           const hasConfidenceValue =
             confidencePercent !== null &&
             (confidencePercent > 0 || hasDirectContact);
@@ -371,7 +455,7 @@ export function DetailPanelContacts({
 
           return (
             <div
-              key={idx}
+              key={personKey}
               className="rounded-lg border border-gray-200 bg-white px-2.5 py-2.5"
             >
               <div className="flex items-start gap-2.5">
@@ -393,7 +477,7 @@ export function DetailPanelContacts({
                     </div>
                     {!isEnriched && (
                       <button
-                        onClick={() => handleContactEnrichment(idx)}
+                        onClick={() => handleContactEnrichment(idx, personKey)}
                         disabled={isLoading || !!lookupLimitReached}
                         className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
                         title={
@@ -500,24 +584,24 @@ export function DetailPanelContacts({
                     </p>
                   )}
 
-                  {searchErrors.has(idx) && (
+                  {searchErrors.has(personKey) && (
                     <p className="mt-1 text-[11px] text-red-600">
-                      {searchErrors.get(idx)}
+                      {searchErrors.get(personKey)}
                     </p>
                   )}
-                  {!searchErrors.has(idx) && isLoading && (
+                  {!searchErrors.has(personKey) && isLoading && (
                     <>
                       <p className="mt-1 text-[11px] text-gray-500">
                         {statusText}
                       </p>
                       <ContactProviderProgress
-                        personIndex={idx}
+                        personKey={personKey}
                         isLoading={isLoading}
                         enrichmentResults={enrichmentResults}
                       />
                     </>
                   )}
-                  {!searchErrors.has(idx) && isEnriched && hasDirectContact && !isLoading && lastEnrichedAt && (
+                  {!searchErrors.has(personKey) && isEnriched && hasDirectContact && !isLoading && lastEnrichedAt && (
                     <p className="mt-1 text-[11px] text-gray-400">
                       Updated {lastEnrichedAt}
                     </p>
