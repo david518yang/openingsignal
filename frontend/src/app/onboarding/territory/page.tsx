@@ -8,6 +8,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import { useTransition } from "@/components/TransitionProvider";
 import { trackEvent } from "@/lib/mixpanel";
 import { hasPaidAccess } from "@/lib/onboarding-routing";
+import { resolveZipLimit } from "@/lib/zip-limits";
 import { FaLinkedin, FaYelp } from "react-icons/fa";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -61,13 +62,6 @@ type SelectionOption = {
     | "eater"
     | "infatuation"
     | "whatnow";
-};
-
-const ZIP_LIMITS: Record<string, number> = {
-  basic: 30,
-  pro: 30,
-  trial: 10,
-  team: Infinity,
 };
 
 type BillingTier = "basic" | "pro" | "trial" | "team" | "free";
@@ -692,7 +686,10 @@ function TerritoryEntryContent() {
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const effectiveZipTier = resolveZipLimitTier(userTier, false);
-  const maxZips = ZIP_LIMITS[effectiveZipTier];
+  const maxZips = resolveZipLimit({
+    tier: effectiveZipTier,
+    email: userEmail,
+  });
   const hasZipLimit = Number.isFinite(maxZips);
 
   const openSettings = () => {
@@ -928,7 +925,10 @@ function TerritoryEntryContent() {
       }
 
       const effectiveTier = resolveZipLimitTier(profile?.tier, !!profile?.team_id);
-      const tierMaxZips = ZIP_LIMITS[effectiveTier];
+      const tierMaxZips = resolveZipLimit({
+        tier: effectiveTier,
+        email: session.user.email,
+      });
 
       const initialCompanyName =
         typeof profile?.company_name === "string" ? profile.company_name : "";

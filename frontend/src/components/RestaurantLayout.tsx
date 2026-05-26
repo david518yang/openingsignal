@@ -1434,6 +1434,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           recentlyAddedCount={recentlyAddedIds.size}
           mostRecentDate={mostRecentDate}
           userTier={userTier}
+          userEmail={userEmail}
           quickFilters={{
             newLeads: quickFilters.newLeads,
             nowOpen: quickFilters.nowOpen,
@@ -1810,6 +1811,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       recentlyAddedCount={recentlyAddedIds.size}
                       mostRecentDate={mostRecentDate}
                       userTier={userTier}
+                      userEmail={userEmail}
                       quickFilters={{
                         newLeads: quickFilters.newLeads,
                         nowOpen: quickFilters.nowOpen,

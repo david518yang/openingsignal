@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { resolveZipLimit } from "@/lib/zip-limits";
 
 interface ExistingProfileRow {
   email: string | null;
+  tier: string | null;
+  team_id: string | null;
+  subscription_status: string | null;
 }
 
 interface ProfileUpsertRow {
@@ -62,10 +66,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Fetch existing profile to preserve email (in case it's missing from auth.user)
+    // Fetch existing profile to preserve email and enforce the account's ZIP cap.
     const { data: existingProfile, error: fetchError } = await supabase
       .from("profiles")
-      .select("email")
+      .select("email, tier, team_id, subscription_status")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -80,6 +84,20 @@ export async function POST(req: NextRequest) {
     // Use existing email or auth user email, but don't set null
     const existing = existingProfile as ExistingProfileRow | null;
     const email = user.email || existing?.email || null;
+    const zipLimit = resolveZipLimit({
+      tier: existing?.tier,
+      hasTeam: Boolean(existing?.team_id),
+      subscriptionStatus: existing?.subscription_status,
+      email,
+    });
+
+    if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {
+      return NextResponse.json(
+        { error: `Your account can save up to ${zipLimit} ZIP codes.` },
+        { status: 400 }
+      );
+    }
+
     const upsertData: ProfileUpsertRow = {
       user_id: user.id,
       zipcodes,

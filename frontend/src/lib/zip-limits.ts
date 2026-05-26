@@ -9,6 +9,10 @@ export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
   team: Infinity,
 };
 
+const EMAIL_ZIP_LIMIT_OVERRIDES: Record<string, number> = {
+  "hairbyshafi@gmail.com": 50,
+};
+
 function normalizeTier(value: unknown): NormalizedTier {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
@@ -22,6 +26,18 @@ function normalizeTier(value: unknown): NormalizedTier {
     return normalized;
   }
   return null;
+}
+
+function normalizeEmail(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  return normalized.length > 0 ? normalized : null;
+}
+
+export function resolveZipLimitOverride(email: unknown): number | null {
+  const normalized = normalizeEmail(email);
+  if (!normalized) return null;
+  return EMAIL_ZIP_LIMIT_OVERRIDES[normalized] ?? null;
 }
 
 export function isTrialingStatus(value: unknown): boolean {
@@ -48,6 +64,9 @@ export function resolveZipLimit(opts: {
   tier: unknown;
   hasTeam?: boolean;
   subscriptionStatus?: unknown;
+  email?: unknown;
 }): number {
+  const override = resolveZipLimitOverride(opts.email);
+  if (override !== null) return override;
   return ZIP_LIMITS[resolveZipLimitTier(opts)];
 }

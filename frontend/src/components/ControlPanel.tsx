@@ -34,13 +34,7 @@ import {
 import { useMobile } from "@/hooks/useMobile";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { cn } from "@/lib/utils";
-
-const ZIP_LIMITS: Record<string, number> = {
-  basic: 30,
-  pro: 30,
-  trial: 10,
-  team: Infinity,
-};
+import { ZIP_LIMITS, resolveZipLimitOverride } from "@/lib/zip-limits";
 
 interface ControlPanelProps {
   isOpen: boolean;
@@ -55,6 +49,7 @@ interface ControlPanelProps {
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
   userTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
+  userEmail?: string | null;
   // Secondary quick filters
   quickFilters?: {
     newLeads: boolean;
@@ -241,6 +236,7 @@ export function ControlPanel({
   recentlyAddedCount = 0,
   mostRecentDate,
   userTier,
+  userEmail,
   quickFilters,
   onQuickFilterChange,
   excludeNonCommercial = true,
@@ -276,7 +272,8 @@ export function ControlPanel({
 
   const effectiveTier = resolveTierForZipLimit(userTier);
   const zipLimit =
-    effectiveTier !== null ? ZIP_LIMITS[effectiveTier] : Infinity;
+    resolveZipLimitOverride(userEmail) ??
+    (effectiveTier !== null ? ZIP_LIMITS[effectiveTier] : Infinity);
   const isAtLimit = zipCode.length >= zipLimit;
 
   const handleAddZipCodes = () => {
