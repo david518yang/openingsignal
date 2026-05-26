@@ -41,7 +41,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
 
   return (
     <header
-      className={`fixed z-50 left-0 right-0 pt-6 pb-6 px-6 sm:px-12 ${hasBanner ? "top-10" : "top-0"}`}
+      className={`fixed z-50 left-0 right-0 pt-6 pb-6 px-6 sm:px-12 ${hasBanner ? "top-8" : "top-0"}`}
     >
       <div className="w-full max-w-7xl mx-auto relative">
         {/* Rounded background that appears on scroll */}

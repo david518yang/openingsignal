@@ -7,7 +7,7 @@ import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { ArrowUpRight, Calendar } from "lucide-react";
+import { ArrowUpRight, Calendar, Radio } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -75,6 +75,27 @@ function CustomerLogoStrip() {
             />
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+function LiveInSocalBanner() {
+  return (
+    <div className="fixed inset-x-0 top-0 z-[60] border-b border-[#ddd6ca] bg-[#f8f4ed]/96 text-[#3a403a] backdrop-blur">
+      <div className="mx-auto flex min-h-8 max-w-[1180px] items-center justify-center px-4 py-1.5 text-center sm:px-6 lg:px-10 xl:px-0">
+        <p className="flex min-w-0 items-center justify-center gap-2 text-[0.75rem] font-medium leading-snug sm:text-[0.82rem]">
+          <Radio
+            className="h-3.5 w-3.5 shrink-0 text-[#5d6470]"
+            aria-hidden="true"
+          />
+          <span className="min-w-0">
+            <span className="font-semibold text-[#1d2520]">
+              Live Coverage for Southern California:
+            </span>{" "}
+            LA, OC, SD, IE
+          </span>
+        </p>
       </div>
     </div>
   );
@@ -149,9 +170,10 @@ export default function LandingPage() {
       className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f5f0e8] text-[#18211c]"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[58rem] bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.92),transparent_28%),radial-gradient(circle_at_70%_18%,rgba(188,210,198,0.34),transparent_28%),radial-gradient(circle_at_48%_42%,rgba(217,225,214,0.34),transparent_34%),linear-gradient(180deg,rgba(245,240,232,0.98),rgba(245,240,232,0))]" />
-      <Header session={session} hasBanner={false} />
+      <LiveInSocalBanner />
+      <Header session={session} hasBanner />
 
-      <main className="relative z-10 flex-1 pt-16 sm:pt-20" role="main">
+      <main className="relative z-10 flex-1 pt-[6.9rem] sm:pt-[7.25rem]" role="main">
         <section className="w-full px-4 pb-12 sm:px-6 sm:pb-16 lg:px-10 xl:px-14">
           <div className="mx-auto flex min-h-[calc(100svh-5rem)] max-w-[1180px] flex-col items-center pt-[clamp(2rem,4vh,3.25rem)]">
             <div className="mx-auto flex max-w-[48rem] flex-col items-center text-center">
