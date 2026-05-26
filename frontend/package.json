@@ -10,6 +10,7 @@
     "lint:next": "next lint",
     "email:dev": "email dev --dir src/emails --port 3001",
     "audit:pdl": "node scripts/pdl-enrichment-audit.mjs",
+    "audit:contacts": "node scripts/audit-backfill-contacts.mjs",
     "backfill:restaurant-signals": "node scripts/backfill-restaurant-signals.mjs"
   },
   "dependencies": {

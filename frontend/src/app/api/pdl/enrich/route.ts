@@ -4,6 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import {
+  collectNormalizedPersonContacts,
+  mergePersonContacts,
+  normalizePersonContact,
+} from "@/lib/person-contacts";
+import {
   callPeopleDataLabsEnrichment,
   callPeopleDataLabsIdentify,
   validatePhoneWithTrestle,
@@ -54,19 +59,6 @@ interface PriorContactAccess {
   exists: boolean;
   hasDirectContact: boolean;
   personName?: string;
-}
-
-function parseJsonSafe(value: unknown) {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "object") return value;
-  if (typeof value !== "string") return null;
-  const s = value.trim();
-  if (!s) return null;
-  try {
-    return JSON.parse(s);
-  } catch {
-    return null;
-  }
 }
 
 function readName(value: unknown): string {
@@ -693,80 +685,37 @@ function escalationLevelForProvider(provider: string): number {
 function toApiCallRows(rows: Array<Record<string, unknown>>) {
   return rows.map((row) => {
     const provider = String(row.provider || "unknown");
-    const estimatedCostUsd = Number(row.estimated_cost_usd || 0);
     return {
-      agent_run_id: row.lookup_id,
-      agent_name: "contact_enrichment",
+      lookup_id: row.lookup_id,
+      user_id: row.user_id,
+      feature: "contact_enrichment",
       provider,
-      model: null,
       endpoint: row.endpoint,
-      units: 1,
-      unit_type: "lookup",
-      usd_cost: Number.isFinite(estimatedCostUsd)
-        ? Number(estimatedCostUsd.toFixed(4))
-        : 0,
-      input_tokens: null,
-      output_tokens: null,
-      cache_read_input_tokens: null,
-      cache_creation_input_tokens: null,
-      success: !row.error,
+      method: "POST",
       status_code: row.response_status,
-      error: row.error,
-      latency_ms: row.latency_ms,
+      success: !row.error,
+      is_billable: row.is_billable,
+      estimated_cost_usd: row.estimated_cost_usd,
+      units: 1,
+      escalation_level: escalationLevelForProvider(provider),
       restaurant_id: row.restaurant_id,
-      meta: {
-        user_id: row.user_id,
-        feature: "contact_enrichment",
-        lookup_id: row.lookup_id,
-        restaurant_name: row.restaurant_name,
-        person_name: row.person_name,
-        is_billable: row.is_billable,
-        estimated_cost_usd: row.estimated_cost_usd,
-        escalation_level: escalationLevelForProvider(provider),
+      restaurant_name: row.restaurant_name,
+      person_name: row.person_name,
+      metadata: {
         request_strategy: row.request_strategy,
         provider_status: row.provider_status,
         matched: row.matched,
         likelihood: row.likelihood,
         phone_count: row.phone_count,
         email_count: row.email_count,
+        latency_ms: row.latency_ms,
         city: row.city,
         state: row.state,
+        error: row.error,
         response_summary: row.response_summary,
       },
     };
   });
-}
-
-function toContactEnrichmentApiCallRows(rows: Array<Record<string, unknown>>) {
-  return rows.map((row) => ({
-    user_id: row.user_id,
-    restaurant_id: row.restaurant_id,
-    restaurant_name: row.restaurant_name,
-    person_name: row.person_name,
-    provider: row.provider,
-    endpoint: row.endpoint,
-    request_strategy: row.request_strategy,
-    request_payload: row.request_payload,
-    response_status: row.response_status,
-    provider_status: row.provider_status,
-    matched: row.matched,
-    likelihood: row.likelihood,
-    phone_count: row.phone_count,
-    email_count: row.email_count,
-    latency_ms: row.latency_ms,
-    error: row.error,
-    response_summary: {
-      ...(row.response_summary && typeof row.response_summary === "object"
-        ? row.response_summary
-        : {}),
-      is_billable: row.is_billable,
-      estimated_cost_usd: row.estimated_cost_usd,
-    },
-    city: row.city,
-    state: row.state,
-    lat: row.lat,
-    lon: row.lon,
-  }));
 }
 
 async function insertUsageLogs(
@@ -774,11 +723,7 @@ async function insertUsageLogs(
   rows: Array<Record<string, unknown>>
 ) {
   if (rows.length === 0) return;
-  await insertRowsBestEffort(
-    supabase,
-    "contact_enrichment_api_calls",
-    toContactEnrichmentApiCallRows(rows)
-  );
+  await insertRowsBestEffort(supabase, "contact_enrichment_api_calls", rows);
   await insertRowsBestEffort(supabase, "api_calls", toApiCallRows(rows));
 }
 
@@ -832,20 +777,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
     }
 
-    const toArray = (v: unknown): JsonRecord[] => {
-      const parsed = parseJsonSafe(v);
-      return Array.isArray(parsed)
-        ? parsed.filter((item): item is JsonRecord => Boolean(item && typeof item === "object"))
-        : [];
-    };
-
+    const canonicalPeople = collectNormalizedPersonContacts({
+      people: restaurant.people,
+      evidence: (restaurant as JsonRecord).evidence,
+    }).map((contact) => ({ ...contact })) as JsonRecord[];
     const sources: { key: string; list: JsonRecord[] }[] = [
-      { key: "people", list: toArray(restaurant.people) },
+      { key: "people", list: canonicalPeople },
     ];
 
     const found = findPersonInSources(sources, String(personName));
-    const sourceColumn = found?.source.key ?? null;
-    const people = found?.source.list ?? null;
+    const sourceColumn = "people";
+    const people = canonicalPeople;
     const personIndex = found?.index ?? -1;
     const localMatchMode = found?.mode ?? "no_local_record";
 
@@ -1479,12 +1421,10 @@ export async function POST(request: NextRequest) {
       bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0;
     const foundDirectContact = hasDirectContact(bestPhone, bestEmail);
 
-    if (sourceColumn && people && personIndex >= 0) {
-      people[personIndex] = {
-        name: person.name,
-        roles: person.roles,
-        role: person.role,
-        address: person.address,
+    const normalizedEnrichedContact = normalizePersonContact(
+      {
+        ...person,
+        name: person.name || personName,
         phone: bestPhone || null,
         email: bestEmail || null,
         phone_type: bestPhoneType || null,
@@ -1495,14 +1435,41 @@ export async function POST(request: NextRequest) {
         retrieved_at: lookedUpAt,
         verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
         provider_agreement: providerAgreement,
-      };
+        contact_sources: [...responseSources, "provider_lookup"],
+      },
+      { source: "provider_lookup", normalizedAt: lookedUpAt }
+    );
+
+    const shouldPersistContact = Boolean(found || foundDirectContact);
+    if (sourceColumn && people && normalizedEnrichedContact && shouldPersistContact) {
+      const nextPeople = mergePersonContacts([
+        ...(people as Array<JsonRecord>).map((row) =>
+          normalizePersonContact(row, { source: "people", normalizedAt: lookedUpAt })
+        ),
+        normalizedEnrichedContact,
+      ]);
 
       const { error: updateError } = await supabase
         .from("restaurants_prod")
-        .update({ [sourceColumn]: people })
+        .update({ [sourceColumn]: nextPeople })
         .eq("id", restaurantId);
       if (updateError) {
         console.error("Supabase update error:", updateError);
+      } else {
+        const logPayload = {
+          restaurantId,
+          personName,
+          savedName: normalizedEnrichedContact.name,
+          contactNameQuality: normalizedEnrichedContact.contact_name_quality,
+          contactSources: normalizedEnrichedContact.contact_sources,
+          warnings: normalizedEnrichedContact.normalization_warnings,
+          rawName: normalizedEnrichedContact.raw_name,
+        };
+        if (normalizedEnrichedContact.normalization_warnings?.length) {
+          console.warn("[ContactNormalization] Enriched contact normalized with warnings", logPayload);
+        } else {
+          console.info("[ContactNormalization] Persisted normalized contact", logPayload);
+        }
       }
     }
 

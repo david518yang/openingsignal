@@ -13,6 +13,7 @@ import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
 import { AiAnalysisSection } from "./detail-panel/AiAnalysisSection";
 import { RestaurantTimeline } from "./RestaurantTimeline";
 import { DetailPanelContacts } from "./detail-panel/DetailPanelContacts";
+import { DetailPanelPhoneNumbers } from "./detail-panel/DetailPanelPhoneNumbers";
 import { EvidenceFeed } from "./detail-panel/EvidenceFeed";
 import { LeadPhotoHero } from "./detail-panel/LeadPhotoHero";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -162,6 +163,8 @@ export function RestaurantDetailPanel({
               userContactEnrichments={userContactEnrichments}
               contactEnrichmentTier={contactEnrichmentTier}
             />
+
+            <DetailPanelPhoneNumbers restaurant={restaurant} />
 
             <div className="px-3 md:px-4">
               <RestaurantTimeline restaurant={restaurant} />

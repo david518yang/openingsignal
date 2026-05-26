@@ -1,4 +1,4 @@
-import type { RestaurantEmail } from "@/lib/restaurant-contacts";
+import type { RestaurantEmail, RestaurantPhoneNumber } from "@/lib/restaurant-contacts";
 
 // The app no longer depends on an external backend base URL.
 // All API calls should target Next.js Route Handlers (same-origin).
@@ -56,12 +56,7 @@ export interface IndustryOpportunitiesJson {
   lead_summary: string;
 }
 
-export interface PhoneNumberRecord {
-  number: string;
-  source?: string;
-  person_name?: string | null;
-  notes?: string | null;
-}
+export type PhoneNumberRecord = RestaurantPhoneNumber;
 
 export type MediaFeedSignalType =
   | "coming_soon"
