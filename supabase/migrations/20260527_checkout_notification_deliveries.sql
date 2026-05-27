@@ -42,7 +42,8 @@ BEGIN
   NEW.updated_at = NOW();
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql
+SET search_path = public;
 
 DROP TRIGGER IF EXISTS trg_internal_notification_deliveries_updated_at
   ON public.internal_notification_deliveries;
