@@ -397,7 +397,9 @@ export async function POST(req: NextRequest) {
         });
 
         for (const result of notificationResults) {
-          if (result.status === "sent") {
+          if (result.status === "queued") {
+            console.log(`Webhook: queued checkout notification for ${result.target}`);
+          } else if (result.status === "sent") {
             console.log(`Webhook: sent checkout notification to ${result.target}`);
           } else if (result.status === "failed") {
             console.warn(

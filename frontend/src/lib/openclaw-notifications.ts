@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createServiceRoleClient } from "@/lib/supabase-server";
+
 export type CheckoutNotificationPayload = {
   checkoutSessionId: string;
   customerId: string | null;
@@ -21,7 +23,7 @@ export type CheckoutNotificationPayload = {
 
 export type NotificationDeliveryResult = {
   target: string;
-  status: "sent" | "skipped" | "failed";
+  status: "queued" | "sent" | "skipped" | "failed";
   reason?: string;
 };
 
@@ -32,8 +34,14 @@ type TelegramTarget = {
   requiredEnv: string;
 };
 
+type OutboxTarget = {
+  key: "sos_pipeline_telegram" | "matt_openclaw_telegram";
+  label: string;
+};
+
 const TELEGRAM_MAX_TEXT_LENGTH = 4000;
 const TELEGRAM_SEND_TIMEOUT_MS = 15000;
+const CHECKOUT_NOTIFICATION_TOPIC = "checkout.completed";
 
 function cleanEnv(value: string | undefined) {
   const trimmed = value?.trim();
@@ -48,10 +56,24 @@ function firstEnv(...names: string[]) {
   return null;
 }
 
+function booleanEnv(name: string, defaultValue: boolean) {
+  const raw = cleanEnv(process.env[name]);
+  if (!raw) return defaultValue;
+  if (["1", "true", "yes", "on"].includes(raw.toLowerCase())) return true;
+  if (["0", "false", "no", "off"].includes(raw.toLowerCase())) return false;
+  return defaultValue;
+}
+
 function checkoutNotificationsEnabled() {
-  const raw = cleanEnv(process.env.CHECKOUT_NOTIFICATIONS_ENABLED);
-  if (!raw) return true;
-  return !["0", "false", "no", "off"].includes(raw.toLowerCase());
+  return booleanEnv("CHECKOUT_NOTIFICATIONS_ENABLED", true);
+}
+
+function checkoutNotificationOutboxEnabled() {
+  return booleanEnv("CHECKOUT_NOTIFICATION_OUTBOX_ENABLED", true);
+}
+
+function directTelegramNotificationsEnabled() {
+  return booleanEnv("CHECKOUT_DIRECT_TELEGRAM_NOTIFICATIONS_ENABLED", false);
 }
 
 function formatMoney(amountInCents: number | null, currency: string | null) {
@@ -121,6 +143,71 @@ function getTelegramTargets(): TelegramTarget[] {
   ];
 }
 
+function getOutboxTargets(): OutboxTarget[] {
+  return [
+    { key: "sos_pipeline_telegram", label: "sos-pipeline telegram outbox" },
+    { key: "matt_openclaw_telegram", label: "matt openclaw telegram outbox" },
+  ];
+}
+
+async function enqueueCheckoutNotifications(
+  payload: CheckoutNotificationPayload,
+  message: string
+): Promise<NotificationDeliveryResult[]> {
+  if (!checkoutNotificationOutboxEnabled()) {
+    return [
+      {
+        target: "checkout notification outbox",
+        status: "skipped",
+        reason: "CHECKOUT_NOTIFICATION_OUTBOX_ENABLED is disabled",
+      },
+    ];
+  }
+
+  const targets = getOutboxTargets();
+  const rows = targets.map((target) => ({
+    topic: CHECKOUT_NOTIFICATION_TOPIC,
+    target: target.key,
+    dedupe_key: `${CHECKOUT_NOTIFICATION_TOPIC}:${payload.checkoutSessionId}:${target.key}`,
+    checkout_session_id: payload.checkoutSessionId,
+    user_id: payload.userId,
+    stripe_customer_id: payload.customerId,
+    stripe_subscription_id: payload.subscriptionId,
+    message,
+    payload: {
+      ...payload,
+      notificationTarget: target.key,
+    },
+  }));
+
+  try {
+    const supabase = createServiceRoleClient();
+    const { error } = await supabase
+      .from("internal_notification_deliveries")
+      .upsert(rows, { onConflict: "dedupe_key", ignoreDuplicates: true });
+
+    if (error) {
+      return targets.map((target) => ({
+        target: target.label,
+        status: "failed",
+        reason: error.message,
+      }));
+    }
+
+    return targets.map((target) => ({
+      target: target.label,
+      status: "queued",
+    }));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return targets.map((target) => ({
+      target: target.label,
+      status: "failed",
+      reason,
+    }));
+  }
+}
+
 async function sendTelegramMessage(
   target: TelegramTarget,
   message: string
@@ -177,12 +264,18 @@ export async function notifyCheckoutCompleted(
   }
 
   const message = formatCheckoutMessage(payload);
+  const queuedResults = await enqueueCheckoutNotifications(payload, message);
+
+  if (!directTelegramNotificationsEnabled()) {
+    return queuedResults;
+  }
+
   const targets = getTelegramTargets();
   const deliveries = await Promise.allSettled(
     targets.map((target) => sendTelegramMessage(target, message))
   );
 
-  return deliveries.map((result, index) => {
+  const directResults: NotificationDeliveryResult[] = deliveries.map((result, index) => {
     if (result.status === "fulfilled") return result.value;
 
     const target = targets[index];
@@ -195,4 +288,6 @@ export async function notifyCheckoutCompleted(
           : String(result.reason),
     };
   });
+
+  return [...queuedResults, ...directResults];
 }
