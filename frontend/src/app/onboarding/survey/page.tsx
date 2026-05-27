@@ -1,22 +1,13 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
-
-export default function SurveyRedirectPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace("/restaurantmap");
-  }, [router]);
-
+export default function SurveyCompletePage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-        <p className="mt-3 text-sm text-muted-foreground">
-          Redirecting to your restaurant map...
+      <div className="max-w-md px-6 text-center">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Thanks for signing up!
+        </h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          You&apos;ll receive your first curated newsletter for your coverage zone
+          in 1-2 days.
         </p>
       </div>
     </div>
