@@ -4,6 +4,7 @@ import Mixpanel from "mixpanel";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
+import { notifyCheckoutCompleted } from "@/lib/openclaw-notifications";
 
 export const runtime = "nodejs";
 
@@ -244,6 +245,8 @@ export async function POST(req: NextRequest) {
         const subscriptionStatus = subscription?.status ?? null;
         const profileTier = profileTierForSubscription(tier, subscriptionStatus);
         const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
+        const seatCount =
+          tier === "team" ? subscription?.items.data[0]?.quantity || 5 : null;
 
         if (customerId && userId) {
           // First try to update existing profile
@@ -334,9 +337,12 @@ export async function POST(req: NextRequest) {
 
           // Create team for team tier subscriptions
           if (tier === "team" && subscriptionId && customerId) {
-            const seatCount = subscription?.items.data[0]?.quantity || 5;
-
-            await upsertTeamForOwner(userId, subscriptionId, customerId, seatCount);
+            await upsertTeamForOwner(
+              userId,
+              subscriptionId,
+              customerId,
+              seatCount ?? 5
+            );
           }
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
@@ -367,6 +373,40 @@ export async function POST(req: NextRequest) {
                 is_trial: subscriptionStatus === "trialing",
               });
             }
+          }
+        }
+
+        const notificationResults = await notifyCheckoutCompleted({
+          checkoutSessionId: session.id,
+          customerId,
+          subscriptionId,
+          userId: userId ?? null,
+          customerEmail:
+            session.customer_details?.email ?? session.customer_email ?? null,
+          customerName: session.customer_details?.name ?? null,
+          tier,
+          billingCycle,
+          subscriptionStatus,
+          amountTotal: session.amount_total ?? null,
+          currency: session.currency ?? null,
+          paymentStatus: session.payment_status ?? null,
+          mode: session.mode ?? null,
+          seatCount,
+          ref: session.metadata?.ref ?? null,
+          referralToken: session.metadata?.referral_token ?? null,
+        });
+
+        for (const result of notificationResults) {
+          if (result.status === "sent") {
+            console.log(`Webhook: sent checkout notification to ${result.target}`);
+          } else if (result.status === "failed") {
+            console.warn(
+              `Webhook: checkout notification failed for ${result.target}: ${result.reason}`
+            );
+          } else {
+            console.log(
+              `Webhook: checkout notification skipped for ${result.target}: ${result.reason}`
+            );
           }
         }
         break;
