@@ -62,6 +62,17 @@ export const RESTAURANT_PIN_SELECT = [
   "location_start_date",
   "created_at",
   "operational_status",
+  "signal_sos",
+  "signal_health_inspection",
+  "signal_abc_license",
+  "signal_building_permit",
+  "signal_business_license",
+  "signal_grand_opening",
+  "signal_web_presence",
+  "signal_instagram",
+  "signal_facebook",
+  "signal_yelp",
+  "signal_website",
   "opening_estimate_json",
 ].join(", ");
 

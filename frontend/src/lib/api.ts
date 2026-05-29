@@ -273,6 +273,18 @@ export interface RestaurantPin {
   estimated_opening_end: string | null;
   location_start_date: string | null;
   created_at: string | null;
+  operational_status: string | null;
+  signal_sos?: string | boolean | null;
+  signal_health_inspection?: string | boolean | null;
+  signal_abc_license?: string | boolean | null;
+  signal_building_permit?: string | boolean | null;
+  signal_business_license?: string | boolean | null;
+  signal_grand_opening?: boolean | null;
+  signal_web_presence?: string | boolean | null;
+  signal_instagram?: string | boolean | null;
+  signal_facebook?: string | boolean | null;
+  signal_yelp?: string | boolean | null;
+  signal_website?: string | boolean | null;
 }
 
 export interface RestaurantPinsResponse {

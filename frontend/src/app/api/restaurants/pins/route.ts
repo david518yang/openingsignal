@@ -82,6 +82,18 @@ function normalizePinRow(row: any) {
     location_start_date:
       row.start_date ?? row.location_start_date ?? null,
     created_at: row.created_at ?? null,
+    operational_status: row.operational_status ?? null,
+    signal_sos: row.signal_sos ?? null,
+    signal_health_inspection: row.signal_health_inspection ?? null,
+    signal_abc_license: row.signal_abc_license ?? null,
+    signal_building_permit: row.signal_building_permit ?? null,
+    signal_business_license: row.signal_business_license ?? null,
+    signal_grand_opening: row.signal_grand_opening ?? null,
+    signal_web_presence: row.signal_web_presence ?? null,
+    signal_instagram: row.signal_instagram ?? null,
+    signal_facebook: row.signal_facebook ?? null,
+    signal_yelp: row.signal_yelp ?? null,
+    signal_website: row.signal_website ?? null,
   };
 }
 
