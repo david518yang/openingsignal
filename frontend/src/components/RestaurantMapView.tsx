@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import mapboxgl from "mapbox-gl";
 import { Restaurant, RestaurantPin } from "../lib/api";
+import {
+  getLeadStatusTone,
+  LEAD_STATUS_LABELS,
+  LEAD_STATUS_MAP_COLORS,
+} from "../lib/lead-status-style";
 import { useMobile } from "../hooks/useMobile";
 import { Button } from "./ui/button";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -15,6 +20,23 @@ const MAP_STYLE_URL = "mapbox://styles/mapbox/streets-v11";
 
 // Module-level flag to prevent multiple initializations across StrictMode remounts
 let globalMapId = 0;
+
+const MAP_STATUS_LEGEND_ITEMS = [
+  "detected",
+  "pre_open",
+  "newly_operational",
+] as const;
+
+const MAP_POPUP_EVIDENCE_SIGNALS = [
+  { property: "signalSos", label: "SOS" },
+  { property: "signalPermit", label: "Permit" },
+  { property: "signalBusinessLicense", label: "License" },
+  { property: "signalAbc", label: "ABC" },
+  { property: "signalHealth", label: "Health" },
+  { property: "signalWeb", label: "Web" },
+  { property: "signalSocial", label: "Social" },
+  { property: "signalGrandOpening", label: "Opening" },
+] as const;
 
 const MAJOR_POI_CLASSES = [
   "airport",
@@ -37,6 +59,75 @@ const MAJOR_POI_CLASSES = [
   "viewpoint",
   "zoo",
 ];
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function hasSignal(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value > 0;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    return Boolean(normalized) && !["false", "0", "no", "none", "null", "unknown"].includes(normalized);
+  }
+  return Boolean(value);
+}
+
+function buildMapPopupHtml(props: Record<string, unknown>): string {
+  const statusColor = String(props.statusColor || LEAD_STATUS_MAP_COLORS.neutral);
+  const evidencePills = MAP_POPUP_EVIDENCE_SIGNALS
+    .filter((signal) => props[signal.property] === true)
+    .slice(0, 5)
+    .map(
+      (signal) =>
+        `<span class="os-map-popup-pill">${escapeHtml(signal.label)}</span>`
+    )
+    .join("");
+
+  const overflowSignalCount =
+    MAP_POPUP_EVIDENCE_SIGNALS.filter((signal) => props[signal.property] === true).length - 5;
+  const overflowPill =
+    overflowSignalCount > 0
+      ? `<span class="os-map-popup-pill os-map-popup-pill-muted">+${overflowSignalCount}</span>`
+      : "";
+  const openingDate = props.openingDate
+    ? `<span class="os-map-popup-meta-item">Window ${escapeHtml(props.openingDate)}</span>`
+    : "";
+  const phone = props.phone
+    ? `<div class="os-map-popup-contact">${escapeHtml(props.phone)}</div>`
+    : "";
+
+  return `
+    <div class="os-map-popup" style="--status-color:${statusColor};">
+      <div class="os-map-popup-top">
+        <span class="os-map-popup-status">
+          <span class="os-map-popup-status-dot"></span>
+          ${escapeHtml(props.statusLabel || "Lead")}
+        </span>
+        ${props.restaurantType ? `<span class="os-map-popup-type">${escapeHtml(props.restaurantType)}</span>` : ""}
+      </div>
+      <div class="os-map-popup-name">${escapeHtml(props.name || "Unknown Restaurant")}</div>
+      ${props.address ? `<div class="os-map-popup-address">${escapeHtml(props.address)}</div>` : ""}
+      ${
+        openingDate
+          ? `<div class="os-map-popup-meta">${openingDate}</div>`
+          : ""
+      }
+      ${
+        evidencePills || overflowPill
+          ? `<div class="os-map-popup-evidence">${evidencePills}${overflowPill}</div>`
+          : `<div class="os-map-popup-empty">Evidence signals pending</div>`
+      }
+      ${phone}
+    </div>
+  `;
+}
 
 const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
   const style = mapInstance.getStyle();
@@ -142,12 +233,6 @@ export function RestaurantMapView({
     }
   };
 
-  // Check if operational (only available for full Restaurant objects with evidence)
-  const isOperational = (r: Restaurant | RestaurantPin): boolean => {
-    const gmaps = ((r as Restaurant).evidence as any)?.google_maps;
-    return gmaps?.business_status?.toUpperCase() === "OPERATIONAL";
-  };
-
   // Normalize address to remove unit/suite/apt numbers and words
   const normalizeAddress = (address: string | null | undefined): string => {
     if (!address) return "";
@@ -165,23 +250,40 @@ export function RestaurantMapView({
   const geojsonData = useMemo(() => {
     return {
       type: "FeatureCollection" as const,
-      features: validRestaurants.map((r) => ({
-        type: "Feature" as const,
-        properties: {
-          id: r.id,
-          name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
-          restaurantType: r.restaurant_type || "",
-          openingDate: formatOpeningDate(r),
-          isOpen: isOperational(r),
-          phone: (() => { const p = (r as Restaurant).phone_numbers?.[0]; return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
-          address: normalizeAddress(r.address),
-          selected: selectedRestaurant?.id === r.id,
-        },
-        geometry: {
-          type: "Point" as const,
-          coordinates: [r.lon!, r.lat!],
-        },
-      })),
+      features: validRestaurants.map((r) => {
+        const statusTone = getLeadStatusTone(r);
+
+        return {
+          type: "Feature" as const,
+          properties: {
+            id: r.id,
+            name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
+            restaurantType: r.restaurant_type || "",
+            openingDate: formatOpeningDate(r),
+            statusTone,
+            statusLabel: LEAD_STATUS_LABELS[statusTone],
+            statusColor: LEAD_STATUS_MAP_COLORS[statusTone],
+            signalSos: hasSignal(r.signal_sos),
+            signalPermit: hasSignal(r.signal_building_permit),
+            signalBusinessLicense: hasSignal(r.signal_business_license),
+            signalAbc: hasSignal(r.signal_abc_license),
+            signalHealth: hasSignal(r.signal_health_inspection),
+            signalWeb: hasSignal(r.signal_web_presence) || hasSignal(r.signal_website),
+            signalSocial:
+              hasSignal(r.signal_instagram) ||
+              hasSignal(r.signal_facebook) ||
+              hasSignal(r.signal_yelp),
+            signalGrandOpening: hasSignal(r.signal_grand_opening),
+            phone: (() => { const p = (r as Restaurant).phone_numbers?.[0]; return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
+            address: normalizeAddress(r.address),
+            selected: selectedRestaurant?.id === r.id,
+          },
+          geometry: {
+            type: "Point" as const,
+            coordinates: [r.lon!, r.lat!],
+          },
+        };
+      }),
     };
   }, [validRestaurants, selectedRestaurant?.id]);
 
@@ -330,6 +432,25 @@ export function RestaurantMapView({
             cluster: true,
             clusterMaxZoom: 22,
             clusterRadius: 25,
+            clusterProperties: {
+              detectedCount: [
+                "+",
+                ["case", ["==", ["get", "statusTone"], "detected"], 1, 0],
+              ],
+              preOpenCount: [
+                "+",
+                ["case", ["==", ["get", "statusTone"], "pre_open"], 1, 0],
+              ],
+              newlyOperationalCount: [
+                "+",
+                [
+                  "case",
+                  ["==", ["get", "statusTone"], "newly_operational"],
+                  1,
+                  0,
+                ],
+              ],
+            },
           });
         }
 
@@ -342,13 +463,20 @@ export function RestaurantMapView({
             filter: ["has", "point_count"],
             paint: {
               "circle-color": [
-                "step",
-                ["get", "point_count"],
-                "#60a5fa", // Blue-400 for small clusters
-                10,
-                "#3b82f6", // Blue-500 for medium
-                25,
-                "#2563eb", // Blue-600 for large
+                "case",
+                [
+                  "all",
+                  [">=", ["get", "preOpenCount"], ["get", "newlyOperationalCount"]],
+                  [">=", ["get", "preOpenCount"], ["get", "detectedCount"]],
+                ],
+                LEAD_STATUS_MAP_COLORS.pre_open,
+                [
+                  ">=",
+                  ["get", "newlyOperationalCount"],
+                  ["get", "detectedCount"],
+                ],
+                LEAD_STATUS_MAP_COLORS.newly_operational,
+                LEAD_STATUS_MAP_COLORS.detected,
               ],
               // Dynamic radius based on point count with zoom-based scaling
               // Unclustered dots are 8px, so 2-point clusters should be barely bigger
@@ -425,7 +553,17 @@ export function RestaurantMapView({
             ],
             paint: {
               "circle-radius": 6,
-              "circle-color": "#dc2626",
+              "circle-color": [
+                "match",
+                ["get", "statusTone"],
+                "detected",
+                LEAD_STATUS_MAP_COLORS.detected,
+                "pre_open",
+                LEAD_STATUS_MAP_COLORS.pre_open,
+                "newly_operational",
+                LEAD_STATUS_MAP_COLORS.newly_operational,
+                LEAD_STATUS_MAP_COLORS.neutral,
+              ],
               "circle-stroke-width": 2,
               "circle-stroke-color": "#ffffff",
             },
@@ -444,7 +582,17 @@ export function RestaurantMapView({
             ],
             paint: {
               "circle-radius": 12,
-              "circle-color": "#2563eb",
+              "circle-color": [
+                "match",
+                ["get", "statusTone"],
+                "detected",
+                LEAD_STATUS_MAP_COLORS.detected,
+                "pre_open",
+                LEAD_STATUS_MAP_COLORS.pre_open,
+                "newly_operational",
+                LEAD_STATUS_MAP_COLORS.newly_operational,
+                LEAD_STATUS_MAP_COLORS.neutral,
+              ],
               "circle-stroke-width": 3,
               "circle-stroke-color": "#ffffff",
             },
@@ -577,32 +725,15 @@ export function RestaurantMapView({
 
               popupRef.current?.remove();
 
-              // Build status badge
-              const statusBadge = props?.isOpen
-                ? `<span style="background:#dcfce7;color:#166534;padding:2px 5px;border-radius:4px;font-size:10px;font-weight:600;">Open</span>`
-                : props?.openingDate
-                  ? `<span style="background:#dbeafe;color:#1e40af;padding:2px 5px;border-radius:4px;font-size:10px;font-weight:500;">Opening ${props.openingDate}</span>`
-                  : "";
-
               popupRef.current = new mapboxgl.Popup({
                 closeButton: false,
                 closeOnClick: false,
                 offset: 12,
-                maxWidth: "220px",
+                maxWidth: "280px",
                 className: "rounded-popup",
               })
                 .setLngLat(coords)
-                .setHTML(
-                  `<div style="padding:8px 10px;">
-                    ${props?.address ? `<div style="font-size:12px;color:#6b7280;margin-bottom:4px;">${props.address}</div>` : ""}
-                    <div style="font-weight:600;font-size:12px;color:#111;margin-bottom:1px;">${props?.name || "Unknown"}</div>
-                    ${props?.restaurantType ? `<div style="font-size:10px;color:#6b7280;margin-bottom:4px;">${props.restaurantType}</div>` : ""}
-                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                      ${statusBadge}
-                    </div>
-                    ${props?.phone ? `<div style="font-size:10px;color:#374151;margin-top:4px;">${props.phone}</div>` : ""}
-                  </div>`
-                )
+                .setHTML(buildMapPopupHtml(props as Record<string, unknown>))
                 .addTo(mapInstance);
             });
 
@@ -791,12 +922,127 @@ export function RestaurantMapView({
       {/* Custom styles for Mapbox popup */}
       <style>{`
         .mapboxgl-popup-content {
-          border-radius: 8px !important;
+          border-radius: 10px !important;
           padding: 0 !important;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;
+          overflow: hidden !important;
+          border: 1px solid rgba(148, 163, 184, 0.28) !important;
+          box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18) !important;
         }
         .mapboxgl-popup-tip {
           border-top-color: white !important;
+        }
+        .os-map-popup {
+          width: 260px;
+          padding: 10px;
+          background: linear-gradient(180deg, rgba(248, 250, 252, 0.96), rgba(255, 255, 255, 1));
+          color: #0f172a;
+        }
+        .os-map-popup-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 6px;
+        }
+        .os-map-popup-status,
+        .os-map-popup-type {
+          display: inline-flex;
+          align-items: center;
+          min-width: 0;
+          border-radius: 999px;
+          white-space: nowrap;
+          font-size: 10px;
+          font-weight: 700;
+          line-height: 1;
+        }
+        .os-map-popup-status {
+          gap: 5px;
+          border: 1px solid color-mix(in srgb, var(--status-color) 34%, transparent);
+          background: color-mix(in srgb, var(--status-color) 12%, white);
+          color: color-mix(in srgb, var(--status-color) 72%, #0f172a);
+          padding: 4px 6px;
+        }
+        .os-map-popup-status-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 999px;
+          background: var(--status-color);
+          box-shadow: 0 0 0 2px rgba(255,255,255,0.85);
+        }
+        .os-map-popup-type {
+          max-width: 104px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          color: #64748b;
+          background: #f1f5f9;
+          padding: 4px 6px;
+        }
+        .os-map-popup-name {
+          font-size: 13px;
+          font-weight: 750;
+          line-height: 1.25;
+          color: #0f172a;
+          margin-bottom: 3px;
+        }
+        .os-map-popup-address {
+          font-size: 11px;
+          line-height: 1.35;
+          color: #64748b;
+          margin-bottom: 8px;
+        }
+        .os-map-popup-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5px;
+          margin-bottom: 8px;
+        }
+        .os-map-popup-meta-item {
+          border-radius: 6px;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          color: #475569;
+          font-size: 10px;
+          font-weight: 650;
+          line-height: 1;
+          padding: 4px 5px;
+        }
+        .os-map-popup-evidence {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 5px;
+          padding-top: 8px;
+          border-top: 1px solid #e2e8f0;
+        }
+        .os-map-popup-pill {
+          border-radius: 6px;
+          background: #f8fafc;
+          border: 1px solid #dbe3ea;
+          color: #334155;
+          font-size: 10px;
+          font-weight: 700;
+          line-height: 1;
+          padding: 4px 5px;
+        }
+        .os-map-popup-pill-muted,
+        .os-map-popup-empty {
+          color: #64748b;
+        }
+        .os-map-popup-empty {
+          padding-top: 8px;
+          border-top: 1px solid #e2e8f0;
+          font-size: 10px;
+          font-weight: 600;
+        }
+        .os-map-popup-contact {
+          margin-top: 8px;
+          border-radius: 7px;
+          background: #eef6ff;
+          border: 1px solid #dbeafe;
+          color: #1e3a8a;
+          font-size: 11px;
+          font-weight: 700;
+          line-height: 1;
+          padding: 6px 7px;
         }
       `}</style>
       <div
@@ -846,6 +1092,23 @@ export function RestaurantMapView({
           </p>
         </div>
       )}
+
+      <div className="absolute bottom-4 left-4 z-40 rounded-lg border border-slate-200 bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur-sm">
+        <div className="flex flex-col gap-1.5">
+          {MAP_STATUS_LEGEND_ITEMS.map((statusTone) => (
+            <div key={statusTone} className="flex items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                style={{ backgroundColor: LEAD_STATUS_MAP_COLORS[statusTone] }}
+                aria-hidden
+              />
+              <span className="text-[11px] font-medium leading-none text-slate-700">
+                {LEAD_STATUS_LABELS[statusTone]}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Cluster hover preview - above marker with pointer */}
       {clusterHoverData && (

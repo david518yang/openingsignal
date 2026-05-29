@@ -9,11 +9,14 @@ import { userFacingTags } from "@/lib/tag-filter";
 import {
   getRestaurantOpeningPill,
   getRestaurantOpeningWindow,
-  OPENING_PILL_STYLES,
 } from "@/lib/opening-estimate";
+import {
+  getLeadStatusTone,
+  LEAD_STATUS_CARD_ACCENTS,
+} from "@/lib/lead-status-style";
 import { PipelineStage } from "@/types/pipeline";
 import { PipelineStageBadge } from "./PipelineStageBadge";
-import { LeadStageBadgeRow, TIER_ACCENT } from "./LeadStageBadge";
+import { LeadStageBadgeRow } from "./LeadStageBadge";
 import { Badge } from "./ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import {
@@ -350,6 +353,8 @@ export function RestaurantCardCompact({
     isPast: hasPastOpeningWindow,
   } = formatOpeningRange(restaurant);
   const openingPill = getRestaurantOpeningPill(restaurant);
+  const leadStatusTone = getLeadStatusTone(restaurant, openingPill.status);
+  const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
   const openingBadgeTooltip = (() => {
     if (openingPill.status === "pre_open" && openingWindowText) {
       return `Estimated opening window: ${openingWindowText}`;
@@ -410,24 +415,16 @@ export function RestaurantCardCompact({
       className={cn(
         "group relative rounded-xl border-2 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:shadow-lg active:scale-[0.99] active:shadow-sm",
         isSelected
-          ? "border-blue-500 bg-blue-50/30 shadow-md ring-2 ring-blue-200"
-          : "border-gray-200 hover:border-gray-300",
+          ? cn(
+              leadStatusAccent.selectedBorder,
+              leadStatusAccent.selectedBg,
+              leadStatusAccent.selectedRing,
+              "shadow-md ring-2"
+            )
+          : cn("border-gray-200", leadStatusAccent.hoverBorder),
         className
       )}
     >
-      {/* Selection indicator OR display-tier accent */}
-      {isSelected ? (
-        <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-blue-500 rounded-l-lg" />
-      ) : restaurant.display_tier && TIER_ACCENT[restaurant.display_tier] ? (
-        <div
-          className={cn(
-            "absolute left-0 top-0 bottom-0 w-1 rounded-l-lg",
-            TIER_ACCENT[restaurant.display_tier],
-          )}
-          aria-hidden
-        />
-      ) : null}
-
       <div className="p-3">
         {/* Header Section - Name + Status Badges */}
         <div className="mb-1">
@@ -447,9 +444,13 @@ export function RestaurantCardCompact({
                   <div
                     className={cn(
                       "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium cursor-default flex-shrink-0",
-                      OPENING_PILL_STYLES[openingPill.status]
+                      leadStatusAccent.pill
                     )}
                   >
+                    <span
+                      className={cn("h-1.5 w-1.5 rounded-full", leadStatusAccent.marker)}
+                      aria-hidden
+                    />
                     <OpeningBadgeIcon className="w-2.5 h-2.5" />
                     <span>{openingPill.label}</span>
                   </div>
