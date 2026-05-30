@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
+  ArrowUpRight,
   ChevronDown,
   X,
   Filter,
@@ -36,6 +37,17 @@ import { FilterChip } from "@/components/shared/FilterChip";
 import { cn } from "@/lib/utils";
 import { ZIP_LIMITS, resolveZipLimitOverride } from "@/lib/zip-limits";
 
+const ZIP_UPGRADE_TRIGGER = 30;
+const ZIP_UPGRADE_MAX = 100;
+const SELECTED_ZIP_GRID_CLASS =
+  "grid grid-cols-5 gap-1.5 min-[420px]:grid-cols-6";
+const SELECTED_ZIP_CHIP_CLASS =
+  "grid w-full grid-cols-[1fr_auto_1fr_auto_1fr] items-center rounded-md bg-blue-100 py-1 text-[11px] leading-5 text-blue-700";
+const SELECTED_ZIP_REMOVE_CLASS =
+  "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ZIP_UPGRADE_BUTTON_CLASS =
+  "group h-9 w-full border-amber-300 bg-gradient-to-b from-amber-50 to-amber-100 px-3 text-xs font-semibold text-amber-900 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:from-amber-100 hover:to-amber-100 hover:text-amber-950 hover:shadow-md active:translate-y-0 active:shadow-sm";
+
 interface ControlPanelProps {
   isOpen: boolean;
   onToggle: () => void;
@@ -48,7 +60,7 @@ interface ControlPanelProps {
   onRecentlyAddedChange?: (value: boolean) => void;
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
-  userTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
+  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
   userEmail?: string | null;
   // Secondary quick filters
   quickFilters?: {
@@ -87,6 +99,7 @@ function resolveTierForZipLimit(
 ): keyof typeof ZIP_LIMITS | null {
   const normalized = typeof tier === "string" ? tier.trim().toLowerCase() : "";
   if (normalized === "pro") return "pro";
+  if (normalized === "max") return "max";
   if (normalized === "basic") return "basic";
   if (normalized === "trial") return "trial";
   if (normalized === "team") return "team";
@@ -206,20 +219,41 @@ function ZipCodeBadge({
   onRemove: () => void;
 }) {
   return (
-    <Badge
-      variant="secondary"
-      className="gap-1.5 rounded-md border-primary/20 bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
-    >
-      <span>{zip}</span>
+    <div className={SELECTED_ZIP_CHIP_CLASS}>
+      <span className="col-start-2 shrink-0">{zip}</span>
       <button
         type="button"
         onClick={onRemove}
-        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm text-primary/70 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={SELECTED_ZIP_REMOVE_CLASS}
         aria-label={`Remove ${zip}`}
       >
         <X className="h-3 w-3" />
       </button>
-    </Badge>
+    </div>
+  );
+}
+
+function ZipUpgradeButton() {
+  return (
+    <Button
+      asChild
+      variant="outline"
+      size="sm"
+      className={ZIP_UPGRADE_BUTTON_CLASS}
+    >
+      <a href="/pricing" className="flex w-full items-center justify-center gap-1.5">
+        <span className="text-[13px] leading-none" aria-hidden="true">
+          🔒
+        </span>
+        <span>Upgrade to Max for {ZIP_UPGRADE_MAX} zips</span>
+        <span
+          className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-200/80 text-amber-900 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-amber-300"
+          aria-hidden="true"
+        >
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </span>
+      </a>
+    </Button>
   );
 }
 
@@ -275,6 +309,8 @@ export function ControlPanel({
     resolveZipLimitOverride(userEmail) ??
     (effectiveTier !== null ? ZIP_LIMITS[effectiveTier] : Infinity);
   const isAtLimit = zipCode.length >= zipLimit;
+  const showZipUpgradeCta =
+    zipLimit === ZIP_UPGRADE_TRIGGER && zipCode.length >= ZIP_UPGRADE_TRIGGER;
 
   const handleAddZipCodes = () => {
     const pasted = zipCodePaste.match(/(?<!\d)\d{5}(?!\d)/g) || [];
@@ -439,7 +475,7 @@ export function ControlPanel({
                 >
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-foreground">
-                      Zip Codes
+                      Zip codes
                     </span>
                     {zipCode.length > 0 && (
                       <Badge
@@ -461,7 +497,7 @@ export function ControlPanel({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <label className="text-xs font-medium text-muted-foreground">
-                          Enter Zip Codes
+                          Enter zip codes
                         </label>
                         {zipLimit !== Infinity && (
                           <span
@@ -476,47 +512,53 @@ export function ControlPanel({
                           </span>
                         )}
                       </div>
-                      <Input
-                        value={zipCodePaste}
-                        onChange={(e) => setZipCodePaste(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleAddZipCodes();
-                          }
-                        }}
-                        placeholder={
-                          isAtLimit
-                            ? `${effectiveTier} plan limit reached`
-                            : "e.g., 90210 90211 90212"
-                        }
-                        disabled={isAtLimit}
-                        className="text-sm"
-                      />
-                      <div className="flex gap-2">
-                        <Button
-                          variant="default"
-                          size="sm"
-                          onClick={handleAddZipCodes}
-                          disabled={isAtLimit}
-                          className="flex-1 text-xs"
-                        >
-                          Add
-                        </Button>
-                      </div>
-                      {isAtLimit && (
-                        <p className="text-xs text-amber-600">
-                          Upgrade your plan for more zip codes.
-                        </p>
+                      {showZipUpgradeCta ? (
+                        <ZipUpgradeButton />
+                      ) : (
+                        <>
+                          <Input
+                            value={zipCodePaste}
+                            onChange={(e) => setZipCodePaste(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleAddZipCodes();
+                              }
+                            }}
+                            placeholder={
+                              isAtLimit
+                                ? `${effectiveTier} plan limit reached`
+                                : "e.g., 90210 90211 90212"
+                            }
+                            disabled={isAtLimit}
+                            className="text-sm"
+                          />
+                          <div className="flex gap-2">
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={handleAddZipCodes}
+                              disabled={isAtLimit}
+                              className="flex-1 text-xs"
+                            >
+                              Add
+                            </Button>
+                          </div>
+                          {isAtLimit && (
+                            <p className="text-xs text-amber-600">
+                              Upgrade your plan for more zip codes.
+                            </p>
+                          )}
+                        </>
                       )}
                     </div>
 
                     {zipCode.length > 0 && (
                       <div className="space-y-2">
                         <p className="text-xs font-medium text-muted-foreground">
-                          Selected Zip Codes:
+                          Selected zip codes:
                         </p>
-                        <div className="flex flex-wrap gap-2">
+                        <div className={SELECTED_ZIP_GRID_CLASS}>
                           {zipCode.map((z) => (
                             <ZipCodeBadge
                               key={z}
@@ -529,6 +571,14 @@ export function ControlPanel({
                             />
                           ))}
                         </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onZipCodeChange([])}
+                          className="h-8 w-full text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                        >
+                          Clear zip codes
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -662,7 +712,7 @@ export function ControlPanel({
             <div className="space-y-2 border-t border-border pt-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-foreground">
-                  Territory (Zip Codes)
+                  Zip codes
                   {zipCode.length > 0 && (
                     <Badge
                       variant="secondary"
@@ -687,42 +737,48 @@ export function ControlPanel({
               </div>
 
               <div className="space-y-2">
-                <Input
-                  value={zipCodePaste}
-                  onChange={(e) => setZipCodePaste(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddZipCodes();
-                    }
-                  }}
-                  placeholder={
-                    isAtLimit
-                      ? `${effectiveTier} plan limit reached`
-                      : "e.g., 90210 90211 90212"
-                  }
-                  disabled={isAtLimit}
-                  className="text-sm"
-                />
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={handleAddZipCodes}
-                  disabled={isAtLimit}
-                  className="w-full text-xs"
-                >
-                  Add Zip Code(s)
-                </Button>
-                {isAtLimit && (
-                  <p className="text-xs text-amber-600">
-                    Upgrade your plan for more zip codes.
-                  </p>
+                {showZipUpgradeCta ? (
+                  <ZipUpgradeButton />
+                ) : (
+                  <>
+                    <Input
+                      value={zipCodePaste}
+                      onChange={(e) => setZipCodePaste(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddZipCodes();
+                        }
+                      }}
+                      placeholder={
+                        isAtLimit
+                          ? `${effectiveTier} plan limit reached`
+                          : "e.g., 90210 90211 90212"
+                      }
+                      disabled={isAtLimit}
+                      className="text-sm"
+                    />
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={handleAddZipCodes}
+                      disabled={isAtLimit}
+                      className="w-full text-xs"
+                    >
+                      Add Zip Code(s)
+                    </Button>
+                    {isAtLimit && (
+                      <p className="text-xs text-amber-600">
+                        Upgrade your plan for more zip codes.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
 
               {zipCode.length > 0 && (
                 <div className="space-y-2">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className={SELECTED_ZIP_GRID_CLASS}>
                     {zipCode.map((z) => (
                       <ZipCodeBadge
                         key={z}
@@ -733,6 +789,14 @@ export function ControlPanel({
                       />
                     ))}
                   </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onZipCodeChange([])}
+                    className="h-8 w-full text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                  >
+                    Clear zip codes
+                  </Button>
                 </div>
               )}
             </div>

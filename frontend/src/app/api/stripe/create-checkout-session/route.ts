@@ -20,6 +20,10 @@ const priceIdMap: Record<string, Record<string, string | undefined>> = {
     monthly: env("NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID"),
     annual: env("NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID"),
   },
+  max: {
+    monthly: env("STRIPE_MAX_MONTHLY_PRICE_ID"),
+    annual: env("STRIPE_MAX_ANNUAL_PRICE_ID"),
+  },
   team: {
     monthly: env("NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID"),
     annual: env("NEXT_PUBLIC_STRIPE_TEAM_ANNUAL_PRICE_ID"),
@@ -52,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     // Parse tier, billing cycle, and seats from request body
     const body = await req.json().catch(() => ({}));
-    const tier = body.tier === "team" ? "team" : "pro";
+    const tier = body.tier === "team" ? "team" : body.tier === "max" ? "max" : "pro";
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
     const ref = typeof body.ref === "string" ? body.ref : undefined;
@@ -60,7 +64,7 @@ export async function POST(req: NextRequest) {
     // Check if ref is a valid 16-char hex referral token
     let isReferral = false;
     let referralToken: string | undefined;
-    if (ref && /^[0-9a-f]{16}$/.test(ref) && tier !== "team") {
+    if (ref && /^[0-9a-f]{16}$/.test(ref) && tier === "pro") {
       try {
         const serviceClient = createServiceRoleClient();
         const { data: referral } = await serviceClient
@@ -97,7 +101,7 @@ export async function POST(req: NextRequest) {
       // Only allow legacy price ID for pro tier
       if (tier !== "pro") {
         return NextResponse.json(
-          { error: "Team pricing not configured" },
+          { error: "Pricing not configured for selected plan" },
           { status: 500 }
         );
       }

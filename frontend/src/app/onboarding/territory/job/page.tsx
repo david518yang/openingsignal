@@ -28,7 +28,6 @@ function TerritoryJobContent() {
   const [isExiting, setIsExiting] = useState(false);
 
   const {
-    jobId,
     status,
     agentLogs,
     recentRestaurants,
@@ -67,14 +66,14 @@ function TerritoryJobContent() {
         return;
       }
 
-      // CHECK TIER - must be pro, trial, or team to access
+      // CHECK TIER - must be on a paid or trial plan to access
       const { data: profile } = await supabase
         .from("profiles")
         .select("tier")
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (!profile?.tier || !["basic", "pro", "trial", "team"].includes(profile.tier)) {
+      if (!profile?.tier || !["basic", "pro", "max", "trial", "team"].includes(profile.tier)) {
         router.push("/pricing");
         return;
       }

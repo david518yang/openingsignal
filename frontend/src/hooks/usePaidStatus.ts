@@ -21,7 +21,7 @@ export interface TeamInfo {
   }>;
 }
 
-type Tier = "basic" | "pro" | "team" | "trial" | "free" | null;
+type Tier = "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
 
 type ProfilePlanOnly = {
   tier: Tier;
@@ -36,6 +36,7 @@ function normalizeTier(value: unknown): Tier {
   if (
     normalized === "basic" ||
     normalized === "pro" ||
+    normalized === "max" ||
     normalized === "team" ||
     normalized === "trial" ||
     normalized === "free"
@@ -54,6 +55,7 @@ function isPaidTier(tier: Tier): boolean {
   return (
     tier === "basic" ||
     tier === "pro" ||
+    tier === "max" ||
     tier === "team" ||
     tier === "trial"
   );
@@ -116,6 +118,8 @@ export function usePaidStatus() {
   const lookupLimit =
     userTier === "free" || userTier === null
       ? 5
+      : userTier === "max"
+        ? 30
       : userTier === "team"
         ? 15
         : 10;

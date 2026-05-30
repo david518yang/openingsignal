@@ -47,7 +47,7 @@ interface SearchbugResult {
   };
 }
 
-type EnrichmentAccessTier = "basic" | "pro" | "trial" | "team" | "free" | null;
+type EnrichmentAccessTier = "basic" | "pro" | "max" | "trial" | "team" | "free" | null;
 
 type EnrichmentAccessProfile = {
   tier?: string | null;
@@ -283,6 +283,7 @@ function normalizeTier(value: unknown): EnrichmentAccessTier {
   if (
     normalized === "basic" ||
     normalized === "pro" ||
+    normalized === "max" ||
     normalized === "trial" ||
     normalized === "team" ||
     normalized === "free"
@@ -297,7 +298,7 @@ function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
   if (profile.team_id) return true;
 
   const tier = normalizeTier(profile.tier);
-  if (tier !== "basic" && tier !== "pro" && tier !== "team" && tier !== "trial") return false;
+  if (tier !== "basic" && tier !== "pro" && tier !== "max" && tier !== "team" && tier !== "trial") return false;
 
   return hasActiveSubscriptionStatus(profile.subscription_status);
 }
@@ -306,6 +307,7 @@ function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
   if (!profile) return 5;
   const tier = normalizeTier(profile.tier);
   if (profile.team_id || tier === "team") return 15;
+  if (tier === "max") return 30;
   if (tier === "pro" || tier === "basic" || tier === "trial") return 10;
   return 5;
 }

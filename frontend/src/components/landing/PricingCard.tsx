@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Brain,
+  BrainCircuit,
   Check,
   Globe,
   Headset,
@@ -23,17 +23,18 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
+type PricingTier = "pro" | "max" | "team";
+
 interface PricingCardProps {
-  tier: "pro" | "team";
+  tier: PricingTier;
   isAnnual: boolean;
   seats?: number;
   isFeatured?: boolean;
   featuredLabel?: string;
-  onSeatsChange?: (seats: number) => void;
-  onCheckout: () => void;
+  onCheckout?: () => void;
   loading: boolean;
   isPaid?: boolean;
-  userTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
+  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
   currentBillingCycle?: "monthly" | "annual" | null;
   subscriptionStatus?: string | null;
   isLoggedIn: boolean;
@@ -44,7 +45,7 @@ interface PricingCardProps {
 
 type Feature = {
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
 };
 
 type TierConfig = {
@@ -53,37 +54,54 @@ type TierConfig = {
   description: string;
   monthlyPrice: number;
   annualPrice: number;
-  /** Fixed annual total billed (Pro only) */
+  /** Fixed annual total billed. */
   annualBilledTotalUsd?: number;
   /** Display per-month when annual (can be a rounded number) */
   annualDisplayPerMonth?: number;
   perUser?: boolean;
   minSeats?: number;
+  requiresSales?: boolean;
   features: Feature[];
 };
 
-const tiers: Record<"pro" | "team", TierConfig> = {
+const tiers: Record<PricingTier, TierConfig> = {
   pro: {
     name: "Pro",
     kicker: "For solo operators",
     description:
-      "Access to the latest developments in your area. Restaurants opening, permits, and filings in one place.",
+      "Track restaurant openings, permits, filings, and weekly lead movement across your core territory.",
     monthlyPrice: 50,
     annualPrice: 42,
     annualBilledTotalUsd: 500,
     annualDisplayPerMonth: 42,
     features: [
       { label: "Daily lead updates", icon: Sparkles },
-      { label: "Weekly newsletter", icon: Mail },
-      { label: "AI analysis", icon: Brain },
-      { label: "10 contact enrichments/month", icon: Phone },
+      { label: "30 ZIP codes", icon: Globe },
+      { label: "10 contact enrichments", icon: Phone },
+      { label: "Weekly newsletters", icon: Mail },
+    ],
+  },
+  max: {
+    name: "Max",
+    kicker: "For larger territories",
+    description:
+      "Expand coverage across larger markets with more ZIPs, contact credits, and custom AI workflows.",
+    monthlyPrice: 100,
+    annualPrice: 80,
+    annualBilledTotalUsd: 960,
+    annualDisplayPerMonth: 80,
+    features: [
+      { label: "Everything in Pro", icon: Layers },
+      { label: "100 ZIP codes", icon: Globe },
+      { label: "30 contact enrichments", icon: Phone },
+      { label: "Custom AI workflows", icon: BrainCircuit },
     ],
   },
   team: {
     name: "Team",
     kicker: "For teams",
     description:
-      "Unlimited territories, priority support, & dedicated onboarding. Built for teams that scale",
+      "Coordinate territory coverage, onboarding, and priority support for teams working across many markets.",
     // $45/seat/mo · $450/seat/yr (same 2-months-free discount as Pro).
     // Min 5 seats is enforced server-side in create-checkout-session.
     monthlyPrice: 45,
@@ -120,7 +138,9 @@ export default function PricingCard({
 }: PricingCardProps) {
   const tierData = tiers[tier];
   const isTeam = tier === "team";
-  const showReferralPrice = hasReferral && !isTeam;
+  const isMax = tier === "max";
+  const requiresSales = tierData.requiresSales || isTeam;
+  const showReferralPrice = hasReferral && tier === "pro";
   const currentPrice = isAnnual
     ? (tierData.annualDisplayPerMonth ?? tierData.annualPrice)
     : tierData.monthlyPrice;
@@ -147,19 +167,18 @@ export default function PricingCard({
     !hasBillingMismatch;
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
-
   const cardHighlightClass = isFeatured
-    ? "border-emerald-500 bg-gradient-to-b from-emerald-50 via-white to-white shadow-xl shadow-emerald-100/80 ring-2 ring-emerald-200/80 md:scale-[1.04] md:-translate-y-3"
+    ? "border-emerald-500 bg-gradient-to-b from-emerald-50 via-white to-white shadow-xl shadow-emerald-200/70 ring-2 ring-emerald-300/70 md:-translate-y-2"
     : isTeam
-      ? "border-emerald-400 bg-white shadow-lg ring-1 ring-emerald-200/60"
+      ? "border-slate-300 bg-white shadow-sm"
       : "border-slate-300 bg-white";
 
   return (
     <Card
       className={cn(
         "relative flex w-full flex-col rounded-xl md:rounded-2xl border p-3 md:p-4 shadow-sm transition",
-        isFeatured && "md:px-5 md:pb-5 md:pt-7",
-        cardHighlightClass,
+        isMax && "md:px-5 md:pb-5 md:pt-7",
+        cardHighlightClass
       )}
     >
       {isFeatured ? (
@@ -173,7 +192,7 @@ export default function PricingCard({
           {isTeam && (
             <Badge
               variant="secondary"
-              className="rounded-full px-2.5 md:px-3 py-0.5 md:py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-50"
+              className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 md:px-3 md:py-1"
             >
               {tierData.kicker}
             </Badge>
@@ -181,7 +200,9 @@ export default function PricingCard({
         </div>
 
         <div className="flex items-start justify-between gap-2 md:gap-3 md:min-h-[3.5rem]">
-          <CardTitle className="text-lg md:text-[1.65rem] font-semibold text-slate-900 whitespace-nowrap leading-tight">
+          <CardTitle
+            className="whitespace-nowrap text-lg font-semibold leading-tight text-slate-900 md:text-[1.65rem]"
+          >
             {tierData.name} Plan
           </CardTitle>
           {!isTeam && (
@@ -192,7 +213,7 @@ export default function PricingCard({
                     ${currentPrice}
                   </span>
                 )}
-                <span className="text-3xl md:text-4xl font-bold text-slate-900">
+                <span className="text-3xl font-bold text-slate-900 md:text-4xl">
                   ${showReferralPrice ? referralPrice : currentPrice}
                 </span>
                 <span className="text-xs md:text-sm font-medium text-slate-500">
@@ -223,20 +244,30 @@ export default function PricingCard({
         </p>
       </CardHeader>
 
-      <CardContent className="mt-2.5 flex-1 px-0 pb-0 pt-0 md:mt-3">
+      <CardContent className={cn("mt-2.5 px-0 pb-0 pt-0 md:mt-3", isMax && "md:mt-4")}>
         <div className="text-[10px] md:text-xs font-semibold uppercase tracking-wide text-slate-400">
           What&apos;s included
         </div>
-        <ul className="mt-1.5 md:mt-3 grid grid-cols-2 gap-x-2 gap-y-1 md:grid-cols-1 md:gap-y-2.5">
+        <ul className={cn("mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 md:mt-3 md:grid-cols-1 md:gap-y-2.5", isMax && "md:gap-y-3")}>
           {tierData.features.map((feature) => {
             const Icon = feature.icon;
             return (
               <li
                 key={feature.label}
-                className="flex items-center gap-1.5 text-xs text-slate-600 md:gap-3 md:text-sm"
+                className={cn(
+                  "flex items-center gap-1.5 text-xs text-slate-600 md:gap-3 md:text-sm",
+                  isMax && "md:text-sm"
+                )}
               >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 md:h-8 md:w-8">
-                  <Icon className="h-2.5 w-2.5 text-emerald-600 md:h-4 md:w-4" />
+                <span
+                  className={cn(
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 md:h-8 md:w-8",
+                    isMax && "bg-emerald-100 md:h-8 md:w-8"
+                  )}
+                >
+                  {Icon ? (
+                    <Icon className="h-2.5 w-2.5 text-emerald-600 md:h-4 md:w-4" />
+                  ) : null}
                 </span>
                 <span className="leading-tight">{feature.label}</span>
               </li>
@@ -245,7 +276,7 @@ export default function PricingCard({
         </ul>
       </CardContent>
 
-      <CardFooter className="mt-2.5 px-0 pb-0 pt-0 md:mt-5">
+      <CardFooter className={cn("mt-3 px-0 pb-0 pt-0 md:mt-5", isMax && "md:mt-6")}>
         {isCurrentPlan ? (
           <div className="flex w-full items-center gap-2">
             <div className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg md:rounded-xl border border-emerald-200 bg-emerald-50 py-2 md:py-2.5 text-xs md:text-sm font-semibold text-emerald-700">
@@ -271,10 +302,15 @@ export default function PricingCard({
           >
             {loading ? "..." : `Switch to ${isAnnual ? "Annual" : "Monthly"}`}
           </Button>
-        ) : isTeam ? (
+        ) : requiresSales ? (
           <Button
             asChild
-            className="inline-flex h-auto w-full items-center justify-center rounded-lg bg-emerald-600 py-1.5 text-center text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50 md:rounded-xl md:py-2.5 md:text-sm"
+            className={cn(
+              "inline-flex h-auto w-full items-center justify-center rounded-lg py-1.5 text-center text-xs font-semibold text-white shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 md:rounded-xl md:py-2.5 md:text-sm",
+              isMax
+                ? "bg-slate-950 hover:bg-slate-800 focus-visible:ring-slate-500/40"
+                : "bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-500/40"
+            )}
           >
             <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
               Talk to Sales

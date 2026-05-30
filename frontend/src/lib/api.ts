@@ -592,23 +592,48 @@ export class ContactEnrichmentUpgradeRequiredError extends Error {
   }
 }
 
+export class ContactEnrichmentTimeoutError extends Error {
+  constructor() {
+    super("CONTACT_ENRICHMENT_TIMEOUT");
+    this.name = "ContactEnrichmentTimeoutError";
+  }
+}
+
+const CONTACT_ENRICHMENT_TIMEOUT_MS = 45000;
+
 export async function enrichContact(
   params: { restaurantId: string | number; personName: string },
-  accessToken?: string
+  accessToken?: string,
+  options: { timeoutMs?: number } = {}
 ): Promise<ContactEnrichmentResult> {
   const headers: HeadersInit = { "Content-Type": "application/json" };
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
 
-  const response = await fetch("/api/pdl/enrich", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      restaurantId: params.restaurantId,
-      personName: params.personName,
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? CONTACT_ENRICHMENT_TIMEOUT_MS;
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+
+  try {
+    response = await fetch("/api/pdl/enrich", {
+      method: "POST",
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        restaurantId: params.restaurantId,
+        personName: params.personName,
+      }),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new ContactEnrichmentTimeoutError();
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     const errorBody = await response.text();

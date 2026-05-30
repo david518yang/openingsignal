@@ -29,7 +29,7 @@ type SettingsPanelProps = {
   onClose?: () => void;
 };
 
-type Tier = "basic" | "pro" | "team" | "trial" | "free" | null;
+type Tier = "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
 
 type ProfilePlan = {
   tier: string | null;
@@ -43,6 +43,7 @@ function normalizeTier(value: unknown): Tier {
   if (
     normalized === "basic" ||
     normalized === "pro" ||
+    normalized === "max" ||
     normalized === "team" ||
     normalized === "trial" ||
     normalized === "free"
@@ -79,6 +80,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
   const hasDirectPaidTier =
     normalizedDirectTier === "basic" ||
     normalizedDirectTier === "pro" ||
+    normalizedDirectTier === "max" ||
     normalizedDirectTier === "trial" ||
     normalizedDirectTier === "team";
   const hasDisplayPaidAccess =
@@ -92,7 +94,9 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
       ? "Team"
       : teamInfo && !teamInfo.isOwner
         ? "Team Member"
-        : userTier === "pro" || normalizedDirectTier === "pro" ||
+        : userTier === "max" || normalizedDirectTier === "max"
+          ? "Max"
+          : userTier === "pro" || normalizedDirectTier === "pro" ||
             userTier === "basic" || normalizedDirectTier === "basic"
           ? "Pro (Individual)"
           : userTier === "trial" || normalizedDirectTier === "trial"

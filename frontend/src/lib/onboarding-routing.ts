@@ -16,7 +16,7 @@ export type OnboardingRedirectResult = {
   reason: OnboardingRedirectReason;
 };
 
-const ACCESS_TIERS = new Set(["basic", "pro", "trial", "team"]);
+const ACCESS_TIERS = new Set(["basic", "pro", "max", "trial", "team"]);
 const ACTIVE_ACCESS_STATUSES = new Set(["active", "trialing", "past_due"]);
 
 function normalizeSubscriptionStatus(value: unknown): string | null {

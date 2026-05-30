@@ -2086,25 +2086,36 @@ function StatusBadge({
   );
 }
 
-function ExpandableCaption({ text }: { text: string }) {
+function ExpandableCaption({ text, lines = 3 }: { text: string; lines?: 2 | 3 | 4 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   // Keep Instagram evidence scannable; sales users can expand only when the
   // post copy is useful enough to inspect.
-  const maxChars = 150;
-  const needsTruncation = text.length > maxChars;
+  const compactText = text.replace(/\s+/g, " ").trim();
+  const displayText = isExpanded ? text.trim() : compactText;
+  const lineClampClass = lines === 2 ? "line-clamp-2" : lines === 4 ? "line-clamp-4" : "line-clamp-3";
+  const needsTruncation = compactText.length > lines * 82 || (text.match(/\n/g)?.length ?? 0) >= lines;
 
   return (
-    <p className="text-[11px] leading-relaxed text-slate-700 whitespace-pre-wrap break-words">
-      {isExpanded || !needsTruncation ? text : `${text.slice(0, maxChars).trimEnd()}…`}
+    <div className="space-y-0.5">
+      <p
+        className={cn(
+          "text-[10px] leading-[1.45] text-slate-700 break-words",
+          isExpanded ? "whitespace-pre-wrap" : "whitespace-normal",
+          !isExpanded && needsTruncation ? lineClampClass : null
+        )}
+      >
+        {displayText}
+      </p>
       {needsTruncation && (
         <button
+          type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="ml-1 font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-pink-700"
+          className="text-[10px] font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-pink-700"
         >
           {isExpanded ? "Show less" : "Read more"}
         </button>
       )}
-    </p>
+    </div>
   );
 }
 
@@ -2112,6 +2123,8 @@ interface InstagramPostImageCandidate {
   id: string;
   src: string;
   alt: string;
+  width?: number | null;
+  height?: number | null;
 }
 
 function InstagramPostImage({
@@ -2119,25 +2132,45 @@ function InstagramPostImage({
   postUrl,
   fallbackCaption,
   compact = false,
+  featured = false,
+  overlayLabel = null,
 }: {
   images: InstagramPostImageCandidate[];
   postUrl: string | null;
   fallbackCaption: string | null;
   compact?: boolean;
+  featured?: boolean;
+  overlayLabel?: string | null;
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const [errored, setErrored] = useState<Record<string, boolean>>({});
   const available = images.filter((image) => !errored[image.id]);
   const active = available[Math.min(activeIdx, Math.max(available.length - 1, 0))];
+  const mediaAspectClass = featured
+    ? "aspect-square"
+      : compact
+        ? "aspect-square"
+        : "aspect-[4/3]";
 
   if (!active) {
     // Legacy Instagram CDN URLs are signed and expire after ~24-48h. Supabase
-    // storage photos should keep loading; if every source fails, use the
-    // scraped visual summary instead of showing a broken-image state.
+    // storage photos should keep loading; if every source fails, keep the media
+    // slot visual so the caption remains the only narrative copy on the card.
     const content = (
-      <div className="rounded-lg border border-pink-200 bg-pink-50/70 px-2.5 py-2 text-[10px] leading-relaxed text-pink-950">
-        {fallbackCaption || "Open the Instagram post to view the image."}
+      <div
+        className={cn(
+          "relative flex items-center justify-center rounded-lg border border-pink-100 bg-pink-50/70 text-pink-700",
+          featured ? "aspect-[4/3]" : compact ? "aspect-square" : "aspect-[4/3]"
+        )}
+        aria-label={fallbackCaption || "Instagram media unavailable"}
+      >
+        {overlayLabel && (
+          <span className="absolute left-1.5 top-1.5 rounded-full bg-white/90 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-pink-700 shadow-sm ring-1 ring-pink-100">
+            {overlayLabel}
+          </span>
+        )}
+        <Instagram className={compact ? "h-5 w-5" : "h-6 w-6"} />
       </div>
     );
     if (postUrl) {
@@ -2150,17 +2183,13 @@ function InstagramPostImage({
     return content;
   }
 
-  const activeLoaded = loaded[active.id];
   const mainImage = (
     <div
       className={cn(
         "relative overflow-hidden rounded-lg border border-pink-100 bg-pink-50/50",
-        compact ? "aspect-square" : "aspect-[4/3]"
+        mediaAspectClass
       )}
     >
-      {!activeLoaded && (
-        <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-pink-50 via-white to-rose-50" />
-      )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={active.src}
@@ -2172,9 +2201,14 @@ function InstagramPostImage({
         referrerPolicy="no-referrer"
         className={cn(
           "block h-full w-full object-cover transition-opacity duration-200",
-          activeLoaded ? "opacity-100" : "opacity-0"
+          "opacity-100"
         )}
       />
+      {overlayLabel && (
+        <span className="absolute left-1.5 top-1.5 max-w-[calc(100%-0.75rem)] rounded-full bg-white/90 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-pink-700 shadow-sm ring-1 ring-pink-100">
+          <span className="block truncate">{overlayLabel}</span>
+        </span>
+      )}
     </div>
   );
 
@@ -2190,22 +2224,28 @@ function InstagramPostImage({
     <div className="space-y-1.5">
       {linkedMainImage}
 
-      {available.length > 1 && (
+      {!featured && available.length > 1 && (
         <div className="flex gap-1.5 overflow-x-auto pb-0.5">
           {available.slice(0, 5).map((imageCandidate, idx) => (
             <button
               key={imageCandidate.id}
               type="button"
-              onClick={() => setActiveIdx(idx)}
+              onClick={() => {
+                const nextIdx = available.findIndex((image) => image.id === imageCandidate.id);
+                if (nextIdx >= 0) setActiveIdx(nextIdx);
+              }}
               aria-label={`Show Instagram image ${idx + 1}`}
               className={cn(
-                "flex-shrink-0 overflow-hidden rounded-md border bg-pink-50 transition",
+                "relative flex-shrink-0 overflow-hidden rounded-md border bg-pink-50 transition",
                 compact ? "h-7 w-9" : "h-9 w-12",
                 imageCandidate.id === active.id
                   ? "border-pink-500 opacity-100"
                   : "border-pink-100 opacity-70 hover:opacity-100"
               )}
             >
+              {!loaded[imageCandidate.id] && (
+                <span className="absolute inset-0 bg-gradient-to-br from-pink-50 via-white to-rose-50" />
+              )}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={imageCandidate.src}
@@ -2214,7 +2254,11 @@ function InstagramPostImage({
                 decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setErrored((prev) => ({ ...prev, [imageCandidate.id]: true }))}
-                className="h-full w-full object-cover"
+                onLoad={() => setLoaded((prev) => ({ ...prev, [imageCandidate.id]: true }))}
+                className={cn(
+                  "relative h-full w-full object-cover transition-opacity duration-200",
+                  "opacity-100"
+                )}
               />
             </button>
           ))}
@@ -2446,7 +2490,48 @@ function fmtCardCount(n: number | null | undefined): string {
   return String(n);
 }
 
-function SocialPostCardRender({ card }: { card: SocialPostCardData }) {
+function SocialPostChips({
+  chips,
+  themeKind,
+}: {
+  chips: SocialPostCardChip[];
+  themeKind: "instagram" | "press" | "rss";
+}) {
+  if (!chips || chips.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {chips.slice(0, 6).map((chip, idx) => {
+        const chipBase =
+          "inline-flex items-center gap-1 rounded-full px-1.5 py-[1px] text-[9px] max-w-[150px]";
+        const cls =
+          chip.kind === "opening_date"
+            ? `${chipBase} bg-indigo-50 text-indigo-700 border border-indigo-100`
+            : chip.kind === "investment"
+              ? `${chipBase} bg-amber-50 text-amber-700 border border-amber-100`
+              : chip.kind === "menu"
+                ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
+                : chip.kind === "signal"
+                  ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : themeKind === "rss" ? "bg-rose-50 text-rose-700 border border-rose-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
+                  : `${chipBase} bg-slate-100 text-slate-700`;
+        return (
+          <span key={`${chip.kind}-${idx}`} className={cls} title={chip.label}>
+            <span className="truncate">{chip.label}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function SocialPostCardRender({
+  card,
+  photos,
+  cardIndex = 0,
+}: {
+  card: SocialPostCardData;
+  photos?: LeadPhoto[] | null;
+  cardIndex?: number;
+}) {
   const themeKind = KIND_TO_THEME[card.kind];
   const handle = card.source?.handle ?? null;
   const publication = card.source?.publication ?? null;
@@ -2455,18 +2540,43 @@ function SocialPostCardRender({ card }: { card: SocialPostCardData }) {
   const sourceLabel =
     handle ?? publication ?? feedSource ?? null;
 
-  // Compose images for the existing InstagramPostImage subcomponent (it
-  // dedupes + handles fallbacks for IG CDN expirations).
-  const imageCandidates: InstagramPostImageCandidate[] = (card.images ?? [])
+  const storedPhotos =
+    themeKind === "instagram"
+      ? getStoredInstagramPhotos(
+          photos,
+          [card.post_url, card.source?.post_url].filter((url): url is string => Boolean(url)),
+          cardIndex
+        )
+      : [];
+
+  // Prefer cached Supabase images over raw IG CDN URLs; the latter are signed
+  // and routinely expire while the cached lead-photos URLs keep rendering.
+  const imageCandidates: InstagramPostImageCandidate[] = [
+    ...storedPhotos.map((photo, idx) => ({
+      id: `stored-${photo.id || `${card.kind}-${cardIndex}-${idx}`}`,
+      src: photo.public_url,
+      alt: photo.caption || (handle ? `${handle} post` : "Instagram post image"),
+      width: photo.width,
+      height: photo.height,
+    })),
+    ...(card.images ?? [])
     .filter((img) => Boolean(img?.src))
     .map((img, idx) => ({
       id: img.photo_id || `${card.kind}-${idx}-${img.src}`,
       src: img.src,
       alt: img.alt || (handle ? `${handle} post` : "Image"),
-    }));
+      width: null,
+      height: null,
+    })),
+  ].filter(
+    (image, idx, allImages) =>
+      image.src && allImages.findIndex((candidate) => candidate.src === image.src) === idx
+  );
 
   const captionText = card.caption ?? card.summary ?? null;
   const showQuote = Boolean(card.quote);
+  const hasImages = imageCandidates.length > 0;
+  const signalLabel = card.signal?.label ?? null;
 
   return (
     <div className="space-y-2">
@@ -2490,82 +2600,65 @@ function SocialPostCardRender({ card }: { card: SocialPostCardData }) {
         </p>
       )}
 
-      <div
-        className={cn(
-          "gap-2",
-          imageCandidates.length > 0
-            ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
-            : "block",
-        )}
-      >
-        {imageCandidates.length > 0 && (
-          <InstagramPostImage
-            images={imageCandidates}
-            postUrl={null}
-            fallbackCaption={captionText}
-            compact
-          />
-        )}
+      <div className="space-y-1.5">
+        <div
+          className={cn(
+            "gap-2.5",
+            hasImages
+              ? "grid grid-cols-[94px_minmax(0,1fr)] items-stretch"
+              : "block",
+          )}
+        >
+          {hasImages && (
+            <InstagramPostImage
+              images={imageCandidates}
+              postUrl={null}
+              fallbackCaption={null}
+              compact
+              featured
+              overlayLabel={signalLabel}
+            />
+          )}
 
-        <div className="min-w-0 space-y-1">
-          {card.signal && card.signal.label && (
-            <p
-              className={cn(
-                "text-[10px] font-medium uppercase tracking-wide",
-                themeKind === "instagram"
-                  ? "text-pink-700"
-                  : themeKind === "press"
-                    ? "text-emerald-700"
-                    : "text-rose-700",
+          <div className={cn("min-w-0", hasImages ? "flex h-full flex-col justify-between gap-1" : "space-y-1")}>
+            <div className="space-y-1">
+              {!hasImages && signalLabel && (
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                    themeKind === "instagram"
+                      ? "bg-pink-50 text-pink-700 ring-1 ring-pink-100"
+                      : themeKind === "press"
+                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
+                        : "bg-rose-50 text-rose-700 ring-1 ring-rose-100",
+                  )}
+                >
+                  {signalLabel}
+                </span>
               )}
-            >
-              {card.signal.label}
-            </p>
-          )}
-          {captionText && <ExpandableCaption text={captionText} />}
-          {showQuote && (
-            <blockquote
-              className={cn(
-                "border-l-2 pl-2 text-[11px] italic text-slate-600 line-clamp-2",
-                themeKind === "press" ? "border-emerald-300" : "border-pink-300",
+              {captionText && <ExpandableCaption text={captionText} lines={hasImages ? 4 : 3} />}
+              {showQuote && (
+                <blockquote
+                  className={cn(
+                    "border-l-2 pl-2 text-[11px] italic text-slate-600 line-clamp-2",
+                    themeKind === "press" ? "border-emerald-300" : "border-pink-300",
+                  )}
+                >
+                  &ldquo;{card.quote}&rdquo;
+                </blockquote>
               )}
-            >
-              &ldquo;{card.quote}&rdquo;
-            </blockquote>
-          )}
-          {card.notable_details && card.notable_details.length > 0 && (
-            <p className="line-clamp-2 text-[10px] leading-relaxed text-slate-500">
-              {card.notable_details.slice(0, 2).join(" · ")}
-            </p>
-          )}
+              {card.notable_details && card.notable_details.length > 0 && (
+                <p className="line-clamp-2 text-[10px] leading-relaxed text-slate-500">
+                  {card.notable_details.slice(0, 2).join(" · ")}
+                </p>
+              )}
+            </div>
+            {hasImages && <SocialPostChips chips={card.chips} themeKind={themeKind} />}
+          </div>
         </div>
       </div>
 
-      {card.chips && card.chips.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {card.chips.slice(0, 6).map((chip, idx) => {
-            const chipBase =
-              "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] max-w-[180px]";
-            // Color by chip kind — operator/restaurant gray, opening_date
-            // indigo, menu themed by source, investment amber.
-            const cls =
-              chip.kind === "opening_date"
-                ? `${chipBase} bg-indigo-50 text-indigo-700 border border-indigo-100`
-                : chip.kind === "investment"
-                  ? `${chipBase} bg-amber-50 text-amber-700 border border-amber-100`
-                  : chip.kind === "menu"
-                    ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
-                    : chip.kind === "signal"
-                      ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : themeKind === "rss" ? "bg-rose-50 text-rose-700 border border-rose-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
-                      : `${chipBase} bg-slate-100 text-slate-700`;
-            return (
-              <span key={`${chip.kind}-${idx}`} className={cls} title={chip.label}>
-                <span className="truncate">{chip.label}</span>
-              </span>
-            );
-          })}
-        </div>
-      )}
+      {!hasImages && <SocialPostChips chips={card.chips} themeKind={themeKind} />}
     </div>
   );
 }
@@ -3802,7 +3895,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         sortOrder: idx,
         render: () => (
           <div key={`ig-community-norm-${idx}`}>
-            <SocialPostCardRender card={card} />
+            <SocialPostCardRender card={card} photos={restaurant.photos} cardIndex={idx} />
           </div>
         ),
       });
@@ -3827,7 +3920,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const postedAt = toStringValue(ig.posted_at);
     const captionRaw = toStringValue(ig.caption);
     const summary = toStringValue(ig.summary);
-    const visualSummary = toStringValue(ig.visual_summary);
     const signalTypeRaw = normalizeMediaFeedSignalType(ig.signal_type);
     const signalCfg = signalTypeRaw ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[signalTypeRaw] : null;
     const postImageUrls = collectPostImageUrls(ig);
@@ -3841,16 +3933,22 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         id: `stored-${photo.id || `${idx}-${photoIdx}`}`,
         src: photo.public_url,
         alt: photo.caption || `${sourceHandle ? `@${sourceHandle}` : "Instagram"} post image`,
+        width: photo.width,
+        height: photo.height,
       })),
       ...postImageUrls.map((src, imageIdx) => ({
         id: `post-url-${idx}-${imageIdx}-${src}`,
         src,
         alt: `${sourceHandle ? `@${sourceHandle}` : "Instagram"} post image`,
+        width: null,
+        height: null,
       })),
     ].filter(
       (image, imageIdx, allImages) =>
         image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
     );
+    const hasImages = imageCandidates.length > 0;
+    const signalLabel = signalCfg?.label ?? null;
 
     if (!postUrl && !captionRaw && !summary && !sourceHandle) return;
 
@@ -3867,34 +3965,40 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             actionUrl={postUrl}
           />
 
-          <div
-            className={cn(
-              "gap-2",
-              imageCandidates.length > 0
-                ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
-                : "block"
-            )}
-          >
-            {imageCandidates.length > 0 && (
-              <InstagramPostImage
-                images={imageCandidates}
-                postUrl={null}
-                fallbackCaption={visualSummary || summary}
-                compact
-              />
-            )}
-
-            <div className="min-w-0 space-y-1">
-              {signalCfg && (
-                <p className="text-[10px] font-medium uppercase text-pink-700">
-                  {signalCfg.label}
-                </p>
+          <div className="space-y-1.5">
+            <div
+              className={cn(
+                "gap-2.5",
+                hasImages
+                  ? "grid grid-cols-[94px_minmax(0,1fr)] items-stretch"
+                  : "block"
               )}
-              {captionRaw ? (
-                <ExpandableCaption text={captionRaw} />
-              ) : summary ? (
-                <p className="text-[11px] leading-relaxed text-slate-700">{summary}</p>
-              ) : null}
+            >
+              {hasImages && (
+                <InstagramPostImage
+                  images={imageCandidates}
+                  postUrl={null}
+                  fallbackCaption={null}
+                  compact
+                  featured
+                  overlayLabel={signalLabel}
+                />
+              )}
+
+              <div className={cn("min-w-0", hasImages ? "flex h-full flex-col justify-between gap-1" : "space-y-1")}>
+                <div className="space-y-1">
+                  {!hasImages && signalLabel && (
+                    <span className="inline-flex items-center rounded-full bg-pink-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-pink-700 ring-1 ring-pink-100">
+                      {signalLabel}
+                    </span>
+                  )}
+                  {captionRaw ? (
+                    <ExpandableCaption text={captionRaw} lines={hasImages ? 4 : 3} />
+                  ) : summary ? (
+                    <ExpandableCaption text={summary} lines={hasImages ? 4 : 3} />
+                  ) : null}
+                </div>
+              </div>
             </div>
           </div>
         </div>
