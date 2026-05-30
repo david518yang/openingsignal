@@ -5,9 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { useTransition } from "@/components/TransitionProvider";
 import { trackEvent } from "@/lib/mixpanel";
 import { hasPaidAccess } from "@/lib/onboarding-routing";
+import { resolveZipLimit } from "@/lib/zip-limits";
 import { FaLinkedin, FaYelp } from "react-icons/fa";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -61,13 +61,6 @@ type SelectionOption = {
     | "eater"
     | "infatuation"
     | "whatnow";
-};
-
-const ZIP_LIMITS: Record<string, number> = {
-  basic: 30,
-  pro: 30,
-  trial: 10,
-  team: Infinity,
 };
 
 type BillingTier = "basic" | "pro" | "trial" | "team" | "free";
@@ -663,7 +656,6 @@ function TerritoryEntryContent() {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const searchParams = useSearchParams();
-  const { navigateWithTransition } = useTransition();
 
   const [zipCodes, setZipCodes] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -683,8 +675,6 @@ function TerritoryEntryContent() {
   const [furthestStepIndex, setFurthestStepIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [userTier, setUserTier] = useState<ZipLimitTier | null>(null);
@@ -694,7 +684,10 @@ function TerritoryEntryContent() {
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const effectiveZipTier = resolveZipLimitTier(userTier, false);
-  const maxZips = ZIP_LIMITS[effectiveZipTier];
+  const maxZips = resolveZipLimit({
+    tier: effectiveZipTier,
+    email: userEmail,
+  });
   const hasZipLimit = Number.isFinite(maxZips);
 
   const openSettings = () => {
@@ -930,7 +923,10 @@ function TerritoryEntryContent() {
       }
 
       const effectiveTier = resolveZipLimitTier(profile?.tier, !!profile?.team_id);
-      const tierMaxZips = ZIP_LIMITS[effectiveTier];
+      const tierMaxZips = resolveZipLimit({
+        tier: effectiveTier,
+        email: session.user.email,
+      });
 
       const initialCompanyName =
         typeof profile?.company_name === "string" ? profile.company_name : "";
@@ -1063,10 +1059,7 @@ function TerritoryEntryContent() {
     const tag = target.tagName;
 
     if (activeStepIndex >= STEP_ORDER.length) {
-      if (hasSaved) {
-        event.preventDefault();
-        navigateWithTransition("/restaurantmap");
-      }
+      event.preventDefault();
       return;
     }
 
@@ -1682,7 +1675,7 @@ function TerritoryEntryContent() {
   ].join(" ");
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="notranslate min-h-screen bg-white" translate="no">
       <header className="px-4 pb-2 pt-4 sm:px-6">
         <div className="mx-auto max-w-6xl">
           <Link
@@ -1756,9 +1749,9 @@ function TerritoryEntryContent() {
 
               <div>{renderStepContent(currentStepId)}</div>
 
-              {(error || saveError) && (
+              {saveError && (
                 <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-                  {error || saveError}
+                  {saveError}
                 </div>
               )}
 
@@ -1785,24 +1778,22 @@ function TerritoryEntryContent() {
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => navigateWithTransition("/restaurantmap")}
-                    disabled={!hasSaved}
-                    className="ml-auto inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
+                  <div className="ml-auto max-w-md rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-left text-sm text-emerald-900">
                     {!hasSaved ? (
-                      <>
+                      <div className="flex items-center gap-2 font-medium">
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Saving...
-                      </>
+                      </div>
                     ) : (
                       <>
-                        View Restaurant Map
-                        <ArrowRight className="h-4 w-4" />
+                        <p className="font-semibold">Thanks for signing up!</p>
+                        <p className="mt-1 leading-5 text-emerald-800">
+                          You&apos;ll receive your first curated newsletter for
+                          your coverage zone in 1-2 days.
+                        </p>
                       </>
                     )}
-                  </button>
+                  </div>
                 )}
               </div>
 

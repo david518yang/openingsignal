@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import BottomSidebar from "../components/BottomSidebar";
@@ -103,8 +104,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" translate="no" className="notranslate">
       <head>
+        <meta name="google" content="notranslate" />
         <script
           async
           src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
@@ -133,6 +135,7 @@ export default function RootLayout({
             </ProfileInitializer>
           </TooltipProvider>
         </TransitionProvider>
+        <Analytics />
       </body>
     </html>
   );

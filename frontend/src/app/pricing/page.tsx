@@ -8,7 +8,14 @@ import Footer from "@/components/landing/Footer";
 import BillingToggle from "@/components/landing/BillingToggle";
 import PricingCard from "@/components/landing/PricingCard";
 import FAQSection from "@/components/landing/FAQSection";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Settings, LogOut } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
@@ -58,7 +65,9 @@ function PricingContent() {
       isAnnualInitialRender.current = false;
       return;
     }
-    trackEvent("Billing Cycle Toggled", { billing_cycle: isAnnual ? "annual" : "monthly" });
+    trackEvent("Billing Cycle Toggled", {
+      billing_cycle: isAnnual ? "annual" : "monthly",
+    });
   }, [isAnnual]);
 
   // Checkout Abandoned — beforeunload after 5s on page
@@ -122,7 +131,11 @@ function PricingContent() {
         identityData.picture,
         identityData.avatarUrl,
       ];
-      return (candidates.find((u): u is string => typeof u === "string" && u.length > 0) ?? null);
+      return (
+        candidates.find(
+          (u): u is string => typeof u === "string" && u.length > 0,
+        ) ?? null
+      );
     };
 
     const checkSession = async () => {
@@ -183,9 +196,10 @@ function PricingContent() {
         return;
       }
 
-      const ref = typeof window !== "undefined"
-        ? localStorage.getItem("os_ref") || undefined
-        : undefined;
+      const ref =
+        typeof window !== "undefined"
+          ? localStorage.getItem("os_ref") || undefined
+          : undefined;
 
       const response = await fetch("/api/stripe/create-checkout-session", {
         method: "POST",
@@ -219,10 +233,10 @@ function PricingContent() {
         return;
       }
 
-      const {
-        url,
-        session_id: sessionId,
-      } = responseData as { url?: string; session_id?: string };
+      const { url, session_id: sessionId } = responseData as {
+        url?: string;
+        session_id?: string;
+      };
 
       await trackEvent("Checkout Session Created Client", {
         plan_tier: tier,
@@ -345,7 +359,9 @@ function PricingContent() {
 
           {/* Trust signal */}
           <p className="mt-1.5 md:mt-4 text-center text-[11px] md:text-xs text-slate-500">
-            {hasReferral ? "50% off your first month · Cancel anytime" : "Free first month · Cancel anytime"}
+            {hasReferral
+              ? "50% off your first month · Cancel anytime"
+              : "Free first month · Cancel anytime"}
           </p>
 
           {/* Pricing Cards - Grid */}
@@ -398,7 +414,9 @@ function PricingContent() {
           </div>
 
           {error && (
-            <p className="mt-4 md:mt-6 text-center text-xs md:text-sm text-red-500">{error}</p>
+            <p className="mt-4 md:mt-6 text-center text-xs md:text-sm text-red-500">
+              {error}
+            </p>
           )}
 
           {/* Talk to Sales */}
@@ -422,60 +440,57 @@ function PricingContent() {
 
       {/* User menu (bottom-right) - only show when logged in */}
       {isLoggedIn && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
               type="button"
-              className="fixed bottom-6 right-6 z-[60] flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white shadow-lg transition hover:bg-slate-50"
+              variant="outline"
+              size="icon"
+              className="fixed bottom-6 right-6 z-[60] h-12 w-12 overflow-hidden rounded-full border-slate-200 bg-white p-0 shadow-lg hover:bg-slate-50"
               title="Account"
             >
-              {userAvatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={userAvatarUrl}
-                  alt="User avatar"
-                  className="h-full w-full object-cover"
-                  referrerPolicy="no-referrer"
-                  onError={() => setUserAvatarUrl(null)}
-                />
-              ) : (
-                <span className="text-sm font-semibold text-slate-700">
+              <Avatar className="h-full w-full border-0">
+                {userAvatarUrl ? (
+                  <AvatarImage
+                    src={userAvatarUrl}
+                    alt="User avatar"
+                    referrerPolicy="no-referrer"
+                    onError={() => setUserAvatarUrl(null)}
+                  />
+                ) : null}
+                <AvatarFallback className="bg-white text-sm font-semibold text-slate-700">
                   {(userEmail?.[0] || "U").toUpperCase()}
-                </span>
-              )}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" side="top" className="z-[80] w-44 p-1">
-            <button
-              type="button"
-              onClick={openSettings}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-100"
-            >
+                </AvatarFallback>
+              </Avatar>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" side="top" className="z-[80] w-44">
+            <DropdownMenuItem onSelect={openSettings}>
               <Settings className="h-4 w-4" />
               Settings
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  localStorage.removeItem("os_ref");
-                  const supabase = getSupabaseClient();
-                  if (supabase) {
-                    await supabase.auth.signOut({ scope: "local" });
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                void (async () => {
+                  try {
+                    localStorage.removeItem("os_ref");
+                    const supabase = getSupabaseClient();
+                    if (supabase) {
+                      await supabase.auth.signOut({ scope: "local" });
+                    }
+                  } catch {
+                    // ignore
+                  } finally {
+                    window.location.assign("/");
                   }
-                } catch {
-                  // ignore
-                } finally {
-                  window.location.assign("/");
-                }
+                })();
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-100"
             >
               <LogOut className="h-4 w-4" />
               Log out
-            </button>
-          </PopoverContent>
-        </Popover>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </div>
   );

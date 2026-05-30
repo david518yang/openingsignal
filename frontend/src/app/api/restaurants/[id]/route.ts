@@ -7,6 +7,8 @@ import {
   formatRestaurantSignalLabel,
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
+import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
+import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 
 interface RestaurantEvidenceRow {
   id: string;
@@ -419,15 +421,6 @@ function safeArray(value: unknown): any[] {
     }
   }
   return [];
-}
-
-function toPhoneString(p: unknown): string | null {
-  if (typeof p === "string" && p.trim()) return p.trim();
-  if (p && typeof p === "object" && "number" in p) {
-    const num = (p as any).number;
-    return typeof num === "string" && num.trim() ? num.trim() : null;
-  }
-  return null;
 }
 
 function parseJsonSafe(value: unknown) {
@@ -879,16 +872,12 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const fallbackEvidence = parseJsonSafe(row.evidence) ?? row.evidence ?? null;
   const evidence =
     evidenceOverride === undefined ? fallbackEvidence : evidenceOverride;
-  const people = safeArray(row.people).map((p: any) => {
-    if (!p || typeof p !== "object") return p;
-    return {
-      ...p,
-      phone: toPhoneString(p.phone),
-      email: typeof p.email === "string" ? p.email : (p.email?.address ? String(p.email.address) : null),
-    };
-  });
   const emails = safeArray(row.emails);
-  const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
+  const phoneNumbers = normalizePhoneNumbers(row.phone_numbers);
+  const people = collectNormalizedPersonContacts({
+    people: row.people,
+    evidence,
+  });
   // Hide internal system/provenance tags. See src/lib/restaurant-tags.ts.
   const tags = filterPublicTags(row.tags);
   const lead_source = deriveLeadSource(row.tags);

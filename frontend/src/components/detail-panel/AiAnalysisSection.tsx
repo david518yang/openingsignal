@@ -297,6 +297,10 @@ function getEvidenceSignals(restaurant: Restaurant): string[] {
         asArray(restaurant.alcohol_license_details).length > 0
     )
   );
+  add(
+    "Business license",
+    Boolean(restaurant.signal_business_license || evidence.business_license)
+  );
   add("Google listing", isOfficialGoogleMapsRecord(asRecord(evidence.google_maps)));
   add("Yelp open match", isOfficialYelpRecord(asRecord(evidence.yelp_listing)));
   add(
@@ -326,6 +330,65 @@ function getFirstUsefulSentence(text: unknown): string | null {
   return sentence;
 }
 
+function recordArray(value: unknown, nestedKey?: string): Record<string, unknown>[] {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object" && !Array.isArray(item)
+    );
+  }
+  const record = asRecord(value);
+  if (!Object.keys(record).length) return [];
+  const nested = nestedKey ? record[nestedKey] : null;
+  if (Array.isArray(nested)) return recordArray(nested);
+  return [record];
+}
+
+function getAbcLicenses(restaurant: Restaurant): Record<string, unknown>[] {
+  const evidence = asRecord(restaurant.evidence);
+  return recordArray(evidence.abc_licenses, "licenses")
+    .concat(recordArray(restaurant.alcohol_license_details))
+    .filter((license) => Boolean(license.license_number || license.file_number));
+}
+
+function getPendingAbcLicense(restaurant: Restaurant): Record<string, unknown> | null {
+  return (
+    getAbcLicenses(restaurant).find((license) => {
+      const status = normalizeToken(license.status ?? license.license_status);
+      return (
+        status.includes("pending") ||
+        normalizeToken(license.type_status) === "pend" ||
+        normalizeToken(license.lic_or_app) === "app"
+      );
+    }) ?? null
+  );
+}
+
+function formatBriefDate(value: unknown): string | null {
+  const raw = toCleanString(value);
+  if (!raw) return null;
+  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+  const normalized = abc
+    ? `${abc[2]} ${Number(abc[1])}, ${abc[3]}`
+    : raw;
+  const parsed = new Date(normalized);
+  if (!Number.isFinite(parsed.getTime())) return raw;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function isThinGenericBrief(text: string): boolean {
+  const normalized = text.toLowerCase();
+  return (
+    text.length < 95 ||
+    /\bunknown lead\b/.test(normalized) ||
+    /\bbacked by [a-z, ]+\.\s*$/.test(normalized)
+  );
+}
+
 // Phrases in the server-generated `brief` field that read as failure messages
 // to end users. ~21% of briefs contain one of these patterns. When we detect
 // them, fall through to the computed positive summary instead.
@@ -342,6 +405,68 @@ const NEGATIVE_BRIEF_PATTERNS = [
 
 function isNegativeBrief(text: string): boolean {
   return NEGATIVE_BRIEF_PATTERNS.some((re) => re.test(text));
+}
+
+function buildEvidenceBackedSummary(
+  restaurant: Restaurant,
+  evidenceSignals: string[]
+): string | null {
+  const leadAnalysis = asRecord(restaurant.lead_analysis_json);
+  const evidence = asRecord(restaurant.evidence);
+  const abcLicense = getPendingAbcLicense(restaurant);
+  const name = getStoredName(restaurant);
+  const city = restaurant.city ? ` in ${restaurant.city}` : "";
+  const type =
+    toCleanString(leadAnalysis.establishment_type_label) ||
+    toCleanString(restaurant.restaurant_type) ||
+    "restaurant";
+  const businessLicense = asRecord(evidence.business_license);
+
+  if (abcLicense) {
+    const licenseType = toCleanString(
+      abcLicense.license_type_description ?? abcLicense.license_type
+    );
+    const statusDate = formatBriefDate(
+      abcLicense.applied_date ??
+        abcLicense.application_date ??
+        abcLicense.application_status_date ??
+        abcLicense.status_date ??
+        abcLicense.report_date ??
+        abcLicense.abc_export_report_date ??
+        abcLicense.collected_at
+    );
+    const dateClause = statusDate ? ` dated ${statusDate}` : "";
+    const typeClause = licenseType ? ` for a ${licenseType}` : "";
+    const extraSignals = evidenceSignals
+      .filter((signal) => signal !== "ABC")
+      .slice(0, 2);
+    const corroboration =
+      extraSignals.length > 0
+        ? ` Additional support comes from ${extraSignals.join(" and ").toLowerCase()}.`
+        : "";
+    return `${name} is a strong pre-open lead${city}: the operator has a pending California ABC application${typeClause}${dateClause}, which is a concrete near-term opening signal. This looks actionable for outreach while licensing is still in process.${corroboration}`;
+  }
+
+  if (Object.keys(businessLicense).length > 0) {
+    const bizDate = formatBriefDate(
+      businessLicense.application_date ??
+        businessLicense.issue_date ??
+        businessLicense.location_start_date ??
+        businessLicense.source_query_to_date ??
+        businessLicense.query_to_date
+    );
+    const dateClause = bizDate ? ` as of ${bizDate}` : "";
+    return `${name} looks like a useful ${type.toLowerCase()} lead${city}: public business-license evidence is present${dateClause}, giving sales a concrete paper trail to reference. The next best step is to pair this with contact and web evidence before outreach.`;
+  }
+
+  if (evidenceSignals.length > 0) {
+    return `${name} is an active OpeningSignal lead${city} with ${evidenceSignals
+      .slice(0, 3)
+      .join(", ")
+      .toLowerCase()} evidence. The signal mix is enough to prioritize a closer review rather than treating it as a generic prospect.`;
+  }
+
+  return null;
 }
 
 function buildSummary(restaurant: Restaurant, evidenceSignals: string[]): string {
@@ -368,7 +493,19 @@ function buildSummary(restaurant: Restaurant, evidenceSignals: string[]): string
 
   const firstSentence =
     getFirstUsefulSentence(brief) || getFirstUsefulSentence(reasoning);
-  if (firstSentence && !isNegativeBrief(firstSentence)) return firstSentence;
+  if (
+    firstSentence &&
+    !isNegativeBrief(firstSentence) &&
+    !isThinGenericBrief(firstSentence)
+  ) {
+    return firstSentence;
+  }
+
+  const evidenceBackedSummary = buildEvidenceBackedSummary(
+    restaurant,
+    evidenceSignals
+  );
+  if (evidenceBackedSummary) return evidenceBackedSummary;
 
   const status = getStatusLabel(restaurant);
   const type =

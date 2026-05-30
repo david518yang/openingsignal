@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
 import type { Session } from "@supabase/supabase-js";
+import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -39,7 +40,9 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
   }, []);
 
   return (
-    <header className={`fixed z-50 left-0 right-0 pt-6 pb-6 px-6 sm:px-12 ${hasBanner ? "top-10" : "top-0"}`}>
+    <header
+      className={`fixed z-50 left-0 right-0 pt-6 pb-6 px-6 sm:px-12 ${hasBanner ? "top-8" : "top-0"}`}
+    >
       <div className="w-full max-w-7xl mx-auto relative">
         {/* Rounded background that appears on scroll */}
         <div
@@ -59,7 +62,10 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-8">
+          <nav
+            aria-label="Main navigation"
+            className="hidden md:flex items-center gap-8"
+          >
             <IndustriesDropdown />
             <Link
               href="/pricing"
@@ -81,24 +87,32 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             >
               {session ? "RestaurantMap" : "Sign In"}
             </Link>
-            <Link
-              href={session ? "/restaurantmap" : "/sign-up"}
-              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-600 hover:shadow-lg whitespace-nowrap"
+            <Button
+              asChild
+              className="h-auto rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
             >
-              {session ? "Open Map" : "Get Started"}
-              <ArrowUpRight size={16} />
-            </Link>
+              <Link
+                href={session ? "/restaurantmap" : "/sign-up"}
+                className="whitespace-nowrap"
+              >
+                {session ? "Open Map" : "Get Started"}
+                <ArrowUpRight size={16} />
+              </Link>
+            </Button>
           </nav>
 
           {/* Mobile Menu Button */}
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="rounded-md p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 md:hidden"
+            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:hidden"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+          </Button>
         </div>
 
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
@@ -135,14 +149,18 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
               >
                 {session ? "RestaurantMap" : "Sign In"}
               </Link>
-              <Link
-                href={session ? "/restaurantmap" : "/sign-up"}
-                className="inline-flex items-center justify-center gap-1 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 transition-all duration-200 hover:bg-emerald-600"
-                onClick={() => setMobileMenuOpen(false)}
+              <Button
+                asChild
+                className="h-auto rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
               >
-                {session ? "Open Map" : "Get Started"}
-                <ArrowUpRight size={16} />
-              </Link>
+                <Link
+                  href={session ? "/restaurantmap" : "/sign-up"}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {session ? "Open Map" : "Get Started"}
+                  <ArrowUpRight size={16} />
+                </Link>
+              </Button>
             </div>
           </SheetContent>
         </Sheet>

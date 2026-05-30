@@ -54,7 +54,8 @@ const MILESTONE_SEQUENCE: Array<{
 
 function formatTimelineDate(dateStr: string): string {
   try {
-    const date = new Date(dateStr);
+    const date = parseTimelineDate(dateStr);
+    if (!date) return dateStr;
     return date.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
@@ -63,6 +64,41 @@ function formatTimelineDate(dateStr: string): string {
   } catch {
     return dateStr;
   }
+}
+
+const MONTH_ABBR: Record<string, string> = {
+  JAN: "01",
+  FEB: "02",
+  MAR: "03",
+  APR: "04",
+  MAY: "05",
+  JUN: "06",
+  JUL: "07",
+  AUG: "08",
+  SEP: "09",
+  SEPT: "09",
+  OCT: "10",
+  NOV: "11",
+  DEC: "12",
+};
+
+function normalizeDateInput(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const raw = value.trim();
+  if (!raw) return null;
+  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+  if (abc) {
+    const month = MONTH_ABBR[abc[2].toUpperCase()];
+    if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
+  }
+  return raw;
+}
+
+function parseTimelineDate(value: unknown): Date | null {
+  const normalized = normalizeDateInput(value);
+  if (!normalized) return null;
+  const date = new Date(normalized);
+  return Number.isFinite(date.getTime()) ? date : null;
 }
 
 function asRecord(value: unknown): EvidenceRecord | null {
@@ -74,6 +110,28 @@ function firstRecord(value: unknown): EvidenceRecord | null {
     return asRecord(value[0]);
   }
   return asRecord(value);
+}
+
+function recordArray(value: unknown, nestedKey?: string): EvidenceRecord[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is EvidenceRecord =>
+      Boolean(item) && typeof item === "object" && !Array.isArray(item)
+    );
+  }
+  const record = asRecord(value);
+  if (!record) return [];
+  if (nestedKey && Array.isArray(record[nestedKey])) {
+    return recordArray(record[nestedKey]);
+  }
+  return [record];
+}
+
+function firstDateValue(...values: unknown[]): string | null {
+  for (const value of values) {
+    const normalized = normalizeDateInput(value);
+    if (normalized && parseTimelineDate(normalized)) return normalized;
+  }
+  return null;
 }
 
 function normalizedToken(value: unknown): string {
@@ -381,44 +439,120 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Building Permits - only if date exists
+  // Building Permits — one timeline event PER PERMIT (was: one summary entry).
+  // Permits arrive as an already-flattened array via the API merger
+  // (`flattenObjectArrayField(payloads, "permits")`). Each permit's date,
+  // number, type, status, contractor, and portal URL come through and become
+  // their own dated event. Sorted newest first by issue_date.
   const permits = (restaurant.evidence as any)?.building_permits;
-  if (restaurant.latest_permit_date || (permits && permits.length > 0)) {
-    const permitDate = restaurant.latest_permit_date || permits?.[0]?.permit_issue_date || permits?.[0]?.issue_date;
-    const permitType = restaurant.latest_permit_type || permits?.[0]?.permit_type;
-
-    if (permitDate) {
+  const permitArray: Array<Record<string, any>> = Array.isArray(permits)
+    ? permits
+    : (permits && typeof permits === "object" && Array.isArray((permits as any).permits))
+      ? (permits as any).permits
+      : (permits && typeof permits === "object")
+        ? [permits as Record<string, any>]
+        : [];
+  if (permitArray.length > 0) {
+    const sorted = [...permitArray].sort((a, b) => {
+      const da = new Date(String(a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
+      const db = new Date(String(b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
+      return db - da;
+    });
+    sorted.forEach((p, i) => {
+      const permitDate = String(p.issue_date || p.permit_issue_date || p.issued || "");
+      if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
       const permitTs = new Date(permitDate).getTime();
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
-
+      const permitType = String(p.permit_type || p.permittypemapped || "Permit");
+      const permitNumber = String(p.permit_number || p.permit_no || p.permitnum || "");
+      const status = String(p.status || p.statuscurrent || "");
+      const contractor = String(p.contractor || p.companyname || "");
+      const useDesc = String(p.use_desc || p.proposed_use || "");
+      const detailParts = [
+        permitNumber && `#${permitNumber}`,
+        status,
+        useDesc.startsWith("Restaurant") ? "Restaurant (A-2)" : useDesc || null,
+        contractor || null,
+      ].filter(Boolean);
+      events.push({
+        id: `permit_${permitNumber || i}`,
+        label: permitType.length > 32 ? permitType.slice(0, 30) + "…" : permitType,
+        date: formatTimelineDate(permitDate),
+        detail: detailParts.join(" · ") || undefined,
+        icon: HardHat,
+        status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
+        href: typeof p.portal_url === "string" ? p.portal_url : (typeof p.url === "string" ? p.url : undefined),
+      });
+    });
+  } else if (restaurant.latest_permit_date) {
+    // Fallback for rows that only have the flat latest_permit_date column
+    const permitDate = restaurant.latest_permit_date;
+    const permitTs = new Date(permitDate).getTime();
+    if (Number.isFinite(permitTs)) {
+      const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
       events.push({
         id: "permit",
-        label: permitType ? `Permit: ${permitType}` : "Building Permit",
+        label: restaurant.latest_permit_type ? `Permit: ${restaurant.latest_permit_type}` : "Building Permit",
         date: formatTimelineDate(permitDate),
-        detail: permits?.length > 1 ? `${permits.length} permits total` : undefined,
         icon: HardHat,
         status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
       });
     }
   }
 
-  // ABC License - only if exists
+  // ABC License / pending application. ABC evidence may arrive as either a
+  // flattened array from the route handler or the raw { licenses: [...] } blob.
   const abc = (restaurant.evidence as any)?.abc_licenses ?? restaurant.alcohol_license_details;
-  if (abc && Array.isArray(abc) && abc.length > 0) {
-    const license = abc[0];
-    const licenseDate = license.issue_date || license.issued_date;
-    const licenseStatus = license.status || license.license_status;
+  const abcTimelineLicenses = recordArray(abc, "licenses").filter((license) => {
+    const status = normalizedToken(license.status ?? license.license_status);
+    return Boolean(license.license_number) && status !== "not_found";
+  });
+  if (abcTimelineLicenses.length > 0) {
+    const license = abcTimelineLicenses[0];
+    const licenseStatus = String(license.status ?? license.license_status ?? "");
+    const licenseStatusToken = normalizedToken(licenseStatus);
+    const isPending =
+      licenseStatusToken.includes("pending") ||
+      normalizedToken(license.type_status) === "pend" ||
+      normalizedToken(license.lic_or_app) === "app";
+    const isActive = licenseStatusToken.includes("active");
+    const applicationDate = firstDateValue(
+      license.applied_date,
+      license.application_date,
+      license.application_status_date,
+      license.status_date,
+      license.report_date,
+      license.abc_export_report_date,
+      license.collected_at
+    );
+    const issuedDate = firstDateValue(
+      license.issue_date,
+      license.issued_date,
+      license.original_issue_date
+    );
+    const licenseDate = isPending
+      ? applicationDate ?? issuedDate
+      : issuedDate ?? applicationDate;
+    const licenseType =
+      typeof license.license_type === "string"
+        ? license.license_type.replace(/^(\d+)\s*-\s*/, "Type $1 ")
+        : null;
+    const detailParts = [
+      license.license_number ? `#${license.license_number}` : null,
+      licenseType,
+      licenseStatus ? `Status: ${licenseStatus}` : null,
+    ].filter(Boolean);
 
     if (licenseDate) {
       events.push({
         id: "alcohol",
-        label: "Alcohol License",
+        label: isPending ? "ABC Application Pending" : "Alcohol License",
         date: formatTimelineDate(licenseDate),
-        detail: licenseStatus ? `Status: ${licenseStatus}` : undefined,
+        detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
-        status: licenseStatus?.toLowerCase().includes("active") ? "completed" : "upcoming",
+        status: isActive ? "completed" : isPending ? "pending" : "upcoming",
       });
-    } else if (licenseStatus?.toLowerCase().includes("active")) {
+    } else if (isActive) {
       // We know the license is active but issue date is missing — still surface it.
       events.push({
         id: "alcohol",
@@ -440,13 +574,21 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       bizLic.application_date ||
       bizLic.la_city_data?.location_start_date ||
       bizLic.location_start_date ||
-      (Array.isArray(bizLic.licenses) && bizLic.licenses[0]?.issue_date);
+      (Array.isArray(bizLic.licenses) && bizLic.licenses[0]?.issue_date) ||
+      bizLic.source_query_to_date ||
+      bizLic.query_to_date ||
+      bizLic.source_query_from_date ||
+      bizLic.query_from_date;
     const bizStatus: string | undefined =
-      typeof bizLic.status === "string" ? bizLic.status : undefined;
+      typeof bizLic.status === "string"
+        ? bizLic.status
+        : (bizLic.source_query_to_date || bizLic.query_to_date ? "recently listed" : undefined);
     const bizType: string | undefined =
-      bizLic.license_type || bizLic.naics_description;
+      bizLic.license_type || bizLic.business_type || bizLic.naics_description;
     const detailParts: string[] = [];
-    if (bizLic.license_number) detailParts.push(`#${bizLic.license_number}`);
+    if (bizLic.license_number || bizLic.account_num) {
+      detailParts.push(`#${bizLic.license_number || bizLic.account_num}`);
+    }
     if (bizType) detailParts.push(bizType);
     if (bizDate) {
       const ts = new Date(bizDate).getTime();

@@ -1,21 +1,42 @@
 "use client";
 import { useState, useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ArrowUpRight, ChevronDown, X, Filter, Store, HardHat, FileText, Wine, Building2, Gavel, Sparkles, Rocket, CalendarClock, Hammer, Search, Sprout, Radar } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  X,
+  Filter,
+  Store,
+  HardHat,
+  FileText,
+  Wine,
+  Building2,
+  Gavel,
+  Sparkles,
+  Rocket,
+  CalendarClock,
+  Hammer,
+  Search,
+  Sprout,
+  Radar,
+} from "lucide-react";
+import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "./ui/sheet";
 import { useMobile } from "@/hooks/useMobile";
 import { FilterChip } from "@/components/shared/FilterChip";
+import { cn } from "@/lib/utils";
+import { ZIP_LIMITS, resolveZipLimitOverride } from "@/lib/zip-limits";
 
-const ZIP_LIMITS: Record<string, number> = {
-  basic: 30,
-  pro: 30,
-  max: 100,
-  trial: 10,
-  team: Infinity,
-};
 const ZIP_UPGRADE_TRIGGER = 30;
 const ZIP_UPGRADE_MAX = 100;
 const SELECTED_ZIP_GRID_CLASS =
@@ -23,7 +44,7 @@ const SELECTED_ZIP_GRID_CLASS =
 const SELECTED_ZIP_CHIP_CLASS =
   "grid w-full grid-cols-[1fr_auto_1fr_auto_1fr] items-center rounded-md bg-blue-100 py-1 text-[11px] leading-5 text-blue-700";
 const SELECTED_ZIP_REMOVE_CLASS =
-  "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900";
+  "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const ZIP_UPGRADE_BUTTON_CLASS =
   "group h-9 w-full border-amber-300 bg-gradient-to-b from-amber-50 to-amber-100 px-3 text-xs font-semibold text-amber-900 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:from-amber-100 hover:to-amber-100 hover:text-amber-950 hover:shadow-md active:translate-y-0 active:shadow-sm";
 
@@ -40,6 +61,7 @@ interface ControlPanelProps {
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
   userTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+  userEmail?: string | null;
   // Secondary quick filters
   quickFilters?: {
     newLeads: boolean;
@@ -62,16 +84,18 @@ interface ControlPanelProps {
   onExcludeNonCommercialChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
   // Counts of leads in each tier (helps reps see what's available before clicking)
-  tierCounts?: Partial<Record<
-    'urgent' | 'soon' | 'in_progress' | 'name_pending' | 'early' | 'radar',
-    number
-  >>;
+  tierCounts?: Partial<
+    Record<
+      "urgent" | "soon" | "in_progress" | "name_pending" | "early" | "radar",
+      number
+    >
+  >;
 }
 
 type SecondaryQuickFilters = NonNullable<ControlPanelProps["quickFilters"]>;
 
 function resolveTierForZipLimit(
-  tier: ControlPanelProps["userTier"]
+  tier: ControlPanelProps["userTier"],
 ): keyof typeof ZIP_LIMITS | null {
   const normalized = typeof tier === "string" ? tier.trim().toLowerCase() : "";
   if (normalized === "pro") return "pro";
@@ -89,32 +113,149 @@ const secondaryFilterConfig: Array<{
   icon: LucideIcon;
   tooltip: string;
 }> = [
-  { key: 'newLeads', label: 'New Leads', icon: Sparkles, tooltip: 'Uncontacted restaurants - fresh opportunities' },
-  { key: 'nowOpen', label: 'Now Open', icon: Store, tooltip: 'Already operational per Google Maps' },
-  { key: 'recentPermits', label: 'Recent Permits', icon: HardHat, tooltip: 'Building permit issued in last 90 days' },
-  { key: 'recentFiling', label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
-  { key: 'hasAlcoholLicense', label: 'Alcohol License', icon: Wine, tooltip: 'Has an alcohol license' },
-  { key: 'sosActive', label: 'SOS Active', icon: Building2, tooltip: 'Active status with Secretary of State' },
-  { key: 'zoningFiling', label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
+  {
+    key: "newLeads",
+    label: "New Leads",
+    icon: Sparkles,
+    tooltip: "Uncontacted restaurants - fresh opportunities",
+  },
+  {
+    key: "nowOpen",
+    label: "Now Open",
+    icon: Store,
+    tooltip: "Already operational per Google Maps",
+  },
+  {
+    key: "recentPermits",
+    label: "Recent Permits",
+    icon: HardHat,
+    tooltip: "Building permit issued in last 90 days",
+  },
+  {
+    key: "recentFiling",
+    label: "New Filing",
+    icon: FileText,
+    tooltip: "Business registered in last 90 days",
+  },
+  {
+    key: "hasAlcoholLicense",
+    label: "Alcohol License",
+    icon: Wine,
+    tooltip: "Has an alcohol license",
+  },
+  {
+    key: "sosActive",
+    label: "SOS Active",
+    icon: Building2,
+    tooltip: "Active status with Secretary of State",
+  },
+  {
+    key: "zoningFiling",
+    label: "Zoning Filing",
+    icon: Gavel,
+    tooltip: "Has a CUB/RBPA zoning entitlement filing",
+  },
 ];
 
 // Tier-stage filter chips — multi-select OR within stage category. Counts shown.
 const stageFilterConfig: Array<{
   key: keyof SecondaryQuickFilters;
-  tier: 'urgent' | 'soon' | 'in_progress' | 'name_pending' | 'early' | 'radar';
+  tier: "urgent" | "soon" | "in_progress" | "name_pending" | "early" | "radar";
   label: string;
   icon: LucideIcon;
   tooltip: string;
 }> = [
-  { key: 'stageUrgent',      tier: 'urgent',       label: 'Opening This Month', icon: Rocket,        tooltip: 'Imminent opening (≤30 days) — top sales priority' },
-  { key: 'stageSoon',        tier: 'soon',         label: 'Coming Up (1-3 mo)', icon: CalendarClock, tooltip: 'Opening in 1-3 months OR just opened ≤30 days ago' },
-  { key: 'stageInProgress',  tier: 'in_progress',  label: 'In Progress',        icon: Hammer,        tooltip: 'Pre-open with verified evidence — first-mover sweet spot' },
-  { key: 'stageNamePending', tier: 'name_pending', label: 'Name Pending',       icon: Search,        tooltip: 'Permit/filing confirmed but operator name not yet resolved' },
-  { key: 'stageEarly',       tier: 'early',        label: 'Early Stage',        icon: Sprout,        tooltip: 'Long-range pre-open / detected leads' },
-  { key: 'stageRadar',       tier: 'radar',        label: 'Radar / Watch',      icon: Radar,         tooltip: 'Low-coverage leads — kept for monitoring' },
+  {
+    key: "stageUrgent",
+    tier: "urgent",
+    label: "Opening This Month",
+    icon: Rocket,
+    tooltip: "Imminent opening (≤30 days) — top sales priority",
+  },
+  {
+    key: "stageSoon",
+    tier: "soon",
+    label: "Coming Up (1-3 mo)",
+    icon: CalendarClock,
+    tooltip: "Opening in 1-3 months OR just opened ≤30 days ago",
+  },
+  {
+    key: "stageInProgress",
+    tier: "in_progress",
+    label: "In Progress",
+    icon: Hammer,
+    tooltip: "Pre-open with verified evidence — first-mover sweet spot",
+  },
+  {
+    key: "stageNamePending",
+    tier: "name_pending",
+    label: "Name Pending",
+    icon: Search,
+    tooltip: "Permit/filing confirmed but operator name not yet resolved",
+  },
+  {
+    key: "stageEarly",
+    tier: "early",
+    label: "Early Stage",
+    icon: Sprout,
+    tooltip: "Long-range pre-open / detected leads",
+  },
+  {
+    key: "stageRadar",
+    tier: "radar",
+    label: "Radar / Watch",
+    icon: Radar,
+    tooltip: "Low-coverage leads — kept for monitoring",
+  },
 ];
 
 type SecondaryFilterKey = keyof SecondaryQuickFilters;
+
+function ZipCodeBadge({
+  zip,
+  onRemove,
+}: {
+  zip: string;
+  onRemove: () => void;
+}) {
+  return (
+    <div className={SELECTED_ZIP_CHIP_CLASS}>
+      <span className="col-start-2 shrink-0">{zip}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        className={SELECTED_ZIP_REMOVE_CLASS}
+        aria-label={`Remove ${zip}`}
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </div>
+  );
+}
+
+function ZipUpgradeButton() {
+  return (
+    <Button
+      asChild
+      variant="outline"
+      size="sm"
+      className={ZIP_UPGRADE_BUTTON_CLASS}
+    >
+      <a href="/pricing" className="flex w-full items-center justify-center gap-1.5">
+        <span className="text-[13px] leading-none" aria-hidden="true">
+          🔒
+        </span>
+        <span>Upgrade to Max for {ZIP_UPGRADE_MAX} zips</span>
+        <span
+          className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-200/80 text-amber-900 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-amber-300"
+          aria-hidden="true"
+        >
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </span>
+      </a>
+    </Button>
+  );
+}
 
 export function ControlPanel({
   isOpen,
@@ -129,6 +270,7 @@ export function ControlPanel({
   recentlyAddedCount = 0,
   mostRecentDate,
   userTier,
+  userEmail,
   quickFilters,
   onQuickFilterChange,
   excludeNonCommercial = true,
@@ -163,7 +305,9 @@ export function ControlPanel({
   };
 
   const effectiveTier = resolveTierForZipLimit(userTier);
-  const zipLimit = effectiveTier !== null ? ZIP_LIMITS[effectiveTier] : Infinity;
+  const zipLimit =
+    resolveZipLimitOverride(userEmail) ??
+    (effectiveTier !== null ? ZIP_LIMITS[effectiveTier] : Infinity);
   const isAtLimit = zipCode.length >= zipLimit;
   const showZipUpgradeCta =
     zipLimit === ZIP_UPGRADE_TRIGGER && zipCode.length >= ZIP_UPGRADE_TRIGGER;
@@ -192,39 +336,43 @@ export function ControlPanel({
     <div className="relative">
       {/* Floating Control Button - Mobile Only */}
       {showMobileFloatingTrigger && (
-        <button
+        <Button
+          type="button"
           onClick={onToggle}
-          className={`fixed bottom-6 right-6 md:hidden z-40 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-all ${
-            hasActiveFilters
-              ? "bg-primary text-primary-foreground"
-              : "border-2 border-gray-300 bg-white text-gray-700"
-          } hover:shadow-xl`}
+          variant={hasActiveFilters ? "default" : "outline"}
+          size="icon"
+          className="fixed bottom-6 right-6 z-40 h-14 w-14 rounded-full shadow-lg hover:shadow-xl md:hidden"
           aria-label="Toggle filter panel"
           aria-expanded={isOpen}
         >
           <Filter className="w-6 h-6" />
           {activeFilterCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+            <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground">
               {activeFilterCount}
             </span>
           )}
-        </button>
+        </Button>
       )}
 
       {/* Collapsible Control Panel - Mobile */}
-      <Sheet open={isOpen && isMobile} onOpenChange={(open) => !open && onToggle()}>
+      <Sheet
+        open={isOpen && isMobile}
+        onOpenChange={(open) => !open && onToggle()}
+      >
         <SheetContent
           side="bottom"
           showCloseButton={false}
           className="max-h-[80vh] rounded-t-2xl border-x-0 border-b-0 px-0 pb-0 pt-0 md:hidden"
         >
-          <SheetHeader className="sticky top-0 z-10 rounded-t-2xl border-b border-gray-200 bg-white px-4 py-3">
+          <SheetHeader className="sticky top-0 z-10 rounded-t-2xl border-b border-gray-200 bg-white px-4 py-4">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Filter className="w-5 h-5 text-blue-600" />
                 <div>
                   <SheetTitle>More Filters</SheetTitle>
-                  <SheetDescription>Refine your restaurant lead list.</SheetDescription>
+                  <SheetDescription>
+                    Refine your restaurant lead list.
+                  </SheetDescription>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -238,71 +386,104 @@ export function ControlPanel({
                     Clear All
                   </Button>
                 ) : null}
-                <Button variant="ghost" size="icon" onClick={onToggle} className="h-8 w-8 rounded-full">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onToggle}
+                  className="h-8 w-8 rounded-full"
+                >
                   <X className="w-5 h-5" />
                 </Button>
               </div>
             </div>
           </SheetHeader>
 
-          <ScrollArea className="max-h-[calc(80vh-4.5rem)] px-4 py-3">
-            <div className="space-y-2.5">
+          <ScrollArea className="max-h-[calc(80vh-5.25rem)] px-4 py-4">
+            <div className="space-y-3">
               {/* Stage filters — multi-select OR within stage category */}
               {quickFilters && onQuickFilterChange && (
-                <div className="space-y-1.5">
-                  <h3 className="text-sm font-semibold text-gray-900">By Stage</h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {stageFilterConfig.map(({ key, tier, label, icon: Icon, tooltip }) => {
-                      const count = tierCounts[tier] ?? 0;
-                      return (
-                        <FilterChip
-                          key={key}
-                          label={count > 0 ? `${label} (${count})` : label}
-                          icon={Icon}
-                          active={isSecondaryFilterActive(key)}
-                          onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
-                          title={count === 0 ? `${tooltip} — no leads in this stage` : tooltip}
-                          disabled={count === 0}
-                          className="text-sm"
-                        />
-                      );
-                    })}
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    By Stage
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {stageFilterConfig.map(
+                      ({ key, tier, label, icon: Icon, tooltip }) => {
+                        const count = tierCounts[tier] ?? 0;
+                        return (
+                          <FilterChip
+                            key={key}
+                            label={count > 0 ? `${label} (${count})` : label}
+                            icon={Icon}
+                            active={isSecondaryFilterActive(key)}
+                            onClick={() =>
+                              onQuickFilterChange(
+                                key,
+                                !isSecondaryFilterActive(key),
+                              )
+                            }
+                            title={
+                              count === 0
+                                ? `${tooltip} — no leads in this stage`
+                                : tooltip
+                            }
+                            disabled={count === 0}
+                            className="text-sm"
+                          />
+                        );
+                      },
+                    )}
                   </div>
                 </div>
               )}
 
               {/* Secondary Quick Filters */}
               {quickFilters && onQuickFilterChange && (
-                <div className="space-y-1.5">
-                  <h3 className="text-sm font-semibold text-gray-900">Additional Filters</h3>
-                  <div className="flex flex-wrap gap-1.5">
-                    {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
-                      <FilterChip
-                        key={key}
-                        label={label}
-                        icon={Icon}
-                        active={isSecondaryFilterActive(key)}
-                        onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
-                        title={tooltip}
-                        className="text-sm"
-                      />
-                    ))}
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    Additional Filters
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {secondaryFilterConfig.map(
+                      ({ key, label, icon: Icon, tooltip }) => (
+                        <FilterChip
+                          key={key}
+                          label={label}
+                          icon={Icon}
+                          active={isSecondaryFilterActive(key)}
+                          onClick={() =>
+                            onQuickFilterChange(
+                              key,
+                              !isSecondaryFilterActive(key),
+                            )
+                          }
+                          title={tooltip}
+                          className="text-sm"
+                        />
+                      ),
+                    )}
                   </div>
                 </div>
               )}
 
               {/* Zip Code Filter Section */}
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
+              <div className="overflow-hidden rounded-lg border border-border">
                 <button
+                  type="button"
                   onClick={() => toggleSection("zipCode")}
-                  className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-gray-50 transition-colors bg-gray-50"
+                  className="flex w-full items-center justify-between bg-muted/50 p-3 transition-colors hover:bg-muted"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-900">Zip codes</span>
+                    <span className="font-semibold text-foreground">
+                      Zip codes
+                    </span>
                     {zipCode.length > 0 && (
-                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
+                      <Badge
+                        variant="secondary"
+                        className="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary hover:bg-primary/10"
+                      >
                         {zipCode.length} selected
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <ChevronDown
@@ -312,36 +493,27 @@ export function ControlPanel({
                   />
                 </button>
                 {expandedSections.zipCode && (
-                  <div className="space-y-2 border-t border-gray-200 p-2.5">
-                    <div className="space-y-1.5">
+                  <div className="space-y-3 border-t border-border p-3">
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-medium text-gray-700">
+                        <label className="text-xs font-medium text-muted-foreground">
                           Enter zip codes
                         </label>
                         {zipLimit !== Infinity && (
-                          <span className={`text-xs ${isAtLimit ? "text-amber-600 font-medium" : "text-gray-400"}`}>
+                          <span
+                            className={cn(
+                              "text-xs",
+                              isAtLimit
+                                ? "font-medium text-amber-600"
+                                : "text-muted-foreground",
+                            )}
+                          >
                             {zipCode.length}/{zipLimit}
                           </span>
                         )}
                       </div>
                       {showZipUpgradeCta ? (
-                        <Button
-                          asChild
-                          variant="outline"
-                          size="sm"
-                          className={ZIP_UPGRADE_BUTTON_CLASS}
-                        >
-                          <a href="/pricing" className="flex w-full items-center justify-center gap-1.5">
-                            <span className="text-[13px] leading-none" aria-hidden="true">🔒</span>
-                            <span>Upgrade to Max for {ZIP_UPGRADE_MAX} zips</span>
-                            <span
-                              className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-200/80 text-amber-900 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-amber-300"
-                              aria-hidden="true"
-                            >
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </span>
-                          </a>
-                        </Button>
+                        <ZipUpgradeButton />
                       ) : (
                         <>
                           <Input
@@ -353,9 +525,13 @@ export function ControlPanel({
                                 handleAddZipCodes();
                               }
                             }}
-                            placeholder={isAtLimit ? `${effectiveTier} plan limit reached` : "e.g., 90210 90211 90212"}
+                            placeholder={
+                              isAtLimit
+                                ? `${effectiveTier} plan limit reached`
+                                : "e.g., 90210 90211 90212"
+                            }
                             disabled={isAtLimit}
-                            className="h-9 text-sm"
+                            className="text-sm"
                           />
                           <div className="flex gap-2">
                             <Button
@@ -363,7 +539,7 @@ export function ControlPanel({
                               size="sm"
                               onClick={handleAddZipCodes}
                               disabled={isAtLimit}
-                              className="h-8 flex-1 text-xs"
+                              className="flex-1 text-xs"
                             >
                               Add
                             </Button>
@@ -378,30 +554,21 @@ export function ControlPanel({
                     </div>
 
                     {zipCode.length > 0 && (
-                      <div className="space-y-1.5">
-                        <p className="text-xs font-medium text-gray-700">
+                      <div className="space-y-2">
+                        <p className="text-xs font-medium text-muted-foreground">
                           Selected zip codes:
                         </p>
                         <div className={SELECTED_ZIP_GRID_CLASS}>
                           {zipCode.map((z) => (
-                            <div
+                            <ZipCodeBadge
                               key={z}
-                              className={SELECTED_ZIP_CHIP_CLASS}
-                            >
-                              <span className="col-start-2 shrink-0">{z}</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onZipCodeChange(
-                                    zipCode.filter((zc) => zc !== z)
-                                  )
-                                }
-                                className={SELECTED_ZIP_REMOVE_CLASS}
-                                aria-label={`Remove ${z}`}
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </div>
+                              zip={z}
+                              onRemove={() =>
+                                onZipCodeChange(
+                                  zipCode.filter((zc) => zc !== z),
+                                )
+                              }
+                            />
                           ))}
                         </div>
                         <Button
@@ -419,21 +586,19 @@ export function ControlPanel({
               </div>
 
               {/* Exclude Non-Commercial Filter - Mobile */}
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <label className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-gray-50 transition-colors bg-gray-50 cursor-pointer">
-                  <input
-                    type="checkbox"
+              <div className="overflow-hidden rounded-lg border border-border">
+                <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
+                  <Checkbox
                     checked={excludeNonCommercial}
-                    onChange={(e) =>
-                      onExcludeNonCommercialChange?.(e.target.checked)
+                    onCheckedChange={(checked) =>
+                      onExcludeNonCommercialChange?.(checked === true)
                     }
-                    className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
                   />
                   <div className="flex-1">
-                    <span className="font-semibold text-gray-900 text-sm">
+                    <span className="text-sm font-semibold text-foreground">
                       Exclude Non-Commercial
                     </span>
-                    <span className="text-xs text-gray-500 block mt-0.5">
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
                       Hide leads at residential and non-commercial addresses
                     </span>
                   </div>
@@ -442,30 +607,25 @@ export function ControlPanel({
 
               {/* Recently Added Filter Section - Mobile */}
               {recentlyAddedCount > 0 && mostRecentDate && (
-                <div className="border border-gray-200 rounded-lg overflow-hidden">
-                  <label className="w-full flex items-center gap-2 px-3 py-2.5 hover:bg-gray-50 transition-colors bg-gray-50 cursor-pointer">
-                    <input
-                      type="checkbox"
+                <div className="overflow-hidden rounded-lg border border-border">
+                  <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
+                    <Checkbox
                       checked={showRecentlyAdded}
-                      onChange={(e) =>
-                        onRecentlyAddedChange?.(e.target.checked)
+                      onCheckedChange={(checked) =>
+                        onRecentlyAddedChange?.(checked === true)
                       }
-                      className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
                     />
                     <div className="flex-1">
-                      <span className="font-semibold text-gray-900 text-sm">
+                      <span className="text-sm font-semibold text-foreground">
                         Recently Added
                       </span>
-                      <span className="text-xs text-gray-500 block mt-0.5">
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {recentlyAddedCount} restaurants added on{" "}
-                        {new Date(mostRecentDate).toLocaleDateString(
-                          "en-US",
-                          {
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          }
-                        )}
+                        {new Date(mostRecentDate).toLocaleDateString("en-US", {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
                       </span>
                     </div>
                   </label>
@@ -479,33 +639,44 @@ export function ControlPanel({
       {/* Desktop Collapsible Control Panel */}
       {isOpen && !isMobile && (
         <div className="bg-white">
-          <div className="space-y-3">
+          <div className="space-y-4">
             {/* Stage filters — top of the list, multi-select OR within stage */}
             {quickFilters && onQuickFilterChange && (
-              <div className="space-y-1.5">
-                <h3 className="text-sm font-semibold text-gray-900">By Stage</h3>
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-gray-900">
+                  By Stage
+                </h3>
                 <div className="flex flex-wrap gap-1.5">
-                  {stageFilterConfig.map(({ key, tier, label, icon: Icon, tooltip }) => {
-                    const count = tierCounts[tier] ?? 0;
-                    return (
-                      <FilterChip
-                        key={key}
-                        label={count > 0 ? `${label} (${count})` : label}
-                        icon={Icon}
-                        active={isSecondaryFilterActive(key)}
-                        onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
-                        title={tooltip}
-                        className={count === 0 ? "text-xs opacity-60" : "text-xs"}
-                      />
-                    );
-                  })}
+                  {stageFilterConfig.map(
+                    ({ key, tier, label, icon: Icon, tooltip }) => {
+                      const count = tierCounts[tier] ?? 0;
+                      return (
+                        <FilterChip
+                          key={key}
+                          label={count > 0 ? `${label} (${count})` : label}
+                          icon={Icon}
+                          active={isSecondaryFilterActive(key)}
+                          onClick={() =>
+                            onQuickFilterChange(
+                              key,
+                              !isSecondaryFilterActive(key),
+                            )
+                          }
+                          title={tooltip}
+                          className={
+                            count === 0 ? "text-xs opacity-60" : "text-xs"
+                          }
+                        />
+                      );
+                    },
+                  )}
                 </div>
               </div>
             )}
 
             {/* Secondary Quick Filters */}
             {quickFilters && onQuickFilterChange && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-gray-900">
                   Additional Filters
                   {activeSecondaryCount > 0 && (
@@ -515,58 +686,59 @@ export function ControlPanel({
                   )}
                 </h3>
                 <div className="flex flex-wrap gap-1.5">
-                  {secondaryFilterConfig.map(({ key, label, icon: Icon, tooltip }) => (
-                    <FilterChip
-                      key={key}
-                      label={label}
-                      icon={Icon}
-                      active={isSecondaryFilterActive(key)}
-                      onClick={() => onQuickFilterChange(key, !isSecondaryFilterActive(key))}
-                      title={tooltip}
-                      className="text-xs"
-                    />
-                  ))}
+                  {secondaryFilterConfig.map(
+                    ({ key, label, icon: Icon, tooltip }) => (
+                      <FilterChip
+                        key={key}
+                        label={label}
+                        icon={Icon}
+                        active={isSecondaryFilterActive(key)}
+                        onClick={() =>
+                          onQuickFilterChange(
+                            key,
+                            !isSecondaryFilterActive(key),
+                          )
+                        }
+                        title={tooltip}
+                        className="text-xs"
+                      />
+                    ),
+                  )}
                 </div>
               </div>
             )}
 
             {/* Zip Code Filter Section */}
-            <div className="space-y-1.5 border-t border-gray-200 pt-2.5">
+            <div className="space-y-2 border-t border-border pt-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-gray-900">
+                <h3 className="text-sm font-semibold text-foreground">
                   Zip codes
                   {zipCode.length > 0 && (
-                    <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                    <Badge
+                      variant="secondary"
+                      className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary hover:bg-primary/10"
+                    >
                       {zipCode.length} selected
-                    </span>
+                    </Badge>
                   )}
                 </h3>
                 {zipLimit !== Infinity && (
-                  <span className={`text-xs ${isAtLimit ? "text-amber-600 font-medium" : "text-gray-400"}`}>
+                  <span
+                    className={cn(
+                      "text-xs",
+                      isAtLimit
+                        ? "font-medium text-amber-600"
+                        : "text-muted-foreground",
+                    )}
+                  >
                     {zipCode.length}/{zipLimit}
                   </span>
                 )}
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {showZipUpgradeCta ? (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className={ZIP_UPGRADE_BUTTON_CLASS}
-                  >
-                    <a href="/pricing" className="flex w-full items-center justify-center gap-1.5">
-                      <span className="text-[13px] leading-none" aria-hidden="true">🔒</span>
-                      <span>Upgrade to Max for {ZIP_UPGRADE_MAX} zips</span>
-                      <span
-                        className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-200/80 text-amber-900 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-amber-300"
-                        aria-hidden="true"
-                      >
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </span>
-                    </a>
-                  </Button>
+                  <ZipUpgradeButton />
                 ) : (
                   <>
                     <Input
@@ -578,48 +750,43 @@ export function ControlPanel({
                           handleAddZipCodes();
                         }
                       }}
-                      placeholder={isAtLimit ? `${effectiveTier} plan limit reached` : "e.g., 90210 90211 90212"}
+                      placeholder={
+                        isAtLimit
+                          ? `${effectiveTier} plan limit reached`
+                          : "e.g., 90210 90211 90212"
+                      }
                       disabled={isAtLimit}
-                      className="h-9 text-sm"
+                      className="text-sm"
                     />
                     <Button
                       variant="default"
                       size="sm"
                       onClick={handleAddZipCodes}
                       disabled={isAtLimit}
-                      className="h-8 w-full text-xs"
+                      className="w-full text-xs"
                     >
                       Add Zip Code(s)
                     </Button>
                     {isAtLimit && (
-                    <p className="text-xs text-amber-600">
-                      Upgrade your plan for more zip codes.
-                    </p>
+                      <p className="text-xs text-amber-600">
+                        Upgrade your plan for more zip codes.
+                      </p>
                     )}
                   </>
                 )}
               </div>
 
               {zipCode.length > 0 && (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className={SELECTED_ZIP_GRID_CLASS}>
                     {zipCode.map((z) => (
-                      <div
+                      <ZipCodeBadge
                         key={z}
-                        className={SELECTED_ZIP_CHIP_CLASS}
-                      >
-                        <span className="col-start-2 shrink-0">{z}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onZipCodeChange(zipCode.filter((zc) => zc !== z))
-                          }
-                          className={SELECTED_ZIP_REMOVE_CLASS}
-                          aria-label={`Remove ${z}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
+                        zip={z}
+                        onRemove={() =>
+                          onZipCodeChange(zipCode.filter((zc) => zc !== z))
+                        }
+                      />
                     ))}
                   </div>
                   <Button
@@ -635,21 +802,20 @@ export function ControlPanel({
             </div>
 
             {/* Exclude Non-Commercial Filter */}
-            <div className="space-y-1.5 border-t border-gray-200 pt-2.5">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+            <div className="space-y-2 border-t border-border pt-3">
+              <label className="flex cursor-pointer items-start gap-3">
+                <Checkbox
                   checked={excludeNonCommercial}
-                  onChange={(e) =>
-                    onExcludeNonCommercialChange?.(e.target.checked)
+                  onCheckedChange={(checked) =>
+                    onExcludeNonCommercialChange?.(checked === true)
                   }
-                  className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
+                  className="mt-0.5"
                 />
                 <div>
-                  <h3 className="text-sm font-semibold text-gray-900">
+                  <h3 className="text-sm font-semibold text-foreground">
                     Exclude Non-Commercial
                   </h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Hide leads at residential and non-commercial addresses
                   </p>
                 </div>
@@ -658,21 +824,20 @@ export function ControlPanel({
 
             {/* Recently Added Filter Section */}
             {recentlyAddedCount > 0 && mostRecentDate && (
-              <div className="space-y-1.5 border-t border-gray-200 pt-2.5">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
+              <div className="space-y-2 border-t border-border pt-3">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <Checkbox
                     checked={showRecentlyAdded}
-                    onChange={(e) =>
-                      onRecentlyAddedChange?.(e.target.checked)
+                    onCheckedChange={(checked) =>
+                      onRecentlyAddedChange?.(checked === true)
                     }
-                    className="w-4 h-4 text-blue-600 rounded cursor-pointer accent-blue-600"
+                    className="mt-0.5"
                   />
                   <div>
-                    <h3 className="text-sm font-semibold text-gray-900">
+                    <h3 className="text-sm font-semibold text-foreground">
                       Recently Added
                     </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {recentlyAddedCount} restaurants added on{" "}
                       {new Date(mostRecentDate).toLocaleDateString("en-US", {
                         year: "numeric",
@@ -687,7 +852,7 @@ export function ControlPanel({
 
             {/* Clear All Button */}
             {hasActiveFilters && (
-              <div className="border-t border-gray-200 pt-2.5">
+              <div className="pt-3 border-t border-gray-200">
                 <Button
                   variant="ghost"
                   size="sm"

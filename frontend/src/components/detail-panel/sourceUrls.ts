@@ -18,15 +18,6 @@ function asString(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
-function asNumber(v: unknown): number | null {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string") {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
-}
-
 /* ─────────────────────────────────────────────────────────────────────
  *  Per-source URL templates
  *  ───────────────────────────────────────────────────────────────────── */
@@ -52,14 +43,30 @@ export function fbnFilingUrl(_record: Json): string | null {
   return null;
 }
 
-/** Google Maps — `cid` or `place_id` give a stable maps URL. */
+function asDigitString(v: unknown): string | null {
+  if (typeof v === "string") {
+    const text = v.trim();
+    return /^\d+$/.test(text) ? text : null;
+  }
+  if (typeof v === "number" && Number.isFinite(v) && Number.isSafeInteger(v)) {
+    return String(v);
+  }
+  return null;
+}
+
+/** Google Maps — `place_id` or `cid` give a stable maps URL. */
 export function googleMapsUrl(record: Json): string | null {
   const stored = asString(record.google_maps_url) ?? asString(record.url) ?? asString(record.maps_url);
   if (stored) return stored;
-  const cid = asNumber(record.cid);
-  if (cid != null) return `https://www.google.com/maps?cid=${cid}`;
   const placeId = asString(record.place_id);
   if (placeId) return `https://www.google.com/maps/place/?q=place_id:${placeId}`;
+  const cid = asDigitString(record.cid);
+  if (cid) return `https://www.google.com/maps?cid=${encodeURIComponent(cid)}`;
+  const query = [
+    asString(record.name) ?? asString(record.title) ?? asString(record.business_name),
+    asString(record.address) ?? asString(record.formatted_address),
+  ].filter(Boolean).join(" ");
+  if (query) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
   return null;
 }
 

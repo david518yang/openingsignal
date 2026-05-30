@@ -161,7 +161,10 @@ export default function PricingCard({
   const tierMatchesProfile =
     userTier === tier || (tier === "pro" && userTier === "basic");
   const isCurrentPlan =
-    isPaid && tierMatchesProfile && hasActiveSubscription && !hasBillingMismatch;
+    isPaid &&
+    tierMatchesProfile &&
+    hasActiveSubscription &&
+    !hasBillingMismatch;
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
   const cardHighlightClass = isFeatured
@@ -213,7 +216,9 @@ export default function PricingCard({
                 <span className="text-3xl font-bold text-slate-900 md:text-4xl">
                   ${showReferralPrice ? referralPrice : currentPrice}
                 </span>
-                <span className="text-xs md:text-sm font-medium text-slate-500">/mo</span>
+                <span className="text-xs md:text-sm font-medium text-slate-500">
+                  /mo
+                </span>
               </div>
               {showReferralPrice ? (
                 <div className="text-[11px] md:text-xs text-emerald-600 font-medium">
@@ -298,23 +303,28 @@ export default function PricingCard({
             {loading ? "..." : `Switch to ${isAnnual ? "Annual" : "Monthly"}`}
           </Button>
         ) : requiresSales ? (
-          <a
-            href={calendlyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Button
+            asChild
             className={cn(
-              "inline-flex w-full items-center justify-center rounded-lg py-1.5 text-center text-xs font-semibold text-white shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 md:rounded-xl md:py-2.5 md:text-sm",
+              "inline-flex h-auto w-full items-center justify-center rounded-lg py-1.5 text-center text-xs font-semibold text-white shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 md:rounded-xl md:py-2.5 md:text-sm",
               isMax
                 ? "bg-slate-950 hover:bg-slate-800 focus-visible:ring-slate-500/40"
                 : "bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-500/40"
             )}
           >
-            Talk to Sales
-          </a>
+            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+              Talk to Sales
+            </a>
+          </Button>
         ) : !isLoggedIn ? (
-          <a href="/sign-up" className="inline-flex items-center justify-center rounded-lg md:rounded-xl bg-emerald-600 py-1.5 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50 w-full">
-            {hasReferral && !isTeam ? "Select Plan" : "Start free month"}
-          </a>
+          <Button
+            asChild
+            className="h-auto w-full rounded-lg bg-emerald-600 py-1.5 text-center text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 hover:shadow-md md:rounded-xl md:py-2.5 md:text-sm"
+          >
+            <a href="/sign-up">
+              {hasReferral && !isTeam ? "Select Plan" : "Start free month"}
+            </a>
+          </Button>
         ) : isPaid ? (
           <Button
             type="button"
@@ -332,7 +342,11 @@ export default function PricingCard({
             disabled={loading}
             className="w-full rounded-lg md:rounded-xl bg-emerald-600 py-1.5 md:py-2.5 text-center text-xs md:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:opacity-50"
           >
-            {loading ? "..." : hasReferral && !isTeam ? "Get 50% Off" : "Start free month"}
+            {loading
+              ? "..."
+              : hasReferral && !isTeam
+                ? "Get 50% Off"
+                : "Start free month"}
           </Button>
         )}
       </CardFooter>

@@ -8,10 +8,37 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   initMixpanel,
   captureSource,
+  getAttributionProperties,
   identifyUser,
   resetMixpanelIdentity,
   trackEvent,
 } from "@/lib/mixpanel";
+
+function normalized(value: unknown) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function isPaidGoogleLanding(props: Record<string, unknown>) {
+  const source = normalized(props.utm_source);
+  const medium = normalized(props.utm_medium);
+  return (
+    Boolean(props.gclid || props.gbraid || props.wbraid) ||
+    (source === "google" && ["cpc", "paid", "paid_search", "ppc"].includes(medium)) ||
+    ["cpc", "paid", "paid_search", "ppc"].includes(medium)
+  );
+}
+
+function isNewsletterLanding(props: Record<string, unknown>) {
+  return normalized(props.utm_source) === "newsletter" || normalized(props.utm_medium) === "email";
+}
+
+function isOrganicGoogleLanding(props: Record<string, unknown>) {
+  if (isPaidGoogleLanding(props)) return false;
+  if (normalized(props.utm_medium) === "organic" && normalized(props.utm_source) === "google") return true;
+
+  const referrer = normalized(props.referrer);
+  return referrer.includes("google.") && !props.utm_source;
+}
 
 export default function MixpanelProvider() {
   const pathname = usePathname();
@@ -21,11 +48,40 @@ export default function MixpanelProvider() {
 
   useEffect(() => {
     initMixpanel();
-    captureSource();
+    const attribution = captureSource();
+    const params = new URLSearchParams(window.location.search);
+    const restaurantId = params.get("id") || params.get("restaurantId");
+    const landingProps: Record<string, unknown> = {
+      ...attribution,
+      page_path: window.location.pathname,
+      page_url: window.location.href,
+    };
+    if (document.referrer) {
+      landingProps.referrer = document.referrer;
+    }
+    if (restaurantId) {
+      landingProps.restaurant_id = restaurantId;
+    }
+
     trackEvent("Session Started", {
+      ...attribution,
       page: window.location.pathname,
       referrer: document.referrer,
     });
+
+    if (isPaidGoogleLanding(landingProps)) {
+      trackEvent("Google Ads Landing Opened", landingProps);
+    } else if (isOrganicGoogleLanding(landingProps)) {
+      trackEvent("Organic Search Landing Opened", landingProps);
+    }
+
+    if (isNewsletterLanding(landingProps)) {
+      trackEvent("Newsletter App Link Opened", landingProps);
+    }
+
+    if (window.location.pathname.startsWith("/restaurantmap") && restaurantId) {
+      trackEvent("Restaurant Deep Link Opened", landingProps);
+    }
   }, []);
 
   useEffect(() => {
@@ -84,6 +140,7 @@ export default function MixpanelProvider() {
     lastTrackedPageRef.current = pageKey;
 
     const props: Record<string, unknown> = {
+      ...getAttributionProperties(),
       page_path: pathname,
       page_url: window.location.href,
       page_title: document.title,

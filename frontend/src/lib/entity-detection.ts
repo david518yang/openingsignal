@@ -75,11 +75,6 @@ export function isLikelyEntityName(name: string): boolean {
     }
   }
 
-  // All caps with 3+ words is often an entity
-  if (name === name.toUpperCase() && name.split(/\s+/).length >= 3) {
-    return true;
-  }
-
   // Contains " - " followed by a role indicator
   if (/\s-\s(MEMBER|MANAGER|AGENT|ORGANIZER|SIGNATORY|TRUSTEE)$/i.test(name)) {
     return true;

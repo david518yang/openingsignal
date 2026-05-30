@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import type {
   LeadPhoto,
@@ -40,7 +41,6 @@ import {
   AlertTriangle,
   Rss,
   Briefcase,
-  MessageSquare,
   RefreshCw,
   Newspaper,
   MapPin,
@@ -320,6 +320,37 @@ function getEvidenceTheme(type: string): EvidenceTheme {
   return evidenceThemes[type] ?? FALLBACK_EVIDENCE_THEME;
 }
 
+// Card types that are dated regulatory/permit events. These are rendered on
+// the RestaurantTimeline (each as a discrete dot/event) and should NOT also
+// appear in the bottom Evidence feed — keep the bottom for content sources
+// (news articles, Instagram, web research, Yelp listing).
+const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
+  "ca_sos",
+  "abc_license",
+  "abc_licenses",
+  "building_permit",
+  "building_permits",
+  "health_inspection",
+  "business_license",
+  "fbn_filing",
+  "cub_entitlement",
+  "la_city_planning_case",
+  "sd_deh_permit",
+  "sd_county_deh_aca",
+  "sb_county_official",
+  "sd_city_dev_permit",
+  "chula_vista_building",
+  "chula_vista_planning",
+  "anaheim_planning",
+  "ceqanet_pdf",
+  "ceqa_cup",
+  "planning_entitlement",
+  "plan_check",
+  "kern_county_eh",
+  "glendale_energov",
+  "job_postings",
+]);
+
 type CanonicalEvidenceSource = Record<string, unknown> | null;
 
 interface NormalizedWebResearchSignal {
@@ -372,6 +403,42 @@ const toStringValue = (value: unknown): string | null => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 };
+
+const ABC_MONTH_ABBR: Record<string, string> = {
+  JAN: "01",
+  FEB: "02",
+  MAR: "03",
+  APR: "04",
+  MAY: "05",
+  JUN: "06",
+  JUL: "07",
+  AUG: "08",
+  SEP: "09",
+  SEPT: "09",
+  OCT: "10",
+  NOV: "11",
+  DEC: "12",
+};
+
+function normalizeEvidenceDate(value: unknown): string | null {
+  const raw = toStringValue(value);
+  if (!raw) return null;
+  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+  if (abc) {
+    const month = ABC_MONTH_ABBR[abc[2].toUpperCase()];
+    if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
+  }
+  const parsed = new Date(raw);
+  return Number.isFinite(parsed.getTime()) ? raw : null;
+}
+
+function firstDateValue(...values: unknown[]): string | null {
+  for (const value of values) {
+    const normalized = normalizeEvidenceDate(value);
+    if (normalized) return normalized;
+  }
+  return null;
+}
 
 const toRecordValue = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -893,10 +960,15 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
   const meta = item.secondaryMeta?.filter(Boolean) ?? [];
   const missing = item.missingFields?.filter(Boolean) ?? [];
+  const links = item.links?.filter((link) => link.url) ?? [];
+  const primaryLink = links[0]
+    ? { url: links[0].url, label: links[0].label }
+    : sourceHeaderLink(item.source, item.record);
+  const remainingLinks = links.slice(primaryLink && links[0]?.url === primaryLink.url ? 1 : 0);
 
   return (
     <div key={item.key}>
-      <CardHeader icon={item.icon} title={item.title} date={item.date} />
+      <CardHeader icon={item.icon} title={item.title} date={item.date} link={primaryLink} />
       {item.headline && (
         <p className="mb-1 text-sm font-medium leading-snug text-slate-950">
           {item.headline}
@@ -976,9 +1048,9 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           <span>Source missing {missing.slice(0, 3).join(", ")}</span>
         </p>
       )}
-      {(item.links?.length ?? 0) > 0 && (
+      {remainingLinks.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {item.links!.map((link) => (
+          {remainingLinks.map((link) => (
             <a
               key={`${item.key}-${link.url}`}
               href={link.url}
@@ -992,7 +1064,6 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           ))}
         </div>
       )}
-      <SourceLink source={item.source} record={item.record} />
     </div>
   );
 }
@@ -1407,6 +1478,7 @@ function normalizeBusinessLicenseRecord(
     : {};
   const licenseType = firstDisplayValue(
     license.license_type,
+    license.business_type,
     license.naics_description,
     laCityData.naics_description,
     laCityData.naics_code_description,
@@ -1426,7 +1498,7 @@ function normalizeBusinessLicenseRecord(
     laCityData.business_name,
     laCityData.dba_name
   );
-  const date = firstDisplayValue(
+  const actualDate = firstDisplayValue(
     license.application_date,
     license.issue_date,
     laCityData.location_start_date,
@@ -1434,6 +1506,9 @@ function normalizeBusinessLicenseRecord(
     firstNestedLic.issue_date,
     license.application_submitted_at
   );
+  const queryFromDate = firstDisplayValue(license.source_query_from_date, license.query_from_date);
+  const queryToDate = firstDisplayValue(license.source_query_to_date, license.query_to_date);
+  const date = actualDate ?? queryToDate ?? queryFromDate;
   const expirationDate = firstDisplayValue(
     license.expiration_date,
     license.expiry_date,
@@ -1445,8 +1520,27 @@ function normalizeBusinessLicenseRecord(
   );
   const portalLabel = formatPortalLabel(license.source_portal ?? laCityData.source_portal);
   const councilDistrict = firstDisplayValue(laCityData.council_district, license.council_district);
-  const status = firstDisplayValue(license.status, firstNestedLic.status);
-  const identifier = firstDisplayValue(license.license_number, firstNestedLic.license_number);
+  const status = firstDisplayValue(
+    license.status,
+    license.license_status,
+    firstNestedLic.status,
+    queryToDate || queryFromDate ? "recently listed" : undefined
+  );
+  const identifier = firstDisplayValue(
+    license.license_number,
+    license.account_num,
+    firstNestedLic.license_number
+  );
+  const queryWindow =
+    queryFromDate && queryToDate
+      ? `${formatDate(queryFromDate)}-${formatDate(queryToDate)}`
+      : queryToDate
+        ? `through ${formatDate(queryToDate)}`
+        : queryFromDate
+          ? `since ${formatDate(queryFromDate)}`
+          : null;
+  const portalDoesNotExposeLicenseNumber =
+    String(license.source_portal ?? "").toLowerCase().endsWith("_hdl");
 
   return {
     type: "business_license",
@@ -1472,12 +1566,13 @@ function normalizeBusinessLicenseRecord(
         : null,
     ]),
     secondaryMeta: [
-      date ? `Issued ${formatDate(date)}` : undefined,
+      actualDate ? `Issued ${formatDate(actualDate)}` : undefined,
+      !actualDate && queryWindow ? `Observed ${queryWindow}` : undefined,
       expirationDate ? `Expires ${formatDate(expirationDate)}` : undefined,
       councilDistrict ? `Council District ${councilDistrict}` : undefined,
     ].filter((value): value is string => Boolean(value)),
     missingFields: missingFieldLabels([
-      ["license number", identifier],
+      ["license number", portalDoesNotExposeLicenseNumber ? "not_applicable" : identifier],
       ["status", status],
       ["business name", headline],
       ["date", date],
@@ -1839,61 +1934,125 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
   };
 }
 
-function CardHeader({
+type EvidenceHeaderLink = {
+  url: string;
+  label: string;
+};
+
+function HeaderIconLink({
   icon: Icon,
+  iconSrc,
+  iconAlt = "",
+  link,
+  className,
+  iconClassName,
+  imageClassName = "h-4 w-4 object-contain",
+}: {
+  icon?: React.ComponentType<{ className?: string }>;
+  iconSrc?: string;
+  iconAlt?: string;
+  link?: EvidenceHeaderLink | null;
+  className: string;
+  iconClassName: string;
+  imageClassName?: string;
+}) {
+  const content = (
+    <>
+      {iconSrc ? (
+        <Image
+          src={iconSrc}
+          alt={iconAlt}
+          width={16}
+          height={16}
+          unoptimized
+          className={imageClassName}
+        />
+      ) : Icon ? (
+        <Icon className={iconClassName} />
+      ) : null}
+      {link && (
+        <ExternalLink className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-white p-[1px] text-slate-500 shadow-sm" />
+      )}
+    </>
+  );
+
+  if (!link) {
+    return <span className={className}>{content}</span>;
+  }
+
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={link.label}
+      title={link.label}
+      className={cn(className, "relative transition hover:scale-105 hover:ring-black/15")}
+    >
+      {content}
+    </a>
+  );
+}
+
+function sourceHeaderLink(
+  source: string,
+  record: Record<string, unknown> | null | undefined,
+  label?: string,
+): EvidenceHeaderLink | null {
+  const url = sourceRecordUrl(source, record ?? null);
+  if (!url) return null;
+  const txt = label ?? sourceLabel(source, record);
+  return {
+    url,
+    label: `View on ${txt}`,
+  };
+}
+
+function CardHeader({
+  icon,
+  iconSrc,
+  iconAlt = "",
   title,
   date,
+  action,
+  link,
 }: {
-  icon: React.ComponentType<{ className?: string }>;
+  icon?: React.ComponentType<{ className?: string }>;
+  iconSrc?: string;
+  iconAlt?: string;
   title: string;
   date?: string | null;
+  action?: React.ReactNode;
+  link?: EvidenceHeaderLink | null;
 }) {
   return (
     <div className="mb-2 flex items-start justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-[var(--evidence-icon-bg)] text-[var(--evidence-icon-color)] ring-1 ring-inset ring-black/5">
-          <Icon className="h-3.5 w-3.5" />
-        </span>
+        <HeaderIconLink
+          icon={icon}
+          iconSrc={iconSrc}
+          iconAlt={iconAlt}
+          link={link}
+          className="relative inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-[var(--evidence-icon-bg)] text-[var(--evidence-icon-color)] ring-1 ring-inset ring-black/5"
+          iconClassName="h-3.5 w-3.5"
+          imageClassName="h-4 w-4 object-contain"
+        />
         <span className="min-w-0 truncate text-xs font-semibold text-slate-900">
           {title}
         </span>
       </div>
-      {date && (
-        <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium text-slate-500">
-          <Calendar className="h-3 w-3" />
-          {formatDate(date)}
-        </span>
+      {(date || action) && (
+        <div className="flex flex-shrink-0 items-center gap-1.5">
+          {date && (
+            <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+              <Calendar className="h-3 w-3" />
+              {formatDate(date)}
+            </span>
+          )}
+          {action}
+        </div>
       )}
     </div>
-  );
-}
-
-/**
- * Source-attribution footer. Renders one small "View on [Agency] ↗" link
- * for the underlying record. Returns null if no URL is reconstructable.
- */
-function SourceLink({
-  source,
-  record,
-  label,
-}: {
-  source: string;
-  record: Record<string, unknown> | null | undefined;
-  label?: string;
-}) {
-  const url = sourceRecordUrl(source, record ?? null);
-  if (!url) return null;
-  const txt = label ?? sourceLabel(source, record);
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white/75 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
-    >
-      <ExternalLink className="h-3 w-3 flex-shrink-0" />
-      <span className="truncate">View on {txt}</span>
-    </a>
   );
 }
 
@@ -2110,9 +2269,9 @@ function InstagramPostImage({
 }
 
 // Theme tokens for the unified social-post header used across IG, press,
-// and RSS sources. Each kind paints the icon chip + the action pill in a
-// matching palette so the four sources share visual rhythm without losing
-// their identity. Keep these in sync with `evidenceThemes` above.
+// and RSS sources. Each kind paints the linked header icon in a matching
+// palette so the sources share visual rhythm without losing their identity.
+// Keep these in sync with `evidenceThemes` above.
 const SOCIAL_POST_KIND_THEME = {
   instagram: {
     icon: Instagram,
@@ -2170,23 +2329,34 @@ function SocialPostHeader({
 }) {
   const theme = SOCIAL_POST_KIND_THEME[kind];
   const Icon = theme.icon;
+  const iconSrc = kind === "instagram" ? "/icons/Instagram_icon.png" : undefined;
   const defaultActionLabel =
     kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
   const meta = [source, date ? formatDate(date) : null].filter(Boolean);
+  const headerLink = actionUrl
+    ? {
+        url: actionUrl,
+        label: actionLabel ?? defaultActionLabel,
+      }
+    : null;
 
   return (
     <div className="flex items-start justify-between gap-2">
       <div className="flex min-w-0 items-start gap-1.5">
-        <span
+        <HeaderIconLink
+          icon={Icon}
+          iconSrc={iconSrc}
+          iconAlt={kind === "instagram" ? "Instagram" : ""}
+          link={headerLink}
           className={cn(
-            "mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md ring-1",
+            "relative mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md ring-1",
             theme.chipBg,
             theme.chipText,
             theme.chipRing,
           )}
-        >
-          <Icon className="h-3 w-3" />
-        </span>
+          iconClassName="h-3 w-3"
+          imageClassName="h-3.5 w-3.5 object-contain"
+        />
         <div className="min-w-0">
           <div className="truncate text-[11px] font-semibold text-slate-900">
             {title}
@@ -2198,23 +2368,6 @@ function SocialPostHeader({
           )}
         </div>
       </div>
-      {actionUrl && (
-        <a
-          href={actionUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(
-            "inline-flex flex-shrink-0 items-center gap-1 rounded-full border bg-white/80 px-2 py-0.5 text-[10px] font-semibold transition",
-            theme.pillBorder,
-            theme.pillText,
-            theme.pillHoverBg,
-            theme.pillHoverBorder,
-          )}
-        >
-          {actionLabel ?? defaultActionLabel}
-          <ExternalLink className="h-2.5 w-2.5" />
-        </a>
-      )}
     </div>
   );
 }
@@ -2550,7 +2703,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="ca_sos">
-          <CardHeader icon={FileText} title="CA SOS Filing" date={sosFilingDate} />
+          <CardHeader
+            icon={FileText}
+            title="CA SOS Filing"
+            date={sosFilingDate}
+            link={sourceHeaderLink("ca_sos", evidenceSos)}
+          />
           {entityName && (
             <p className="text-sm font-medium text-gray-900 mb-1">
               {entityName}
@@ -2581,7 +2739,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 Filing Agent: {evidenceSos.filing_agent}
               </p>
             )}
-          <SourceLink source="ca_sos" record={evidenceSos} />
         </div>
       ),
     });
@@ -2834,14 +2991,41 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
     const licenseNum = lic.license_number || lic.license_no || lic.number;
-    const licenseType = lic.type || lic.license_type;
+    const licenseType = lic.type || lic.license_type || lic.license_type_description;
     const licenseStatus = lic.status || lic.license_status;
-    const filedDate = lic.filed_date || lic.file_date || lic.filing_date;
-    const issueDate = lic.issue_date || lic.issued_date;
-    const decisionDate = lic.status_date || lic.decision_date;
-    const bestDate = filedDate || issueDate || decisionDate;
+    const statusToken = String(
+      licenseStatus || lic.type_status || lic.lic_or_app || ""
+    ).toLowerCase();
+    const isPending =
+      statusToken.includes("pending") ||
+      String(lic.type_status || "").toUpperCase() === "PEND" ||
+      String(lic.lic_or_app || "").toUpperCase() === "APP";
+    const filedDate = firstDateValue(
+      lic.applied_date,
+      lic.application_date,
+      lic.application_status_date,
+      lic.filed_date,
+      lic.file_date,
+      lic.filing_date,
+      lic.status_date,
+      lic.decision_date
+    );
+    const issueDate = firstDateValue(
+      lic.issue_date,
+      lic.issued_date,
+      lic.original_issue_date
+    );
+    const reportDate = firstDateValue(
+      lic.report_date,
+      lic.abc_export_report_date,
+      lic.collected_at
+    );
+    const bestDate = isPending
+      ? filedDate || reportDate || issueDate
+      : issueDate || filedDate || reportDate;
     const primaryOwner = lic.primary_owner;
-    const expirationDate = lic.expiration_date;
+    const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
+    const cardTitle = isPending ? "ABC Application" : "ABC License";
 
     cards.push({
       type: "abc_license",
@@ -2849,7 +3033,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: idx,
       render: () => (
         <div key={`abc-${idx}`}>
-          <CardHeader icon={Wine} title="ABC License" date={bestDate} />
+          <CardHeader
+            icon={Wine}
+            title={cardTitle}
+            date={bestDate}
+            link={sourceHeaderLink("abc_licenses", lic)}
+          />
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {licenseNum && (
               <span className="text-gray-900 font-medium font-mono">
@@ -2872,13 +3061,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               Owner: {primaryOwner}
             </p>
           )}
-          {issueDate && (
-            <p className="text-[11px] text-gray-500 mt-0.5">
-              Issued: {formatDate(issueDate)}
-              {expirationDate && <> &middot; Expires: {formatDate(expirationDate)}</>}
-            </p>
+          {(filedDate || issueDate || expirationDate || reportDate) && (
+            <div className="mt-1 grid gap-0.5 text-[11px] text-gray-500">
+              {filedDate && (
+                <p>
+                  {isPending ? "Applied / status date" : "Filed"}: {formatDate(filedDate)}
+                </p>
+              )}
+              {issueDate && <p>Issued: {formatDate(issueDate)}</p>}
+              {expirationDate && <p>Expires: {formatDate(expirationDate)}</p>}
+              {reportDate && <p>ABC report: {formatDate(reportDate)}</p>}
+            </div>
           )}
-          <SourceLink source="abc_licenses" record={lic} />
         </div>
       ),
     });
@@ -2978,6 +3172,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             icon={Gavel}
             title="Zoning / Entitlement"
             date={cubEntitlement.filing_date}
+            link={sourceHeaderLink("cub_entitlement", cubEntitlement)}
           />
           <div className="flex items-center gap-2 flex-wrap text-xs mb-1">
             {cubEntitlement.case_number && (
@@ -3015,7 +3210,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {cubDescription && (
             <ExpandableDescription text={cubDescription} />
           )}
-          <SourceLink source="cub_entitlement" record={cubEntitlement} />
         </div>
       ),
     });
@@ -3066,7 +3260,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         ? String(rawGmapsPhone.number)
         : null;
     const gmapsWebsite = typeof (gmaps.website ?? gmaps.website_url) === "string" ? (gmaps.website ?? gmaps.website_url) : null;
-    const gmapsUrl = typeof (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) === "string" ? (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) : null;
+    const gmapsUrl = sourceRecordUrl("google_maps", gmaps);
     const rawGmapsAddress = gmaps.address ?? gmaps.formatted_address;
     const gmapsAddress = typeof rawGmapsAddress === "string" ? rawGmapsAddress : null;
     const gmapsName = typeof gmaps.name === "string" ? gmaps.name : null;
@@ -3087,7 +3281,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="gmaps">
-          <CardHeader icon={Store} title="Google Maps" />
+          <CardHeader
+            iconSrc="/icons/google-maps.png"
+            iconAlt="Google Maps"
+            title="Google Maps"
+            link={gmapsUrl ? { url: gmapsUrl, label: "View on Google Maps" } : null}
+          />
           {gmapsName && (
             <p className="mb-1 text-sm font-medium text-gray-900">
               {gmapsName}
@@ -3142,32 +3341,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {gmapsAddress && (
             <p className="text-[11px] text-gray-500 mt-0.5">{gmapsAddress}</p>
           )}
-          {(gmapsWebsite || gmapsUrl) && (
+          {gmapsWebsite && (
             <div className="flex items-center gap-2 mt-1 flex-wrap">
-              {gmapsWebsite && (
-                <a
-                  href={String(gmapsWebsite).startsWith("http") ? gmapsWebsite : `https://${gmapsWebsite}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
-                >
-                  <Globe2 className="w-3 h-3" />
-                  Website
-                  <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-                </a>
-              )}
-              {gmapsUrl && (
-                <a
-                  href={gmapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
-                >
-                  <Store className="w-3 h-3" />
-                  Google Maps
-                  <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-                </a>
-              )}
+              <a
+                href={String(gmapsWebsite).startsWith("http") ? gmapsWebsite : `https://${gmapsWebsite}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+              >
+                <Globe2 className="w-3 h-3" />
+                Website
+                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+              </a>
             </div>
           )}
           {closedBusinesses.length > 0 && (
@@ -3278,7 +3463,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: isPositive ? -1 : 0, // show predecessor_closed before match_open cards
       render: () => (
         <div key="yelp_listing">
-          <CardHeader icon={MessageSquare} title="Yelp" />
+          <CardHeader
+            iconSrc="/icons/yelp_icon.svg"
+            iconAlt="Yelp"
+            title="Yelp"
+            link={yelpUrl ? { url: yelpUrl, label: "View on Yelp" } : null}
+          />
           {/* Verdict banner — color-coded for turnover / kill-review signals */}
           {yelpVerdict && (
             <div className={cn("mt-1 flex items-start gap-1.5 rounded border px-2 py-1 text-[11px]", bannerClass)}>
@@ -3357,21 +3547,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   {yelpVeryEstablished ? ", established 5yr+" : yelpEstablished ? ", established 1yr+" : " — fresh"})
                 </span>
               )}
-            </div>
-          )}
-
-          {yelpUrl && (
-            <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-              <a
-                href={yelpUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
-              >
-                <MessageSquare className="w-3 h-3" />
-                View on Yelp
-                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-              </a>
             </div>
           )}
         </div>
@@ -3668,7 +3843,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="fbn-filing">
-          <CardHeader icon={ScrollText} title="FBN Filing" date={filedDate} />
+          <CardHeader
+            icon={ScrollText}
+            title="FBN Filing"
+            date={filedDate}
+            link={sourceHeaderLink("fbn_filing", fbn)}
+          />
           {businessName && (
             <p className="text-sm font-medium text-gray-900 mb-1">{businessName}</p>
           )}
@@ -3692,7 +3872,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {registeredOwner && (
             <p className="text-[11px] text-gray-500 mt-1">Owner: {registeredOwner}</p>
           )}
-          <SourceLink source="fbn_filing" record={fbn} />
         </div>
       ),
     });
@@ -3866,23 +4045,22 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const siteUrl = websiteEvidence.url;
 
     if (siteUrl) {
+      const siteHref = String(siteUrl).startsWith("http") ? String(siteUrl) : `https://${siteUrl}`;
+      const siteDisplay = String(siteUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
       cards.push({
         type: "website",
         date: null,
         sortOrder: 0,
         render: () => (
           <div key="website">
-            <CardHeader icon={Globe2} title="Website" />
-            <a
-              href={String(siteUrl).startsWith("http") ? siteUrl : `https://${siteUrl}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] hover:border-cyan-300 transition-colors"
-            >
-              <Globe2 className="w-3.5 h-3.5 flex-shrink-0" />
-              <span className="truncate">{String(siteUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
-              <ExternalLink className="w-3 h-3 opacity-75 flex-shrink-0" />
-            </a>
+            <CardHeader
+              icon={Globe2}
+              title="Website"
+              link={{ url: siteHref, label: "Open website" }}
+            />
+            <p className="truncate text-[11px] font-medium text-cyan-800">
+              {siteDisplay}
+            </p>
           </div>
         ),
       });
@@ -4011,6 +4189,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
     const hasSocialEntries = wpSocialMedia && Object.keys(wpSocialMedia).length > 0;
     const hasContent = wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0 || wpVerifiedSources.length > 0 || wpEmails.length > 0 || wpSearchQuality != null;
+    const wpWebsiteHref = wpWebsite
+      ? String(wpWebsite).startsWith("http")
+        ? String(wpWebsite)
+        : `https://${wpWebsite}`
+      : null;
+    const wpWebsiteDisplay = wpWebsite
+      ? String(wpWebsite).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")
+      : null;
 
     if (hasContent) {
       cards.push({
@@ -4019,18 +4205,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         sortOrder: 0,
         render: () => (
           <div key="web-presence" className="space-y-1.5">
-            <CardHeader icon={Globe} title="Web Presence" />
+            <CardHeader
+              icon={Globe}
+              title="Web Presence"
+              link={wpWebsiteHref ? { url: wpWebsiteHref, label: "Open website" } : null}
+            />
             {wpWebsite && (
-              <a
-                href={String(wpWebsite).startsWith("http") ? wpWebsite : `https://${wpWebsite}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] hover:border-emerald-300 transition-colors w-full min-w-0"
-              >
-                <Globe2 className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="truncate font-medium">{String(wpWebsite).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}</span>
-                <ExternalLink className="w-3 h-3 opacity-75 flex-shrink-0" />
-              </a>
+              <p className="truncate text-[11px] font-medium text-emerald-800">
+                {wpWebsiteDisplay}
+              </p>
             )}
             {hasSocialEntries && (
               <div className="flex flex-wrap gap-1.5">
@@ -4768,6 +4951,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         ? String(phone.number)
                         : "";
                   if (!phoneStr) return null;
+                  const phoneSource =
+                    phone && typeof phone === "object" && typeof phone.source === "string"
+                      ? formatPortalLabel(phone.source.replace(/^quality_gate:/, ""))
+                      : null;
                   const digits = phoneStr.replace(/\D/g, "");
                   const display =
                     digits.length === 10
@@ -4776,14 +4963,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         ? `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`
                         : phoneStr;
                   return (
-                    <a
-                      key={idx}
-                      href={`tel:${digits}`}
-                      className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline"
-                    >
-                      <Phone className="w-3 h-3" />
-                      {display}
-                    </a>
+                    <div key={idx} className="space-y-0.5">
+                      <a
+                        href={`tel:${digits}`}
+                        className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline"
+                      >
+                        <Phone className="w-3 h-3" />
+                        {display}
+                      </a>
+                      {phoneSource && (
+                        <p className="pl-4 text-[10px] text-slate-400">
+                          Source: {phoneSource}
+                        </p>
+                      )}
+                    </div>
                   );
                 }
               )}
@@ -5008,7 +5201,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="ceqa-cup">
-          <CardHeader icon={Gavel} title="CEQA Filing" date={submittedDate} />
+          <CardHeader
+            icon={Gavel}
+            title="CEQA Filing"
+            date={submittedDate}
+            link={sourceHeaderLink("ceqa_cup", ceqa)}
+          />
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {docType && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-700 border border-violet-200">
@@ -5033,7 +5231,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             <p className="text-[11px] text-gray-500 mt-0.5">Lead agency: {leadAgency}</p>
           )}
           {projectDesc && <ExpandableDescription text={projectDesc} />}
-          <SourceLink source="ceqa_cup" record={ceqa} />
         </div>
       ),
     });
@@ -5057,7 +5254,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="planning-entitlement">
-          <CardHeader icon={Gavel} title="Planning Entitlement" date={top.application_date} />
+          <CardHeader
+            icon={Gavel}
+            title="Planning Entitlement"
+            date={top.application_date}
+            link={sourceHeaderLink("planning_entitlement", planning)}
+          />
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {top.app_type && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-700 border border-violet-200">
@@ -5084,7 +5286,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               + {cases.length - 1} more case{cases.length > 2 ? "s" : ""} at this address
             </p>
           )}
-          <SourceLink source="planning_entitlement" record={planning} />
         </div>
       ),
     });
@@ -5161,6 +5362,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       const ceqaId = toStringValue(item.ceqa_id);
       const phone = toStringValue(item.applicant_phone);
       const email = toStringValue(item.applicant_email);
+      const href = url
+        ? String(url).startsWith("http")
+          ? String(url)
+          : `https://${url}`
+        : null;
+      const isInstagramPressPost = key === "instagram_press_post";
 
       cards.push({
         type: key,
@@ -5168,7 +5375,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         sortOrder: 0,
         render: () => (
           <div key={`${key}-${i}`}>
-            <CardHeader icon={Icon} title={itemTitle || title} date={date} />
+            <CardHeader
+              icon={Icon}
+              iconSrc={isInstagramPressPost ? "/icons/Instagram_icon.png" : undefined}
+              iconAlt={isInstagramPressPost ? "Instagram" : ""}
+              title={itemTitle || title}
+              date={date}
+              link={href ? { url: href, label: `Open ${itemTitle || title}` } : null}
+            />
             {publisher && (
               <p className="text-[11px] text-gray-500 mb-1">
                 <span className="font-medium">{publisher}</span>
@@ -5206,9 +5420,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             {summary && (
               <p className="text-[11px] text-gray-700 leading-relaxed mt-1 line-clamp-3">{summary}</p>
             )}
-            {url && (
+            {href && !isInstagramPressPost && (
               <a
-                href={String(url).startsWith("http") ? String(url) : `https://${url}`}
+                href={href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 mt-1.5 text-[11px] text-blue-700 hover:underline"
@@ -5240,7 +5454,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: idx,
       render: () => (
         <div key={`pv-blog-${idx}`}>
-          <CardHeader icon={Rss} title="Local Web Mention" date={date} />
+          <CardHeader
+            icon={Rss}
+            title="Local Web Mention"
+            date={date}
+            link={sourceHeaderLink("pv_blogs", entry)}
+          />
           {businessName && (
             <p className="mb-1 text-sm font-medium text-slate-950">
               {businessName}
@@ -5258,7 +5477,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               <span className="truncate">{address}</span>
             </p>
           )}
-          <SourceLink source="pv_blogs" record={entry} />
         </div>
       ),
     });
@@ -5273,7 +5491,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => (
         <div key="burbank-econdev">
-          <CardHeader icon={Rss} title="Burbank EconDev" date={econdev.scraped_at} />
+          <CardHeader
+            icon={Rss}
+            title="Burbank EconDev"
+            date={econdev.scraped_at}
+            link={sourceHeaderLink("burbank_econdev", econdev)}
+          />
           {econdev.name && (
             <p className="text-sm font-medium text-gray-900 mb-1">{econdev.name}</p>
           )}
@@ -5285,7 +5508,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {econdev.address && (
             <p className="text-[11px] text-gray-500 mt-1">{econdev.address}</p>
           )}
-          <SourceLink source="burbank_econdev" record={econdev} />
         </div>
       ),
     });
@@ -5308,7 +5530,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 1,
       render: () => (
         <div key="sd_deh">
-          <CardHeader icon={ClipboardCheck} title="SD County DEH Permit" date={dehDate} />
+          <CardHeader
+            icon={ClipboardCheck}
+            title="SD County DEH Permit"
+            date={dehDate}
+            link={sourceHeaderLink("sd_county_deh_aca", sdDehAca)}
+          />
           <p className="text-sm font-medium text-slate-900 mb-1">{recordId}</p>
           <div className="flex items-center gap-2 flex-wrap text-[11px]">
             {status && (
@@ -5327,7 +5554,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               </span>
             )}
           </div>
-          <SourceLink source="sd_county_deh_aca" record={sdDehAca} />
         </div>
       ),
     });
@@ -5347,7 +5573,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 2,
       render: () => (
         <div key="sb_official">
-          <CardHeader icon={HeartPulse} title="SB County Health Permit" date={inspDate} />
+          <CardHeader
+            icon={HeartPulse}
+            title="SB County Health Permit"
+            date={inspDate}
+            link={sourceHeaderLink("sb_county_official", sbOfficial)}
+          />
           <p className="text-sm font-medium text-slate-900 mb-1">
             {sbOfficial.facility_name || `Facility ${sbOfficial.facility_id}`}
           </p>
@@ -5359,7 +5590,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               <span className="text-slate-500">{insps.length} inspections</span>
             )}
           </div>
-          <SourceLink source="sb_county_official" record={sbOfficial} />
         </div>
       ),
     });
@@ -5376,7 +5606,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 1,
       render: () => (
         <div key="sd_city_permit">
-          <CardHeader icon={HardHat} title="SD City Building Permit" date={permitDate} />
+          <CardHeader
+            icon={HardHat}
+            title="SD City Building Permit"
+            date={permitDate}
+            link={sourceHeaderLink("sd_city_dev_permit", sdCity)}
+          />
           <p className="text-sm font-medium text-slate-900 mb-1">
             {sdCity.approval_id || sdCity.permit_number}
           </p>
@@ -5397,7 +5632,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               <span className="text-slate-500">holder: {String(sdCity.permit_holder)}</span>
             )}
           </div>
-          <SourceLink source="sd_city_dev_permit" record={sdCity} />
         </div>
       ),
     });
@@ -5422,7 +5656,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 2,
       render: () => (
         <div key={sourceCopy}>
-          <CardHeader icon={Icon} title={labelMap[sourceCopy]} date={evDate} />
+          <CardHeader
+            icon={Icon}
+            title={labelMap[sourceCopy]}
+            date={evDate}
+            link={sourceHeaderLink(sourceCopy, evCopy)}
+          />
           <p className="text-sm font-medium text-slate-900 mb-1">
             {evCopy.record_number}
           </p>
@@ -5440,7 +5679,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               />
             </div>
           )}
-          <SourceLink source={sourceCopy} record={evCopy} />
         </div>
       ),
     });
@@ -5460,7 +5698,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 }
 
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  const cards = buildEvidenceFeed(restaurant);
+  // Filter out timeline-event cards (permits, licenses, inspections, filings)
+  // — those are rendered on the RestaurantTimeline. The bottom Evidence feed
+  // holds content-type sources (news articles, Instagram, web research, Yelp).
+  const cards = buildEvidenceFeed(restaurant).filter(
+    (card) => !TIMELINE_EVENT_CARD_TYPES.has(card.type)
+  );
 
   if (cards.length === 0) {
     return (

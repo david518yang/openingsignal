@@ -51,7 +51,7 @@ function M(
   id: string,
   status: LeadStatus,
   latitude: number,
-  longitude: number
+  longitude: number,
 ): MarkerLead {
   return { id, status, coordinates: { latitude, longitude } };
 }
@@ -210,18 +210,20 @@ export function HeroMap({ onReady }: HeroMapProps) {
 
   const leads = useMemo<LeadCard[]>(
     () =>
-      showcaseLeads.map((lead): LeadCard => ({
-        id: lead.id,
-        restaurantName: lead.shortName,
-        ownerName: lead.contactName,
-        ownerPhone: lead.mapPhone,
-        neighborhood: lead.neighborhood,
-        status: lead.status,
-        sources: lead.sources,
-        estimatedOpening: lead.openingWindow,
-        coordinates: lead.coordinates,
-      })),
-    []
+      showcaseLeads.map(
+        (lead): LeadCard => ({
+          id: lead.id,
+          restaurantName: lead.shortName,
+          ownerName: lead.contactName,
+          ownerPhone: lead.mapPhone,
+          neighborhood: lead.neighborhood,
+          status: lead.status,
+          sources: lead.sources,
+          estimatedOpening: lead.openingWindow,
+          coordinates: lead.coordinates,
+        }),
+      ),
+    [],
   );
 
   const activeLead = leads[activeIndex] ?? leads[0];
@@ -242,7 +244,7 @@ export function HeroMap({ onReady }: HeroMapProps) {
       })),
       type: "FeatureCollection" as const,
     }),
-    []
+    [],
   );
 
   useEffect(() => {
@@ -251,7 +253,7 @@ export function HeroMap({ onReady }: HeroMapProps) {
     const hideTimer = window.setTimeout(() => setShowCard(false), 4000);
     const nextTimer = window.setTimeout(
       () => setActiveIndex((prev) => (prev + 1) % leads.length),
-      4500
+      4500,
     );
     return () => {
       window.clearTimeout(hideTimer);
@@ -278,11 +280,12 @@ export function HeroMap({ onReady }: HeroMapProps) {
       setMapError(
         (prev) =>
           prev ||
-          "Map is taking longer than expected to load. Please wait or refresh the page."
+          "Map is taking longer than expected to load. Please wait or refresh the page.",
       );
-    }, 15000);
+      onReady?.();
+    }, 3500);
     return () => window.clearTimeout(timeout);
-  }, [token, mapLoaded]);
+  }, [token, mapLoaded, onReady]);
 
   if (!token) {
     return (
@@ -354,7 +357,8 @@ export function HeroMap({ onReady }: HeroMapProps) {
           }}
           onError={(event) => {
             setMapError(
-              event?.error?.message || "Map failed to load. Check Mapbox token."
+              event?.error?.message ||
+                "Map failed to load. Check Mapbox token.",
             );
             onReady?.();
           }}

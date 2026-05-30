@@ -1,3 +1,8 @@
+import {
+  collectNormalizedPersonContacts,
+  normalizePersonContact,
+} from "@/lib/person-contacts";
+
 export interface Person {
   name: string;
   roles?: string[];
@@ -13,6 +18,10 @@ export interface Person {
   retrieved_at?: string | null;
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
+  contact_sources?: string[];
+  contact_name_quality?: "person" | "unknown_person";
+  raw_name?: string | null;
+  normalization_warnings?: string[];
 }
 
 export function formatDate(dateStr: string | null | undefined): string {
@@ -293,6 +302,9 @@ function toStringOrNull(value: unknown): string | null {
 
 // Normalize any raw person to Person interface
 export function toPerson(p: any, defaultRole?: string): Person {
+  const normalized = normalizePersonContact(p, { defaultRole });
+  if (normalized) return normalized;
+
   return {
     name: typeof p.name === "string" ? p.name : String(p.name || "Unknown"),
     roles: Array.isArray(p.roles) ? p.roles : undefined,
@@ -309,38 +321,7 @@ export function toPerson(p: any, defaultRole?: string): Person {
   };
 }
 
-// Collect all people from restaurant.people + evidence.abc_key_people.
-// When duplicate names are found, prefer the enriched version (has retrieved_at).
+// Collect person contacts only. Phone-only records live in phone_numbers.
 export function collectAllPeople(restaurant: any): Person[] {
-  const allPeople: Person[] = [];
-  const evidence = restaurant.evidence as any;
-
-  const addPerson = (raw: any, defaultRole?: string) => {
-    if (!raw?.name) return;
-    const existingIdx = allPeople.findIndex(
-      (p) => p.name.toUpperCase() === raw.name.toUpperCase()
-    );
-    if (existingIdx >= 0) {
-      // Prefer the enriched version
-      const existing = allPeople[existingIdx];
-      if (!existing.retrieved_at && raw.retrieved_at) {
-        allPeople[existingIdx] = toPerson(raw, defaultRole);
-      }
-    } else {
-      allPeople.push(toPerson(raw, defaultRole));
-    }
-  };
-
-  // People column (primary source)
-  if (Array.isArray(restaurant.people)) {
-    restaurant.people.forEach((person: any) => addPerson(person));
-  }
-
-  // ABC key people (from evidence)
-  const abcKeyPeople = Array.isArray(evidence?.abc_key_people)
-    ? evidence.abc_key_people
-    : [];
-  abcKeyPeople.forEach((person: any) => addPerson(person));
-
-  return allPeople;
+  return collectNormalizedPersonContacts(restaurant);
 }
