@@ -517,15 +517,22 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       setVisibleCardCount(CARDS_PER_BATCH);
       setPins([]);
       setRestaurants([]);
+      setTotalRestaurants(0);
+
+      if (selectedFilters.zip_code.length === 0) {
+        if (!hasLoadedInitialZipOptions) {
+          setFilterOptions({ zip_code_options: profileZipCodes });
+          setHasLoadedInitialZipOptions(true);
+        }
+        setLoading(false);
+        return;
+      }
 
       try {
         const supabase = getSupabaseClient();
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
-        const zipFilters =
-          selectedFilters.zip_code.length > 0
-            ? selectedFilters.zip_code
-            : undefined;
+        const zipFilters = selectedFilters.zip_code;
 
         // Phase 1: Fetch lightweight pins for ALL restaurants (fast — no evidence)
         // and first page of detailed cards in parallel. Both endpoints need
@@ -621,6 +628,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   const handleLoadMore = async () => {
     if (loading || isLoadingMore || !hasMoreOnServer) return;
+    if (selectedFilters.zip_code.length === 0) return;
 
     setIsLoadingMore(true);
     setError(null);
@@ -635,10 +643,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         {
           page: nextServerPage,
           per_page: LEADS_PER_PAGE,
-          zip_code:
-            selectedFilters.zip_code.length > 0
-              ? selectedFilters.zip_code
-              : undefined,
+          zip_code: selectedFilters.zip_code,
         },
         accessToken
       );
@@ -1791,7 +1796,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       )}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-96 p-3 bg-white border-gray-300">
+                  <PopoverContent className="w-[calc(100vw-2rem)] max-w-[28rem] p-3 bg-white border-gray-300">
                     <ControlPanel
                       isOpen={true}
                       onToggle={() => {}}

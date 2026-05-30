@@ -1,4 +1,4 @@
-import type { RestaurantEmail } from "@/lib/restaurant-contacts";
+import type { RestaurantEmail, RestaurantPhoneNumber } from "@/lib/restaurant-contacts";
 
 // The app no longer depends on an external backend base URL.
 // All API calls should target Next.js Route Handlers (same-origin).
@@ -56,12 +56,7 @@ export interface IndustryOpportunitiesJson {
   lead_summary: string;
 }
 
-export interface PhoneNumberRecord {
-  number: string;
-  source?: string;
-  person_name?: string | null;
-  notes?: string | null;
-}
+export type PhoneNumberRecord = RestaurantPhoneNumber;
 
 export type MediaFeedSignalType =
   | "coming_soon"
@@ -278,6 +273,18 @@ export interface RestaurantPin {
   estimated_opening_end: string | null;
   location_start_date: string | null;
   created_at: string | null;
+  operational_status: string | null;
+  signal_sos?: string | boolean | null;
+  signal_health_inspection?: string | boolean | null;
+  signal_abc_license?: string | boolean | null;
+  signal_building_permit?: string | boolean | null;
+  signal_business_license?: string | boolean | null;
+  signal_grand_opening?: boolean | null;
+  signal_web_presence?: string | boolean | null;
+  signal_instagram?: string | boolean | null;
+  signal_facebook?: string | boolean | null;
+  signal_yelp?: string | boolean | null;
+  signal_website?: string | boolean | null;
 }
 
 export interface RestaurantPinsResponse {
@@ -585,23 +592,48 @@ export class ContactEnrichmentUpgradeRequiredError extends Error {
   }
 }
 
+export class ContactEnrichmentTimeoutError extends Error {
+  constructor() {
+    super("CONTACT_ENRICHMENT_TIMEOUT");
+    this.name = "ContactEnrichmentTimeoutError";
+  }
+}
+
+const CONTACT_ENRICHMENT_TIMEOUT_MS = 45000;
+
 export async function enrichContact(
   params: { restaurantId: string | number; personName: string },
-  accessToken?: string
+  accessToken?: string,
+  options: { timeoutMs?: number } = {}
 ): Promise<ContactEnrichmentResult> {
   const headers: HeadersInit = { "Content-Type": "application/json" };
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
 
-  const response = await fetch("/api/pdl/enrich", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      restaurantId: params.restaurantId,
-      personName: params.personName,
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? CONTACT_ENRICHMENT_TIMEOUT_MS;
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
+
+  try {
+    response = await fetch("/api/pdl/enrich", {
+      method: "POST",
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        restaurantId: params.restaurantId,
+        personName: params.personName,
+      }),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new ContactEnrichmentTimeoutError();
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     const errorBody = await response.text();

@@ -4,6 +4,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import {
+  collectNormalizedPersonContacts,
+  mergePersonContacts,
+  normalizePersonContact,
+} from "@/lib/person-contacts";
+import {
   callPeopleDataLabsEnrichment,
   callPeopleDataLabsIdentify,
   validatePhoneWithTrestle,
@@ -42,7 +47,7 @@ interface SearchbugResult {
   };
 }
 
-type EnrichmentAccessTier = "basic" | "pro" | "trial" | "team" | "free" | null;
+type EnrichmentAccessTier = "basic" | "pro" | "max" | "trial" | "team" | "free" | null;
 
 type EnrichmentAccessProfile = {
   tier?: string | null;
@@ -54,19 +59,6 @@ interface PriorContactAccess {
   exists: boolean;
   hasDirectContact: boolean;
   personName?: string;
-}
-
-function parseJsonSafe(value: unknown) {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "object") return value;
-  if (typeof value !== "string") return null;
-  const s = value.trim();
-  if (!s) return null;
-  try {
-    return JSON.parse(s);
-  } catch {
-    return null;
-  }
 }
 
 function readName(value: unknown): string {
@@ -291,6 +283,7 @@ function normalizeTier(value: unknown): EnrichmentAccessTier {
   if (
     normalized === "basic" ||
     normalized === "pro" ||
+    normalized === "max" ||
     normalized === "trial" ||
     normalized === "team" ||
     normalized === "free"
@@ -305,7 +298,7 @@ function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
   if (profile.team_id) return true;
 
   const tier = normalizeTier(profile.tier);
-  if (tier !== "basic" && tier !== "pro" && tier !== "team" && tier !== "trial") return false;
+  if (tier !== "basic" && tier !== "pro" && tier !== "max" && tier !== "team" && tier !== "trial") return false;
 
   return hasActiveSubscriptionStatus(profile.subscription_status);
 }
@@ -314,6 +307,7 @@ function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
   if (!profile) return 5;
   const tier = normalizeTier(profile.tier);
   if (profile.team_id || tier === "team") return 15;
+  if (tier === "max") return 30;
   if (tier === "pro" || tier === "basic" || tier === "trial") return 10;
   return 5;
 }
@@ -785,20 +779,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
     }
 
-    const toArray = (v: unknown): JsonRecord[] => {
-      const parsed = parseJsonSafe(v);
-      return Array.isArray(parsed)
-        ? parsed.filter((item): item is JsonRecord => Boolean(item && typeof item === "object"))
-        : [];
-    };
-
+    const canonicalPeople = collectNormalizedPersonContacts({
+      people: restaurant.people,
+      evidence: (restaurant as JsonRecord).evidence,
+    }).map((contact) => ({ ...contact })) as JsonRecord[];
     const sources: { key: string; list: JsonRecord[] }[] = [
-      { key: "people", list: toArray(restaurant.people) },
+      { key: "people", list: canonicalPeople },
     ];
 
     const found = findPersonInSources(sources, String(personName));
-    const sourceColumn = found?.source.key ?? null;
-    const people = found?.source.list ?? null;
+    const sourceColumn = "people";
+    const people = canonicalPeople;
     const personIndex = found?.index ?? -1;
     const localMatchMode = found?.mode ?? "no_local_record";
 
@@ -1432,12 +1423,10 @@ export async function POST(request: NextRequest) {
       bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0;
     const foundDirectContact = hasDirectContact(bestPhone, bestEmail);
 
-    if (sourceColumn && people && personIndex >= 0) {
-      people[personIndex] = {
-        name: person.name,
-        roles: person.roles,
-        role: person.role,
-        address: person.address,
+    const normalizedEnrichedContact = normalizePersonContact(
+      {
+        ...person,
+        name: person.name || personName,
         phone: bestPhone || null,
         email: bestEmail || null,
         phone_type: bestPhoneType || null,
@@ -1448,14 +1437,41 @@ export async function POST(request: NextRequest) {
         retrieved_at: lookedUpAt,
         verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
         provider_agreement: providerAgreement,
-      };
+        contact_sources: [...responseSources, "provider_lookup"],
+      },
+      { source: "provider_lookup", normalizedAt: lookedUpAt }
+    );
+
+    const shouldPersistContact = Boolean(found || foundDirectContact);
+    if (sourceColumn && people && normalizedEnrichedContact && shouldPersistContact) {
+      const nextPeople = mergePersonContacts([
+        ...(people as Array<JsonRecord>).map((row) =>
+          normalizePersonContact(row, { source: "people", normalizedAt: lookedUpAt })
+        ),
+        normalizedEnrichedContact,
+      ]);
 
       const { error: updateError } = await supabase
         .from("restaurants_prod")
-        .update({ [sourceColumn]: people })
+        .update({ [sourceColumn]: nextPeople })
         .eq("id", restaurantId);
       if (updateError) {
         console.error("Supabase update error:", updateError);
+      } else {
+        const logPayload = {
+          restaurantId,
+          personName,
+          savedName: normalizedEnrichedContact.name,
+          contactNameQuality: normalizedEnrichedContact.contact_name_quality,
+          contactSources: normalizedEnrichedContact.contact_sources,
+          warnings: normalizedEnrichedContact.normalization_warnings,
+          rawName: normalizedEnrichedContact.raw_name,
+        };
+        if (normalizedEnrichedContact.normalization_warnings?.length) {
+          console.warn("[ContactNormalization] Enriched contact normalized with warnings", logPayload);
+        } else {
+          console.info("[ContactNormalization] Persisted normalized contact", logPayload);
+        }
       }
     }
 

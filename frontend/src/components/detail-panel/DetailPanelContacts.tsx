@@ -8,6 +8,7 @@ import {
   ContactEnrichmentResult,
   LookupLimitError,
   ContactEnrichmentUpgradeRequiredError,
+  ContactEnrichmentTimeoutError,
 } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
@@ -210,7 +211,7 @@ interface DetailPanelContactsProps {
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
   userContactEnrichments: Map<string, UserContactEnrichment>;
-  contactEnrichmentTier?: "basic" | "pro" | "team" | "trial" | "free" | null;
+  contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
 }
 
 function getPersonKey(restaurantId: string | number, person: Person, index: number): string {
@@ -369,6 +370,18 @@ export function DetailPanelContacts({
         return next;
       });
       onLookupComplete?.(result.lookupCount ?? 0);
+      const foundDirectContact = Boolean(result.has_direct_contact || result.phone || result.email);
+      if (foundDirectContact) {
+        toast.success({
+          title: "Contact details found",
+          description: `${person.name} now has unlocked phone or email details.`,
+        });
+      } else {
+        toast({
+          title: "Lookup complete",
+          description: `No direct phone or email was found for ${person.name}.`,
+        });
+      }
     } catch (err) {
       console.error("Contact enrichment error:", err);
       if (err instanceof ContactEnrichmentUpgradeRequiredError) {
@@ -381,13 +394,16 @@ export function DetailPanelContacts({
         return;
       }
       const isLimitReached = err instanceof LookupLimitError;
+      const isTimeout = err instanceof ContactEnrichmentTimeoutError;
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
           personKey,
           isLimitReached
             ? "Phone lookup limit reached"
-            : "Enrichment failed - try again later."
+            : isTimeout
+              ? "Enrichment is taking too long. Try again."
+              : "Enrichment failed - try again later."
         );
         return next;
       });

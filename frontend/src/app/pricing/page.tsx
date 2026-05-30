@@ -22,7 +22,7 @@ function PricingContent() {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [isAnnual, setIsAnnual] = useState(false);
-  const [teamSeats, setTeamSeats] = useState(5);
+  const teamSeats = 5;
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [hasReferral, setHasReferral] = useState(false);
@@ -144,7 +144,7 @@ function PricingContent() {
     checkSession();
   }, []);
 
-  const handleCheckout = async (tier: "pro" | "team") => {
+  const handleCheckout = async (tier: "pro" | "max" | "team") => {
     checkoutIntentStartedRef.current = true;
 
     trackEvent("Checkout Started", {
@@ -321,7 +321,7 @@ function PricingContent() {
       <Header session={session} hasBanner={false} />
 
       <main className="flex-1 px-3 md:px-4 pt-10 md:pt-24 pb-6 md:pb-16">
-        <div className="mx-auto max-w-2xl">
+        <div className="mx-auto max-w-[58rem]">
           {/* Referral Banner */}
           {hasReferral && (
             <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
@@ -349,14 +349,28 @@ function PricingContent() {
           </p>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-3 md:mt-10 grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-4">
+          <div className="mt-3 md:mt-10 grid grid-cols-1 items-stretch gap-2.5 md:grid-cols-[1fr_1.08fr_1fr] md:gap-3">
             <PricingCard
               tier="pro"
               isAnnual={isAnnual}
               onCheckout={() => handleCheckout("pro")}
               loading={loading}
+              isPaid={isPaid}
+              userTier={userTier}
+              currentBillingCycle={billingCycle}
+              subscriptionStatus={subscriptionStatus}
+              isLoggedIn={isLoggedIn}
+              onManageSubscription={handleManageSubscription}
+              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+              hasReferral={hasReferral}
+            />
+            <PricingCard
+              tier="max"
+              isAnnual={isAnnual}
+              onCheckout={() => handleCheckout("max")}
+              loading={loading}
               isFeatured={true}
-              featuredLabel="Pro"
+              featuredLabel="Most coverage"
               isPaid={isPaid}
               userTier={userTier}
               currentBillingCycle={billingCycle}
@@ -370,7 +384,6 @@ function PricingContent() {
               tier="team"
               isAnnual={isAnnual}
               seats={teamSeats}
-              onSeatsChange={setTeamSeats}
               onCheckout={() => handleCheckout("team")}
               loading={loading}
               isPaid={isPaid}

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { X } from "lucide-react"
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -90,30 +90,46 @@ function Toaster() {
             item.variant === "destructive" && "border-destructive/30 bg-destructive/10 text-destructive"
           )}
         >
-	          <div className="flex items-start gap-3">
-	            <div className="min-w-0 flex-1">
-	              {item.title ? (
-	                <p className="text-sm font-semibold">{item.title}</p>
-	              ) : null}
-	              {item.description ? (
-	                <p className={cn("text-sm", item.title ? "mt-1 text-current/80" : "text-current")}>
-	                  {item.description}
-	                </p>
-	              ) : null}
-	              {item.actionLabel ? (
-	                <button
-	                  type="button"
-	                  className="mt-2 text-sm font-semibold text-current underline-offset-4 transition hover:underline"
-	                  onClick={() => {
-	                    toast.dismiss(item.id)
-	                    item.onAction?.()
-	                  }}
-	                >
-	                  {item.actionLabel}
-	                </button>
-	              ) : null}
-	            </div>
-	            <Button
+          <div className="flex items-start gap-3">
+            <div
+              className={cn(
+                "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full",
+                item.variant === "success" && "bg-[hsl(var(--success))]/15",
+                item.variant === "destructive" && "bg-destructive/15",
+                !item.variant || item.variant === "default" ? "bg-muted text-muted-foreground" : ""
+              )}
+            >
+              {item.variant === "success" ? (
+                <CheckCircle2 className="h-4 w-4" />
+              ) : item.variant === "destructive" ? (
+                <AlertCircle className="h-4 w-4" />
+              ) : (
+                <Info className="h-4 w-4" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              {item.title ? (
+                <p className="text-sm font-semibold">{item.title}</p>
+              ) : null}
+              {item.description ? (
+                <p className={cn("text-sm", item.title ? "mt-1 text-current/80" : "text-current")}>
+                  {item.description}
+                </p>
+              ) : null}
+              {item.actionLabel ? (
+                <button
+                  type="button"
+                  className="mt-2 text-sm font-semibold text-current underline-offset-4 transition hover:underline"
+                  onClick={() => {
+                    toast.dismiss(item.id)
+                    item.onAction?.()
+                  }}
+                >
+                  {item.actionLabel}
+                </button>
+              ) : null}
+            </div>
+            <Button
               type="button"
               variant="ghost"
               size="icon"

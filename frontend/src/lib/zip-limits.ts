@@ -1,10 +1,11 @@
-export type ZipLimitTier = "basic" | "pro" | "trial" | "team";
+export type ZipLimitTier = "basic" | "pro" | "max" | "trial" | "team";
 
 type NormalizedTier = ZipLimitTier | "free" | null;
 
 export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
   basic: 30,
   pro: 30,
+  max: 100,
   trial: 10,
   team: Infinity,
 };
@@ -15,6 +16,7 @@ function normalizeTier(value: unknown): NormalizedTier {
   if (
     normalized === "basic" ||
     normalized === "pro" ||
+    normalized === "max" ||
     normalized === "trial" ||
     normalized === "team" ||
     normalized === "free"
@@ -37,6 +39,7 @@ export function resolveZipLimitTier(opts: {
   if (opts.hasTeam) return "team";
 
   const normalized = normalizeTier(opts.tier);
+  if (normalized === "max") return "max";
   if (normalized === "pro") return "pro";
   if (normalized === "trial") return "trial";
   if (normalized === "team") return "team";

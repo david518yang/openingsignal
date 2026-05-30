@@ -1,0 +1,408 @@
+import { isLikelyEntityName } from "@/lib/entity-detection";
+
+export const UNKNOWN_PERSON_NAME = "Unknown Person";
+
+export type ContactNameQuality = "person" | "unknown_person";
+
+export type ContactNormalizationIssue =
+  | "empty_name"
+  | "entity_name"
+  | "generic_label"
+  | "non_name_text"
+  | "name_too_long"
+  | "contains_contact_text";
+
+export interface NormalizedPersonContact {
+  name: string;
+  roles?: string[];
+  role?: string;
+  address?: string;
+  phone?: string | null;
+  email?: string | null;
+  phone_type?: string | null;
+  carrier?: string | null;
+  carrier_type?: string | null;
+  sources?: string[];
+  confidence?: number;
+  retrieved_at?: string | null;
+  verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
+  provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
+  contact_sources?: string[];
+  contact_name_quality?: ContactNameQuality;
+  raw_name?: string | null;
+  normalization_warnings?: ContactNormalizationIssue[];
+  contact_normalized_at?: string;
+  contact_updated_at?: string;
+}
+
+interface NormalizePersonContactOptions {
+  defaultRole?: string;
+  source?: string;
+  normalizedAt?: string;
+}
+
+interface ContactSeed {
+  raw: Record<string, unknown>;
+  source: string;
+  defaultRole?: string;
+}
+
+function compactString(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+export function safeJsonArray(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)));
+  }
+  if (typeof value !== "string") return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function safeJsonRecord(value: unknown): Record<string, unknown> | null {
+  const record = asRecord(value);
+  if (record) return record;
+  if (typeof value !== "string") return null;
+  try {
+    return asRecord(JSON.parse(value));
+  } catch {
+    return null;
+  }
+}
+
+export function normalizePhoneText(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  const record = asRecord(value);
+  if (!record) return null;
+  const number = compactString(record.number);
+  return number || null;
+}
+
+export function normalizeEmailText(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  const record = asRecord(value);
+  if (!record) return null;
+  const address = compactString(record.address);
+  return address || null;
+}
+
+function normalizeSourceList(...values: unknown[]): string[] {
+  const seen = new Set<string>();
+  const output: string[] = [];
+  for (const value of values) {
+    const rows = Array.isArray(value) ? value : [value];
+    for (const row of rows) {
+      const source = compactString(row);
+      if (!source) continue;
+      const key = source.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      output.push(source);
+    }
+  }
+  return output;
+}
+
+function normalizeRoles(value: unknown, fallback?: string): string[] | undefined {
+  const roles = Array.isArray(value)
+    ? value.map(compactString).filter(Boolean)
+    : [];
+  const fallbackRole = compactString(fallback);
+  if (fallbackRole) roles.push(fallbackRole);
+  const unique = normalizeSourceList(roles);
+  return unique.length ? unique : undefined;
+}
+
+function stripRoleSuffix(name: string): string {
+  return name
+    .replace(/\s+[-–—]\s*(owner|co-owner|member|manager|agent|organizer|trustee|signatory|applicant|licensee)\s*$/i, "")
+    .replace(/\s*\((owner|co-owner|member|manager|agent|organizer|trustee|signatory|applicant|licensee)\)\s*$/i, "")
+    .trim();
+}
+
+function toDisplayName(name: string): string {
+  const cleaned = stripRoleSuffix(name).replace(/\s+/g, " ").trim();
+  if (!cleaned) return cleaned;
+  if (cleaned !== cleaned.toUpperCase()) return cleaned;
+  return cleaned
+    .toLowerCase()
+    .replace(/\b([a-z])([a-z'’-]*)/g, (_, first: string, rest: string) =>
+      `${first.toUpperCase()}${rest}`
+    );
+}
+
+function splitHumanNameList(rawName: string): string[] | null {
+  const stripped = stripRoleSuffix(rawName);
+  if (!/\s(&|and)\s/i.test(stripped)) return null;
+  const parts = stripped
+    .split(/\s+(?:&|and)\s+/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length < 2 || parts.length > 3) return null;
+
+  const validParts = parts.every((part) => {
+    if (isLikelyEntityName(part)) return false;
+    if (/@|https?:\/\/|www\.|\.com\b|\d{3,}/i.test(part)) return false;
+    const tokens = part
+      .split(/\s+/)
+      .map((token) => token.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""))
+      .filter(Boolean);
+    return tokens.length >= 2 && tokens.length <= 4;
+  });
+  return validParts ? parts : null;
+}
+
+function nameIssue(rawName: string): ContactNormalizationIssue | null {
+  const name = stripRoleSuffix(rawName);
+  const normalized = name.toLowerCase().trim();
+  if (!normalized) return "empty_name";
+  if (/@|https?:\/\/|www\.|\.com\b/i.test(name)) return "contains_contact_text";
+  if (/\d{3,}/.test(name)) return "non_name_text";
+  if (isLikelyEntityName(name)) return "entity_name";
+
+  const genericLabels = new Set([
+    "owner",
+    "co owner",
+    "manager",
+    "member",
+    "agent",
+    "applicant",
+    "licensee",
+    "contact",
+    "restaurant",
+    "business",
+    "company",
+    "tenant",
+    "unknown",
+    "n a",
+    "na",
+  ]);
+  if (genericLabels.has(normalized.replace(/[^a-z0-9]+/g, " ").trim())) {
+    return "generic_label";
+  }
+
+  const tokens = name
+    .split(/\s+/)
+    .map((part) => part.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""))
+    .filter(Boolean);
+  if (tokens.length > 5) return "name_too_long";
+  if (tokens.length < 2) return "non_name_text";
+  if (tokens.some((token) => !/[A-Za-z]/.test(token))) return "non_name_text";
+  return null;
+}
+
+function readRawName(raw: Record<string, unknown>): string {
+  return (
+    compactString(raw.name) ||
+    compactString(raw.person_name) ||
+    compactString(raw.full_name)
+  );
+}
+
+function hasDirectContact(contact: Pick<NormalizedPersonContact, "phone" | "email">): boolean {
+  return Boolean(contact.phone?.trim() || contact.email?.trim());
+}
+
+export function normalizePersonContact(
+  rawValue: unknown,
+  options: NormalizePersonContactOptions = {}
+): NormalizedPersonContact | null {
+  const raw = asRecord(rawValue);
+  if (!raw) return null;
+
+  const rawName = readRawName(raw);
+  const existingUnknownPerson =
+    rawName.toLowerCase() === UNKNOWN_PERSON_NAME.toLowerCase() &&
+    raw.contact_name_quality === "unknown_person";
+  const issue = existingUnknownPerson
+    ? (Array.isArray(raw.normalization_warnings) &&
+      raw.normalization_warnings.includes("empty_name")
+        ? "empty_name"
+        : "non_name_text")
+    : nameIssue(rawName);
+  const phone = normalizePhoneText(raw.phone ?? raw.phone_number ?? raw.number);
+  const email = normalizeEmailText(raw.email ?? raw.email_address ?? raw.address);
+  const inferredSource = options.source === "people" ? undefined : options.source;
+  const contactSources = normalizeSourceList(
+    raw.contact_sources,
+    raw.source,
+    raw.provider,
+    inferredSource
+  );
+  if (issue) return null;
+
+  const name = issue ? UNKNOWN_PERSON_NAME : toDisplayName(rawName);
+  const roles = normalizeRoles(raw.roles, compactString(raw.role) || options.defaultRole);
+  const normalizedAt =
+    compactString(raw.contact_normalized_at) ||
+    options.normalizedAt ||
+    new Date().toISOString();
+  const warnings = issue ? [issue] : undefined;
+
+  return {
+    name,
+    ...(roles ? { roles } : {}),
+    role: compactString(raw.role) || options.defaultRole,
+    address: compactString(raw.address) || undefined,
+    phone,
+    email,
+    phone_type: compactString(raw.phone_type) || null,
+    carrier: compactString(raw.carrier) || null,
+    carrier_type: compactString(raw.carrier_type) || null,
+    sources: normalizeSourceList(raw.sources, inferredSource),
+    confidence: typeof raw.confidence === "number" ? raw.confidence : undefined,
+    retrieved_at: compactString(raw.retrieved_at) || compactString(raw.pdl_lookup_at) || null,
+    verification_grade:
+      raw.verification_grade === "A" ||
+      raw.verification_grade === "B" ||
+      raw.verification_grade === "C" ||
+      raw.verification_grade === "D" ||
+      raw.verification_grade === "F"
+        ? raw.verification_grade
+        : null,
+    provider_agreement:
+      raw.provider_agreement === "unanimous" ||
+      raw.provider_agreement === "partial" ||
+      raw.provider_agreement === "conflicting" ||
+      raw.provider_agreement === "single_source"
+        ? raw.provider_agreement
+        : undefined,
+    contact_sources: contactSources.length ? contactSources : undefined,
+    contact_name_quality: issue ? "unknown_person" : "person",
+    raw_name: issue && rawName ? rawName : null,
+    normalization_warnings: warnings,
+    contact_normalized_at: normalizedAt,
+    contact_updated_at: compactString(raw.contact_updated_at) || normalizedAt,
+  };
+}
+
+export function normalizePersonContactCandidates(
+  rawValue: unknown,
+  options: NormalizePersonContactOptions = {}
+): NormalizedPersonContact[] {
+  const raw = asRecord(rawValue);
+  if (!raw) return [];
+  const rawName = readRawName(raw);
+  const splitNames = splitHumanNameList(rawName);
+  if (!splitNames) {
+    const contact = normalizePersonContact(raw, options);
+    return contact ? [contact] : [];
+  }
+
+  return splitNames
+    .map((name) =>
+      normalizePersonContact(
+        {
+          ...raw,
+          name,
+          raw_name: rawName,
+          source_name: rawName,
+        },
+        options
+      )
+    )
+    .filter((contact): contact is NormalizedPersonContact => Boolean(contact));
+}
+
+function contactKey(contact: NormalizedPersonContact): string {
+  const normalizedName = contact.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (normalizedName !== UNKNOWN_PERSON_NAME.toLowerCase()) return `name:${normalizedName}`;
+  const phone = contact.phone?.replace(/\D/g, "");
+  if (phone) return `unknown-phone:${phone}`;
+  const email = contact.email?.toLowerCase().trim();
+  if (email) return `unknown-email:${email}`;
+  return `unknown:${contact.raw_name || contact.contact_sources?.join(",") || "contact"}`;
+}
+
+function preferValue<T>(current: T | null | undefined, candidate: T | null | undefined): T | null | undefined {
+  return candidate ?? current;
+}
+
+function mergeContact(
+  current: NormalizedPersonContact,
+  candidate: NormalizedPersonContact
+): NormalizedPersonContact {
+  const sources = normalizeSourceList(current.sources, candidate.sources);
+  const contactSources = normalizeSourceList(current.contact_sources, candidate.contact_sources);
+  const currentWarnings = current.normalization_warnings || [];
+  const candidateWarnings = candidate.normalization_warnings || [];
+  const warnings = normalizeSourceList(currentWarnings, candidateWarnings) as ContactNormalizationIssue[];
+  const candidateHasDirect = hasDirectContact(candidate);
+  const currentHasDirect = hasDirectContact(current);
+
+  return {
+    ...current,
+    ...((candidate.retrieved_at && !current.retrieved_at) || (candidateHasDirect && !currentHasDirect)
+      ? candidate
+      : {}),
+    phone: preferValue(current.phone, candidate.phone) ?? null,
+    email: preferValue(current.email, candidate.email) ?? null,
+    phone_type: preferValue(current.phone_type, candidate.phone_type) ?? null,
+    carrier: preferValue(current.carrier, candidate.carrier) ?? null,
+    carrier_type: preferValue(current.carrier_type, candidate.carrier_type) ?? null,
+    sources,
+    contact_sources: contactSources,
+    roles: normalizeRoles([...(current.roles || []), ...(candidate.roles || [])], current.role),
+    confidence:
+      typeof candidate.confidence === "number" &&
+      (typeof current.confidence !== "number" || candidate.confidence > current.confidence)
+        ? candidate.confidence
+        : current.confidence,
+    retrieved_at: candidate.retrieved_at || current.retrieved_at || null,
+    verification_grade: candidate.verification_grade || current.verification_grade || null,
+    provider_agreement: candidate.provider_agreement || current.provider_agreement,
+    raw_name: current.raw_name || candidate.raw_name || null,
+    normalization_warnings: warnings.length ? warnings : undefined,
+    contact_updated_at: candidate.contact_updated_at || current.contact_updated_at,
+  };
+}
+
+export function mergePersonContacts(
+  contacts: Array<NormalizedPersonContact | null | undefined>
+): NormalizedPersonContact[] {
+  const merged = new Map<string, NormalizedPersonContact>();
+  for (const contact of contacts) {
+    if (!contact) continue;
+    const key = contactKey(contact);
+    const existing = merged.get(key);
+    merged.set(key, existing ? mergeContact(existing, contact) : contact);
+  }
+  return Array.from(merged.values());
+}
+
+export function collectNormalizedPersonContacts(restaurant: {
+  people?: unknown;
+  evidence?: unknown;
+}): NormalizedPersonContact[] {
+  const seeds: ContactSeed[] = [];
+  for (const raw of safeJsonArray(restaurant.people)) {
+    seeds.push({ raw, source: "people" });
+  }
+
+  const evidence = safeJsonRecord(restaurant.evidence);
+  for (const raw of safeJsonArray(evidence?.abc_key_people)) {
+    seeds.push({ raw, source: "abc_key_people" });
+  }
+
+  return mergePersonContacts(
+    seeds.flatMap((seed) =>
+      normalizePersonContactCandidates(seed.raw, {
+        defaultRole: seed.defaultRole,
+        source: seed.source,
+      })
+    )
+  );
+}

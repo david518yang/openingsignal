@@ -120,7 +120,7 @@ export async function authenticateTerritoryRequest(
   }
 
   const normalizedTier = String(profile.tier ?? "").trim().toLowerCase();
-  if (!["pro", "basic", "team", "trial"].includes(normalizedTier)) {
+  if (!["pro", "basic", "max", "team", "trial"].includes(normalizedTier)) {
     return {
       ok: false,
       response: NextResponse.json(
