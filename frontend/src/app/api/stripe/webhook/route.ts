@@ -245,6 +245,9 @@ export async function POST(req: NextRequest) {
         const subscriptionStatus = subscription?.status ?? null;
         const profileTier = profileTierForSubscription(tier, subscriptionStatus);
         const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
+        const trialEndAt = subscription?.trial_end
+          ? new Date(subscription.trial_end * 1000).toISOString()
+          : null;
         const seatCount =
           tier === "team" ? subscription?.items.data[0]?.quantity || 5 : null;
 
@@ -256,6 +259,7 @@ export async function POST(req: NextRequest) {
             subscription_status: subscriptionStatus,
             billing_cycle: isActiveSubscription ? billingCycle : null,
             stripe_subscription_id: subscriptionId,
+            trial_end_at: trialEndAt,
           };
           const { data: updateData, error: updateError } = await supabaseServer
             .from("profiles")
@@ -278,6 +282,7 @@ export async function POST(req: NextRequest) {
                 stripe_subscription_id: subscriptionId,
                 billing_cycle: isActiveSubscription ? billingCycle : null,
                 subscription_status: subscriptionStatus,
+                trial_end_at: trialEndAt,
               });
 
             if (insertError) {
@@ -352,6 +357,7 @@ export async function POST(req: NextRequest) {
             stripe_subscription_id: subscriptionId,
             billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: subscriptionStatus,
+            trial_end_at: trialEndAt,
           });
 
           if (mixpanelServer) {
@@ -422,6 +428,9 @@ export async function POST(req: NextRequest) {
         const seatCount = sub.items.data[0]?.quantity || 1;
         const billingCycle = billingCycleFromSubscription(sub);
         const isActiveSubscription = hasActiveSubscriptionStatus(sub.status);
+        const trialEndAt = sub.trial_end
+          ? new Date(sub.trial_end * 1000).toISOString()
+          : null;
 
         if (customerId) {
           // Update team seat count if team subscription
@@ -437,6 +446,7 @@ export async function POST(req: NextRequest) {
             billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: sub.status,
             stripe_subscription_id: sub.id,
+            trial_end_at: trialEndAt,
           });
 
           // Track Subscription Updated server-side
