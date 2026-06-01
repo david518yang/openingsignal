@@ -165,7 +165,7 @@ export default function PricingCard({
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
   const cardHighlightClass = isFeatured
-    ? "border-slate-950 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.10)] ring-1 ring-slate-950 md:-translate-y-1"
+    ? "border-slate-200 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.08)] md:-translate-y-1"
     : isTeam
       ? "border-slate-200 bg-white/85"
       : "border-slate-200 bg-white/85";

@@ -344,34 +344,21 @@ function PricingContent() {
           )}
 
           {/* Page Header */}
-          <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-end md:justify-between md:pb-7">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[2.75rem] md:leading-none">
-                Choose your plan
-              </h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600 md:text-base">
-                Start with a focused territory. Expand when coverage or contact
-                volume needs it.
-              </p>
-            </div>
-
-            {/* Billing Toggle — hidden for referral users (monthly only) */}
-            {!hasReferral && (
-              <div className="flex justify-start md:justify-end">
-                <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
-              </div>
-            )}
+          <div className="border-b border-slate-200 pb-5 text-center md:pb-7">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[2.75rem] md:leading-none">
+              Choose your plan
+            </h1>
           </div>
 
-          {/* Trust signal */}
-          <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500 md:mt-5">
-            {hasReferral
-              ? "50% off your first month · Cancel anytime"
-              : "Free first month · Cancel anytime"}
-          </p>
+          {/* Billing Toggle — hidden for referral users (monthly only) */}
+          {!hasReferral && (
+            <div className="mt-4 flex justify-center md:mt-6">
+              <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
+            </div>
+          )}
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-4 grid grid-cols-1 items-stretch gap-3 md:mt-9 md:grid-cols-[1fr_1.08fr_1fr]">
+          <div className="mt-5 grid grid-cols-1 items-stretch gap-3 md:mt-9 md:grid-cols-[1fr_1.08fr_1fr]">
             <div className="h-full md:order-2">
               <PricingCard
                 tier="pro"
