@@ -331,11 +331,11 @@ function PricingContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#eceff4] flex flex-col">
+    <div className="min-h-screen bg-[#f7f8fb] flex flex-col">
       <Header session={session} hasBanner={false} />
 
-      <main className="flex-1 px-3 md:px-4 pt-10 md:pt-24 pb-6 md:pb-16">
-        <div className="mx-auto max-w-[58rem]">
+      <main className="flex-1 px-4 pt-12 pb-8 md:px-6 md:pt-28 md:pb-20">
+        <div className="mx-auto max-w-6xl">
           {/* Referral Banner */}
           {hasReferral && (
             <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
@@ -344,73 +344,84 @@ function PricingContent() {
           )}
 
           {/* Page Header */}
-          <div className="text-center">
-            <h1 className="text-xl md:text-4xl font-semibold text-slate-900">
-              Choose your plan
-            </h1>
+          <div className="flex flex-col gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-end md:justify-between md:pb-7">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[2.75rem] md:leading-none">
+                Choose your plan
+              </h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600 md:text-base">
+                Start with a focused territory. Expand when coverage or contact
+                volume needs it.
+              </p>
+            </div>
+
+            {/* Billing Toggle — hidden for referral users (monthly only) */}
+            {!hasReferral && (
+              <div className="flex justify-start md:justify-end">
+                <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
+              </div>
+            )}
           </div>
 
-          {/* Billing Toggle — hidden for referral users (monthly only) */}
-          {!hasReferral && (
-            <div className="mt-3 md:mt-8 flex justify-center">
-              <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
-            </div>
-          )}
-
           {/* Trust signal */}
-          <p className="mt-1.5 md:mt-4 text-center text-[11px] md:text-xs text-slate-500">
+          <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500 md:mt-5">
             {hasReferral
               ? "50% off your first month · Cancel anytime"
               : "Free first month · Cancel anytime"}
           </p>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-3 md:mt-10 grid grid-cols-1 items-stretch gap-2.5 md:grid-cols-[1fr_1.08fr_1fr] md:gap-3">
-            <PricingCard
-              tier="pro"
-              isAnnual={isAnnual}
-              onCheckout={() => handleCheckout("pro")}
-              loading={loading}
-              isPaid={isPaid}
-              userTier={userTier}
-              currentBillingCycle={billingCycle}
-              subscriptionStatus={subscriptionStatus}
-              isLoggedIn={isLoggedIn}
-              onManageSubscription={handleManageSubscription}
-              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-              hasReferral={hasReferral}
-            />
-            <PricingCard
-              tier="max"
-              isAnnual={isAnnual}
-              onCheckout={() => handleCheckout("max")}
-              loading={loading}
-              isFeatured={true}
-              featuredLabel="Most coverage"
-              isPaid={isPaid}
-              userTier={userTier}
-              currentBillingCycle={billingCycle}
-              subscriptionStatus={subscriptionStatus}
-              isLoggedIn={isLoggedIn}
-              onManageSubscription={handleManageSubscription}
-              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-              hasReferral={hasReferral}
-            />
-            <PricingCard
-              tier="team"
-              isAnnual={isAnnual}
-              seats={teamSeats}
-              onCheckout={() => handleCheckout("team")}
-              loading={loading}
-              isPaid={isPaid}
-              userTier={userTier}
-              currentBillingCycle={billingCycle}
-              subscriptionStatus={subscriptionStatus}
-              isLoggedIn={isLoggedIn}
-              onManageSubscription={handleManageSubscription}
-              calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-              hasReferral={hasReferral}
-            />
+          <div className="mt-4 grid grid-cols-1 items-stretch gap-3 md:mt-9 md:grid-cols-[1fr_1.08fr_1fr]">
+            <div className="h-full md:order-2">
+              <PricingCard
+                tier="pro"
+                isAnnual={isAnnual}
+                onCheckout={() => handleCheckout("pro")}
+                loading={loading}
+                isFeatured={true}
+                isPaid={isPaid}
+                userTier={userTier}
+                currentBillingCycle={billingCycle}
+                subscriptionStatus={subscriptionStatus}
+                isLoggedIn={isLoggedIn}
+                onManageSubscription={handleManageSubscription}
+                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                hasReferral={hasReferral}
+              />
+            </div>
+            <div className="h-full md:order-1">
+              <PricingCard
+                tier="max"
+                isAnnual={isAnnual}
+                onCheckout={() => handleCheckout("max")}
+                loading={loading}
+                isPaid={isPaid}
+                userTier={userTier}
+                currentBillingCycle={billingCycle}
+                subscriptionStatus={subscriptionStatus}
+                isLoggedIn={isLoggedIn}
+                onManageSubscription={handleManageSubscription}
+                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                hasReferral={hasReferral}
+              />
+            </div>
+            <div className="h-full md:order-3">
+              <PricingCard
+                tier="team"
+                isAnnual={isAnnual}
+                seats={teamSeats}
+                onCheckout={() => handleCheckout("team")}
+                loading={loading}
+                isPaid={isPaid}
+                userTier={userTier}
+                currentBillingCycle={billingCycle}
+                subscriptionStatus={subscriptionStatus}
+                isLoggedIn={isLoggedIn}
+                onManageSubscription={handleManageSubscription}
+                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                hasReferral={hasReferral}
+              />
+            </div>
           </div>
 
           {error && (
@@ -420,12 +431,12 @@ function PricingContent() {
           )}
 
           {/* Talk to Sales */}
-          <div className="mt-4 md:mt-8 text-center">
+          <div className="mt-5 md:mt-8">
             <a
               href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs md:text-sm text-slate-600 hover:text-slate-900 underline"
+              className="text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-950"
             >
               Questions? Talk to sales
             </a>
