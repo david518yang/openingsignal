@@ -359,13 +359,12 @@ function PricingContent() {
 
           {/* Pricing Cards - Grid */}
           <div className="mx-auto mt-8 grid w-full grid-cols-1 items-stretch gap-5 md:mt-12 md:grid-cols-3 md:gap-7">
-            <div className="h-full md:order-2">
+            <div className="h-full md:order-1">
               <PricingCard
                 tier="pro"
                 isAnnual={isAnnual}
                 onCheckout={() => handleCheckout("pro")}
                 loading={loading}
-                isFeatured={true}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
@@ -376,12 +375,13 @@ function PricingContent() {
                 hasReferral={hasReferral}
               />
             </div>
-            <div className="h-full md:order-1">
+            <div className="h-full md:order-2">
               <PricingCard
                 tier="max"
                 isAnnual={isAnnual}
                 onCheckout={() => handleCheckout("max")}
                 loading={loading}
+                isFeatured={true}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
