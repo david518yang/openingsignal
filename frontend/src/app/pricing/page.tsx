@@ -331,11 +331,11 @@ function PricingContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f8fb] flex flex-col">
+    <div className="min-h-screen bg-white flex flex-col">
       <Header session={session} hasBanner={false} />
 
-      <main className="flex-1 px-4 pt-12 pb-8 md:px-6 md:pt-28 md:pb-20">
-        <div className="mx-auto max-w-6xl">
+      <main className="flex-1 px-5 pt-14 pb-10 md:px-8 md:pt-20 md:pb-16">
+        <div className="mx-auto max-w-[74rem]">
           {/* Referral Banner */}
           {hasReferral && (
             <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
@@ -344,21 +344,21 @@ function PricingContent() {
           )}
 
           {/* Page Header */}
-          <div className="border-b border-slate-200 pb-5 text-center md:pb-7">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 md:text-[2.75rem] md:leading-none">
-              Choose your plan
+          <div className="text-center">
+            <h1 className="text-4xl font-semibold tracking-tight text-slate-950 md:text-[3.6rem] md:leading-none">
+              Pricing
             </h1>
           </div>
 
           {/* Billing Toggle — hidden for referral users (monthly only) */}
           {!hasReferral && (
-            <div className="mt-4 flex justify-center md:mt-6">
+            <div className="mt-6 flex justify-center md:mt-8">
               <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
             </div>
           )}
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-5 grid grid-cols-1 items-stretch gap-3 md:mt-9 md:grid-cols-[1fr_1.08fr_1fr]">
+          <div className="mx-auto mt-8 grid w-full grid-cols-1 items-stretch gap-5 md:mt-12 md:grid-cols-3 md:gap-7">
             <div className="h-full md:order-2">
               <PricingCard
                 tier="pro"
