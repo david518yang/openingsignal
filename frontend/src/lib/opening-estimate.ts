@@ -69,6 +69,18 @@ function normalizeToken(value: unknown): string {
     .replace(/[_\s]+/g, "-");
 }
 
+const PRE_OPERATIONAL_STATUS_TOKENS = new Set([
+  "detected",
+  "emerging",
+  "pre-open",
+  "opening-soon",
+  "imminent",
+]);
+
+export function isPreOperationalStatus(value: unknown): boolean {
+  return PRE_OPERATIONAL_STATUS_TOKENS.has(normalizeToken(value));
+}
+
 function hasMeaningfulValue(value: unknown): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value === "string") return value.trim().length > 0;
