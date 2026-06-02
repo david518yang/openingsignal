@@ -381,7 +381,6 @@ function PricingContent() {
                 isAnnual={isAnnual}
                 onCheckout={() => handleCheckout("max")}
                 loading={loading}
-                isFeatured={true}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
