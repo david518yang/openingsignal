@@ -28,44 +28,55 @@ import {
   type ProviderStatus,
   type ProviderIndicator,
 } from "./helpers";
-import { Phone, Mail, Loader2, Users, Check, Minus, ShieldCheck } from "lucide-react";
+import {
+  Phone,
+  Mail,
+  Users,
+  Check,
+  Minus,
+  ShieldCheck,
+  Radar,
+  Sparkles,
+} from "lucide-react";
 
 /* ── Provider progress indicator ── */
 
 const PROVIDER_DEFS: { id: string; label: string }[] = [
-  { id: "pdl", label: "PDL" },
-  { id: "searchbug", label: "SearchBug" },
+  { id: "pdl", label: "Identity" },
+  { id: "searchbug", label: "Records" },
   { id: "verify", label: "Verify" },
 ];
 
 function ProviderDot({ status }: { status: ProviderStatus }) {
   if (status === "found") {
     return (
-      <span className="flex h-[6px] w-[6px] items-center justify-center rounded-full bg-emerald-400 transition-colors duration-300">
-        <Check className="h-[4px] w-[4px] text-white" strokeWidth={3} />
+      <span className="flex h-3 w-3 items-center justify-center rounded-full bg-emerald-500 shadow-sm transition-colors duration-300">
+        <Check className="h-2 w-2 text-white" strokeWidth={3} />
       </span>
     );
   }
   if (status === "not_found") {
     return (
-      <span className="flex h-[6px] w-[6px] items-center justify-center rounded-full bg-gray-300 transition-colors duration-300">
-        <Minus className="h-[4px] w-[4px] text-gray-500" strokeWidth={3} />
+      <span className="flex h-3 w-3 items-center justify-center rounded-full bg-slate-200 transition-colors duration-300">
+        <Minus className="h-2 w-2 text-slate-500" strokeWidth={3} />
       </span>
     );
   }
   if (status === "error") {
     return (
-      <span className="h-[6px] w-[6px] rounded-full bg-red-400 transition-colors duration-300" />
+      <span className="h-3 w-3 rounded-full bg-red-400 transition-colors duration-300" />
     );
   }
-  // pending or checking
+  if (status === "checking") {
+    return (
+      <span className="relative flex h-3 w-3 items-center justify-center">
+        <span className="absolute h-3 w-3 animate-ping rounded-full bg-blue-300/60" />
+        <span className="relative h-2 w-2 rounded-full bg-blue-600 shadow-[0_0_0_3px_rgba(191,219,254,0.9)]" />
+      </span>
+    );
+  }
   return (
-    <span
-      className={cn(
-        "h-[6px] w-[6px] rounded-full border border-gray-300 transition-colors duration-300",
-        status === "checking" && "animate-pulse border-blue-300 bg-blue-50"
-      )}
-    />
+    <span className="h-3 w-3 rounded-full border border-slate-300 bg-white transition-colors duration-300" />
   );
 }
 
@@ -79,14 +90,26 @@ function ProviderProgressRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-3 mt-1.5 transition-opacity duration-500",
+        "flex flex-wrap items-center gap-1.5 transition-opacity duration-500",
         visible ? "opacity-100" : "opacity-0"
       )}
     >
       {providers.map((p) => (
-        <span key={p.id} className="flex items-center gap-1">
+        <span
+          key={p.id}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium transition-colors duration-300",
+            p.status === "checking"
+              ? "border-blue-200 bg-blue-50 text-blue-700"
+              : p.status === "found"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : p.status === "not_found"
+                  ? "border-slate-200 bg-white text-slate-500"
+                  : "border-slate-200 bg-white/80 text-slate-400"
+          )}
+        >
           <ProviderDot status={p.status} />
-          <span className="text-[10px] text-gray-400 select-none">{p.label}</span>
+          <span className="select-none">{p.label}</span>
         </span>
       ))}
     </div>
@@ -107,12 +130,12 @@ function useProviderProgress(isLoading: boolean, result: ContactEnrichmentResult
         setProviders([
           {
             id: "pdl",
-            label: "PDL",
+            label: "Identity",
             status: sources.has("pdl") ? "found" : "not_found",
           },
           {
             id: "searchbug",
-            label: "SearchBug",
+            label: "Records",
             status: sources.has("searchbug") ? "found" : "not_found",
           },
           {
@@ -196,6 +219,97 @@ function ContactProviderProgress({
   const result = enrichmentResults.get(personIndex) ?? null;
   const { providers, visible } = useProviderProgress(isLoading, result);
   return <ProviderProgressRow providers={providers} visible={visible} />;
+}
+
+function EnrichmentSkeletonLine({
+  className,
+  delay = "0ms",
+}: {
+  className: string;
+  delay?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "relative block h-2.5 overflow-hidden rounded-full bg-slate-200/80",
+        className
+      )}
+    >
+      <span
+        className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(37,99,235,0.22),transparent)] bg-[length:220px_100%] animate-[shimmer_1.8s_linear_infinite]"
+        style={{ animationDelay: delay }}
+      />
+    </span>
+  );
+}
+
+function EnrichmentLoadingGlyph() {
+  return (
+    <span className="relative inline-flex h-3.5 w-5 items-center justify-center">
+      <span className="absolute left-0 h-1.5 w-1.5 rounded-full bg-blue-500 animate-[pulse-subtle_1.2s_ease-in-out_infinite]" />
+      <span className="absolute left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-indigo-500 animate-[pulse-subtle_1.2s_ease-in-out_infinite_150ms]" />
+      <span className="absolute right-0 h-1.5 w-1.5 rounded-full bg-cyan-500 animate-[pulse-subtle_1.2s_ease-in-out_infinite_300ms]" />
+    </span>
+  );
+}
+
+function ContactEnrichmentLoadingPanel({
+  personIndex,
+  enrichmentResults,
+  statusText,
+}: {
+  personIndex: number;
+  enrichmentResults: Map<number, ContactEnrichmentResult>;
+  statusText: string;
+}) {
+  return (
+    <div className="relative mt-1.5 overflow-hidden rounded-md border border-blue-100 bg-gradient-to-br from-white via-blue-50/70 to-cyan-50/60 px-2.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-300/80 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_0%,rgba(59,130,246,0.08)_42%,rgba(14,165,233,0.14)_50%,rgba(59,130,246,0.08)_58%,transparent_100%)] bg-[length:260px_100%] animate-[shimmer_2s_linear_infinite]" />
+
+      <div className="relative flex items-start gap-2">
+        <span className="relative mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border border-blue-200 bg-white text-blue-700 shadow-sm">
+          <span className="absolute h-7 w-7 animate-ping rounded-full bg-blue-300/20" />
+          <Radar className="relative h-3.5 w-3.5" />
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <p className="truncate text-[11px] font-semibold text-slate-800">
+              {statusText}
+            </p>
+            <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-blue-100 bg-white/80 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+              <Sparkles className="h-2.5 w-2.5" />
+              Live lookup
+            </span>
+          </div>
+
+          <div className="mt-2 grid gap-1.5">
+            <div className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-2">
+              <span className="text-[10px] font-medium text-slate-400">Phone</span>
+              <EnrichmentSkeletonLine className="w-32 max-w-full" />
+            </div>
+            <div className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-2">
+              <span className="text-[10px] font-medium text-slate-400">Email</span>
+              <EnrichmentSkeletonLine className="w-40 max-w-full" delay="120ms" />
+            </div>
+            <div className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-2">
+              <span className="text-[10px] font-medium text-slate-400">Match</span>
+              <EnrichmentSkeletonLine className="w-24 max-w-full" delay="240ms" />
+            </div>
+          </div>
+
+          <div className="mt-2">
+            <ContactProviderProgress
+              personIndex={personIndex}
+              isLoading
+              enrichmentResults={enrichmentResults}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 interface DetailPanelContactsProps {
@@ -406,7 +520,7 @@ export function DetailPanelContacts({
                         }
                       >
                         {isLoading ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <EnrichmentLoadingGlyph />
                         ) : (
                           <>
                             <Phone className="h-3 w-3" />
@@ -422,76 +536,69 @@ export function DetailPanelContacts({
                     {mergedPerson.address && ` · ${mergedPerson.address}`}
                   </div>
 
-                  {/* Contact grid — only when loading or actual contact found */}
-                  {(isLoading || hasDirectContact) && (
-                  <div className="mt-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5">
-                    <div className="grid grid-cols-[70px_1fr] gap-x-2 gap-y-1 text-[11px]">
-                      {(isLoading || phoneDisplay) && (
-                        <>
-                          <span className="text-gray-500">Phone</span>
-                          <div className="min-w-0">
-                            {isLoading ? (
-                              <div className="h-3.5 w-32 animate-pulse rounded bg-gray-200" />
-                            ) : phoneDisplay && phoneHref ? (
-                              <a
-                                href={`tel:${phoneHref}`}
-                                className="font-medium text-blue-700 hover:underline"
-                                title={`Call ${phoneDisplay}`}
-                              >
-                                {phoneDisplay}
-                              </a>
-                            ) : null}
-                          </div>
-                        </>
-                      )}
+                  {isLoading ? (
+                    <ContactEnrichmentLoadingPanel
+                      personIndex={idx}
+                      enrichmentResults={enrichmentResults}
+                      statusText={statusText}
+                    />
+                  ) : hasDirectContact ? (
+                    <div className="mt-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5">
+                      <div className="grid grid-cols-[70px_1fr] gap-x-2 gap-y-1 text-[11px]">
+                        {phoneDisplay && (
+                          <>
+                            <span className="text-gray-500">Phone</span>
+                            <div className="min-w-0">
+                              {phoneHref ? (
+                                <a
+                                  href={`tel:${phoneHref}`}
+                                  className="font-medium text-blue-700 hover:underline"
+                                  title={`Call ${phoneDisplay}`}
+                                >
+                                  {phoneDisplay}
+                                </a>
+                              ) : null}
+                            </div>
+                          </>
+                        )}
 
-                      {(isLoading || primaryEmail) && (
-                        <>
-                          <span className="text-gray-500">Email</span>
-                          <div className="min-w-0">
-                            {isLoading ? (
-                              <div className="h-3.5 w-40 animate-pulse rounded bg-gray-200" />
-                            ) : primaryEmail ? (
+                        {primaryEmail && (
+                          <>
+                            <span className="text-gray-500">Email</span>
+                            <div className="min-w-0">
                               <a
                                 href={`mailto:${primaryEmail}`}
                                 className="truncate text-blue-700 hover:underline"
                               >
                                 {primaryEmail}
                               </a>
-                            ) : null}
-                          </div>
-                        </>
-                      )}
+                            </div>
+                          </>
+                        )}
 
-                      {(isLoading || hasConfidenceValue) && (
-                        <>
-                          <span className="text-gray-500">Confidence</span>
-                          <div className="min-w-0 flex items-center gap-1.5">
-                            {isLoading ? (
-                              <div className="h-3.5 w-24 animate-pulse rounded bg-gray-200" />
-                            ) : (
-                              <>
-                                <span
-                                  className={cn(
-                                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
-                                    isVerified
-                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                      : getConfidenceClasses(confidence || 0)
-                                  )}
-                                >
-                                  {isVerified && (
-                                    <ShieldCheck className="h-2.5 w-2.5 mr-0.5" />
-                                  )}
-                                  {`${confidencePercent}% ${confidenceLabel}`}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </>
-                      )}
+                        {hasConfidenceValue && (
+                          <>
+                            <span className="text-gray-500">Confidence</span>
+                            <div className="min-w-0 flex items-center gap-1.5">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                                  isVerified
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    : getConfidenceClasses(confidence || 0)
+                                )}
+                              >
+                                {isVerified && (
+                                  <ShieldCheck className="h-2.5 w-2.5 mr-0.5" />
+                                )}
+                                {`${confidencePercent}% ${confidenceLabel}`}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  )}
+                  ) : null}
 
                   {/* Enriched but no contact — compact message */}
                   {isEnriched && !hasDirectContact && !isLoading && (
@@ -504,18 +611,6 @@ export function DetailPanelContacts({
                     <p className="mt-1 text-[11px] text-red-600">
                       {searchErrors.get(idx)}
                     </p>
-                  )}
-                  {!searchErrors.has(idx) && isLoading && (
-                    <>
-                      <p className="mt-1 text-[11px] text-gray-500">
-                        {statusText}
-                      </p>
-                      <ContactProviderProgress
-                        personIndex={idx}
-                        isLoading={isLoading}
-                        enrichmentResults={enrichmentResults}
-                      />
-                    </>
                   )}
                   {!searchErrors.has(idx) && isEnriched && hasDirectContact && !isLoading && lastEnrichedAt && (
                     <p className="mt-1 text-[11px] text-gray-400">
