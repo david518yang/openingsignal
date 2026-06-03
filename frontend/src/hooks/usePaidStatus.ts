@@ -21,7 +21,7 @@ export interface TeamInfo {
   }>;
 }
 
-type Tier = "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+type Tier = "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
 
 type ProfilePlanOnly = {
   tier: Tier;
@@ -39,6 +39,7 @@ function normalizeTier(value: unknown): Tier {
     normalized === "max" ||
     normalized === "team" ||
     normalized === "trial" ||
+    normalized === "admin" ||
     normalized === "free"
   ) {
     return normalized;
@@ -57,8 +58,14 @@ function isPaidTier(tier: Tier): boolean {
     tier === "pro" ||
     tier === "max" ||
     tier === "team" ||
-    tier === "trial"
+    tier === "trial" ||
+    tier === "admin"
   );
+}
+
+function hasPaidAccess(tier: Tier, subscriptionStatus: unknown): boolean {
+  if (tier === "admin") return true;
+  return isPaidTier(tier) && hasActiveSubscriptionStatus(subscriptionStatus);
 }
 
 async function fetchProfilePlanOnly(
@@ -118,6 +125,8 @@ export function usePaidStatus() {
   const lookupLimit =
     userTier === "free" || userTier === null
       ? 5
+      : userTier === "admin"
+        ? Infinity
       : userTier === "max"
         ? 30
       : userTier === "team"
@@ -188,9 +197,7 @@ export function usePaidStatus() {
         setSubscriptionStatus(profile?.subscription_status ?? null);
         setLookupCount(lookupCount_);
 
-        setIsPaid(
-          isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(profile?.subscription_status)
-        );
+        setIsPaid(hasPaidAccess(effectiveTier, profile?.subscription_status));
 
         if (effectiveTier === "team") {
           await fetchTeamInfo(session.access_token);
@@ -260,9 +267,7 @@ export function usePaidStatus() {
           setSubscriptionStatus(
             (payload.new?.subscription_status as string | null) ?? null
           );
-          setIsPaid(
-            isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(payload.new?.subscription_status)
-          );
+          setIsPaid(hasPaidAccess(effectiveTier, payload.new?.subscription_status));
 
           // Read the cache column for optimistic display; source of truth is the RPC
           const rawCount =

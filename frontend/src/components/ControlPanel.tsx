@@ -60,7 +60,7 @@ interface ControlPanelProps {
   onRecentlyAddedChange?: (value: boolean) => void;
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
-  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
   userEmail?: string | null;
   // Secondary quick filters
   quickFilters?: {
@@ -103,6 +103,7 @@ function resolveTierForZipLimit(
   if (normalized === "basic") return "basic";
   if (normalized === "trial") return "trial";
   if (normalized === "team") return "team";
+  if (normalized === "admin") return "admin";
   // tier not yet loaded — don't default to basic and penalise paid users
   return null;
 }

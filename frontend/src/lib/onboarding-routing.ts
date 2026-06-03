@@ -16,7 +16,7 @@ export type OnboardingRedirectResult = {
   reason: OnboardingRedirectReason;
 };
 
-const ACCESS_TIERS = new Set(["basic", "pro", "max", "trial", "team"]);
+const ACCESS_TIERS = new Set(["basic", "pro", "max", "trial", "team", "admin"]);
 const ACTIVE_ACCESS_STATUSES = new Set(["active", "trialing", "past_due"]);
 
 function normalizeSubscriptionStatus(value: unknown): string | null {
@@ -39,6 +39,7 @@ export function hasPaidAccess(
     typeof profile.tier === "string" ? profile.tier.trim().toLowerCase() : "";
   if (!normalizedTier || !ACCESS_TIERS.has(normalizedTier)) return false;
 
+  if (normalizedTier === "admin") return true;
   if (profile.team_id) return true;
   return hasActiveSubscriptionStatus(profile.subscription_status);
 }

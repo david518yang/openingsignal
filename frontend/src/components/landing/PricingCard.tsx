@@ -31,7 +31,7 @@ interface PricingCardProps {
   onCheckout?: () => void;
   loading: boolean;
   isPaid?: boolean;
-  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
   currentBillingCycle?: "monthly" | "annual" | null;
   subscriptionStatus?: string | null;
   isLoggedIn: boolean;

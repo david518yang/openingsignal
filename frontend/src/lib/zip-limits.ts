@@ -1,4 +1,4 @@
-export type ZipLimitTier = "basic" | "pro" | "max" | "trial" | "team";
+export type ZipLimitTier = "basic" | "pro" | "max" | "trial" | "team" | "admin";
 
 type NormalizedTier = ZipLimitTier | "free" | null;
 
@@ -8,10 +8,13 @@ export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
   max: 100,
   trial: 10,
   team: Infinity,
+  admin: Infinity,
 };
 
 const EMAIL_ZIP_LIMIT_OVERRIDES: Record<string, number> = {
   "hairbyshafi@gmail.com": 50,
+  "david518yang@gmail.com": Infinity,
+  "martelnationhd2@gmail.com": Infinity,
 };
 
 function normalizeTier(value: unknown): NormalizedTier {
@@ -23,6 +26,7 @@ function normalizeTier(value: unknown): NormalizedTier {
     normalized === "max" ||
     normalized === "trial" ||
     normalized === "team" ||
+    normalized === "admin" ||
     normalized === "free"
   ) {
     return normalized;
@@ -59,6 +63,7 @@ export function resolveZipLimitTier(opts: {
   if (normalized === "pro") return "pro";
   if (normalized === "trial") return "trial";
   if (normalized === "team") return "team";
+  if (normalized === "admin") return "admin";
 
   return "basic";
 }

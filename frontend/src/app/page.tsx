@@ -25,28 +25,24 @@ const HeroMap = dynamic(
 const customerLogos = [
   {
     alt: "Sysco",
-    className: "h-8 sm:h-9",
     height: 40,
     src: "/logos/sysco.png",
     width: 160,
   },
   {
     alt: "Toast",
-    className: "h-7 sm:h-8",
     height: 40,
     src: "/logos/toast.png",
     width: 120,
   },
   {
     alt: "Paychex",
-    className: "h-6 sm:h-7",
     height: 30,
     src: "/logos/paychex.png",
     width: 138,
   },
   {
     alt: "Global Payments",
-    className: "h-6 sm:h-7",
     height: 93,
     src: "/logos/global-payments.png",
     width: 640,
@@ -55,26 +51,27 @@ const customerLogos = [
 
 function CustomerLogoStrip() {
   return (
-    <div className="mx-auto mt-5 flex w-full max-w-4xl flex-col items-center gap-3 sm:mt-6">
+    <div className="mx-auto mt-5 flex w-full max-w-xl flex-col items-center gap-3 sm:mt-6">
       <p className="text-[11px] font-semibold uppercase tracking-normal text-[#756f63]">
         Built for teams selling into restaurants
       </p>
-      <div className="flex w-full flex-wrap items-center justify-center gap-x-9 gap-y-4">
-        {customerLogos.map((logo) => (
-          <div
-            className="flex h-12 items-center justify-center px-1"
-            key={logo.alt}
-          >
-            <Image
-              alt={logo.alt}
-              className={`${logo.className} w-auto max-w-full object-contain`}
-              height={logo.height}
-              src={logo.src}
-              style={{ height: "auto", width: "auto" }}
-              width={logo.width}
-            />
-          </div>
-        ))}
+      <div className="w-full overflow-hidden rounded-full border border-[#ded7cb] bg-[#fffdf8]/85 px-1.5 py-1.5 shadow-[0_14px_38px_-30px_rgba(42,32,18,0.55)]">
+        <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:justify-center">
+          {customerLogos.map((logo) => (
+            <div
+              className="flex h-9 w-28 shrink-0 items-center justify-center rounded-full px-3"
+              key={logo.alt}
+            >
+              <Image
+                alt={logo.alt}
+                className="h-auto max-h-5 w-auto max-w-[88px] object-contain opacity-75"
+                height={logo.height}
+                src={logo.src}
+                width={logo.width}
+              />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
 import { hasPaidAccess } from "@/lib/onboarding-routing";
-import { resolveZipLimit } from "@/lib/zip-limits";
+import { resolveZipLimit, resolveZipLimitTier } from "@/lib/zip-limits";
 import { FaLinkedin, FaYelp } from "react-icons/fa";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -62,33 +62,6 @@ type SelectionOption = {
     | "infatuation"
     | "whatnow";
 };
-
-type BillingTier = "basic" | "pro" | "trial" | "team" | "free";
-type ZipLimitTier = Exclude<BillingTier, "free">;
-
-function normalizeBillingTier(value: unknown): BillingTier | null {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
-  if (
-    normalized === "basic" ||
-    normalized === "pro" ||
-    normalized === "trial" ||
-    normalized === "team" ||
-    normalized === "free"
-  ) {
-    return normalized;
-  }
-  return null;
-}
-
-function resolveZipLimitTier(tier: unknown, hasTeam: boolean): ZipLimitTier {
-  if (hasTeam) return "team";
-  const normalized = normalizeBillingTier(tier);
-  if (normalized === "pro") return "pro";
-  if (normalized === "trial") return "trial";
-  if (normalized === "team") return "team";
-  return "basic";
-}
 
 const INDUSTRY_OPTIONS: SelectionOption[] = [
   {
@@ -677,13 +650,13 @@ function TerritoryEntryContent() {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
-  const [userTier, setUserTier] = useState<ZipLimitTier | null>(null);
+  const [userTier, setUserTier] = useState<string | null>(null);
 
   const [leadPreviewCount, setLeadPreviewCount] = useState<number | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const effectiveZipTier = resolveZipLimitTier(userTier, false);
+  const effectiveZipTier = resolveZipLimitTier({ tier: userTier });
   const maxZips = resolveZipLimit({
     tier: effectiveZipTier,
     email: userEmail,
@@ -922,7 +895,10 @@ function TerritoryEntryContent() {
         return;
       }
 
-      const effectiveTier = resolveZipLimitTier(profile?.tier, !!profile?.team_id);
+      const effectiveTier = resolveZipLimitTier({
+        tier: profile?.tier,
+        hasTeam: !!profile?.team_id,
+      });
       const tierMaxZips = resolveZipLimit({
         tier: effectiveTier,
         email: session.user.email,
