@@ -430,6 +430,16 @@ function toPhoneString(p: unknown): string | null {
   return null;
 }
 
+function normalizePhoneRecord(p: unknown): string | Record<string, unknown> | null {
+  const phone = toPhoneString(p);
+  if (!phone) return null;
+  if (!p || typeof p !== "object" || Array.isArray(p)) return phone;
+  return {
+    ...(p as Record<string, unknown>),
+    number: phone,
+  };
+}
+
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
   if (typeof value === "object") return value;
@@ -786,7 +796,16 @@ function mergeEvidenceRows(
     if (!source) continue;
     if (HIDDEN_EVIDENCE_SOURCES.has(source)) continue;
 
-    const parsed = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+    const parsedRaw = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+    const parsed =
+      parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
+        ? {
+            ...(parsedRaw as Record<string, unknown>),
+            collected_at:
+              (parsedRaw as Record<string, unknown>).collected_at ??
+              row.collected_at,
+          }
+        : parsedRaw;
     if (parsed === null) continue;
 
     const existing = grouped.get(source) ?? [];
@@ -799,7 +818,8 @@ function mergeEvidenceRows(
   const merged: Record<string, unknown> = {};
   const flattenObjectArrayField = (
     payloads: unknown[],
-    field: string
+    field: string,
+    parentMetaKeys: string[] = []
   ): unknown[] => {
     const out: unknown[] = [];
     const extractField = (item: unknown) => {
@@ -808,9 +828,21 @@ function mergeEvidenceRows(
         return;
       }
       if (!item || typeof item !== "object") return;
-      const value = (item as Record<string, unknown>)[field];
+      const record = item as Record<string, unknown>;
+      const parentMeta = Object.fromEntries(
+        parentMetaKeys
+          .filter((key) => record[key] !== undefined && record[key] !== null)
+          .map((key) => [key, record[key]])
+      );
+      const value = record[field];
       if (Array.isArray(value)) {
-        out.push(...value);
+        out.push(
+          ...value.map((entry) =>
+            entry && typeof entry === "object" && !Array.isArray(entry)
+              ? { ...parentMeta, ...(entry as Record<string, unknown>) }
+              : entry
+          )
+        );
       } else {
         // No nested field found — treat the object itself as a record
         out.push(item);
@@ -826,7 +858,15 @@ function mergeEvidenceRows(
     if (payloads.length === 0) return;
 
     if (source === "abc_licenses") {
-      merged[source] = flattenObjectArrayField(payloads, "licenses");
+      merged[source] = flattenObjectArrayField(payloads, "licenses", [
+        "collected_at",
+        "report_date",
+        "abc_export_report_date",
+        "discovered_via",
+        "_source_of_truth",
+        "_restored_at",
+        "_date_fields_extracted_at",
+      ]);
       return;
     }
 
@@ -888,7 +928,9 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     };
   });
   const emails = safeArray(row.emails);
-  const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
+  const phoneNumbers = safeArray(row.phone_numbers)
+    .map(normalizePhoneRecord)
+    .filter(Boolean);
   // Hide internal system/provenance tags. See src/lib/restaurant-tags.ts.
   const tags = filterPublicTags(row.tags);
   const lead_source = deriveLeadSource(row.tags);
@@ -1033,6 +1075,7 @@ export async function GET(
       .from("restaurants_prod")
       .select(RESTAURANT_DETAIL_SELECT)
       .eq("id", id)
+      .eq("display_eligible", true)
       .maybeSingle();
 
     if (error) {

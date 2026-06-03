@@ -15,6 +15,7 @@ async function pickRecentDateColumn(token?: string): Promise<CandidateDateColumn
     const { error } = await supabaseServer
       .from("restaurants_prod")
       .select(col)
+      .eq("display_eligible", true)
       .limit(1);
 
     if (!error) return col;
@@ -52,6 +53,7 @@ export async function GET(request: NextRequest) {
       .from("restaurants_prod")
       // Use a stable alias so TypeScript doesn't infer a union shape.
       .select(`most_recent_date:${dateColumn}`)
+      .eq("display_eligible", true)
       .not(dateColumn, "is", null)
       .order(dateColumn, { ascending: false })
       .limit(1);
@@ -89,6 +91,7 @@ export async function GET(request: NextRequest) {
     const { data: recentRows, error: recentErr } = await supabaseServer
       .from("restaurants_prod")
       .select(`id, recent_date:${dateColumn}`)
+      .eq("display_eligible", true)
       .gte(dateColumn, thresholdIso)
       .order(dateColumn, { ascending: false })
       .limit(5000);

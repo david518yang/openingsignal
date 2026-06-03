@@ -320,6 +320,37 @@ function getEvidenceTheme(type: string): EvidenceTheme {
   return evidenceThemes[type] ?? FALLBACK_EVIDENCE_THEME;
 }
 
+// Card types that are dated regulatory/permit events. These are rendered on
+// the RestaurantTimeline (each as a discrete dot/event) and should NOT also
+// appear in the bottom Evidence feed — keep the bottom for content sources
+// (news articles, Instagram, web research, Yelp listing).
+const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
+  "ca_sos",
+  "abc_license",
+  "abc_licenses",
+  "building_permit",
+  "building_permits",
+  "health_inspection",
+  "business_license",
+  "fbn_filing",
+  "cub_entitlement",
+  "la_city_planning_case",
+  "sd_deh_permit",
+  "sd_county_deh_aca",
+  "sb_county_official",
+  "sd_city_dev_permit",
+  "chula_vista_building",
+  "chula_vista_planning",
+  "anaheim_planning",
+  "ceqanet_pdf",
+  "ceqa_cup",
+  "planning_entitlement",
+  "plan_check",
+  "kern_county_eh",
+  "glendale_energov",
+  "job_postings",
+]);
+
 type CanonicalEvidenceSource = Record<string, unknown> | null;
 
 interface NormalizedWebResearchSignal {
@@ -372,6 +403,42 @@ const toStringValue = (value: unknown): string | null => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 };
+
+const ABC_MONTH_ABBR: Record<string, string> = {
+  JAN: "01",
+  FEB: "02",
+  MAR: "03",
+  APR: "04",
+  MAY: "05",
+  JUN: "06",
+  JUL: "07",
+  AUG: "08",
+  SEP: "09",
+  SEPT: "09",
+  OCT: "10",
+  NOV: "11",
+  DEC: "12",
+};
+
+function normalizeEvidenceDate(value: unknown): string | null {
+  const raw = toStringValue(value);
+  if (!raw) return null;
+  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+  if (abc) {
+    const month = ABC_MONTH_ABBR[abc[2].toUpperCase()];
+    if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
+  }
+  const parsed = new Date(raw);
+  return Number.isFinite(parsed.getTime()) ? raw : null;
+}
+
+function firstDateValue(...values: unknown[]): string | null {
+  for (const value of values) {
+    const normalized = normalizeEvidenceDate(value);
+    if (normalized) return normalized;
+  }
+  return null;
+}
 
 const toRecordValue = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -1407,6 +1474,7 @@ function normalizeBusinessLicenseRecord(
     : {};
   const licenseType = firstDisplayValue(
     license.license_type,
+    license.business_type,
     license.naics_description,
     laCityData.naics_description,
     laCityData.naics_code_description,
@@ -1426,7 +1494,7 @@ function normalizeBusinessLicenseRecord(
     laCityData.business_name,
     laCityData.dba_name
   );
-  const date = firstDisplayValue(
+  const actualDate = firstDisplayValue(
     license.application_date,
     license.issue_date,
     laCityData.location_start_date,
@@ -1434,6 +1502,9 @@ function normalizeBusinessLicenseRecord(
     firstNestedLic.issue_date,
     license.application_submitted_at
   );
+  const queryFromDate = firstDisplayValue(license.source_query_from_date, license.query_from_date);
+  const queryToDate = firstDisplayValue(license.source_query_to_date, license.query_to_date);
+  const date = actualDate ?? queryToDate ?? queryFromDate;
   const expirationDate = firstDisplayValue(
     license.expiration_date,
     license.expiry_date,
@@ -1445,8 +1516,27 @@ function normalizeBusinessLicenseRecord(
   );
   const portalLabel = formatPortalLabel(license.source_portal ?? laCityData.source_portal);
   const councilDistrict = firstDisplayValue(laCityData.council_district, license.council_district);
-  const status = firstDisplayValue(license.status, firstNestedLic.status);
-  const identifier = firstDisplayValue(license.license_number, firstNestedLic.license_number);
+  const status = firstDisplayValue(
+    license.status,
+    license.license_status,
+    firstNestedLic.status,
+    queryToDate || queryFromDate ? "recently listed" : undefined
+  );
+  const identifier = firstDisplayValue(
+    license.license_number,
+    license.account_num,
+    firstNestedLic.license_number
+  );
+  const queryWindow =
+    queryFromDate && queryToDate
+      ? `${formatDate(queryFromDate)}-${formatDate(queryToDate)}`
+      : queryToDate
+        ? `through ${formatDate(queryToDate)}`
+        : queryFromDate
+          ? `since ${formatDate(queryFromDate)}`
+          : null;
+  const portalDoesNotExposeLicenseNumber =
+    String(license.source_portal ?? "").toLowerCase().endsWith("_hdl");
 
   return {
     type: "business_license",
@@ -1472,12 +1562,13 @@ function normalizeBusinessLicenseRecord(
         : null,
     ]),
     secondaryMeta: [
-      date ? `Issued ${formatDate(date)}` : undefined,
+      actualDate ? `Issued ${formatDate(actualDate)}` : undefined,
+      !actualDate && queryWindow ? `Observed ${queryWindow}` : undefined,
       expirationDate ? `Expires ${formatDate(expirationDate)}` : undefined,
       councilDistrict ? `Council District ${councilDistrict}` : undefined,
     ].filter((value): value is string => Boolean(value)),
     missingFields: missingFieldLabels([
-      ["license number", identifier],
+      ["license number", portalDoesNotExposeLicenseNumber ? "not_applicable" : identifier],
       ["status", status],
       ["business name", headline],
       ["date", date],
@@ -2741,14 +2832,41 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
     const licenseNum = lic.license_number || lic.license_no || lic.number;
-    const licenseType = lic.type || lic.license_type;
+    const licenseType = lic.type || lic.license_type || lic.license_type_description;
     const licenseStatus = lic.status || lic.license_status;
-    const filedDate = lic.filed_date || lic.file_date || lic.filing_date;
-    const issueDate = lic.issue_date || lic.issued_date;
-    const decisionDate = lic.status_date || lic.decision_date;
-    const bestDate = filedDate || issueDate || decisionDate;
+    const statusToken = String(
+      licenseStatus || lic.type_status || lic.lic_or_app || ""
+    ).toLowerCase();
+    const isPending =
+      statusToken.includes("pending") ||
+      String(lic.type_status || "").toUpperCase() === "PEND" ||
+      String(lic.lic_or_app || "").toUpperCase() === "APP";
+    const filedDate = firstDateValue(
+      lic.applied_date,
+      lic.application_date,
+      lic.application_status_date,
+      lic.filed_date,
+      lic.file_date,
+      lic.filing_date,
+      lic.status_date,
+      lic.decision_date
+    );
+    const issueDate = firstDateValue(
+      lic.issue_date,
+      lic.issued_date,
+      lic.original_issue_date
+    );
+    const reportDate = firstDateValue(
+      lic.report_date,
+      lic.abc_export_report_date,
+      lic.collected_at
+    );
+    const bestDate = isPending
+      ? filedDate || reportDate || issueDate
+      : issueDate || filedDate || reportDate;
     const primaryOwner = lic.primary_owner;
-    const expirationDate = lic.expiration_date;
+    const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
+    const cardTitle = isPending ? "ABC Application" : "ABC License";
 
     cards.push({
       type: "abc_license",
@@ -2756,7 +2874,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: idx,
       render: () => (
         <div key={`abc-${idx}`}>
-          <CardHeader icon={Wine} title="ABC License" date={bestDate} />
+          <CardHeader icon={Wine} title={cardTitle} date={bestDate} />
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {licenseNum && (
               <span className="text-gray-900 font-medium font-mono">
@@ -2779,11 +2897,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               Owner: {primaryOwner}
             </p>
           )}
-          {issueDate && (
-            <p className="text-[11px] text-gray-500 mt-0.5">
-              Issued: {formatDate(issueDate)}
-              {expirationDate && <> &middot; Expires: {formatDate(expirationDate)}</>}
-            </p>
+          {(filedDate || issueDate || expirationDate || reportDate) && (
+            <div className="mt-1 grid gap-0.5 text-[11px] text-gray-500">
+              {filedDate && (
+                <p>
+                  {isPending ? "Applied / status date" : "Filed"}: {formatDate(filedDate)}
+                </p>
+              )}
+              {issueDate && <p>Issued: {formatDate(issueDate)}</p>}
+              {expirationDate && <p>Expires: {formatDate(expirationDate)}</p>}
+              {reportDate && <p>ABC report: {formatDate(reportDate)}</p>}
+            </div>
           )}
           <SourceLink source="abc_licenses" record={lic} />
         </div>
@@ -4664,6 +4788,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         ? String(phone.number)
                         : "";
                   if (!phoneStr) return null;
+                  const phoneSource =
+                    phone && typeof phone === "object" && typeof phone.source === "string"
+                      ? formatPortalLabel(phone.source.replace(/^quality_gate:/, ""))
+                      : null;
                   const digits = phoneStr.replace(/\D/g, "");
                   const display =
                     digits.length === 10
@@ -4672,14 +4800,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         ? `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`
                         : phoneStr;
                   return (
-                    <a
-                      key={idx}
-                      href={`tel:${digits}`}
-                      className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline"
-                    >
-                      <Phone className="w-3 h-3" />
-                      {display}
-                    </a>
+                    <div key={idx} className="space-y-0.5">
+                      <a
+                        href={`tel:${digits}`}
+                        className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline"
+                      >
+                        <Phone className="w-3 h-3" />
+                        {display}
+                      </a>
+                      {phoneSource && (
+                        <p className="pl-4 text-[10px] text-slate-400">
+                          Source: {phoneSource}
+                        </p>
+                      )}
+                    </div>
                   );
                 }
               )}
@@ -5356,7 +5490,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 }
 
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  const cards = buildEvidenceFeed(restaurant);
+  // Filter out timeline-event cards (permits, licenses, inspections, filings)
+  // — those are rendered on the RestaurantTimeline. The bottom Evidence feed
+  // holds content-type sources (news articles, Instagram, web research, Yelp).
+  const cards = buildEvidenceFeed(restaurant).filter(
+    (card) => !TIMELINE_EVENT_CARD_TYPES.has(card.type)
+  );
 
   if (cards.length === 0) {
     return (

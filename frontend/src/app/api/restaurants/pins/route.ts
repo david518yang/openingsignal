@@ -135,6 +135,7 @@ async function handlePinsRequest(zipCode: string[], token?: string) {
     let query = supabaseServer
       .from("restaurants_prod")
       .select(RESTAURANT_PIN_SELECT, { count: "exact" })
+      .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
       .limit(10000);

@@ -4,6 +4,7 @@ import Mixpanel from "mixpanel";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
+import { notifyCheckoutCompleted } from "@/lib/openclaw-notifications";
 
 export const runtime = "nodejs";
 
@@ -244,6 +245,11 @@ export async function POST(req: NextRequest) {
         const subscriptionStatus = subscription?.status ?? null;
         const profileTier = profileTierForSubscription(tier, subscriptionStatus);
         const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
+        const trialEndAt = subscription?.trial_end
+          ? new Date(subscription.trial_end * 1000).toISOString()
+          : null;
+        const seatCount =
+          tier === "team" ? subscription?.items.data[0]?.quantity || 5 : null;
 
         if (customerId && userId) {
           // First try to update existing profile
@@ -253,6 +259,7 @@ export async function POST(req: NextRequest) {
             subscription_status: subscriptionStatus,
             billing_cycle: isActiveSubscription ? billingCycle : null,
             stripe_subscription_id: subscriptionId,
+            trial_end_at: trialEndAt,
           };
           const { data: updateData, error: updateError } = await supabaseServer
             .from("profiles")
@@ -275,6 +282,7 @@ export async function POST(req: NextRequest) {
                 stripe_subscription_id: subscriptionId,
                 billing_cycle: isActiveSubscription ? billingCycle : null,
                 subscription_status: subscriptionStatus,
+                trial_end_at: trialEndAt,
               });
 
             if (insertError) {
@@ -334,9 +342,12 @@ export async function POST(req: NextRequest) {
 
           // Create team for team tier subscriptions
           if (tier === "team" && subscriptionId && customerId) {
-            const seatCount = subscription?.items.data[0]?.quantity || 5;
-
-            await upsertTeamForOwner(userId, subscriptionId, customerId, seatCount);
+            await upsertTeamForOwner(
+              userId,
+              subscriptionId,
+              customerId,
+              seatCount ?? 5
+            );
           }
         } else if (customerId) {
           // Fallback: update existing profile by customer_id
@@ -346,6 +357,7 @@ export async function POST(req: NextRequest) {
             stripe_subscription_id: subscriptionId,
             billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: subscriptionStatus,
+            trial_end_at: trialEndAt,
           });
 
           if (mixpanelServer) {
@@ -369,6 +381,40 @@ export async function POST(req: NextRequest) {
             }
           }
         }
+
+        const notificationResults = await notifyCheckoutCompleted({
+          checkoutSessionId: session.id,
+          customerId,
+          subscriptionId,
+          userId: userId ?? null,
+          customerEmail:
+            session.customer_details?.email ?? session.customer_email ?? null,
+          customerName: session.customer_details?.name ?? null,
+          tier,
+          billingCycle,
+          subscriptionStatus,
+          amountTotal: session.amount_total ?? null,
+          currency: session.currency ?? null,
+          paymentStatus: session.payment_status ?? null,
+          mode: session.mode ?? null,
+          seatCount,
+          ref: session.metadata?.ref ?? null,
+          referralToken: session.metadata?.referral_token ?? null,
+        });
+
+        for (const result of notificationResults) {
+          if (result.status === "sent") {
+            console.log(`Webhook: sent checkout notification to ${result.target}`);
+          } else if (result.status === "failed") {
+            console.warn(
+              `Webhook: checkout notification failed for ${result.target}: ${result.reason}`
+            );
+          } else {
+            console.log(
+              `Webhook: checkout notification skipped for ${result.target}: ${result.reason}`
+            );
+          }
+        }
         break;
       }
       case "customer.subscription.created":
@@ -380,6 +426,9 @@ export async function POST(req: NextRequest) {
         const seatCount = sub.items.data[0]?.quantity || 1;
         const billingCycle = billingCycleFromSubscription(sub);
         const isActiveSubscription = hasActiveSubscriptionStatus(sub.status);
+        const trialEndAt = sub.trial_end
+          ? new Date(sub.trial_end * 1000).toISOString()
+          : null;
 
         if (customerId) {
           // Update team seat count if team subscription
@@ -395,6 +444,7 @@ export async function POST(req: NextRequest) {
             billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: sub.status,
             stripe_subscription_id: sub.id,
+            trial_end_at: trialEndAt,
           });
 
           // Track Subscription Updated server-side

@@ -50,6 +50,16 @@ function toPhoneString(p: unknown): string | null {
   return null;
 }
 
+function normalizePhoneRecord(p: unknown): string | Record<string, unknown> | null {
+  const phone = toPhoneString(p);
+  if (!phone) return null;
+  if (!p || typeof p !== "object" || Array.isArray(p)) return phone;
+  return {
+    ...(p as Record<string, unknown>),
+    number: phone,
+  };
+}
+
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
   if (typeof value === "object") return value;
@@ -139,7 +149,9 @@ function normalizeRestaurantRow(
     };
   });
   const emails = safeArray(row.emails);
-  const phoneNumbers = safeArray(row.phone_numbers).map(toPhoneString).filter(Boolean);
+  const phoneNumbers = safeArray(row.phone_numbers)
+    .map(normalizePhoneRecord)
+    .filter(Boolean);
   // Hide internal system/provenance tags from the user-facing API. See
   // src/lib/restaurant-tags.ts for the full hide list.
   const tags = filterPublicTags(row.tags);
@@ -293,6 +305,7 @@ async function runRestaurantsQueryWithFallback(opts: {
     let query = supabaseServer
       .from("restaurants_prod")
       .select(RESTAURANT_LIST_SELECT, { count: "exact" })
+      .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
       // can cause duplicates/missing rows across pages without a deterministic tie-breaker.

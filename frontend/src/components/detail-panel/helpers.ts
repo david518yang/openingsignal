@@ -291,15 +291,30 @@ function toStringOrNull(value: unknown): string | null {
   return null;
 }
 
-// Normalize any raw person to Person interface
+// Normalize any raw person to Person interface.
+// Some legacy/hard-locked rows nest contact data under `contact_info` instead
+// of flattening to top-level email/phone/address. Fall back to that shape when
+// the flat fields are absent so DetailPanelContacts renders email/phone.
 export function toPerson(p: any, defaultRole?: string): Person {
+  const ci =
+    p && typeof p === "object" && p.contact_info && typeof p.contact_info === "object"
+      ? p.contact_info
+      : null;
+  const ciPhone = ci
+    ? ci.phone ?? (Array.isArray(ci.phones) ? ci.phones[0] : null)
+    : null;
   return {
     name: typeof p.name === "string" ? p.name : String(p.name || "Unknown"),
     roles: Array.isArray(p.roles) ? p.roles : undefined,
     role: p.role || defaultRole,
-    address: typeof p.address === "string" ? p.address : undefined,
-    phone: toStringOrNull(p.phone),
-    email: toStringOrNull(p.email),
+    address:
+      typeof p.address === "string"
+        ? p.address
+        : ci && typeof ci.address === "string"
+        ? ci.address
+        : undefined,
+    phone: toStringOrNull(p.phone) ?? toStringOrNull(ciPhone),
+    email: toStringOrNull(p.email) ?? (ci ? toStringOrNull(ci.email) : null),
     phone_type: typeof p.phone_type === "string" ? p.phone_type : null,
     carrier: typeof p.carrier === "string" ? p.carrier : null,
     carrier_type: typeof p.carrier_type === "string" ? p.carrier_type : null,

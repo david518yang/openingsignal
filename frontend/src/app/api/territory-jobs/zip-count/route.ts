@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
     const { count, error } = await supabase
       .from("restaurants_prod")
       .select("*", { count: "exact", head: true })
+      .eq("display_eligible", true)
       .or(`zip_code.eq.${zip},zip_code.like.%${zip}%`);
 
     if (error) {
