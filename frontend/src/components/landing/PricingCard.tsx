@@ -4,13 +4,12 @@ import {
   BrainCircuit,
   Check,
   Globe,
-  Headset,
   Layers,
   LucideIcon,
   Mail,
   Phone,
-  Plug,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,7 +77,7 @@ const tiers: Record<PricingTier, TierConfig> = {
   max: {
     name: "Max",
     description:
-      "Expand coverage across larger markets with more ZIPs, contact credits, and custom AI workflows.",
+      "Expand ZIP coverage across more markets with more contact credits and custom AI workflows.",
     monthlyPrice: 100,
     annualPrice: 80,
     annualBilledTotalUsd: 960,
@@ -93,18 +92,19 @@ const tiers: Record<PricingTier, TierConfig> = {
   team: {
     name: "Team",
     description:
-      "Coordinate territory coverage, onboarding, and priority support for teams working across many markets.",
+      "Give your sales team Max access with unlimited ZIPs and contact enrichments.",
     monthlyPrice: 45,
     annualPrice: 38,
     annualBilledTotalUsd: 450,
     annualDisplayPerMonth: 38,
     perUser: true,
     minSeats: 5,
+    requiresSales: true,
     features: [
-      { label: "Everything in Pro", icon: Layers },
-      { label: "Unlimited territories", icon: Globe },
-      { label: "Priority support", icon: Headset },
-      { label: "CRM export", icon: Plug },
+      { label: "Everything in Max", icon: Layers },
+      { label: "Unlimited ZIP coverage", icon: Globe },
+      { label: "Unlimited contact enrichments", icon: Phone },
+      { label: "Multi-seat team access", icon: Users },
     ],
   },
 };
@@ -148,47 +148,57 @@ export default function PricingCard({
     !hasBillingMismatch;
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
+  const isUpgradeFromProToMax =
+    isPaid &&
+    hasActiveSubscription &&
+    tier === "max" &&
+    (userTier === "pro" || userTier === "basic");
   const displayedPrice = showReferralPrice ? referralPrice : currentPrice;
-  const priceSuffix = isTeam ? "/seat/mo" : "/mo";
+  const priceSuffix = "/mo";
   const actionLabel =
     loading
       ? "..."
       : hasReferral && !isTeam
-        ? "Get 50% Off"
-        : `Get ${tierData.name}`;
+        ? "Get 50% off"
+        : `Try ${tierData.name} free`;
 
-  const priceBlock = (
-    <>
-      <div className="mb-5 flex items-baseline gap-2 text-slate-950">
-        {showReferralPrice && (
-          <span className="text-xl font-medium text-slate-400 line-through">
-            ${currentPrice}
-          </span>
-        )}
-        <span className="text-2xl font-medium">${displayedPrice}</span>
-        <span className="text-base text-slate-950">{priceSuffix}</span>
-      </div>
-    </>
+  const priceBlock = isTeam ? null : (
+    <div className="mb-5 flex items-baseline gap-2 text-slate-950">
+      {showReferralPrice && (
+        <span className="text-xl font-medium text-slate-400 line-through">
+          ${currentPrice}
+        </span>
+      )}
+      <span className="text-2xl font-medium">${displayedPrice}</span>
+      <span className="text-base text-slate-950">{priceSuffix}</span>
+    </div>
   );
 
   return (
     <Card
       className={cn(
-        "flex h-full min-h-[32rem] w-full flex-col rounded-lg border border-slate-200 bg-white p-7 shadow-none md:min-h-[36rem] md:p-7",
+        "flex h-full min-h-[29rem] w-full flex-col rounded-lg border border-slate-200 bg-white p-7 shadow-none md:min-h-[29rem] md:p-7",
         isFeatured && "md:-translate-y-1"
       )}
     >
       <CardHeader className="px-0 pb-0 pt-0">
-        <CardTitle className="text-2xl font-medium tracking-tight text-slate-950 md:text-[1.7rem]">
-          {tierData.name}
-        </CardTitle>
+        <div className="flex items-start justify-between gap-4">
+          <CardTitle className="text-2xl font-medium tracking-tight text-slate-950 md:text-[1.7rem]">
+            {tierData.name}
+          </CardTitle>
+          {isTeam && tierData.minSeats ? (
+            <span className="mt-1 text-xs font-medium text-slate-400">
+              Min. {tierData.minSeats} seats
+            </span>
+          ) : null}
+        </div>
         <p className="mt-5 min-h-[5rem] text-[1.02rem] leading-8 text-slate-950 md:text-[1.06rem]">
           {tierData.description}
         </p>
       </CardHeader>
 
       <CardContent className="mt-7 px-0 pb-0 pt-0">
-        <ul className="space-y-4">
+        <ul className="space-y-3.5">
           {tierData.features.map((feature) => {
             const Icon = feature.icon;
             return (
@@ -204,23 +214,31 @@ export default function PricingCard({
         </ul>
       </CardContent>
 
-      <CardFooter className="mt-7 flex flex-col items-start px-0 pb-0 pt-0">
+      <CardFooter
+        className={cn(
+          "flex flex-col items-start px-0 pb-0 pt-0",
+          isTeam ? "mt-auto" : "mt-5"
+        )}
+      >
         {isCurrentPlan ? (
-          <div className="flex w-full items-center gap-2">
-            <div className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-100 py-3 text-sm font-medium text-slate-700">
-              <Check className="h-3.5 w-3.5 md:h-4 md:w-4" />
-              Current Plan
+          <>
+            {priceBlock}
+            <div className="flex w-full items-center gap-2">
+              <div className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-100 py-3 text-sm font-medium text-slate-700">
+                <Check className="h-3.5 w-3.5 md:h-4 md:w-4" />
+                Current Plan
+              </div>
+              <Button
+                type="button"
+                onClick={onManageSubscription}
+                disabled={loading}
+                variant="outline"
+                className="flex-1 rounded-full border-0 bg-slate-100 py-3 text-sm font-medium text-slate-950 shadow-none transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50 disabled:opacity-50"
+              >
+                {loading ? "..." : "Manage"}
+              </Button>
             </div>
-            <Button
-              type="button"
-              onClick={onManageSubscription}
-              disabled={loading}
-              variant="outline"
-              className="flex-1 rounded-full border-0 bg-slate-100 py-3 text-sm font-medium text-slate-950 shadow-none transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50 disabled:opacity-50"
-            >
-              {loading ? "..." : "Manage"}
-            </Button>
-          </div>
+          </>
         ) : isSwitchingBillingCycle ? (
           <>
             {priceBlock}
@@ -241,7 +259,7 @@ export default function PricingCard({
               className="h-auto rounded-full bg-slate-100 px-7 py-3 text-sm font-medium text-slate-950 shadow-none transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50 disabled:opacity-50"
             >
               <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
-                Talk to Sales
+                Talk to sales
               </a>
             </Button>
           </>
@@ -265,7 +283,11 @@ export default function PricingCard({
               variant="outline"
               className="h-auto rounded-full border-0 bg-slate-100 px-7 py-3 text-sm font-medium text-slate-950 shadow-none transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50 disabled:opacity-50"
             >
-              {loading ? "..." : "Manage Subscription"}
+              {loading
+                ? "..."
+                : isUpgradeFromProToMax
+                  ? "Upgrade plan"
+                  : "Manage Subscription"}
             </Button>
           </>
         ) : (

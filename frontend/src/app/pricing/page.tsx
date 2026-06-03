@@ -334,8 +334,8 @@ function PricingContent() {
     <div className="min-h-screen bg-white flex flex-col">
       <Header session={session} hasBanner={false} />
 
-      <main className="flex-1 px-5 pt-14 pb-10 md:px-8 md:pt-20 md:pb-16">
-        <div className="mx-auto max-w-[74rem]">
+      <main className="flex-1 px-5 pt-10 pb-10 md:px-8 md:pt-14 md:pb-14">
+        <div className="mx-auto max-w-[70rem]">
           {/* Referral Banner */}
           {hasReferral && (
             <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
@@ -345,20 +345,20 @@ function PricingContent() {
 
           {/* Page Header */}
           <div className="text-center">
-            <h1 className="text-4xl font-semibold tracking-tight text-slate-950 md:text-[3.6rem] md:leading-none">
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-950 md:text-5xl md:leading-none">
               Pricing
             </h1>
           </div>
 
           {/* Billing Toggle — hidden for referral users (monthly only) */}
           {!hasReferral && (
-            <div className="mt-6 flex justify-center md:mt-8">
+            <div className="mt-4 flex justify-center md:mt-5">
               <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
             </div>
           )}
 
           {/* Pricing Cards - Grid */}
-          <div className="mx-auto mt-8 grid w-full grid-cols-1 items-stretch gap-5 md:mt-12 md:grid-cols-3 md:gap-7">
+          <div className="mx-auto mt-6 grid w-full grid-cols-1 items-stretch gap-5 md:mt-8 md:grid-cols-3 md:gap-6">
             <div className="h-full md:order-1">
               <PricingCard
                 tier="pro"
@@ -416,20 +416,20 @@ function PricingContent() {
             </p>
           )}
 
+          {/* FAQ Section */}
+          <FAQSection />
+
           {/* Talk to Sales */}
-          <div className="mt-5 md:mt-8">
+          <div className="mt-6 text-center md:mt-8">
             <a
               href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-950"
             >
-              Questions? Talk to sales
+              Other questions? Talk to sales
             </a>
           </div>
-
-          {/* FAQ Section */}
-          <FAQSection />
         </div>
       </main>
 

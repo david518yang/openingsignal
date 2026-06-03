@@ -80,7 +80,7 @@ function CustomerLogoStrip() {
   );
 }
 
-function LiveInSocalBanner() {
+function LiveCoverageBanner() {
   return (
     <div className="fixed inset-x-0 top-0 z-[60] border-b border-[#ddd6ca] bg-[#f8f4ed]/96 text-[#3a403a] backdrop-blur">
       <div className="mx-auto flex min-h-8 max-w-[1180px] items-center justify-center px-4 py-1.5 text-center sm:px-6 lg:px-10 xl:px-0">
@@ -91,9 +91,9 @@ function LiveInSocalBanner() {
           />
           <span className="min-w-0">
             <span className="font-semibold text-[#1d2520]">
-              Live Coverage for Southern California:
+              Live coverage:
             </span>{" "}
-            LA, OC, SD, IE
+            LA, OC, SD, SF, San Jose, Seattle, NYC
           </span>
         </p>
       </div>
@@ -109,6 +109,16 @@ export default function LandingPage() {
   const handleHeroMapReady = useCallback(() => {
     setIsHeroMapReady(true);
   }, []);
+  const openRestaurantMap = useCallback(
+    (ctaLocation: string) => {
+      trackEvent("CTA Clicked", {
+        cta_text: "Open RestaurantMap",
+        cta_location: ctaLocation,
+      });
+      router.push(session ? "/restaurantmap" : "/sign-up");
+    },
+    [router, session]
+  );
 
   useEffect(() => {
     // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
@@ -170,7 +180,7 @@ export default function LandingPage() {
       className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f5f0e8] text-[#18211c]"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[58rem] bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.92),transparent_28%),radial-gradient(circle_at_70%_18%,rgba(188,210,198,0.34),transparent_28%),radial-gradient(circle_at_48%_42%,rgba(217,225,214,0.34),transparent_34%),linear-gradient(180deg,rgba(245,240,232,0.98),rgba(245,240,232,0))]" />
-      <LiveInSocalBanner />
+      <LiveCoverageBanner />
       <Header session={session} hasBanner />
 
       <main className="relative z-10 flex-1 pt-[6.9rem] sm:pt-[7.25rem]" role="main">
@@ -193,13 +203,7 @@ export default function LandingPage() {
               <div className="mt-6 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
                 <Button
                   type="button"
-                  onClick={() => {
-                    trackEvent("CTA Clicked", {
-                      cta_text: "Open RestaurantMap",
-                      cta_location: "hero",
-                    });
-                    router.push(session ? "/restaurantmap" : "/sign-up");
-                  }}
+                  onClick={() => openRestaurantMap("hero")}
                   className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-[0.95rem] font-semibold text-white shadow-[0_18px_30px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_22px_34px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] sm:w-auto"
                 >
                   Open RestaurantMap
@@ -294,13 +298,7 @@ export default function LandingPage() {
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <Button
                 type="button"
-                onClick={() => {
-                  trackEvent("CTA Clicked", {
-                    cta_text: "Open RestaurantMap",
-                    cta_location: "final",
-                  });
-                  router.push(session ? "/restaurantmap" : "/sign-up");
-                }}
+                onClick={() => openRestaurantMap("final")}
                 className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
               >
                 Open RestaurantMap
