@@ -281,6 +281,7 @@ async function runRestaurantsQueryWithFallback(opts: {
     let query = supabaseServer
       .from("restaurants_prod")
       .select(RESTAURANT_LIST_SELECT, { count: "exact" })
+      .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
       // can cause duplicates/missing rows across pages without a deterministic tie-breaker.

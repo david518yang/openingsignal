@@ -371,6 +371,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           .from('restaurants_prod')
           .select('restaurant_name, dba_name, llc_name, created_at')
           .eq('job_id', jobId)
+          .eq('display_eligible', true)
           .order('created_at', { ascending: false })
           .limit(20)
           .then(res => {
