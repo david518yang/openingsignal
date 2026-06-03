@@ -46,6 +46,8 @@ import {
   MapPin,
   User,
   Calendar,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -56,6 +58,7 @@ interface EvidenceCard {
   type: string;
   date: string | null; // ISO or parseable date for sorting
   sortOrder: number; // secondary sort for same date
+  sourceRecord?: NormalizedRegulatoryEvidence;
   render: () => React.ReactNode;
 }
 
@@ -314,16 +317,21 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconBg: "#d1fae5",
     iconColor: "#047857",
   },
+  source_records: {
+    accent: "border-l-slate-400",
+    surface: "border-slate-200 bg-gradient-to-br from-white to-slate-50/60",
+    iconBg: "#e2e8f0",
+    iconColor: "#334155",
+  },
 };
 
 function getEvidenceTheme(type: string): EvidenceTheme {
   return evidenceThemes[type] ?? FALLBACK_EVIDENCE_THEME;
 }
 
-// Card types that are dated regulatory/permit events. These are rendered on
-// the RestaurantTimeline (each as a discrete dot/event) and should NOT also
-// appear in the bottom Evidence feed — keep the bottom for content sources
-// (news articles, Instagram, web research, Yelp listing).
+// Card types that also appear as dated events on the RestaurantTimeline. In the
+// Evidence feed we group these into one scan-friendly record section so official
+// permits, inspections, filings, and hiring events still expose their details.
 const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
   "ca_sos",
   "abc_license",
@@ -1064,6 +1072,297 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   );
 }
 
+function metricValueClasses(tone: RegulatoryTone = "neutral"): string {
+  if (tone === "green") return "text-emerald-700";
+  if (tone === "amber") return "text-amber-700";
+  if (tone === "rose") return "text-rose-700";
+  return "text-slate-800";
+}
+
+function regulatoryMetricSummary(metric: RegulatoryMetric): string {
+  const label = metric.label.toLowerCase();
+  if (label === "valuation") return `Valuation ${metric.value}`;
+  if (label === "score") return `Score ${metric.value}`;
+  if (label === "violations") return `${metric.value} violations`;
+  if (label === "critical") return `${metric.value} critical`;
+  return `${metric.label}: ${metric.value}`;
+}
+
+function sourceRecordSupportingSummary(item: NormalizedRegulatoryEvidence): string | null {
+  const metric = item.metrics?.find((entry) => entry.label && entry.value);
+  if (metric) {
+    const label = metric.label.toLowerCase();
+    const value =
+      label === "valuation"
+        ? `${metric.value} valuation`
+        : label === "score"
+          ? `score ${metric.value}`
+          : label === "violations"
+            ? `${metric.value} violations`
+            : label === "critical"
+              ? `${metric.value} critical`
+              : `${metric.label}: ${metric.value}`;
+    return `${item.title}: ${value}`;
+  }
+
+  const detail = sourceRecordHighlightParts(item)[0];
+  return detail ? `${item.title}: ${detail}` : item.title;
+}
+
+function CompactSourceRecordRow({ item }: { item: NormalizedRegulatoryEvidence }) {
+  const Icon = item.icon;
+  const chips = item.chips?.filter((chip) => chip.label) ?? [];
+  const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
+  const meta = item.secondaryMeta?.filter(Boolean) ?? [];
+  const missing = item.missingFields?.filter(Boolean) ?? [];
+  const titleLine = item.headline && item.headline !== item.title ? item.headline : null;
+
+  return (
+    <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-2">
+      <span className="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-xs font-semibold leading-5 text-slate-950">
+              {item.title}
+            </p>
+            {titleLine && (
+              <p className="truncate text-[11px] font-medium leading-4 text-slate-700">
+                {titleLine}
+              </p>
+            )}
+          </div>
+          {item.date && (
+            <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-medium leading-4 text-slate-500">
+              <Calendar className="h-3 w-3" />
+              {formatDate(item.date)}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          {item.identifier && (
+            <span className="font-mono text-[11px] font-semibold leading-4 text-slate-950">
+              {item.identifier}
+            </span>
+          )}
+          {item.status && (
+            <StatusBadge
+              status={item.status}
+              positiveValues={item.statusPositiveValues}
+              warningValues={item.statusWarningValues}
+            />
+          )}
+          {chips.map((chip) => (
+            <span
+              key={`${item.key}-${chip.label}`}
+              className={cn(
+                "inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-4",
+                regulatoryChipClasses(chip.tone)
+              )}
+            >
+              <span className="truncate">{chip.label}</span>
+            </span>
+          ))}
+        </div>
+
+        {metrics.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 text-[10px] leading-4">
+            {metrics.map((metric) => (
+              <span
+                key={`${item.key}-${metric.label}`}
+                className="inline-flex items-baseline gap-1"
+              >
+                <span className="text-slate-400">{metric.label}</span>
+                <span className={cn("font-semibold", metricValueClasses(metric.tone))}>
+                  {metric.value}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {(item.address || item.actor) && (
+          <div className="mt-1.5 grid gap-0.5 text-[11px] leading-4 text-slate-500">
+            {item.address && (
+              <p className="flex min-w-0 items-center gap-1">
+                <MapPin className="h-3 w-3 flex-shrink-0 text-slate-400" />
+                <span className="truncate">{item.address}</span>
+              </p>
+            )}
+            {item.actor && (
+              <p className="flex min-w-0 items-center gap-1">
+                <User className="h-3 w-3 flex-shrink-0 text-slate-400" />
+                <span className="truncate">
+                  {item.actorLabel ?? "Contact"}: {item.actor}
+                </span>
+              </p>
+            )}
+          </div>
+        )}
+
+        {item.summary && (
+          <p className="mt-1.5 text-[11px] font-medium leading-4 text-slate-800">
+            {item.summary}
+          </p>
+        )}
+        {item.description && <ExpandableDescription text={item.description} />}
+        {meta.length > 0 && (
+          <p className="mt-1 text-[10px] leading-4 text-slate-400">
+            {meta.join(" · ")}
+          </p>
+        )}
+        {missing.length > 0 && (
+          <p className="mt-1 flex items-center gap-1 text-[10px] leading-4 text-amber-700">
+            <AlertTriangle className="h-3 w-3 flex-shrink-0" />
+            <span>Source missing {missing.slice(0, 3).join(", ")}</span>
+          </p>
+        )}
+        {(item.links?.length ?? 0) > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {item.links!.map((link) => (
+              <a
+                key={`${item.key}-${link.url}`}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium leading-4 text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
+              >
+                <ExternalLink className="h-3 w-3 flex-shrink-0" />
+                <span className="truncate">{link.label}</span>
+              </a>
+            ))}
+          </div>
+        )}
+        <SourceLink source={item.source} record={item.record} compact />
+      </div>
+    </div>
+  );
+}
+
+function sourceRecordHighlightParts(item: NormalizedRegulatoryEvidence): string[] {
+  const parts: string[] = [];
+
+  for (const metric of item.metrics ?? []) {
+    if (metric.label && metric.value) parts.push(regulatoryMetricSummary(metric));
+  }
+
+  if (item.summary) parts.push(item.summary);
+  if (item.address) parts.push(item.address);
+  if (item.actor) parts.push(`${item.actorLabel ?? "Contact"}: ${item.actor}`);
+  if (item.description) parts.push(item.description);
+
+  return parts.filter((part, idx, arr) => arr.indexOf(part) === idx);
+}
+
+function SourceRecordsCollapsedSummary({
+  cards,
+  onExpand,
+}: {
+  cards: EvidenceCard[];
+  onExpand: () => void;
+}) {
+  const records = cards
+    .map((card) => card.sourceRecord)
+    .filter((item): item is NormalizedRegulatoryEvidence => Boolean(item));
+  const latest = records[0];
+  const highlights = latest ? sourceRecordHighlightParts(latest).slice(0, 3) : [];
+  const supportingDetails = records
+    .slice(1)
+    .map(sourceRecordSupportingSummary)
+    .filter((part): part is string => Boolean(part))
+    .filter((part) => !highlights.includes(part))
+    .slice(0, 2);
+
+  if (!latest) {
+    return (
+      <button
+        type="button"
+        onClick={onExpand}
+        className="inline-flex w-full items-center justify-center gap-1 rounded-md border border-slate-200 bg-white/75 px-2 py-1.5 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
+      >
+        <ChevronDown className="h-3.5 w-3.5" />
+        <span>Show record details</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="rounded-md border border-slate-200 bg-white/70 px-2.5 py-2">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold leading-5 text-slate-950">
+            {latest.title}
+          </p>
+          {latest.headline && latest.headline !== latest.title && (
+            <p className="truncate text-[11px] font-medium leading-4 text-slate-700">
+              {latest.headline}
+            </p>
+          )}
+        </div>
+        {latest.date && (
+          <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2 py-0.5 text-[10px] font-medium leading-4 text-slate-500">
+            <Calendar className="h-3 w-3" />
+            {formatDate(latest.date)}
+          </span>
+        )}
+      </div>
+
+      {(latest.identifier || latest.status || latest.chips?.length) && (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          {latest.identifier && (
+            <span className="font-mono text-[11px] font-semibold leading-4 text-slate-950">
+              {latest.identifier}
+            </span>
+          )}
+          {latest.status && (
+            <StatusBadge
+              status={latest.status}
+              positiveValues={latest.statusPositiveValues}
+              warningValues={latest.statusWarningValues}
+            />
+          )}
+          {(latest.chips ?? []).slice(0, 2).map((chip) => (
+            <span
+              key={`summary-${latest.key}-${chip.label}`}
+              className={cn(
+                "inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-4",
+                regulatoryChipClasses(chip.tone)
+              )}
+            >
+              <span className="truncate">{chip.label}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {highlights.length > 0 && (
+        <p className="mt-1.5 line-clamp-2 text-[11px] leading-4 text-slate-600">
+          {highlights.join(" · ")}
+        </p>
+      )}
+
+      {supportingDetails.length > 0 && (
+        <p className="mt-1 truncate text-[10px] leading-4 text-slate-400">
+          {supportingDetails.join(" · ")}
+        </p>
+      )}
+
+      <button
+        type="button"
+        onClick={onExpand}
+        className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-md border border-slate-200 bg-white/80 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
+      >
+        <ChevronDown className="h-3.5 w-3.5" />
+        <span>Show record details</span>
+      </button>
+    </div>
+  );
+}
+
 function pushRegulatoryCard(
   cards: EvidenceCard[],
   item: NormalizedRegulatoryEvidence | null,
@@ -1074,6 +1373,7 @@ function pushRegulatoryCard(
     type: item.type,
     date: item.date,
     sortOrder,
+    sourceRecord: item,
     render: () => <RegulatoryEvidenceCard item={item} />,
   });
 }
@@ -1102,7 +1402,10 @@ function normalizeBuildingPermitRecord(
     permit.record_id,
     permit.project_number,
     permit.number,
-    permit.case_number
+    permit.case_number,
+    permit.permit_no,
+    permit.permitnum,
+    permit.approval_id
   );
   const headline = firstDisplayValue(
     permit.project_name,
@@ -1114,18 +1417,24 @@ function normalizeBuildingPermitRecord(
     permit.permit_status,
     permit.status,
     permit.status_desc,
-    permit.record_status
+    permit.record_status,
+    permit.statuscurrent,
+    permit.status_current
   );
   const permitType = firstDisplayValue(
     permit.permit_type,
     permit.type,
     permit.permit_group,
     permit.permit_category,
-    permit.permit_sub_type
+    permit.permit_sub_type,
+    permit.permittypemapped,
+    permit.permit_type_mapped
   );
   const workclass = firstDisplayValue(
     permit.workclass,
     permit.work_class,
+    permit.work_type,
+    permit.worktype,
     permit.business_unit,
     permit.record_type
   );
@@ -1136,13 +1445,20 @@ function normalizeBuildingPermitRecord(
     permit.permit_description,
     permit.work_desc,
     permit.scope_of_work,
+    permit.work_scope,
+    permit.project_scope,
+    permit.scope,
+    permit.use_desc,
+    permit.proposed_use,
     permit.request_summary,
-    permit.job_description
+    permit.job_description,
+    permit.comments
   );
   const date = firstDisplayValue(
     permit.permit_issue_date,
     permit.issue_date,
     permit.issued_date,
+    permit.issued,
     permit.permit_date,
     permit.date,
     permit.issued_at,
@@ -1153,15 +1469,23 @@ function normalizeBuildingPermitRecord(
     permit.applied_date
   );
   const valuation = formatCurrency(
-    permit.valuation ?? permit.project_valuation ?? permit.estimated_value ?? permit.job_value
+    permit.valuation ??
+      permit.project_valuation ??
+      permit.estimated_value ??
+      permit.job_value ??
+      permit.declared_value ??
+      permit.valuation_calculated
   );
   const squareFootage = formatNumberLabel(
-    permit.square_footage ?? permit.sqft ?? permit.area,
+    permit.square_footage ?? permit.square_feet ?? permit.sqft ?? permit.area,
     "sq ft"
   );
   const applicant = firstDisplayValue(
     permit.applicant_name,
+    permit.applicant,
     permit.contractor_name,
+    permit.contractor,
+    permit.companyname,
     permit.owner_name,
     permit.licensed_professional,
     permit.contact_name
@@ -1288,12 +1612,28 @@ function normalizeHealthInspectionRecord(
     inspection.result_description
   );
   const { tag, text: description } = stripTrailingTag(rawDescription);
-  const status = firstDisplayValue(inspection.status, inspection.result, inspection.disposition);
-  const grade = firstDisplayValue(inspection.grade);
+  const status = firstDisplayValue(
+    inspection.status,
+    inspection.result,
+    inspection.disposition,
+    inspection.inspection_result,
+    inspection.result_status
+  );
+  const grade = firstDisplayValue(inspection.grade, inspection.letter_grade);
   const score = firstDisplayValue(
     inspection.score,
     inspection.inspection_score,
     idx === 0 ? lastScore : undefined
+  );
+  const violationCount = firstDisplayValue(
+    inspection.violation_count,
+    inspection.violations_count,
+    inspection.total_violations
+  );
+  const criticalViolations = firstDisplayValue(
+    inspection.critical_violations,
+    inspection.major_violations,
+    inspection.high_risk_violations
   );
   const headline = firstDisplayValue(
     inspection.facility_name,
@@ -1314,7 +1654,13 @@ function normalizeHealthInspectionRecord(
     "street_address",
   ]);
   const jurisdiction = firstDisplayValue(inspection.jurisdiction, inspection.county, inspection.source_portal);
-  const detailHref = normalizeUrl(inspection.detail_href);
+  const detailHref = normalizeUrl(
+    inspection.detail_href ??
+      inspection.detail_url ??
+      inspection.record_url ??
+      inspection.inspection_url ??
+      inspection.url
+  );
 
   return {
     type: "health_inspection",
@@ -1327,7 +1673,17 @@ function normalizeHealthInspectionRecord(
     identifier,
     status: status ?? grade,
     statusPositiveValues: ["pass", "approved", "issued", "active", "satisfactory", "a"],
-    statusWarningValues: ["pending", "review", "correction", "violation", "closed", "b", "c"],
+    statusWarningValues: [
+      "pending",
+      "review",
+      "correction",
+      "violation",
+      "closed",
+      "unsatisfactory",
+      "fail",
+      "b",
+      "c",
+    ],
     headline,
     description,
     address,
@@ -1336,7 +1692,13 @@ function normalizeHealthInspectionRecord(
       grade && status !== grade ? { label: `Grade ${grade}`, tone: grade === "A" ? "green" as const : "amber" as const } : null,
       jurisdiction ? { label: jurisdiction, tone: "slate" as const } : null,
     ]),
-    metrics: score ? [{ label: "Score", value: score, tone: "green" }] : [],
+    metrics: compactRegulatoryMetrics([
+      score ? { label: "Score", value: score, tone: "green" as const } : null,
+      violationCount ? { label: "Violations", value: violationCount, tone: "amber" as const } : null,
+      criticalViolations
+        ? { label: "Critical", value: criticalViolations, tone: "rose" as const }
+        : null,
+    ]),
     missingFields: missingFieldLabels([
       ["record number", identifier],
       ["date", date],
@@ -1967,10 +2329,12 @@ function SourceLink({
   source,
   record,
   label,
+  compact = false,
 }: {
   source: string;
   record: Record<string, unknown> | null | undefined;
   label?: string;
+  compact?: boolean;
 }) {
   const url = sourceRecordUrl(source, record ?? null);
   if (!url) return null;
@@ -1980,7 +2344,12 @@ function SourceLink({
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white/75 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
+      className={cn(
+        "inline-flex max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white/75 font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900",
+        compact
+          ? "mt-1.5 px-2 py-0.5 text-[10px] leading-4"
+          : "mt-2 px-2 py-1 text-[11px]"
+      )}
     >
       <ExternalLink className="h-3 w-3 flex-shrink-0" />
       <span className="truncate">View on {txt}</span>
@@ -5489,13 +5858,118 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   return cards;
 }
 
+const SOURCE_RECORD_PREVIEW_COUNT = 4;
+
+function SourceRecordsGroup({ cards }: { cards: EvidenceCard[] }) {
+  const hasOverflow = cards.length > SOURCE_RECORD_PREVIEW_COUNT;
+  const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [showAllRecords, setShowAllRecords] = useState(false);
+  const visibleCards =
+    showAllRecords || !hasOverflow ? cards : cards.slice(0, SOURCE_RECORD_PREVIEW_COUNT);
+  const hiddenCount = cards.length - visibleCards.length;
+
+  return (
+    <div key="source-records">
+      <div className="mb-1.5 flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-[var(--evidence-icon-bg)] text-[var(--evidence-icon-color)] ring-1 ring-inset ring-black/5">
+            <ClipboardCheck className="h-3 w-3" />
+          </span>
+          <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Source records
+          </span>
+        </div>
+        <span className="inline-flex flex-shrink-0 items-center rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium leading-4 text-slate-500">
+          {cards.length} {cards.length === 1 ? "record" : "records"}
+        </span>
+      </div>
+
+      {!detailsExpanded ? (
+        <SourceRecordsCollapsedSummary
+          cards={cards}
+          onExpand={() => setDetailsExpanded(true)}
+        />
+      ) : (
+        <>
+          <div className="divide-y divide-slate-200/80">
+            {visibleCards.map((card, idx) => (
+              <div
+                key={`${card.type}-${card.date ?? "undated"}-${idx}`}
+                className={cn(
+                  "py-2",
+                  idx === 0 && "pt-0",
+                  idx === visibleCards.length - 1 && "pb-0"
+                )}
+              >
+                {card.sourceRecord ? (
+                  <CompactSourceRecordRow item={card.sourceRecord} />
+                ) : (
+                  card.render()
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-2 flex gap-1.5">
+            {hasOverflow && (
+              <button
+                type="button"
+                onClick={() => setShowAllRecords((value) => !value)}
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white/75 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
+              >
+                {showAllRecords ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {showAllRecords ? "Show fewer records" : `Show ${hiddenCount} more`}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDetailsExpanded(false);
+                setShowAllRecords(false);
+              }}
+              className={cn(
+                "inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white/75 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900",
+                hasOverflow ? "flex-1" : "w-full"
+              )}
+            >
+              <ChevronUp className="h-3.5 w-3.5" />
+              <span>Hide details</span>
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  // Filter out timeline-event cards (permits, licenses, inspections, filings)
-  // — those are rendered on the RestaurantTimeline. The bottom Evidence feed
-  // holds content-type sources (news articles, Instagram, web research, Yelp).
-  const cards = buildEvidenceFeed(restaurant).filter(
+  const allCards = buildEvidenceFeed(restaurant);
+  const sourceRecordCards = allCards.filter((card) =>
+    TIMELINE_EVENT_CARD_TYPES.has(card.type)
+  );
+  const contentCards = allCards.filter(
     (card) => !TIMELINE_EVENT_CARD_TYPES.has(card.type)
   );
+  const cards: EvidenceCard[] = [
+    ...(sourceRecordCards.length > 0
+      ? [
+          {
+            type: "source_records",
+            date: sourceRecordCards[0]?.date ?? null,
+            sortOrder: -1,
+            render: () => <SourceRecordsGroup cards={sourceRecordCards} />,
+          },
+        ]
+      : []),
+    ...contentCards,
+  ];
+  const evidenceCount = contentCards.length + sourceRecordCards.length;
 
   if (cards.length === 0) {
     return (
@@ -5517,7 +5991,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
           <span>Evidence</span>
         </h3>
         <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500">
-          {cards.length} {cards.length === 1 ? "source" : "sources"}
+          {evidenceCount} {evidenceCount === 1 ? "source" : "sources"}
         </span>
       </div>
 
@@ -5529,7 +6003,8 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
               <div
                 key={idx}
                 className={cn(
-                  "overflow-hidden rounded-lg border border-l-4 p-3 shadow-sm transition-colors",
+                  "overflow-hidden rounded-lg border border-l-4 shadow-sm transition-colors",
+                  card.type === "source_records" ? "p-2.5" : "p-3",
                   theme.accent,
                   theme.surface
                 )}

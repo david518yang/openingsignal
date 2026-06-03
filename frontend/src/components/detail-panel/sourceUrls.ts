@@ -87,6 +87,7 @@ export function buildingPermitUrl(permit: Json): string | null {
   }
   return (
     asString(permit.url) ??
+    asString(permit.portal_url) ??
     asString(permit.permit_url) ??
     asString(permit.detail_url)
   );
