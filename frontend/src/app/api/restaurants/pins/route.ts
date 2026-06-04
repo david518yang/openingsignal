@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
+import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -20,30 +21,6 @@ function toNumberOrNull(value: unknown): number | null {
   return null;
 }
 
-/**
- * Strip city/state/zip from an address field that already contains the full
- * address so we don't duplicate those parts when combining with separate columns.
- */
-function extractStreetAddress(
-  rawAddress: string,
-  city: string,
-  state: string,
-  zip: string
-): string {
-  if (!rawAddress) return rawAddress;
-  const parts: string[] = [];
-  if (city) parts.push(city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (state) parts.push(state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (zip) parts.push(zip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (parts.length === 0) return rawAddress;
-  const suffixPattern = new RegExp(
-    "[,\\s]+" + parts.join("[,\\s]+") + "\\s*$",
-    "i"
-  );
-  const stripped = rawAddress.replace(suffixPattern, "").trim();
-  return stripped || rawAddress;
-}
-
 function normalizePinRow(row: any) {
   const lat = toNumberOrNull(row?.lat ?? row.latitude);
   const lon = toNumberOrNull(row?.lon ?? row.longitude);
@@ -53,12 +30,8 @@ function normalizePinRow(row: any) {
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
-  const street = extractStreetAddress(rawStreet, city, state, zip);
-  const isMultiZip = zip.includes(",");
-  const addressParts = [street, city, state, ...(isMultiZip ? [] : [zip])].map(
-    (p) => String(p || "").trim()
-  );
-  const computedAddress = addressParts.filter(Boolean).join(", ");
+  const hasMappableAddress = hasStreetAddress(rawStreet, city, state, zip);
+  const computedAddress = formatDisplayAddress(rawStreet, city, state, zip);
   const legacyEstimate = deriveLegacyOpeningEstimate(
     row,
     row.opening_estimate_json ?? null
@@ -66,15 +39,15 @@ function normalizePinRow(row: any) {
 
   return {
     id: row.id,
-    lat,
-    lon,
+    lat: hasMappableAddress ? lat : null,
+    lon: hasMappableAddress ? lon : null,
     restaurant_name: row.restaurant_name ?? row.dba_name ?? null,
     dba_name:
       row.dba_name ?? row.restaurant_name ?? row.business_name ?? null,
     llc_name:
       row.llc_name ?? row.business_entity_name ?? row.business_name ?? null,
     restaurant_type: row.restaurant_type ?? row.concept_type ?? null,
-    address: computedAddress || street || null,
+    address: computedAddress,
     zip_code: row.zip_code || zip || null,
     city: row.city ?? city ?? null,
     estimated_opening_start: legacyEstimate.estimated_opening_start,
@@ -176,12 +149,15 @@ async function handlePinsRequest(zipCode: string[], token?: string) {
     );
   }
 
-  const pins = (result.data || []).map(normalizePinRow);
+  const normalizedRows = (result.data || []).map(normalizePinRow);
+  const pins = normalizedRows.filter(
+    (pin: any) => pin.lat != null && pin.lon != null
+  );
 
   // Extract zip code options for filters
   const zip_code_options = Array.from(
     new Set(
-      pins.flatMap((r: any) => {
+      normalizedRows.flatMap((r: any) => {
         const raw = (r.zip_code || "").trim();
         if (!raw) return [];
         return raw
@@ -194,7 +170,7 @@ async function handlePinsRequest(zipCode: string[], token?: string) {
 
   return NextResponse.json({
     pins,
-    total: result.count ?? pins.length,
+    total: result.count ?? normalizedRows.length,
     zip_code_options,
   });
 }

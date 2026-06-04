@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
+import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import {
   FileText,
   HardHat,
@@ -905,7 +906,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const gmapsStatus = typeof gmaps?.business_status === "string"
     ? gmaps.business_status.toUpperCase()
     : undefined;
-  const hasListing = !!(gmaps?.place_id || gmaps?.cid || gmaps?.google_maps_url || gmaps?.url);
+  const hasListing = hasVerifiedGoogleMapsPlace(gmaps);
 
   // Pre-open status is itself a strong signal that the lead is NOT yet open
   // — when the analysis pipeline has set this status, the timeline must not
