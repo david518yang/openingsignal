@@ -1631,8 +1631,9 @@ function TerritoryEntryContent() {
     currentStepId && STEP_META[currentStepId]
       ? STEP_META[currentStepId]
       : {
-          title: "Your map is ready to view",
-          subtitle: "",
+          title: "Thanks for signing up!",
+          subtitle:
+            "You'll receive your first curated newsletter for your coverage zone within 1-2 days.",
           icon: Sparkles,
         };
 
@@ -1753,24 +1754,12 @@ function TerritoryEntryContent() {
                     Continue
                     <ArrowRight className="h-4 w-4" />
                   </button>
-                ) : (
-                  <div className="ml-auto max-w-md rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-left text-sm text-emerald-900">
-                    {!hasSaved ? (
-                      <div className="flex items-center gap-2 font-medium">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Saving...
-                      </div>
-                    ) : (
-                      <>
-                        <p className="font-semibold">Thanks for signing up!</p>
-                        <p className="mt-1 leading-5 text-emerald-800">
-                          You&apos;ll receive your first curated newsletter for
-                          your coverage zone in 1-2 days.
-                        </p>
-                      </>
-                    )}
+                ) : !hasSaved ? (
+                  <div className="ml-auto inline-flex items-center gap-2 text-sm font-medium text-slate-600">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
                   </div>
-                )}
+                ) : null}
               </div>
 
               {activeStepIndex < furthestStepIndex && answeredFutureSteps.length > 0 && (

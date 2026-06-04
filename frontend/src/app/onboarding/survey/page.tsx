@@ -7,7 +7,7 @@ export default function SurveyCompletePage() {
         </h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           You&apos;ll receive your first curated newsletter for your coverage zone
-          in 1-2 days.
+          within 1-2 days.
         </p>
       </div>
     </div>
