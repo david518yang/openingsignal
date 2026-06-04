@@ -54,6 +54,8 @@ export function fbnFilingUrl(_record: Json): string | null {
 
 /** Google Maps — `cid` or `place_id` give a stable maps URL. */
 export function googleMapsUrl(record: Json): string | null {
+  if (record.found === false || record.found === "false") return null;
+  if (asString(record.invalidated_reason)) return null;
   const stored = asString(record.google_maps_url) ?? asString(record.url) ?? asString(record.maps_url);
   if (stored) return stored;
   const cid = asNumber(record.cid);

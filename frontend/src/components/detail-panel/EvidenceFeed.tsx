@@ -8,6 +8,10 @@ import type {
   Restaurant,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import {
+  getGoogleMapsUrl,
+  hasVerifiedGoogleMapsPlace,
+} from "@/lib/location-quality";
 import { Badge } from "../ui/badge";
 import { RestaurantEmails } from "../RestaurantEmails";
 import { normalizeEmails } from "@/lib/restaurant-contacts";
@@ -3454,10 +3458,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Google Maps ---
   const gmaps = evidence?.google_maps;
-  const gmapsHasPlace =
-    gmaps &&
-    gmaps.found !== false &&
-    (gmaps.place_id || gmaps.cid || gmaps.name || gmaps.address || gmaps.business_status);
+  const gmapsHasPlace = hasVerifiedGoogleMapsPlace(gmaps);
   if (gmapsHasPlace) {
     const rawGmapsPhone = gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone;
     const gmapsPhone = typeof rawGmapsPhone === "string"
@@ -3466,7 +3467,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         ? String(rawGmapsPhone.number)
         : null;
     const gmapsWebsite = typeof (gmaps.website ?? gmaps.website_url) === "string" ? (gmaps.website ?? gmaps.website_url) : null;
-    const gmapsUrl = typeof (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) === "string" ? (gmaps.google_maps_url ?? gmaps.url ?? gmaps.maps_url) : null;
+    const gmapsUrl = getGoogleMapsUrl(gmaps, gmaps.name ?? restaurant.restaurant_name ?? null);
     const rawGmapsAddress = gmaps.address ?? gmaps.formatted_address;
     const gmapsAddress = typeof rawGmapsAddress === "string" ? rawGmapsAddress : null;
     const gmapsName = typeof gmaps.name === "string" ? gmaps.name : null;

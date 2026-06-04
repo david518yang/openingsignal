@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import mapboxgl from "mapbox-gl";
 import { Restaurant, RestaurantPin } from "../lib/api";
+import { hasMappableLocation } from "@/lib/location-quality";
 import { useMobile } from "../hooks/useMobile";
 import { Button } from "./ui/button";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -113,15 +114,16 @@ export function RestaurantMapView({
 
   // Memoize valid restaurants
   const validRestaurants = useMemo(() => {
-    return restaurants.filter(
-      (r) =>
-        r.lat != null &&
-        r.lon != null &&
-        typeof r.lat === "number" &&
-        typeof r.lon === "number" &&
-        !isNaN(r.lat) &&
-        !isNaN(r.lon) &&
-        !(r.lat === 0 && r.lon === 0)
+    return restaurants.filter((r) =>
+      hasMappableLocation({
+        lat: r.lat,
+        lon: r.lon,
+        address: r.address,
+        city: r.city,
+        state: (r as Restaurant).state,
+        zip: r.zip_code,
+        googleMaps: ((r as Restaurant).evidence as any)?.google_maps,
+      })
     );
   }, [restaurants]);
 

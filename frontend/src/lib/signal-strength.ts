@@ -1,4 +1,5 @@
 import { Restaurant } from './api';
+import { getGoogleMapsUrl, hasStreetAddress } from './location-quality';
 import { isRestaurantOpeningWithinDays } from './opening-estimate';
 import {
   formatRestaurantSignalLabel,
@@ -97,6 +98,8 @@ function hasMisleadingListingVerdict(record: Record<string, unknown>): boolean {
 
 function isOfficialGoogleMapsRecord(record: Record<string, unknown> | null | undefined): boolean {
   if (!record) return false;
+  if (record.found === false || record.found === "false") return false;
+  if (typeof record.invalidated_reason === "string" && record.invalidated_reason.trim()) return false;
   if (record.found !== true && !record.place_id && !record.cid) return false;
 
   const status = normalizedToken(record.business_status);
@@ -345,14 +348,22 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
   // (not just a place_id which could be residential)
   const hasRealListing = isOperational || rating || reviewCount;
 
-  // Generate Google Maps URL - prefer direct Maps URL or place_id if available
-  let mapsUrl: string | undefined;
-  if (typeof gmaps.google_maps_url === "string") {
-    mapsUrl = gmaps.google_maps_url;
-  } else if (gmaps.place_id) {
-    const query = typeof gmaps.name === "string" ? gmaps.name : restaurant.restaurant_name || "";
-    mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}&query_place_id=${encodeURIComponent(String(gmaps.place_id))}`;
-  } else if (restaurant.address) {
+  // Generate Google Maps URL - prefer verified Google identity, then a real street address.
+  let mapsUrl: string | undefined =
+    getGoogleMapsUrl(
+      gmaps,
+      typeof gmaps.name === "string" ? gmaps.name : restaurant.restaurant_name || ""
+    ) ?? undefined;
+  if (
+    !mapsUrl &&
+    restaurant.address &&
+    hasStreetAddress(
+      restaurant.address,
+      restaurant.city,
+      restaurant.state,
+      restaurant.zip_code
+    )
+  ) {
     mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(restaurant.address)}`;
   }
 
