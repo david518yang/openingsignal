@@ -1,3 +1,8 @@
+import {
+  hasActiveSubscriptionStatus,
+  hasCurrentPlanAccess,
+} from "@/lib/plan-access";
+
 export interface OnboardingProfileSnapshot {
   tier?: string | null;
   team_id?: string | null;
@@ -16,32 +21,12 @@ export type OnboardingRedirectResult = {
   reason: OnboardingRedirectReason;
 };
 
-const ACCESS_TIERS = new Set(["basic", "pro", "max", "trial", "team", "admin"]);
-const ACTIVE_ACCESS_STATUSES = new Set(["active", "trialing", "past_due"]);
-
-function normalizeSubscriptionStatus(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
-  return normalized.length > 0 ? normalized : null;
-}
-
-export function hasActiveSubscriptionStatus(value: unknown): boolean {
-  const normalized = normalizeSubscriptionStatus(value);
-  if (!normalized) return false;
-  return ACTIVE_ACCESS_STATUSES.has(normalized);
-}
+export { hasActiveSubscriptionStatus };
 
 export function hasPaidAccess(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
-  if (!profile) return false;
-  const normalizedTier =
-    typeof profile.tier === "string" ? profile.tier.trim().toLowerCase() : "";
-  if (!normalizedTier || !ACCESS_TIERS.has(normalizedTier)) return false;
-
-  if (normalizedTier === "admin") return true;
-  if (profile.team_id) return true;
-  return hasActiveSubscriptionStatus(profile.subscription_status);
+  return hasCurrentPlanAccess(profile);
 }
 
 export function hasCompletedSurvey(industry: unknown): boolean {

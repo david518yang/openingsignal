@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 type CandidateDateColumn = "created_at" | "latest_permit_date" | "start_date";
 
-async function pickRecentDateColumn(token?: string): Promise<CandidateDateColumn | null> {
+async function pickRecentDateColumn(token: string): Promise<CandidateDateColumn | null> {
   const supabaseServer = createServerClient(token);
   const candidates: CandidateDateColumn[] = [
     "created_at",
@@ -34,8 +35,11 @@ async function pickRecentDateColumn(token?: string): Promise<CandidateDateColumn
 
 export async function GET(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    const supabaseServer = createServerClient(token);
+    const access = await requireRestaurantMapAccess(request);
+    if (!access.ok) return access.response;
+
+    const token = access.token;
+    const supabaseServer = access.supabase;
     const dateColumn = await pickRecentDateColumn(token);
     if (!dateColumn) {
       return NextResponse.json(

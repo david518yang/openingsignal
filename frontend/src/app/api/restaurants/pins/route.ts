@@ -3,6 +3,7 @@ import { createServerClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -74,8 +75,10 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const zipCode = getMulti(searchParams, "zip_code");
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    return handlePinsRequest(zipCode, token);
+    const access = await requireRestaurantMapAccess(request);
+    if (!access.ok) return access.response;
+
+    return handlePinsRequest(zipCode, access.token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -91,8 +94,10 @@ export async function POST(request: NextRequest) {
       ? body.zip_code
       : (body.zip_code ? [body.zip_code] : []);
 
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    return handlePinsRequest(zipCode, token);
+    const access = await requireRestaurantMapAccess(request);
+    if (!access.ok) return access.response;
+
+    return handlePinsRequest(zipCode, access.token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -101,7 +106,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function handlePinsRequest(zipCode: string[], token?: string) {
+async function handlePinsRequest(zipCode: string[], token: string) {
   // Fetch ALL restaurants with minimal columns, no pagination limit.
   // Forward the user's JWT so the request runs as `authenticated` against
   // RLS — without it, restaurants_prod returns zero rows.

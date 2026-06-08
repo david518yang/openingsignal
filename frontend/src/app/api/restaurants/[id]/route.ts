@@ -14,6 +14,7 @@ import {
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 interface RestaurantEvidenceRow {
   id: string;
@@ -1017,10 +1018,11 @@ export async function GET(
 ) {
   try {
     const id = params.id;
-    const token = _request.headers.get("authorization")?.replace("Bearer ", "");
+    const access = await requireRestaurantMapAccess(_request);
+    if (!access.ok) return access.response;
 
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
-    const supabaseServer = createServerClient(token);
+    const supabaseServer = access.supabase;
     const { data, error } = await supabaseServer
       .from("restaurants_prod")
       .select(RESTAURANT_DETAIL_SELECT)

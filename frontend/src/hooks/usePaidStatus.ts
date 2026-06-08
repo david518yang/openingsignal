@@ -3,7 +3,10 @@
 import { useEffect, useState, useCallback } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
+import {
+  hasCurrentPlanAccess,
+  normalizePlanValue,
+} from "@/lib/plan-access";
 
 export interface TeamInfo {
   id: string;
@@ -31,8 +34,7 @@ type ProfilePlanOnly = {
 };
 
 function normalizeTier(value: unknown): Tier {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
+  const normalized = normalizePlanValue(value);
   if (
     normalized === "basic" ||
     normalized === "pro" ||
@@ -50,22 +52,6 @@ function normalizeTier(value: unknown): Tier {
 function resolveEffectiveTier(tier: Tier, hasTeam: boolean): Tier {
   if (hasTeam) return "team";
   return tier;
-}
-
-function isPaidTier(tier: Tier): boolean {
-  return (
-    tier === "basic" ||
-    tier === "pro" ||
-    tier === "max" ||
-    tier === "team" ||
-    tier === "trial" ||
-    tier === "admin"
-  );
-}
-
-function hasPaidAccess(tier: Tier, subscriptionStatus: unknown): boolean {
-  if (tier === "admin") return true;
-  return isPaidTier(tier) && hasActiveSubscriptionStatus(subscriptionStatus);
 }
 
 async function fetchProfilePlanOnly(
@@ -197,7 +183,7 @@ export function usePaidStatus() {
         setSubscriptionStatus(profile?.subscription_status ?? null);
         setLookupCount(lookupCount_);
 
-        setIsPaid(hasPaidAccess(effectiveTier, profile?.subscription_status));
+        setIsPaid(hasCurrentPlanAccess(profile));
 
         if (effectiveTier === "team") {
           await fetchTeamInfo(session.access_token);
@@ -267,7 +253,14 @@ export function usePaidStatus() {
           setSubscriptionStatus(
             (payload.new?.subscription_status as string | null) ?? null
           );
-          setIsPaid(hasPaidAccess(effectiveTier, payload.new?.subscription_status));
+          setIsPaid(
+            hasCurrentPlanAccess({
+              tier,
+              team_id: (payload.new?.team_id as string | null) ?? null,
+              subscription_status:
+                (payload.new?.subscription_status as string | null) ?? null,
+            })
+          );
 
           // Read the cache column for optimistic display; source of truth is the RPC
           const rawCount =

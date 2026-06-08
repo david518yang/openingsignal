@@ -10,6 +10,7 @@ import {
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -219,7 +220,7 @@ async function runRestaurantsQueryWithFallback(opts: {
   conceptType: string[];
   alcoholStatus: string[];
   zipCode: string[];
-  token?: string;
+  token: string;
 }) {
   // Use wildcard select to be resilient to schema differences.
   // The normalization function will handle missing fields with defaults.
@@ -364,7 +365,10 @@ async function handleRestaurantsRequest(
   const from = (page - 1) * perPage;
   const to = from + perPage - 1;
 
-  const token = request.headers.get("authorization")?.replace("Bearer ", "");
+  const access = await requireRestaurantMapAccess(request);
+  if (!access.ok) return access.response;
+
+  const token = access.token;
 
   const { data: restaurants, error, count } =
     await runRestaurantsQueryWithFallback({
