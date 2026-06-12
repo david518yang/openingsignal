@@ -78,9 +78,14 @@ export function yelpListingUrl(record: Json): string | null {
   return slug ? `https://www.yelp.com/biz/${encodeURIComponent(slug)}` : null;
 }
 
-/** Health inspection — no per-facility deep link without IDs we don't store. */
+/** Health inspection — prefer stored agency detail links when available. */
 export function healthInspectionUrl(_record: Json): string | null {
-  return null;
+  return (
+    asString(_record.detail_url) ??
+    asString(_record.details_url) ??
+    asString(_record.permit_url) ??
+    null
+  );
 }
 
 /** Building permits — no public per-permit deep link works on Tyler EnerGov
@@ -190,7 +195,9 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   const stored =
     asString(record.url) ??
     asString(record.source_url) ??
-    asString(record.source_portal_url);
+    asString(record.source_portal_url) ??
+    asString(record.detail_url) ??
+    asString(record.details_url);
   if (stored) return stored;
 
   // 2) Source-specific dispatch.
@@ -280,11 +287,21 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "yelp_listing:v9_overlay":
     case "yelp_listing:v12_overlay": return "Yelp";
     case "health_inspection": {
-      const j = (asString(record?.jurisdiction) ?? "").toLowerCase();
+      const j = [
+        record?.jurisdiction,
+        record?.agency,
+        record?.portal,
+        record?.source,
+        record?.source_portal,
+      ]
+        .map((value) => asString(value))
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
       if (j.includes("la")) return "LA County Public Health";
       if (j.includes("orange")) return "OC Food Info";
       if (j.includes("san diego")) return "SD County DEH";
-      if (j.includes("kern")) return "Kern Public Health";
+      if (j.includes("kern")) return "Kern County EH";
       return "Health Department";
     }
     case "building_permits": {

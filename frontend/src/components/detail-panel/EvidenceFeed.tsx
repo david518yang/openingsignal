@@ -1221,12 +1221,191 @@ function getHealthSignalTitle(description: string | null, fallback = "Health Ins
   return fallback;
 }
 
+function isPredecessorHealthEvidence(healthEvidence: Record<string, unknown>): boolean {
+  const assessment = toRecordValue(healthEvidence.assessment);
+  const assessmentText = [
+    assessment?.evidence_classification,
+    assessment?.relevance_reasoning,
+    assessment?.name_match_explanation,
+    assessment?.cross_source_corroboration,
+  ]
+    .map(toStringValue)
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  return /\b(predecessor|incumbent|prior tenant|previous tenant|former tenant|different tenant|does not match|change of ownership|rebrand(?:ing)?)\b/.test(assessmentText);
+}
+
+function normalizePredecessorHealthRecord(
+  healthEvidence: Record<string, unknown>
+): NormalizedRegulatoryEvidence | null {
+  const assessment = toRecordValue(healthEvidence.assessment);
+  const facilityName = firstDisplayValue(
+    healthEvidence.facility_name,
+    healthEvidence.business_name,
+    healthEvidence.dba,
+    healthEvidence.name
+  );
+  const address = addressFromRecord(healthEvidence, [
+    "facility_address",
+    "address",
+    "street_address",
+  ]);
+  const agency = firstDisplayValue(healthEvidence.agency);
+  const jurisdiction = firstDisplayValue(
+    healthEvidence.jurisdiction,
+    healthEvidence.county,
+    healthEvidence.source
+  );
+  const classification = firstDisplayValue(assessment?.evidence_classification);
+  const summary =
+    classification ??
+    "Health records belong to the prior tenant at this address, not the opening lead.";
+  const identifier = firstDisplayValue(
+    healthEvidence.facility_id,
+    healthEvidence.record_number,
+    healthEvidence.record_id
+  );
+
+  return {
+    type: "health_inspection",
+    source: "health_inspection",
+    key: "predecessor-health",
+    title: "Predecessor Health Record",
+    icon: HeartPulse,
+    date: null,
+    record: healthEvidence,
+    identifier,
+    headline: facilityName,
+    summary,
+    address,
+    chips: compactRegulatoryChips([
+      { label: "Prior tenant", tone: "amber" as const },
+      agency ? { label: agency, tone: "slate" as const } : null,
+      !agency && jurisdiction ? { label: jurisdiction, tone: "slate" as const } : null,
+      healthEvidence.facility_address_matches_lead === true
+        ? { label: "Address match", tone: "green" as const }
+        : null,
+    ]),
+  };
+}
+
 function stripTrailingTag(value: string | null): { tag: string | null; text: string | null } {
   if (!value) return { tag: null, text: null };
   const tagMatch = value.match(/\[([^\]]+)\]\s*$/);
   const tag = tagMatch ? tagMatch[1] : null;
   const text = value.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
   return { tag, text: text || value };
+}
+
+function normalizeHealthApplicationRecord(
+  application: Record<string, unknown>,
+  idx: number
+): NormalizedRegulatoryEvidence | null {
+  const recordType = firstDisplayValue(
+    application.record_type,
+    application.permit_type,
+    application.type
+  );
+  const description = firstDisplayValue(
+    application.project_description,
+    application.description,
+    application.short_notes
+  );
+  const titleBasis = [recordType, description].filter(Boolean).join(" ");
+  const date = firstDisplayValue(
+    application.application_date,
+    application.signal_date,
+    application.approved_date,
+    application.date,
+    application.collected_at
+  );
+  const status = firstDisplayValue(
+    application.status,
+    application.disposition,
+    application.result
+  );
+  const headline = firstDisplayValue(
+    application.facility_dba,
+    application.project_name,
+    application.facility_name,
+    application.business_name,
+    application.dba,
+    application.name
+  );
+  const identifier = firstDisplayValue(
+    application.record_number,
+    application.record_id,
+    application.permit_number,
+    application.permit_id,
+    application.facility_id,
+    application.id
+  );
+  const address = addressFromRecord(application, [
+    "facility_address",
+    "address",
+    "street_address",
+  ]);
+  const agency = firstDisplayValue(application.agency);
+  const jurisdiction = firstDisplayValue(application.jurisdiction, application.county);
+  const portal = formatPortalLabel(
+    application.portal ?? application.source ?? application.source_portal
+  );
+  const contacts = Array.isArray(application.related_contacts)
+    ? asRecordArray(application.related_contacts)
+    : [];
+  const applicant = contacts.find((contact) =>
+    /applicant|owner|payable/i.test(firstDisplayValue(contact.role) ?? "")
+  ) ?? contacts[0];
+  const applicantName = applicant
+    ? firstDisplayValue(applicant.name, applicant.person_name, applicant.full_name)
+    : null;
+  const applicantRole = applicant
+    ? formatSnakeCaseLabel(firstDisplayValue(applicant.role) ?? "")
+    : null;
+
+  return {
+    type: "health_inspection",
+    source: "health_inspection",
+    key: `health-application-${idx}`,
+    title: getHealthSignalTitle(titleBasis, "Health Permit Application"),
+    icon: HeartPulse,
+    date,
+    record: application,
+    identifier,
+    status,
+    statusPositiveValues: ["approved", "issued", "active", "complete"],
+    statusWarningValues: [
+      "pending",
+      "accepted",
+      "application",
+      "review",
+      "inspection",
+    ],
+    headline,
+    description: description && description !== headline ? description : null,
+    address,
+    actorLabel: applicantRole ?? "Contact",
+    actor: applicantName,
+    chips: compactRegulatoryChips([
+      recordType ? { label: recordType, tone: "rose" as const } : null,
+      agency ? { label: agency, tone: "slate" as const } : null,
+      !agency && jurisdiction ? { label: jurisdiction, tone: "slate" as const } : null,
+      !agency && !jurisdiction && portal ? { label: portal, tone: "slate" as const } : null,
+      application.facility_address_matches_lead === true
+        ? { label: "Address match", tone: "green" as const }
+        : application.facility_address_matches_lead === false
+          ? { label: "Address differs", tone: "amber" as const }
+          : null,
+    ]),
+    missingFields: missingFieldLabels([
+      ["record number", identifier],
+      ["date", date],
+      ["status", status],
+      ["address", address],
+    ]),
+  };
 }
 
 function normalizeHealthFacilityRecord(
@@ -3101,9 +3280,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const healthFacilities = Array.isArray(healthEvidence?.facilities)
     ? asRecordArray(healthEvidence.facilities)
     : [];
+  const predecessorHealthEvidence = healthEvidence
+    ? isPredecessorHealthEvidence(healthEvidence)
+    : false;
+
+  if (predecessorHealthEvidence && healthEvidence) {
+    pushRegulatoryCard(cards, normalizePredecessorHealthRecord(healthEvidence), 0);
+  }
 
   // Show note/warning card when data may be irrelevant or needs context
-  if (healthNote) {
+  if (healthNote && !predecessorHealthEvidence) {
     pushRegulatoryCard(cards, {
       type: "health_inspection",
       source: "health_inspection",
@@ -3119,7 +3305,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     }, -1);
   }
 
-  if (healthRelevant && healthEvidence?.found === true && healthFacilities.length > 0) {
+  if (
+    healthRelevant &&
+    !predecessorHealthEvidence &&
+    healthEvidence?.found === true &&
+    healthFacilities.length > 0
+  ) {
     const sortedFacilities = [...healthFacilities].sort((a, b) => {
       const dateA = firstStringValue(a.last_inspection_date, a.inspection_date, a.date);
       const dateB = firstStringValue(b.last_inspection_date, b.inspection_date, b.date);
@@ -3131,7 +3322,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
-  if (health && Array.isArray(health) && health.length > 0) {
+  if (!predecessorHealthEvidence && health && Array.isArray(health) && health.length > 0) {
     const sortedHealth = asRecordArray(health).sort((a, b) => {
       const dateA = new Date(firstDisplayValue(a.inspection_date, a.date) || 0).getTime();
       const dateB = new Date(firstDisplayValue(b.inspection_date, b.date) || 0).getTime();
@@ -3145,6 +3336,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         idx
       );
     });
+  }
+
+  const hasHealthRecordCards =
+    healthFacilities.length > 0 ||
+    (Array.isArray(health) && health.length > 0);
+  if (
+    healthRelevant &&
+    !predecessorHealthEvidence &&
+    healthEvidence &&
+    !hasHealthRecordCards
+  ) {
+    pushRegulatoryCard(cards, normalizeHealthApplicationRecord(healthEvidence, 0), 0);
   }
 
   // --- San Diego DEH food permit ---

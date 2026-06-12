@@ -18,16 +18,21 @@ import {
   Briefcase,
   Instagram,
   MessageSquare,
+  ChevronDown,
+  ExternalLink,
 } from "lucide-react";
 
 interface TimelineEvent {
   id: string;
+  category?: string;
   label: string;
   date: string;
   detail?: string;
   icon: React.ComponentType<{ className?: string }>;
   status: "completed" | "upcoming" | "recent" | "pending";
   href?: string;
+  relevance?: EvidenceRelevance;
+  detailItems?: TimelineDetailItem[];
 }
 
 interface RestaurantTimelineProps {
@@ -36,6 +41,23 @@ interface RestaurantTimelineProps {
 }
 
 type EvidenceRecord = Record<string, unknown>;
+
+type EvidenceRelevance = {
+  label: string;
+  description: string;
+  tone: "strong" | "context" | "weak";
+  strength: 1 | 2 | 3;
+};
+
+type TimelineDetailItem = {
+  id: string;
+  title: string;
+  date?: string;
+  meta: string[];
+  description?: string;
+  href?: string;
+  relevance?: EvidenceRelevance;
+};
 
 // Canonical milestone sequence for next-step logic
 const MILESTONE_SEQUENCE: Array<{
@@ -132,6 +154,252 @@ function firstDateValue(...values: unknown[]): string | null {
     if (normalized && parseTimelineDate(normalized)) return normalized;
   }
   return null;
+}
+
+function textValue(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function displayValue(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return textValue(value);
+}
+
+function compactText(value: unknown, maxLength = 180): string {
+  const text = displayValue(value)
+    .replace(/\s+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .trim();
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength - 1).trim()}…`;
+}
+
+function formatCurrency(value: unknown): string | null {
+  const raw = displayValue(value).replace(/[$,]/g, "");
+  if (!raw) return null;
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return `$${Math.round(amount).toLocaleString()}`;
+}
+
+function localDateKey(value: unknown): string | null {
+  const date = parseTimelineDate(value);
+  if (!date) return null;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function permitDateValue(permit: EvidenceRecord): string | null {
+  return firstDateValue(
+    permit.issue_date,
+    permit.permit_issue_date,
+    permit.issued,
+    permit.issued_date,
+    permit.permit_date,
+    permit.date,
+    permit.submitted_date,
+    permit.application_date,
+    permit.applied_date
+  );
+}
+
+function permitTypeValue(permit: EvidenceRecord): string {
+  return (
+    displayValue(permit.permit_type) ||
+    displayValue(permit.permittypemapped) ||
+    displayValue(permit.permit_group) ||
+    displayValue(permit.permit_category) ||
+    "Permit"
+  );
+}
+
+function permitWorkDescription(permit: EvidenceRecord): string {
+  return compactText(
+    permit.work_description ||
+      permit.work_desc ||
+      permit.project_description ||
+      permit.description ||
+      permit.permit_description ||
+      permit.scope_of_work ||
+      permit.request_summary ||
+      permit.job_description,
+    360
+  );
+}
+
+function permitGroupKey(permit: EvidenceRecord): string {
+  const type = permitTypeValue(permit).toLowerCase();
+  if (/\bsign|awning|channel letter/.test(type)) return "sign";
+  return type.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "building";
+}
+
+function permitGroupLabel(permits: EvidenceRecord[]): string {
+  const hasOnlySigns = permits.every((permit) =>
+    /\bsign|awning|channel letter/i.test(
+      `${permitTypeValue(permit)} ${permitWorkDescription(permit)}`
+    )
+  );
+  if (hasOnlySigns) return permits.length === 1 ? "Sign Permit" : `Sign Permits (${permits.length})`;
+  if (permits.length > 1) return `Building Permits (${permits.length})`;
+  const type = permitTypeValue(permits[0]);
+  return type.length > 32 ? `${type.slice(0, 30)}…` : type;
+}
+
+function quotedSignText(description: string): string[] {
+  const phrases = Array.from(description.matchAll(/"([^"]{2,80})"/g))
+    .map((match) => match[1].trim())
+    .filter((phrase) =>
+      /[A-Za-z]{2,}/.test(phrase) &&
+      !/\d/.test(phrase) &&
+      !/^[\d\s.'"-]*x[\d\s.'"-]*$/i.test(phrase)
+    );
+  return Array.from(new Set(phrases)).slice(0, 2);
+}
+
+function assessPermitRelevance(permit: EvidenceRecord): EvidenceRelevance {
+  const type = permitTypeValue(permit);
+  const useDesc = displayValue(permit.use_desc || permit.proposed_use);
+  const description = permitWorkDescription(permit);
+  const combined = `${type} ${useDesc} ${description}`.toLowerCase();
+  const signText = quotedSignText(description);
+  const hasRestaurantScope =
+    /\b(restaurant|restuarant|cafe|coffee|bakery|bar|sandwich|food court|eating\s*(?:&|and)\s*drinking|commercial kitchen|kitchen|hood|grease|walk[-\s]?in cooler|food service|deli|pizza|sushi|taco|grill|brewery)\b/i.test(combined);
+  const isTenantWork =
+    /tenant improvement|t\.?i\.?|\bti\b|alter\/repair|alteration|buildout|build-out|renovation|remodel/i.test(combined);
+  const isSign = /\bsign|awning|channel letter/i.test(combined);
+  const isResidential =
+    /\b(single family|dwelling|accessory dwelling|adu|duplex|apartment|residential)\b/i.test(combined);
+
+  if (hasRestaurantScope) {
+    return {
+      label: "High relevance",
+      description: "Permit scope mentions restaurant, kitchen, food-service, or bar work.",
+      tone: "strong",
+      strength: 3,
+    };
+  }
+
+  if (isSign && signText.length > 0) {
+    return {
+      label: "Sign context",
+      description: `Sign description includes named text: ${signText.join(", ")}.`,
+      tone: "context",
+      strength: 2,
+    };
+  }
+
+  if (isSign) {
+    return {
+      label: "Weak relevance",
+      description: "Sign permit is useful timing context, but the saved description does not name the restaurant.",
+      tone: "weak",
+      strength: 1,
+    };
+  }
+
+  if (isResidential) {
+    return {
+      label: "Likely unrelated",
+      description: "Permit describes residential use rather than restaurant build-out.",
+      tone: "weak",
+      strength: 1,
+    };
+  }
+
+  if (isTenantWork) {
+    return {
+      label: "Context only",
+      description: "Build-out or tenant-improvement permit; restaurant connection is indirect in the saved text.",
+      tone: "context",
+      strength: 2,
+    };
+  }
+
+  if (!description) {
+    return {
+      label: "Needs review",
+      description: "Saved permit record is missing a useful scope description.",
+      tone: "weak",
+      strength: 1,
+    };
+  }
+
+  return {
+    label: "Context only",
+    description: "Permit provides timeline context, but the scope is not clearly restaurant-specific.",
+    tone: "context",
+    strength: 2,
+  };
+}
+
+function summarizePermitRelevance(permits: EvidenceRecord[]): EvidenceRelevance {
+  const relevance = permits.map(assessPermitRelevance);
+  const strengths = new Set(relevance.map((item) => item.strength));
+  if (strengths.size === 1) return relevance[0];
+
+  const strong = relevance.filter((item) => item.strength === 3).length;
+  const context = relevance.filter((item) => item.strength === 2).length;
+  const weak = relevance.filter((item) => item.strength === 1).length;
+  const parts = [
+    strong ? `${strong} strong` : null,
+    context ? `${context} contextual` : null,
+    weak ? `${weak} weak` : null,
+  ].filter(Boolean);
+
+  return {
+    label: "Mixed relevance",
+    description: `${parts.join(", ")} permit records in this group.`,
+    tone: weak ? "weak" : "context",
+    strength: weak ? 1 : 2,
+  };
+}
+
+function buildPermitDetailItem(permit: EvidenceRecord, index: number): TimelineDetailItem {
+  const permitNumber = displayValue(permit.permit_number || permit.permit_no || permit.permitnum || permit.record_id);
+  const permitType = permitTypeValue(permit);
+  const status = displayValue(permit.status || permit.statuscurrent || permit.permit_status || permit.record_status);
+  const useDesc = displayValue(permit.use_desc || permit.proposed_use);
+  const contractor = displayValue(permit.contractor || permit.companyname || permit.contractor_name);
+  const valuation = formatCurrency(permit.valuation || permit.project_valuation || permit.estimated_value);
+  const date = permitDateValue(permit);
+  const meta = [
+    permitNumber && `#${permitNumber}`,
+    status,
+    useDesc,
+    contractor,
+    valuation && `${valuation} value`,
+  ].filter((item): item is string => Boolean(item));
+
+  return {
+    id: permitNumber ? `${permitNumber}-${index}` : `${permitType}-${index}`,
+    title: permitType,
+    date: date ? formatTimelineDate(date) : undefined,
+    meta,
+    description: permitWorkDescription(permit),
+    href: displayValue(permit.portal_url || permit.url || permit.details_url) || undefined,
+    relevance: assessPermitRelevance(permit),
+  };
+}
+
+function isPredecessorHealthEvidence(value: unknown): boolean {
+  const health = asRecord(value);
+  const assessment = asRecord(health?.assessment);
+  if (!assessment) return false;
+
+  const assessmentText = [
+    assessment.evidence_classification,
+    assessment.relevance_reasoning,
+    assessment.name_match_explanation,
+    assessment.cross_source_corroboration,
+  ]
+    .map(textValue)
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  return /\b(predecessor|incumbent|prior tenant|previous tenant|former tenant|different tenant|does not match|change of ownership|rebrand(?:ing)?)\b/.test(assessmentText);
 }
 
 function normalizedToken(value: unknown): string {
@@ -439,11 +707,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Building Permits — one timeline event PER PERMIT (was: one summary entry).
+  // Building Permits — compact same-day/same-type groups.
   // Permits arrive as an already-flattened array via the API merger
-  // (`flattenObjectArrayField(payloads, "permits")`). Each permit's date,
-  // number, type, status, contractor, and portal URL come through and become
-  // their own dated event. Sorted newest first by issue_date.
+  // (`flattenObjectArrayField(payloads, "permits")`). Keep the timeline
+  // scannable, but retain raw permit descriptions inside the disclosure.
   const permits = (restaurant.evidence as any)?.building_permits;
   const permitArray: Array<Record<string, any>> = Array.isArray(permits)
     ? permits
@@ -454,34 +721,65 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : [];
   if (permitArray.length > 0) {
     const sorted = [...permitArray].sort((a, b) => {
-      const da = new Date(String(a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
-      const db = new Date(String(b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
+      const da = parseTimelineDate(permitDateValue(a))?.getTime() ?? 0;
+      const db = parseTimelineDate(permitDateValue(b))?.getTime() ?? 0;
       return db - da;
     });
-    sorted.forEach((p, i) => {
-      const permitDate = String(p.issue_date || p.permit_issue_date || p.issued || "");
-      if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
-      const permitTs = new Date(permitDate).getTime();
+
+    const groups = new Map<string, EvidenceRecord[]>();
+    sorted.forEach((permit) => {
+      const permitDate = permitDateValue(permit);
+      const dateKey = localDateKey(permitDate);
+      if (!permitDate || !dateKey) return;
+      const key = `${dateKey}-${permitGroupKey(permit)}`;
+      groups.set(key, [...(groups.get(key) ?? []), permit]);
+    });
+
+    Array.from(groups.values()).forEach((group, groupIndex) => {
+      const firstPermit = group[0];
+      const permitDate = permitDateValue(firstPermit);
+      const permitTs = parseTimelineDate(permitDate)?.getTime();
+      if (!permitDate || !permitTs) return;
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
-      const permitType = String(p.permit_type || p.permittypemapped || "Permit");
-      const permitNumber = String(p.permit_number || p.permit_no || p.permitnum || "");
-      const status = String(p.status || p.statuscurrent || "");
-      const contractor = String(p.contractor || p.companyname || "");
-      const useDesc = String(p.use_desc || p.proposed_use || "");
-      const detailParts = [
-        permitNumber && `#${permitNumber}`,
-        status,
-        useDesc.startsWith("Restaurant") ? "Restaurant (A-2)" : useDesc || null,
-        contractor || null,
+      const detailItems = group.map(buildPermitDetailItem);
+      const statuses = new Set(
+        group
+          .map((permit) => displayValue(permit.status || permit.statuscurrent || permit.permit_status))
+          .filter(Boolean)
+      );
+      const useDescriptions = new Set(
+        group
+          .map((permit) => displayValue(permit.use_desc || permit.proposed_use))
+          .filter(Boolean)
+      );
+      const summaryParts = [
+        statuses.size === 1
+          ? Array.from(statuses)[0]
+          : statuses.size > 1
+            ? `${statuses.size} statuses`
+            : null,
+        useDescriptions.size === 1 ? Array.from(useDescriptions)[0] : null,
       ].filter(Boolean);
+      const shouldShowDetails = detailItems.some((item) => item.description || item.href);
+      const eventId =
+        groupIndex === 0
+          ? "permit"
+          : `permit_${localDateKey(permitDate)}_${permitGroupKey(firstPermit)}_${groupIndex}`;
+
       events.push({
-        id: `permit_${permitNumber || i}`,
-        label: permitType.length > 32 ? permitType.slice(0, 30) + "…" : permitType,
+        id: eventId,
+        category: "permit",
+        label: permitGroupLabel(group),
         date: formatTimelineDate(permitDate),
-        detail: detailParts.join(" · ") || undefined,
+        detail: summaryParts.join(" · ") || undefined,
         icon: HardHat,
         status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
-        href: typeof p.portal_url === "string" ? p.portal_url : (typeof p.url === "string" ? p.url : undefined),
+        href:
+          group.length === 1 && !shouldShowDetails
+            ? displayValue(firstPermit.portal_url || firstPermit.url || firstPermit.details_url) || undefined
+            : undefined,
+        relevance: summarizePermitRelevance(group),
+        detailItems: shouldShowDetails ? detailItems : undefined,
       });
     });
   } else if (restaurant.latest_permit_date) {
@@ -492,6 +790,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
       events.push({
         id: "permit",
+        category: "permit",
         label: restaurant.latest_permit_type ? `Permit: ${restaurant.latest_permit_type}` : "Building Permit",
         date: formatTimelineDate(permitDate),
         icon: HardHat,
@@ -829,8 +1128,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
 
   // Health Inspection - show first inspection chronologically
-  const health = (restaurant.evidence as any)?.health_inspection?.inspections;
-  if (health && Array.isArray(health) && health.length > 0) {
+  const healthEvidence = (restaurant.evidence as any)?.health_inspection;
+  const health = healthEvidence?.inspections;
+  const healthIsPredecessor = isPredecessorHealthEvidence(healthEvidence);
+  if (!healthIsPredecessor && health && Array.isArray(health) && health.length > 0) {
     const sortedHealth = [...health].sort((a: any, b: any) => {
       const dateA = new Date(a.inspection_date || a.date || 0).getTime();
       const dateB = new Date(b.inspection_date || b.date || 0).getTime();
@@ -936,7 +1237,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : null;
   const REVIEW_OPEN_THRESHOLD = 5;
 
-  const healthInspections = (restaurant.evidence as any)?.health_inspection?.inspections;
+  const healthInspections = healthIsPredecessor
+    ? null
+    : (restaurant.evidence as any)?.health_inspection?.inspections;
   const hasInspectionAtAddress: boolean =
     Array.isArray(healthInspections) &&
     healthInspections.some((i: any) => {
@@ -1100,7 +1403,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   });
 
   // Add pending next-step milestones
-  const completedIds = new Set(events.map((e) => e.id));
+  const completedIds = new Set(
+    events.flatMap((event) => [event.id, event.category].filter(Boolean) as string[])
+  );
   let lastCompletedIndex = -1;
   for (let i = MILESTONE_SEQUENCE.length - 1; i >= 0; i--) {
     if (completedIds.has(MILESTONE_SEQUENCE[i].id)) {
@@ -1126,6 +1431,83 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   }
 
   return events;
+}
+
+function relevanceBadgeClass(relevance: EvidenceRelevance): string {
+  if (relevance.tone === "strong") {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  }
+  if (relevance.tone === "weak") {
+    return "border-amber-200 bg-amber-50 text-amber-700";
+  }
+  return "border-sky-200 bg-sky-50 text-sky-700";
+}
+
+function TimelineDetailDisclosure({ items }: { items: TimelineDetailItem[] }) {
+  if (items.length === 0) return null;
+
+  return (
+    <details className="group mt-2 rounded-md border border-slate-200 bg-slate-50/70">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition-colors hover:bg-white/70 [&::-webkit-details-marker]:hidden">
+        <span>
+          {items.length} {items.length === 1 ? "record" : "records"}
+        </span>
+        <ChevronDown className="h-3.5 w-3.5 text-slate-400 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-2 border-t border-slate-200 px-2.5 py-2">
+        {items.map((item) => (
+          <div key={item.id} className="rounded-md bg-white px-2.5 py-2 ring-1 ring-inset ring-slate-200">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-slate-900">
+                  {item.title}
+                </p>
+                {item.meta.length > 0 && (
+                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-slate-500">
+                    {item.meta.join(" · ")}
+                  </p>
+                )}
+              </div>
+              {item.date && (
+                <span className="shrink-0 text-[11px] text-slate-400">{item.date}</span>
+              )}
+            </div>
+            {item.relevance && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
+                    relevanceBadgeClass(item.relevance)
+                  )}
+                >
+                  {item.relevance.label}
+                </span>
+                <span className="min-w-0 flex-1 text-[10px] leading-relaxed text-slate-500">
+                  {item.relevance.description}
+                </span>
+              </div>
+            )}
+            {item.description && (
+              <p className="mt-1.5 text-[11px] leading-relaxed text-slate-700">
+                {item.description}
+              </p>
+            )}
+            {item.href && (
+              <a
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-900"
+              >
+                <ExternalLink className="h-3 w-3" />
+                Source record
+              </a>
+            )}
+          </div>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 export function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
@@ -1205,11 +1587,31 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                     <span className={cn("font-medium text-sm", colors.text)}>
                       {event.label}
                     </span>
-                    {event.detail && (
-                      <p className={cn("text-xs mt-0.5 line-clamp-2", colors.detailText)}>
-                        {event.detail}
+                    {(event.relevance || event.detail) && (
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                        {event.relevance && (
+                          <span
+                            className={cn(
+                              "inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
+                              relevanceBadgeClass(event.relevance)
+                            )}
+                          >
+                            {event.relevance.label}
+                          </span>
+                        )}
+                        {event.detail && (
+                          <span className={cn("min-w-0 text-xs line-clamp-2", colors.detailText)}>
+                            {event.detail}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {event.relevance?.description && (
+                      <p className={cn("mt-1 text-[11px] leading-relaxed line-clamp-2", colors.detailText)}>
+                        {event.relevance.description}
                       </p>
                     )}
+                    {event.detailItems && <TimelineDetailDisclosure items={event.detailItems} />}
                   </div>
                   {event.date && (
                     <span className={cn("text-sm whitespace-nowrap", colors.dateText)}>
