@@ -107,8 +107,8 @@ function CompactMechanismDiagram({
         className="grid gap-2.5 sm:grid-cols-2"
         initial={false}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.4,
-          delay: reducedMotion ? 0 : 0.1,
+          duration: reducedMotion ? 0.01 : 0.3,
+          delay: reducedMotion ? 0 : 0.05,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
@@ -154,8 +154,8 @@ function CompactMechanismDiagram({
           boxShadow: "0 10px 24px var(--node-shadow)",
         }}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.35,
-          delay: reducedMotion ? 0 : 0.3,
+          duration: reducedMotion ? 0.01 : 0.25,
+          delay: reducedMotion ? 0 : 0.15,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
@@ -172,8 +172,8 @@ function CompactMechanismDiagram({
           boxShadow: "0 18px 42px var(--resolver-shadow)",
         }}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.48,
-          delay: reducedMotion ? 0 : 0.45,
+          duration: reducedMotion ? 0.01 : 0.35,
+          delay: reducedMotion ? 0 : 0.22,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
@@ -208,8 +208,8 @@ function CompactMechanismDiagram({
         className="mt-3 grid gap-3 sm:grid-cols-2"
         initial={false}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.48,
-          delay: reducedMotion ? 0 : 0.62,
+          duration: reducedMotion ? 0.01 : 0.35,
+          delay: reducedMotion ? 0 : 0.3,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
@@ -339,8 +339,8 @@ export default function MechanismDiagram({
               strokeLinejoin="round"
               strokeWidth={1.35}
               transition={{
-                duration: reducedMotion ? 0.01 : 0.22,
-                delay: reducedMotion ? 0 : 0.32,
+                duration: reducedMotion ? 0.01 : 0.18,
+                delay: reducedMotion ? 0 : 0.15,
                 ease: "easeOut",
               }}
               vectorEffect="non-scaling-stroke"
@@ -362,12 +362,12 @@ export default function MechanismDiagram({
             strokeLinejoin="round"
             strokeWidth={1.35}
             transition={{
-              duration: reducedMotion ? 0.01 : 0.5,
+              duration: reducedMotion ? 0.01 : 0.35,
               delay: reducedMotion
                 ? 0
                 : line.id === "resolver-drop"
-                  ? 0.32
-                  : 0.72 + index * 0.08,
+                  ? 0.15
+                  : 0.35 + index * 0.05,
               ease: [0.16, 1, 0.3, 1],
             }}
             vectorEffect="non-scaling-stroke"

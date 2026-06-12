@@ -78,10 +78,10 @@ export default function WhatItDoesSection() {
                 className={`mx-auto grid w-full grid-cols-1 items-center gap-8 py-11 first:pt-7 last:pb-0 lg:grid-cols-12 lg:gap-9 xl:gap-10 ${
                   feature.visual === "diagram" ? "max-w-[1320px]" : "max-w-[1160px]"
                 }`}
-                initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 18 }}
+                initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 12 }}
                 key={feature.title}
                 transition={{
-                  duration: prefersReducedMotion ? 0 : 0.44,
+                  duration: prefersReducedMotion ? 0 : 0.3,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 viewport={{ once: true, amount: 0.24 }}

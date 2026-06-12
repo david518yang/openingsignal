@@ -157,8 +157,8 @@ export function SourceNode({
         filter: "drop-shadow(0 12px 24px var(--node-shadow))",
       }}
       transition={{
-        duration: reducedMotion ? 0.01 : 0.52,
-        delay: reducedMotion ? 0 : delayOffset + index * 0.08,
+        duration: reducedMotion ? 0.01 : 0.35,
+        delay: reducedMotion ? 0 : delayOffset + index * 0.05,
         ease: [0.16, 1, 0.3, 1],
       }}
       >

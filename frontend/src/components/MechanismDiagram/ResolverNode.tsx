@@ -26,8 +26,8 @@ export function ResolverNode({ inView, reducedMotion }: ResolverNodeProps) {
         transformOrigin: "center",
       }}
       transition={{
-        duration: reducedMotion ? 0.01 : 0.55,
-        delay: reducedMotion ? 0 : 0.92,
+        duration: reducedMotion ? 0.01 : 0.4,
+        delay: reducedMotion ? 0 : 0.45,
         ease: [0.16, 1, 0.3, 1],
       }}
     >

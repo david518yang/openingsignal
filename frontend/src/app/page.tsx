@@ -22,48 +22,61 @@ const HeroMap = dynamic(
   },
 );
 
+// Heights are normalized by visual area (height ∝ 1/sqrt(aspect ratio) of the
+// image content) so wide wordmarks don't dwarf compact ones.
 const customerLogos = [
   {
     alt: "Sysco",
-    height: 40,
+    className: "h-[21px] sm:h-[30px]",
+    height: 96,
     src: "/logos/sysco.png",
-    width: 160,
+    width: 248,
   },
   {
     alt: "Toast",
-    height: 40,
+    className: "h-[17px] sm:h-[24px]",
+    height: 318,
     src: "/logos/toast.png",
-    width: 120,
+    width: 1200,
+  },
+  {
+    alt: "SpotOn",
+    className: "h-[18px] sm:h-[26px]",
+    height: 378,
+    src: "/logos/spoton.png",
+    width: 1279,
   },
   {
     alt: "Paychex",
-    height: 30,
+    className: "h-[14px] sm:h-[19px]",
+    height: 636,
     src: "/logos/paychex.png",
-    width: 138,
+    width: 3840,
   },
   {
     alt: "Global Payments",
-    height: 93,
+    className: "h-[13px] sm:h-[18px]",
+    height: 140,
     src: "/logos/global-payments.png",
-    width: 640,
+    width: 960,
   },
 ];
 
 function CustomerLogoStrip() {
   return (
-    <div className="mx-auto mt-5 flex w-full max-w-2xl flex-col items-center gap-3 sm:mt-6">
+    <div className="mx-auto mt-5 flex w-full max-w-4xl flex-col items-center gap-3 sm:mt-6">
       <p className="text-[11px] font-semibold uppercase tracking-normal text-[#756f63]">
         Built for teams selling into restaurants
       </p>
-      <div className="flex w-full items-center gap-7 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:justify-center sm:gap-9 [&::-webkit-scrollbar]:hidden">
+      <div className="flex w-full items-center gap-5 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:justify-center sm:gap-10 [&::-webkit-scrollbar]:hidden">
         {customerLogos.map((logo) => (
           <div
-            className="flex h-10 w-32 shrink-0 items-center justify-center"
+            className="flex shrink-0 items-center justify-center"
             key={logo.alt}
           >
             <Image
               alt={logo.alt}
-              className="h-auto max-h-7 w-auto max-w-[116px] object-contain opacity-85"
+              className={`${logo.className} w-auto object-contain opacity-85`}
               height={logo.height}
               src={logo.src}
               width={logo.width}
