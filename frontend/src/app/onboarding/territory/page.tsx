@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
 import { hasPaidAccess } from "@/lib/onboarding-routing";
-import { resolveZipLimit } from "@/lib/zip-limits";
+import { resolveZipLimit, resolveZipLimitTier } from "@/lib/zip-limits";
 import { FaLinkedin, FaYelp } from "react-icons/fa";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -62,33 +62,6 @@ type SelectionOption = {
     | "infatuation"
     | "whatnow";
 };
-
-type BillingTier = "basic" | "pro" | "trial" | "team" | "free";
-type ZipLimitTier = Exclude<BillingTier, "free">;
-
-function normalizeBillingTier(value: unknown): BillingTier | null {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
-  if (
-    normalized === "basic" ||
-    normalized === "pro" ||
-    normalized === "trial" ||
-    normalized === "team" ||
-    normalized === "free"
-  ) {
-    return normalized;
-  }
-  return null;
-}
-
-function resolveZipLimitTier(tier: unknown, hasTeam: boolean): ZipLimitTier {
-  if (hasTeam) return "team";
-  const normalized = normalizeBillingTier(tier);
-  if (normalized === "pro") return "pro";
-  if (normalized === "trial") return "trial";
-  if (normalized === "team") return "team";
-  return "basic";
-}
 
 const INDUSTRY_OPTIONS: SelectionOption[] = [
   {
@@ -677,13 +650,13 @@ function TerritoryEntryContent() {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
-  const [userTier, setUserTier] = useState<ZipLimitTier | null>(null);
+  const [userTier, setUserTier] = useState<string | null>(null);
 
   const [leadPreviewCount, setLeadPreviewCount] = useState<number | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
-  const effectiveZipTier = resolveZipLimitTier(userTier, false);
+  const effectiveZipTier = resolveZipLimitTier({ tier: userTier });
   const maxZips = resolveZipLimit({
     tier: effectiveZipTier,
     email: userEmail,
@@ -922,7 +895,10 @@ function TerritoryEntryContent() {
         return;
       }
 
-      const effectiveTier = resolveZipLimitTier(profile?.tier, !!profile?.team_id);
+      const effectiveTier = resolveZipLimitTier({
+        tier: profile?.tier,
+        hasTeam: !!profile?.team_id,
+      });
       const tierMaxZips = resolveZipLimit({
         tier: effectiveTier,
         email: session.user.email,
@@ -1655,8 +1631,9 @@ function TerritoryEntryContent() {
     currentStepId && STEP_META[currentStepId]
       ? STEP_META[currentStepId]
       : {
-          title: "Your map is ready to view",
-          subtitle: "",
+          title: "Thanks for signing up!",
+          subtitle:
+            "You'll receive your first curated newsletter for your coverage zone within 1-2 days.",
           icon: Sparkles,
         };
 
@@ -1777,24 +1754,12 @@ function TerritoryEntryContent() {
                     Continue
                     <ArrowRight className="h-4 w-4" />
                   </button>
-                ) : (
-                  <div className="ml-auto max-w-md rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-left text-sm text-emerald-900">
-                    {!hasSaved ? (
-                      <div className="flex items-center gap-2 font-medium">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Saving...
-                      </div>
-                    ) : (
-                      <>
-                        <p className="font-semibold">Thanks for signing up!</p>
-                        <p className="mt-1 leading-5 text-emerald-800">
-                          You&apos;ll receive your first curated newsletter for
-                          your coverage zone in 1-2 days.
-                        </p>
-                      </>
-                    )}
+                ) : !hasSaved ? (
+                  <div className="ml-auto inline-flex items-center gap-2 text-sm font-medium text-slate-600">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
                   </div>
-                )}
+                ) : null}
               </div>
 
               {activeStepIndex < furthestStepIndex && answeredFutureSteps.length > 0 && (

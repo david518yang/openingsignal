@@ -109,7 +109,7 @@ export function JobProgressIndicator({ jobId, onDismiss }: JobProgressIndicatorP
 
       {status === "running" && (
         <p className="text-xs text-gray-500 mt-3 pt-3 border-t border-gray-100">
-          New restaurants will appear automatically as they're processed.
+          New restaurants will appear automatically as they&apos;re processed.
         </p>
       )}
     </div>

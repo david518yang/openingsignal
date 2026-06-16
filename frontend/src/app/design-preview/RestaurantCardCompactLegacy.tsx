@@ -1,0 +1,639 @@
+"use client";
+
+import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { normalizeEmails } from "@/lib/restaurant-contacts";
+import { getSupabaseClient } from "@/lib/supabase-client";
+import { cn } from "@/lib/utils";
+import { calculateSignalStrength } from "@/lib/signal-strength";
+import { userFacingTags } from "@/lib/tag-filter";
+import {
+  getRestaurantOpeningPill,
+  getRestaurantOpeningWindow,
+} from "@/lib/opening-estimate";
+import {
+  getLeadStatusTone,
+  LEAD_STATUS_CARD_ACCENTS,
+} from "@/lib/lead-status-style";
+import { PipelineStage } from "@/types/pipeline";
+import { PipelineStageBadge } from "@/components/PipelineStageBadge";
+import { LeadStageBadgeRow } from "@/components/LeadStageBadge";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import {
+  MapPin,
+  Phone,
+  Building2,
+  Wine,
+  ClipboardCheck,
+  CheckCircle2,
+  Clock,
+  Gavel,
+  Bookmark,
+  BookmarkCheck,
+  Mail,
+  Loader2,
+} from "lucide-react";
+import { useState, useMemo, useEffect, type MouseEvent } from "react";
+
+interface RestaurantCardCompactLegacyProps {
+  restaurant: Restaurant;
+  isSelected?: boolean;
+  isSaved?: boolean;
+  isSavePending?: boolean;
+  onClick?: () => void;
+  onToggleSaved?: (restaurant: Restaurant) => void;
+  onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
+  className?: string;
+}
+
+function formatOpeningRange(restaurant: Restaurant): {
+  text: string | null;
+  isPast: boolean;
+} {
+  const formatOptions: Intl.DateTimeFormatOptions = {
+    month: "short",
+    year: "numeric",
+  };
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const window = getRestaurantOpeningWindow(restaurant);
+
+  const parseDate = (value: string | null): Date | null => {
+    if (!value) return null;
+    const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (iso) {
+      const year = Number(iso[1]);
+      const month = Number(iso[2]);
+      const day = Number(iso[3]);
+      if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+        return null;
+      }
+      return new Date(year, month - 1, day);
+    }
+
+    const parsed = new Date(value);
+    if (!Number.isFinite(parsed.getTime())) return null;
+    return parsed;
+  };
+
+  const startDate = parseDate(window.start);
+  const endDate = parseDate(window.end);
+  if (!startDate && !endDate) return { text: null, isPast: false };
+
+  const startLabel = startDate
+    ? startDate.toLocaleDateString("en-US", formatOptions)
+    : null;
+  const endLabel = endDate
+    ? endDate.toLocaleDateString("en-US", formatOptions)
+    : null;
+
+  let text = startLabel ?? endLabel;
+  if (startLabel && endLabel) {
+    text = startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+  }
+
+  const latestDate = endDate ?? startDate;
+  const isPast = Boolean(latestDate && latestDate < today);
+
+  return { text, isPast };
+}
+
+function isHomeBased(restaurant: Restaurant): boolean {
+  return (restaurant.zip_code || "").includes(",");
+}
+
+function truncateAddress(address: string | undefined, restaurant?: Restaurant): string {
+  // Home-based businesses may not have a street address
+  if (restaurant && isHomeBased(restaurant)) {
+    if (!address || address.trim() === "") return "Mobile / Home-Based";
+    // If address is just city/state/zip with no street, show home-based label
+    const parts = address.split(",").map(p => p.trim()).filter(Boolean);
+    if (parts.length <= 2) return "Mobile / Home-Based";
+  }
+  if (!address) return "Address pending";
+  const streetOnly = address.split(",")[0].trim();
+  if (streetOnly.length > 40) {
+    return streetOnly.slice(0, 40) + "...";
+  }
+  return streetOnly;
+}
+
+function extractPhoneNumber(phone: any): string | null {
+  if (!phone) return null;
+  if (typeof phone === 'string') return phone;
+  // Handle object format with {notes, number, source, person_name}
+  if (typeof phone === 'object' && phone.number) {
+    return String(phone.number);
+  }
+  return null;
+}
+
+function formatPhoneForDisplay(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  if (digits.length === 11 && digits.startsWith("1")) {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  return phone;
+}
+
+function toArray(value: unknown): any[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function extractPersonConfidence(person: any): number | null {
+  const c = Number(person?.confidence);
+  if (Number.isFinite(c)) {
+    return Math.max(0, Math.min(1, c));
+  }
+  return null;
+}
+
+function extractPersonPhone(person: any): string | null {
+  if (typeof person?.phone === "string" && person.phone.trim()) {
+    return person.phone.trim();
+  }
+  return null;
+}
+
+function getBestPhoneSnapshot(
+  restaurant: Restaurant
+): { phone: string | null; confidence: number | null } {
+  const candidates: Array<{ phone: string; confidence: number | null }> = [];
+
+  for (const person of toArray(restaurant.people)) {
+    const phone = extractPersonPhone(person);
+    if (!phone) continue;
+    candidates.push({ phone, confidence: extractPersonConfidence(person) });
+  }
+
+  if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) {
+    const fallback = extractPhoneNumber(restaurant.phone_numbers[0]);
+    if (fallback) {
+      candidates.push({ phone: fallback, confidence: null });
+    }
+  }
+
+  if (candidates.length === 0) return { phone: null, confidence: null };
+
+  let best = candidates[0];
+  for (const candidate of candidates.slice(1)) {
+    const bestConfidence = best.confidence ?? -1;
+    const candidateConfidence = candidate.confidence ?? -1;
+    if (candidateConfidence > bestConfidence) {
+      best = candidate;
+    }
+  }
+
+  return best;
+}
+
+function getDisplayName(restaurant: Restaurant): string {
+  return (
+    restaurant.restaurant_name ||
+    restaurant.dba_name ||
+    restaurant.business_entity_name ||
+    restaurant.llc_name ||
+    "Unknown Restaurant"
+  );
+}
+
+
+function formatSnakeCaseLabel(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const text = value.replace(/_/g, " ").trim();
+  if (!text) return null;
+  return text.replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+function shortenLabel(value: string | null | undefined, maxLength = 28): string | null {
+  if (!value) return null;
+  const normalized = value.trim();
+  if (!normalized) return null;
+  if (normalized.length <= maxLength) return normalized;
+  return `${normalized.slice(0, maxLength - 1)}…`;
+}
+
+function getStageBadgeClass(stage: string | null | undefined): string {
+  const stageKey = (stage || "").toLowerCase();
+  if (stageKey === "open") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (stageKey === "near_opening") return "bg-blue-50 text-blue-700 border-blue-200";
+  if (stageKey === "active_development") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (stageKey === "stalled") return "bg-rose-50 text-rose-700 border-rose-200";
+  return "bg-slate-50 text-slate-700 border-slate-200";
+}
+
+// Compact signal icons using gmaps.png and other icons
+// Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Social → Google Maps
+function SignalIconsCompact({
+  signals,
+}: {
+  signals: any[];
+}) {
+  // Define signal order from earliest to latest in the restaurant opening lifecycle
+  // Core business signals first, then web presence signals
+  const signalOrder = ['caSos', 'buildingPermit', 'cubEntitlement', 'abcLicense', 'healthInspection', 'instagram', 'yelp', 'website', 'facebook', 'phone'];
+
+  // Signal configuration matching landing page MapSignalCard
+  // For image icons, we use CSS filter to apply amber tint when present
+  const signalIconConfig: Record<string, { icon?: React.ComponentType<{ className?: string }>; iconSrc?: string; amberFilter?: boolean; emoji?: string }> = {
+    caSos: { icon: Building2 },
+    abcLicense: { icon: Wine },
+    healthInspection: { icon: ClipboardCheck },
+    buildingPermit: { iconSrc: "/icons/tools-icon.png", amberFilter: true },
+    cubEntitlement: { icon: Gavel },
+    instagram: { iconSrc: "/icons/Instagram_icon.png" },
+    yelp: { iconSrc: "/icons/yelp_icon.svg" },
+    website: { emoji: "🌐" },
+    facebook: { emoji: "f" },
+    phone: { icon: Phone },
+  };
+
+  // Sort signals by chronological order, only include present signals
+  const orderedSignals = signalOrder
+    .map(id => signals.find(s => s.id === id))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s) && s.present);
+
+  return (
+    <div className="flex items-center gap-1.5">
+      {/* Signal icons in chronological order: SOS → Permits → ABC → Health → Instagram → Yelp → Website → Facebook → Phone */}
+      {orderedSignals.map((signal) => {
+        const config = signalIconConfig[signal.id];
+        if (!config) return null;
+
+        // Since we only show present signals, determine color based on score
+        const statusColor =
+          signal.score >= 70
+            ? "text-emerald-600"
+            : signal.score >= 40
+            ? "text-amber-600"
+            : "text-rose-600";
+
+        return (
+          <div
+            key={signal.id}
+            title={`${signal.name}: ${signal.status || "N/A"}${
+              signal.details ? ` | ${signal.details}` : ""
+            }`}
+          >
+            {config.emoji ? (
+              <span className={cn("text-xs", signal.id === 'facebook' && "text-blue-600 font-bold")}>
+                {config.emoji}
+              </span>
+            ) : config.iconSrc ? (
+              <img
+                src={config.iconSrc}
+                alt=""
+                className="w-3.5 h-3.5"
+                style={{
+                  filter: config.amberFilter
+                    ? "invert(55%) sepia(98%) saturate(456%) hue-rotate(360deg) brightness(103%) contrast(101%)"
+                    : undefined
+                }}
+              />
+            ) : config.icon ? (
+              <config.icon className={cn("w-3.5 h-3.5", statusColor)} />
+            ) : null}
+          </div>
+        );
+      })}
+
+    </div>
+  );
+}
+
+export function RestaurantCardCompactLegacy({
+  restaurant,
+  isSelected = false,
+  isSaved = false,
+  isSavePending = false,
+  onClick,
+  onToggleSaved,
+  onPipelineChange,
+  className,
+}: RestaurantCardCompactLegacyProps) {
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [localStage, setLocalStage] = useState(restaurant.pipeline_stage);
+
+  // Sync localStage when the prop changes (e.g., from detail panel update)
+  useEffect(() => {
+    setLocalStage(restaurant.pipeline_stage);
+  }, [restaurant.pipeline_stage]);
+
+  const signalBreakdown = useMemo(
+    () => calculateSignalStrength(restaurant),
+    [restaurant]
+  );
+
+  const phoneSnapshot = getBestPhoneSnapshot(restaurant);
+  const phone = phoneSnapshot.phone;
+  const phoneDisplay = formatPhoneForDisplay(phone) || phone;
+  const restaurantEmails = normalizeEmails(restaurant.emails);
+  const fallbackEmail = restaurantEmails.find((email) => email.address?.trim())
+    ?.address?.trim() ?? null;
+  const phoneConfidence =
+    typeof phoneSnapshot.confidence === "number"
+      ? Math.round(phoneSnapshot.confidence * 100)
+      : null;
+  const displayName = getDisplayName(restaurant);
+  const {
+    text: openingWindowText,
+    isPast: hasPastOpeningWindow,
+  } = formatOpeningRange(restaurant);
+  const openingPill = getRestaurantOpeningPill(restaurant);
+  const leadStatusTone = getLeadStatusTone(restaurant, openingPill.status);
+  const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
+  const openingBadgeTooltip = (() => {
+    if (openingPill.status === "pre_open" && openingWindowText) {
+      return `Estimated opening window: ${openingWindowText}`;
+    }
+    if (openingPill.status === "other" && hasPastOpeningWindow && openingWindowText) {
+      return `Estimated opening window (${openingWindowText}) has passed.`;
+    }
+    return openingPill.tooltip;
+  })();
+  const OpeningBadgeIcon =
+    openingPill.status === "operational" || openingPill.status === "confirmed_open"
+      ? CheckCircle2
+      : Clock;
+  const truncatedAddress = truncateAddress(restaurant.address, restaurant);
+  const homeBasedBusiness = isHomeBased(restaurant);
+  const leadAnalysis = restaurant.lead_analysis_json ?? null;
+  const opportunities = restaurant.industry_opportunities_json ?? null;
+  const totalOpportunities =
+    Number(opportunities?.total_strong ?? 0) + Number(opportunities?.total_moderate ?? 0);
+
+  const handlePipelineChange = async (newStage: PipelineStage) => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    const previousStage = localStage;
+    setLocalStage(newStage);
+
+    try {
+      // Get session token for authenticated API call
+      const supabase = getSupabaseClient();
+      const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
+
+      const api = new RestaurantAPI();
+      await api.updatePipelineStage(restaurant.id, newStage, session?.access_token);
+      onPipelineChange?.(restaurant, newStage);
+    } catch (error) {
+      console.error("Failed to update pipeline stage:", error);
+      setLocalStage(previousStage);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleCardClick = () => onClick?.();
+  const handleToggleSaved = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (isSavePending) return;
+    onToggleSaved?.(restaurant);
+  };
+  const saveButtonLabel = isSaved ? "Saved" : "Save";
+
+  return (
+    <div
+      onClick={handleCardClick}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleCardClick(); } }}
+      role="button"
+      tabIndex={0}
+      aria-selected={isSelected}
+      className={cn(
+        "group relative rounded-xl border-2 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:shadow-lg active:scale-[0.99] active:shadow-sm",
+        isSelected
+          ? cn(
+              leadStatusAccent.selectedBorder,
+              leadStatusAccent.selectedBg,
+              leadStatusAccent.selectedRing,
+              "shadow-md ring-2"
+            )
+          : cn("border-gray-200", leadStatusAccent.hoverBorder),
+        className
+      )}
+    >
+      <div className="p-3">
+        {/* Header Section - Name + Status Badges */}
+        <div className="mb-1">
+          {/* Row 1: Name */}
+          <div className="flex items-start justify-between gap-2 mb-0.5">
+            <h3
+              className="font-semibold text-gray-900 text-sm leading-tight line-clamp-1 flex-1"
+              title={displayName}
+            >
+              {displayName}
+            </h3>
+
+            <div className="flex items-start flex-shrink-0">
+              {/* Opening Status Badge */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div
+                    className={cn(
+                      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium cursor-default flex-shrink-0",
+                      leadStatusAccent.pill
+                    )}
+                  >
+                    <span
+                      className={cn("h-1.5 w-1.5 rounded-full", leadStatusAccent.marker)}
+                      aria-hidden
+                    />
+                    <OpeningBadgeIcon className="w-2.5 h-2.5" />
+                    <span>{openingPill.label}</span>
+                  </div>
+                </TooltipTrigger>
+                {openingBadgeTooltip && (
+                  <TooltipContent side="bottom" className="text-[10px] max-w-xs">
+                    {openingBadgeTooltip}
+                  </TooltipContent>
+                )}
+              </Tooltip>
+            </div>
+          </div>
+
+          {/* Row 2: Address */}
+          <div className="flex items-center justify-between gap-1.5 w-full">
+            <div
+              className="flex items-center gap-1 text-xs text-gray-600 min-w-0 flex-1"
+              title={restaurant.address || "Address pending"}
+            >
+              <MapPin className="w-3 h-3 flex-shrink-0 text-gray-400" />
+              <span className="truncate">{truncatedAddress}</span>
+            </div>
+            <button
+              type="button"
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={handleToggleSaved}
+              disabled={!onToggleSaved || isSavePending}
+              title={isSaved ? "Unsave location" : "Save location"}
+              className={cn(
+                "inline-flex items-center gap-1 h-[22px] px-2 rounded-md text-[10px] font-medium leading-none transition-colors flex-shrink-0",
+                isSaved
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                  : "bg-transparent text-slate-500 border border-transparent hover:bg-slate-100 hover:text-slate-700",
+                (!onToggleSaved || isSavePending) && "cursor-not-allowed opacity-70"
+              )}
+              aria-label={isSaved ? "Unsave location" : "Save location"}
+            >
+              {isSavePending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : isSaved ? (
+                <BookmarkCheck className="h-3.5 w-3.5" />
+              ) : (
+                <Bookmark className="h-3.5 w-3.5" />
+              )}
+              <span>{saveButtonLabel}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Computed display badges (tier + coverage + signal chips) */}
+        {restaurant.display_badges && restaurant.display_badges.length > 0 && (
+          <div className="mt-1 mb-1.5">
+            <LeadStageBadgeRow badges={restaurant.display_badges} maxSignals={3} />
+          </div>
+        )}
+
+        {/* Source signal icons only. Opening-stage copy comes from vetted status badges. */}
+        <div className="pb-2 mb-2">
+          <SignalIconsCompact signals={signalBreakdown.signals} />
+        </div>
+
+        {/* Details Section - Phone, Tags, Pipeline */}
+        <div className="space-y-1.5">
+          {/* Phone */}
+          {phoneDisplay ? (
+            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
+              <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              <span className="text-sm font-medium text-blue-900 truncate">
+                {phoneDisplay}
+              </span>
+              {phoneConfidence !== null && (
+                <span
+                  className={cn(
+                    "ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                    phoneConfidence >= 75
+                      ? "border-emerald-200 bg-emerald-100 text-emerald-700"
+                      : phoneConfidence >= 55
+                      ? "border-blue-200 bg-blue-100 text-blue-700"
+                      : phoneConfidence >= 35
+                      ? "border-amber-200 bg-amber-100 text-amber-700"
+                      : "border-rose-200 bg-rose-100 text-rose-700"
+                  )}
+                  title={`Phone confidence ${phoneConfidence}%`}
+                >
+                  {phoneConfidence}%
+                </span>
+              )}
+            </div>
+          ) : fallbackEmail ? (
+            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
+              <Mail className="w-4 h-4 text-blue-600 flex-shrink-0" />
+              <span className="text-sm font-medium text-blue-900 truncate">
+                {fallbackEmail}
+              </span>
+              <span
+                className="ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold border-gray-200 bg-white text-gray-500"
+              >
+                Email
+              </span>
+            </div>
+          ) : null}
+
+          {/* Unified tags row — max 6, each covering a different aspect */}
+          {(() => {
+            const tags: Array<{ label: string; className: string }> = [];
+
+            // 1. Development stage (most actionable signal)
+            const stageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
+            if (stageLabel) {
+              tags.push({ label: stageLabel, className: getStageBadgeClass(leadAnalysis?.development_stage) });
+            }
+
+            // 2. Establishment type (what kind of place)
+            const estLabel = shortenLabel(leadAnalysis?.establishment_type_label, 15);
+            if (estLabel) {
+              tags.push({ label: estLabel, className: "bg-slate-50 text-slate-700 border-slate-200" });
+            } else if (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown") {
+              tags.push({ label: restaurant.restaurant_type, className: "bg-slate-50 text-slate-700 border-slate-200" });
+            }
+
+            // 3. POS Opportunities
+            if (totalOpportunities > 0) {
+              const oppLabel = `${totalOpportunities} Opportunities`;
+              tags.push({
+                label: oppLabel.length > 15 ? `${totalOpportunities} Opps` : oppLabel,
+                className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+              });
+            }
+
+            // 4. Alcohol
+            if (restaurant.has_alcohol_license) {
+              tags.push({ label: "Alcohol", className: "bg-purple-50 text-purple-700 border-purple-200" });
+            }
+
+            // 5. Home-based
+            if (homeBasedBusiness) {
+              tags.push({ label: "Home-Based", className: "bg-orange-50 text-orange-700 border-orange-200" });
+            }
+
+            // 7. DB tags (opening-related signals) — filter internal/audit
+            // patterns (web_gate:*, audit_*, sync:*, pipeline:*, etc.) which
+            // are load-bearing for backend logic but shouldn't render as
+            // user-facing pills.
+            for (const t of userFacingTags(restaurant.tags)) {
+              if (tags.length >= 6) break;
+              tags.push({ label: t, className: "bg-blue-50 text-blue-700 border-blue-200" });
+            }
+
+            // Truncate any tag over 15 characters
+            for (const tag of tags) {
+              if (tag.label.length > 15) {
+                tag.label = tag.label.slice(0, 14) + "…";
+              }
+            }
+
+            const displayTags = tags.slice(0, 6);
+
+            return (
+              <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
+                <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
+                  {displayTags.map((tag, idx) => (
+                    <Badge
+                      key={idx}
+                      variant="outline"
+                      className={cn("text-[10px] px-1.5 py-0 h-[18px] font-normal", tag.className)}
+                    >
+                      {tag.label}
+                    </Badge>
+                  ))}
+                </div>
+                <div className="flex items-center flex-shrink-0">
+                  <PipelineStageBadge
+                    stage={localStage}
+                    onChange={handlePipelineChange}
+                    disabled={isUpdating}
+                    size="sm"
+                  />
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+    </div>
+  );
+}

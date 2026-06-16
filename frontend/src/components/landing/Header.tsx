@@ -17,27 +17,48 @@ import {
 interface HeaderProps {
   session?: Session | null;
   hasBanner?: boolean;
+  hideMobileBrandUntilHeroPast?: boolean;
 }
 
-export default function Header({ session, hasBanner = true }: HeaderProps) {
+export default function Header({
+  session,
+  hasBanner = true,
+  hideMobileBrandUntilHeroPast = false,
+}: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
+  const [mobileBrandVisible, setMobileBrandVisible] = useState(
+    !hideMobileBrandUntilHeroPast,
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let ticking = false;
+
+    const updateScrollState = () => {
+      const scrollY = window.scrollY;
+      setScrolled(scrollY > 50);
+
+      if (hideMobileBrandUntilHeroPast) {
+        setMobileBrandVisible(scrollY > window.innerHeight * 0.72);
+      } else {
+        setMobileBrandVisible(true);
+      }
+    };
+
     const handleScroll = () => {
       if (!ticking) {
         requestAnimationFrame(() => {
-          setScrolled(window.scrollY > 50);
+          updateScrollState();
           ticking = false;
         });
         ticking = true;
       }
     };
 
+    updateScrollState();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [hideMobileBrandUntilHeroPast]);
 
   return (
     <header
@@ -55,7 +76,11 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
         <div className="relative flex items-center justify-between">
           <Link
             href="/"
-            className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
+            className={`text-2xl font-bold tracking-normal text-slate-900 transition-all duration-300 hover:opacity-80 ${
+              mobileBrandVisible
+                ? "max-lg:translate-y-0 max-lg:opacity-100"
+                : "max-lg:pointer-events-none max-lg:translate-y-1 max-lg:opacity-0"
+            }`}
             aria-label="OpeningSignal home"
           >
             OpeningSignal
@@ -64,7 +89,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
           {/* Desktop Navigation */}
           <nav
             aria-label="Main navigation"
-            className="hidden md:flex items-center gap-8"
+            className="hidden items-center gap-8 lg:flex"
           >
             <IndustriesDropdown />
             <Link
@@ -107,7 +132,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             variant="ghost"
             size="icon"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:hidden"
+            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
           >
@@ -118,7 +143,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
           <SheetContent
             side="top"
-            className="rounded-b-2xl border-x-0 border-t-0 bg-white/95 px-6 pb-6 pt-16 backdrop-blur-md md:hidden"
+            className="rounded-b-2xl border-x-0 border-t-0 bg-white/95 px-6 pb-6 pt-16 backdrop-blur-md lg:hidden"
           >
             <SheetHeader className="sr-only">
               <SheetTitle>Navigation</SheetTitle>

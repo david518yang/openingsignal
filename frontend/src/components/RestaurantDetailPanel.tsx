@@ -33,7 +33,7 @@ interface RestaurantDetailPanelProps {
   onRetryHydration?: () => void;
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
-  contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+  contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
 }
 
 export function RestaurantDetailPanel({

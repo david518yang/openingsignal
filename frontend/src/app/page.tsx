@@ -283,6 +283,10 @@ export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [shouldLoadHeroMap, setShouldLoadHeroMap] = useState(false);
   const [isHeroMapReady, setIsHeroMapReady] = useState(false);
+  const [leadPhraseWidth, setLeadPhraseWidth] = useState(0);
+  const [leadLineScale, setLeadLineScale] = useState(1);
+  const heroHeadlineRef = useRef<HTMLHeadingElement | null>(null);
+  const heroFindRef = useRef<HTMLSpanElement | null>(null);
   const router = useRouter();
   const { isMobile } = useMobile();
   const handleHeroMapReady = useCallback(() => {
@@ -353,6 +357,44 @@ export default function LandingPage() {
     return () => window.clearTimeout(timeoutId);
   }, []);
 
+  useEffect(() => {
+    const updateLeadLineScale = () => {
+      const headline = heroHeadlineRef.current;
+      const findLabel = heroFindRef.current;
+
+      if (!headline || !findLabel || !leadPhraseWidth) {
+        setLeadLineScale(1);
+        return;
+      }
+
+      if (window.matchMedia("(min-width: 1024px)").matches) {
+        setLeadLineScale(1);
+        return;
+      }
+
+      const availableWidth = Math.max(
+        240,
+        headline.getBoundingClientRect().width - 32,
+      );
+      const findWidth = findLabel.getBoundingClientRect().width;
+      const requiredWidth = findWidth + leadPhraseWidth + 12;
+      const nextScale =
+        requiredWidth > availableWidth
+          ? Math.max(0.68, availableWidth / requiredWidth)
+          : 1;
+
+      setLeadLineScale((current) =>
+        Math.abs(current - nextScale) > 0.01 ? nextScale : current,
+      );
+    };
+
+    updateLeadLineScale();
+    window.addEventListener("resize", updateLeadLineScale);
+    document.fonts?.ready.then(updateLeadLineScale).catch(() => undefined);
+
+    return () => window.removeEventListener("resize", updateLeadLineScale);
+  }, [leadPhraseWidth]);
+
   return (
     <div
       id="landing-page"
@@ -360,12 +402,15 @@ export default function LandingPage() {
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[46rem] bg-[linear-gradient(180deg,#fbf8f2_0%,#f6f1e9_62%,rgba(246,241,233,0)_100%)]" />
       <LiveCoverageBanner />
-      <Header session={session} hasBanner />
+      <Header session={session} hasBanner hideMobileBrandUntilHeroPast />
 
-      <main className="relative z-10 flex-1 pt-[6.9rem] sm:pt-[7.25rem]" role="main">
+      <main
+        className="relative z-10 flex-1 pt-[6.65rem] lg:pt-[7.25rem]"
+        role="main"
+      >
         <section className="w-full px-3 pb-8 sm:px-6 sm:pb-12 lg:px-10 xl:px-14">
-          <div className="relative mx-auto max-w-[1240px] overflow-hidden bg-transparent sm:min-h-[43rem] sm:rounded-[2.35rem] sm:border sm:border-[#ded7ca] sm:bg-[#eef3ed] sm:shadow-[0_26px_76px_rgba(36,42,38,0.14)] lg:min-h-[44rem]">
-            <div className="absolute inset-0 hidden sm:block">
+          <div className="relative mx-auto max-w-[1240px] overflow-hidden bg-transparent lg:min-h-[44rem] lg:rounded-[2.35rem] lg:border lg:border-[#ded7ca] lg:bg-[#eef3ed] lg:shadow-[0_26px_76px_rgba(36,42,38,0.14)]">
+            <div className="absolute inset-0 hidden lg:block">
               {!isHeroMapReady ? (
                 <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
                   <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.13)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.13)_1px,transparent_1px)] bg-[size:82px_82px]" />
@@ -375,42 +420,55 @@ export default function LandingPage() {
                 <HeroMap onReady={handleHeroMapReady} variant="background" />
               ) : null}
             </div>
-            <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))] sm:block" />
-            <div className="relative z-10 flex items-start justify-center px-0 pb-3 pt-2 sm:min-h-[43rem] sm:px-8 sm:pb-7 sm:pt-9 lg:min-h-[44rem] lg:pt-10">
-              <div className="relative isolate mx-auto flex w-full max-w-none flex-col items-center overflow-visible rounded-none border-0 bg-transparent px-1 py-0 text-center shadow-none backdrop-blur-0 sm:max-w-[68rem] sm:overflow-hidden sm:rounded-[1.8rem] sm:border sm:border-[#e2d8ca] sm:bg-[#fffdf8]/92 sm:px-7 sm:py-7 sm:shadow-[0_22px_70px_rgba(36,42,38,0.16)] sm:backdrop-blur-2xl lg:px-8">
-                <div className="pointer-events-none absolute inset-0 -z-10 hidden bg-[radial-gradient(circle_at_50%_100%,rgba(16,185,129,0.12),transparent_48%)] sm:block" />
+            <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))] lg:block" />
+            <div className="relative z-10 flex items-start justify-center px-0 pb-3 pt-0 lg:min-h-[44rem] lg:px-8 lg:pb-7 lg:pt-10">
+              <div className="relative isolate mx-auto flex w-full max-w-none flex-col items-center overflow-hidden rounded-[1.45rem] border border-[#e2d8ca]/80 bg-[#fffdf8]/86 px-2.5 py-6 text-center shadow-[0_18px_46px_rgba(36,42,38,0.11)] backdrop-blur-xl min-[390px]:px-3 min-[390px]:py-7 lg:max-w-[68rem] lg:rounded-[1.8rem] lg:border-[#e2d8ca] lg:bg-[#fffdf8]/92 lg:px-8 lg:py-7 lg:shadow-[0_22px_70px_rgba(36,42,38,0.16)] lg:backdrop-blur-2xl">
+                <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_102%,rgba(16,185,129,0.13),transparent_52%)]" />
                 <h1
+                  ref={heroHeadlineRef}
                   aria-label="Find pre-opening leads on OpeningSignal"
-                  className="w-full max-w-[35rem] text-[1.42rem] font-semibold leading-[1.04] tracking-normal text-[#17211c] min-[430px]:text-[1.58rem] sm:max-w-[66rem] sm:text-[3.05rem] sm:leading-[1.04] lg:text-[3.5rem] xl:text-[3.78rem]"
+                  className="w-full max-w-full text-[1.5rem] font-semibold leading-[1.03] tracking-normal text-[#17211c] min-[390px]:text-[1.58rem] min-[430px]:text-[1.68rem] lg:max-w-[66rem] lg:text-[3.5rem] lg:leading-[1.04] xl:text-[3.78rem]"
                 >
-                  <span className="inline-grid min-w-0 grid-cols-[max-content_max-content] items-baseline justify-center gap-x-[0.22em] whitespace-nowrap sm:gap-x-[0.24em]">
-                    <span className="justify-self-end">Find</span>
-                    <TextPrism
-                      align="left"
-                      className="w-[15.7ch] justify-self-start text-[#17211c]"
-                    />
+                  <span className="block w-full text-center">
+                    <span
+                      data-lead-line
+                      className="inline-grid min-w-0 grid-cols-[max-content_max-content] items-baseline justify-center gap-x-[0.22em] whitespace-nowrap transition-transform duration-300 ease-out lg:gap-x-[0.24em]"
+                      style={{
+                        transform: `scale(${leadLineScale})`,
+                        transformOrigin: "center bottom",
+                      }}
+                    >
+                      <span ref={heroFindRef} className="justify-self-end">
+                        Find
+                      </span>
+                      <TextPrism
+                        align="left"
+                        className="w-[15.7ch] justify-self-start text-[#17211c]"
+                        onActiveWidthChange={setLeadPhraseWidth}
+                      />
+                    </span>
                   </span>
-                  <span className="mt-1.5 flex h-[1.08em] items-center justify-center gap-x-[0.26em] whitespace-nowrap text-[0.9em] leading-none text-[#4a514a] sm:mt-1 sm:text-[0.76em]">
+                  <span className="mt-3 flex h-[1.08em] w-full items-center justify-center gap-x-[0.28em] whitespace-nowrap text-[1.02em] leading-none text-[#3f4841] lg:mt-1 lg:text-[0.76em]">
                     <span className="leading-none">on</span>
                     <OpeningSignalHeroWordmark />
                   </span>
                 </h1>
-                <div className="hidden sm:block">
+                <div className="hidden lg:block">
                   <HeroSignalFlow />
                 </div>
-                <div className="mt-4 grid w-full max-w-[44rem] items-center justify-items-center gap-3 sm:mt-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
-                  <p className="hidden max-w-[27rem] justify-self-start text-left text-[0.98rem] leading-[1.38] text-[#4e584f] sm:block sm:text-[1.01rem]">
+                <div className="mt-4 grid w-full max-w-[44rem] items-center justify-items-center gap-3 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-6">
+                  <p className="hidden max-w-[27rem] justify-self-start text-left text-[0.98rem] leading-[1.38] text-[#4e584f] lg:block lg:text-[1.01rem]">
                     Monitor permits, licenses, social media, enriched contacts,
                     and lead discovery.
                   </p>
-                  <div className="flex w-full flex-row justify-center gap-2 sm:w-auto sm:gap-3">
+                  <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
                       type="button"
                       onClick={() => openRestaurantMap("hero")}
-                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] sm:w-auto sm:min-w-[9.5rem] sm:flex-none sm:gap-2 sm:px-5 sm:py-3 sm:text-[0.94rem]"
+                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
-                      <span className="sm:hidden">Start Free</span>
-                      <span className="hidden sm:inline">Start Free Trial</span>
+                      <span className="lg:hidden">Start Free</span>
+                      <span className="hidden lg:inline">Start Free Trial</span>
                       <ArrowUpRight
                         size={16}
                         className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
@@ -419,7 +477,7 @@ export default function LandingPage() {
                     <Button
                       asChild
                       variant="outline"
-                      className="inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] border border-[#d8d0c3] bg-[#fffdf8] px-3 py-2.5 text-[0.82rem] font-semibold text-[#353c35] shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto sm:min-w-[9rem] sm:flex-none sm:gap-2 sm:px-5 sm:py-3 sm:text-[0.94rem]"
+                      className="inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] border border-[#d8d0c3] bg-[#fffdf8] px-3 py-2.5 text-[0.82rem] font-semibold text-[#353c35] shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white lg:w-auto lg:min-w-[9rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <a
                         href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
@@ -433,8 +491,8 @@ export default function LandingPage() {
                         }}
                       >
                         <Calendar size={16} />
-                        <span className="sm:hidden">Demo</span>
-                        <span className="hidden sm:inline">Book a Demo</span>
+                        <span className="lg:hidden">Demo</span>
+                        <span className="hidden lg:inline">Book a Demo</span>
                       </a>
                     </Button>
                   </div>
@@ -442,7 +500,7 @@ export default function LandingPage() {
                 <CustomerLogoStrip />
               </div>
             </div>
-            <div className="relative h-[26.5rem] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] sm:hidden">
+            <div className="relative h-[26.5rem] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] lg:hidden">
               {!isHeroMapReady ? (
                 <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
                   <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.12)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.12)_1px,transparent_1px)] bg-[size:76px_76px]" />

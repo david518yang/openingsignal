@@ -22,7 +22,9 @@ export function LookupUsageToast({
   useEffect(() => {
     if (!show) return;
 
-    const message = limitReached
+    const message = !Number.isFinite(lookupLimit)
+      ? `${lookupCount} phone lookups used`
+      : limitReached
       ? "You've used all phone number credits"
       : `${lookupCount}/${lookupLimit} phone lookups used`;
 

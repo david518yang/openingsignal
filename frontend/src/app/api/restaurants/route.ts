@@ -3,12 +3,14 @@ import { createServerClient } from "@/lib/supabase-server";
 import { RESTAURANT_LIST_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
+import { formatDisplayAddress } from "@/lib/location-quality";
 import {
   formatRestaurantSignalLabel,
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -55,41 +57,6 @@ function parseJsonSafe(value: unknown) {
   }
 }
 
-/**
- * Strip city/state/zip from an address field that already contains the full
- * address (e.g. "3250 Glendale Blvd, Los Angeles, CA 90039") so we don't
- * duplicate those parts when combining with the separate city/state/zip columns.
- */
-function extractStreetAddress(
-  rawAddress: string,
-  city: string,
-  state: string,
-  zip: string
-): string {
-  if (!rawAddress) return rawAddress;
-
-  // Build a suffix pattern from the known city/state/zip.
-  // Matches patterns like ", Los Angeles, CA 90039" or ", Los Angeles, CA, 90039"
-  // at the end of the address string.
-  const parts: string[] = [];
-  if (city) parts.push(city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (state) parts.push(state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (zip) parts.push(zip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-
-  if (parts.length === 0) return rawAddress;
-
-  // Try to match the suffix: ",? <city>,? <state> <zip>" (each optional but in order)
-  // Allow commas, spaces, and optional separators between parts
-  const suffixPattern = new RegExp(
-    "[,\\s]+" + parts.join("[,\\s]+") + "\\s*$",
-    "i"
-  );
-
-  const stripped = rawAddress.replace(suffixPattern, "").trim();
-  // Only use the stripped version if it still has meaningful content
-  return stripped || rawAddress;
-}
-
 function normalizeRestaurantRow(
   row: any,
   pipelineMap?: Map<string, { pipeline_stage: string; updated_at: string }>,
@@ -111,15 +78,7 @@ function normalizeRestaurantRow(
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
-  const street = extractStreetAddress(rawStreet, city, state, zip);
-
-  // For home-based businesses (comma-separated zip codes), exclude zip from the
-  // computed address to avoid displaying the raw "92646,92647,92648,92649" string.
-  const isMultiZip = zip.includes(",");
-  const addressParts = [street, city, state, ...(isMultiZip ? [] : [zip])].map(
-    (p) => String(p || "").trim()
-  );
-  const computedAddress = addressParts.filter(Boolean).join(", ");
+  const computedAddress = formatDisplayAddress(rawStreet, city, state, zip);
 
   // Normalize all array/JSON fields from DB — any of these can be null, a JSON string, or already parsed
   const emails = safeArray(row.emails);
@@ -155,7 +114,7 @@ function normalizeRestaurantRow(
       row.businessName ??
       null,
     concept_type: row.concept_type ?? row.restaurant_type ?? null,
-    address: (computedAddress || street || null) as string | null,
+    address: computedAddress as string | null,
     zip_code: (row.zip_code || zip || null) as string | null,
     city: row.city ?? city ?? null,
     state: row.state ?? state ?? null,
@@ -261,7 +220,7 @@ async function runRestaurantsQueryWithFallback(opts: {
   conceptType: string[];
   alcoholStatus: string[];
   zipCode: string[];
-  token?: string;
+  token: string;
 }) {
   // Use wildcard select to be resilient to schema differences.
   // The normalization function will handle missing fields with defaults.
@@ -281,6 +240,7 @@ async function runRestaurantsQueryWithFallback(opts: {
     let query = supabaseServer
       .from("restaurants_prod")
       .select(RESTAURANT_LIST_SELECT, { count: "exact" })
+      .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
       // can cause duplicates/missing rows across pages without a deterministic tie-breaker.
@@ -405,7 +365,10 @@ async function handleRestaurantsRequest(
   const from = (page - 1) * perPage;
   const to = from + perPage - 1;
 
-  const token = request.headers.get("authorization")?.replace("Bearer ", "");
+  const access = await requireRestaurantMapAccess(request);
+  if (!access.ok) return access.response;
+
+  const token = access.token;
 
   const { data: restaurants, error, count } =
     await runRestaurantsQueryWithFallback({

@@ -3,7 +3,10 @@
 import { useEffect, useState, useCallback } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
+import {
+  hasCurrentPlanAccess,
+  normalizePlanValue,
+} from "@/lib/plan-access";
 
 export interface TeamInfo {
   id: string;
@@ -21,7 +24,7 @@ export interface TeamInfo {
   }>;
 }
 
-type Tier = "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+type Tier = "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
 
 type ProfilePlanOnly = {
   tier: Tier;
@@ -31,14 +34,14 @@ type ProfilePlanOnly = {
 };
 
 function normalizeTier(value: unknown): Tier {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
+  const normalized = normalizePlanValue(value);
   if (
     normalized === "basic" ||
     normalized === "pro" ||
     normalized === "max" ||
     normalized === "team" ||
     normalized === "trial" ||
+    normalized === "admin" ||
     normalized === "free"
   ) {
     return normalized;
@@ -49,16 +52,6 @@ function normalizeTier(value: unknown): Tier {
 function resolveEffectiveTier(tier: Tier, hasTeam: boolean): Tier {
   if (hasTeam) return "team";
   return tier;
-}
-
-function isPaidTier(tier: Tier): boolean {
-  return (
-    tier === "basic" ||
-    tier === "pro" ||
-    tier === "max" ||
-    tier === "team" ||
-    tier === "trial"
-  );
 }
 
 async function fetchProfilePlanOnly(
@@ -118,6 +111,8 @@ export function usePaidStatus() {
   const lookupLimit =
     userTier === "free" || userTier === null
       ? 5
+      : userTier === "admin"
+        ? Infinity
       : userTier === "max"
         ? 30
       : userTier === "team"
@@ -188,9 +183,7 @@ export function usePaidStatus() {
         setSubscriptionStatus(profile?.subscription_status ?? null);
         setLookupCount(lookupCount_);
 
-        setIsPaid(
-          isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(profile?.subscription_status)
-        );
+        setIsPaid(hasCurrentPlanAccess(profile));
 
         if (effectiveTier === "team") {
           await fetchTeamInfo(session.access_token);
@@ -261,7 +254,12 @@ export function usePaidStatus() {
             (payload.new?.subscription_status as string | null) ?? null
           );
           setIsPaid(
-            isPaidTier(effectiveTier) && hasActiveSubscriptionStatus(payload.new?.subscription_status)
+            hasCurrentPlanAccess({
+              tier,
+              team_id: (payload.new?.team_id as string | null) ?? null,
+              subscription_status:
+                (payload.new?.subscription_status as string | null) ?? null,
+            })
           );
 
           // Read the cache column for optimistic display; source of truth is the RPC

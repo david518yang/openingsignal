@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import {
-  Gift,
   Send,
   Clock,
   CheckCircle2,
@@ -31,17 +29,17 @@ const statusConfig: Record<
 > = {
   pending: {
     label: "Pending",
-    color: "bg-yellow-100 text-yellow-800",
+    color: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
     icon: Clock,
   },
   completed: {
     label: "Completed",
-    color: "bg-blue-100 text-blue-800",
+    color: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
     icon: CheckCircle2,
   },
   rewarded: {
     label: "Rewarded",
-    color: "bg-green-100 text-green-800",
+    color: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
     icon: Award,
   },
 };
@@ -149,131 +147,136 @@ export default function ReferralsPage() {
 
   if (!isLoaded) {
     return (
-      <div className="flex justify-center items-center min-h-screen bg-[#eceff4]">
-        <div className="animate-pulse text-slate-600">Loading...</div>
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <div className="animate-pulse text-sm text-slate-500">Loading...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#eceff4] flex flex-col">
+    <div className="flex min-h-screen flex-col bg-white">
       <Header session={session} hasBanner={false} />
 
-      <main className="flex-1 px-4 pt-28 pb-16">
-        <div className="mx-auto max-w-4xl">
-          <div className="text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">
-              Referral Program
-            </p>
-            <h1 className="mt-2 text-2xl font-semibold text-slate-900 sm:text-4xl">
-              Invite friends. Grow together.
-            </h1>
-            <p className="mt-3 max-w-2xl mx-auto text-sm text-slate-600 sm:text-base">
-              Invite a friend to OpeningSignal and both of you can get 50% off your
-              first eligible month.
+      <main className="flex-1 px-5 pb-16 pt-14 md:px-8 md:pb-20 md:pt-20">
+        <div className="mx-auto max-w-[58rem]">
+          <div>
+            <p className="mx-auto mt-6 text-center text-base leading-7 text-slate-600 md:mt-8 md:whitespace-nowrap">
+              Know someone who might find OpeningSignal useful? Invite them
+              and get 50% off your next month when they sign up.
             </p>
           </div>
 
-          <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-4 flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100">
-                <Gift className="h-5 w-5 text-emerald-600" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">
-                  Send a referral invite
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  One invite at a time. Keep it simple.
-                </p>
-              </div>
-            </div>
+          <section className="mx-auto mt-10 w-full max-w-xl rounded-lg border border-slate-200 bg-white p-6">
+            <h2 className="text-center text-lg font-medium tracking-tight text-slate-950">
+              Send invite
+            </h2>
 
             {!session ? (
-              <p className="text-sm text-slate-500">
-                <a href="/sign-in" className="text-emerald-600 underline">
+              <p className="mt-5 text-center text-sm leading-6 text-slate-500">
+                <a
+                  href="/sign-in"
+                  className="font-medium text-slate-950 underline decoration-slate-300 underline-offset-4"
+                >
                   Sign in
                 </a>{" "}
-                to send referrals.
+                to send an invite.
               </p>
             ) : !canRefer ? (
-              <p className="text-sm text-slate-500">
+              <p className="mt-5 text-center text-sm leading-6 text-slate-500">
                 {normalizedStatus === "trialing"
-                  ? "Referrals are available after your trial ends and you have an active subscription."
+                  ? "Available after your trial ends."
                   : normalizedTier === "team"
-                    ? "Team users can request referral access in Workspace settings."
-                    : "You need an active subscription to send referrals."}
+                    ? "Team users can request access in Workspace settings."
+                    : "Requires an active Individual plan."}
               </p>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-3">
+              <form onSubmit={handleSubmit} className="mt-5 space-y-3">
                 <div>
                   <label
                     htmlFor="ref-email"
-                    className="block text-xs font-medium text-slate-600 mb-1"
+                    className="mb-1.5 block text-xs font-medium text-slate-500"
                   >
-                    Email address
+                    Work email
                   </label>
-                  <input
-                    id="ref-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="jane@example.com"
-                    required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
+                  <div className="relative flex h-12 items-center rounded-lg border border-slate-200 bg-white transition focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-200">
+                    <input
+                      id="ref-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="jane@example.com"
+                      required
+                      className="h-full min-w-0 flex-1 rounded-lg bg-transparent pl-3 pr-32 text-sm text-slate-950 placeholder:text-slate-400 focus:outline-none sm:pr-36"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading}
+                        className="absolute right-1.5 inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-slate-950 px-2.5 text-sm font-medium text-white transition hover:bg-[#007aff] focus-visible:bg-[#007aff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007aff]/25 disabled:opacity-50 sm:px-3"
+                    >
+                      <Send className="h-4 w-4" />
+                      <span className="hidden sm:inline">
+                        {loading ? "Sending..." : "Send invite"}
+                      </span>
+                      <span className="sm:hidden">
+                        {loading ? "..." : "Send"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 {error && <p className="text-xs text-red-500">{error}</p>}
-                {success && <p className="text-xs text-emerald-600">{success}</p>}
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  <Send className="h-4 w-4" />
-                  {loading ? "Sending..." : "Send Invite"}
-                </button>
+                {success && (
+                  <p className="text-xs text-emerald-600">{success}</p>
+                )}
               </form>
             )}
           </section>
 
           {session && (
-            <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-900">
-                Your referral activity
-              </h2>
+            <section className="mx-auto mt-16 w-full max-w-xl border-t border-slate-200 pt-6">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-base font-medium text-slate-950">
+                  Sent invites
+                </h2>
+                {referrals.length > 0 ? (
+                  <span className="text-xs text-slate-400">
+                    {referrals.length} sent
+                  </span>
+                ) : null}
+              </div>
 
               {fetchingReferrals ? (
-                <p className="mt-3 text-sm text-slate-400">Loading...</p>
+                <p className="mt-4 text-sm text-slate-400">Loading...</p>
               ) : referrals.length === 0 ? (
-                <div className="mt-3 rounded-xl border border-dashed border-slate-200 p-6 text-center">
-                  <UserPlus className="mx-auto h-8 w-8 text-slate-300" />
+                <div className="mt-4 rounded-lg border border-dashed border-slate-200 p-6 text-center">
+                  <UserPlus className="mx-auto h-7 w-7 text-slate-300" />
                   <p className="mt-2 text-sm text-slate-500">
-                    No referrals yet. Send your first invite above.
+                    No invites sent yet.
                   </p>
                 </div>
               ) : (
-                <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200">
+                <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
                   {referrals.map((r) => {
                     const cfg = statusConfig[r.status] || statusConfig.pending;
                     const Icon = cfg.icon;
                     return (
                       <li
                         key={r.id}
-                        className="flex items-start justify-between gap-2 px-4 py-3"
+                        className="flex items-start justify-between gap-4 py-3"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-900 truncate">
+                          <p className="truncate text-sm font-medium text-slate-950">
                             {r.referred_email}
                           </p>
                           <p className="mt-1 text-xs text-slate-400">
-                            {new Date(r.created_at).toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
+                            {new Date(r.created_at).toLocaleDateString(
+                              "en-US",
+                              {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              }
+                            )}
                           </p>
                         </div>
                         <span
@@ -289,14 +292,6 @@ export default function ReferralsPage() {
               )}
             </section>
           )}
-
-          <p className="mt-5 text-center text-sm text-slate-600">
-            Want more lead capacity for referrals and pipeline?{" "}
-            <Link href="/pricing" className="font-semibold text-emerald-700">
-              See Individual Pro
-            </Link>
-            .
-          </p>
         </div>
       </main>
 

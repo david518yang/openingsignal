@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 type CandidateDateColumn = "created_at" | "latest_permit_date" | "start_date";
 
-async function pickRecentDateColumn(token?: string): Promise<CandidateDateColumn | null> {
+async function pickRecentDateColumn(token: string): Promise<CandidateDateColumn | null> {
   const supabaseServer = createServerClient(token);
   const candidates: CandidateDateColumn[] = [
     "created_at",
@@ -15,6 +16,7 @@ async function pickRecentDateColumn(token?: string): Promise<CandidateDateColumn
     const { error } = await supabaseServer
       .from("restaurants_prod")
       .select(col)
+      .eq("display_eligible", true)
       .limit(1);
 
     if (!error) return col;
@@ -33,8 +35,11 @@ async function pickRecentDateColumn(token?: string): Promise<CandidateDateColumn
 
 export async function GET(request: NextRequest) {
   try {
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    const supabaseServer = createServerClient(token);
+    const access = await requireRestaurantMapAccess(request);
+    if (!access.ok) return access.response;
+
+    const token = access.token;
+    const supabaseServer = access.supabase;
     const dateColumn = await pickRecentDateColumn(token);
     if (!dateColumn) {
       return NextResponse.json(
@@ -52,6 +57,7 @@ export async function GET(request: NextRequest) {
       .from("restaurants_prod")
       // Use a stable alias so TypeScript doesn't infer a union shape.
       .select(`most_recent_date:${dateColumn}`)
+      .eq("display_eligible", true)
       .not(dateColumn, "is", null)
       .order(dateColumn, { ascending: false })
       .limit(1);
@@ -89,6 +95,7 @@ export async function GET(request: NextRequest) {
     const { data: recentRows, error: recentErr } = await supabaseServer
       .from("restaurants_prod")
       .select(`id, recent_date:${dateColumn}`)
+      .eq("display_eligible", true)
       .gte(dateColumn, thresholdIso)
       .order(dateColumn, { ascending: false })
       .limit(5000);

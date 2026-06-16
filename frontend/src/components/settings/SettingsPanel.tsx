@@ -29,7 +29,7 @@ type SettingsPanelProps = {
   onClose?: () => void;
 };
 
-type Tier = "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+type Tier = "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
 
 type ProfilePlan = {
   tier: string | null;
@@ -46,6 +46,7 @@ function normalizeTier(value: unknown): Tier {
     normalized === "max" ||
     normalized === "team" ||
     normalized === "trial" ||
+    normalized === "admin" ||
     normalized === "free"
   ) {
     return normalized;
@@ -82,12 +83,17 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
     normalizedDirectTier === "pro" ||
     normalizedDirectTier === "max" ||
     normalizedDirectTier === "trial" ||
-    normalizedDirectTier === "team";
+    normalizedDirectTier === "team" ||
+    normalizedDirectTier === "admin";
   const hasDisplayPaidAccess =
-    isPaid || (hasDirectPaidTier && hasDirectActiveSubscription);
+    isPaid ||
+    normalizedDirectTier === "admin" ||
+    (hasDirectPaidTier && hasDirectActiveSubscription);
 
   const currentPlanLabel =
-    teamInfo?.isOwner ||
+    userTier === "admin" || normalizedDirectTier === "admin"
+      ? "Admin"
+      : teamInfo?.isOwner ||
     hasDirectTeam ||
     normalizedDirectTier === "team" ||
     userTier === "team"
@@ -298,6 +304,8 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
                 variant={
                   currentPlanLabel === "Team"
                     ? "default"
+                    : currentPlanLabel === "Admin"
+                      ? "default"
                     : currentPlanLabel === "Pro (Individual)"
                       ? "success"
                       : currentPlanLabel === "Trial"
@@ -306,6 +314,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
                 }
                 className={cn(
                   currentPlanLabel === "Team" && "bg-blue-600",
+                  currentPlanLabel === "Admin" && "bg-slate-900",
                   currentPlanLabel === "Pro (Individual)" && "bg-emerald-600"
                 )}
               >

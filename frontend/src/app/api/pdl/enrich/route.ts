@@ -47,13 +47,15 @@ interface SearchbugResult {
   };
 }
 
-type EnrichmentAccessTier = "basic" | "pro" | "max" | "trial" | "team" | "free" | null;
+type EnrichmentAccessTier = "basic" | "pro" | "max" | "trial" | "team" | "admin" | "free" | null;
 
 type EnrichmentAccessProfile = {
   tier?: string | null;
   team_id?: string | null;
   subscription_status?: string | null;
 } | null;
+
+const ADMIN_LOOKUP_LIMIT = Number.MAX_SAFE_INTEGER;
 
 interface PriorContactAccess {
   exists: boolean;
@@ -286,6 +288,7 @@ function normalizeTier(value: unknown): EnrichmentAccessTier {
     normalized === "max" ||
     normalized === "trial" ||
     normalized === "team" ||
+    normalized === "admin" ||
     normalized === "free"
   ) {
     return normalized;
@@ -298,6 +301,7 @@ function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
   if (profile.team_id) return true;
 
   const tier = normalizeTier(profile.tier);
+  if (tier === "admin") return true;
   if (tier !== "basic" && tier !== "pro" && tier !== "max" && tier !== "team" && tier !== "trial") return false;
 
   return hasActiveSubscriptionStatus(profile.subscription_status);
@@ -306,6 +310,7 @@ function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
 function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
   if (!profile) return 5;
   const tier = normalizeTier(profile.tier);
+  if (tier === "admin") return ADMIN_LOOKUP_LIMIT;
   if (profile.team_id || tier === "team") return 15;
   if (tier === "max") return 30;
   if (tier === "pro" || tier === "basic" || tier === "trial") return 10;
@@ -773,6 +778,7 @@ export async function POST(request: NextRequest) {
       .from("restaurants_prod")
       .select("*")
       .eq("id", restaurantId)
+      .eq("display_eligible", true)
       .single();
 
     if (fetchError || !restaurant) {
@@ -1454,7 +1460,8 @@ export async function POST(request: NextRequest) {
       const { error: updateError } = await supabase
         .from("restaurants_prod")
         .update({ [sourceColumn]: nextPeople })
-        .eq("id", restaurantId);
+        .eq("id", restaurantId)
+        .eq("display_eligible", true);
       if (updateError) {
         console.error("Supabase update error:", updateError);
       } else {

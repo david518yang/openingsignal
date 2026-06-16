@@ -9,6 +9,7 @@ import type {
   Restaurant,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { Badge } from "../ui/badge";
 import { RestaurantEmails } from "../RestaurantEmails";
 import { normalizeEmails } from "@/lib/restaurant-contacts";
@@ -3248,10 +3249,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Google Maps ---
   const gmaps = evidence?.google_maps;
-  const gmapsHasPlace =
-    gmaps &&
-    gmaps.found !== false &&
-    (gmaps.place_id || gmaps.cid || gmaps.name || gmaps.address || gmaps.business_status);
+  const gmapsHasPlace = hasVerifiedGoogleMapsPlace(gmaps);
   if (gmapsHasPlace) {
     const rawGmapsPhone = gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone;
     const gmapsPhone = typeof rawGmapsPhone === "string"

@@ -16,11 +16,9 @@ import {
 } from "@/lib/lead-status-style";
 import { PipelineStage } from "@/types/pipeline";
 import { PipelineStageBadge } from "./PipelineStageBadge";
-import { LeadStageBadgeRow } from "./LeadStageBadge";
 import { Badge } from "./ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import {
-  MapPin,
   Phone,
   Building2,
   Wine,
@@ -80,8 +78,13 @@ function formatOpeningRange(restaurant: Restaurant): {
   const endDate = parseDate(window.end);
   if (!startDate && !endDate) return { text: null, isPast: false };
 
+  const sameYear =
+    startDate && endDate && startDate.getFullYear() === endDate.getFullYear();
   const startLabel = startDate
-    ? startDate.toLocaleDateString("en-US", formatOptions)
+    ? startDate.toLocaleDateString(
+        "en-US",
+        sameYear ? { month: "short" } : formatOptions
+      )
     : null;
   const endLabel = endDate
     ? endDate.toLocaleDateString("en-US", formatOptions)
@@ -89,7 +92,11 @@ function formatOpeningRange(restaurant: Restaurant): {
 
   let text = startLabel ?? endLabel;
   if (startLabel && endLabel) {
-    text = startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
+    text =
+      startDate!.getTime() === endDate!.getTime() ||
+      startDate!.toLocaleDateString("en-US", formatOptions) === endLabel
+        ? endLabel
+        : `${startLabel} – ${endLabel}`;
   }
 
   const latestDate = endDate ?? startDate;
@@ -226,15 +233,6 @@ function shortenLabel(value: string | null | undefined, maxLength = 28): string 
   return `${normalized.slice(0, maxLength - 1)}…`;
 }
 
-function getStageBadgeClass(stage: string | null | undefined): string {
-  const stageKey = (stage || "").toLowerCase();
-  if (stageKey === "open") return "bg-emerald-50 text-emerald-700 border-emerald-200";
-  if (stageKey === "near_opening") return "bg-blue-50 text-blue-700 border-blue-200";
-  if (stageKey === "active_development") return "bg-amber-50 text-amber-700 border-amber-200";
-  if (stageKey === "stalled") return "bg-rose-50 text-rose-700 border-rose-200";
-  return "bg-slate-50 text-slate-700 border-slate-200";
-}
-
 // Compact signal icons using gmaps.png and other icons
 // Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Social → Google Maps
 function SignalIconsCompact({
@@ -273,13 +271,8 @@ function SignalIconsCompact({
         const config = signalIconConfig[signal.id];
         if (!config) return null;
 
-        // Since we only show present signals, determine color based on score
-        const statusColor =
-          signal.score >= 70
-            ? "text-emerald-600"
-            : signal.score >= 40
-            ? "text-amber-600"
-            : "text-rose-600";
+        // Evidence icons stay neutral — card color is reserved for timing.
+        const statusColor = "text-gray-500";
 
         return (
           <div
@@ -299,7 +292,7 @@ function SignalIconsCompact({
                 className="w-3.5 h-3.5"
                 style={{
                   filter: config.amberFilter
-                    ? "invert(55%) sepia(98%) saturate(456%) hue-rotate(360deg) brightness(103%) contrast(101%)"
+                    ? "grayscale(1) opacity(0.65)"
                     : undefined
                 }}
               />
@@ -371,9 +364,6 @@ export function RestaurantCardCompact({
   const truncatedAddress = truncateAddress(restaurant.address, restaurant);
   const homeBasedBusiness = isHomeBased(restaurant);
   const leadAnalysis = restaurant.lead_analysis_json ?? null;
-  const opportunities = restaurant.industry_opportunities_json ?? null;
-  const totalOpportunities =
-    Number(opportunities?.total_strong ?? 0) + Number(opportunities?.total_moderate ?? 0);
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
@@ -405,6 +395,61 @@ export function RestaurantCardCompact({
   };
   const saveButtonLabel = isSaved ? "Saved" : "Save";
 
+  // Timing is the one thing rendered in color. Everything else stays neutral
+  // so a rep can rank the list by scanning the right edge of the cards.
+  const timingPhrase = (() => {
+    if (
+      openingPill.status === "operational" ||
+      openingPill.status === "confirmed_open"
+    ) {
+      return openingPill.status === "confirmed_open"
+        ? "Confirmed open"
+        : "Newly open";
+    }
+    if (openingWindowText && hasPastOpeningWindow) return "Window passed";
+    if (openingWindowText) return `Opens ${openingWindowText}`;
+    if (openingPill.status === "unsure" || openingPill.status === "other") {
+      return "Timing unknown";
+    }
+    return openingPill.label;
+  })();
+  const timingTextClass = {
+    detected: "text-amber-700",
+    pre_open: "text-emerald-700",
+    newly_operational: "text-sky-700",
+    neutral: "text-slate-500",
+  }[leadStatusTone];
+
+  const metaLine = (() => {
+    const type =
+      shortenLabel(leadAnalysis?.establishment_type_label, 24) ||
+      (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
+        ? restaurant.restaurant_type
+        : null);
+    return [type, truncatedAddress].filter(Boolean).join(" · ");
+  })();
+
+  const fitTags = (() => {
+    const tags: Array<{ label: string }> = [];
+    const stageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
+    if (stageLabel) tags.push({ label: stageLabel });
+    if (restaurant.has_alcohol_license) tags.push({ label: "Alcohol" });
+    if (homeBasedBusiness) tags.push({ label: "Home-based" });
+    for (const t of userFacingTags(restaurant.tags)) {
+      if (tags.length >= 3) break;
+      tags.push({ label: t });
+    }
+    return tags.slice(0, 3).map((tag) => ({
+      ...tag,
+      label:
+        tag.label.length > 18 ? `${tag.label.slice(0, 17)}…` : tag.label,
+    }));
+  })();
+
+  const presentSignalCount = signalBreakdown.signals.filter(
+    (s: { present?: boolean }) => s.present
+  ).length;
+
   return (
     <div
       onClick={handleCardClick}
@@ -413,66 +458,115 @@ export function RestaurantCardCompact({
       tabIndex={0}
       aria-selected={isSelected}
       className={cn(
-        "group relative rounded-xl border-2 transition-all duration-200 cursor-pointer bg-white shadow-sm hover:shadow-lg active:scale-[0.99] active:shadow-sm",
+        "group relative overflow-hidden rounded-lg border transition-all duration-200 cursor-pointer bg-white hover:shadow-md active:scale-[0.995] active:shadow-sm",
         isSelected
           ? cn(
               leadStatusAccent.selectedBorder,
               leadStatusAccent.selectedBg,
               leadStatusAccent.selectedRing,
-              "shadow-md ring-2"
+              "shadow-sm ring-1"
             )
           : cn("border-gray-200", leadStatusAccent.hoverBorder),
         className
       )}
     >
-      <div className="p-3">
-        {/* Header Section - Name + Status Badges */}
-        <div className="mb-1">
-          {/* Row 1: Name */}
-          <div className="flex items-start justify-between gap-2 mb-0.5">
-            <h3
-              className="font-semibold text-gray-900 text-sm leading-tight line-clamp-1 flex-1"
-              title={displayName}
-            >
-              {displayName}
-            </h3>
+      {/* Timing rail — the card's only persistent color */}
+      <span
+        className={cn("absolute inset-y-0 left-0 w-[3px]", leadStatusAccent.marker)}
+        aria-hidden
+      />
 
-            <div className="flex items-start flex-shrink-0">
-              {/* Opening Status Badge */}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <div
-                    className={cn(
-                      "inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium cursor-default flex-shrink-0",
-                      leadStatusAccent.pill
-                    )}
-                  >
-                    <span
-                      className={cn("h-1.5 w-1.5 rounded-full", leadStatusAccent.marker)}
-                      aria-hidden
-                    />
-                    <OpeningBadgeIcon className="w-2.5 h-2.5" />
-                    <span>{openingPill.label}</span>
-                  </div>
-                </TooltipTrigger>
-                {openingBadgeTooltip && (
-                  <TooltipContent side="bottom" className="text-[10px] max-w-xs">
-                    {openingBadgeTooltip}
-                  </TooltipContent>
+      <div className="py-2.5 pl-4 pr-3">
+        {/* Row 1: Name + timing phrase */}
+        <div className="flex items-baseline justify-between gap-2.5">
+          <h3
+            className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug text-gray-900"
+            title={displayName}
+          >
+            {displayName}
+          </h3>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className={cn(
+                  "inline-flex shrink-0 cursor-default items-center gap-1 text-[11px] font-semibold",
+                  timingTextClass
                 )}
-              </Tooltip>
-            </div>
-          </div>
+              >
+                <OpeningBadgeIcon className="h-3 w-3" />
+                {timingPhrase}
+              </span>
+            </TooltipTrigger>
+            {openingBadgeTooltip && (
+              <TooltipContent side="bottom" className="text-[10px] max-w-xs">
+                {openingBadgeTooltip}
+              </TooltipContent>
+            )}
+          </Tooltip>
+        </div>
 
-          {/* Row 2: Address */}
-          <div className="flex items-center justify-between gap-1.5 w-full">
-            <div
-              className="flex items-center gap-1 text-xs text-gray-600 min-w-0 flex-1"
-              title={restaurant.address || "Address pending"}
-            >
-              <MapPin className="w-3 h-3 flex-shrink-0 text-gray-400" />
-              <span className="truncate">{truncatedAddress}</span>
-            </div>
+        {/* Row 2: type · address */}
+        <p
+          className="mt-0.5 truncate text-xs text-gray-500"
+          title={restaurant.address || "Address pending"}
+        >
+          {metaLine}
+        </p>
+
+        {/* Row 3: contact — present or honestly absent */}
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+          {phoneDisplay ? (
+            <>
+              <Phone className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+              <span className="truncate text-[12.5px] font-medium text-gray-900">
+                {phoneDisplay}
+              </span>
+              {phoneConfidence !== null && (
+                <span
+                  className="shrink-0 text-[10px] font-medium tabular-nums text-gray-400"
+                  title={`Phone confidence ${phoneConfidence}%`}
+                >
+                  {phoneConfidence}%
+                </span>
+              )}
+            </>
+          ) : fallbackEmail ? (
+            <>
+              <Mail className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+              <span className="truncate text-[12.5px] font-medium text-gray-900">
+                {fallbackEmail}
+              </span>
+            </>
+          ) : (
+            <span className="text-[12.5px] text-gray-400">No contact yet</span>
+          )}
+
+          {fitTags.length > 0 && (
+            <span className="ml-auto flex shrink-0 items-center gap-1">
+              {fitTags.map((tag, idx) => (
+                <Badge
+                  key={idx}
+                  variant="outline"
+                  className="h-[18px] border-gray-200 bg-gray-50 px-1.5 py-0 text-[10px] font-normal text-gray-600"
+                >
+                  {tag.label}
+                </Badge>
+              ))}
+            </span>
+          )}
+        </div>
+
+        {/* Footer: evidence summary + workflow actions */}
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-gray-100 pt-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <SignalIconsCompact signals={signalBreakdown.signals} />
+            {presentSignalCount > 0 && (
+              <span className="shrink-0 text-[10.5px] text-gray-400">
+                {presentSignalCount} signal{presentSignalCount === 1 ? "" : "s"}
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               onMouseDown={(event) => event.stopPropagation()}
@@ -480,10 +574,10 @@ export function RestaurantCardCompact({
               disabled={!onToggleSaved || isSavePending}
               title={isSaved ? "Unsave location" : "Save location"}
               className={cn(
-                "inline-flex items-center gap-1 h-[22px] px-2 rounded-md text-[10px] font-medium leading-none transition-colors flex-shrink-0",
+                "inline-flex h-[22px] items-center gap-1 rounded-md px-1.5 text-[10px] font-medium leading-none transition-colors",
                 isSaved
-                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                  : "bg-transparent text-slate-500 border border-transparent hover:bg-slate-100 hover:text-slate-700",
+                  ? "text-emerald-700 hover:bg-emerald-50"
+                  : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
                 (!onToggleSaved || isSavePending) && "cursor-not-allowed opacity-70"
               )}
               aria-label={isSaved ? "Unsave location" : "Save location"}
@@ -497,141 +591,13 @@ export function RestaurantCardCompact({
               )}
               <span>{saveButtonLabel}</span>
             </button>
+            <PipelineStageBadge
+              stage={localStage}
+              onChange={handlePipelineChange}
+              disabled={isUpdating}
+              size="sm"
+            />
           </div>
-        </div>
-
-        {/* Computed display badges (tier + coverage + signal chips) */}
-        {restaurant.display_badges && restaurant.display_badges.length > 0 && (
-          <div className="mt-1 mb-1.5">
-            <LeadStageBadgeRow badges={restaurant.display_badges} maxSignals={3} />
-          </div>
-        )}
-
-        {/* Source signal icons only. Opening-stage copy comes from vetted status badges. */}
-        <div className="pb-2 mb-2">
-          <SignalIconsCompact signals={signalBreakdown.signals} />
-        </div>
-
-        {/* Details Section - Phone, Tags, Pipeline */}
-        <div className="space-y-1.5">
-          {/* Phone */}
-          {phoneDisplay ? (
-            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
-              <Phone className="w-4 h-4 text-blue-600 flex-shrink-0" />
-              <span className="text-sm font-medium text-blue-900 truncate">
-                {phoneDisplay}
-              </span>
-              {phoneConfidence !== null && (
-                <span
-                  className={cn(
-                    "ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
-                    phoneConfidence >= 75
-                      ? "border-emerald-200 bg-emerald-100 text-emerald-700"
-                      : phoneConfidence >= 55
-                      ? "border-blue-200 bg-blue-100 text-blue-700"
-                      : phoneConfidence >= 35
-                      ? "border-amber-200 bg-amber-100 text-amber-700"
-                      : "border-rose-200 bg-rose-100 text-rose-700"
-                  )}
-                  title={`Phone confidence ${phoneConfidence}%`}
-                >
-                  {phoneConfidence}%
-                </span>
-              )}
-            </div>
-          ) : fallbackEmail ? (
-            <div className="flex items-center gap-2 py-1.5 px-2 bg-blue-50 rounded-md border border-blue-100">
-              <Mail className="w-4 h-4 text-blue-600 flex-shrink-0" />
-              <span className="text-sm font-medium text-blue-900 truncate">
-                {fallbackEmail}
-              </span>
-              <span
-                className="ml-auto inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold border-gray-200 bg-white text-gray-500"
-              >
-                Email
-              </span>
-            </div>
-          ) : null}
-
-          {/* Unified tags row — max 6, each covering a different aspect */}
-          {(() => {
-            const tags: Array<{ label: string; className: string }> = [];
-
-            // 1. Development stage (most actionable signal)
-            const stageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
-            if (stageLabel) {
-              tags.push({ label: stageLabel, className: getStageBadgeClass(leadAnalysis?.development_stage) });
-            }
-
-            // 2. Establishment type (what kind of place)
-            const estLabel = shortenLabel(leadAnalysis?.establishment_type_label, 15);
-            if (estLabel) {
-              tags.push({ label: estLabel, className: "bg-slate-50 text-slate-700 border-slate-200" });
-            } else if (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown") {
-              tags.push({ label: restaurant.restaurant_type, className: "bg-slate-50 text-slate-700 border-slate-200" });
-            }
-
-            // 3. POS Opportunities
-            if (totalOpportunities > 0) {
-              const oppLabel = `${totalOpportunities} Opportunities`;
-              tags.push({
-                label: oppLabel.length > 15 ? `${totalOpportunities} Opps` : oppLabel,
-                className: "bg-emerald-50 text-emerald-700 border-emerald-200",
-              });
-            }
-
-            // 4. Alcohol
-            if (restaurant.has_alcohol_license) {
-              tags.push({ label: "Alcohol", className: "bg-purple-50 text-purple-700 border-purple-200" });
-            }
-
-            // 5. Home-based
-            if (homeBasedBusiness) {
-              tags.push({ label: "Home-Based", className: "bg-orange-50 text-orange-700 border-orange-200" });
-            }
-
-            // 7. DB tags (opening-related signals) — filter internal/audit
-            // patterns (web_gate:*, audit_*, sync:*, pipeline:*, etc.) which
-            // are load-bearing for backend logic but shouldn't render as
-            // user-facing pills.
-            for (const t of userFacingTags(restaurant.tags)) {
-              if (tags.length >= 6) break;
-              tags.push({ label: t, className: "bg-blue-50 text-blue-700 border-blue-200" });
-            }
-
-            // Truncate any tag over 15 characters
-            for (const tag of tags) {
-              if (tag.label.length > 15) {
-                tag.label = tag.label.slice(0, 14) + "…";
-              }
-            }
-
-            const displayTags = tags.slice(0, 6);
-
-            return (
-              <div className="flex items-center justify-between gap-1.5 pt-1.5 mt-1.5">
-                <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
-                  {displayTags.map((tag, idx) => (
-                    <Badge
-                      key={idx}
-                      variant="outline"
-                      className={cn("text-[10px] px-1.5 py-0 h-[18px] font-normal", tag.className)}
-                    >
-                      {tag.label}
-                    </Badge>
-                  ))}
-                </div>
-                <div className="flex items-center flex-shrink-0">
-                  <PipelineStageBadge
-                    stage={localStage}
-                    onChange={handlePipelineChange}
-                    disabled={isUpdating}
-                    size="sm"
-                  />
-                </div>
-              </div>
-            );
-          })()}
         </div>
       </div>
     </div>

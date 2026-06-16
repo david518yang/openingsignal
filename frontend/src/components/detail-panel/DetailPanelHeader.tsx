@@ -6,6 +6,11 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import { PipelineStage } from "@/types/pipeline";
 import { cn } from "@/lib/utils";
 import {
+  extractStreetAddress,
+  getGoogleMapsUrl,
+  hasStreetAddress,
+} from "@/lib/location-quality";
+import {
   getRestaurantOpeningPill,
   OPENING_PILL_STYLES,
 } from "@/lib/opening-estimate";
@@ -36,24 +41,6 @@ interface DetailPanelHeaderProps {
   hydrationError: string | null;
   onRetryHydration?: () => void;
   hasPhotoHero?: boolean;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function stripLocationSuffix(
-  address: string,
-  city?: string,
-  state?: string,
-  zip?: string
-): string {
-  const parts = [city, state, zip].filter(Boolean).map((part) => escapeRegExp(part!));
-  if (parts.length === 0) return address;
-
-  const suffixPattern = new RegExp("[,\\s]+" + parts.join("[,\\s]+") + "\\s*$", "i");
-  const stripped = address.replace(suffixPattern, "").trim();
-  return stripped || address;
 }
 
 function getZoningMeta(restaurant: Restaurant): {
@@ -116,19 +103,23 @@ export function DetailPanelHeader({
 
   const evidence = restaurant.evidence as any;
   const gmaps = evidence?.google_maps;
-  const placeId = gmaps?.place_id;
-  const mapsUrl =
-    gmaps?.google_maps_url ??
-    (placeId
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gmaps?.name || restaurant.restaurant_name || '')}&query_place_id=${placeId}`
-      : null);
-  const addressSearchUrl = restaurant.address
+  const mapsUrl = getGoogleMapsUrl(
+    gmaps,
+    gmaps?.name || restaurant.restaurant_name || ""
+  );
+  const hasMappableAddress = hasStreetAddress(
+    restaurant.address,
+    restaurant.city,
+    restaurant.state,
+    restaurant.zip_code
+  );
+  const addressSearchUrl = hasMappableAddress && restaurant.address
     ? `https://maps.google.com/?q=${encodeURIComponent(restaurant.address)}`
     : null;
   const mapsLink = mapsUrl ?? addressSearchUrl;
   const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
-  const streetAddress = restaurant.address
-    ? stripLocationSuffix(
+  const streetAddress = hasMappableAddress
+    ? extractStreetAddress(
         restaurant.address,
         restaurant.city,
         restaurant.state,
