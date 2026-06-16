@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
+import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import {
   FileText,
   HardHat,
@@ -26,7 +27,10 @@ interface TimelineEvent {
   date: string;
   detail?: string;
   icon: React.ComponentType<{ className?: string }>;
-  status: "completed" | "upcoming" | "recent" | "pending";
+  // completed/recent = done · upcoming = dated future event · pending = real
+  // in-progress evidence (e.g. ABC application pending, listed-not-yet-open) ·
+  // future = synthetic next-step placeholder with no evidence yet.
+  status: "completed" | "upcoming" | "recent" | "pending" | "future";
   href?: string;
 }
 
@@ -902,7 +906,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const gmapsStatus = typeof gmaps?.business_status === "string"
     ? gmaps.business_status.toUpperCase()
     : undefined;
-  const hasListing = !!(gmaps?.place_id || gmaps?.cid || gmaps?.google_maps_url || gmaps?.url);
+  const hasListing = hasVerifiedGoogleMapsPlace(gmaps);
 
   // Pre-open status is itself a strong signal that the lead is NOT yet open
   // — when the analysis pipeline has set this status, the timeline must not
@@ -1119,7 +1123,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           label: milestone.label,
           date: "",
           icon: milestone.icon,
-          status: "pending",
+          // Synthetic "what's next" placeholder (no evidence yet) — render as a
+          // faded gray-dashed hint, distinct from real pending evidence events.
+          status: "future",
         });
       }
     }
@@ -1174,7 +1180,18 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               detailText: "text-gray-400",
               bg: "bg-white",
             },
+            // Real in-progress evidence (ABC application pending, listed-not-yet-open).
+            // This is a genuine signal — render amber/yellow, not gray.
             pending: {
+              border: "border-amber-500",
+              icon: "text-amber-500",
+              text: "text-gray-900",
+              dateText: "text-amber-600",
+              detailText: "text-gray-500",
+              bg: "bg-amber-50",
+            },
+            // Synthetic next-step placeholder (no evidence yet) — faded gray dashed.
+            future: {
               border: "border-gray-300 border-dashed",
               icon: "text-gray-300",
               text: "text-gray-400",
@@ -1253,7 +1270,7 @@ export function RestaurantTimelineCompact({
   className,
 }: RestaurantTimelineCompactProps) {
   const events = getTimelineEvents(restaurant).filter(
-    (e) => e.status !== "pending"
+    (e) => e.status !== "future"
   );
 
   if (events.length === 0) {
@@ -1273,7 +1290,7 @@ export function RestaurantTimelineCompact({
                 "flex items-center justify-center w-5 h-5 rounded-full",
                 event.status === "completed" && "bg-emerald-100",
                 event.status === "recent" && "bg-blue-100",
-                event.status === "upcoming" && "bg-amber-100"
+                (event.status === "upcoming" || event.status === "pending") && "bg-amber-100"
               )}
               title={`${event.label}: ${event.date}${event.detail ? ` - ${event.detail}` : ""}`}
             >
@@ -1282,7 +1299,7 @@ export function RestaurantTimelineCompact({
                   "w-3 h-3",
                   event.status === "completed" && "text-emerald-600",
                   event.status === "recent" && "text-blue-600",
-                  event.status === "upcoming" && "text-amber-600"
+                  (event.status === "upcoming" || event.status === "pending") && "text-amber-600"
                 )}
               />
             </div>
@@ -1291,7 +1308,9 @@ export function RestaurantTimelineCompact({
                 className={cn(
                   "w-3 h-0.5",
                   event.status === "completed" ? "bg-emerald-300" :
-                  event.status === "recent" ? "bg-blue-300" : "bg-gray-200"
+                  event.status === "recent" ? "bg-blue-300" :
+                  (event.status === "upcoming" || event.status === "pending") ? "bg-amber-300" :
+                  "bg-gray-200"
                 )}
               />
             )}

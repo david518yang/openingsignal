@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 type AuthSuccess = {
   ok: true;
@@ -61,80 +61,12 @@ export function getStartEndpointCandidates(): string[] {
 export async function authenticateTerritoryRequest(
   request: NextRequest
 ): Promise<AuthResult> {
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Unauthorized - missing or invalid authorization header" },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const token = authHeader.slice("Bearer ".length);
-  const supabase = createServerClient(token);
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser(token);
-
-  if (authError || !user) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Unauthorized - invalid token" },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("tier")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (profileError) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        { error: "Failed to fetch user profile" },
-        { status: 500 }
-      ),
-    };
-  }
-
-  if (!profile) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        {
-          error:
-            "User profile not found. Please sign out and sign in again to create your profile.",
-        },
-        { status: 403 }
-      ),
-    };
-  }
-
-  const normalizedTier = String(profile.tier ?? "").trim().toLowerCase();
-  if (!["pro", "basic", "max", "team", "trial"].includes(normalizedTier)) {
-    return {
-      ok: false,
-      response: NextResponse.json(
-        {
-          error: "A paid plan is required to create territory jobs. Please subscribe or upgrade.",
-        },
-        { status: 403 }
-      ),
-    };
-  }
+  const access = await requireRestaurantMapAccess(request);
+  if (!access.ok) return access;
 
   return {
     ok: true,
-    userId: user.id,
+    userId: access.user.id,
   };
 }
 

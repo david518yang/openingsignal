@@ -211,7 +211,7 @@ interface DetailPanelContactsProps {
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
   userContactEnrichments: Map<string, UserContactEnrichment>;
-  contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+  contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
 }
 
 function getPersonKey(restaurantId: string | number, person: Person, index: number): string {

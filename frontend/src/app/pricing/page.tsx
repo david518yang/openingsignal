@@ -337,11 +337,11 @@ function PricingContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f5f0e8] text-[#18211c]">
+    <div className="min-h-screen bg-white flex flex-col">
       <Header session={session} hasBanner={false} />
 
-      <main className="flex-1 px-4 pb-8 pt-24 sm:px-6 md:pb-16 lg:px-10 xl:px-14">
-        <div className="mx-auto max-w-[1180px]">
+      <main className="flex-1 px-5 pt-10 pb-10 md:px-8 md:pt-14 md:pb-14">
+        <div className="mx-auto max-w-[70rem]">
           {/* Referral Banner */}
           {hasReferral && (
             <div className="mb-4 rounded-[0.9rem] border border-[#cdddcf] bg-[#f3fbf3] px-4 py-3 text-center text-sm font-medium text-[#315748]">
@@ -350,12 +350,9 @@ function PricingContent() {
           )}
 
           {/* Page Header */}
-          <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[0.75rem] font-semibold uppercase tracking-normal text-[#756f63]">
-              OpeningSignal pricing
-            </p>
-            <h1 className="mt-3 text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
-              Choose by coverage, contacts, and how your team sells.
+          <div className="text-center">
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-950 md:text-5xl md:leading-none">
+              Pricing
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#60675c]">
               Current rates are founding pricing. If public pricing changes,
@@ -366,34 +363,14 @@ function PricingContent() {
 
           {/* Billing Toggle — hidden for referral users (monthly only) */}
           {!hasReferral && (
-            <div className="mt-6 flex justify-center">
+            <div className="mt-4 flex justify-center md:mt-5">
               <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
             </div>
           )}
 
-          {/* Trust signal */}
-          <div className="mx-auto mt-5 flex max-w-3xl flex-col gap-3 rounded-[1rem] border border-[#ded7ca] bg-[#fffdf8]/82 px-4 py-4 shadow-[0_16px_44px_rgba(36,42,38,0.06)] sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium leading-6 text-[#424a43]">
-              {hasReferral
-                ? "50% off your first month. Cancel anytime."
-                : "Free first month. Cancel anytime. Upgrade when territory demand grows."}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {comparisonSignals.map((signal) => (
-                <span
-                  key={signal}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#e2d9cc] bg-[#fbf8f2] px-2.5 py-1 text-[0.72rem] font-semibold text-[#60675c]"
-                >
-                  <Check className="h-3 w-3 text-[#315748]" />
-                  {signal}
-                </span>
-              ))}
-            </div>
-          </div>
-
           {/* Pricing Cards - Grid */}
-          <div className="mt-8 overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
-            <div className="grid grid-cols-1 items-stretch md:grid-cols-3">
+          <div className="mx-auto mt-6 grid w-full grid-cols-1 items-stretch gap-5 md:mt-8 md:grid-cols-3 md:gap-6">
+            <div className="h-full md:order-1">
               <PricingCard
                 tier="pro"
                 isAnnual={isAnnual}
@@ -408,13 +385,13 @@ function PricingContent() {
                 calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
                 hasReferral={hasReferral}
               />
+            </div>
+            <div className="h-full md:order-2">
               <PricingCard
                 tier="max"
                 isAnnual={isAnnual}
                 onCheckout={() => handleCheckout("max")}
                 loading={loading}
-                isFeatured={true}
-                featuredLabel="Most coverage"
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
@@ -424,6 +401,8 @@ function PricingContent() {
                 calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
                 hasReferral={hasReferral}
               />
+            </div>
+            <div className="h-full md:order-3">
               <PricingCard
                 tier="team"
                 isAnnual={isAnnual}
@@ -448,20 +427,20 @@ function PricingContent() {
             </p>
           )}
 
+          {/* FAQ Section */}
+          <FAQSection />
+
           {/* Talk to Sales */}
-          <div className="mt-6 text-center">
+          <div className="mt-6 text-center md:mt-8">
             <a
               href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm font-medium text-[#60675c] underline underline-offset-4 hover:text-[#17211c]"
+              className="text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-950"
             >
-              Questions? Talk to sales
+              Other questions? Talk to sales
             </a>
           </div>
-
-          {/* FAQ Section */}
-          <FAQSection />
         </div>
       </main>
 

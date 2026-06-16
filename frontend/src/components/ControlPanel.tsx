@@ -41,6 +41,8 @@ const ZIP_UPGRADE_TRIGGER = 30;
 const ZIP_UPGRADE_MAX = 100;
 const SELECTED_ZIP_GRID_CLASS =
   "grid grid-cols-5 gap-1.5 min-[420px]:grid-cols-6";
+const SELECTED_ZIP_SCROLL_CLASS =
+  "max-h-[10.25rem] overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]";
 const SELECTED_ZIP_CHIP_CLASS =
   "grid w-full grid-cols-[1fr_auto_1fr_auto_1fr] items-center rounded-md bg-blue-100 py-1 text-[11px] leading-5 text-blue-700";
 const SELECTED_ZIP_REMOVE_CLASS =
@@ -60,7 +62,7 @@ interface ControlPanelProps {
   onRecentlyAddedChange?: (value: boolean) => void;
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
-  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "free" | null;
+  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
   userEmail?: string | null;
   // Secondary quick filters
   quickFilters?: {
@@ -103,6 +105,7 @@ function resolveTierForZipLimit(
   if (normalized === "basic") return "basic";
   if (normalized === "trial") return "trial";
   if (normalized === "team") return "team";
+  if (normalized === "admin") return "admin";
   // tier not yet loaded — don't default to basic and penalise paid users
   return null;
 }
@@ -254,6 +257,28 @@ function ZipUpgradeButton() {
         </span>
       </a>
     </Button>
+  );
+}
+
+function SelectedZipCodeGrid({
+  zipCode,
+  onZipCodeChange,
+}: {
+  zipCode: string[];
+  onZipCodeChange: (values: string[]) => void;
+}) {
+  return (
+    <div className={SELECTED_ZIP_SCROLL_CLASS} aria-label="Selected zip codes">
+      <div className={SELECTED_ZIP_GRID_CLASS}>
+        {zipCode.map((z) => (
+          <ZipCodeBadge
+            key={z}
+            zip={z}
+            onRemove={() => onZipCodeChange(zipCode.filter((zc) => zc !== z))}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -558,19 +583,10 @@ export function ControlPanel({
                         <p className="text-xs font-medium text-muted-foreground">
                           Selected zip codes:
                         </p>
-                        <div className={SELECTED_ZIP_GRID_CLASS}>
-                          {zipCode.map((z) => (
-                            <ZipCodeBadge
-                              key={z}
-                              zip={z}
-                              onRemove={() =>
-                                onZipCodeChange(
-                                  zipCode.filter((zc) => zc !== z),
-                                )
-                              }
-                            />
-                          ))}
-                        </div>
+                        <SelectedZipCodeGrid
+                          zipCode={zipCode}
+                          onZipCodeChange={onZipCodeChange}
+                        />
                         <Button
                           variant="ghost"
                           size="sm"
@@ -778,17 +794,10 @@ export function ControlPanel({
 
               {zipCode.length > 0 && (
                 <div className="space-y-2">
-                  <div className={SELECTED_ZIP_GRID_CLASS}>
-                    {zipCode.map((z) => (
-                      <ZipCodeBadge
-                        key={z}
-                        zip={z}
-                        onRemove={() =>
-                          onZipCodeChange(zipCode.filter((zc) => zc !== z))
-                        }
-                      />
-                    ))}
-                  </div>
+                  <SelectedZipCodeGrid
+                    zipCode={zipCode}
+                    onZipCodeChange={onZipCodeChange}
+                  />
                   <Button
                     variant="ghost"
                     size="sm"

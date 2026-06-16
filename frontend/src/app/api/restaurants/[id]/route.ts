@@ -4,11 +4,17 @@ import { RESTAURANT_DETAIL_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
 import {
+  formatDisplayAddress,
+  hasStreetAddress,
+  hasVerifiedGoogleMapsPlace,
+} from "@/lib/location-quality";
+import {
   formatRestaurantSignalLabel,
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 interface RestaurantEvidenceRow {
   id: string;
@@ -732,30 +738,6 @@ async function loadLeadPhotos(
   return (data as LeadPhotoRow[] | null) ?? [];
 }
 
-/**
- * Strip city/state/zip from an address field that already contains the full
- * address so we don't duplicate those parts when combining with separate columns.
- */
-function extractStreetAddress(
-  rawAddress: string,
-  city: string,
-  state: string,
-  zip: string
-): string {
-  if (!rawAddress) return rawAddress;
-  const parts: string[] = [];
-  if (city) parts.push(city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (state) parts.push(state.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (zip) parts.push(zip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (parts.length === 0) return rawAddress;
-  const suffixPattern = new RegExp(
-    "[,\\s]+" + parts.join("[,\\s]+") + "\\s*$",
-    "i"
-  );
-  const stripped = rawAddress.replace(suffixPattern, "").trim();
-  return stripped || rawAddress;
-}
-
 function sortEvidenceRowsByCollectedAtDesc(
   rows: RestaurantEvidenceRow[]
 ): RestaurantEvidenceRow[] {
@@ -779,7 +761,16 @@ function mergeEvidenceRows(
     if (!source) continue;
     if (HIDDEN_EVIDENCE_SOURCES.has(source)) continue;
 
-    const parsed = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+    const parsedRaw = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+    const parsed =
+      parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
+        ? {
+            ...(parsedRaw as Record<string, unknown>),
+            collected_at:
+              (parsedRaw as Record<string, unknown>).collected_at ??
+              row.collected_at,
+          }
+        : parsedRaw;
     if (parsed === null) continue;
 
     const existing = grouped.get(source) ?? [];
@@ -792,7 +783,8 @@ function mergeEvidenceRows(
   const merged: Record<string, unknown> = {};
   const flattenObjectArrayField = (
     payloads: unknown[],
-    field: string
+    field: string,
+    parentMetaKeys: string[] = []
   ): unknown[] => {
     const out: unknown[] = [];
     const extractField = (item: unknown) => {
@@ -801,9 +793,21 @@ function mergeEvidenceRows(
         return;
       }
       if (!item || typeof item !== "object") return;
-      const value = (item as Record<string, unknown>)[field];
+      const record = item as Record<string, unknown>;
+      const parentMeta = Object.fromEntries(
+        parentMetaKeys
+          .filter((key) => record[key] !== undefined && record[key] !== null)
+          .map((key) => [key, record[key]])
+      );
+      const value = record[field];
       if (Array.isArray(value)) {
-        out.push(...value);
+        out.push(
+          ...value.map((entry) =>
+            entry && typeof entry === "object" && !Array.isArray(entry)
+              ? { ...parentMeta, ...(entry as Record<string, unknown>) }
+              : entry
+          )
+        );
       } else {
         // No nested field found — treat the object itself as a record
         out.push(item);
@@ -819,7 +823,15 @@ function mergeEvidenceRows(
     if (payloads.length === 0) return;
 
     if (source === "abc_licenses") {
-      merged[source] = flattenObjectArrayField(payloads, "licenses");
+      merged[source] = flattenObjectArrayField(payloads, "licenses", [
+        "collected_at",
+        "report_date",
+        "abc_export_report_date",
+        "discovered_via",
+        "_source_of_truth",
+        "_restored_at",
+        "_date_fields_extracted_at",
+      ]);
       return;
     }
 
@@ -862,12 +874,7 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
-  const street = extractStreetAddress(rawStreet, city, state, zip);
-
-  const addressParts = [street, city, state, zip].map((p) =>
-    String(p || "").trim()
-  );
-  const computedAddress = addressParts.filter(Boolean).join(", ");
+  const computedAddress = formatDisplayAddress(rawStreet, city, state, zip);
 
   const fallbackEvidence = parseJsonSafe(row.evidence) ?? row.evidence ?? null;
   const evidence =
@@ -887,9 +894,11 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     evidence && typeof evidence === "object" && "google_maps" in evidence
       ? (() => {
           const googleMaps = (evidence as Record<string, unknown>).google_maps;
-          if (!googleMaps || typeof googleMaps !== "object") return null;
+          if (!hasVerifiedGoogleMapsPlace(googleMaps)) return null;
           const addressValue = (googleMaps as Record<string, unknown>).address;
-          return typeof addressValue === "string" ? addressValue : null;
+          return hasStreetAddress(addressValue, city, state, zip)
+            ? formatDisplayAddress(addressValue, city, state, zip)
+            : null;
         })()
       : null;
 
@@ -930,12 +939,7 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
       row.businessName ??
       null,
     concept_type: row.concept_type ?? row.restaurant_type ?? null,
-    address: (
-      computedAddress ||
-      street ||
-      evidenceAddress ||
-      null
-    ) as string | null,
+    address: (computedAddress || evidenceAddress || null) as string | null,
     zip_code: (row.zip_code || zip || null) as string | null,
     city: row.city ?? city ?? null,
     state: row.state ?? state ?? null,
@@ -1014,14 +1018,16 @@ export async function GET(
 ) {
   try {
     const id = params.id;
-    const token = _request.headers.get("authorization")?.replace("Bearer ", "");
+    const access = await requireRestaurantMapAccess(_request);
+    if (!access.ok) return access.response;
 
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
-    const supabaseServer = createServerClient(token);
+    const supabaseServer = access.supabase;
     const { data, error } = await supabaseServer
       .from("restaurants_prod")
       .select(RESTAURANT_DETAIL_SELECT)
       .eq("id", id)
+      .eq("display_eligible", true)
       .maybeSingle();
 
     if (error) {

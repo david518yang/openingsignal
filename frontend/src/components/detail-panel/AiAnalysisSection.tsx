@@ -86,6 +86,8 @@ function hasMisleadingListingVerdict(record: Record<string, unknown>): boolean {
 }
 
 function isOfficialGoogleMapsRecord(record: Record<string, unknown>): boolean {
+  if (record.found === false || record.found === "false") return false;
+  if (typeof record.invalidated_reason === "string" && record.invalidated_reason.trim()) return false;
   if (record.found !== true && !record.place_id && !record.cid) return false;
 
   const status = normalizeToken(record.business_status);

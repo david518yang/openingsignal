@@ -38,7 +38,8 @@ const HeroMap = dynamic(
   },
 );
 
-// Heights are normalized by visual area so wide wordmarks do not dwarf compact ones.
+// Heights are normalized by visual area (height ∝ 1/sqrt(aspect ratio) of the
+// image content) so wide wordmarks don't dwarf compact ones.
 const customerLogos = [
   {
     alt: "Sysco",
@@ -60,20 +61,6 @@ const customerLogos = [
     height: 378,
     src: "/logos/spoton.png",
     width: 1279,
-  },
-  {
-    alt: "Clover",
-    className: "h-[16px] sm:h-[23px]",
-    height: 625,
-    src: "/logos/clover.png",
-    width: 2560,
-  },
-  {
-    alt: "Square",
-    className: "h-[16px] sm:h-[23px]",
-    height: 640,
-    src: "/logos/square.png",
-    width: 2560,
   },
   {
     alt: "Paychex",
@@ -136,125 +123,23 @@ function CustomerLogoStrip() {
       <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
         Built for teams selling into restaurants
       </p>
-      <div
-        className="logo-carousel relative w-full overflow-hidden py-1"
-        onPointerEnter={() => easeLogoSpeed(0.38)}
-        onPointerLeave={() => easeLogoSpeed(1)}
-      >
-        <div
-          ref={logoTrackRef}
-          className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8"
-        >
-          {carouselLogos.map((logo, index) => (
-            <div
-              className="flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 transition duration-200 hover:opacity-100 sm:min-w-[5.7rem]"
-              key={`${logo.alt}-${index}`}
-            >
-              <Image
-                alt={index >= customerLogos.length ? "" : logo.alt}
-                aria-hidden={index >= customerLogos.length ? true : undefined}
-                className={`${logo.className} w-auto object-contain`}
-                height={logo.height}
-                src={logo.src}
-                width={logo.width}
-              />
-            </div>
-          ))}
-        </div>
-        <style jsx>{`
-          .logo-carousel {
-            mask-image: linear-gradient(
-              90deg,
-              transparent,
-              black 16%,
-              black 84%,
-              transparent
-            );
-          }
-
-          .logo-carousel-track {
-            animation: logoMarquee 22s linear infinite;
-          }
-
-          @keyframes logoMarquee {
-            from {
-              transform: translate3d(0, 0, 0);
-            }
-            to {
-              transform: translate3d(-50%, 0, 0);
-            }
-          }
-
-          @media (prefers-reduced-motion: reduce) {
-            .logo-carousel-track {
-              animation: none;
-              transform: translate3d(0, 0, 0);
-            }
-          }
-        `}</style>
+      <div className="flex w-full items-center gap-5 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:justify-center sm:gap-10 [&::-webkit-scrollbar]:hidden">
+        {customerLogos.map((logo) => (
+          <div
+            className="flex shrink-0 items-center justify-center"
+            key={logo.alt}
+          >
+            <Image
+              alt={logo.alt}
+              className={`${logo.className} w-auto object-contain opacity-85`}
+              height={logo.height}
+              src={logo.src}
+              width={logo.width}
+            />
+          </div>
+        ))}
       </div>
     </div>
-  );
-}
-
-const heroSignalFlow = [
-  { color: "text-[#315748]", label: "Early filings", Icon: FileText },
-  { color: "text-[#2f526f]", label: "LLM analysis", Icon: Brain },
-  { color: "text-[#66507c]", label: "Contact data", Icon: PhoneCall },
-  { color: "text-[#127650]", label: "Sales ready lead", Icon: ClipboardCheck },
-];
-
-function HeroSignalFlow() {
-  return (
-    <div
-      className="mt-4 flex w-full max-w-[41rem] items-center justify-center rounded-full border border-[#e1d8ca] bg-[#fffaf1]/82 px-2 py-1.5 text-[#3c463e] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_rgba(36,42,38,0.04)] sm:mt-5 sm:px-3"
-      aria-label="Early filings flow into LLM analysis, contact data, and a sales ready lead"
-    >
-      {heroSignalFlow.map((item, index) => (
-        <div className="flex min-w-0 items-center" key={item.label}>
-          <span className="flex min-w-0 items-center gap-1.5 rounded-full px-1 py-1 text-[0.68rem] font-semibold leading-none text-[#39443c] sm:gap-2 sm:px-1.5 sm:text-[0.74rem]">
-            <item.Icon
-              className={`h-4 w-4 shrink-0 ${item.color}`}
-              aria-hidden="true"
-            />
-            <span className="hidden sm:inline">{item.label}</span>
-          </span>
-          {index < heroSignalFlow.length - 1 ? (
-            <ArrowRight
-              className="mx-0.5 h-3.5 w-3.5 shrink-0 text-[#9c9385] sm:mx-1 sm:h-4 sm:w-4"
-              aria-hidden="true"
-            />
-          ) : null}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function OpeningSignalHeroWordmark() {
-  return (
-    <span className="inline-flex items-center gap-[0.2em] leading-none text-[#17211c]">
-      <svg
-        aria-hidden="true"
-        className="h-[0.92em] w-[0.92em] shrink-0"
-        fill="none"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="2.15"
-        viewBox="0 0 24 24"
-      >
-        <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" />
-        <path d="M4 6h.01" />
-        <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35" />
-        <path d="M16.24 7.76A6 6 0 1 0 8.23 16.67" />
-        <path d="M12 18h.01" />
-        <path d="M17.99 11.66A6 6 0 0 1 15.77 16.67" />
-        <circle cx="12" cy="12" r="2" />
-        <path d="m13.41 10.59 5.66-5.66" />
-      </svg>
-      <span>OpeningSignal</span>
-    </span>
   );
 }
 
@@ -269,9 +154,9 @@ function LiveCoverageBanner() {
           />
           <span className="min-w-0">
             <span className="font-semibold text-[#1d2520]">
-              Pre opening coverage:
+              Live coverage:
             </span>{" "}
-            LA, OC, SD, SF, SJ, Seattle, NYC
+            LA, OC, SD, SF, San Jose, Seattle, NYC
           </span>
         </p>
       </div>
@@ -291,12 +176,12 @@ export default function LandingPage() {
   const openRestaurantMap = useCallback(
     (ctaLocation: string) => {
       trackEvent("CTA Clicked", {
-        cta_text: "Start Free Trial",
+        cta_text: "Open RestaurantMap",
         cta_location: ctaLocation,
       });
       router.push(session ? "/restaurantmap" : "/sign-up");
     },
-    [router, session],
+    [router, session]
   );
 
   useEffect(() => {
@@ -358,30 +243,43 @@ export default function LandingPage() {
       id="landing-page"
       className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f6f1e9] text-[#18211c]"
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[46rem] bg-[linear-gradient(180deg,#fbf8f2_0%,#f6f1e9_62%,rgba(246,241,233,0)_100%)]" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[58rem] bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.92),transparent_28%),radial-gradient(circle_at_70%_18%,rgba(188,210,198,0.34),transparent_28%),radial-gradient(circle_at_48%_42%,rgba(217,225,214,0.34),transparent_34%),linear-gradient(180deg,rgba(245,240,232,0.98),rgba(245,240,232,0))]" />
       <LiveCoverageBanner />
       <Header session={session} hasBanner />
 
       <main className="relative z-10 flex-1 pt-[6.9rem] sm:pt-[7.25rem]" role="main">
-        <section className="w-full px-3 pb-8 sm:px-6 sm:pb-12 lg:px-10 xl:px-14">
-          <div className="relative mx-auto max-w-[1240px] overflow-hidden bg-transparent sm:min-h-[43rem] sm:rounded-[2.35rem] sm:border sm:border-[#ded7ca] sm:bg-[#eef3ed] sm:shadow-[0_26px_76px_rgba(36,42,38,0.14)] lg:min-h-[44rem]">
-            <div className="absolute inset-0 hidden sm:block">
-              {!isHeroMapReady ? (
-                <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
-                  <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.13)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.13)_1px,transparent_1px)] bg-[size:82px_82px]" />
-                </div>
-              ) : null}
-              {shouldLoadHeroMap && !isMobile ? (
-                <HeroMap onReady={handleHeroMapReady} variant="background" />
-              ) : null}
-            </div>
-            <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))] sm:block" />
-            <div className="relative z-10 flex items-start justify-center px-0 pb-3 pt-2 sm:min-h-[43rem] sm:px-8 sm:pb-7 sm:pt-9 lg:min-h-[44rem] lg:pt-10">
-              <div className="relative isolate mx-auto flex w-full max-w-none flex-col items-center overflow-visible rounded-none border-0 bg-transparent px-1 py-0 text-center shadow-none backdrop-blur-0 sm:max-w-[68rem] sm:overflow-hidden sm:rounded-[1.8rem] sm:border sm:border-[#e2d8ca] sm:bg-[#fffdf8]/92 sm:px-7 sm:py-7 sm:shadow-[0_22px_70px_rgba(36,42,38,0.16)] sm:backdrop-blur-2xl lg:px-8">
-                <div className="pointer-events-none absolute inset-0 -z-10 hidden bg-[radial-gradient(circle_at_50%_100%,rgba(16,185,129,0.12),transparent_48%)] sm:block" />
-                <h1
-                  aria-label="Find pre-opening leads on OpeningSignal"
-                  className="w-full max-w-[35rem] text-[1.42rem] font-semibold leading-[1.04] tracking-normal text-[#17211c] min-[430px]:text-[1.58rem] sm:max-w-[66rem] sm:text-[3.05rem] sm:leading-[1.04] lg:text-[3.5rem] xl:text-[3.78rem]"
+        <section className="w-full px-4 pb-12 sm:px-6 sm:pb-16 lg:px-10 xl:px-14">
+          <div className="mx-auto flex min-h-[calc(100svh-5rem)] max-w-[1180px] flex-col items-center pt-[clamp(2rem,4vh,3.25rem)]">
+            <div className="mx-auto flex max-w-[48rem] flex-col items-center text-center">
+              <h1
+                aria-label="One Place for Finding New Restaurant Openings"
+                className="w-full max-w-[46rem] text-[2.16rem] font-semibold leading-[1.01] tracking-normal text-[#17211c] sm:text-[2.65rem] lg:text-[3.18rem] xl:text-[3.48rem]"
+              >
+                <span className="block">One Place for Finding</span>
+                <TextPrism className="mt-0 text-[0.78em] text-[#17211c] sm:text-[0.88em] lg:text-[0.96em]" />
+              </h1>
+              <p className="mt-4 max-w-[37rem] text-[0.96rem] leading-[1.55] text-[#60675c] sm:text-[1.03rem]">
+                The AI alternative to monthly restaurant research reports.
+                Permits, inspections, licenses, web activity, and social
+                signals, synthesized live in your territory map.
+              </p>
+
+              <div className="mt-6 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
+                <Button
+                  type="button"
+                  onClick={() => openRestaurantMap("hero")}
+                  className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-[0.95rem] font-semibold text-white shadow-[0_18px_30px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_22px_34px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] sm:w-auto"
+                >
+                  Open RestaurantMap
+                  <ArrowUpRight
+                    size={16}
+                    className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  />
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fffdf8] px-6 py-3 text-[0.95rem] font-semibold text-[#353c35] shadow-[0_8px_20px_rgba(53,60,53,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
                 >
                   <span className="inline-grid min-w-0 grid-cols-[max-content_max-content] items-baseline justify-center gap-x-[0.22em] whitespace-nowrap sm:gap-x-[0.24em]">
                     <span className="justify-self-end">Find</span>

@@ -73,7 +73,7 @@ function TerritoryJobContent() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (!profile?.tier || !["basic", "pro", "max", "trial", "team"].includes(profile.tier)) {
+      if (!profile?.tier || !["basic", "pro", "max", "trial", "team", "admin"].includes(profile.tier)) {
         router.push("/pricing");
         return;
       }
