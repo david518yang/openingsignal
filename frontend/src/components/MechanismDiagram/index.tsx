@@ -4,8 +4,11 @@ import Image from "next/image";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import {
   ArrowDown,
+  ArrowRight,
   BadgeCheck,
+  Brain,
   CalendarClock,
+  ClipboardCheck,
   MapPin,
   Radar,
   Search,
@@ -99,50 +102,85 @@ function CompactMechanismDiagram({
   reducedMotion: boolean;
 }) {
   const compactLead = showcaseLeads[0];
+  const compactSourceNodes = SOURCE_NODES.slice(0, 4).map((node, index) => {
+    const labels = [
+      ["Permits", "Planning"],
+      ["Health", "Inspections"],
+      ["Licenses", "ABC + SOS"],
+      ["Web", "Search + maps"],
+    ] as const;
+
+    return {
+      ...node,
+      shortSubtitle: labels[index]?.[1] ?? node.subtitle,
+      shortTitle: labels[index]?.[0] ?? node.title,
+    };
+  });
 
   return (
     <div className="relative lg:hidden">
       <motion.div
         animate={{ opacity: inView ? 1 : 0, y: inView || reducedMotion ? 0 : 14 }}
-        className="grid gap-2.5 sm:grid-cols-2"
+        className="rounded-[1.6rem] border p-4"
         initial={false}
+        style={{
+          background: "var(--node-bg)",
+          borderColor: "var(--source-border)",
+          boxShadow: "0 14px 32px var(--node-shadow)",
+        }}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.4,
-          delay: reducedMotion ? 0 : 0.1,
+          duration: reducedMotion ? 0.01 : 0.3,
+          delay: reducedMotion ? 0 : 0.05,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
-        {SOURCE_NODES.map((node, index) => {
-          return (
-            <div
-              key={node.id}
-              className={cn(
-                "rounded-[1.35rem] border p-3.5 sm:p-4",
-                index === SOURCE_NODES.length - 1 && "sm:col-span-2"
-              )}
-              style={{
-                background: "var(--node-bg)",
-                borderColor: "var(--source-border)",
-                boxShadow: "0 12px 24px var(--node-shadow)",
-              }}
-            >
-              <div className="flex items-center gap-3">
-                <CompactSourceIcons node={node} />
-                <div className="min-w-0">
-                  <p
-                    className="text-[12px] font-semibold leading-snug sm:text-[13px]"
-                    style={{ color: "var(--node-text)" }}
-                  >
-                    {node.title}
-                  </p>
-                  <p className="mt-0.5 text-[10px] tracking-normal text-[#6c746a]">
-                    {node.subtitle}
-                  </p>
-                </div>
+        <div className="flex items-center justify-between gap-2">
+          {[
+            { label: "Signals", Icon: Radar },
+            { label: "Analyze", Icon: Brain },
+            { label: "Lead", Icon: ClipboardCheck },
+          ].map((step, index) => (
+            <div className="flex min-w-0 flex-1 items-center" key={step.label}>
+              <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
+                <span
+                  className="flex h-10 w-10 items-center justify-center rounded-full border bg-white/85"
+                  style={{
+                    borderColor: "var(--resolver-icon-border)",
+                    color: "var(--resolver-icon-stroke)",
+                  }}
+                >
+                  <step.Icon className="h-5 w-5" strokeWidth={2.1} />
+                </span>
+                <span className="text-[11px] font-semibold leading-none text-[#243026]">
+                  {step.label}
+                </span>
               </div>
+              {index < 2 ? (
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-[#9c9385]"
+                  aria-hidden="true"
+                />
+              ) : null}
             </div>
-          );
-        })}
+          ))}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {compactSourceNodes.map((node) => (
+            <div
+              className="flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-[1.05rem] border border-[#e1ded4] bg-[#fffdf8]/72 px-2.5 py-2.5 text-center"
+              key={node.id}
+            >
+              <CompactSourceIcons node={node} />
+              <p className="text-[11px] font-semibold leading-none text-[#243026]">
+                {node.shortTitle}
+              </p>
+              <p className="text-[9px] leading-none text-[#6c746a]">
+                {node.shortSubtitle}
+              </p>
+            </div>
+          ))}
+        </div>
       </motion.div>
 
       <motion.div
@@ -154,8 +192,8 @@ function CompactMechanismDiagram({
           boxShadow: "0 10px 24px var(--node-shadow)",
         }}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.35,
-          delay: reducedMotion ? 0 : 0.3,
+          duration: reducedMotion ? 0.01 : 0.25,
+          delay: reducedMotion ? 0 : 0.15,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
@@ -172,8 +210,8 @@ function CompactMechanismDiagram({
           boxShadow: "0 18px 42px var(--resolver-shadow)",
         }}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.48,
-          delay: reducedMotion ? 0 : 0.45,
+          duration: reducedMotion ? 0.01 : 0.35,
+          delay: reducedMotion ? 0 : 0.22,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
@@ -208,8 +246,8 @@ function CompactMechanismDiagram({
         className="mt-3 grid gap-3 sm:grid-cols-2"
         initial={false}
         transition={{
-          duration: reducedMotion ? 0.01 : 0.48,
-          delay: reducedMotion ? 0 : 0.62,
+          duration: reducedMotion ? 0.01 : 0.35,
+          delay: reducedMotion ? 0 : 0.3,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
@@ -339,8 +377,8 @@ export default function MechanismDiagram({
               strokeLinejoin="round"
               strokeWidth={1.35}
               transition={{
-                duration: reducedMotion ? 0.01 : 0.22,
-                delay: reducedMotion ? 0 : 0.32,
+                duration: reducedMotion ? 0.01 : 0.18,
+                delay: reducedMotion ? 0 : 0.15,
                 ease: "easeOut",
               }}
               vectorEffect="non-scaling-stroke"
@@ -362,12 +400,12 @@ export default function MechanismDiagram({
             strokeLinejoin="round"
             strokeWidth={1.35}
             transition={{
-              duration: reducedMotion ? 0.01 : 0.5,
+              duration: reducedMotion ? 0.01 : 0.35,
               delay: reducedMotion
                 ? 0
                 : line.id === "resolver-drop"
-                  ? 0.32
-                  : 0.72 + index * 0.08,
+                  ? 0.15
+                  : 0.35 + index * 0.05,
               ease: [0.16, 1, 0.3, 1],
             }}
             vectorEffect="non-scaling-stroke"

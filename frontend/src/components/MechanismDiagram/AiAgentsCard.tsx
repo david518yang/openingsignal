@@ -73,8 +73,8 @@ export function AiAgentsCard({ inView, reducedMotion }: AiAgentsCardProps) {
       }}
       initial={false}
       transition={{
-        duration: reducedMotion ? 0.01 : 0.48,
-        delay: reducedMotion ? 0 : 1.08,
+        duration: reducedMotion ? 0.01 : 0.35,
+        delay: reducedMotion ? 0 : 0.55,
         ease: [0.16, 1, 0.3, 1],
       }}
     >

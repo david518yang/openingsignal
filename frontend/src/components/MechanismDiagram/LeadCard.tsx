@@ -215,8 +215,8 @@ export function LeadCard({ inView, reducedMotion }: LeadCardProps) {
       }}
       initial={false}
       transition={{
-        duration: reducedMotion ? 0.01 : 0.56,
-        delay: reducedMotion ? 0 : 1.32,
+        duration: reducedMotion ? 0.01 : 0.4,
+        delay: reducedMotion ? 0 : 0.65,
         ease: [0.16, 1, 0.3, 1],
       }}
     >
