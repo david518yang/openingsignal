@@ -16,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Settings, LogOut } from "lucide-react";
+import { Check, LogOut, Settings } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -44,6 +44,12 @@ function PricingContent() {
       scroll: false,
     });
   };
+  const comparisonSignals = [
+    "Territory size",
+    "Contact credits",
+    "Workflow depth",
+    "Team rollout",
+  ];
   const isAnnualInitialRender = useRef(true);
   const pageLoadTime = useRef(Date.now());
   const checkoutIntentStartedRef = useRef(false);
@@ -338,7 +344,7 @@ function PricingContent() {
         <div className="mx-auto max-w-[70rem]">
           {/* Referral Banner */}
           {hasReferral && (
-            <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
+            <div className="mb-4 rounded-[0.9rem] border border-[#cdddcf] bg-[#f3fbf3] px-4 py-3 text-center text-sm font-medium text-[#315748]">
               Referral applied! Get 50% off your first month.
             </div>
           )}
@@ -348,6 +354,11 @@ function PricingContent() {
             <h1 className="text-3xl font-semibold tracking-tight text-slate-950 md:text-5xl md:leading-none">
               Pricing
             </h1>
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#60675c]">
+              Current rates are founding pricing. If public pricing changes,
+              active subscribers keep their current plan price while their
+              subscription stays active.
+            </p>
           </div>
 
           {/* Billing Toggle — hidden for referral users (monthly only) */}
@@ -411,7 +422,7 @@ function PricingContent() {
           </div>
 
           {error && (
-            <p className="mt-4 md:mt-6 text-center text-xs md:text-sm text-red-500">
+            <p className="mt-4 text-center text-sm text-red-500">
               {error}
             </p>
           )}

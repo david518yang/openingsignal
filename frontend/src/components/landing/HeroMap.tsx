@@ -18,6 +18,7 @@ import { showcaseLeads } from "./showcaseLeads";
 
 type HeroMapProps = {
   onReady?: () => void;
+  variant?: "preview" | "background";
 };
 
 type MarkerLead = Pick<LeadCard, "id" | "status" | "coordinates">;
@@ -193,7 +194,71 @@ const backgroundMarkers: MarkerLead[] = [
   M("apple-valley-bowls", "in_planning", 34.5008, -117.1859),
 ];
 
-export function HeroMap({ onReady }: HeroMapProps) {
+const staticPreviewMarkers = [
+  { left: "18%", top: "24%", color: "#10B981" },
+  { left: "28%", top: "42%", color: "#f59e0b" },
+  { left: "39%", top: "31%", color: "#3b82f6" },
+  { left: "47%", top: "56%", color: "#10B981" },
+  { left: "58%", top: "37%", color: "#f59e0b" },
+  { left: "68%", top: "51%", color: "#10B981" },
+  { left: "77%", top: "29%", color: "#3b82f6" },
+  { left: "84%", top: "63%", color: "#10B981" },
+];
+
+function StaticHeroMapPreview({
+  variant = "preview",
+}: {
+  variant?: HeroMapProps["variant"];
+}) {
+  const isBackground = variant === "background";
+
+  return (
+    <div
+      className={`relative isolate w-full select-none overflow-hidden bg-[#eef3ed] ${
+        isBackground
+          ? "h-full min-h-full rounded-none shadow-none"
+          : "aspect-[1.05/1] rounded-[1.65rem] shadow-[0_18px_50px_rgba(36,42,38,0.08)] sm:aspect-[1.4/1] md:h-[480px] md:aspect-auto lg:h-[600px]"
+      }`}
+    >
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.12)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.12)_1px,transparent_1px)] bg-[size:84px_84px]" />
+      <div className="absolute left-[-8%] top-[18%] h-16 w-[116%] rotate-[-8deg] rounded-full border-y border-[#cfdacb] bg-[#fffdf8]/42" />
+      <div className="absolute left-[8%] top-[58%] h-12 w-[92%] rotate-[5deg] rounded-full border-y border-[#cfdacb] bg-[#fffdf8]/38" />
+      <div className="absolute left-[43%] top-[-10%] h-[122%] w-14 rotate-[16deg] rounded-full border-x border-[#cfdacb] bg-[#fffdf8]/36" />
+      {staticPreviewMarkers.map((marker, index) => (
+        <div
+          key={`${marker.left}-${marker.top}`}
+          className="absolute h-3.5 w-3.5 rounded-full border-2 border-[#fffdf8] shadow-[0_8px_18px_rgba(36,42,38,0.18)]"
+          style={{
+            backgroundColor: marker.color,
+            left: marker.left,
+            top: marker.top,
+          }}
+        >
+          {index === 3 ? (
+            <span className="absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#10B981]/35" />
+          ) : null}
+        </div>
+      ))}
+      <div className="absolute left-5 top-5 rounded-[0.9rem] border border-[#d9e2d6] bg-[#fffdf8]/88 px-3 py-2 text-xs font-semibold text-[#354238] shadow-[0_12px_28px_rgba(36,42,38,0.08)] sm:left-7 sm:top-7">
+        RestaurantMap
+      </div>
+      <div className="absolute bottom-6 right-6 w-[17rem] rounded-[1rem] border border-[#d9e2d6] bg-[#fffdf8]/92 p-3 shadow-[0_18px_42px_rgba(36,42,38,0.14)] sm:bottom-8 sm:right-8">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-[#17211c]">Alma Cocina</p>
+            <p className="mt-1 text-xs leading-5 text-[#667067]">
+              Opening soon with owner contact and permit evidence.
+            </p>
+          </div>
+          <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[#10B981]" />
+        </div>
+      </div>
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#fffdf8]/15 via-transparent to-[#fffdf8]/50" />
+    </div>
+  );
+}
+
+export function HeroMap({ onReady, variant = "preview" }: HeroMapProps) {
   const mapRef = useRef<MapRef | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [showCard, setShowCard] = useState(true);
@@ -203,6 +268,11 @@ export function HeroMap({ onReady }: HeroMapProps) {
   const { isMobile } = useMobile();
   const baseZoom = isMobile ? 8.8 : 9.1;
   const focusZoom = isMobile ? 9.1 : 9.45;
+  const isBackground = variant === "background";
+  const mapTargetOffset = useMemo<[number, number]>(
+    () => (isBackground ? [0, isMobile ? 305 : 360] : [0, 0]),
+    [isBackground, isMobile],
+  );
 
   useEffect(() => {
     if (!token) onReady?.();
@@ -268,11 +338,12 @@ export function HeroMap({ onReady }: HeroMapProps) {
         activeLead.coordinates.longitude,
         activeLead.coordinates.latitude,
       ],
+      offset: mapTargetOffset,
       zoom: focusZoom,
       duration: 1500,
       easing: (t) => t * (2 - t),
     });
-  }, [activeIndex, activeLead, focusZoom, mapLoaded]);
+  }, [activeIndex, activeLead, focusZoom, mapLoaded, mapTargetOffset]);
 
   useEffect(() => {
     if (!token || mapLoaded) return;
@@ -288,25 +359,19 @@ export function HeroMap({ onReady }: HeroMapProps) {
   }, [token, mapLoaded, onReady]);
 
   if (!token) {
-    return (
-      <div className="flex min-h-[18rem] items-center justify-center rounded-[1.2rem] border border-[#ded7ca] bg-[#fffdf8] px-6 text-[#17211c] sm:min-h-[24rem]">
-        <div className="max-w-xl text-center">
-          <p className="text-lg font-semibold">
-            Add your Mapbox token to render the map.
-          </p>
-          <p className="mt-2 text-sm text-[#62685f]">
-            Set NEXT_PUBLIC_MAPBOX_TOKEN in .env.local and restart the dev
-            server.
-          </p>
-        </div>
-      </div>
-    );
+    return <StaticHeroMapPreview variant={variant} />;
   }
 
   if (!activeLead) return null;
 
   return (
-    <div className="relative isolate aspect-[1.05/1] w-full select-none overflow-hidden rounded-[1.65rem] bg-[#fffdf8] shadow-[0_18px_50px_rgba(36,42,38,0.08)] sm:aspect-[1.4/1] md:h-[480px] md:aspect-auto lg:h-[600px]">
+    <div
+      className={`relative isolate w-full select-none overflow-hidden bg-[#fffdf8] ${
+        isBackground
+          ? "h-full min-h-full rounded-none shadow-none"
+          : "aspect-[1.05/1] rounded-[1.65rem] shadow-[0_18px_50px_rgba(36,42,38,0.08)] sm:aspect-[1.4/1] md:h-[480px] md:aspect-auto lg:h-[600px]"
+      }`}
+    >
       <div className="absolute inset-x-0 top-0 -bottom-8">
         <Map
           ref={mapRef}
@@ -405,7 +470,7 @@ export function HeroMap({ onReady }: HeroMapProps) {
           {mapError}
         </div>
       )}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#fffdf8]/25 via-transparent to-[#fffdf8]/72" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#fffdf8]/12 via-transparent to-[#fffdf8]/24" />
       <style>{`.mapboxgl-canvas-container, .mapboxgl-canvas-container * { cursor: default !important; }`}</style>
     </div>
   );

@@ -1,79 +1,150 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
-const faces = [
+const leadExamples = [
+  "Preopen Leads",
   "New Restaurant Openings",
+  "Tenant Improvement Buildouts",
+  "New Social Media Accounts",
   "Mobile Food Facilities",
-  "Catering/Event Services",
-  "Restaurant Expansions",
+  "Catering Operations",
+  "Quick Service Restaurants",
+  "Full Service Restaurants",
 ];
 
-const FACE_COUNT = faces.length;
-const INTERVAL_MS = 4000;
+const INTERVAL_MS = 3300;
+const ROLL_MS = 280;
 
-const anglePerFace = 360 / FACE_COUNT;
+function shuffleLeadExamples() {
+  const next = [...leadExamples];
+
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
+  }
+
+  return next;
+}
 
 type TextPrismProps = {
+  align?: "center" | "left";
   className?: string;
 };
 
-export default function TextPrism({ className = "" }: TextPrismProps) {
-  const [index, setIndex] = useState(0);
+export default function TextPrism({
+  align = "center",
+  className = "",
+}: TextPrismProps) {
+  const [faces, setFaces] = useState(leadExamples);
+  const [position, setPosition] = useState(0);
+  const [shouldAnimate, setShouldAnimate] = useState(true);
+  const [faceWidths, setFaceWidths] = useState<number[]>([]);
+  const measureRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const faceCount = faces.length;
+  const alignClass = align === "left" ? "text-left" : "text-center";
+  const activeFaceIndex = position % faceCount;
+  const activeWidth = faceWidths[activeFaceIndex];
+
+  const measureFaces = useCallback(() => {
+    const nextWidths = faces.map((_, index) => {
+      const width = measureRefs.current[index]?.getBoundingClientRect().width;
+      return width ? Math.ceil(width) : 0;
+    });
+
+    if (nextWidths.some(Boolean)) {
+      setFaceWidths(nextWidths);
+    }
+  }, [faces]);
+
+  useLayoutEffect(() => {
+    measureFaces();
+  }, [measureFaces]);
+
+  useEffect(() => {
+    setFaces(shuffleLeadExamples());
+    setPosition(0);
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => {
-      setIndex((prev) => prev + 1);
+      setShouldAnimate(true);
+      setPosition((prev) => prev + 1);
     }, INTERVAL_MS);
     return () => clearInterval(id);
   }, []);
 
-  const rotation = -(index * anglePerFace);
+  useEffect(() => {
+    const handleResize = () => measureFaces();
+    window.addEventListener("resize", handleResize);
+    document.fonts?.ready.then(measureFaces).catch(() => undefined);
+
+    return () => window.removeEventListener("resize", handleResize);
+  }, [measureFaces]);
+
+  useEffect(() => {
+    if (position !== faceCount) return;
+
+    const id = window.setTimeout(() => {
+      setShouldAnimate(false);
+      setPosition(0);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          setShouldAnimate(true);
+        });
+      });
+    }, ROLL_MS);
+
+    return () => window.clearTimeout(id);
+  }, [faceCount, position]);
 
   return (
     <span
       aria-hidden="true"
-      className={`block whitespace-nowrap ${className}`}
+      className={`relative inline-block h-[1.12em] overflow-hidden whitespace-nowrap align-baseline leading-[1.12] transition-[width] duration-300 ease-out ${alignClass} ${className}`}
       style={{
-        height: "1.24em",
-        lineHeight: "1.24em",
-        perspective: "800px",
-        perspectiveOrigin: "left center",
-        clipPath: "inset(-12% -6% -16% -6%)",
+        width: activeWidth ? `${activeWidth}px` : undefined,
       }}
     >
       <span
-        className="block"
+        className="block will-change-transform"
         style={{
-          transformStyle: "preserve-3d",
-          transition: "transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
-          transform: `rotateX(${rotation}deg)`,
-          transformOrigin: "center center",
-          height: "1.24em",
-          position: "relative",
+          transform: `translate3d(0, -${position * 1.12}em, 0)`,
+          transition: shouldAnimate
+            ? `transform ${ROLL_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+            : "none",
         }}
       >
-        {faces.map((text, i) => {
-          const faceRotation = i * anglePerFace;
-          return (
-            <span
-              key={i}
-              className="block"
-              style={{
-                position: i === 0 ? "relative" : "absolute",
-                top: 0,
-                left: 0,
-                width: "100%",
-                height: "1.24em",
-                lineHeight: "1.24em",
-                backfaceVisibility: "hidden",
-                transform: `rotateX(${faceRotation}deg) translateZ(0.62em)`,
-              }}
-            >
-              {text}
-            </span>
-          );
-        })}
+        {[...faces, faces[0]].map((text, index) => (
+          <span
+            className={`block h-[1.12em] overflow-hidden leading-[1.12] ${alignClass}`}
+            key={`${text}-${index}`}
+          >
+            {text}
+          </span>
+        ))}
+      </span>
+      <span
+        className="pointer-events-none absolute left-0 top-0 -z-10 h-0 overflow-hidden opacity-0"
+        aria-hidden="true"
+      >
+        {faces.map((text, index) => (
+          <span
+            className="absolute whitespace-nowrap leading-[1.12]"
+            key={`measure-${text}`}
+            ref={(node) => {
+              measureRefs.current[index] = node;
+            }}
+          >
+            {text}
+          </span>
+        ))}
       </span>
     </span>
   );

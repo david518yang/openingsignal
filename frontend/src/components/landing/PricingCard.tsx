@@ -7,18 +7,12 @@ import {
   Layers,
   LucideIcon,
   Mail,
+  Minus,
   Phone,
   Sparkles,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 type PricingTier = "pro" | "max" | "team";
@@ -40,9 +34,10 @@ interface PricingCardProps {
   hasReferral?: boolean;
 }
 
-type Feature = {
+type Capability = {
   label: string;
-  icon: LucideIcon;
+  value: string;
+  meter: number;
 };
 
 type TierConfig = {
@@ -108,6 +103,27 @@ const tiers: Record<PricingTier, TierConfig> = {
     ],
   },
 };
+
+function CapabilityMeter({ capability }: { capability: Capability }) {
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[0.78rem] font-medium text-[#424a43]">
+          {capability.label}
+        </span>
+        <span className="text-right text-[0.72rem] font-semibold text-[#747b70]">
+          {capability.value}
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 rounded-full bg-[#e3ddd2]">
+        <div
+          className="h-full rounded-full bg-[#18211c]"
+          style={{ width: `${capability.meter}%` }}
+        />
+      </div>
+    </li>
+  );
+}
 
 export default function PricingCard({
   tier,
@@ -175,11 +191,12 @@ export default function PricingCard({
   );
 
   return (
-    <Card
+    <section
       className={cn(
         "flex h-full min-h-[29rem] w-full flex-col rounded-lg border border-slate-200 bg-white p-7 shadow-none md:min-h-[29rem] md:p-7",
         isFeatured && "md:-translate-y-1"
       )}
+      aria-label={`${tierData.name} pricing`}
     >
       <CardHeader className="px-0 pb-0 pt-0">
         <div className="flex items-start justify-between gap-4">
@@ -212,7 +229,7 @@ export default function PricingCard({
             );
           })}
         </ul>
-      </CardContent>
+      </div>
 
       <CardFooter
         className={cn(
@@ -303,7 +320,14 @@ export default function PricingCard({
             </Button>
           </>
         )}
-      </CardFooter>
-    </Card>
+
+        <p className="mt-3 flex items-start gap-1.5 text-[0.72rem] leading-5 text-[#747b70]">
+          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            Current subscribers keep their plan price if public pricing changes.
+          </span>
+        </p>
+      </div>
+    </section>
   );
 }

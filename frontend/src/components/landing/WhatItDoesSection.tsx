@@ -23,7 +23,7 @@ const features: Feature[] = [
     Icon: GitMerge,
     title: "Every signal becomes one sales-ready lead",
     description:
-      "Permits, inspections, licenses, social media activity, press coverage, and Google Maps, synthesized into an actionable lead with owner contact, opening timeline, and concept type.",
+      "OpeningSignal merges permits, inspections, licenses, web, and social activity into one lead with timing, confidence, contacts, and concept type.",
     visual: "diagram",
   },
   {
@@ -31,7 +31,7 @@ const features: Feature[] = [
     Icon: UserSearch,
     title: "Reach operators directly",
     description:
-      "Owner and operator names and contact info are extracted directly from documents and filings. Optional enrichment surfaces deeper contact info, like direct phone numbers, when you need it.",
+      "Owner and operator names come from filings, permits, and documents. Optional enrichment adds direct phones and emails when the first source is not enough.",
     visual: "contacts",
   },
   {
@@ -39,7 +39,7 @@ const features: Feature[] = [
     Icon: Mail,
     title: "Know which accounts moved this week",
     description:
-      "Every Monday, reps get a territory-specific briefing of newly added openings, changed timelines, and fresh evidence.",
+      "Every Monday, reps get a territory briefing of new openings, changed timelines, and fresh evidence worth acting on.",
     visual: "newsletter",
   },
 ];

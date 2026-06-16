@@ -5,14 +5,30 @@ import Header from "@/components/landing/Header";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
+import { useMobile } from "@/hooks/useMobile";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { ArrowUpRight, Calendar, Radio } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Brain,
+  Calendar,
+  ClipboardCheck,
+  FileText,
+  PhoneCall,
+  Radio,
+} from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { startTransition, useCallback, useEffect, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 const HeroMap = dynamic(
   () => import("@/components/landing/HeroMap").then((mod) => mod.HeroMap),
@@ -63,9 +79,48 @@ const customerLogos = [
 ];
 
 function CustomerLogoStrip() {
+  const carouselLogos = [...customerLogos, ...customerLogos];
+  const logoTrackRef = useRef<HTMLDivElement | null>(null);
+  const speedFrameRef = useRef<number | null>(null);
+
+  const easeLogoSpeed = useCallback((targetRate: number) => {
+    const animation = logoTrackRef.current?.getAnimations()[0];
+    if (!animation) return;
+
+    if (speedFrameRef.current !== null) {
+      window.cancelAnimationFrame(speedFrameRef.current);
+    }
+
+    const startRate = animation.playbackRate || 1;
+    const startTime = performance.now();
+    const duration = 720;
+
+    const tick = (now: number) => {
+      const progress = Math.min((now - startTime) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      animation.playbackRate = startRate + (targetRate - startRate) * eased;
+
+      if (progress < 1) {
+        speedFrameRef.current = window.requestAnimationFrame(tick);
+      } else {
+        speedFrameRef.current = null;
+      }
+    };
+
+    speedFrameRef.current = window.requestAnimationFrame(tick);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (speedFrameRef.current !== null) {
+        window.cancelAnimationFrame(speedFrameRef.current);
+      }
+    };
+  }, []);
+
   return (
-    <div className="mx-auto mt-5 flex w-full max-w-4xl flex-col items-center gap-3 sm:mt-6">
-      <p className="text-[11px] font-semibold uppercase tracking-normal text-[#756f63]">
+    <div className="mx-auto mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5 sm:mt-7 sm:max-w-[35rem] sm:gap-3">
+      <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
         Built for teams selling into restaurants
       </p>
       <div className="flex w-full items-center gap-5 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:justify-center sm:gap-10 [&::-webkit-scrollbar]:hidden">
@@ -114,6 +169,7 @@ export default function LandingPage() {
   const [shouldLoadHeroMap, setShouldLoadHeroMap] = useState(false);
   const [isHeroMapReady, setIsHeroMapReady] = useState(false);
   const router = useRouter();
+  const { isMobile } = useMobile();
   const handleHeroMapReady = useCallback(() => {
     setIsHeroMapReady(true);
   }, []);
@@ -178,14 +234,14 @@ export default function LandingPage() {
       return () => idleWindow.cancelIdleCallback?.(idleId);
     }
 
-    const timeoutId = window.setTimeout(loadHeroMap, 300);
+    const timeoutId = window.setTimeout(loadHeroMap, 700);
     return () => window.clearTimeout(timeoutId);
   }, []);
 
   return (
     <div
       id="landing-page"
-      className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f5f0e8] text-[#18211c]"
+      className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f6f1e9] text-[#18211c]"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[58rem] bg-[radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.92),transparent_28%),radial-gradient(circle_at_70%_18%,rgba(188,210,198,0.34),transparent_28%),radial-gradient(circle_at_48%_42%,rgba(217,225,214,0.34),transparent_34%),linear-gradient(180deg,rgba(245,240,232,0.98),rgba(245,240,232,0))]" />
       <LiveCoverageBanner />
@@ -225,73 +281,76 @@ export default function LandingPage() {
                   variant="outline"
                   className="inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fffdf8] px-6 py-3 text-[0.95rem] font-semibold text-[#353c35] shadow-[0_8px_20px_rgba(53,60,53,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
                 >
-                  <a
-                    href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => {
-                      trackEvent("CTA Clicked", {
-                        cta_text: "Book a Demo",
-                        cta_location: "hero",
-                      });
-                    }}
-                  >
-                    <Calendar size={16} />
-                    Book a Demo
-                  </a>
-                </Button>
+                  <span className="inline-grid min-w-0 grid-cols-[max-content_max-content] items-baseline justify-center gap-x-[0.22em] whitespace-nowrap sm:gap-x-[0.24em]">
+                    <span className="justify-self-end">Find</span>
+                    <TextPrism
+                      align="left"
+                      className="w-[15.7ch] justify-self-start text-[#17211c]"
+                    />
+                  </span>
+                  <span className="mt-1.5 flex h-[1.08em] items-center justify-center gap-x-[0.26em] whitespace-nowrap text-[0.9em] leading-none text-[#4a514a] sm:mt-1 sm:text-[0.76em]">
+                    <span className="leading-none">on</span>
+                    <OpeningSignalHeroWordmark />
+                  </span>
+                </h1>
+                <div className="hidden sm:block">
+                  <HeroSignalFlow />
+                </div>
+                <div className="mt-4 grid w-full max-w-[44rem] items-center justify-items-center gap-3 sm:mt-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
+                  <p className="hidden max-w-[27rem] justify-self-start text-left text-[0.98rem] leading-[1.38] text-[#4e584f] sm:block sm:text-[1.01rem]">
+                    Monitor permits, licenses, social media, enriched contacts,
+                    and lead discovery.
+                  </p>
+                  <div className="flex w-full flex-row justify-center gap-2 sm:w-auto sm:gap-3">
+                    <Button
+                      type="button"
+                      onClick={() => openRestaurantMap("hero")}
+                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] sm:w-auto sm:min-w-[9.5rem] sm:flex-none sm:gap-2 sm:px-5 sm:py-3 sm:text-[0.94rem]"
+                    >
+                      <span className="sm:hidden">Start Free</span>
+                      <span className="hidden sm:inline">Start Free Trial</span>
+                      <ArrowUpRight
+                        size={16}
+                        className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      />
+                    </Button>
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] border border-[#d8d0c3] bg-[#fffdf8] px-3 py-2.5 text-[0.82rem] font-semibold text-[#353c35] shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto sm:min-w-[9rem] sm:flex-none sm:gap-2 sm:px-5 sm:py-3 sm:text-[0.94rem]"
+                    >
+                      <a
+                        href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          trackEvent("CTA Clicked", {
+                            cta_text: "Book a Demo",
+                            cta_location: "hero",
+                          });
+                        }}
+                      >
+                        <Calendar size={16} />
+                        <span className="sm:hidden">Demo</span>
+                        <span className="hidden sm:inline">Book a Demo</span>
+                      </a>
+                    </Button>
+                  </div>
+                </div>
+                <CustomerLogoStrip />
               </div>
             </div>
-
-            <div
-              className={`hero-map-shell mx-auto mt-7 w-full max-w-[1160px] sm:mt-8 ${
-                isHeroMapReady
-                  ? "hero-map-shell-visible"
-                  : "pointer-events-none opacity-0"
-              }`}
-            >
-              <div className="min-h-[20rem] overflow-hidden rounded-[1.65rem] bg-[#fffdf8]/94 shadow-[0_30px_84px_rgba(36,42,38,0.16)] backdrop-blur sm:min-h-[29rem] sm:rounded-[2rem] md:min-h-[32rem] lg:min-h-[39.5rem]">
-                {shouldLoadHeroMap ? (
-                  <HeroMap onReady={handleHeroMapReady} />
-                ) : null}
-              </div>
-
-              <CustomerLogoStrip />
+            <div className="relative h-[26.5rem] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] sm:hidden">
+              {!isHeroMapReady ? (
+                <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
+                  <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.12)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.12)_1px,transparent_1px)] bg-[size:76px_76px]" />
+                </div>
+              ) : null}
+              {shouldLoadHeroMap && isMobile ? (
+                <HeroMap onReady={handleHeroMapReady} variant="background" />
+              ) : null}
+              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(246,241,233,0.1),rgba(246,241,233,0)_38%,rgba(246,241,233,0.16))]" />
             </div>
-            <style jsx>{`
-              @keyframes heroMapShellRise {
-                from {
-                  opacity: 0;
-                  transform: translate3d(0, 22px, 0);
-                }
-                to {
-                  opacity: 1;
-                  transform: translate3d(0, 0, 0);
-                }
-              }
-
-              @keyframes heroMapShellFloat {
-                0%,
-                100% {
-                  transform: translate3d(0, 0, 0);
-                }
-                50% {
-                  transform: translate3d(0, -7px, 0);
-                }
-              }
-
-              .hero-map-shell-visible {
-                animation:
-                  heroMapShellRise 560ms cubic-bezier(0.22, 1, 0.36, 1) both,
-                  heroMapShellFloat 7s ease-in-out 760ms infinite;
-              }
-
-              @media (prefers-reduced-motion: reduce) {
-                .hero-map-shell-visible {
-                  animation: heroMapShellRise 1ms linear both;
-                }
-              }
-            `}</style>
           </div>
         </section>
 
@@ -300,8 +359,8 @@ export default function LandingPage() {
         <section className="px-4 py-14 sm:px-6 sm:py-16 lg:px-10 xl:px-14">
           <div className="mx-auto flex max-w-7xl flex-col gap-7 overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] px-5 py-8 text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:px-8 sm:py-10 lg:flex-row lg:items-center lg:justify-between lg:px-10">
             <h2 className="max-w-3xl text-2xl font-semibold leading-tight tracking-normal sm:text-4xl">
-              Every new restaurant in your market, tracked from first signal to
-              opening day.
+              Turn early restaurant activity into sales opportunities that did
+              not exist in your pipeline before.
             </h2>
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <Button
