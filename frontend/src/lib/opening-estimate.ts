@@ -812,16 +812,21 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
     openingWindow.end
   );
 
+  // A lead with an estimated opening window is still a pre-open prospect, even
+  // if that window's date has already slipped past. Filing-backed pre-opens
+  // routinely miss their estimated date without it meaning anything went wrong,
+  // so surfacing "window passed without confirmed operations" on these leads was
+  // misleading — several genuinely pre-open spots were showing it. Keep them
+  // labeled "Pre Open" regardless of whether the window is in the past, and drop
+  // the "passed" framing entirely.
   if (openingWindow.start || openingWindow.end) {
-    if (!isRestaurantOpeningWindowPast(restaurant)) {
-      return {
-        status: "pre_open",
-        label: "Pre Open",
-        tooltip: windowLabel
-          ? `Estimated opening window: ${windowLabel}.`
-          : "Estimated opening window is upcoming.",
-      };
-    }
+    return {
+      status: "pre_open",
+      label: "Pre Open",
+      tooltip: windowLabel
+        ? `Estimated opening window: ${windowLabel}.`
+        : "Estimated opening window is pending confirmation.",
+    };
   }
 
   if (isRestaurantLowDataCoverage(restaurant)) {
@@ -829,16 +834,6 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
       status: "unsure",
       label: "Unsure",
       tooltip: "Low data coverage. Opening status is uncertain.",
-    };
-  }
-
-  if (isRestaurantOpeningWindowPast(restaurant)) {
-    return {
-      status: "other",
-      label: "Other",
-      tooltip: windowLabel
-        ? `Estimated opening window (${windowLabel}) has passed without confirmed operations.`
-        : "Estimated opening window has passed without confirmed operations.",
     };
   }
 
