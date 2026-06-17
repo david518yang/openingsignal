@@ -108,6 +108,7 @@ export interface LeadPhoto {
 
 export interface Restaurant {
   id: string | number; // UUID from Supabase or hash from CSV
+  vertical?: "food" | "retail" | string;
   // New schema fields (Supabase)
   restaurant_name?: string;
   emails?: RestaurantEmail[] | null;
@@ -260,6 +261,7 @@ export interface RestaurantsResponse {
 // Lightweight pin data for map markers (no evidence, no heavy fields)
 export interface RestaurantPin {
   id: string | number;
+  vertical?: "food" | "retail" | string;
   lat: number | null;
   lon: number | null;
   restaurant_name: string | null;
@@ -320,10 +322,16 @@ export class RestaurantAPI {
     concept_type?: string[];
     alcohol_status?: string[];
     zip_code?: string[];
+    vertical?: string[];
     page?: number;
     per_page?: number;
   }, accessToken?: string): Promise<RestaurantsResponse> {
-    const url = `${this.baseUrl}/api/restaurants`;
+    const query = new URLSearchParams();
+    for (const vertical of params?.vertical ?? []) {
+      query.append("vertical", vertical);
+    }
+    const queryString = query.toString();
+    const url = `${this.baseUrl}/api/restaurants${queryString ? `?${queryString}` : ""}`;
     console.log("Fetching restaurants from:", url, "with params:", params);
 
     const headers: HeadersInit = {
@@ -366,8 +374,16 @@ export class RestaurantAPI {
 
   async getRestaurantPins(params?: {
     zip_code?: string[];
+    vertical?: string[];
   }, accessToken?: string): Promise<RestaurantPinsResponse> {
-    const url = `${this.baseUrl}/api/restaurants/pins`;
+    const query = new URLSearchParams();
+    for (const vertical of params?.vertical ?? []) {
+      query.append("vertical", vertical);
+    }
+    const queryString = query.toString();
+    const url = `${this.baseUrl}/api/restaurants/pins${
+      queryString ? `?${queryString}` : ""
+    }`;
     console.log("Fetching restaurant pins from:", url, "with params:", params);
 
     const headers: HeadersInit = {
@@ -425,16 +441,24 @@ export class RestaurantAPI {
 
   async getRestaurant(
     id: string | number,
-    accessToken?: string
+    accessToken?: string,
+    vertical?: string | null
   ): Promise<RestaurantDetailResponse> {
     const headers: HeadersInit = {};
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
     }
 
-    const response = await fetch(`${this.baseUrl}/api/restaurants/${id}`, {
-      headers,
-    });
+    const query = new URLSearchParams();
+    if (vertical) {
+      query.set("vertical", vertical);
+    }
+    const queryString = query.toString();
+
+    const response = await fetch(
+      `${this.baseUrl}/api/restaurants/${id}${queryString ? `?${queryString}` : ""}`,
+      { headers }
+    );
     if (!response.ok) {
       throw new Error(`Failed to fetch restaurant: ${response.statusText}`);
     }

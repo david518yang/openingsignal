@@ -17,7 +17,7 @@ const EMAIL_ZIP_LIMIT_OVERRIDES: Record<string, number> = {
   "martelnationhd2@gmail.com": Infinity,
 };
 
-function normalizeTier(value: unknown): NormalizedTier {
+export function normalizeTier(value: unknown): NormalizedTier {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
   if (
