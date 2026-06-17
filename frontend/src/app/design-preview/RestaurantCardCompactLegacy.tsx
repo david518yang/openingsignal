@@ -350,17 +350,13 @@ export function RestaurantCardCompactLegacy({
   const displayName = getDisplayName(restaurant);
   const {
     text: openingWindowText,
-    isPast: hasPastOpeningWindow,
   } = formatOpeningRange(restaurant);
   const openingPill = getRestaurantOpeningPill(restaurant);
   const leadStatusTone = getLeadStatusTone(restaurant, openingPill.status);
   const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
   const openingBadgeTooltip = (() => {
-    if (openingPill.status === "pre_open" && openingWindowText) {
+    if (openingWindowText) {
       return `Estimated opening window: ${openingWindowText}`;
-    }
-    if (openingPill.status === "other" && hasPastOpeningWindow && openingWindowText) {
-      return `Estimated opening window (${openingWindowText}) has passed.`;
     }
     return openingPill.tooltip;
   })();
