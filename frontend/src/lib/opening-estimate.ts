@@ -815,10 +815,9 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
   // A lead with an estimated opening window is still a pre-open prospect, even
   // if that window's date has already slipped past. Filing-backed pre-opens
   // routinely miss their estimated date without it meaning anything went wrong,
-  // so surfacing "window passed without confirmed operations" on these leads was
-  // misleading — several genuinely pre-open spots were showing it. Keep them
-  // labeled "Pre Open" regardless of whether the window is in the past, and drop
-  // the "passed" framing entirely.
+  // so treating a slipped estimate as failed timing was misleading for several
+  // genuinely pre-open spots. Keep them labeled "Pre Open" regardless of
+  // whether the window is in the past.
   if (openingWindow.start || openingWindow.end) {
     return {
       status: "pre_open",

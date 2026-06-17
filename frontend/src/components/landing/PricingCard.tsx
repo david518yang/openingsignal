@@ -7,12 +7,17 @@ import {
   Layers,
   LucideIcon,
   Mail,
-  Minus,
   Phone,
   Sparkles,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 type PricingTier = "pro" | "max" | "team";
@@ -34,10 +39,9 @@ interface PricingCardProps {
   hasReferral?: boolean;
 }
 
-type Capability = {
+type Feature = {
   label: string;
-  value: string;
-  meter: number;
+  icon: LucideIcon;
 };
 
 type TierConfig = {
@@ -103,27 +107,6 @@ const tiers: Record<PricingTier, TierConfig> = {
     ],
   },
 };
-
-function CapabilityMeter({ capability }: { capability: Capability }) {
-  return (
-    <li>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[0.78rem] font-medium text-[#424a43]">
-          {capability.label}
-        </span>
-        <span className="text-right text-[0.72rem] font-semibold text-[#747b70]">
-          {capability.value}
-        </span>
-      </div>
-      <div className="mt-2 h-1.5 rounded-full bg-[#e3ddd2]">
-        <div
-          className="h-full rounded-full bg-[#18211c]"
-          style={{ width: `${capability.meter}%` }}
-        />
-      </div>
-    </li>
-  );
-}
 
 export default function PricingCard({
   tier,
@@ -229,7 +212,7 @@ export default function PricingCard({
             );
           })}
         </ul>
-      </div>
+      </CardContent>
 
       <CardFooter
         className={cn(
@@ -327,7 +310,7 @@ export default function PricingCard({
             Current subscribers keep their plan price if public pricing changes.
           </span>
         </p>
-      </div>
+      </CardFooter>
     </section>
   );
 }
