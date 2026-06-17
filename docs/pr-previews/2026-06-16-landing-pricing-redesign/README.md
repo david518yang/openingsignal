@@ -47,6 +47,8 @@ The hero randomizes this list on first load, then loops through it:
 ### Mobile Annotations
 
 - Mobile now prioritizes the headline and CTA without the desktop-only feature progression pill.
+- The mobile header wordmark stays hidden until the user scrolls past most of the hero, avoiding a repeated OpeningSignal wordmark above the main message.
+- The rotating lead line measures the active phrase and scales only when needed so longer examples fit inside the frosted hero panel.
 - The CTAs stay inline and proportionally sized, reducing vertical dead space.
 - Customer logos remain visible before the map, reinforcing the buyer audience without adding extra copy.
 - The RestaurantMap preview sits directly under the hero content and keeps the lead card visible in the lower portion of the map.

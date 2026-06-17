@@ -36,11 +36,13 @@ function shuffleLeadExamples() {
 type TextPrismProps = {
   align?: "center" | "left";
   className?: string;
+  onActiveWidthChange?: (width: number) => void;
 };
 
 export default function TextPrism({
   align = "center",
   className = "",
+  onActiveWidthChange,
 }: TextPrismProps) {
   const [faces, setFaces] = useState(leadExamples);
   const [position, setPosition] = useState(0);
@@ -104,6 +106,10 @@ export default function TextPrism({
     return () => window.clearTimeout(id);
   }, [faceCount, position]);
 
+  useEffect(() => {
+    onActiveWidthChange?.(activeWidth || 0);
+  }, [activeWidth, onActiveWidthChange]);
+
   return (
     <span
       aria-hidden="true"
@@ -131,12 +137,12 @@ export default function TextPrism({
         ))}
       </span>
       <span
-        className="pointer-events-none absolute left-0 top-0 -z-10 h-0 overflow-hidden opacity-0"
+        className="pointer-events-none fixed left-[-9999px] top-0 -z-10 whitespace-nowrap opacity-0"
         aria-hidden="true"
       >
         {faces.map((text, index) => (
           <span
-            className="absolute whitespace-nowrap leading-[1.12]"
+            className="inline-block whitespace-nowrap leading-[1.12]"
             key={`measure-${text}`}
             ref={(node) => {
               measureRefs.current[index] = node;
