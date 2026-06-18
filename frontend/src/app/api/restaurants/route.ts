@@ -10,12 +10,75 @@ import {
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { normalizeTier } from "@/lib/zip-limits";
+
+type LeadVertical = "food" | "retail";
+type LeadTableConfig = { name: string; vertical: LeadVertical };
+type RequestSession = { userId: string; tier: unknown } | null;
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
     .getAll(key)
     .map((v) => v.trim())
     .filter(Boolean);
+}
+
+function getBodyArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((v) => String(v ?? "").trim())
+      .filter(Boolean);
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  return [];
+}
+
+async function getRequestSession(token?: string): Promise<RequestSession> {
+  if (!token) return null;
+
+  const supabaseAuth = createServerClient(token);
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser(token);
+
+  if (authError || !user) return null;
+
+  const { data: profile, error: profileError } = await supabaseAuth
+    .from("profiles")
+    .select("tier")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.warn("[restaurants] Failed to load profile tier:", profileError.message);
+  }
+
+  return {
+    userId: user.id,
+    tier: profile?.tier ?? null,
+  };
+}
+
+function getLeadTables(
+  verticals: string[],
+  isAdmin: boolean
+): LeadTableConfig[] {
+  const tables: LeadTableConfig[] = [];
+  const wantRetail = verticals.includes("retail");
+
+  if (verticals.length === 0 || verticals.includes("food")) {
+    tables.push({ name: "restaurants_prod", vertical: "food" });
+  }
+
+  if (wantRetail && isAdmin) {
+    tables.push({ name: "retail_leads_prod", vertical: "retail" });
+  }
+
+  return tables;
 }
 
 function toNumberOrNull(value: unknown): number | null {
@@ -212,7 +275,72 @@ function buildConfidenceOr(confidenceFilters: string[]): string | null {
   return clauses.join(",");
 }
 
+function compareNullableDesc(a: unknown, b: unknown): number {
+  const aPresent = a !== null && a !== undefined && String(a).length > 0;
+  const bPresent = b !== null && b !== undefined && String(b).length > 0;
+
+  if (aPresent && !bPresent) return -1;
+  if (!aPresent && bPresent) return 1;
+  if (!aPresent && !bPresent) return 0;
+
+  if (typeof a === "number" && typeof b === "number") {
+    return b - a;
+  }
+
+  const aString = String(a);
+  const bString = String(b);
+  if (aString > bString) return -1;
+  if (aString < bString) return 1;
+  return 0;
+}
+
+function compareRowsByOrder(
+  orderBy: string,
+  a: Record<string, unknown>,
+  b: Record<string, unknown>
+): number {
+  const primary = compareNullableDesc(a[orderBy], b[orderBy]);
+  if (primary !== 0) return primary;
+  return compareNullableDesc(a.id, b.id);
+}
+
+function buildFilters(normalizedRestaurants: any[]) {
+  return {
+    confidence_options: ["High", "Medium", "Low"],
+    concept_type_options: [],
+    alcohol_status_options: [],
+    zip_code_options: Array.from(
+      new Set(
+        normalizedRestaurants
+          .flatMap((r: any) => {
+            const raw = (r.zip_code as string | null | undefined ?? "").trim();
+            if (!raw) return [];
+            // Split comma-separated zip codes (home-based businesses) into individual values
+            return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
+          })
+      )
+    ).sort(),
+  };
+}
+
+function buildRestaurantsResponse(
+  normalizedRestaurants: any[],
+  total: number,
+  page: number,
+  perPage: number
+) {
+  return NextResponse.json({
+    restaurants: normalizedRestaurants,
+    total,
+    page,
+    per_page: perPage,
+    total_pages: Math.max(1, Math.ceil(total / perPage)),
+    filters: buildFilters(normalizedRestaurants),
+  });
+}
+
 async function runRestaurantsQueryWithFallback(opts: {
+  tableName?: string;
   from: number;
   to: number;
   confidence: string[];
@@ -236,8 +364,9 @@ async function runRestaurantsQueryWithFallback(opts: {
     // RLS — without a token we'd hit Postgres as `anon` and the new
     // restaurants_prod policy would return zero rows.
     const supabaseServer = createServerClient(opts.token);
+    const tableName = opts.tableName ?? "restaurants_prod";
     let query = supabaseServer
-      .from("restaurants_prod")
+      .from(tableName)
       .select(RESTAURANT_LIST_SELECT, { count: "exact" })
       .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
@@ -273,7 +402,10 @@ async function runRestaurantsQueryWithFallback(opts: {
 
     // If the column doesn't exist, try the next candidate; otherwise fail fast.
     const msg = result.error.message || "";
-    if (msg.includes(`column restaurants.${orderBy} does not exist`)) {
+    if (
+      msg.includes(`column restaurants.${orderBy} does not exist`) ||
+      msg.includes(`column ${tableName}.${orderBy} does not exist`)
+    ) {
       continue;
     }
     return { ...result, order_by: orderBy as string };
@@ -288,6 +420,60 @@ async function runRestaurantsQueryWithFallback(opts: {
   };
 }
 
+async function runMergedRestaurantsQueriesWithFallback(opts: {
+  tables: LeadTableConfig[];
+  from: number;
+  to: number;
+  confidence: string[];
+  conceptType: string[];
+  alcoholStatus: string[];
+  zipCode: string[];
+  token?: string;
+}) {
+  const results = await Promise.all(
+    opts.tables.map((table) =>
+      runRestaurantsQueryWithFallback({
+        tableName: table.name,
+        from: 0,
+        to: opts.to,
+        confidence: opts.confidence,
+        conceptType: opts.conceptType,
+        alcoholStatus: opts.alcoholStatus,
+        zipCode: opts.zipCode,
+        token: opts.token,
+      })
+    )
+  );
+
+  const errored = results.find((result) => result.error);
+  if (errored?.error) {
+    return {
+      data: null,
+      count: null,
+      error: errored.error,
+      order_by: errored.order_by as string,
+    };
+  }
+
+  const orderBy = (results[0]?.order_by as string | undefined) ?? "id";
+  const rows = results.flatMap((result, index) => {
+    const table = opts.tables[index];
+    return (result.data || []).map((row: any) => ({
+      ...row,
+      vertical: table.vertical,
+    }));
+  });
+
+  rows.sort((a, b) => compareRowsByOrder(orderBy, a, b));
+
+  return {
+    data: rows.slice(opts.from, opts.to + 1),
+    count: results.reduce((sum, result) => sum + (result.count ?? 0), 0),
+    error: null,
+    order_by: orderBy,
+  };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -296,6 +482,7 @@ export async function GET(request: NextRequest) {
     const conceptType = getMulti(searchParams, "concept_type");
     const alcoholStatus = getMulti(searchParams, "alcohol_status");
     const zipCode = getMulti(searchParams, "zip_code");
+    const verticals = getMulti(searchParams, "vertical");
 
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const perPage = Math.min(
@@ -310,7 +497,8 @@ export async function GET(request: NextRequest) {
       confidence,
       conceptType,
       alcoholStatus,
-      zipCode
+      zipCode,
+      verticals
     );
   } catch (e) {
     return NextResponse.json(
@@ -322,12 +510,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
     const body = await request.json();
 
     const confidence = Array.isArray(body.confidence) ? body.confidence : (body.confidence ? [body.confidence] : []);
     const conceptType = Array.isArray(body.concept_type) ? body.concept_type : (body.concept_type ? [body.concept_type] : []);
     const alcoholStatus = Array.isArray(body.alcohol_status) ? body.alcohol_status : (body.alcohol_status ? [body.alcohol_status] : []);
     const zipCode = Array.isArray(body.zip_code) ? body.zip_code : (body.zip_code ? [body.zip_code] : []);
+    const queryVerticals = getMulti(searchParams, "vertical");
+    const verticals = queryVerticals.length > 0 ? queryVerticals : getBodyArray(body.vertical);
 
     const page = Math.max(1, parseInt(body.page || "1", 10));
     const perPage = Math.min(
@@ -342,7 +533,8 @@ export async function POST(request: NextRequest) {
       confidence,
       conceptType,
       alcoholStatus,
-      zipCode
+      zipCode,
+      verticals
     );
   } catch (e) {
     return NextResponse.json(
@@ -359,15 +551,37 @@ async function handleRestaurantsRequest(
   confidence: string[],
   conceptType: string[],
   alcoholStatus: string[],
-  zipCode: string[]
+  zipCode: string[],
+  verticals: string[] = []
 ) {
   const from = (page - 1) * perPage;
   const to = from + perPage - 1;
 
   const token = request.headers.get("authorization")?.replace("Bearer ", "");
+  const wantRetail = verticals.includes("retail");
+  const requestSession = wantRetail ? await getRequestSession(token) : null;
+  const isAdmin = normalizeTier(requestSession?.tier) === "admin";
+  const tables = getLeadTables(verticals, isAdmin);
 
-  const { data: restaurants, error, count } =
-    await runRestaurantsQueryWithFallback({
+  if (tables.length === 0) {
+    return buildRestaurantsResponse([], 0, page, perPage);
+  }
+
+  const shouldUseLegacyFoodQuery =
+    tables.length === 1 && tables[0].vertical === "food";
+
+  const { data: restaurants, error, count } = shouldUseLegacyFoodQuery
+    ? await runRestaurantsQueryWithFallback({
+      from,
+      to,
+      confidence,
+      conceptType,
+      alcoholStatus,
+      zipCode,
+      token,
+    })
+    : await runMergedRestaurantsQueriesWithFallback({
+      tables,
       from,
       to,
       confidence,
@@ -376,6 +590,7 @@ async function handleRestaurantsRequest(
       zipCode,
       token,
     });
+
   if (error) {
     return NextResponse.json(
       { error: error.message },
@@ -389,17 +604,23 @@ async function handleRestaurantsRequest(
 
   if (token) {
     const supabaseAuth = createServerClient(token);
-    const { data: { user } } = await supabaseAuth.auth.getUser(token);
-    if (user) {
+    let userId = requestSession?.userId ?? null;
+
+    if (!userId) {
+      const { data: { user } } = await supabaseAuth.auth.getUser(token);
+      userId = user?.id ?? null;
+    }
+
+    if (userId) {
       const [{ data: pipelineData }, { data: savedData }] = await Promise.all([
         supabaseAuth
           .from('user_restaurant_pipeline')
           .select('restaurant_id, pipeline_stage, updated_at')
-          .eq('user_id', user.id),
+          .eq('user_id', userId),
         supabaseAuth
           .from('user_saved_restaurants')
           .select('restaurant_id, created_at')
-          .eq('user_id', user.id),
+          .eq('user_id', userId),
       ]);
 
       if (pipelineData) {
@@ -426,34 +647,6 @@ async function handleRestaurantsRequest(
     normalizeRestaurantRow(row, pipelineMap, savedMap)
   );
 
-  // Filter options: keep the existing UI contract (confidence + zip),
-  // but base confidence on numeric confidence_score buckets.
-  const filters = {
-    confidence_options: ["High", "Medium", "Low"],
-    concept_type_options: [],
-    alcohol_status_options: [],
-    zip_code_options: Array.from(
-      new Set(
-        normalizedRestaurants
-          .flatMap((r: any) => {
-            const raw = (r.zip_code as string | null | undefined ?? "").trim();
-            if (!raw) return [];
-            // Split comma-separated zip codes (home-based businesses) into individual values
-            return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
-          })
-      )
-    ).sort(),
-  };
-
   const total = count ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-
-  return NextResponse.json({
-    restaurants: normalizedRestaurants,
-    total,
-    page,
-    per_page: perPage,
-    total_pages: totalPages,
-    filters,
-  });
+  return buildRestaurantsResponse(normalizedRestaurants, total, page, perPage);
 }

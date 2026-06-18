@@ -3,12 +3,75 @@ import { createServerClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
+import { normalizeTier } from "@/lib/zip-limits";
+
+type LeadVertical = "food" | "retail";
+type LeadTableConfig = { name: string; vertical: LeadVertical };
+type RequestSession = { userId: string; tier: unknown } | null;
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
     .getAll(key)
     .map((v) => v.trim())
     .filter(Boolean);
+}
+
+function getBodyArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((v) => String(v ?? "").trim())
+      .filter(Boolean);
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  return [];
+}
+
+async function getRequestSession(token?: string): Promise<RequestSession> {
+  if (!token) return null;
+
+  const supabaseAuth = createServerClient(token);
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser(token);
+
+  if (authError || !user) return null;
+
+  const { data: profile, error: profileError } = await supabaseAuth
+    .from("profiles")
+    .select("tier")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.warn("[restaurant-pins] Failed to load profile tier:", profileError.message);
+  }
+
+  return {
+    userId: user.id,
+    tier: profile?.tier ?? null,
+  };
+}
+
+function getLeadTables(
+  verticals: string[],
+  isAdmin: boolean
+): LeadTableConfig[] {
+  const tables: LeadTableConfig[] = [];
+  const wantRetail = verticals.includes("retail");
+
+  if (verticals.length === 0 || verticals.includes("food")) {
+    tables.push({ name: "restaurants_prod", vertical: "food" });
+  }
+
+  if (wantRetail && isAdmin) {
+    tables.push({ name: "retail_leads_prod", vertical: "retail" });
+  }
+
+  return tables;
 }
 
 function toNumberOrNull(value: unknown): number | null {
@@ -39,6 +102,7 @@ function normalizePinRow(row: any) {
 
   return {
     id: row.id,
+    vertical: row.vertical ?? "food",
     lat: hasMappableAddress ? lat : null,
     lon: hasMappableAddress ? lon : null,
     restaurant_name: row.restaurant_name ?? row.dba_name ?? null,
@@ -74,8 +138,9 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const zipCode = getMulti(searchParams, "zip_code");
+    const verticals = getMulti(searchParams, "vertical");
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    return handlePinsRequest(zipCode, token);
+    return handlePinsRequest(zipCode, verticals, token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -86,13 +151,17 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
     const body = await request.json();
     const zipCode = Array.isArray(body.zip_code)
       ? body.zip_code
       : (body.zip_code ? [body.zip_code] : []);
+    const queryVerticals = getMulti(searchParams, "vertical");
+    const verticals =
+      queryVerticals.length > 0 ? queryVerticals : getBodyArray(body.vertical);
 
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    return handlePinsRequest(zipCode, token);
+    return handlePinsRequest(zipCode, verticals, token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -101,11 +170,11 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function handlePinsRequest(zipCode: string[], token?: string) {
-  // Fetch ALL restaurants with minimal columns, no pagination limit.
-  // Forward the user's JWT so the request runs as `authenticated` against
-  // RLS — without it, restaurants_prod returns zero rows.
-  const supabaseServer = createServerClient(token);
+async function runPinsQueryWithFallback(opts: {
+  tableName: string;
+  zipCode: string[];
+  token?: string;
+}) {
   // Try ordering by common columns, fall back as needed
   const orderCandidates = [
     "location_start_date",
@@ -117,21 +186,24 @@ async function handlePinsRequest(zipCode: string[], token?: string) {
 
   let result: any = null;
   for (const orderBy of orderCandidates) {
+    // Forward the user's JWT so the request runs as `authenticated` against
+    // RLS — without it, restaurants_prod returns zero rows.
+    const supabaseServer = createServerClient(opts.token);
     let query = supabaseServer
-      .from("restaurants_prod")
+      .from(opts.tableName)
       .select(RESTAURANT_PIN_SELECT, { count: "exact" })
       .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
       .limit(10000);
 
-    if (zipCode.length) {
-      if (zipCode.length > 20) {
+    if (opts.zipCode.length) {
+      if (opts.zipCode.length > 20) {
         // If there are many zip codes, only use IN clause to prevent timeout from excessive LIKE clauses
-        query = query.in("zip_code", zipCode);
+        query = query.in("zip_code", opts.zipCode);
       } else {
-        const inClause = `zip_code.in.(${zipCode.join(",")})`;
-        const likeClauses = zipCode.map((z) => `zip_code.like.%${z}%`);
+        const inClause = `zip_code.in.(${opts.zipCode.join(",")})`;
+        const likeClauses = opts.zipCode.map((z) => `zip_code.like.%${z}%`);
         query = query.or([inClause, ...likeClauses].join(","));
       }
     }
@@ -139,9 +211,46 @@ async function handlePinsRequest(zipCode: string[], token?: string) {
     result = await query;
     if (!result.error) break;
     const msg = result.error.message || "";
-    if (!msg.includes(`column restaurants.${orderBy} does not exist`)) break;
+    if (
+      !msg.includes(`column restaurants.${orderBy} does not exist`) &&
+      !msg.includes(`column ${opts.tableName}.${orderBy} does not exist`)
+    ) {
+      break;
+    }
   }
 
+  return result;
+}
+
+async function handlePinsRequest(
+  zipCode: string[],
+  verticals: string[] = [],
+  token?: string
+) {
+  const wantRetail = verticals.includes("retail");
+  const requestSession = wantRetail ? await getRequestSession(token) : null;
+  const isAdmin = normalizeTier(requestSession?.tier) === "admin";
+  const tables = getLeadTables(verticals, isAdmin);
+
+  if (tables.length === 0) {
+    return NextResponse.json({
+      pins: [],
+      total: 0,
+      zip_code_options: [],
+    });
+  }
+
+  const results = await Promise.all(
+    tables.map((table) =>
+      runPinsQueryWithFallback({
+        tableName: table.name,
+        zipCode,
+        token,
+      })
+    )
+  );
+
+  const result = results.find((item) => item?.error) ?? results[0];
   if (result?.error) {
     return NextResponse.json(
       { error: result.error.message },
@@ -149,7 +258,14 @@ async function handlePinsRequest(zipCode: string[], token?: string) {
     );
   }
 
-  const normalizedRows = (result.data || []).map(normalizePinRow);
+  const rows = results.flatMap((item, index) => {
+    const table = tables[index];
+    return (item?.data || []).map((row: any) => ({
+      ...row,
+      vertical: table.vertical,
+    }));
+  });
+  const normalizedRows = rows.map(normalizePinRow);
   const pins = normalizedRows.filter(
     (pin: any) => pin.lat != null && pin.lon != null
   );
@@ -170,7 +286,10 @@ async function handlePinsRequest(zipCode: string[], token?: string) {
 
   return NextResponse.json({
     pins,
-    total: result.count ?? normalizedRows.length,
+    total: results.reduce(
+      (sum, item) => sum + (item?.count ?? item?.data?.length ?? 0),
+      0
+    ),
     zip_code_options,
   });
 }

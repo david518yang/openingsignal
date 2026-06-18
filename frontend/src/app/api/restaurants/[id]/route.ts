@@ -14,6 +14,7 @@ import {
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { normalizeTier } from "@/lib/zip-limits";
 
 interface RestaurantEvidenceRow {
   id: string;
@@ -38,6 +39,39 @@ interface LeadPhotoRow {
   taken_at?: string | null;
   source_url_expires_at?: string | null;
   collected_at?: string | null;
+}
+
+type LeadVertical = "food" | "retail";
+type RequestSession = { userId: string; tier: unknown } | null;
+
+async function getRequestSession(token?: string): Promise<RequestSession> {
+  if (!token) return null;
+
+  const supabaseAuth = createServerClient(token);
+  const {
+    data: { user },
+    error: authError,
+  } = await supabaseAuth.auth.getUser(token);
+
+  if (authError || !user) return null;
+
+  const { data: profile, error: profileError } = await supabaseAuth
+    .from("profiles")
+    .select("tier")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (profileError) {
+    console.warn(
+      "[restaurants/detail] Failed to load profile tier:",
+      profileError.message
+    );
+  }
+
+  return {
+    userId: user.id,
+    tier: profile?.tier ?? null,
+  };
 }
 
 function canonicalEvidenceSource(source: string): string {
@@ -1017,12 +1051,27 @@ export async function GET(
 ) {
   try {
     const id = params.id;
+    const { searchParams } = new URL(_request.url);
+    const vertical: LeadVertical =
+      searchParams.get("vertical")?.trim() === "retail" ? "retail" : "food";
     const token = _request.headers.get("authorization")?.replace("Bearer ", "");
+    const requestSession =
+      vertical === "retail" ? await getRequestSession(token) : null;
+    const isAdmin = normalizeTier(requestSession?.tier) === "admin";
+
+    if (vertical === "retail" && !isAdmin) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    const leadTable =
+      vertical === "retail" ? "retail_leads_prod" : "restaurants_prod";
+    const evidenceTable =
+      vertical === "retail" ? "retail_evidence_prod" : "restaurant_evidence_prod";
 
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
     const supabaseServer = createServerClient(token);
     const { data, error } = await supabaseServer
-      .from("restaurants_prod")
+      .from(leadTable)
       .select(RESTAURANT_DETAIL_SELECT)
       .eq("id", id)
       .eq("display_eligible", true)
@@ -1037,7 +1086,7 @@ export async function GET(
 
     let mergedEvidence: Record<string, unknown> | null = null;
     const { data: evidenceRows, error: evidenceError } = await supabaseServer
-      .from("restaurant_evidence_prod")
+      .from(evidenceTable)
       .select("id, restaurant_id, source, raw_data, collected_at")
       .eq("restaurant_id", id)
       .order("collected_at", { ascending: false, nullsFirst: false });
@@ -1063,6 +1112,7 @@ export async function GET(
     const normalized = normalizeRestaurantRow(data, mergedEvidence ?? undefined);
     return NextResponse.json({
       ...normalized,
+      vertical,
       photos: photoRows,
     });
   } catch (e) {

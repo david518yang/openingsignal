@@ -39,14 +39,8 @@ import {
   X,
   Settings,
   LogOut,
-  Wine,
-  Sparkles,
   Store,
-  HardHat,
-  FileText,
-  Building2,
   RefreshCw,
-  Gavel,
   Bookmark,
   UserRound,
   DoorOpen,
@@ -99,6 +93,22 @@ type RestaurantEvidence = {
   };
   cub_entitlement?: unknown;
 } | null;
+
+type LeadVertical = "food" | "retail";
+
+function normalizeLeadVerticals(input: string[]): LeadVertical[] {
+  const values = new Set(input);
+  const next: LeadVertical[] = [];
+
+  if (values.has("food")) next.push("food");
+  if (values.has("retail")) next.push("retail");
+
+  return next.length > 0 ? next : ["food"];
+}
+
+function isDefaultLeadVerticals(verticals: LeadVertical[]): boolean {
+  return verticals.length === 1 && verticals[0] === "food";
+}
 
 function normalizeZipcodes(input: unknown): string[] {
   const raw = Array.isArray(input)
@@ -163,6 +173,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   }>({
     zip_code: [],
   });
+  const [selectedVerticals, setSelectedVerticals] = useState<LeadVertical[]>([
+    "food",
+  ]);
   const [filterOptions, setFilterOptions] = useState<{
     zip_code_options: string[];
   }>({
@@ -223,16 +236,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
-  const secondaryFilters = [
-    { key: 'newLeads' as const, label: 'New', icon: Sparkles, tooltip: 'Uncontacted restaurants - fresh opportunities' },
-    { key: 'nowOpen' as const, label: 'Now Open', icon: Store, tooltip: 'Already operational per Google Maps' },
-    { key: 'recentPermits' as const, label: 'Recent Permits', icon: HardHat, tooltip: 'Building permit issued in last 90 days' },
-    { key: 'recentFiling' as const, label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
-    { key: 'hasAlcoholLicense' as const, label: 'Alcohol', icon: Wine, tooltip: 'Has an alcohol license' },
-    { key: 'sosActive' as const, label: 'SOS Active', icon: Building2, tooltip: 'Active status with Secretary of State' },
-    { key: 'zoningFiling' as const, label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
-  ];
-
   // Recently Added Filter State
   const [showRecentlyAdded, setShowRecentlyAdded] = useState(false);
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<Set<string>>(
@@ -254,6 +257,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Plan/tier info for zip code limits
   const { userTier, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
   const [showLookupBanner, setShowLookupBanner] = useState(false);
+  const handleVerticalsChange = useCallback((values: string[]) => {
+    setSelectedVerticals(normalizeLeadVerticals(values));
+  }, []);
 
   // Analytics refs
   const debouncedTrack = useDebouncedTrack(500);
@@ -282,6 +288,15 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     }
     trackEvent("Sort Changed", { sort_option: sortBy });
   }, [sortBy]);
+
+  useEffect(() => {
+    if (userTier === "admin") return;
+    setSelectedVerticals((prev) =>
+      prev.includes("retail")
+        ? normalizeLeadVerticals(prev.filter((vertical) => vertical !== "retail"))
+        : prev
+    );
+  }, [userTier]);
 
   useEffect(() => {
     const resolveAvatarUrl = (user: ProfileLike): string | null => {
@@ -492,8 +507,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   // Helper to check if any filters are active
   const hasActiveQuickFilters = Object.values(quickFilters).some(Boolean);
+  const hasActiveVerticalFilter = !isDefaultLeadVerticals(selectedVerticals);
   const hasActiveFilters =
     selectedFilters.zip_code.length > 0 ||
+    hasActiveVerticalFilter ||
     showRecentlyAdded ||
     excludeNonCommercial ||
     hasActiveQuickFilters;
@@ -504,6 +521,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const activeFilterCount =
     selectedFilters.zip_code.length +
     activeQuickFilterCount +
+    (hasActiveVerticalFilter ? 1 : 0) +
     (showRecentlyAdded ? 1 : 0) +
     (excludeNonCommercial ? 1 : 0);
 
@@ -533,15 +551,24 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
         const zipFilters = selectedFilters.zip_code;
+        const verticalFilters = selectedVerticals;
 
         // Phase 1: Fetch lightweight pins for ALL restaurants (fast — no evidence)
         // and first page of detailed cards in parallel. Both endpoints need
         // the user's JWT now that restaurants_prod is RLS-locked to
         // `authenticated`.
         const [pinsData, cardsData] = await Promise.all([
-          api.getRestaurantPins({ zip_code: zipFilters }, accessToken),
+          api.getRestaurantPins(
+            { zip_code: zipFilters, vertical: verticalFilters },
+            accessToken
+          ),
           api.getRestaurants(
-            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters },
+            {
+              page: 1,
+              per_page: LEADS_PER_PAGE,
+              zip_code: zipFilters,
+              vertical: verticalFilters,
+            },
             accessToken
           ),
         ]);
@@ -549,7 +576,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         if (isCancelled) return;
 
         setPins(pinsData.pins);
-        setTotalRestaurants(pinsData.total);
+        setTotalRestaurants(cardsData.total);
         setRestaurants(cardsData.restaurants);
 
         // Set zip code filter options on initial load
@@ -578,7 +605,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved]);
+  }, [JSON.stringify(selectedFilters), JSON.stringify(selectedVerticals), isInitialZipcodesResolved]);
 
   // Deep-link: auto-select restaurant from ?id= query param
   useEffect(() => {
@@ -644,6 +671,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           page: nextServerPage,
           per_page: LEADS_PER_PAGE,
           zip_code: selectedFilters.zip_code,
+          vertical: selectedVerticals,
         },
         accessToken
       );
@@ -694,6 +722,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     setSelectedFilters((prev) => ({
       zip_code: prev.zip_code,
     }));
+    setSelectedVerticals(["food"]);
     setQuickFilters({
       // Primary filters
       notOpenYet: false,
@@ -737,7 +766,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         ? (await supabase.auth.getSession()).data.session
         : null;
       const accessToken = session?.access_token;
-      const hydrated = await api.getRestaurant(restaurant.id, accessToken);
+      const hydrated = await api.getRestaurant(
+        restaurant.id,
+        accessToken,
+        restaurant.vertical
+      );
       if (detailHydrationRequestRef.current !== requestId) return;
 
       setDetailPanelRestaurant((prev) => {
@@ -1440,6 +1473,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           mostRecentDate={mostRecentDate}
           userTier={userTier}
           userEmail={userEmail}
+          verticals={selectedVerticals}
+          onVerticalsChange={handleVerticalsChange}
           quickFilters={{
             newLeads: quickFilters.newLeads,
             nowOpen: quickFilters.nowOpen,
@@ -1788,11 +1823,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         />
                       </svg>
                       <span style={{ color: "#0B1215" }}>Filters</span>
-                      {(selectedFilters.zip_code.length > 0 || secondaryFilters.some(f => quickFilters[f.key]) || showRecentlyAdded) && (
+                      {activeFilterCount > 0 && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
-                          {selectedFilters.zip_code.length +
-                            secondaryFilters.filter(f => quickFilters[f.key]).length +
-                            (showRecentlyAdded ? 1 : 0)}
+                          {activeFilterCount}
                         </span>
                       )}
                     </Button>
@@ -1817,6 +1850,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       mostRecentDate={mostRecentDate}
                       userTier={userTier}
                       userEmail={userEmail}
+                      verticals={selectedVerticals}
+                      onVerticalsChange={handleVerticalsChange}
                       quickFilters={{
                         newLeads: quickFilters.newLeads,
                         nowOpen: quickFilters.nowOpen,

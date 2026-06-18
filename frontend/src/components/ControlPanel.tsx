@@ -19,12 +19,19 @@ import {
   Search,
   Sprout,
   Radar,
+  ShoppingBag,
 } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./ui/tooltip";
 import {
   Sheet,
   SheetContent,
@@ -64,6 +71,8 @@ interface ControlPanelProps {
   mostRecentDate?: string | null;
   userTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
   userEmail?: string | null;
+  verticals?: string[];
+  onVerticalsChange?: (values: string[]) => void;
   // Secondary quick filters
   quickFilters?: {
     newLeads: boolean;
@@ -260,6 +269,96 @@ function ZipUpgradeButton() {
   );
 }
 
+function VerticalFilter({
+  isAdmin,
+  value,
+  onChange,
+}: {
+  isAdmin: boolean;
+  value: string[];
+  onChange: (values: string[]) => void;
+}) {
+  const current = value.length > 0 ? value : ["food"];
+  const toggle = (key: "food" | "retail") => {
+    const next = current.includes(key)
+      ? current.filter((item) => item !== key)
+      : [...current, key];
+
+    onChange(next.length > 0 ? next : ["food"]);
+  };
+
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <label
+        className={cn(
+          "group flex min-h-12 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm transition-colors",
+          current.includes("food")
+            ? "border-slate-300 bg-slate-50 text-slate-950"
+            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+        )}
+      >
+        <Checkbox
+          checked={current.includes("food")}
+          onCheckedChange={() => toggle("food")}
+        />
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-slate-600 ring-1 ring-inset ring-slate-200 transition-colors group-hover:text-slate-900">
+          <Store className="h-3.5 w-3.5" />
+        </span>
+        <span className="min-w-0 flex-1 font-medium leading-tight">
+          Restaurants
+        </span>
+      </label>
+
+      {isAdmin ? (
+        <label
+          className={cn(
+            "group flex min-h-12 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm transition-colors",
+            current.includes("retail")
+              ? "border-amber-300 bg-amber-50/70 text-slate-950"
+              : "border-slate-200 bg-white text-slate-600 hover:border-amber-300"
+          )}
+        >
+          <Checkbox
+            checked={current.includes("retail")}
+            onCheckedChange={() => toggle("retail")}
+          />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-amber-700 ring-1 ring-inset ring-amber-200 transition-colors group-hover:text-amber-800">
+            <ShoppingBag className="h-3.5 w-3.5" />
+          </span>
+          <span className="min-w-0 flex-1 font-medium leading-tight">
+            Retail
+          </span>
+          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+            Experimental
+          </span>
+        </label>
+      ) : (
+        <TooltipProvider delayDuration={150}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                className="flex min-h-12 cursor-not-allowed select-none items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-muted-foreground opacity-70"
+                aria-disabled="true"
+              >
+                <Checkbox checked={false} disabled />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white text-slate-400 ring-1 ring-inset ring-slate-200">
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 font-medium leading-tight">
+                  Retail
+                </span>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="rounded bg-slate-900 px-2 py-1 text-xs text-white">
+              Coming soon
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+    </div>
+  );
+}
+
 function SelectedZipCodeGrid({
   zipCode,
   onZipCodeChange,
@@ -296,6 +395,8 @@ export function ControlPanel({
   mostRecentDate,
   userTier,
   userEmail,
+  verticals = ["food"],
+  onVerticalsChange,
   quickFilters,
   onQuickFilterChange,
   excludeNonCommercial = true,
@@ -336,6 +437,8 @@ export function ControlPanel({
   const isAtLimit = zipCode.length >= zipLimit;
   const showZipUpgradeCta =
     zipLimit === ZIP_UPGRADE_TRIGGER && zipCode.length >= ZIP_UPGRADE_TRIGGER;
+  const isAdmin = effectiveTier === "admin";
+  const handleVerticalsChange = onVerticalsChange ?? (() => {});
 
   const handleAddZipCodes = () => {
     const pasted = zipCodePaste.match(/(?<!\d)\d{5}(?!\d)/g) || [];
@@ -425,6 +528,21 @@ export function ControlPanel({
 
           <ScrollArea className="max-h-[calc(80vh-5.25rem)] px-4 py-4">
             <div className="space-y-3">
+              <div className="overflow-hidden rounded-lg border border-border">
+                <div className="border-b border-border bg-muted/50 p-3">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Industry
+                  </h3>
+                </div>
+                <div className="p-3">
+                  <VerticalFilter
+                    isAdmin={isAdmin}
+                    value={verticals}
+                    onChange={handleVerticalsChange}
+                  />
+                </div>
+              </div>
+
               {/* Stage filters — multi-select OR within stage category */}
               {quickFilters && onQuickFilterChange && (
                 <div className="space-y-2">
@@ -656,6 +774,17 @@ export function ControlPanel({
       {isOpen && !isMobile && (
         <div className="bg-white">
           <div className="space-y-4">
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-gray-900">
+                Industry
+              </h3>
+              <VerticalFilter
+                isAdmin={isAdmin}
+                value={verticals}
+                onChange={handleVerticalsChange}
+              />
+            </div>
+
             {/* Stage filters — top of the list, multi-select OR within stage */}
             {quickFilters && onQuickFilterChange && (
               <div className="space-y-2">
