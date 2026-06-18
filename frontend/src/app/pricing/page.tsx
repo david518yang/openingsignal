@@ -491,16 +491,6 @@ function PricingContent() {
               href={CALENDLY_DEMO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => {
-                if (session?.user?.email) {
-                  captureWarmLeadEvent({
-                    eventType: "demo.intent",
-                    source: "pricing_footer",
-                    email: session.user.email,
-                    intent: "demo",
-                  });
-                }
-              }}
               className="text-sm font-medium text-[#60675c] underline underline-offset-4 hover:text-[#17211c]"
             >
               Questions? Talk to sales

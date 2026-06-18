@@ -6,12 +6,17 @@ import {
   Headset,
   Layers,
   Mail,
-  Minus,
   Phone,
   Sparkles,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 type PricingTier = "pro" | "max" | "team";
@@ -42,10 +47,9 @@ interface PricingCardProps {
   hasReferral?: boolean;
 }
 
-type Capability = {
+type Feature = {
   label: string;
-  value: string;
-  meter: number;
+  icon: LucideIcon;
 };
 
 type TierConfig = {
@@ -133,27 +137,6 @@ const tiers: Record<PricingTier, TierConfig> = {
   },
 };
 
-function CapabilityMeter({ capability }: { capability: Capability }) {
-  return (
-    <li>
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[0.78rem] font-medium text-[#424a43]">
-          {capability.label}
-        </span>
-        <span className="text-right text-[0.72rem] font-semibold text-[#747b70]">
-          {capability.value}
-        </span>
-      </div>
-      <div className="mt-2 h-1.5 rounded-full bg-[#e3ddd2]">
-        <div
-          className="h-full rounded-full bg-[#18211c]"
-          style={{ width: `${capability.meter}%` }}
-        />
-      </div>
-    </li>
-  );
-}
-
 export default function PricingCard({
   tier,
   isAnnual,
@@ -182,7 +165,6 @@ export default function PricingCard({
     tierData.annualBilledTotalUsd ?? tierData.annualPrice * 12;
   const annualTotal = isTeam ? annualPerSeat * seats : annualPerSeat;
   const monthlyTeamTotal = tierData.monthlyPrice * seats;
-  const isInternalSalesUrl = calendlyUrl.startsWith("/");
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
   const hasActiveSubscription =
     !normalizedStatus ||
@@ -287,7 +269,7 @@ export default function PricingCard({
             />
           ))}
         </ul>
-      </div>
+      </CardContent>
 
       <div className="mt-5">
         <div className="mb-3 flex items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-normal text-[#747b70]">
@@ -344,11 +326,7 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.75rem] bg-[#17211c] py-2.5 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a
-              href={calendlyUrl}
-              target={isInternalSalesUrl ? undefined : "_blank"}
-              rel={isInternalSalesUrl ? undefined : "noopener noreferrer"}
-            >
+            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
               Talk to Sales
               <Headset className="h-4 w-4" />
             </a>
@@ -358,7 +336,7 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.75rem] bg-[#17211c] py-2.5 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={`/sign-up?intent=trial&plan=${tier}`}>
+            <a href="/sign-up">
               {hasReferral ? "Select plan" : "Start free month"}
               <ArrowUpRight className="h-4 w-4" />
             </a>
@@ -391,7 +369,7 @@ export default function PricingCard({
             Current subscribers keep their plan price if public pricing changes.
           </span>
         </p>
-      </div>
+      </CardFooter>
     </section>
   );
 }

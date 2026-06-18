@@ -349,11 +349,8 @@ export function RestaurantCardCompact({
   const leadStatusTone = getLeadStatusTone(restaurant, openingPill.status);
   const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
   const openingBadgeTooltip = (() => {
-    if (openingPill.status === "pre_open" && openingWindowText) {
+    if (openingWindowText) {
       return `Estimated opening window: ${openingWindowText}`;
-    }
-    if (openingPill.status === "other" && hasPastOpeningWindow && openingWindowText) {
-      return `Estimated opening window (${openingWindowText}) has passed.`;
     }
     return openingPill.tooltip;
   })();
@@ -406,7 +403,7 @@ export function RestaurantCardCompact({
         ? "Confirmed open"
         : "Newly open";
     }
-    if (openingWindowText && hasPastOpeningWindow) return "Window passed";
+    if (openingWindowText && hasPastOpeningWindow) return openingPill.label;
     if (openingWindowText) return `Opens ${openingWindowText}`;
     if (openingPill.status === "unsure" || openingPill.status === "other") {
       return "Timing unknown";

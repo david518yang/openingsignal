@@ -12,13 +12,8 @@ import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
-  ArrowRight,
   ArrowUpRight,
-  Brain,
   Calendar,
-  ClipboardCheck,
-  FileText,
-  PhoneCall,
   Radio,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
@@ -29,7 +24,6 @@ import {
   startTransition,
   useCallback,
   useEffect,
-  useRef,
   useState,
 } from "react";
 
@@ -95,45 +89,6 @@ const customerLogos = [
 ];
 
 function CustomerLogoStrip() {
-  const carouselLogos = [...customerLogos, ...customerLogos];
-  const logoTrackRef = useRef<HTMLDivElement | null>(null);
-  const speedFrameRef = useRef<number | null>(null);
-
-  const easeLogoSpeed = useCallback((targetRate: number) => {
-    const animation = logoTrackRef.current?.getAnimations()[0];
-    if (!animation) return;
-
-    if (speedFrameRef.current !== null) {
-      window.cancelAnimationFrame(speedFrameRef.current);
-    }
-
-    const startRate = animation.playbackRate || 1;
-    const startTime = performance.now();
-    const duration = 720;
-
-    const tick = (now: number) => {
-      const progress = Math.min((now - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      animation.playbackRate = startRate + (targetRate - startRate) * eased;
-
-      if (progress < 1) {
-        speedFrameRef.current = window.requestAnimationFrame(tick);
-      } else {
-        speedFrameRef.current = null;
-      }
-    };
-
-    speedFrameRef.current = window.requestAnimationFrame(tick);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (speedFrameRef.current !== null) {
-        window.cancelAnimationFrame(speedFrameRef.current);
-      }
-    };
-  }, []);
-
   return (
     <div className="mx-auto mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5 sm:mt-7 sm:max-w-[35rem] sm:gap-3">
       <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
@@ -480,7 +435,7 @@ export default function LandingPage() {
                   <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
                       type="button"
-                      onClick={() => startFreeTrial("hero")}
+                      onClick={() => openRestaurantMap("hero")}
                       className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <span className="lg:hidden">Start Free</span>
@@ -521,8 +476,8 @@ export default function LandingPage() {
                     </Button>
                   </div>
                 </div>
-                <CustomerLogoStrip />
               </div>
+              <CustomerLogoStrip />
             </div>
             <div className="relative h-[26.5rem] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] lg:hidden">
               {!isHeroMapReady ? (
