@@ -182,6 +182,7 @@ export default function PricingCard({
     tierData.annualBilledTotalUsd ?? tierData.annualPrice * 12;
   const annualTotal = isTeam ? annualPerSeat * seats : annualPerSeat;
   const monthlyTeamTotal = tierData.monthlyPrice * seats;
+  const isInternalSalesUrl = calendlyUrl.startsWith("/");
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
   const hasActiveSubscription =
     !normalizedStatus ||
@@ -343,7 +344,11 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.75rem] bg-[#17211c] py-2.5 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+            <a
+              href={calendlyUrl}
+              target={isInternalSalesUrl ? undefined : "_blank"}
+              rel={isInternalSalesUrl ? undefined : "noopener noreferrer"}
+            >
               Talk to Sales
               <Headset className="h-4 w-4" />
             </a>
@@ -353,7 +358,7 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.75rem] bg-[#17211c] py-2.5 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href="/sign-up">
+            <a href={`/sign-up?intent=trial&plan=${tier}`}>
               {hasReferral ? "Select plan" : "Start free month"}
               <ArrowUpRight className="h-4 w-4" />
             </a>
