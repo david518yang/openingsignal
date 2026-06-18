@@ -14,7 +14,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
   Check,
   Loader2,
   MapPin,
@@ -22,8 +21,8 @@ import {
 } from "lucide-react";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
+import CompanySelect from "@/components/onboarding/CompanySelect";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
 import { hasPaidAccess } from "@/lib/onboarding-routing";
@@ -422,18 +421,11 @@ function SurveyContent() {
             <Label htmlFor="company-name" className="font-semibold">
               Company name
             </Label>
-            <div className="relative">
-              <Building2 className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a9188]" />
-              <Input
-                id="company-name"
-                value={companyName}
-                onChange={(event) => setCompanyName(event.target.value)}
-                placeholder="Company name"
-                className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white pl-11 text-base"
-                disabled={isSubmitting}
-                required
-              />
-            </div>
+            <CompanySelect
+              value={companyName}
+              onChange={setCompanyName}
+              disabled={isSubmitting}
+            />
           </div>
         );
       case "territory":
