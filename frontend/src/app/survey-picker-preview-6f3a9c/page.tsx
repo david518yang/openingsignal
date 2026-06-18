@@ -4,15 +4,6 @@ import { useState } from "react";
 import CompanySelect from "@/components/onboarding/CompanySelect";
 import { Label } from "@/components/ui/label";
 
-const EXAMPLE_COMPANIES = [
-  "Resy (Amex)",
-  "Tock",
-  "OpenTable",
-  "US Foods",
-  "Restaurant365",
-  "ChowNow",
-];
-
 export default function SurveyPickerPreviewPage() {
   const [companyName, setCompanyName] = useState("");
 
@@ -39,19 +30,6 @@ export default function SurveyPickerPreviewPage() {
               Company name
             </Label>
             <CompanySelect value={companyName} onChange={setCompanyName} />
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            {EXAMPLE_COMPANIES.map((company) => (
-              <button
-                key={company}
-                type="button"
-                onClick={() => setCompanyName(company)}
-                className="rounded-full border border-[#ded7ca] bg-white px-3 py-2 text-sm font-semibold text-[#4f594f] transition-colors hover:border-[#c7bdad] hover:bg-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2"
-              >
-                {company}
-              </button>
-            ))}
           </div>
         </div>
       </section>
