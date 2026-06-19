@@ -22,7 +22,7 @@ import {
 import { Check, LogOut, Settings } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 function PricingContent() {
   const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
@@ -38,10 +38,12 @@ function PricingContent() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [hasReferral, setHasReferral] = useState(false);
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const openSettings = () => {
-    const nextParams = new URLSearchParams(searchParams.toString());
+    // Read live query at click-time (handler is client-only) instead of the
+    // useSearchParams() hook — that hook forces the whole page into client-side
+    // rendering, so the content can't SSR and LCP waits on hydration.
+    const nextParams = new URLSearchParams(window.location.search);
     nextParams.set("settings", "1");
     const nextQuery = nextParams.toString();
     router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
