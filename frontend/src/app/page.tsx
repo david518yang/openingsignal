@@ -401,7 +401,7 @@ export default function LandingPage() {
               ) : null}
             </div>
             <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))] lg:block" />
-            <div className="relative z-10 flex items-start justify-center px-0 pb-3 pt-0 lg:min-h-[44rem] lg:px-8 lg:pb-7 lg:pt-10">
+            <div className="relative z-10 flex flex-col items-center justify-start px-0 pb-3 pt-0 lg:min-h-[44rem] lg:px-8 lg:pb-7 lg:pt-10">
               <div className="relative isolate mx-auto flex w-full max-w-none flex-col items-center overflow-hidden rounded-[1.45rem] border border-[#e2d8ca]/80 bg-[#fffdf8]/86 px-2.5 py-6 text-center shadow-[0_18px_46px_rgba(36,42,38,0.11)] backdrop-blur-xl min-[390px]:px-3 min-[390px]:py-7 lg:max-w-[68rem] lg:rounded-[1.8rem] lg:border-[#e2d8ca] lg:bg-[#fffdf8]/92 lg:px-8 lg:py-7 lg:shadow-[0_22px_70px_rgba(36,42,38,0.16)] lg:backdrop-blur-2xl">
                 <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_102%,rgba(16,185,129,0.13),transparent_52%)]" />
                 <h1
