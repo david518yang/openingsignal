@@ -13,14 +13,19 @@ import {
 // larger box than the first one — that pins LCP to the initial paint instead of
 // letting a wider word rotate in ~1s later and reset it.
 const leadExamples = [
-  "Pre Open Leads",
-  "Newly Opened Leads",
-  "Opening Soon Leads",
-  "New Restaurant Leads",
-  "New Food Vendor Leads",
-  "New Catering Leads",
-  "Quick Service Leads",
-  "Full Service Leads",
+  "Pre Open Restaurants",
+  "Newly Opened Restaurants",
+  "Grand Opening Soon",
+  "Social Media Account Creation",
+  "Press Coverage New Local Dining",
+  "New Real Estate Developments",
+  "New Mobile Food Facilities",
+  "New Catering Operations",
+  "Quick Service Restaurants",
+  "Full Service Hospitality",
+  "Location/Brand Expansion",
+  "Franchise & Chain Opportunities",
+  "New Retail Store"
 ];
 
 const INTERVAL_MS = 3300;
