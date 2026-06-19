@@ -94,10 +94,8 @@ const customerLogos = [
   },
 ];
 
-// Duplicated so the marquee (-50% keyframe) loops seamlessly.
-const carouselLogos = [...customerLogos, ...customerLogos];
-
 function CustomerLogoStrip() {
+  // Duplicated so the marquee (-50% keyframe) loops seamlessly.
   const carouselLogos = [...customerLogos, ...customerLogos];
   const logoTrackRef = useRef<HTMLDivElement | null>(null);
   const speedFrameRef = useRef<number | null>(null);
