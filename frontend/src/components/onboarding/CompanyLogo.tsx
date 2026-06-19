@@ -1,9 +1,40 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { IconType } from "react-icons";
+import {
+  SiSquare,
+  SiOracle,
+  SiYelp,
+  SiAdp,
+  SiGusto,
+  SiPaychex,
+  SiWheniwork,
+  SiDoordash,
+  SiUbereats,
+  SiGrubhub,
+  SiQuickbooks,
+} from "react-icons/si";
 import type { Company } from "@/lib/company-catalog";
 
-type Source = "local" | "simpleicons" | "monogram";
+// Real brand glyphs bundled with react-icons (Simple Icons subset) — render
+// offline, no network. Keyed by catalog id; only brands that actually exist
+// in the package are listed (importing a missing one would break the build).
+const SI_ICONS: Record<string, IconType> = {
+  square: SiSquare,
+  "oracle-simphony": SiOracle,
+  "yelp-guest-manager": SiYelp,
+  adp: SiAdp,
+  gusto: SiGusto,
+  paychex: SiPaychex,
+  wheniwork: SiWheniwork,
+  doordash: SiDoordash,
+  ubereats: SiUbereats,
+  grubhub: SiGrubhub,
+  quickbooks: SiQuickbooks,
+};
+
+type Source = "local" | "si" | "monogram";
 
 function initials(name: string): string {
   const cleaned = name.replace(/\(.*?\)/g, " ").trim();
@@ -14,10 +45,9 @@ function initials(name: string): string {
 }
 
 /**
- * Renders a company's brand mark with a graceful fallback chain:
- *   local PNG -> Simple Icons CDN -> brand-colored monogram.
- * Any image load failure advances to the next source, so a missing asset or
- * wrong Simple Icons slug never shows a broken image.
+ * Renders a company's brand mark with a fully-offline fallback chain:
+ *   local PNG (/public/logos) -> bundled Simple Icons glyph -> branded chip.
+ * No runtime network dependency, so a mark always renders.
  */
 export default function CompanyLogo({
   company,
@@ -28,33 +58,29 @@ export default function CompanyLogo({
   size?: number;
   className?: string;
 }) {
-  const first: Source = company.logo
-    ? "local"
-    : company.icon
-      ? "simpleicons"
-      : "monogram";
+  const Glyph: IconType | undefined = SI_ICONS[company.id];
+  const hasGlyph = Glyph != null;
+  const first: Source = company.logo ? "local" : hasGlyph ? "si" : "monogram";
   const [source, setSource] = useState<Source>(first);
 
   // Reset when the company changes (component is reused across list rows).
   useEffect(() => setSource(first), [first]);
 
-  const advance = () => {
-    setSource((s) => {
-      if (s === "local" && company.icon) return "simpleicons";
-      return "monogram";
-    });
-  };
+  const box = { width: size, height: size } as const;
+  const brand = `#${company.brandColor}`;
 
-  const box = {
-    width: size,
-    height: size,
-  } as const;
-
+  // Branded gradient chip — the intentional look for brands without an open
+  // logo asset (regional distributors, niche payroll/scheduling tools).
   if (source === "monogram") {
     return (
       <span
-        className={`flex shrink-0 items-center justify-center rounded-[0.6rem] font-bold text-white ${className}`}
-        style={{ ...box, backgroundColor: `#${company.brandColor}`, fontSize: size * 0.36 }}
+        className={`flex shrink-0 items-center justify-center rounded-[0.6rem] font-bold text-white shadow-sm ${className}`}
+        style={{
+          ...box,
+          background: `linear-gradient(135deg, ${brand} 0%, ${brand}cc 55%, ${brand}99 100%)`,
+          fontSize: size * 0.34,
+          letterSpacing: "0.01em",
+        }}
         aria-hidden="true"
       >
         {initials(company.name)}
@@ -62,10 +88,16 @@ export default function CompanyLogo({
     );
   }
 
-  const src =
-    source === "local"
-      ? `/logos/${company.logo}`
-      : `https://cdn.simpleicons.org/${company.icon}/${company.brandColor}`;
+  if (source === "si" && Glyph) {
+    return (
+      <span
+        className={`flex shrink-0 items-center justify-center rounded-[0.6rem] bg-white ${className}`}
+        style={box}
+      >
+        <Glyph size={size * 0.62} color={brand} aria-hidden="true" />
+      </span>
+    );
+  }
 
   return (
     <span
@@ -74,9 +106,9 @@ export default function CompanyLogo({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        src={`/logos/${company.logo}`}
         alt={`${company.name} logo`}
-        onError={advance}
+        onError={() => setSource(hasGlyph ? "si" : "monogram")}
         style={{ maxWidth: "78%", maxHeight: "78%", objectFit: "contain" }}
         loading="lazy"
       />

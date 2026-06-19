@@ -98,7 +98,7 @@ export default function CompanySelect({
 
         {showDropdown ? (
           <ul
-            className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-20 max-h-[19rem] overflow-auto rounded-[0.95rem] border border-[#ded7ca] bg-white p-1.5 shadow-[0_18px_44px_rgba(36,42,38,0.16)]"
+            className="absolute left-0 right-0 top-[calc(100%+0.4rem)] z-20 max-h-[19rem] origin-top animate-in overflow-auto rounded-[0.95rem] border border-[#ded7ca] bg-white p-1.5 shadow-[0_18px_44px_rgba(36,42,38,0.16)] fade-in-0 slide-in-from-top-2 zoom-in-95 duration-200 ease-out"
             role="listbox"
           >
             {matches.map((company, i) => (
@@ -108,11 +108,13 @@ export default function CompanySelect({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(company)}
                   className={[
-                    "flex w-full items-center gap-3 rounded-[0.75rem] px-2.5 py-2 text-left transition-colors",
+                    "group flex w-full items-center gap-3 rounded-[0.75rem] px-2.5 py-2 text-left transition-colors duration-150",
                     i === active ? "bg-[#e8f8f1]" : "hover:bg-[#f6f1e9]",
                   ].join(" ")}
                 >
-                  <CompanyLogo company={company} size={36} />
+                  <span className="transition-transform duration-150 group-hover:scale-105">
+                    <CompanyLogo company={company} size={36} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-[#17211c]">
                       {company.name}
@@ -129,7 +131,7 @@ export default function CompanySelect({
       </div>
 
       {selected ? (
-        <div className="flex items-center gap-4 rounded-[0.95rem] border border-[#10B981] bg-[#e8f8f1] p-3">
+        <div className="flex animate-in items-center gap-4 rounded-[0.95rem] border border-[#10B981] bg-[#e8f8f1] p-3 fade-in-0 zoom-in-95 duration-200 ease-out">
           <CompanyLogo company={selected} size={52} className="border border-[#d6efe2]" />
           <div className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center text-center">
             <span className="truncate text-[1.05rem] font-semibold leading-tight text-[#116548]">

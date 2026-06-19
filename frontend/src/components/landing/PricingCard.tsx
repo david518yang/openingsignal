@@ -1,5 +1,6 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowUpRight,
   Check,
@@ -45,8 +46,28 @@ interface PricingCardProps {
 type Capability = {
   label: string;
   value: string;
+  /** 0–100 fill percentage for the meter bar */
   meter: number;
+  icon?: LucideIcon;
 };
+
+function CapabilityMeter({ capability }: { capability: Capability }) {
+  const pct = Math.max(0, Math.min(100, capability.meter));
+  return (
+    <li>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="font-medium text-[#4f594f]">{capability.label}</span>
+        <span className="font-semibold text-[#17211c]">{capability.value}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#ece5d8]">
+        <div
+          className="h-full rounded-full bg-[#10B981]"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </li>
+  );
+}
 
 type TierConfig = {
   name: string;

@@ -94,6 +94,9 @@ const customerLogos = [
   },
 ];
 
+// Duplicated so the marquee (-50% keyframe) loops seamlessly.
+const carouselLogos = [...customerLogos, ...customerLogos];
+
 function CustomerLogoStrip() {
   const carouselLogos = [...customerLogos, ...customerLogos];
   const logoTrackRef = useRef<HTMLDivElement | null>(null);
@@ -131,15 +134,8 @@ function CustomerLogoStrip() {
       <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
         Built for teams selling into restaurants
       </p>
-      <div
-        className="logo-carousel relative w-full overflow-hidden py-1"
-        onPointerEnter={() => easeLogoSpeed(0.38)}
-        onPointerLeave={() => easeLogoSpeed(1)}
-      >
-        <div
-          ref={logoTrackRef}
-          className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8"
-        >
+      <div className="logo-carousel relative w-full overflow-hidden py-1">
+        <div className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8">
           {carouselLogos.map((logo, index) => (
             <div
               className="flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 transition duration-200 hover:opacity-100 sm:min-w-[5.7rem]"
@@ -169,6 +165,10 @@ function CustomerLogoStrip() {
 
           .logo-carousel-track {
             animation: logoMarquee 22s linear infinite;
+          }
+
+          .logo-carousel:hover .logo-carousel-track {
+            animation-duration: 58s;
           }
 
           @keyframes logoMarquee {
