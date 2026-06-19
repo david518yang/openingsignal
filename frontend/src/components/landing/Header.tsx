@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Calendar, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
 import type { Session } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import {
   Sheet,
   SheetContent,
@@ -30,6 +32,8 @@ export default function Header({
     !hideMobileBrandUntilHeroPast,
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const trialHref = session ? "/restaurantmap" : "/sign-up?intent=trial&plan=pro";
+  const primaryCtaLabel = session ? "Open Map" : "Start Free Trial";
 
   useEffect(() => {
     let ticking = false;
@@ -114,13 +118,38 @@ export default function Header({
             </Link>
             <Button
               asChild
-              className="h-auto rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
+              variant="outline"
+              className="h-10 min-w-[8.6rem] rounded-lg border-[#d8d0c3] bg-[#fffdf8]/88 px-4 text-sm font-semibold text-[#303a33] shadow-sm hover:bg-white"
+            >
+              <a
+                href={CALENDLY_DEMO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="whitespace-nowrap"
+                onClick={() => {
+                  if (session?.user?.email) {
+                    captureWarmLeadEvent({
+                      eventType: "demo.intent",
+                      source: "header",
+                      email: session.user.email,
+                      intent: "demo",
+                    });
+                  }
+                }}
+              >
+                <Calendar size={15} />
+                Book Demo
+              </a>
+            </Button>
+            <Button
+              asChild
+              className="h-10 min-w-[10.25rem] rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
             >
               <Link
-                href={session ? "/restaurantmap" : "/sign-up"}
+                href={trialHref}
                 className="whitespace-nowrap"
               >
-                {session ? "Open Map" : "Get Started"}
+                {primaryCtaLabel}
                 <ArrowUpRight size={16} />
               </Link>
             </Button>
@@ -176,13 +205,38 @@ export default function Header({
               </Link>
               <Button
                 asChild
-                className="h-auto rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
+                variant="outline"
+                className="h-11 w-full rounded-lg border-[#d8d0c3] bg-[#fffdf8] px-5 text-sm font-semibold text-[#303a33]"
+              >
+                <a
+                  href={CALENDLY_DEMO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    if (session?.user?.email) {
+                      captureWarmLeadEvent({
+                        eventType: "demo.intent",
+                        source: "mobile_header",
+                        email: session.user.email,
+                        intent: "demo",
+                      });
+                    }
+                  }}
+                >
+                  <Calendar size={16} />
+                  Book Demo
+                </a>
+              </Button>
+              <Button
+                asChild
+                className="h-11 w-full rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
               >
                 <Link
-                  href={session ? "/restaurantmap" : "/sign-up"}
+                  href={trialHref}
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  {session ? "Open Map" : "Get Started"}
+                  {primaryCtaLabel}
                   <ArrowUpRight size={16} />
                 </Link>
               </Button>

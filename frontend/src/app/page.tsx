@@ -2,15 +2,23 @@
 
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
+import NewsletterCaptureToast from "@/components/landing/NewsletterCaptureToast";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
 import { useMobile } from "@/hooks/useMobile";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
+  ArrowRight,
   ArrowUpRight,
+  Brain,
   Calendar,
+  ClipboardCheck,
+  FileText,
+  PhoneCall,
   Radio,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
@@ -21,6 +29,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -85,21 +94,17 @@ const customerLogos = [
   },
 ];
 
+// Duplicated so the marquee (-50% keyframe) loops seamlessly.
+const carouselLogos = [...customerLogos, ...customerLogos];
+
 function CustomerLogoStrip() {
   return (
     <div className="mx-auto mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5 sm:mt-7 sm:max-w-[35rem] sm:gap-3">
       <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
         Built for teams selling into restaurants
       </p>
-      <div
-        className="logo-carousel relative w-full overflow-hidden py-1"
-        onPointerEnter={() => easeLogoSpeed(0.38)}
-        onPointerLeave={() => easeLogoSpeed(1)}
-      >
-        <div
-          ref={logoTrackRef}
-          className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8"
-        >
+      <div className="logo-carousel relative w-full overflow-hidden py-1">
+        <div className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8">
           {carouselLogos.map((logo, index) => (
             <div
               className="flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 transition duration-200 hover:opacity-100 sm:min-w-[5.7rem]"
@@ -129,6 +134,10 @@ function CustomerLogoStrip() {
 
           .logo-carousel-track {
             animation: logoMarquee 22s linear infinite;
+          }
+
+          .logo-carousel:hover .logo-carousel-track {
+            animation-duration: 58s;
           }
 
           @keyframes logoMarquee {
@@ -247,13 +256,26 @@ export default function LandingPage() {
   const handleHeroMapReady = useCallback(() => {
     setIsHeroMapReady(true);
   }, []);
-  const openRestaurantMap = useCallback(
+  const startFreeTrial = useCallback(
     (ctaLocation: string) => {
       trackEvent("CTA Clicked", {
         cta_text: "Start Free Trial",
         cta_location: ctaLocation,
       });
-      router.push(session ? "/restaurantmap" : "/sign-up");
+      if (session?.user?.email) {
+        captureWarmLeadEvent({
+          eventType: "trial.started",
+          source: ctaLocation,
+          email: session.user.email,
+          intent: "trial",
+          plan: "pro",
+        });
+      }
+      router.push(
+        session
+          ? "/onboarding/survey?intent=trial&plan=pro"
+          : "/sign-up?intent=trial&plan=pro"
+      );
     },
     [router, session],
   );
@@ -419,7 +441,7 @@ export default function LandingPage() {
                   <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
                       type="button"
-                      onClick={() => openRestaurantMap("hero")}
+                      onClick={() => startFreeTrial("hero")}
                       className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <span className="lg:hidden">Start Free</span>
@@ -435,7 +457,7 @@ export default function LandingPage() {
                       className="inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] border border-[#d8d0c3] bg-[#fffdf8] px-3 py-2.5 text-[0.82rem] font-semibold text-[#353c35] shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white lg:w-auto lg:min-w-[9rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <a
-                        href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                        href={CALENDLY_DEMO_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => {
@@ -443,6 +465,14 @@ export default function LandingPage() {
                             cta_text: "Book a Demo",
                             cta_location: "hero",
                           });
+                          if (session?.user?.email) {
+                            captureWarmLeadEvent({
+                              eventType: "demo.intent",
+                              source: "hero",
+                              email: session.user.email,
+                              intent: "demo",
+                            });
+                          }
                         }}
                       >
                         <Calendar size={16} />
@@ -480,10 +510,10 @@ export default function LandingPage() {
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <Button
                 type="button"
-                onClick={() => openRestaurantMap("final")}
+                onClick={() => startFreeTrial("final")}
                 className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
               >
-                Open RestaurantMap
+                Start Free Trial
                 <ArrowUpRight
                   size={16}
                   className="transition-transform duration-200 group-hover:translate-x-0.5"
@@ -495,7 +525,7 @@ export default function LandingPage() {
                 className="inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fbf8f2] px-6 py-3 text-sm font-semibold text-[#353c35] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
               >
                 <a
-                  href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                  href={CALENDLY_DEMO_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
@@ -503,6 +533,14 @@ export default function LandingPage() {
                       cta_text: "Talk to Sales",
                       cta_location: "final",
                     });
+                    if (session?.user?.email) {
+                      captureWarmLeadEvent({
+                        eventType: "demo.intent",
+                        source: "final_cta",
+                        email: session.user.email,
+                        intent: "demo",
+                      });
+                    }
                   }}
                 >
                   Talk to Sales
@@ -515,6 +553,7 @@ export default function LandingPage() {
       </main>
 
       <Footer />
+      <NewsletterCaptureToast />
     </div>
   );
 }

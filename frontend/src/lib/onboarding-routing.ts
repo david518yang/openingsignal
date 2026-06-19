@@ -13,11 +13,16 @@ export interface OnboardingProfileSnapshot {
 
 export type OnboardingRedirectReason =
   | "requires_pricing"
+  | "requires_profile"
   | "requires_onboarding"
   | "ready";
 
 export type OnboardingRedirectResult = {
-  destination: "/pricing" | "/onboarding/territory" | "/restaurantmap";
+  destination:
+    | "/onboarding/survey"
+    | "/pricing"
+    | "/onboarding/territory"
+    | "/restaurantmap";
   reason: OnboardingRedirectReason;
 };
 
@@ -51,10 +56,23 @@ export function hasZipcodes(zipcodes: unknown): boolean {
   });
 }
 
+export function hasCompletedTrialProfile(
+  profile: Pick<OnboardingProfileSnapshot, "industry" | "zipcodes"> | null | undefined
+): boolean {
+  return hasCompletedSurvey(profile?.industry) && hasZipcodes(profile?.zipcodes);
+}
+
 export function getPostAuthRedirectResult(
   profile: OnboardingProfileSnapshot | null | undefined
 ): OnboardingRedirectResult {
   if (!hasPaidAccess(profile)) {
+    if (!hasCompletedTrialProfile(profile)) {
+      return {
+        destination: "/onboarding/survey",
+        reason: "requires_profile",
+      };
+    }
+
     return {
       destination: "/pricing",
       reason: "requires_pricing",
@@ -62,7 +80,7 @@ export function getPostAuthRedirectResult(
   }
 
   // Paid users who haven't completed the onboarding survey go to territory setup
-  if (!hasCompletedSurvey(profile?.industry) || !hasZipcodes(profile?.zipcodes)) {
+  if (!hasCompletedTrialProfile(profile)) {
     return {
       destination: "/onboarding/territory",
       reason: "requires_onboarding",
@@ -77,6 +95,6 @@ export function getPostAuthRedirectResult(
 
 export function getPostAuthRedirect(
   profile: OnboardingProfileSnapshot | null | undefined
-): "/pricing" | "/onboarding/territory" | "/restaurantmap" {
+): "/onboarding/survey" | "/pricing" | "/onboarding/territory" | "/restaurantmap" {
   return getPostAuthRedirectResult(profile).destination;
 }
