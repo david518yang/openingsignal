@@ -9,18 +9,19 @@ import {
 } from "react";
 
 const leadExamples = [
-  "Preopen Leads",
-  "New Restaurant Openings",
-  "Tenant Improvement Buildouts",
-  "New Social Media Accounts",
-  "Mobile Food Facilities",
-  "Catering Operations",
-  "Quick Service Restaurants",
-  "Full Service Restaurants",
+  "Pre Open Leads",
+  "Newly Opened Leads",
+  "Opening Soon Leads",
+  "New Restaurant Leads",
+  "New Food Vendor Leads",
+  "New Catering Leads",
+  "Quick Service Leads",
+  "Full Service Leads",
 ];
 
 const INTERVAL_MS = 3300;
 const ROLL_MS = 280;
+const LINE_HEIGHT_EM = 1.18;
 
 function shuffleLeadExamples() {
   const next = [...leadExamples];
@@ -113,7 +114,7 @@ export default function TextPrism({
   return (
     <span
       aria-hidden="true"
-      className={`relative inline-block h-[1.12em] overflow-hidden whitespace-nowrap align-baseline leading-[1.12] transition-[width] duration-300 ease-out ${alignClass} ${className}`}
+      className={`relative inline-block h-[1.18em] overflow-hidden whitespace-nowrap align-baseline leading-[1.18] transition-[width] duration-300 ease-out ${alignClass} ${className}`}
       style={{
         width: activeWidth ? `${activeWidth}px` : undefined,
       }}
@@ -121,7 +122,7 @@ export default function TextPrism({
       <span
         className="block will-change-transform"
         style={{
-          transform: `translate3d(0, -${position * 1.12}em, 0)`,
+          transform: `translate3d(0, -${position * LINE_HEIGHT_EM}em, 0)`,
           transition: shouldAnimate
             ? `transform ${ROLL_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
             : "none",
@@ -129,7 +130,7 @@ export default function TextPrism({
       >
         {[...faces, faces[0]].map((text, index) => (
           <span
-            className={`block h-[1.12em] overflow-hidden leading-[1.12] ${alignClass}`}
+            className={`block h-[1.18em] overflow-hidden leading-[1.18] ${alignClass}`}
             key={`${text}-${index}`}
           >
             {text}
@@ -142,7 +143,7 @@ export default function TextPrism({
       >
         {faces.map((text, index) => (
           <span
-            className="inline-block whitespace-nowrap leading-[1.12]"
+            className="inline-block whitespace-nowrap leading-[1.18]"
             key={`measure-${text}`}
             ref={(node) => {
               measureRefs.current[index] = node;
