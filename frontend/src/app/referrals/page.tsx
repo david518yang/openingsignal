@@ -145,14 +145,9 @@ export default function ReferralsPage() {
     }
   };
 
-  if (!isLoaded) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-white">
-        <div className="animate-pulse text-sm text-slate-500">Loading...</div>
-      </div>
-    );
-  }
-
+  // No full-page gate on paid-status load — isLoaded isn't used in the body, and
+  // the session-dependent invite form + referral list already have their own
+  // loading states. Render the (static) page immediately so it SSRs.
   return (
     <div className="flex min-h-screen flex-col bg-white">
       <Header session={session} hasBanner={false} />

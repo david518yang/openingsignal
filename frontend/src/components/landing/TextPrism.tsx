@@ -8,15 +8,24 @@ import {
   useState,
 } from "react";
 
+// Index 0 is the LCP anchor: it's what paints first (SSR + first width
+// measurement). Keep the widest phrase here so no later rotation ever paints a
+// larger box than the first one — that pins LCP to the initial paint instead of
+// letting a wider word rotate in ~1s later and reset it.
 const leadExamples = [
-  "Pre Open Leads",
-  "Newly Opened Leads",
-  "Opening Soon Leads",
-  "New Restaurant Leads",
-  "New Food Vendor Leads",
-  "New Catering Leads",
-  "Quick Service Leads",
-  "Full Service Leads",
+  "Pre Open Restaurants",
+  "Newly Opened Restaurants",
+  "Grand Opening Soon",
+  "Social Media Account Creation",
+  "Press Coverage New Local Dining",
+  "New Real Estate Developments",
+  "New Mobile Food Facilities",
+  "New Catering Operations",
+  "Quick Service Restaurants",
+  "Full Service Hospitality",
+  "Location/Brand Expansion",
+  "Franchise & Chain Opportunities",
+  "New Retail Store"
 ];
 
 const INTERVAL_MS = 3300;
@@ -26,8 +35,10 @@ const LINE_HEIGHT_EM = 1.18;
 function shuffleLeadExamples() {
   const next = [...leadExamples];
 
-  for (let index = next.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
+  // Shuffle indices 1..n only — index 0 stays the widest phrase so it remains
+  // the first-painted (largest) word and keeps LCP pinned to the initial paint.
+  for (let index = next.length - 1; index > 1; index -= 1) {
+    const swapIndex = 1 + Math.floor(Math.random() * index);
     [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
   }
 

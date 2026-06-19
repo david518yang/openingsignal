@@ -117,6 +117,10 @@ function CustomerLogoStrip() {
                 height={logo.height}
                 src={logo.src}
                 width={logo.width}
+                // Displayed ~14-30px tall (max ~125px wide). Without `sizes`,
+                // next/image serves variants sized to the source width (up to
+                // 3840px), bloating transfer + decode. Cap the served variant.
+                sizes="(min-width: 640px) 128px, 96px"
               />
             </div>
           ))}

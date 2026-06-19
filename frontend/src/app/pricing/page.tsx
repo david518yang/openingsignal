@@ -22,7 +22,7 @@ import {
 import { Check, LogOut, Settings } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 function PricingContent() {
   const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
@@ -38,10 +38,12 @@ function PricingContent() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [hasReferral, setHasReferral] = useState(false);
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const openSettings = () => {
-    const nextParams = new URLSearchParams(searchParams.toString());
+    // Read live query at click-time (handler is client-only) instead of the
+    // useSearchParams() hook — that hook forces the whole page into client-side
+    // rendering, so the content can't SSR and LCP waits on hydration.
+    const nextParams = new URLSearchParams(window.location.search);
     nextParams.set("settings", "1");
     const nextQuery = nextParams.toString();
     router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
@@ -368,14 +370,10 @@ function PricingContent() {
     }
   };
 
-  if (!isLoaded || isLoggedIn === null) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-[#d4d7dd]">
-        <div className="animate-pulse text-slate-600">Loading...</div>
-      </div>
-    );
-  }
-
+  // Render the static marketing page immediately (it SSRs) instead of gating the
+  // whole thing on client-side auth/paid-status. Cards default to the logged-out
+  // CTA (isLoggedIn ?? false) and update in place once auth resolves — no spinner,
+  // no layout shift (CTA text swaps within the same-size button).
   return (
     <div className="flex min-h-screen flex-col bg-[#f5f0e8] text-[#18211c]">
       <Header session={session} hasBanner={false} />
@@ -443,7 +441,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
@@ -459,7 +457,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
@@ -477,7 +475,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
