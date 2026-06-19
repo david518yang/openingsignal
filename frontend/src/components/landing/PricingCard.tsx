@@ -7,9 +7,12 @@ import {
   Headset,
   Layers,
   Mail,
+  MapPin,
   Minus,
   Phone,
+  Plus,
   Sparkles,
+  Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +24,9 @@ interface PricingCardProps {
   tier: PricingTier;
   isAnnual: boolean;
   seats?: number;
+  onSeatsChange?: (seats: number) => void;
+  zones?: number;
+  onZonesChange?: (zones: number) => void;
   isFeatured?: boolean;
   featuredLabel?: string;
   onCheckout?: () => void;
@@ -50,24 +56,6 @@ type Capability = {
   meter: number;
   icon?: LucideIcon;
 };
-
-function CapabilityMeter({ capability }: { capability: Capability }) {
-  const pct = Math.max(0, Math.min(100, capability.meter));
-  return (
-    <li>
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="font-medium text-[#4f594f]">{capability.label}</span>
-        <span className="font-semibold text-[#17211c]">{capability.value}</span>
-      </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#ece5d8]">
-        <div
-          className="h-full rounded-full bg-[#10B981]"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </li>
-  );
-}
 
 type TierConfig = {
   name: string;
@@ -154,10 +142,93 @@ const tiers: Record<PricingTier, TierConfig> = {
   },
 };
 
+function CapabilityMeter({ capability }: { capability: Capability }) {
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[0.78rem] font-medium text-[#424a43]">
+          {capability.label}
+        </span>
+        <span className="text-right text-[0.72rem] font-semibold text-[#747b70]">
+          {capability.value}
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 rounded-full bg-[#e3ddd2]">
+        <div
+          className="h-full rounded-full bg-[#18211c]"
+          style={{ width: `${capability.meter}%` }}
+        />
+      </div>
+    </li>
+  );
+}
+
+function Stepper({
+  label,
+  icon: Icon,
+  value,
+  min,
+  max,
+  suffix,
+  onChange,
+}: {
+  label: string;
+  icon: LucideIcon;
+  value: number;
+  min: number;
+  max: number;
+  suffix: string;
+  onChange?: (value: number) => void;
+}) {
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
+  const set = (n: number) => onChange?.(clamp(n));
+  const btn =
+    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#d8d0c3] bg-white text-[#353c35] transition-colors hover:bg-[#fbf8f2] disabled:cursor-not-allowed disabled:opacity-40";
+
+  return (
+    <div className="rounded-[0.8rem] border border-[#eee7dc] bg-[#fbf8f2] px-3 py-2.5">
+      <div className="flex items-center gap-1.5 text-[0.72rem] font-semibold uppercase tracking-normal text-[#747b70]">
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        {label}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          className={btn}
+          onClick={() => set(value - 1)}
+          disabled={value <= min || !onChange}
+          aria-label={`Decrease ${label.toLowerCase()}`}
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+        <div className="text-center">
+          <span className="text-lg font-semibold leading-none text-[#17211c]">
+            {value}
+            {value >= max ? "+" : ""}
+          </span>
+          <span className="ml-1 text-xs font-medium text-[#697267]">{suffix}</span>
+        </div>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => set(value + 1)}
+          disabled={value >= max || !onChange}
+          aria-label={`Increase ${label.toLowerCase()}`}
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function PricingCard({
   tier,
   isAnnual,
   seats = 5,
+  onSeatsChange,
+  zones = 5,
+  onZonesChange,
   onCheckout,
   loading,
   isPaid,
@@ -238,16 +309,33 @@ export default function PricingCard({
         {isTeam ? (
           <>
             <div className="flex items-end gap-1.5">
-              <span className="text-[2.35rem] font-semibold leading-none tracking-normal text-[#17211c]">
-                ${isAnnual ? currentPrice : tierData.monthlyPrice}
-              </span>
-              <span className="pb-1.5 text-sm font-medium text-[#697267]">
-                /seat/mo
+              <span className="text-[2.1rem] font-semibold leading-none tracking-normal text-[#17211c]">
+                Contact sales
               </span>
             </div>
             <p className="mt-1 text-xs font-medium text-[#747b70]">
-              {billedText}
+              Custom pricing for your team size and coverage
             </p>
+            <div className="mt-4 grid gap-2.5">
+              <Stepper
+                label="People"
+                icon={Users}
+                value={seats}
+                min={tierData.minSeats ?? 1}
+                max={100}
+                suffix={seats === 1 ? "person" : "people"}
+                onChange={onSeatsChange}
+              />
+              <Stepper
+                label="Territory zones"
+                icon={MapPin}
+                value={zones}
+                min={1}
+                max={100}
+                suffix={zones === 1 ? "zone" : "zones"}
+                onChange={onZonesChange}
+              />
+            </div>
           </>
         ) : (
           <>
@@ -343,8 +431,13 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.75rem] bg-[#17211c] py-2.5 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
-              Talk to Sales
+            <a
+              href={`${calendlyUrl}${calendlyUrl.includes("?") ? "&" : "?"}seats=${seats}&zones=${zones}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onCheckout}
+            >
+              Contact sales
               <Headset className="h-4 w-4" />
             </a>
           </Button>

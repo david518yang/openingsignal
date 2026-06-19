@@ -14,14 +14,14 @@ This preview documents the landing page and pricing page changes in PR #25.
 
 The hero randomizes this list on first load, then loops through it:
 
-- Preopen Leads
-- New Restaurant Openings
-- Tenant Improvement Buildouts
-- New Social Media Accounts
-- Mobile Food Facilities
-- Catering Operations
-- Quick Service Restaurants
-- Full Service Restaurants
+- Pre Open Leads
+- Newly Opened Leads
+- Opening Soon Leads
+- New Restaurant Leads
+- New Food Vendor Leads
+- New Catering Leads
+- Quick Service Leads
+- Full Service Leads
 
 ## Landing Desktop
 
@@ -48,7 +48,7 @@ The hero randomizes this list on first load, then loops through it:
 
 - Mobile now prioritizes the headline and CTA without the desktop-only feature progression pill.
 - The mobile header wordmark stays hidden until the user scrolls past most of the hero, avoiding a repeated OpeningSignal wordmark above the main message.
-- The rotating lead line measures the active phrase and scales only when needed so longer examples fit inside the frosted hero panel.
+- The rotating lead line now uses shorter, lead-focused phrases with added vertical room so the rolling animation does not feel clipped.
 - The CTAs stay inline and proportionally sized, reducing vertical dead space.
 - Customer logos remain visible before the map, reinforcing the buyer audience without adding extra copy.
 - The RestaurantMap preview sits directly under the hero content and keeps the lead card visible in the lower portion of the map.
