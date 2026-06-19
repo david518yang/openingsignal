@@ -1,22 +1,18 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowUpRight,
   Check,
   Headset,
   Layers,
   Mail,
+  Minus,
   Phone,
   Sparkles,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 type PricingTier = "pro" | "max" | "team";
@@ -47,10 +43,31 @@ interface PricingCardProps {
   hasReferral?: boolean;
 }
 
-type Feature = {
+type Capability = {
   label: string;
-  icon: LucideIcon;
+  value: string;
+  /** 0–100 fill percentage for the meter bar */
+  meter: number;
+  icon?: LucideIcon;
 };
+
+function CapabilityMeter({ capability }: { capability: Capability }) {
+  const pct = Math.max(0, Math.min(100, capability.meter));
+  return (
+    <li>
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="font-medium text-[#4f594f]">{capability.label}</span>
+        <span className="font-semibold text-[#17211c]">{capability.value}</span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#ece5d8]">
+        <div
+          className="h-full rounded-full bg-[#10B981]"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </li>
+  );
+}
 
 type TierConfig = {
   name: string;
@@ -269,7 +286,7 @@ export default function PricingCard({
             />
           ))}
         </ul>
-      </CardContent>
+      </div>
 
       <div className="mt-5">
         <div className="mb-3 flex items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-normal text-[#747b70]">
@@ -369,7 +386,7 @@ export default function PricingCard({
             Current subscribers keep their plan price if public pricing changes.
           </span>
         </p>
-      </CardFooter>
+      </div>
     </section>
   );
 }

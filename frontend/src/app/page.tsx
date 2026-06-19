@@ -12,8 +12,13 @@ import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
+  ArrowRight,
   ArrowUpRight,
+  Brain,
   Calendar,
+  ClipboardCheck,
+  FileText,
+  PhoneCall,
   Radio,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
@@ -24,6 +29,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -88,21 +94,17 @@ const customerLogos = [
   },
 ];
 
+// Duplicated so the marquee (-50% keyframe) loops seamlessly.
+const carouselLogos = [...customerLogos, ...customerLogos];
+
 function CustomerLogoStrip() {
   return (
     <div className="mx-auto mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5 sm:mt-7 sm:max-w-[35rem] sm:gap-3">
       <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
         Built for teams selling into restaurants
       </p>
-      <div
-        className="logo-carousel relative w-full overflow-hidden py-1"
-        onPointerEnter={() => easeLogoSpeed(0.38)}
-        onPointerLeave={() => easeLogoSpeed(1)}
-      >
-        <div
-          ref={logoTrackRef}
-          className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8"
-        >
+      <div className="logo-carousel relative w-full overflow-hidden py-1">
+        <div className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8">
           {carouselLogos.map((logo, index) => (
             <div
               className="flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 transition duration-200 hover:opacity-100 sm:min-w-[5.7rem]"
@@ -132,6 +134,10 @@ function CustomerLogoStrip() {
 
           .logo-carousel-track {
             animation: logoMarquee 22s linear infinite;
+          }
+
+          .logo-carousel:hover .logo-carousel-track {
+            animation-duration: 58s;
           }
 
           @keyframes logoMarquee {
@@ -435,7 +441,7 @@ export default function LandingPage() {
                   <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
                       type="button"
-                      onClick={() => openRestaurantMap("hero")}
+                      onClick={() => startFreeTrial("hero")}
                       className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <span className="lg:hidden">Start Free</span>
