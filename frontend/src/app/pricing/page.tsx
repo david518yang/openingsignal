@@ -370,14 +370,10 @@ function PricingContent() {
     }
   };
 
-  if (!isLoaded || isLoggedIn === null) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-[#d4d7dd]">
-        <div className="animate-pulse text-slate-600">Loading...</div>
-      </div>
-    );
-  }
-
+  // Render the static marketing page immediately (it SSRs) instead of gating the
+  // whole thing on client-side auth/paid-status. Cards default to the logged-out
+  // CTA (isLoggedIn ?? false) and update in place once auth resolves — no spinner,
+  // no layout shift (CTA text swaps within the same-size button).
   return (
     <div className="flex min-h-screen flex-col bg-[#f5f0e8] text-[#18211c]">
       <Header session={session} hasBanner={false} />
@@ -445,7 +441,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
@@ -461,7 +457,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
@@ -479,7 +475,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
