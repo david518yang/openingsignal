@@ -98,6 +98,37 @@ const customerLogos = [
 const carouselLogos = [...customerLogos, ...customerLogos];
 
 function CustomerLogoStrip() {
+  const carouselLogos = [...customerLogos, ...customerLogos];
+  const logoTrackRef = useRef<HTMLDivElement | null>(null);
+  const speedFrameRef = useRef<number | null>(null);
+
+  const easeLogoSpeed = useCallback((targetRate: number) => {
+    const animation = logoTrackRef.current?.getAnimations()[0];
+    if (!animation) return;
+
+    if (speedFrameRef.current !== null) {
+      window.cancelAnimationFrame(speedFrameRef.current);
+    }
+
+    const startRate = animation.playbackRate || 1;
+    const startedAt = performance.now();
+    const durationMs = 450;
+
+    const step = (now: number) => {
+      const progress = Math.min((now - startedAt) / durationMs, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      animation.playbackRate = startRate + (targetRate - startRate) * eased;
+
+      if (progress < 1) {
+        speedFrameRef.current = window.requestAnimationFrame(step);
+      } else {
+        speedFrameRef.current = null;
+      }
+    };
+
+    speedFrameRef.current = window.requestAnimationFrame(step);
+  }, []);
+
   return (
     <div className="mx-auto mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5 sm:mt-7 sm:max-w-[35rem] sm:gap-3">
       <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
