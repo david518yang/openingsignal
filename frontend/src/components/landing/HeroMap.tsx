@@ -270,7 +270,7 @@ export function HeroMap({ onReady, variant = "preview" }: HeroMapProps) {
   const focusZoom = isMobile ? 9.1 : 9.45;
   const isBackground = variant === "background";
   const mapTargetOffset = useMemo<[number, number]>(
-    () => (isBackground ? [0, isMobile ? 305 : 360] : [0, 0]),
+    () => (isBackground ? [0, isMobile ? 305 : 245] : [0, 0]),
     [isBackground, isMobile],
   );
 
@@ -320,13 +320,11 @@ export function HeroMap({ onReady, variant = "preview" }: HeroMapProps) {
   useEffect(() => {
     if (!leads.length) return;
     setShowCard(true);
-    const hideTimer = window.setTimeout(() => setShowCard(false), 4000);
     const nextTimer = window.setTimeout(
       () => setActiveIndex((prev) => (prev + 1) % leads.length),
       4500,
     );
     return () => {
-      window.clearTimeout(hideTimer);
       window.clearTimeout(nextTimer);
     };
   }, [activeIndex, leads.length]);

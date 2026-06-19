@@ -389,7 +389,7 @@ export default function LandingPage() {
         role="main"
       >
         <section className="w-full px-3 pb-8 sm:px-6 sm:pb-12 lg:px-10 xl:px-14">
-          <div className="relative mx-auto max-w-[1240px] overflow-hidden bg-transparent lg:min-h-[44rem] lg:rounded-[2.35rem] lg:border lg:border-[#ded7ca] lg:bg-[#eef3ed] lg:shadow-[0_26px_76px_rgba(36,42,38,0.14)]">
+          <div className="relative mx-auto max-w-[1240px] overflow-hidden bg-transparent lg:min-h-[49rem] lg:rounded-[2.35rem] lg:border lg:border-[#ded7ca] lg:bg-[#eef3ed] lg:shadow-[0_26px_76px_rgba(36,42,38,0.14)]">
             <div className="absolute inset-0 hidden lg:block">
               {!isHeroMapReady ? (
                 <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
@@ -401,7 +401,7 @@ export default function LandingPage() {
               ) : null}
             </div>
             <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))] lg:block" />
-            <div className="relative z-10 flex flex-col items-center justify-start px-0 pb-3 pt-0 lg:min-h-[44rem] lg:px-8 lg:pb-7 lg:pt-10">
+            <div className="relative z-10 flex flex-col items-center justify-start px-0 pb-3 pt-0 lg:min-h-[49rem] lg:px-8 lg:pb-7 lg:pt-10">
               <div className="relative isolate mx-auto flex w-full max-w-none flex-col items-center overflow-hidden rounded-[1.45rem] border border-[#e2d8ca]/80 bg-[#fffdf8]/86 px-2.5 py-6 text-center shadow-[0_18px_46px_rgba(36,42,38,0.11)] backdrop-blur-xl min-[390px]:px-3 min-[390px]:py-7 lg:max-w-[68rem] lg:rounded-[1.8rem] lg:border-[#e2d8ca] lg:bg-[#fffdf8]/92 lg:px-8 lg:py-7 lg:shadow-[0_22px_70px_rgba(36,42,38,0.16)] lg:backdrop-blur-2xl">
                 <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_102%,rgba(16,185,129,0.13),transparent_52%)]" />
                 <h1
@@ -485,8 +485,8 @@ export default function LandingPage() {
                     </Button>
                   </div>
                 </div>
+                <CustomerLogoStrip />
               </div>
-              <CustomerLogoStrip />
             </div>
             <div className="relative h-[26.5rem] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] lg:hidden">
               {!isHeroMapReady ? (
