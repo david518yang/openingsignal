@@ -14,19 +14,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeDollarSign,
-  Briefcase,
-  ChefHat,
-  CreditCard,
+  Check,
   Loader2,
   MapPin,
-  Megaphone,
   Search,
-  ShoppingBag,
-  Truck,
-  Wine,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import CompanySelect from "@/components/onboarding/CompanySelect";
@@ -41,7 +33,6 @@ import type { Session } from "@supabase/supabase-js";
 type Option = {
   id: string;
   label: string;
-  icon?: LucideIcon;
 };
 
 type StepId =
@@ -62,14 +53,14 @@ type Step = {
 };
 
 const INDUSTRY_OPTIONS: Option[] = [
-  { id: "point-of-sale", label: "Point of sale", icon: CreditCard },
-  { id: "payment-tech", label: "Payments", icon: BadgeDollarSign },
-  { id: "food-distribution", label: "Food distribution", icon: Truck },
-  { id: "beverage-alcohol", label: "Alcohol/beverage", icon: Wine },
-  { id: "commercial-kitchen-equipment", label: "Kitchen equipment", icon: ChefHat },
-  { id: "marketing-loyalty", label: "Marketing/loyalty", icon: Megaphone },
-  { id: "online-ordering-delivery", label: "Ordering/delivery", icon: ShoppingBag },
-  { id: "professional-services", label: "Professional services", icon: Briefcase },
+  { id: "point-of-sale", label: "Point of sale" },
+  { id: "payment-tech", label: "Payments" },
+  { id: "food-distribution", label: "Food distribution" },
+  { id: "beverage-alcohol", label: "Alcohol/beverage" },
+  { id: "commercial-kitchen-equipment", label: "Kitchen equipment" },
+  { id: "marketing-loyalty", label: "Marketing/loyalty" },
+  { id: "online-ordering-delivery", label: "Ordering/delivery" },
+  { id: "professional-services", label: "Professional services" },
 ];
 
 const TIMING_OPTIONS: Option[] = [
@@ -197,26 +188,35 @@ function OptionGrid({
   onToggle: (id: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap justify-center gap-2">
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {options.map((option) => {
         const isSelected = selected.includes(option.id);
-        const Icon = option.icon;
         return (
           <button
             key={option.id}
             type="button"
             onClick={() => onToggle(option.id)}
             className={[
-              "inline-flex max-w-full items-center justify-center gap-2 rounded-full border px-3.5 py-2.5 text-sm font-semibold leading-5 transition-all",
-              "whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2",
+              "flex min-h-[3.25rem] w-full items-center justify-between gap-3 rounded-[0.95rem] border px-4 py-3 text-left text-sm font-semibold leading-5 transition-all",
+              "whitespace-normal break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2",
               isSelected
                 ? "border-[#10B981] bg-[#e8f8f1] text-[#116548] shadow-[inset_0_0_0_1px_rgba(16,185,129,0.16)]"
                 : "border-[#ded7ca] bg-white text-[#4f594f] hover:border-[#c7bdad] hover:bg-[#fffdf8]",
             ].join(" ")}
             aria-pressed={isSelected}
           >
-            {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
-            <span className="min-w-0 overflow-hidden text-ellipsis">{option.label}</span>
+            <span className="min-w-0">{option.label}</span>
+            <span
+              className={[
+                "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                isSelected
+                  ? "border-[#10B981] bg-[#10B981] text-white"
+                  : "border-[#d6cdbc] bg-[#fbf8f2] text-transparent",
+              ].join(" ")}
+              aria-hidden="true"
+            >
+              <Check className="h-3.5 w-3.5" />
+            </span>
           </button>
         );
       })}
