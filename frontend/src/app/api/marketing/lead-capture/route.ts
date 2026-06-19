@@ -88,7 +88,13 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({
+      success: true,
+      eventId: result.eventId,
+      storageStatus: result.storageStatus,
+      hubspotStatus: result.hubspot.status,
+      notificationStatuses: result.notificationStatuses,
+    });
   } catch (error) {
     console.error("Marketing lead capture failed:", error);
     return NextResponse.json(
