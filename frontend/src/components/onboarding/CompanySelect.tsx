@@ -86,7 +86,7 @@ export default function CompanySelect({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Start typing your company name"
+          placeholder="Start typing — e.g. Toast, Sysco, DoorDash"
           className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white pl-11 text-base"
           disabled={disabled}
           autoComplete="off"

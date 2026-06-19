@@ -89,12 +89,11 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        // Redirect based on tier: team goes to team onboarding, others go to territory setup
-        if (confirmedTier === "team") {
-          router.push("/onboarding/team");
-        } else {
-          router.push("/onboarding/territory");
-        }
+        const nextRoute =
+          confirmedTier === "team" ? "/onboarding/team" : "/onboarding/territory";
+        router.push(
+          `/onboarding/preferences?next=${encodeURIComponent(nextRoute)}`
+        );
       } catch (err) {
         console.error("Error processing checkout success:", err);
         trackEvent("Checkout Failed", { session_id: sessionId, error: err instanceof Error ? err.message : "processing_error" });

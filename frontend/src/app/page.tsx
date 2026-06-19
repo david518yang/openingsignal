@@ -97,35 +97,6 @@ const customerLogos = [
 function CustomerLogoStrip() {
   // Duplicated so the marquee (-50% keyframe) loops seamlessly.
   const carouselLogos = [...customerLogos, ...customerLogos];
-  const logoTrackRef = useRef<HTMLDivElement | null>(null);
-  const speedFrameRef = useRef<number | null>(null);
-
-  const easeLogoSpeed = useCallback((targetRate: number) => {
-    const animation = logoTrackRef.current?.getAnimations()[0];
-    if (!animation) return;
-
-    if (speedFrameRef.current !== null) {
-      window.cancelAnimationFrame(speedFrameRef.current);
-    }
-
-    const startRate = animation.playbackRate || 1;
-    const startedAt = performance.now();
-    const durationMs = 450;
-
-    const step = (now: number) => {
-      const progress = Math.min((now - startedAt) / durationMs, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      animation.playbackRate = startRate + (targetRate - startRate) * eased;
-
-      if (progress < 1) {
-        speedFrameRef.current = window.requestAnimationFrame(step);
-      } else {
-        speedFrameRef.current = null;
-      }
-    };
-
-    speedFrameRef.current = window.requestAnimationFrame(step);
-  }, []);
 
   return (
     <div className="mx-auto mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5 sm:mt-7 sm:max-w-[35rem] sm:gap-3">
@@ -230,10 +201,10 @@ function HeroSignalFlow() {
 
 function OpeningSignalHeroWordmark() {
   return (
-    <span className="inline-flex items-center gap-[0.2em] leading-none text-[#17211c]">
+    <span className="inline-flex items-center gap-[0.17em] leading-none text-[#17211c]">
       <svg
         aria-hidden="true"
-        className="h-[0.92em] w-[0.92em] shrink-0"
+        className="h-[0.88em] w-[0.88em] shrink-0 translate-y-[0.01em]"
         fill="none"
         stroke="currentColor"
         strokeLinecap="round"
@@ -266,9 +237,12 @@ function LiveCoverageBanner() {
           />
           <span className="min-w-0">
             <span className="font-semibold text-[#1d2520]">
-              Pre opening coverage:
+              Pre open + newly opened:
             </span>{" "}
-            LA, OC, SD, SF, SJ, Seattle, NYC
+            <span className="sm:hidden">LA, OC, SD, SF + more</span>
+            <span className="hidden sm:inline">
+              LA, OC, SD, SF, SJ, Seattle, NYC
+            </span>
           </span>
         </p>
       </div>
@@ -436,8 +410,8 @@ export default function LandingPage() {
                 <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_102%,rgba(16,185,129,0.13),transparent_52%)]" />
                 <h1
                   ref={heroHeadlineRef}
-                  aria-label="Find pre-opening leads on OpeningSignal"
-                  className="w-full max-w-full text-[1.5rem] font-semibold leading-[1.03] tracking-normal text-[#17211c] min-[390px]:text-[1.58rem] min-[430px]:text-[1.68rem] lg:max-w-[66rem] lg:text-[3.5rem] lg:leading-[1.04] xl:text-[3.78rem]"
+                  aria-label="Find pre open and newly opened restaurant leads on OpeningSignal"
+                  className="w-full max-w-full text-[1.56rem] font-semibold leading-[1.02] tracking-normal text-[#17211c] min-[390px]:text-[1.66rem] min-[430px]:text-[1.76rem] lg:max-w-[66rem] lg:text-[3.48rem] lg:leading-[1.04] xl:text-[3.66rem]"
                 >
                   <span className="block w-full text-center">
                     <span
@@ -458,7 +432,7 @@ export default function LandingPage() {
                       />
                     </span>
                   </span>
-                  <span className="mt-3 flex h-[1.08em] w-full items-center justify-center gap-x-[0.28em] whitespace-nowrap text-[1.02em] leading-none text-[#3f4841] lg:mt-1 lg:text-[0.76em]">
+                  <span className="mt-2.5 flex h-[1.08em] w-full items-center justify-center gap-x-[0.24em] whitespace-nowrap text-[0.94em] leading-none text-[#3f4841] lg:mt-1.5 lg:text-[0.82em]">
                     <span className="leading-none">on</span>
                     <OpeningSignalHeroWordmark />
                   </span>
@@ -468,8 +442,8 @@ export default function LandingPage() {
                 </div>
                 <div className="mt-4 grid w-full max-w-[44rem] items-center justify-items-center gap-3 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-6">
                   <p className="hidden max-w-[27rem] justify-self-start text-left text-[0.98rem] leading-[1.38] text-[#4e584f] lg:block lg:text-[1.01rem]">
-                    Monitor permits, licenses, social media, enriched contacts,
-                    and lead discovery.
+                    Monitor permits, licenses, social signals, and enriched
+                    contacts for pre open and newly opened restaurants.
                   </p>
                   <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
