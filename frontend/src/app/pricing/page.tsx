@@ -32,7 +32,8 @@ function PricingContent() {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [isAnnual, setIsAnnual] = useState(false);
-  const teamSeats = 5;
+  const [teamSeats, setTeamSeats] = useState(5);
+  const [teamZones, setTeamZones] = useState(5);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [hasReferral, setHasReferral] = useState(false);
@@ -173,6 +174,7 @@ function PricingContent() {
       plan_tier: tier,
       billing_cycle: isAnnual ? "annual" : "monthly",
       team_seats: tier === "team" ? teamSeats : 1,
+      team_zones: tier === "team" ? teamZones : undefined,
     });
 
     setLoading(true);
@@ -254,6 +256,7 @@ function PricingContent() {
           tier,
           billingCycle: isAnnual ? "annual" : "monthly",
           seats: tier === "team" ? teamSeats : undefined,
+          zones: tier === "team" ? teamZones : undefined,
           ref,
         }),
       });
@@ -465,6 +468,9 @@ function PricingContent() {
                 tier="team"
                 isAnnual={isAnnual}
                 seats={teamSeats}
+                onSeatsChange={setTeamSeats}
+                zones={teamZones}
+                onZonesChange={setTeamZones}
                 onCheckout={() => handleCheckout("team")}
                 loading={loading}
                 isPaid={isPaid}
