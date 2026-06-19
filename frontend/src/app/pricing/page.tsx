@@ -3,6 +3,9 @@
 import { Suspense, useState, useEffect, useRef } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { captureWarmLeadEvent } from "@/lib/marketing-capture";
+import { hasCompletedTrialProfile } from "@/lib/onboarding-routing";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import BillingToggle from "@/components/landing/BillingToggle";
@@ -29,7 +32,8 @@ function PricingContent() {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [isAnnual, setIsAnnual] = useState(false);
-  const teamSeats = 5;
+  const [teamSeats, setTeamSeats] = useState(5);
+  const [teamZones, setTeamZones] = useState(5);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [hasReferral, setHasReferral] = useState(false);
@@ -170,6 +174,7 @@ function PricingContent() {
       plan_tier: tier,
       billing_cycle: isAnnual ? "annual" : "monthly",
       team_seats: tier === "team" ? teamSeats : 1,
+      team_zones: tier === "team" ? teamZones : undefined,
     });
 
     setLoading(true);
@@ -192,12 +197,46 @@ function PricingContent() {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) {
-        setError("Please sign in to subscribe.");
         trackEvent("Checkout Failed", {
           plan_tier: tier,
           billing_cycle: isAnnual ? "annual" : "monthly",
           error: "unauthenticated",
         });
+        router.push(`/sign-up?intent=trial&plan=${tier}`);
+        setLoading(false);
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("company_name, industry, zipcodes")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+
+      if (session.user.email) {
+        captureWarmLeadEvent({
+          eventType: "checkout.intent",
+          source: "pricing",
+          email: session.user.email,
+          companyName:
+            typeof profile?.company_name === "string"
+              ? profile.company_name
+              : null,
+          intent: "trial",
+          plan: tier,
+          metadata: {
+            billing_cycle: isAnnual ? "annual" : "monthly",
+            has_completed_profile: hasCompletedTrialProfile(profile),
+          },
+        });
+      }
+
+      if (!hasCompletedTrialProfile(profile)) {
+        trackEvent("Checkout Interrupted For Survey", {
+          plan_tier: tier,
+          billing_cycle: isAnnual ? "annual" : "monthly",
+        });
+        router.push(`/onboarding/survey?intent=trial&plan=${tier}`);
         setLoading(false);
         return;
       }
@@ -217,6 +256,7 @@ function PricingContent() {
           tier,
           billingCycle: isAnnual ? "annual" : "monthly",
           seats: tier === "team" ? teamSeats : undefined,
+          zones: tier === "team" ? teamZones : undefined,
           ref,
         }),
       });
@@ -405,7 +445,7 @@ function PricingContent() {
                 subscriptionStatus={subscriptionStatus}
                 isLoggedIn={isLoggedIn}
                 onManageSubscription={handleManageSubscription}
-                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
               />
               <PricingCard
@@ -421,13 +461,16 @@ function PricingContent() {
                 subscriptionStatus={subscriptionStatus}
                 isLoggedIn={isLoggedIn}
                 onManageSubscription={handleManageSubscription}
-                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
               />
               <PricingCard
                 tier="team"
                 isAnnual={isAnnual}
                 seats={teamSeats}
+                onSeatsChange={setTeamSeats}
+                zones={teamZones}
+                onZonesChange={setTeamZones}
                 onCheckout={() => handleCheckout("team")}
                 loading={loading}
                 isPaid={isPaid}
@@ -436,7 +479,7 @@ function PricingContent() {
                 subscriptionStatus={subscriptionStatus}
                 isLoggedIn={isLoggedIn}
                 onManageSubscription={handleManageSubscription}
-                calendlyUrl="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+                calendlyUrl={CALENDLY_DEMO_URL}
                 hasReferral={hasReferral}
               />
             </div>
@@ -451,7 +494,7 @@ function PricingContent() {
           {/* Talk to Sales */}
           <div className="mt-6 text-center">
             <a
-              href="https://calendly.com/matt-openingsignal/openingsignal-demo-remote"
+              href={CALENDLY_DEMO_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm font-medium text-[#60675c] underline underline-offset-4 hover:text-[#17211c]"

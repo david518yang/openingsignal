@@ -35,13 +35,40 @@ type TelegramTarget = {
 };
 
 type OutboxTarget = {
-  key: "sos_pipeline_telegram" | "matt_openclaw_telegram";
+  key:
+    | "sos_pipeline_telegram"
+    | "matt_openclaw_telegram"
+    | "matt_jarvis_slack"
+    | "hubspot";
   label: string;
+};
+
+type SlackWebhookTarget = {
+  label: string;
+  webhookUrl: string | null;
+  requiredEnv: string;
+};
+
+export type WarmLeadNotificationPayload = {
+  eventId: string | null;
+  eventType: string;
+  source: string | null;
+  email: string | null;
+  name: string | null;
+  companyName: string | null;
+  phone: string | null;
+  pagePath: string | null;
+  userId: string | null;
+  plan: string | null;
+  intent: string | null;
+  hubspotStatus: string | null;
+  metadata?: Record<string, unknown>;
 };
 
 const TELEGRAM_MAX_TEXT_LENGTH = 4000;
 const TELEGRAM_SEND_TIMEOUT_MS = 15000;
 const CHECKOUT_NOTIFICATION_TOPIC = "checkout.completed";
+const WARM_LEAD_NOTIFICATION_TOPIC = "marketing.warm_lead";
 
 function cleanEnv(value: string | undefined) {
   const trimmed = value?.trim();
@@ -74,6 +101,22 @@ function checkoutNotificationOutboxEnabled() {
 
 function directTelegramNotificationsEnabled() {
   return booleanEnv("CHECKOUT_DIRECT_TELEGRAM_NOTIFICATIONS_ENABLED", false);
+}
+
+function warmLeadNotificationsEnabled() {
+  return booleanEnv("WARM_LEAD_NOTIFICATIONS_ENABLED", true);
+}
+
+function warmLeadNotificationOutboxEnabled() {
+  return booleanEnv("WARM_LEAD_NOTIFICATION_OUTBOX_ENABLED", true);
+}
+
+function directWarmLeadTelegramNotificationsEnabled() {
+  return booleanEnv("WARM_LEAD_DIRECT_TELEGRAM_NOTIFICATIONS_ENABLED", false);
+}
+
+function directWarmLeadSlackNotificationsEnabled() {
+  return booleanEnv("WARM_LEAD_DIRECT_SLACK_NOTIFICATIONS_ENABLED", false);
 }
 
 function formatMoney(amountInCents: number | null, currency: string | null) {
@@ -125,6 +168,41 @@ function formatCheckoutMessage(payload: CheckoutNotificationPayload) {
   return lines.filter(Boolean).join("\n");
 }
 
+function formatWarmLeadMessage(payload: WarmLeadNotificationPayload) {
+  const identity = [
+    payload.name,
+    payload.email ? `<${payload.email}>` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const metadata = payload.metadata ?? {};
+  const zipcodes = Array.isArray(metadata.zipcodes)
+    ? metadata.zipcodes.filter((zip): zip is string => typeof zip === "string")
+    : [];
+  const industries = Array.isArray(metadata.industry)
+    ? metadata.industry.filter((entry): entry is string => typeof entry === "string")
+    : [];
+
+  const lines = [
+    "OpeningSignal warm lead",
+    `Event: ${payload.eventType}`,
+    identity ? `Contact: ${identity}` : "Contact: anonymous",
+    payload.companyName ? `Company: ${payload.companyName}` : null,
+    payload.phone ? `Phone: ${payload.phone}` : null,
+    payload.plan ? `Plan: ${payload.plan}` : null,
+    payload.intent ? `Intent: ${payload.intent}` : null,
+    payload.source ? `Source: ${payload.source}` : null,
+    payload.pagePath ? `Page: ${payload.pagePath}` : null,
+    zipcodes.length > 0 ? `ZIPs: ${zipcodes.join(", ")}` : null,
+    industries.length > 0 ? `Industry: ${industries.join(", ")}` : null,
+    payload.hubspotStatus ? `HubSpot: ${payload.hubspotStatus}` : null,
+    payload.userId ? `User: ${payload.userId}` : null,
+    payload.eventId ? `Event ID: ${payload.eventId}` : null,
+  ];
+
+  return lines.filter(Boolean).join("\n");
+}
+
 function getTelegramTargets(): TelegramTarget[] {
   return [
     {
@@ -143,10 +221,33 @@ function getTelegramTargets(): TelegramTarget[] {
   ];
 }
 
+function getSlackWebhookTargets(): SlackWebhookTarget[] {
+  return [
+    {
+      label: "matt jarvis slack",
+      webhookUrl: firstEnv(
+        "SLACK_WARM_LEAD_WEBHOOK_URL",
+        "MATT_JARVIS_SLACK_WEBHOOK_URL",
+        "SLACK_WEBHOOK_URL"
+      ),
+      requiredEnv:
+        "SLACK_WARM_LEAD_WEBHOOK_URL/MATT_JARVIS_SLACK_WEBHOOK_URL",
+    },
+  ];
+}
+
 function getOutboxTargets(): OutboxTarget[] {
   return [
     { key: "sos_pipeline_telegram", label: "sos-pipeline telegram outbox" },
     { key: "matt_openclaw_telegram", label: "matt openclaw telegram outbox" },
+  ];
+}
+
+function getWarmLeadOutboxTargets(): OutboxTarget[] {
+  return [
+    { key: "matt_openclaw_telegram", label: "matt openclaw telegram outbox" },
+    { key: "matt_jarvis_slack", label: "matt jarvis slack outbox" },
+    { key: "hubspot", label: "hubspot sync outbox" },
   ];
 }
 
@@ -208,6 +309,62 @@ async function enqueueCheckoutNotifications(
   }
 }
 
+async function enqueueWarmLeadNotifications(
+  payload: WarmLeadNotificationPayload,
+  message: string
+): Promise<NotificationDeliveryResult[]> {
+  if (!warmLeadNotificationOutboxEnabled()) {
+    return [
+      {
+        target: "warm lead notification outbox",
+        status: "skipped",
+        reason: "WARM_LEAD_NOTIFICATION_OUTBOX_ENABLED is disabled",
+      },
+    ];
+  }
+
+  const targets = getWarmLeadOutboxTargets();
+  const eventKey = payload.eventId ?? `${payload.eventType}:${payload.email ?? "anonymous"}`;
+  const rows = targets.map((target) => ({
+    topic: WARM_LEAD_NOTIFICATION_TOPIC,
+    target: target.key,
+    dedupe_key: `${WARM_LEAD_NOTIFICATION_TOPIC}:${eventKey}:${target.key}`,
+    checkout_session_id: null,
+    user_id: payload.userId,
+    stripe_customer_id: null,
+    stripe_subscription_id: null,
+    message,
+    payload: {
+      ...payload,
+      notificationTarget: target.key,
+    },
+  }));
+
+  try {
+    const supabase = createServiceRoleClient();
+    const { error } = await supabase
+      .from("internal_notification_deliveries")
+      .upsert(rows, { onConflict: "dedupe_key", ignoreDuplicates: true });
+
+    if (error) {
+      return targets.map((target) => ({
+        target: target.label,
+        status: "failed",
+        reason: error.message,
+      }));
+    }
+
+    return targets.map((target) => ({ target: target.label, status: "queued" }));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return targets.map((target) => ({
+      target: target.label,
+      status: "failed",
+      reason,
+    }));
+  }
+}
+
 async function sendTelegramMessage(
   target: TelegramTarget,
   message: string
@@ -244,6 +401,37 @@ async function sendTelegramMessage(
       target: target.label,
       status: "failed",
       reason: `telegram ${response.status}: ${body.slice(0, 300)}`,
+    };
+  }
+
+  return { target: target.label, status: "sent" };
+}
+
+async function sendSlackMessage(
+  target: SlackWebhookTarget,
+  message: string
+): Promise<NotificationDeliveryResult> {
+  if (!target.webhookUrl) {
+    return {
+      target: target.label,
+      status: "skipped",
+      reason: `missing ${target.requiredEnv}`,
+    };
+  }
+
+  const response = await fetch(target.webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(TELEGRAM_SEND_TIMEOUT_MS),
+    body: JSON.stringify({ text: message }),
+  });
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    return {
+      target: target.label,
+      status: "failed",
+      reason: `slack ${response.status}: ${body.slice(0, 300)}`,
     };
   }
 
@@ -288,6 +476,72 @@ export async function notifyCheckoutCompleted(
           : String(result.reason),
     };
   });
+
+  return [...queuedResults, ...directResults];
+}
+
+export async function notifyWarmLeadEvent(
+  payload: WarmLeadNotificationPayload
+): Promise<NotificationDeliveryResult[]> {
+  if (!warmLeadNotificationsEnabled()) {
+    return [
+      {
+        target: "warm lead notifications",
+        status: "skipped",
+        reason: "WARM_LEAD_NOTIFICATIONS_ENABLED is disabled",
+      },
+    ];
+  }
+
+  const message = formatWarmLeadMessage(payload);
+  const queuedResults = await enqueueWarmLeadNotifications(payload, message);
+  const directResults: NotificationDeliveryResult[] = [];
+
+  if (directWarmLeadTelegramNotificationsEnabled()) {
+    const targets = getTelegramTargets();
+    const deliveries = await Promise.allSettled(
+      targets.map((target) => sendTelegramMessage(target, message))
+    );
+
+    directResults.push(
+      ...deliveries.map((result, index) => {
+        if (result.status === "fulfilled") return result.value;
+
+        const target = targets[index];
+        return {
+          target: target?.label ?? "unknown telegram target",
+          status: "failed" as const,
+          reason:
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+        };
+      })
+    );
+  }
+
+  if (directWarmLeadSlackNotificationsEnabled()) {
+    const targets = getSlackWebhookTargets();
+    const deliveries = await Promise.allSettled(
+      targets.map((target) => sendSlackMessage(target, message))
+    );
+
+    directResults.push(
+      ...deliveries.map((result, index) => {
+        if (result.status === "fulfilled") return result.value;
+
+        const target = targets[index];
+        return {
+          target: target?.label ?? "unknown slack target",
+          status: "failed" as const,
+          reason:
+            result.reason instanceof Error
+              ? result.reason.message
+              : String(result.reason),
+        };
+      })
+    );
+  }
 
   return [...queuedResults, ...directResults];
 }

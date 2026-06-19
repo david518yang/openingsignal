@@ -28,6 +28,8 @@ export default function AuthCallbackClient() {
     // Check for ?next= deep-link parameter
     const callbackUrl = new URL(window.location.href);
     const nextUrl = callbackUrl.searchParams.get("next");
+    const intent = callbackUrl.searchParams.get("intent") || "trial";
+    const plan = callbackUrl.searchParams.get("plan") || "pro";
 
     const handleSessionRedirect = async (session: Session) => {
       // Detect new user: on first sign-up, created_at and last_sign_in_at are
@@ -78,7 +80,11 @@ export default function AuthCallbackClient() {
       // Honour deep-link redirect if user is fully onboarded
       const finalDestination =
         nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
-      router.replace(finalDestination);
+      router.replace(
+        finalDestination === "/onboarding/survey"
+          ? `${finalDestination}?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+          : finalDestination
+      );
     };
 
     const handleCallback = async () => {

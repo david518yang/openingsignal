@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
@@ -36,6 +36,10 @@ export function SignUpForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const intent = searchParams.get("intent") || "trial";
+  const plan = searchParams.get("plan") || "pro";
+  const onboardingHref = `/onboarding/survey?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`;
 
   useTrackOnMount("Signup Form Viewed");
 
@@ -53,7 +57,9 @@ export function SignUpForm({
       }
 
       const appUrl = getPublicAppUrl();
-      const emailRedirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
+      const emailRedirectTo = appUrl
+        ? `${appUrl}/auth/callback?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+        : undefined;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -67,7 +73,7 @@ export function SignUpForm({
       }
 
       // If auto-confirm is enabled, we may already have a session.
-      // Create profile and send them to pricing to complete checkout.
+      // Create profile and collect pre-checkout context before Stripe.
       if (data?.session) {
         await initializeUserProfile(
           data.session.user.id,
@@ -87,7 +93,7 @@ export function SignUpForm({
           email: data.session.user.email,
         });
 
-        router.push("/pricing");
+        router.push(onboardingHref);
         return;
       }
 
@@ -118,7 +124,9 @@ export function SignUpForm({
       }
 
       const appUrl = getPublicAppUrl();
-      const redirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
+      const redirectTo = appUrl
+        ? `${appUrl}/auth/callback?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+        : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {

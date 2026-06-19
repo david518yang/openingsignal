@@ -64,9 +64,7 @@ import {
   getRestaurantOpeningPill,
   getRestaurantOpeningDateCandidate,
   isRestaurantOpeningWithinDays,
-  isRestaurantOpeningWindowPast,
   isRestaurantNowOpen,
-  isPreOperationalStatus,
 } from "@/lib/opening-estimate";
 import { restaurantSignalMatches } from "@/lib/restaurant-signals";
 import { SearchBar } from "@/components/shared/SearchBar";
@@ -1106,12 +1104,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       if (!allowedStatuses.has(openingStatus)) {
         return false;
       }
-
-      // Guard against stale past-window leads whose pre-open status was
-      // inferred from the opening window alone. Restaurants with an explicit
-      // not-open operational_status should always pass, including legacy names.
-      const opStatus = (restaurant as unknown as Record<string, unknown>).operational_status;
-      if (!isPreOperationalStatus(opStatus) && isRestaurantOpeningWindowPast(restaurant)) return false;
     }
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
