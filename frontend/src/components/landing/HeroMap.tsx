@@ -270,7 +270,7 @@ export function HeroMap({ onReady, variant = "preview" }: HeroMapProps) {
   const focusZoom = isMobile ? 9.1 : 9.45;
   const isBackground = variant === "background";
   const mapTargetOffset = useMemo<[number, number]>(
-    () => (isBackground ? [0, isMobile ? 305 : 245] : [0, 0]),
+    () => (isBackground ? [0, isMobile ? 305 : 430] : [0, 0]),
     [isBackground, isMobile],
   );
 
@@ -433,19 +433,18 @@ export function HeroMap({ onReady, variant = "preview" }: HeroMapProps) {
           >
             <Layer {...backgroundMarkerLayer} />
           </Source>
-          {leads.map((lead) => (
-            <Marker
-              key={`marker-${lead.id}`}
-              longitude={lead.coordinates.longitude}
-              latitude={lead.coordinates.latitude}
-              anchor="center"
-            >
-              <MapMarkerPin
-                status={lead.status}
-                isActive={lead.id === activeLead.id}
-              />
-            </Marker>
-          ))}
+          {leads
+            .filter((lead) => lead.id !== activeLead.id)
+            .map((lead) => (
+              <Marker
+                key={`marker-${lead.id}`}
+                longitude={lead.coordinates.longitude}
+                latitude={lead.coordinates.latitude}
+                anchor="center"
+              >
+                <MapMarkerPin status={lead.status} isActive={false} />
+              </Marker>
+            ))}
           <AnimatePresence mode="wait">
             {showCard ? (
               <Marker
@@ -460,6 +459,14 @@ export function HeroMap({ onReady, variant = "preview" }: HeroMapProps) {
               </Marker>
             ) : null}
           </AnimatePresence>
+          <Marker
+            key={`active-marker-${activeLead.id}`}
+            longitude={activeLead.coordinates.longitude}
+            latitude={activeLead.coordinates.latitude}
+            anchor="center"
+          >
+            <MapMarkerPin status={activeLead.status} isActive />
+          </Marker>
         </Map>
       </div>
 
