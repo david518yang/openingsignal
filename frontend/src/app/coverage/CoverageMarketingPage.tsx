@@ -547,21 +547,6 @@ function isCoverageMapReady(map: mapboxgl.Map) {
   );
 }
 
-function readoutForSelection({
-  activeCount,
-  area,
-  activeTerritory,
-}: {
-  activeCount: number;
-  area: CoverageArea;
-  activeTerritory: CoverageTerritory | undefined;
-}) {
-  if (activeTerritory) {
-    return `${activeTerritory.name} · ${activeCount.toLocaleString()} ZIP areas`;
-  }
-  return `${area.territories.length} areas · ${area.zipPoints.length.toLocaleString()} ZIP areas`;
-}
-
 function Icon({ name }: { name: "mail" | "store" }) {
   const common = {
     fill: "none",
@@ -632,12 +617,6 @@ export default function CoverageMarketingPage() {
     }
     return new Set<string>();
   }, [activeTerritory, selectedArea]);
-  const readout = readoutForSelection({
-    activeCount: activeZips.size,
-    activeTerritory,
-    area: selectedArea,
-  });
-
   useEffect(() => {
     const checkSession = async () => {
       const supabase = getSupabaseClient();
@@ -738,11 +717,6 @@ export default function CoverageMarketingPage() {
               onTerritoryClick={focusTerritoryById}
               onTerritoryHover={previewTerritoryById}
             />
-            <div className={styles.mapOverlay}>
-              <span>{selectedState.label}</span>
-              <strong>{displayCountyName(selectedArea)}</strong>
-              <em>{readout}</em>
-            </div>
           </div>
 
           <aside className={styles.controlPanel}>
