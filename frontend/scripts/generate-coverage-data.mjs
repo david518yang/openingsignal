@@ -724,23 +724,26 @@ function combineGeoJsonGeometries(features) {
   };
 }
 
-function isSanFranciscoOffshoreBbox(areaName, bbox) {
-  return areaName === "San Francisco County" && bbox?.[2] < -122.7;
+function isOffshoreCoverageBbox(areaName, bbox) {
+  if (!bbox) return false;
+  if (areaName === "San Francisco County") return bbox[2] < -122.7;
+  if (areaName === "Los Angeles County") return bbox[3] < 33.6;
+  return false;
 }
 
 function filterGeoJsonGeometryForArea(areaName, geometry) {
-  if (!geometry || areaName !== "San Francisco County") return geometry;
+  if (!geometry) return geometry;
 
   if (geometry.type === "Polygon") {
     const bbox = bboxFromGeometry(geometry);
-    return isSanFranciscoOffshoreBbox(areaName, bbox) ? null : geometry;
+    return isOffshoreCoverageBbox(areaName, bbox) ? null : geometry;
   }
 
   if (geometry.type !== "MultiPolygon") return geometry;
 
   const polygons = geometry.coordinates.filter((polygon) => {
     const bbox = bboxFromGeometry({ type: "Polygon", coordinates: polygon });
-    return !isSanFranciscoOffshoreBbox(areaName, bbox);
+    return !isOffshoreCoverageBbox(areaName, bbox);
   });
 
   if (polygons.length === geometry.coordinates.length) return geometry;
@@ -753,12 +756,12 @@ function filterGeoJsonGeometryForArea(areaName, geometry) {
 }
 
 function filterEsriGeometryForArea(areaName, geometry) {
-  if (!geometry || areaName !== "San Francisco County") return geometry;
+  if (!geometry) return geometry;
   if (!Array.isArray(geometry.rings)) return geometry;
 
   const rings = geometry.rings.filter((ring) => {
     const bbox = bboxFromGeometry({ rings: [ring] });
-    return !isSanFranciscoOffshoreBbox(areaName, bbox);
+    return !isOffshoreCoverageBbox(areaName, bbox);
   });
 
   if (rings.length === geometry.rings.length) return geometry;

@@ -1,7 +1,6 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
 import {
   type CSSProperties,
   useEffect,
@@ -9,13 +8,16 @@ import {
   useRef,
   useState,
 } from "react";
+import type { Session } from "@supabase/supabase-js";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import Header from "@/components/landing/Header";
 import {
   coverageAreas,
   type CoverageArea,
   type CoverageTerritory,
 } from "@/components/landing/coverage-data";
+import { getSupabaseClient } from "@/lib/supabase-client";
 import styles from "./coverage.module.css";
 
 type BBox = [number, number, number, number];
@@ -246,12 +248,10 @@ const sourceLogos: SourceLogo[] = [
   sourceLogo("Roseville", "/icons/sources/roseville.png", ["Roseville"]),
   sourceLogo("Folsom", "/icons/sources/folsom.png", ["Folsom"]),
   sourceLogo("Elk Grove", "/icons/sources/elk-grove.png", ["Elk Grove"]),
-  sourceLogo("NYC", "/icons/sources/nyc.png", [
-    "NYC DOB",
-    "NYC DOHMH",
-    "NYC Planning",
-    "NYC Business Portal",
-  ]),
+  sourceLogo("DOB", "/icons/sources/nyc.png", ["NYC DOB"]),
+  sourceLogo("Health", "/icons/sources/ny-state.png", ["NYC DOHMH"]),
+  sourceLogo("Planning", "/icons/planning.png", ["NYC Planning"]),
+  sourceLogo("NYC Biz", "/icons/sources/nyc.png", ["NYC Business Portal"]),
   sourceLogo("NY DOS", "/icons/sources/dos-new-york.png", ["NYS DOS"]),
   sourceLogo("NYS SLA", "/icons/sources/nys-sla.png", ["NYS SLA"]),
   sourceLogo("Nashville", "/icons/sources/nashville.png", [
@@ -382,7 +382,7 @@ function previewZipsForTerritory(
       return aDistance - bDistance || a.zip.localeCompare(b.zip);
     })
     .map((point) => point.zip);
-  const visibleZips = zips.slice(0, 4);
+  const visibleZips = zips.slice(0, 3);
   const remainingCount = Math.max(0, territory.zips.length - visibleZips.length);
 
   if (visibleZips.length === 0) return "ZIP coverage pending";
@@ -415,30 +415,76 @@ function sourceMatchesTerritory(source: string, territoryName: string) {
     .toLowerCase()
     .split(/[\s/-]+/)
     .filter((token) => token.length > 2);
+  const aliases: Record<string, string[]> = {
+    "San Francisco": ["sf"],
+    "New York City": ["nyc"],
+  };
+  const aliasTokens = aliases[territoryName] ?? [];
 
-  return tokens.some((token) => sourceText.includes(token));
+  return [...tokens, ...aliasTokens].some((token) => sourceText.includes(token));
 }
 
-function sourcesForTerritory(
-  area: CoverageArea,
-  territory: CoverageTerritory,
-  index: number,
-) {
+function sourceMatchesArea(source: string, area: CoverageArea) {
+  const sourceText = source.toLowerCase();
+  const aliases: Record<string, string[]> = {
+    "Los Angeles County": ["la county", "los angeles county"],
+    "Orange County": ["oc ", "oc health", "orange county"],
+    "San Diego County": ["san diego county"],
+    "San Francisco County": ["sf ", "sf dbi", "sf public", "sf business"],
+    "Alameda County": ["alameda county"],
+    "Santa Clara County": ["santa clara county"],
+    "King County": ["king county"],
+    "New York City": ["nyc", "nys"],
+    "Inland Empire": ["riverside", "san bernardino"],
+    "Ventura County": ["ventura county"],
+    "Santa Barbara County": ["santa barbara environmental"],
+    "Kern County": ["kern"],
+    "Sacramento Valley": ["sacramento"],
+    Nashville: ["davidson", "metro nashville"],
+    Louisville: ["jefferson", "louisville"],
+    Cincinnati: ["hamilton", "cincinnati"],
+  };
+
+  return (aliases[area.name] ?? []).some((alias) => sourceText.includes(alias));
+}
+
+function sourcesForTerritory(area: CoverageArea, territory: CoverageTerritory) {
   const directDepartments = area.departments.filter((source) =>
     sourceMatchesTerritory(source, territory.name),
   );
-  const fallbackDepartments = area.departments.filter(
-    (source) => !directDepartments.includes(source),
+  const areaWideDepartments = area.departments.filter(
+    (source) =>
+      !directDepartments.includes(source) && sourceMatchesArea(source, area),
   );
   const sourceBudget = territory.zips.length > 30 ? 6 : 5;
 
   return Array.from(
     new Set([
       ...directDepartments,
-      ...fallbackDepartments.slice(index, index + 2),
+      ...areaWideDepartments.slice(0, 2),
       ...area.dataSources.slice(0, sourceBudget),
     ]),
   ).slice(0, sourceBudget);
+}
+
+function visibleSourcesForCard(sources: string[], limit = 2) {
+  const visibleSources: string[] = [];
+  const seenSourceFamilies = new Set<string>();
+
+  for (const source of sources) {
+    const logo = sourceLogoFor(source);
+    const familyKey = `${logo.label}:${logo.path}`;
+
+    if (seenSourceFamilies.has(familyKey)) continue;
+    seenSourceFamilies.add(familyKey);
+    visibleSources.push(source);
+
+    if (visibleSources.length === limit) break;
+  }
+
+  return visibleSources.length > 0
+    ? visibleSources
+    : sources.slice(0, limit);
 }
 
 function areaForName(name: string) {
@@ -562,6 +608,7 @@ function StateOutlineIcon({ stateId }: { stateId: string }) {
 }
 
 export default function CoverageMarketingPage() {
+  const [session, setSession] = useState<Session | null>(null);
   const [selectedStateId, setSelectedStateId] = useState(stateGroups[0].id);
   const [collapsedAreaIds, setCollapsedAreaIds] = useState<
     Record<string, boolean>
@@ -591,6 +638,19 @@ export default function CoverageMarketingPage() {
     area: selectedArea,
   });
 
+  useEffect(() => {
+    const checkSession = async () => {
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      setSession(session);
+    };
+
+    checkSession();
+  }, []);
+
   function selectState(group: StateGroup) {
     const nextAreas = areasForState(group);
     const nextArea = nextAreas[0];
@@ -607,6 +667,11 @@ export default function CoverageMarketingPage() {
       ...current,
       [area.id]: !current[area.id],
     }));
+  }
+
+  function previewCoverageArea(area: CoverageArea) {
+    setSelectedAreaName(area.name);
+    setActiveTerritoryName(null);
   }
 
   function focusTerritory(territory: CoverageTerritory) {
@@ -641,35 +706,27 @@ export default function CoverageMarketingPage() {
     if (!territory) return;
 
     focusTerritory(territory);
-    if (options.revealCard) revealTerritoryCard(territoryId);
+    if (options.revealCard) {
+      setCollapsedAreaIds((current) => ({
+        ...current,
+        [selectedArea.id]: false,
+      }));
+      revealTerritoryCard(territoryId);
+    }
   }
 
   return (
-    <main className={styles.page}>
-      <nav className={styles.nav} aria-label="Primary">
-        <Link href="/" className={styles.wordmark}>
-          <span className={styles.wordmarkMark}>
-            <Icon name="store" />
-          </span>
-          OpeningSignal
-        </Link>
-        <div className={styles.navLinks}>
-          <Link href="/industry/food-distributors">Industries</Link>
-          <Link href="/pricing">Pricing</Link>
-          <Link href="/coverage" aria-current="page">
-            Coverage
-          </Link>
-          <Link href="/sign-in">Sign In</Link>
-        </div>
-      </nav>
+    <div className={styles.pageShell}>
+      <Header session={session} hasBanner={false} />
 
-      <section className={styles.hero}>
-        <h1>1,000+ ZIPs covered.</h1>
-        <p>
-          Explore county TAMs, local source coverage, and city-level opening
-          signal areas from one map.
-        </p>
-      </section>
+      <main className={styles.page}>
+        <section className={styles.hero}>
+          <h1>Coverage across major metros and emerging markets.</h1>
+          <p>
+            Explore your TAM, source coverage, social signals, and new
+            developments in each service area.
+          </p>
+        </section>
 
       <section className={styles.explorer} aria-label="Coverage explorer">
         <div className={styles.mapDesk}>
@@ -689,15 +746,6 @@ export default function CoverageMarketingPage() {
           </div>
 
           <aside className={styles.controlPanel}>
-            <div className={styles.panelHeader}>
-              <div>
-                <h2>Coverage areas</h2>
-                <span>
-                  {selectedState.label} · {totalZips(stateAreas).toLocaleString()} ZIPs
-                </span>
-              </div>
-            </div>
-
             <div className={styles.stateTabs} aria-label="State coverage">
               {stateGroups.map((group) => {
                 const areas = areasForState(group);
@@ -730,6 +778,7 @@ export default function CoverageMarketingPage() {
                   area={area}
                   isCollapsed={Boolean(collapsedAreaIds[area.id])}
                   key={area.name}
+                  onAreaPreview={() => previewCoverageArea(area)}
                   onTerritoryFocus={(territory) => {
                     setSelectedAreaName(area.name);
                     focusTerritory(territory);
@@ -745,12 +794,13 @@ export default function CoverageMarketingPage() {
         </div>
       </section>
 
-      <section className={styles.footerCta}>
-        <Icon name="mail" />
-        <span>Need a specific county added?</span>
-        <a href="mailto:david@openingsignal.com">Send territory</a>
-      </section>
-    </main>
+        <section className={styles.footerCta}>
+          <Icon name="mail" />
+          <span>Need a specific county added?</span>
+          <a href="mailto:david@openingsignal.com">Send territory</a>
+        </section>
+      </main>
+    </div>
   );
 }
 
@@ -758,6 +808,7 @@ function CoverageAreaGrid({
   activeTerritoryName,
   area,
   isCollapsed,
+  onAreaPreview,
   onTerritoryFocus,
   onToggleArea,
   registerTerritoryCard,
@@ -765,6 +816,7 @@ function CoverageAreaGrid({
   activeTerritoryName: string | null;
   area: CoverageArea;
   isCollapsed: boolean;
+  onAreaPreview: () => void;
   onTerritoryFocus: (territory: CoverageTerritory) => void;
   onToggleArea: () => void;
   registerTerritoryCard: (
@@ -783,31 +835,33 @@ function CoverageAreaGrid({
         aria-expanded={!isCollapsed}
         className={styles.localeGroupToggle}
         data-area-toggle-id={area.id}
+        onFocus={onAreaPreview}
         onClick={onToggleArea}
+        onPointerEnter={onAreaPreview}
         type="button"
       >
         <span className={styles.localeGroupHeaderText}>
           <span>{displayCountyName(area)}</span>
           <strong>
-            {area.zipPoints.length.toLocaleString()} ZIPs · {area.territories.length} areas
+            {area.zipPoints.length.toLocaleString()} ZIP codes · {area.territories.length} areas
           </strong>
         </span>
         <span className={styles.localeGroupChevron} aria-hidden="true">
           <svg viewBox="0 0 16 16">
-            <path d="m5.75 3.75 4.5 4.25-4.5 4.25" />
+            <path d="m4.25 6.25 3.75 3.75 3.75-3.75" />
           </svg>
         </span>
       </button>
 
-      <div className={styles.localeGroupBody}>
+      <div aria-hidden={isCollapsed} className={styles.localeGroupBody}>
         <div className={styles.localeGroupViewport}>
           <div className={styles.localeGrid}>
-            {area.territories.map((territory, index) => (
+            {area.territories.map((territory) => (
               <LocaleCoverageCard
                 activeTerritoryName={activeTerritoryName}
                 area={area}
                 cardRef={(node) => registerTerritoryCard(territory.id, node)}
-                index={index}
+                isHidden={isCollapsed}
                 key={territory.name}
                 onTerritoryFocus={() => onTerritoryFocus(territory)}
                 regionLabel={displayCountyName(area)}
@@ -825,7 +879,7 @@ function LocaleCoverageCard({
   activeTerritoryName,
   area,
   cardRef,
-  index,
+  isHidden,
   onTerritoryFocus,
   regionLabel,
   territory,
@@ -833,13 +887,13 @@ function LocaleCoverageCard({
   activeTerritoryName: string | null;
   area: CoverageArea;
   cardRef: (node: HTMLButtonElement | null) => void;
-  index: number;
+  isHidden: boolean;
   onTerritoryFocus: () => void;
   regionLabel: string;
   territory: CoverageTerritory;
 }) {
-  const sources = sourcesForTerritory(area, territory, index);
-  const visibleSources = sources.slice(0, 2);
+  const sources = sourcesForTerritory(area, territory);
+  const visibleSources = visibleSourcesForCard(sources);
   const remainingSources = sources.length - visibleSources.length;
   const isActive = activeTerritoryName === territory.name;
   const zipPreview = previewZipsForTerritory(area, territory);
@@ -855,14 +909,12 @@ function LocaleCoverageCard({
       onFocus={onTerritoryFocus}
       onPointerEnter={onTerritoryFocus}
       ref={cardRef}
+      tabIndex={isHidden ? -1 : 0}
       type="button"
     >
       <span className={styles.areaNameButton}>
         <span className={styles.cardTitleRow}>
           <span className={styles.areaTitle}>{territory.name}</span>
-          <span className={styles.zipCount}>
-            {territory.zips.length.toLocaleString()} ZIPs
-          </span>
         </span>
         <span className={styles.cardRegion}>{regionLabel}</span>
         <span className={styles.zipPreview} title={territory.zips.join(" · ")}>
@@ -1050,18 +1102,35 @@ function CoverageMap({
         id: "territory-label",
         type: "symbol",
         source: "territory-boundaries",
-        filter: ["==", ["get", "id"], activeTerritoryId ?? ""],
+        filter: ["==", ["get", "parentId"], area.id],
         layout: {
           "text-field": ["get", "label"],
           "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
-          "text-size": 12,
+          "text-size": [
+            "case",
+            ["==", ["get", "id"], activeTerritoryId ?? ""],
+            12,
+            10.5,
+          ],
+          "text-allow-overlap": true,
+          "text-ignore-placement": true,
           "text-offset": [0, 0.1],
         },
         paint: {
-          "text-color": "#16281d",
+          "text-color": [
+            "case",
+            ["==", ["get", "id"], activeTerritoryId ?? ""],
+            "#16281d",
+            "#496052",
+          ],
           "text-halo-color": "#ffffff",
           "text-halo-width": 1.6,
-          "text-opacity": 1,
+          "text-opacity": [
+            "case",
+            ["==", ["get", "id"], activeTerritoryId ?? ""],
+            1,
+            0.84,
+          ],
         },
       });
 
@@ -1116,10 +1185,24 @@ function CoverageMap({
       map.setFilter("coverage-line", ["==", ["get", "id"], area.id]);
       map.setFilter("territory-fill", ["==", ["get", "parentId"], area.id]);
       map.setFilter("territory-line", ["==", ["get", "parentId"], area.id]);
-      map.setFilter("territory-label", [
-        "==",
-        ["get", "id"],
-        activeTerritoryId ?? "",
+      map.setFilter("territory-label", ["==", ["get", "parentId"], area.id]);
+      map.setLayoutProperty("territory-label", "text-size", [
+        "case",
+        ["==", ["get", "id"], activeTerritoryId ?? ""],
+        12,
+        10.5,
+      ]);
+      map.setPaintProperty("territory-label", "text-color", [
+        "case",
+        ["==", ["get", "id"], activeTerritoryId ?? ""],
+        "#16281d",
+        "#496052",
+      ]);
+      map.setPaintProperty("territory-label", "text-opacity", [
+        "case",
+        ["==", ["get", "id"], activeTerritoryId ?? ""],
+        1,
+        0.84,
       ]);
       map.setPaintProperty("territory-fill", "fill-opacity", [
         "case",

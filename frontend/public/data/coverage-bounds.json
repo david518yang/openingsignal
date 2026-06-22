@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-06-22T01:17:46.911Z",
+  "generatedAt": "2026-06-22T16:33:52.273Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -12,14 +12,14 @@
       "parentId": null,
       "bbox": [
         -118.951721,
-        32.75004,
+        33.659547,
         -117.646374,
         34.823302
       ],
       "mapboxBounds": [
         [
           -118.951721,
-          32.75004
+          33.659547
         ],
         [
           -117.646374,

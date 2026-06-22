@@ -79,9 +79,9 @@ export const coverageAreas: CoverageArea[] = [
     refresh: "Daily",
     bbox: [
       -119.056149,
-      32.584179,
+      33.566447,
       -117.541946,
-      34.989163
+      34.916402
     ],
     territories: [
       {

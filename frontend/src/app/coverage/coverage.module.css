@@ -1,13 +1,16 @@
+.pageShell {
+  min-height: 100svh;
+  background: #fff;
+  color: #16281d;
+  font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+}
+
 .page {
   min-height: 100svh;
   overflow: hidden;
-  background: #f1ede4;
-  color: #16281d;
-  font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
-  padding: 8px 16px 12px;
+  padding: 86px 16px 12px;
 }
 
-.nav,
 .hero,
 .explorer,
 .footerCta {
@@ -17,16 +20,6 @@
   margin-left: auto;
 }
 
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 0 0 8px;
-}
-
-.wordmark,
-.navLinks,
 .stateTab,
 .sourceMini,
 .footerCta {
@@ -34,63 +27,28 @@
   align-items: center;
 }
 
-.wordmark {
-  gap: 10px;
-  color: #16281d;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.wordmarkMark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: #e3f3e8;
-  color: #1f9d57;
-}
-
-.navLinks {
-  gap: 22px;
-}
-
-.navLinks a {
-  color: #7e887e;
-  font-size: 13px;
-  font-weight: 750;
-  text-decoration: none;
-}
-
-.navLinks a:hover,
-.navLinks a[aria-current="page"] {
-  color: #16281d;
-}
-
 .hero {
-  padding-bottom: 4px;
+  padding: 0 0 10px;
 }
 
 .hero h1 {
-  max-width: 850px;
+  max-width: 760px;
   margin: 0;
   color: #16281d;
-  font-size: clamp(34px, 4.7vw, 58px);
+  font-size: clamp(30px, 3.25vw, 44px);
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 0.94;
+  line-height: 1.02;
 }
 
 .hero p {
-  max-width: 720px;
-  margin: 4px 0 0;
+  max-width: 780px;
+  margin: 6px 0 0;
   color: #7e887e;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.45;
+  white-space: nowrap;
 }
 
 .explorer {
@@ -121,7 +79,7 @@
   gap: 7px;
   width: 96px;
   height: 54px;
-  border: 1px solid #e8e2d6;
+  border: 0;
   border-radius: 10px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(250, 248, 242, 0.86));
@@ -131,7 +89,6 @@
   padding: 7px;
   transition:
     background 150ms ease,
-    border-color 150ms ease,
     box-shadow 150ms ease,
     color 150ms ease,
     opacity 150ms ease,
@@ -181,14 +138,19 @@
 }
 
 .stateTab:hover,
-.stateTab:focus-visible,
+.stateTab:focus-visible {
+  background: #fff;
+  color: #16281d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 12px 26px rgba(22, 40, 29, 0.12);
+}
+
 .stateTabActive {
-  border-color: rgba(31, 157, 87, 0.35);
   background: #e3f3e8;
   color: #157a45;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 0 0 1px rgba(31, 157, 87, 0.08),
     0 10px 22px rgba(22, 40, 29, 0.08);
 }
 
@@ -230,10 +192,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(390px, 0.34fr);
   gap: 6px;
-  height: calc(100svh - 136px);
+  height: calc(100svh - 178px);
   min-height: 548px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.28);
+  background: #f8faf8;
   padding: 0;
 }
 
@@ -258,7 +220,7 @@
   display: grid;
   gap: 2px;
   max-width: 440px;
-  border: 1px solid rgba(232, 226, 214, 0.88);
+  border: 0;
   border-radius: 11px;
   background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 16px 44px rgba(22, 40, 29, 0.12);
@@ -266,9 +228,7 @@
   backdrop-filter: blur(10px);
 }
 
-.mapOverlay span,
-.panelHeader span,
-.areaHeader span {
+.mapOverlay span {
   color: #7e887e;
   font-size: 10px;
   font-weight: 850;
@@ -297,7 +257,6 @@
   display: grid;
   grid-template-rows:
     auto
-    auto
     minmax(0, 1fr);
   gap: 5px;
   align-self: stretch;
@@ -307,58 +266,73 @@
   overscroll-behavior: contain;
   border: 0;
   border-radius: 12px;
-  background: color-mix(in srgb, #fff 66%, #f1ede4);
+  background: #fff;
   box-shadow: none;
   padding: 3px;
 }
 
-.panelHeader {
-  display: grid;
-  min-width: 0;
-  padding: 2px 2px 1px;
-}
-
-.panelHeader h2 {
-  margin: 0;
-  color: #16281d;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.05;
-}
-
 .localeStack {
-  display: grid;
-  align-content: start;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 3px 8px 0;
+  padding: 0 3px 64px 0;
+  scroll-padding-bottom: 72px;
   scrollbar-gutter: stable;
 }
 
 .localeGroup {
-  display: grid;
-  gap: 5px;
-}
-
-.localeGroupHeader {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  display: block;
+  flex: 0 0 auto;
   min-width: 0;
-  padding: 0 1px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 13px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(247, 244, 237, 0.74));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 2px 8px rgba(22, 40, 29, 0.055);
+  padding: 5px;
 }
 
-.localeGroupHeader div {
+.localeGroupToggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 4px 5px;
+  text-align: left;
+  transition:
+    background 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease;
+}
+
+.localeGroupToggle:hover,
+.localeGroupToggle:focus-visible {
+  background: rgba(255, 255, 255, 0.64);
+  box-shadow: 0 7px 18px rgba(22, 40, 29, 0.08);
+  outline: none;
+}
+
+.localeGroupHeaderText {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
 
-.localeGroupHeader span {
+.localeGroupHeaderText span {
   overflow: hidden;
   color: #16281d;
   font-size: 13px;
@@ -369,8 +343,7 @@
   white-space: nowrap;
 }
 
-.localeGroupHeader strong,
-.panelHeader span {
+.localeGroupHeaderText strong {
   color: #7e887e;
   font-size: 9.5px;
   font-style: normal;
@@ -379,10 +352,75 @@
   white-space: nowrap;
 }
 
+.localeGroupChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: #7e887e;
+  transform-origin: 50% 50%;
+  transition:
+    color 150ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.localeGroupChevron svg {
+  width: 12px;
+  height: 12px;
+}
+
+.localeGroupChevron path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.localeGroupToggle:hover .localeGroupChevron,
+.localeGroupToggle:focus-visible .localeGroupChevron {
+  color: #157a45;
+}
+
+.localeGroupCollapsed .localeGroupChevron {
+  transform: rotate(90deg);
+}
+
+.localeGroupBody {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  margin-top: 5px;
+  overflow: hidden;
+  opacity: 1;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.localeGroupCollapsed .localeGroupBody {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.localeGroupViewport {
+  min-height: 0;
+  max-height: min(316px, calc(100svh - 262px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1px 1px 1px 0;
+  scrollbar-gutter: stable;
+}
+
 .localeGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -392,54 +430,54 @@
 
 .localeCard {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 8px;
+  grid-template-rows: auto auto;
+  gap: 5px;
   min-width: 0;
-  min-height: 116px;
-  border: 1px solid rgba(232, 226, 214, 0.98);
+  min-height: 100px;
+  border: 0;
   border-radius: 12px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(250, 248, 242, 0.96));
   color: #16281d;
   cursor: pointer;
   font-family: inherit;
-  padding: 9px;
+  padding: 8px;
   text-align: left;
   transition:
     background 150ms ease,
-    border-color 150ms ease,
     box-shadow 150ms ease,
-    outline-color 150ms ease,
     opacity 150ms ease;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.86),
-    0 1px 2px rgba(22, 40, 29, 0.05);
-  outline: 2px solid transparent;
-  outline-offset: -2px;
+    0 2px 7px rgba(22, 40, 29, 0.055);
+  scroll-margin: 8px;
 }
 
 .localeCard:hover,
 .localeCard:focus-visible,
 .localeCardActive {
-  border-color: rgba(31, 157, 87, 0.28);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(240, 248, 239, 0.9));
+    linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(252, 250, 245, 0.96));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 0 0 1px rgba(31, 157, 87, 0.1),
-    0 0 24px rgba(31, 157, 87, 0.14),
-    0 8px 18px rgba(22, 40, 29, 0.08);
-  outline-color: rgba(31, 157, 87, 0.18);
+    0 10px 24px rgba(22, 40, 29, 0.12);
 }
 
 .areaNameButton {
   display: grid;
-  gap: 3px;
+  gap: 2px;
   align-content: start;
   min-width: 0;
   overflow: hidden;
   color: #16281d;
   padding: 0 1px;
+}
+
+.cardTitleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: baseline;
+  min-width: 0;
 }
 
 .cardRegion {
@@ -466,11 +504,15 @@
   white-space: nowrap;
 }
 
-.areaNameButton strong {
-  color: #7e887e;
+.zipPreview {
+  display: block;
+  overflow: hidden;
+  color: #526052;
   font-size: 10px;
   font-weight: 800;
   line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .areaSources {
@@ -490,7 +532,7 @@
   min-width: 0;
   max-width: none;
   height: 21px;
-  border: 1px solid #e8e2d6;
+  border: 0;
   border-radius: 6px;
   background: #f6f3ec;
   color: #526052;
@@ -508,7 +550,7 @@
   flex: 0 0 auto;
   height: 21px;
   min-width: 25px;
-  border: 1px solid #e8e2d6;
+  border: 0;
   border-radius: 6px;
   background: #fff;
   color: #7e887e;
@@ -602,22 +644,15 @@
 
 @media (max-width: 760px) {
   .page {
-    padding: 14px 14px 36px;
-  }
-
-  .nav {
-    align-items: flex-start;
-    flex-direction: column;
-    padding-bottom: 18px;
-  }
-
-  .navLinks {
-    flex-wrap: wrap;
-    gap: 14px;
+    padding: 96px 14px 36px;
   }
 
   .hero h1 {
     font-size: 38px;
+  }
+
+  .hero p {
+    white-space: normal;
   }
 
   .stateTab {
