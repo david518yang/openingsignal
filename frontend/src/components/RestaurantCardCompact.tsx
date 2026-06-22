@@ -349,8 +349,11 @@ export function RestaurantCardCompact({
   const leadStatusTone = getLeadStatusTone(restaurant, openingPill.status);
   const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
   const openingBadgeTooltip = (() => {
-    if (openingWindowText) {
+    if (openingPill.status === "pre_open" && openingWindowText) {
       return `Estimated opening window: ${openingWindowText}`;
+    }
+    if (openingPill.status === "other" && hasPastOpeningWindow && openingWindowText) {
+      return `Estimated opening window (${openingWindowText}) has passed.`;
     }
     return openingPill.tooltip;
   })();
@@ -403,7 +406,7 @@ export function RestaurantCardCompact({
         ? "Confirmed open"
         : "Newly open";
     }
-    if (openingWindowText && hasPastOpeningWindow) return openingPill.label;
+    if (openingWindowText && hasPastOpeningWindow) return "Window passed";
     if (openingWindowText) return `Opens ${openingWindowText}`;
     if (openingPill.status === "unsure" || openingPill.status === "other") {
       return "Timing unknown";
@@ -453,7 +456,7 @@ export function RestaurantCardCompact({
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleCardClick(); } }}
       role="button"
       tabIndex={0}
-      aria-selected={isSelected}
+      aria-pressed={isSelected}
       className={cn(
         "group relative overflow-hidden rounded-lg border transition-all duration-200 cursor-pointer bg-white hover:shadow-md active:scale-[0.995] active:shadow-sm",
         isSelected
