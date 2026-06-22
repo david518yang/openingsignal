@@ -1,6 +1,7 @@
 "use client";
 
 import Footer from "@/components/landing/Footer";
+import CoveragePreviewSection from "@/components/landing/CoveragePreviewSection";
 import Header from "@/components/landing/Header";
 import NewsletterCaptureToast from "@/components/landing/NewsletterCaptureToast";
 import TextPrism from "@/components/landing/TextPrism";
@@ -382,7 +383,7 @@ export default function LandingPage() {
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[46rem] bg-[linear-gradient(180deg,#fbf8f2_0%,#f6f1e9_62%,rgba(246,241,233,0)_100%)]" />
       <LiveCoverageBanner />
-      <Header session={session} hasBanner hideMobileBrandUntilHeroPast />
+      <Header session={session} hasBanner />
 
       <main
         className="relative z-10 flex-1 pt-[6.65rem] lg:pt-[7.25rem]"
@@ -503,6 +504,7 @@ export default function LandingPage() {
         </section>
 
         <WhatItDoesSection />
+        <CoveragePreviewSection />
 
         <section className="px-4 py-14 sm:px-6 sm:py-16 lg:px-10 xl:px-14">
           <div className="mx-auto flex max-w-7xl flex-col gap-7 overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] px-5 py-8 text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:px-8 sm:py-10 lg:flex-row lg:items-center lg:justify-between lg:px-10">

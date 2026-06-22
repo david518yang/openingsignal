@@ -63,6 +63,12 @@ export default function Footer() {
                 Pricing
               </Link>
               <Link
+                href="/coverage"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Coverage
+              </Link>
+              <Link
                 href="/privacy-policy"
                 className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
               >

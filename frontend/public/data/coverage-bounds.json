@@ -1,0 +1,2391 @@
+{
+  "schema": "[west, south, east, north]",
+  "coordinateOrder": "[longitude, latitude]",
+  "source": "U.S. Census Bureau TIGERweb",
+  "sourceVintage": "current",
+  "generatedAt": "2026-06-22T16:33:52.273Z",
+  "areas": {
+    "ca-los-angeles-county": {
+      "label": "Los Angeles County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -118.951721,
+        33.659547,
+        -117.646374,
+        34.823302
+      ],
+      "mapboxBounds": [
+        [
+          -118.951721,
+          33.659547
+        ],
+        [
+          -117.646374,
+          34.823302
+        ]
+      ],
+      "geoids": [
+        "06037"
+      ]
+    },
+    "ca-orange-county": {
+      "label": "Orange County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -118.147806,
+        33.333992,
+        -117.412987,
+        33.947636
+      ],
+      "mapboxBounds": [
+        [
+          -118.147806,
+          33.333992
+        ],
+        [
+          -117.412987,
+          33.947636
+        ]
+      ],
+      "geoids": [
+        "06059"
+      ]
+    },
+    "ca-san-diego-county": {
+      "label": "San Diego County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -117.611081,
+        32.529508,
+        -116.08088,
+        33.505379
+      ],
+      "mapboxBounds": [
+        [
+          -117.611081,
+          32.529508
+        ],
+        [
+          -116.08088,
+          33.505379
+        ]
+      ],
+      "geoids": [
+        "06073"
+      ]
+    },
+    "ca-san-francisco-county": {
+      "label": "San Francisco County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -122.612285,
+        37.706721,
+        -122.28178,
+        37.929824
+      ],
+      "mapboxBounds": [
+        [
+          -122.612285,
+          37.706721
+        ],
+        [
+          -122.28178,
+          37.929824
+        ]
+      ],
+      "geoids": [
+        "06075"
+      ]
+    },
+    "ca-alameda-county": {
+      "label": "Alameda County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -122.373782,
+        37.454186,
+        -121.469214,
+        37.905824
+      ],
+      "mapboxBounds": [
+        [
+          -122.373782,
+          37.454186
+        ],
+        [
+          -121.469214,
+          37.905824
+        ]
+      ],
+      "geoids": [
+        "06001"
+      ]
+    },
+    "ca-santa-clara-county": {
+      "label": "Santa Clara County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -122.202653,
+        36.892976,
+        -121.208178,
+        37.484637
+      ],
+      "mapboxBounds": [
+        [
+          -122.202653,
+          36.892976
+        ],
+        [
+          -121.208178,
+          37.484637
+        ]
+      ],
+      "geoids": [
+        "06085"
+      ]
+    },
+    "wa-king-county": {
+      "label": "King County",
+      "state": "WA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -122.541661,
+        47.08435,
+        -121.065945,
+        47.780576
+      ],
+      "mapboxBounds": [
+        [
+          -122.541661,
+          47.08435
+        ],
+        [
+          -121.065945,
+          47.780576
+        ]
+      ],
+      "geoids": [
+        "53033"
+      ]
+    },
+    "nyc-borough-counties": {
+      "label": "NYC borough counties",
+      "state": "NY",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -74.258843,
+        40.476578,
+        -73.700169,
+        40.917705
+      ],
+      "mapboxBounds": [
+        [
+          -74.258843,
+          40.476578
+        ],
+        [
+          -73.700169,
+          40.917705
+        ]
+      ],
+      "geoids": [
+        "36061",
+        "36047",
+        "36081",
+        "36005",
+        "36085"
+      ]
+    },
+    "ca-riverside-san-bernardino": {
+      "label": "Riverside / San Bernardino",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -117.802539,
+        33.425933,
+        -114.131211,
+        35.809236
+      ],
+      "mapboxBounds": [
+        [
+          -117.802539,
+          33.425933
+        ],
+        [
+          -114.131211,
+          35.809236
+        ]
+      ],
+      "geoids": [
+        "06065",
+        "06071"
+      ]
+    },
+    "ca-ventura-county": {
+      "label": "Ventura County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -119.636302,
+        33.163493,
+        -118.632494,
+        34.901171
+      ],
+      "mapboxBounds": [
+        [
+          -119.636302,
+          33.163493
+        ],
+        [
+          -118.632494,
+          34.901171
+        ]
+      ],
+      "geoids": [
+        "06111"
+      ]
+    },
+    "ca-santa-barbara-county": {
+      "label": "Santa Barbara County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -120.734382,
+        33.411024,
+        -118.962728,
+        35.114678
+      ],
+      "mapboxBounds": [
+        [
+          -120.734382,
+          33.411024
+        ],
+        [
+          -118.962728,
+          35.114678
+        ]
+      ],
+      "geoids": [
+        "06083"
+      ]
+    },
+    "ca-kern-county": {
+      "label": "Kern County",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -120.194369,
+        34.788655,
+        -117.616517,
+        35.798392
+      ],
+      "mapboxBounds": [
+        [
+          -120.194369,
+          34.788655
+        ],
+        [
+          -117.616517,
+          35.798392
+        ]
+      ],
+      "geoids": [
+        "06029"
+      ]
+    },
+    "ca-sacramento-placer-yolo": {
+      "label": "Sacramento / Placer / Yolo",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -122.422048,
+        38.018421,
+        -120.002461,
+        39.316496
+      ],
+      "mapboxBounds": [
+        [
+          -122.422048,
+          38.018421
+        ],
+        [
+          -120.002461,
+          39.316496
+        ]
+      ],
+      "geoids": [
+        "06067",
+        "06061",
+        "06113"
+      ]
+    },
+    "tn-davidson-county": {
+      "label": "Davidson County",
+      "state": "TN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -87.054705,
+        35.967785,
+        -86.515589,
+        36.405496
+      ],
+      "mapboxBounds": [
+        [
+          -87.054705,
+          35.967785
+        ],
+        [
+          -86.515589,
+          36.405496
+        ]
+      ],
+      "geoids": [
+        "47037"
+      ]
+    },
+    "ky-jefferson-county": {
+      "label": "Jefferson County",
+      "state": "KY",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -85.947104,
+        37.99721,
+        -85.404899,
+        38.380239
+      ],
+      "mapboxBounds": [
+        [
+          -85.947104,
+          37.99721
+        ],
+        [
+          -85.404899,
+          38.380239
+        ]
+      ],
+      "geoids": [
+        "21111"
+      ]
+    },
+    "oh-hamilton-county": {
+      "label": "Hamilton County",
+      "state": "OH",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -84.820305,
+        39.021534,
+        -84.256333,
+        39.312056
+      ],
+      "mapboxBounds": [
+        [
+          -84.820305,
+          39.021534
+        ],
+        [
+          -84.256333,
+          39.312056
+        ]
+      ],
+      "geoids": [
+        "39061"
+      ]
+    },
+    "ca-los-angeles-county--los-angeles": {
+      "label": "Los Angeles",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.668176,
+        33.703652,
+        -118.155289,
+        34.337306
+      ],
+      "mapboxBounds": [
+        [
+          -118.668176,
+          33.703652
+        ],
+        [
+          -118.155289,
+          34.337306
+        ]
+      ],
+      "geoids": [
+        "0644000"
+      ]
+    },
+    "ca-los-angeles-county--long-beach": {
+      "label": "Long Beach",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.248966,
+        33.690593,
+        -118.06317,
+        33.885531
+      ],
+      "mapboxBounds": [
+        [
+          -118.248966,
+          33.690593
+        ],
+        [
+          -118.06317,
+          33.885531
+        ]
+      ],
+      "geoids": [
+        "0643000"
+      ]
+    },
+    "ca-los-angeles-county--pasadena": {
+      "label": "Pasadena",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.198229,
+        34.117267,
+        -118.065616,
+        34.251543
+      ],
+      "mapboxBounds": [
+        [
+          -118.198229,
+          34.117267
+        ],
+        [
+          -118.065616,
+          34.251543
+        ]
+      ],
+      "geoids": [
+        "0656000"
+      ]
+    },
+    "ca-los-angeles-county--burbank": {
+      "label": "Burbank",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.370313,
+        34.142636,
+        -118.279981,
+        34.221654
+      ],
+      "mapboxBounds": [
+        [
+          -118.370313,
+          34.142636
+        ],
+        [
+          -118.279981,
+          34.221654
+        ]
+      ],
+      "geoids": [
+        "0608954"
+      ]
+    },
+    "ca-los-angeles-county--glendale": {
+      "label": "Glendale",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.307812,
+        34.118761,
+        -118.181583,
+        34.267203
+      ],
+      "mapboxBounds": [
+        [
+          -118.307812,
+          34.118761
+        ],
+        [
+          -118.181583,
+          34.267203
+        ]
+      ],
+      "geoids": [
+        "0630000"
+      ]
+    },
+    "ca-los-angeles-county--santa-monica": {
+      "label": "Santa Monica",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.563111,
+        33.966884,
+        -118.443517,
+        34.05056
+      ],
+      "mapboxBounds": [
+        [
+          -118.563111,
+          33.966884
+        ],
+        [
+          -118.443517,
+          34.05056
+        ]
+      ],
+      "geoids": [
+        "0670000"
+      ]
+    },
+    "ca-los-angeles-county--culver-city": {
+      "label": "Culver City",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.448472,
+        33.976907,
+        -118.369577,
+        34.03508
+      ],
+      "mapboxBounds": [
+        [
+          -118.448472,
+          33.976907
+        ],
+        [
+          -118.369577,
+          34.03508
+        ]
+      ],
+      "geoids": [
+        "0617568"
+      ]
+    },
+    "ca-los-angeles-county--inglewood": {
+      "label": "Inglewood",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.37885,
+        33.925326,
+        -118.317686,
+        33.98297
+      ],
+      "mapboxBounds": [
+        [
+          -118.37885,
+          33.925326
+        ],
+        [
+          -118.317686,
+          33.98297
+        ]
+      ],
+      "geoids": [
+        "0636546"
+      ]
+    },
+    "ca-los-angeles-county--whittier": {
+      "label": "Whittier",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.072296,
+        33.928029,
+        -117.965136,
+        34.030233
+      ],
+      "mapboxBounds": [
+        [
+          -118.072296,
+          33.928029
+        ],
+        [
+          -117.965136,
+          34.030233
+        ]
+      ],
+      "geoids": [
+        "0685292"
+      ]
+    },
+    "ca-los-angeles-county--lakewood": {
+      "label": "Lakewood",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-los-angeles-county",
+      "bbox": [
+        -118.167704,
+        33.820047,
+        -118.058988,
+        33.869076
+      ],
+      "mapboxBounds": [
+        [
+          -118.167704,
+          33.820047
+        ],
+        [
+          -118.058988,
+          33.869076
+        ]
+      ],
+      "geoids": [
+        "0639892"
+      ]
+    },
+    "ca-orange-county--anaheim": {
+      "label": "Anaheim",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -118.01742,
+        33.788848,
+        -117.674555,
+        33.879235
+      ],
+      "mapboxBounds": [
+        [
+          -118.01742,
+          33.788848
+        ],
+        [
+          -117.674555,
+          33.879235
+        ]
+      ],
+      "geoids": [
+        "0602000"
+      ]
+    },
+    "ca-orange-county--irvine": {
+      "label": "Irvine",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -117.868754,
+        33.599599,
+        -117.678019,
+        33.773649
+      ],
+      "mapboxBounds": [
+        [
+          -117.868754,
+          33.599599
+        ],
+        [
+          -117.678019,
+          33.773649
+        ]
+      ],
+      "geoids": [
+        "0636770"
+      ]
+    },
+    "ca-orange-county--santa-ana": {
+      "label": "Santa Ana",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -117.943945,
+        33.691939,
+        -117.830257,
+        33.784012
+      ],
+      "mapboxBounds": [
+        [
+          -117.943945,
+          33.691939
+        ],
+        [
+          -117.830257,
+          33.784012
+        ]
+      ],
+      "geoids": [
+        "0669000"
+      ]
+    },
+    "ca-orange-county--costa-mesa": {
+      "label": "Costa Mesa",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -117.954714,
+        33.625171,
+        -117.864008,
+        33.70209
+      ],
+      "mapboxBounds": [
+        [
+          -117.954714,
+          33.625171
+        ],
+        [
+          -117.864008,
+          33.70209
+        ]
+      ],
+      "geoids": [
+        "0616532"
+      ]
+    },
+    "ca-orange-county--huntington-beach": {
+      "label": "Huntington Beach",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -118.082629,
+        33.62934,
+        -117.94044,
+        33.7562
+      ],
+      "mapboxBounds": [
+        [
+          -118.082629,
+          33.62934
+        ],
+        [
+          -117.94044,
+          33.7562
+        ]
+      ],
+      "geoids": [
+        "0636000"
+      ]
+    },
+    "ca-orange-county--newport-beach": {
+      "label": "Newport Beach",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -117.957713,
+        33.564,
+        -117.783883,
+        33.671747
+      ],
+      "mapboxBounds": [
+        [
+          -117.957713,
+          33.564
+        ],
+        [
+          -117.783883,
+          33.671747
+        ]
+      ],
+      "geoids": [
+        "0651182"
+      ]
+    },
+    "ca-orange-county--fullerton": {
+      "label": "Fullerton",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -117.985405,
+        33.85418,
+        -117.863863,
+        33.924613
+      ],
+      "mapboxBounds": [
+        [
+          -117.985405,
+          33.85418
+        ],
+        [
+          -117.863863,
+          33.924613
+        ]
+      ],
+      "geoids": [
+        "0628000"
+      ]
+    },
+    "ca-orange-county--garden-grove": {
+      "label": "Garden Grove",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -118.04279,
+        33.732483,
+        -117.894277,
+        33.80569
+      ],
+      "mapboxBounds": [
+        [
+          -118.04279,
+          33.732483
+        ],
+        [
+          -117.894277,
+          33.80569
+        ]
+      ],
+      "geoids": [
+        "0629000"
+      ]
+    },
+    "ca-orange-county--orange": {
+      "label": "Orange",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-orange-county",
+      "bbox": [
+        -117.904734,
+        33.767835,
+        -117.729776,
+        33.84713
+      ],
+      "mapboxBounds": [
+        [
+          -117.904734,
+          33.767835
+        ],
+        [
+          -117.729776,
+          33.84713
+        ]
+      ],
+      "geoids": [
+        "0653980"
+      ]
+    },
+    "ca-san-diego-county--san-diego": {
+      "label": "San Diego",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-diego-county",
+      "bbox": [
+        -117.282265,
+        32.534787,
+        -116.905106,
+        33.114185
+      ],
+      "mapboxBounds": [
+        [
+          -117.282265,
+          32.534787
+        ],
+        [
+          -116.905106,
+          33.114185
+        ]
+      ],
+      "geoids": [
+        "0666000"
+      ]
+    },
+    "ca-san-diego-county--chula-vista": {
+      "label": "Chula Vista",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-diego-county",
+      "bbox": [
+        -117.123818,
+        32.578008,
+        -116.927715,
+        32.685613
+      ],
+      "mapboxBounds": [
+        [
+          -117.123818,
+          32.578008
+        ],
+        [
+          -116.927715,
+          32.685613
+        ]
+      ],
+      "geoids": [
+        "0613392"
+      ]
+    },
+    "ca-san-diego-county--oceanside": {
+      "label": "Oceanside",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-diego-county",
+      "bbox": [
+        -117.398392,
+        33.153087,
+        -117.168768,
+        33.299994
+      ],
+      "mapboxBounds": [
+        [
+          -117.398392,
+          33.153087
+        ],
+        [
+          -117.168768,
+          33.299994
+        ]
+      ],
+      "geoids": [
+        "0653322"
+      ]
+    },
+    "ca-san-diego-county--carlsbad": {
+      "label": "Carlsbad",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-diego-county",
+      "bbox": [
+        -117.359716,
+        33.060519,
+        -117.215907,
+        33.182568
+      ],
+      "mapboxBounds": [
+        [
+          -117.359716,
+          33.060519
+        ],
+        [
+          -117.215907,
+          33.182568
+        ]
+      ],
+      "geoids": [
+        "0611194"
+      ]
+    },
+    "ca-san-diego-county--encinitas": {
+      "label": "Encinitas",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-diego-county",
+      "bbox": [
+        -117.312037,
+        32.999616,
+        -117.195684,
+        33.087734
+      ],
+      "mapboxBounds": [
+        [
+          -117.312037,
+          32.999616
+        ],
+        [
+          -117.195684,
+          33.087734
+        ]
+      ],
+      "geoids": [
+        "0622678"
+      ]
+    },
+    "ca-san-diego-county--la-mesa": {
+      "label": "La Mesa",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-diego-county",
+      "bbox": [
+        -117.053576,
+        32.74315,
+        -116.981837,
+        32.796076
+      ],
+      "mapboxBounds": [
+        [
+          -117.053576,
+          32.74315
+        ],
+        [
+          -116.981837,
+          32.796076
+        ]
+      ],
+      "geoids": [
+        "0640004"
+      ]
+    },
+    "ca-san-diego-county--national-city": {
+      "label": "National City",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-diego-county",
+      "bbox": [
+        -117.141875,
+        32.602318,
+        -117.04928,
+        32.693292
+      ],
+      "mapboxBounds": [
+        [
+          -117.141875,
+          32.602318
+        ],
+        [
+          -117.04928,
+          32.693292
+        ]
+      ],
+      "geoids": [
+        "0650398"
+      ]
+    },
+    "ca-san-francisco-county--san-francisco": {
+      "label": "San Francisco",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-san-francisco-county",
+      "bbox": [
+        -122.612285,
+        37.706721,
+        -122.28178,
+        37.929824
+      ],
+      "mapboxBounds": [
+        [
+          -122.612285,
+          37.706721
+        ],
+        [
+          -122.28178,
+          37.929824
+        ]
+      ],
+      "geoids": [
+        "0667000"
+      ]
+    },
+    "ca-alameda-county--oakland": {
+      "label": "Oakland",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-alameda-county",
+      "bbox": [
+        -122.355881,
+        37.631714,
+        -122.114793,
+        37.885355
+      ],
+      "mapboxBounds": [
+        [
+          -122.355881,
+          37.631714
+        ],
+        [
+          -122.114793,
+          37.885355
+        ]
+      ],
+      "geoids": [
+        "0653000"
+      ]
+    },
+    "ca-alameda-county--alameda": {
+      "label": "Alameda",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-alameda-county",
+      "bbox": [
+        -122.341021,
+        37.70711,
+        -122.223276,
+        37.80183
+      ],
+      "mapboxBounds": [
+        [
+          -122.341021,
+          37.70711
+        ],
+        [
+          -122.223276,
+          37.80183
+        ]
+      ],
+      "geoids": [
+        "0600562"
+      ]
+    },
+    "ca-alameda-county--berkeley": {
+      "label": "Berkeley",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-alameda-county",
+      "bbox": [
+        -122.367781,
+        37.835727,
+        -122.234179,
+        37.905824
+      ],
+      "mapboxBounds": [
+        [
+          -122.367781,
+          37.835727
+        ],
+        [
+          -122.234179,
+          37.905824
+        ]
+      ],
+      "geoids": [
+        "0606000"
+      ]
+    },
+    "ca-alameda-county--fremont": {
+      "label": "Fremont",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-alameda-county",
+      "bbox": [
+        -122.149175,
+        37.454186,
+        -121.870115,
+        37.606679
+      ],
+      "mapboxBounds": [
+        [
+          -122.149175,
+          37.454186
+        ],
+        [
+          -121.870115,
+          37.606679
+        ]
+      ],
+      "geoids": [
+        "0626000"
+      ]
+    },
+    "ca-alameda-county--hayward": {
+      "label": "Hayward",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-alameda-county",
+      "bbox": [
+        -122.218717,
+        37.545835,
+        -121.920398,
+        37.689962
+      ],
+      "mapboxBounds": [
+        [
+          -122.218717,
+          37.545835
+        ],
+        [
+          -121.920398,
+          37.689962
+        ]
+      ],
+      "geoids": [
+        "0633000"
+      ]
+    },
+    "ca-alameda-county--san-leandro": {
+      "label": "San Leandro",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-alameda-county",
+      "bbox": [
+        -122.209726,
+        37.667121,
+        -122.12251,
+        37.742802
+      ],
+      "mapboxBounds": [
+        [
+          -122.209726,
+          37.667121
+        ],
+        [
+          -122.12251,
+          37.742802
+        ]
+      ],
+      "geoids": [
+        "0668084"
+      ]
+    },
+    "ca-santa-clara-county--san-jose": {
+      "label": "San Jose",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-clara-county",
+      "bbox": [
+        -122.045672,
+        37.123145,
+        -121.58587,
+        37.469168
+      ],
+      "mapboxBounds": [
+        [
+          -122.045672,
+          37.123145
+        ],
+        [
+          -121.58587,
+          37.469168
+        ]
+      ],
+      "geoids": [
+        "0668000"
+      ]
+    },
+    "ca-santa-clara-county--santa-clara": {
+      "label": "Santa Clara",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-clara-county",
+      "bbox": [
+        -122.004733,
+        37.32307,
+        -121.92968,
+        37.419005
+      ],
+      "mapboxBounds": [
+        [
+          -122.004733,
+          37.32307
+        ],
+        [
+          -121.92968,
+          37.419005
+        ]
+      ],
+      "geoids": [
+        "0669084"
+      ]
+    },
+    "ca-santa-clara-county--palo-alto": {
+      "label": "Palo Alto",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-clara-county",
+      "bbox": [
+        -122.202653,
+        37.28822,
+        -122.068868,
+        37.477838
+      ],
+      "mapboxBounds": [
+        [
+          -122.202653,
+          37.28822
+        ],
+        [
+          -122.068868,
+          37.477838
+        ]
+      ],
+      "geoids": [
+        "0655282"
+      ]
+    },
+    "ca-santa-clara-county--sunnyvale": {
+      "label": "Sunnyvale",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-clara-county",
+      "bbox": [
+        -122.065192,
+        37.330226,
+        -121.982402,
+        37.464087
+      ],
+      "mapboxBounds": [
+        [
+          -122.065192,
+          37.330226
+        ],
+        [
+          -121.982402,
+          37.464087
+        ]
+      ],
+      "geoids": [
+        "0677000"
+      ]
+    },
+    "ca-santa-clara-county--mountain-view": {
+      "label": "Mountain View",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-clara-county",
+      "bbox": [
+        -122.117622,
+        37.354068,
+        -122.044979,
+        37.469887
+      ],
+      "mapboxBounds": [
+        [
+          -122.117622,
+          37.354068
+        ],
+        [
+          -122.044979,
+          37.469887
+        ]
+      ],
+      "geoids": [
+        "0649670"
+      ]
+    },
+    "ca-santa-clara-county--cupertino": {
+      "label": "Cupertino",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-clara-county",
+      "bbox": [
+        -122.092315,
+        37.278971,
+        -121.995764,
+        37.340627
+      ],
+      "mapboxBounds": [
+        [
+          -122.092315,
+          37.278971
+        ],
+        [
+          -121.995764,
+          37.340627
+        ]
+      ],
+      "geoids": [
+        "0617610"
+      ]
+    },
+    "ca-santa-clara-county--campbell": {
+      "label": "Campbell",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-clara-county",
+      "bbox": [
+        -121.992077,
+        37.25441,
+        -121.918046,
+        37.306993
+      ],
+      "mapboxBounds": [
+        [
+          -121.992077,
+          37.25441
+        ],
+        [
+          -121.918046,
+          37.306993
+        ]
+      ],
+      "geoids": [
+        "0610345"
+      ]
+    },
+    "wa-king-county--seattle": {
+      "label": "Seattle",
+      "state": "WA",
+      "level": "territory",
+      "parentId": "wa-king-county",
+      "bbox": [
+        -122.459774,
+        47.48215,
+        -122.219822,
+        47.73528
+      ],
+      "mapboxBounds": [
+        [
+          -122.459774,
+          47.48215
+        ],
+        [
+          -122.219822,
+          47.73528
+        ]
+      ],
+      "geoids": [
+        "5363000"
+      ]
+    },
+    "wa-king-county--bellevue": {
+      "label": "Bellevue",
+      "state": "WA",
+      "level": "territory",
+      "parentId": "wa-king-county",
+      "bbox": [
+        -122.222799,
+        47.535013,
+        -122.079301,
+        47.66078
+      ],
+      "mapboxBounds": [
+        [
+          -122.222799,
+          47.535013
+        ],
+        [
+          -122.079301,
+          47.66078
+        ]
+      ],
+      "geoids": [
+        "5305210"
+      ]
+    },
+    "wa-king-county--kirkland": {
+      "label": "Kirkland",
+      "state": "WA",
+      "level": "territory",
+      "parentId": "wa-king-county",
+      "bbox": [
+        -122.273491,
+        47.642424,
+        -122.149346,
+        47.740783
+      ],
+      "mapboxBounds": [
+        [
+          -122.273491,
+          47.642424
+        ],
+        [
+          -122.149346,
+          47.740783
+        ]
+      ],
+      "geoids": [
+        "5335940"
+      ]
+    },
+    "wa-king-county--redmond": {
+      "label": "Redmond",
+      "state": "WA",
+      "level": "territory",
+      "parentId": "wa-king-county",
+      "bbox": [
+        -122.164981,
+        47.627161,
+        -122.034617,
+        47.717018
+      ],
+      "mapboxBounds": [
+        [
+          -122.164981,
+          47.627161
+        ],
+        [
+          -122.034617,
+          47.717018
+        ]
+      ],
+      "geoids": [
+        "5357535"
+      ]
+    },
+    "wa-king-county--renton": {
+      "label": "Renton",
+      "state": "WA",
+      "level": "territory",
+      "parentId": "wa-king-county",
+      "bbox": [
+        -122.253979,
+        47.422984,
+        -122.120286,
+        47.539366
+      ],
+      "mapboxBounds": [
+        [
+          -122.253979,
+          47.422984
+        ],
+        [
+          -122.120286,
+          47.539366
+        ]
+      ],
+      "geoids": [
+        "5357745"
+      ]
+    },
+    "nyc-borough-counties--manhattan": {
+      "label": "Manhattan",
+      "state": "NY",
+      "level": "territory",
+      "parentId": "nyc-borough-counties",
+      "bbox": [
+        -74.047207,
+        40.679548,
+        -73.907,
+        40.882207
+      ],
+      "mapboxBounds": [
+        [
+          -74.047207,
+          40.679548
+        ],
+        [
+          -73.907,
+          40.882207
+        ]
+      ],
+      "geoids": [
+        "36061"
+      ]
+    },
+    "nyc-borough-counties--brooklyn": {
+      "label": "Brooklyn",
+      "state": "NY",
+      "level": "territory",
+      "parentId": "nyc-borough-counties",
+      "bbox": [
+        -74.05663,
+        40.551042,
+        -73.833041,
+        40.739421
+      ],
+      "mapboxBounds": [
+        [
+          -74.05663,
+          40.551042
+        ],
+        [
+          -73.833041,
+          40.739421
+        ]
+      ],
+      "geoids": [
+        "36047"
+      ]
+    },
+    "nyc-borough-counties--queens": {
+      "label": "Queens",
+      "state": "NY",
+      "level": "territory",
+      "parentId": "nyc-borough-counties",
+      "bbox": [
+        -74.042279,
+        40.486511,
+        -73.700169,
+        40.811713
+      ],
+      "mapboxBounds": [
+        [
+          -74.042279,
+          40.486511
+        ],
+        [
+          -73.700169,
+          40.811713
+        ]
+      ],
+      "geoids": [
+        "36081"
+      ]
+    },
+    "nyc-borough-counties--bronx": {
+      "label": "Bronx",
+      "state": "NY",
+      "level": "territory",
+      "parentId": "nyc-borough-counties",
+      "bbox": [
+        -73.933808,
+        40.785357,
+        -73.74806,
+        40.917705
+      ],
+      "mapboxBounds": [
+        [
+          -73.933808,
+          40.785357
+        ],
+        [
+          -73.74806,
+          40.917705
+        ]
+      ],
+      "geoids": [
+        "36005"
+      ]
+    },
+    "nyc-borough-counties--staten-island": {
+      "label": "Staten Island",
+      "state": "NY",
+      "level": "territory",
+      "parentId": "nyc-borough-counties",
+      "bbox": [
+        -74.258843,
+        40.476578,
+        -74.034547,
+        40.651506
+      ],
+      "mapboxBounds": [
+        [
+          -74.258843,
+          40.476578
+        ],
+        [
+          -74.034547,
+          40.651506
+        ]
+      ],
+      "geoids": [
+        "36085"
+      ]
+    },
+    "ca-riverside-san-bernardino--riverside": {
+      "label": "Riverside",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-riverside-san-bernardino",
+      "bbox": [
+        -117.523866,
+        33.872592,
+        -117.27893,
+        34.019366
+      ],
+      "mapboxBounds": [
+        [
+          -117.523866,
+          33.872592
+        ],
+        [
+          -117.27893,
+          34.019366
+        ]
+      ],
+      "geoids": [
+        "0662000"
+      ]
+    },
+    "ca-riverside-san-bernardino--san-bernardino": {
+      "label": "San Bernardino",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-riverside-san-bernardino",
+      "bbox": [
+        -117.443116,
+        34.050505,
+        -117.165068,
+        34.242574
+      ],
+      "mapboxBounds": [
+        [
+          -117.443116,
+          34.050505
+        ],
+        [
+          -117.165068,
+          34.242574
+        ]
+      ],
+      "geoids": [
+        "0665000"
+      ]
+    },
+    "ca-riverside-san-bernardino--ontario": {
+      "label": "Ontario",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-riverside-san-bernardino",
+      "bbox": [
+        -117.682947,
+        33.975312,
+        -117.524001,
+        34.093224
+      ],
+      "mapboxBounds": [
+        [
+          -117.682947,
+          33.975312
+        ],
+        [
+          -117.524001,
+          34.093224
+        ]
+      ],
+      "geoids": [
+        "0653896"
+      ]
+    },
+    "ca-riverside-san-bernardino--corona": {
+      "label": "Corona",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-riverside-san-bernardino",
+      "bbox": [
+        -117.673203,
+        33.80008,
+        -117.483573,
+        33.916193
+      ],
+      "mapboxBounds": [
+        [
+          -117.673203,
+          33.80008
+        ],
+        [
+          -117.483573,
+          33.916193
+        ]
+      ],
+      "geoids": [
+        "0616350"
+      ]
+    },
+    "ca-riverside-san-bernardino--rancho-cucamonga": {
+      "label": "Rancho Cucamonga",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-riverside-san-bernardino",
+      "bbox": [
+        -117.637812,
+        34.07718,
+        -117.478673,
+        34.179566
+      ],
+      "mapboxBounds": [
+        [
+          -117.637812,
+          34.07718
+        ],
+        [
+          -117.478673,
+          34.179566
+        ]
+      ],
+      "geoids": [
+        "0659451"
+      ]
+    },
+    "ca-riverside-san-bernardino--palm-springs": {
+      "label": "Palm Springs",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-riverside-san-bernardino",
+      "bbox": [
+        -116.684723,
+        33.612422,
+        -116.442812,
+        33.932074
+      ],
+      "mapboxBounds": [
+        [
+          -116.684723,
+          33.612422
+        ],
+        [
+          -116.442812,
+          33.932074
+        ]
+      ],
+      "geoids": [
+        "0655254"
+      ]
+    },
+    "ca-ventura-county--ventura": {
+      "label": "Ventura",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-ventura-county",
+      "bbox": [
+        -119.348771,
+        34.233969,
+        -119.145264,
+        34.371489
+      ],
+      "mapboxBounds": [
+        [
+          -119.348771,
+          34.233969
+        ],
+        [
+          -119.145264,
+          34.371489
+        ]
+      ],
+      "geoids": [
+        "0665042"
+      ]
+    },
+    "ca-ventura-county--oxnard": {
+      "label": "Oxnard",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-ventura-county",
+      "bbox": [
+        -119.335926,
+        34.117931,
+        -119.119584,
+        34.260996
+      ],
+      "mapboxBounds": [
+        [
+          -119.335926,
+          34.117931
+        ],
+        [
+          -119.119584,
+          34.260996
+        ]
+      ],
+      "geoids": [
+        "0654652"
+      ]
+    },
+    "ca-ventura-county--thousand-oaks": {
+      "label": "Thousand Oaks",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-ventura-county",
+      "bbox": [
+        -119.001656,
+        34.124777,
+        -118.776474,
+        34.250779
+      ],
+      "mapboxBounds": [
+        [
+          -119.001656,
+          34.124777
+        ],
+        [
+          -118.776474,
+          34.250779
+        ]
+      ],
+      "geoids": [
+        "0678582"
+      ]
+    },
+    "ca-ventura-county--camarillo": {
+      "label": "Camarillo",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-ventura-county",
+      "bbox": [
+        -119.109465,
+        34.191366,
+        -118.957834,
+        34.252601
+      ],
+      "mapboxBounds": [
+        [
+          -119.109465,
+          34.191366
+        ],
+        [
+          -118.957834,
+          34.252601
+        ]
+      ],
+      "geoids": [
+        "0610046"
+      ]
+    },
+    "ca-ventura-county--simi-valley": {
+      "label": "Simi Valley",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-ventura-county",
+      "bbox": [
+        -118.831115,
+        34.208375,
+        -118.632546,
+        34.32265
+      ],
+      "mapboxBounds": [
+        [
+          -118.831115,
+          34.208375
+        ],
+        [
+          -118.632546,
+          34.32265
+        ]
+      ],
+      "geoids": [
+        "0672016"
+      ]
+    },
+    "ca-santa-barbara-county--santa-barbara": {
+      "label": "Santa Barbara",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-barbara-county",
+      "bbox": [
+        -119.859791,
+        34.35208,
+        -119.63992,
+        34.463831
+      ],
+      "mapboxBounds": [
+        [
+          -119.859791,
+          34.35208
+        ],
+        [
+          -119.63992,
+          34.463831
+        ]
+      ],
+      "geoids": [
+        "0669070"
+      ]
+    },
+    "ca-santa-barbara-county--goleta": {
+      "label": "Goleta",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-barbara-county",
+      "bbox": [
+        -119.921877,
+        34.413853,
+        -119.80528,
+        34.45877
+      ],
+      "mapboxBounds": [
+        [
+          -119.921877,
+          34.413853
+        ],
+        [
+          -119.80528,
+          34.45877
+        ]
+      ],
+      "geoids": [
+        "0630378"
+      ]
+    },
+    "ca-santa-barbara-county--carpinteria": {
+      "label": "Carpinteria",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-barbara-county",
+      "bbox": [
+        -119.544216,
+        34.349288,
+        -119.480095,
+        34.413613
+      ],
+      "mapboxBounds": [
+        [
+          -119.544216,
+          34.349288
+        ],
+        [
+          -119.480095,
+          34.413613
+        ]
+      ],
+      "geoids": [
+        "0611446"
+      ]
+    },
+    "ca-santa-barbara-county--santa-maria": {
+      "label": "Santa Maria",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-barbara-county",
+      "bbox": [
+        -120.508444,
+        34.875771,
+        -120.355343,
+        34.989211
+      ],
+      "mapboxBounds": [
+        [
+          -120.508444,
+          34.875771
+        ],
+        [
+          -120.355343,
+          34.989211
+        ]
+      ],
+      "geoids": [
+        "0669196"
+      ]
+    },
+    "ca-santa-barbara-county--lompoc": {
+      "label": "Lompoc",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-santa-barbara-county",
+      "bbox": [
+        -120.519083,
+        34.585301,
+        -120.432221,
+        34.691928
+      ],
+      "mapboxBounds": [
+        [
+          -120.519083,
+          34.585301
+        ],
+        [
+          -120.432221,
+          34.691928
+        ]
+      ],
+      "geoids": [
+        "0642524"
+      ]
+    },
+    "ca-kern-county--bakersfield": {
+      "label": "Bakersfield",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-kern-county",
+      "bbox": [
+        -119.265315,
+        35.193979,
+        -118.77266,
+        35.447975
+      ],
+      "mapboxBounds": [
+        [
+          -119.265315,
+          35.193979
+        ],
+        [
+          -118.77266,
+          35.447975
+        ]
+      ],
+      "geoids": [
+        "0603526"
+      ]
+    },
+    "ca-kern-county--delano": {
+      "label": "Delano",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-kern-county",
+      "bbox": [
+        -119.333829,
+        35.714239,
+        -119.205394,
+        35.790498
+      ],
+      "mapboxBounds": [
+        [
+          -119.333829,
+          35.714239
+        ],
+        [
+          -119.205394,
+          35.790498
+        ]
+      ],
+      "geoids": [
+        "0618394"
+      ]
+    },
+    "ca-kern-county--wasco": {
+      "label": "Wasco",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-kern-county",
+      "bbox": [
+        -119.420528,
+        35.553704,
+        -119.322811,
+        35.616037
+      ],
+      "mapboxBounds": [
+        [
+          -119.420528,
+          35.553704
+        ],
+        [
+          -119.322811,
+          35.616037
+        ]
+      ],
+      "geoids": [
+        "0683542"
+      ]
+    },
+    "ca-kern-county--tehachapi": {
+      "label": "Tehachapi",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-kern-county",
+      "bbox": [
+        -118.593072,
+        35.098276,
+        -118.396486,
+        35.15843
+      ],
+      "mapboxBounds": [
+        [
+          -118.593072,
+          35.098276
+        ],
+        [
+          -118.396486,
+          35.15843
+        ]
+      ],
+      "geoids": [
+        "0678092"
+      ]
+    },
+    "ca-kern-county--ridgecrest": {
+      "label": "Ridgecrest",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-kern-county",
+      "bbox": [
+        -117.705889,
+        35.563891,
+        -117.616517,
+        35.680994
+      ],
+      "mapboxBounds": [
+        [
+          -117.705889,
+          35.563891
+        ],
+        [
+          -117.616517,
+          35.680994
+        ]
+      ],
+      "geoids": [
+        "0660704"
+      ]
+    },
+    "ca-sacramento-placer-yolo--sacramento": {
+      "label": "Sacramento",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-sacramento-placer-yolo",
+      "bbox": [
+        -121.56012,
+        38.437894,
+        -121.36274,
+        38.685603
+      ],
+      "mapboxBounds": [
+        [
+          -121.56012,
+          38.437894
+        ],
+        [
+          -121.36274,
+          38.685603
+        ]
+      ],
+      "geoids": [
+        "0664000"
+      ]
+    },
+    "ca-sacramento-placer-yolo--roseville": {
+      "label": "Roseville",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-sacramento-placer-yolo",
+      "bbox": [
+        -121.446648,
+        38.716185,
+        -121.216486,
+        38.824394
+      ],
+      "mapboxBounds": [
+        [
+          -121.446648,
+          38.716185
+        ],
+        [
+          -121.216486,
+          38.824394
+        ]
+      ],
+      "geoids": [
+        "0662938"
+      ]
+    },
+    "ca-sacramento-placer-yolo--folsom": {
+      "label": "Folsom",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-sacramento-placer-yolo",
+      "bbox": [
+        -121.210143,
+        38.610197,
+        -121.079089,
+        38.717863
+      ],
+      "mapboxBounds": [
+        [
+          -121.210143,
+          38.610197
+        ],
+        [
+          -121.079089,
+          38.717863
+        ]
+      ],
+      "geoids": [
+        "0624638"
+      ]
+    },
+    "ca-sacramento-placer-yolo--elk-grove": {
+      "label": "Elk Grove",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-sacramento-placer-yolo",
+      "bbox": [
+        -121.48847,
+        38.361368,
+        -121.269341,
+        38.452912
+      ],
+      "mapboxBounds": [
+        [
+          -121.48847,
+          38.361368
+        ],
+        [
+          -121.269341,
+          38.452912
+        ]
+      ],
+      "geoids": [
+        "0622020"
+      ]
+    },
+    "ca-sacramento-placer-yolo--davis": {
+      "label": "Davis",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-sacramento-placer-yolo",
+      "bbox": [
+        -121.79394,
+        38.531317,
+        -121.675777,
+        38.575555
+      ],
+      "mapboxBounds": [
+        [
+          -121.79394,
+          38.531317
+        ],
+        [
+          -121.675777,
+          38.575555
+        ]
+      ],
+      "geoids": [
+        "0618100"
+      ]
+    },
+    "tn-davidson-county--davidson-county": {
+      "label": "Davidson County",
+      "state": "TN",
+      "level": "territory",
+      "parentId": "tn-davidson-county",
+      "bbox": [
+        -87.054705,
+        35.967785,
+        -86.515589,
+        36.405496
+      ],
+      "mapboxBounds": [
+        [
+          -87.054705,
+          35.967785
+        ],
+        [
+          -86.515589,
+          36.405496
+        ]
+      ],
+      "geoids": [
+        "47037"
+      ]
+    },
+    "ky-jefferson-county--jefferson-county": {
+      "label": "Jefferson County",
+      "state": "KY",
+      "level": "territory",
+      "parentId": "ky-jefferson-county",
+      "bbox": [
+        -85.947104,
+        37.99721,
+        -85.404899,
+        38.380239
+      ],
+      "mapboxBounds": [
+        [
+          -85.947104,
+          37.99721
+        ],
+        [
+          -85.404899,
+          38.380239
+        ]
+      ],
+      "geoids": [
+        "21111"
+      ]
+    },
+    "oh-hamilton-county--hamilton-county": {
+      "label": "Hamilton County",
+      "state": "OH",
+      "level": "territory",
+      "parentId": "oh-hamilton-county",
+      "bbox": [
+        -84.820305,
+        39.021534,
+        -84.256333,
+        39.312056
+      ],
+      "mapboxBounds": [
+        [
+          -84.820305,
+          39.021534
+        ],
+        [
+          -84.256333,
+          39.312056
+        ]
+      ],
+      "geoids": [
+        "39061"
+      ]
+    }
+  }
+}
