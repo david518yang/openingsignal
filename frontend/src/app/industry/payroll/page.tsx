@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
+import { createPageMetadata } from "@/lib/site-metadata";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Restaurant Leads for Payroll Providers | OpeningSignal",
   description:
     "Reach restaurant owners during their hiring phase. Get leads before they commit to a payroll provider.",
-};
+  path: "/industry/payroll",
+  openGraphTitle: "Restaurant Leads for Payroll Providers",
+});
 
 export default function PayrollPage() {
   return (

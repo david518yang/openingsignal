@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
+import { createPageMetadata } from "@/lib/site-metadata";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
   title:
     "New Restaurant Leads for Food & Beverage Distributors | OpeningSignal",
   description:
     "Reach new restaurants before they've locked in their suppliers. Get leads during the permit and licensing phase.",
-};
+  path: "/industry/food-distributors",
+  openGraphTitle: "New Restaurant Leads for Food & Beverage Distributors",
+});
 
 export default function FoodDistributorsPage() {
   return (

@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
+import { createPageMetadata } from "@/lib/site-metadata";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Restaurant Leads for POS Sales Teams | OpeningSignal",
   description:
     "Know about new restaurant openings in your territory before any other rep. Get early access to restaurant leads for POS sales.",
-};
+  path: "/industry/point-of-sale",
+  openGraphTitle: "Restaurant Leads for POS Sales Teams",
+});
 
 export default function PointOfSalePage() {
   return (

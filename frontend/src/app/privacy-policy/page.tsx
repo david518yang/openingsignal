@@ -1,3 +1,14 @@
+import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/site-metadata";
+
+export const metadata: Metadata = createPageMetadata({
+  title: "Privacy Policy | OpeningSignal",
+  description:
+    "Review the OpeningSignal privacy policy and how OpeningSignal handles personal information.",
+  path: "/privacy-policy",
+  openGraphTitle: "OpeningSignal Privacy Policy",
+});
+
 export default function PrivacyPolicyPage() {
   return (
     <div className="container mx-auto py-8 px-4 max-w-4xl">

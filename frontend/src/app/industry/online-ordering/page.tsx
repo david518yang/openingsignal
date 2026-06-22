@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
+import { createPageMetadata } from "@/lib/site-metadata";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Restaurant Leads for Online Ordering Platforms | OpeningSignal",
   description:
     "Get to new restaurants before they commit to your competitors. Find restaurants during their launch phase.",
-};
+  path: "/industry/online-ordering",
+  openGraphTitle: "Restaurant Leads for Online Ordering Platforms",
+});
 
 export default function OnlineOrderingPage() {
   return (

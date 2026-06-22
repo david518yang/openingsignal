@@ -74,6 +74,30 @@ interface IndustryPageProps {
   finalHeadline: string;
 }
 
+function FaqJsonLd({ items }: { items: FAQ[] }) {
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(schema).replace(/</g, "\\u003c"),
+      }}
+    />
+  );
+}
+
 const iconMap: Record<IconType, React.ComponentType<{ className?: string }>> = {
   clock: Clock,
   calendar: Calendar,
@@ -109,6 +133,7 @@ export default function IndustryPageTemplate({
 
   return (
     <div className="min-h-screen bg-white flex flex-col">
+      {faqs.length > 0 && <FaqJsonLd items={faqs} />}
       <Header session={session} hasBanner={false} />
 
       <main className="flex-1">

@@ -9,14 +9,14 @@ import { TransitionProvider } from "../components/TransitionProvider";
 import SettingsModalHost from "../components/settings/SettingsModalHost";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { Toaster } from "../components/ui/sonner";
+import {
+  DEFAULT_SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/site-metadata";
 import "./globals.css";
 
-const configuredSiteUrl = process.env.NEXT_PUBLIC_APP_URL;
-const siteUrl = configuredSiteUrl?.startsWith("https://")
-  ? configuredSiteUrl
-  : "https://openingsignal.com";
-const siteDescription =
-  "Find upcoming restaurant openings in Los Angeles with POS sales opportunities";
+const siteDescription = DEFAULT_SITE_DESCRIPTION;
 const faviconSvg = "/icon.svg";
 const faviconPng = "/favicon-192.png";
 const appleTouchIcon = "/apple-touch-icon.png";
@@ -43,12 +43,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: "OpeningSignal",
+  metadataBase: new URL(SITE_URL),
+  title: SITE_NAME,
   description: siteDescription,
-  alternates: {
-    canonical: "/",
-  },
   icons: {
     icon: [
       {
@@ -71,23 +68,22 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "OpeningSignal",
+    title: SITE_NAME,
     description: siteDescription,
-    url: "/",
-    siteName: "OpeningSignal",
+    siteName: SITE_NAME,
     type: "website",
     images: [
       {
         url: faviconPng,
         width: 192,
         height: 192,
-        alt: "OpeningSignal",
+        alt: SITE_NAME,
       },
     ],
   },
   twitter: {
     card: "summary",
-    title: "OpeningSignal",
+    title: SITE_NAME,
     description: siteDescription,
     images: [faviconPng],
   },
