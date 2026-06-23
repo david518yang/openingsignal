@@ -1,6 +1,7 @@
 import {
   hasActiveSubscriptionStatus,
   hasCurrentPlanAccess,
+  normalizePlanValue,
 } from "@/lib/plan-access";
 
 export interface OnboardingProfileSnapshot {
@@ -9,12 +10,14 @@ export interface OnboardingProfileSnapshot {
   industry?: unknown;
   zipcodes?: unknown;
   subscription_status?: string | null;
+  map_access_granted_at?: string | null;
 }
 
 export type OnboardingRedirectReason =
   | "requires_pricing"
   | "requires_profile"
   | "requires_onboarding"
+  | "awaiting_first_newsletter"
   | "ready";
 
 export type OnboardingRedirectResult = {
@@ -22,6 +25,7 @@ export type OnboardingRedirectResult = {
     | "/onboarding/survey"
     | "/pricing"
     | "/onboarding/territory"
+    | "/welcome"
     | "/restaurantmap";
   reason: OnboardingRedirectReason;
 };
@@ -32,6 +36,14 @@ export function hasPaidAccess(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
   return hasCurrentPlanAccess(profile);
+}
+
+export function hasMapAccess(
+  profile: OnboardingProfileSnapshot | null | undefined
+): boolean {
+  if (!profile) return false;
+  if (normalizePlanValue(profile.tier) === "admin") return true;
+  return Boolean(profile.map_access_granted_at);
 }
 
 export function hasCompletedSurvey(industry: unknown): boolean {
@@ -87,6 +99,13 @@ export function getPostAuthRedirectResult(
     };
   }
 
+  if (!hasMapAccess(profile)) {
+    return {
+      destination: "/welcome",
+      reason: "awaiting_first_newsletter",
+    };
+  }
+
   return {
     destination: "/restaurantmap",
     reason: "ready",
@@ -95,6 +114,6 @@ export function getPostAuthRedirectResult(
 
 export function getPostAuthRedirect(
   profile: OnboardingProfileSnapshot | null | undefined
-): "/onboarding/survey" | "/pricing" | "/onboarding/territory" | "/restaurantmap" {
+): "/onboarding/survey" | "/pricing" | "/onboarding/territory" | "/welcome" | "/restaurantmap" {
   return getPostAuthRedirectResult(profile).destination;
 }
