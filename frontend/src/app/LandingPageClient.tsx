@@ -108,7 +108,7 @@ function CustomerLogoStrip() {
         <div className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8">
           {carouselLogos.map((logo, index) => (
             <div
-              className="flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 transition duration-200 hover:opacity-100 sm:min-w-[5.7rem]"
+              className="flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 sm:min-w-[5.7rem]"
               key={`${logo.alt}-${index}`}
             >
               <Image
@@ -135,10 +135,6 @@ function CustomerLogoStrip() {
 
           .logo-carousel-track {
             animation: logoMarquee 22s linear infinite;
-          }
-
-          .logo-carousel:hover .logo-carousel-track {
-            animation-duration: 58s;
           }
 
           @keyframes logoMarquee {

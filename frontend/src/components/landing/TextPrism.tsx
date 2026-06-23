@@ -9,14 +9,10 @@ import {
 } from "react";
 
 const leadExamples = [
-  "Pre Open Leads",
-  "Newly Opened Leads",
-  "Opening Soon Leads",
-  "New Restaurant Leads",
+  "New Restaurant Openings",
+  "Pre Opening Restaurant Leads",
   "New Food Vendor Leads",
-  "New Catering Leads",
-  "Quick Service Leads",
-  "Full Service Leads",
+  "New Mobile/Catering Leads",
 ];
 
 const INTERVAL_MS = 3300;
