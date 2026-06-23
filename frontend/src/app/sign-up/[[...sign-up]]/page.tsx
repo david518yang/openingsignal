@@ -71,7 +71,7 @@ function SignUpContent() {
         // Refresh profile data after potential team join
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry, subscription_status")
+          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at")
           .eq("user_id", session.user.id)
           .single();
 
@@ -112,7 +112,7 @@ function SignUpContent() {
         // Refresh profile data
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry, subscription_status")
+          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at")
           .eq("user_id", session.user.id)
           .single();
 

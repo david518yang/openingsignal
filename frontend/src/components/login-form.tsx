@@ -61,7 +61,7 @@ export function LoginForm({
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id, zipcodes, industry, subscription_status")
+          .select("tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at")
           .eq("user_id", user.id)
           .single();
 

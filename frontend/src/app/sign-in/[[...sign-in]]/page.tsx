@@ -37,7 +37,7 @@ export default function SignInPage() {
       if (session) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id, zipcodes, industry, subscription_status")
+          .select("tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at")
           .eq("user_id", session.user.id)
           .single();
 
@@ -62,7 +62,7 @@ export default function SignInPage() {
         setIsChecking(true);
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id, zipcodes, industry, subscription_status")
+          .select("tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at")
           .eq("user_id", session.user.id)
           .single();
 
