@@ -6,10 +6,10 @@ import {
 } from "@/lib/site-metadata";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "OpeningSignal",
+  title: "OpeningSignal - Find New Restaurant Openings",
   description: DEFAULT_SITE_DESCRIPTION,
   path: "/",
-  openGraphTitle: "OpeningSignal",
+  openGraphTitle: "OpeningSignal - Find New Restaurant Openings",
 });
 
 export default function LandingPage() {

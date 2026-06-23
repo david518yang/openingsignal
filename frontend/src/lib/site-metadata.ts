@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const SITE_URL = "https://www.openingsignal.com";
 export const SITE_NAME = "OpeningSignal";
 export const DEFAULT_SITE_DESCRIPTION =
-  "Find upcoming restaurant openings in Los Angeles with POS sales opportunities";
+  "OpeningSignal surfaces pre open restaurant leads for restaurant vendor sales teams.";
 export const DEFAULT_OG_IMAGE = "/favicon-192.png";
 
 export const PUBLIC_STATIC_PATHS = [
