@@ -35,15 +35,13 @@ type Option = {
   label: string;
 };
 
+type CheckoutTier = "pro" | "max" | "team";
+type BillingCycle = "monthly" | "annual";
+
 type StepId =
   | "company"
   | "territory"
-  | "industry"
-  | "timing"
-  | "targets"
-  | "sourcing"
-  | "priorities"
-  | "review";
+  | "industry";
 
 type Step = {
   id: StepId;
@@ -63,41 +61,6 @@ const INDUSTRY_OPTIONS: Option[] = [
   { id: "professional-services", label: "Professional services" },
 ];
 
-const TIMING_OPTIONS: Option[] = [
-  { id: "concept", label: "Concept" },
-  { id: "permitting", label: "Permitting" },
-  { id: "buildout", label: "Buildout" },
-  { id: "systems", label: "Systems" },
-  { id: "prelaunch", label: "Pre-launch" },
-  { id: "newly-opened", label: "Newly opened" },
-];
-
-const TARGET_OPTIONS: Option[] = [
-  { id: "qsr", label: "QSR" },
-  { id: "fast-casual", label: "Fast casual" },
-  { id: "casual-dining", label: "Casual dining" },
-  { id: "fine-dining", label: "Fine dining" },
-  { id: "bar-nightclub-lounge", label: "Bars/nightlife" },
-  { id: "cafe-bakery-dessert", label: "Cafe/bakery" },
-];
-
-const SOURCING_OPTIONS: Option[] = [
-  { id: "manual-research", label: "Manual research" },
-  { id: "google", label: "Google" },
-  { id: "google-maps", label: "Google Maps" },
-  { id: "instagram", label: "Instagram" },
-  { id: "permit-filings", label: "Permit filings" },
-  { id: "paid-list", label: "Paid lists" },
-];
-
-const PRIORITY_OPTIONS: Option[] = [
-  { id: "early", label: "Being early" },
-  { id: "accuracy", label: "Contact accuracy" },
-  { id: "volume", label: "Lead volume" },
-  { id: "exclusivity", label: "Exclusivity" },
-  { id: "location", label: "Location targeting" },
-];
-
 const STEPS: Step[] = [
   {
     id: "company",
@@ -113,39 +76,9 @@ const STEPS: Step[] = [
   },
   {
     id: "industry",
-    eyebrow: "Step 3",
-    title: "What do you sell?",
-    help: "Pick one or more so we can tune the lead examples.",
-  },
-  {
-    id: "timing",
-    eyebrow: "Step 4",
-    title: "When do you want leads?",
-    help: "Optional. Choose the stages that matter most.",
-  },
-  {
-    id: "targets",
-    eyebrow: "Step 5",
-    title: "Who do you sell to?",
-    help: "Pick the restaurant types that fit best.",
-  },
-  {
-    id: "sourcing",
-    eyebrow: "Step 6",
-    title: "How do you find leads now?",
-    help: "A quick sense of your current workflow.",
-  },
-  {
-    id: "priorities",
-    eyebrow: "Step 7",
-    title: "What matters most?",
-    help: "Pick what makes a lead useful to your team.",
-  },
-  {
-    id: "review",
     eyebrow: "Final step",
-    title: "Looks good?",
-    help: "We'll save this before checkout so your trial starts ready.",
+    title: "What do you sell?",
+    help: "Pick one or more so we can tune your trial before checkout.",
   },
 ];
 
@@ -170,12 +103,19 @@ function parseStringArray(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function selectedLabels(options: Option[], selected: string[]) {
-  const labels = selected
-    .map((id) => options.find((option) => option.id === id)?.label)
-    .filter((label): label is string => Boolean(label));
+function normalizeCheckoutTier(value: string | null): CheckoutTier {
+  if (value === "max" || value === "team") return value;
+  return "pro";
+}
 
-  return labels.length > 0 ? labels.join(", ") : "Not selected";
+function normalizeBillingCycle(value: string | null): BillingCycle {
+  return value === "annual" ? "annual" : "monthly";
+}
+
+function normalizeSeatCount(value: string | null): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  if (!Number.isFinite(parsed)) return 5;
+  return Math.max(5, Math.min(99, parsed));
 }
 
 function OptionGrid({
@@ -224,24 +164,13 @@ function OptionGrid({
   );
 }
 
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[0.9rem] border border-[#e3dbcf] bg-white px-4 py-3">
-      <p className="text-[0.72rem] font-semibold uppercase tracking-normal text-[#7b7469]">
-        {label}
-      </p>
-      <p className="mt-1 break-words text-sm font-semibold leading-6 text-[#17211c]">
-        {value || "Not selected"}
-      </p>
-    </div>
-  );
-}
-
 function SurveyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const intent = searchParams.get("intent") || "trial";
-  const plan = searchParams.get("plan") || "pro";
+  const plan = normalizeCheckoutTier(searchParams.get("plan"));
+  const billingCycle = normalizeBillingCycle(searchParams.get("billingCycle"));
+  const seats = normalizeSeatCount(searchParams.get("seats"));
   const captureStartedRef = useRef(false);
 
   const [session, setSession] = useState<Session | null>(null);
@@ -251,10 +180,6 @@ function SurveyContent() {
   const [companyName, setCompanyName] = useState("");
   const [zipCodes, setZipCodes] = useState("");
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
-  const [selectedTimings, setSelectedTimings] = useState<string[]>([]);
-  const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
-  const [selectedSourcing, setSelectedSourcing] = useState<string[]>([]);
-  const [selectedPriorities, setSelectedPriorities] = useState<string[]>([]);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
 
   const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
@@ -282,7 +207,6 @@ function SurveyContent() {
     if (currentStep.id === "company") return companyName.trim().length > 1;
     if (currentStep.id === "territory") return parsedZips.length > 0;
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
-    if (currentStep.id === "review") return canSubmit;
     return true;
   })();
 
@@ -299,9 +223,17 @@ function SurveyContent() {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        router.replace(
-          `/sign-up?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`,
-        );
+        const checkoutParams = new URLSearchParams({
+          intent,
+          plan,
+          billingCycle,
+        });
+
+        if (plan === "team") {
+          checkoutParams.set("seats", String(seats));
+        }
+
+        router.replace(`/sign-up?${checkoutParams.toString()}`);
         return;
       }
 
@@ -310,7 +242,7 @@ function SurveyContent() {
       const { data: profile } = await supabase
         .from("profiles")
         .select(
-          "tier, team_id, subscription_status, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes",
+          "tier, team_id, subscription_status, company_name, industry, zipcodes",
         )
         .eq("user_id", session.user.id)
         .maybeSingle();
@@ -320,10 +252,6 @@ function SurveyContent() {
         typeof profile?.company_name === "string" ? profile.company_name : "",
       );
       setSelectedIndustries(parseStringArray(profile?.industry));
-      setSelectedTimings(parseStringArray(profile?.lead_timing));
-      setSelectedTargets(parseStringArray(profile?.target_types));
-      setSelectedSourcing(parseStringArray(profile?.current_sourcing));
-      setSelectedPriorities(parseStringArray(profile?.lead_priorities));
       setZipCodes(parseStringArray(profile?.zipcodes).join(", "));
       setIsCheckingSession(false);
 
@@ -348,7 +276,7 @@ function SurveyContent() {
     };
 
     void loadSession();
-  }, [intent, plan, router]);
+  }, [billingCycle, intent, plan, router, seats]);
 
   const handleNext = () => {
     if (!canContinue) return;
@@ -374,10 +302,6 @@ function SurveyContent() {
         body: JSON.stringify({
           company_name: companyName.trim(),
           industry: selectedIndustries,
-          lead_timing: selectedTimings,
-          target_types: selectedTargets,
-          current_sourcing: selectedSourcing,
-          lead_priorities: selectedPriorities,
           zipcodes: parsedZips,
           intent,
           plan,
@@ -397,14 +321,70 @@ function SurveyContent() {
         intent,
       });
 
-      router.push(
-        hasActiveAccess
-          ? "/onboarding/territory"
-          : `/pricing?profiled=true&plan=${plan}`,
-      );
+      if (hasActiveAccess) {
+        router.push("/onboarding/territory");
+        return;
+      }
+
+      const ref =
+        typeof window !== "undefined"
+          ? localStorage.getItem("os_ref") || undefined
+          : undefined;
+
+      const checkoutResponse = await fetch("/api/stripe/create-checkout-session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          tier: plan,
+          billingCycle,
+          seats: plan === "team" ? seats : undefined,
+          ref,
+        }),
+      });
+
+      const checkoutData = await checkoutResponse.json().catch(() => ({}));
+
+      if (!checkoutResponse.ok) {
+        throw new Error(
+          typeof checkoutData?.error === "string"
+            ? checkoutData.error
+            : "Failed to create checkout session",
+        );
+      }
+
+      const { url, session_id: sessionId } = checkoutData as {
+        url?: string;
+        session_id?: string;
+      };
+
+      await trackEvent("Checkout Session Created Client", {
+        plan_tier: plan,
+        billing_cycle: billingCycle,
+        checkout_session_id: sessionId,
+        source: "pre_checkout_survey",
+        team_seats: plan === "team" ? seats : 1,
+      });
+
+      if (!url) {
+        throw new Error("Failed to redirect to checkout. Please try again.");
+      }
+
+      localStorage.removeItem("os_ref");
+
+      await trackEvent("Checkout Redirected", {
+        plan_tier: plan,
+        billing_cycle: billingCycle,
+        checkout_session_id: sessionId,
+        source: "pre_checkout_survey",
+      });
+
+      window.location.href = url;
     } catch (error) {
       toast.error({
-        title: "Could not save profile",
+        title: "Could not continue to checkout",
         description:
           error instanceof Error ? error.message : "Please try again in a moment.",
       });
@@ -461,61 +441,6 @@ function SurveyContent() {
             selected={selectedIndustries}
             onToggle={(id) => toggleSelected(setSelectedIndustries, id)}
           />
-        );
-      case "timing":
-        return (
-          <OptionGrid
-            options={TIMING_OPTIONS}
-            selected={selectedTimings}
-            onToggle={(id) => toggleSelected(setSelectedTimings, id)}
-          />
-        );
-      case "targets":
-        return (
-          <OptionGrid
-            options={TARGET_OPTIONS}
-            selected={selectedTargets}
-            onToggle={(id) => toggleSelected(setSelectedTargets, id)}
-          />
-        );
-      case "sourcing":
-        return (
-          <OptionGrid
-            options={SOURCING_OPTIONS}
-            selected={selectedSourcing}
-            onToggle={(id) => toggleSelected(setSelectedSourcing, id)}
-          />
-        );
-      case "priorities":
-        return (
-          <OptionGrid
-            options={PRIORITY_OPTIONS}
-            selected={selectedPriorities}
-            onToggle={(id) => toggleSelected(setSelectedPriorities, id)}
-          />
-        );
-      case "review":
-        return (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ReviewRow label="Company" value={companyName.trim()} />
-            <ReviewRow label="ZIPs" value={parsedZips.join(", ")} />
-            <ReviewRow
-              label="Industry"
-              value={selectedLabels(INDUSTRY_OPTIONS, selectedIndustries)}
-            />
-            <ReviewRow
-              label="Timing"
-              value={selectedLabels(TIMING_OPTIONS, selectedTimings)}
-            />
-            <ReviewRow
-              label="Targets"
-              value={selectedLabels(TARGET_OPTIONS, selectedTargets)}
-            />
-            <ReviewRow
-              label="Priority"
-              value={selectedLabels(PRIORITY_OPTIONS, selectedPriorities)}
-            />
-          </div>
         );
     }
   };

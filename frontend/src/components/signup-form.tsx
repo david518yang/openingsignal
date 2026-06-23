@@ -39,7 +39,20 @@ export function SignUpForm({
   const searchParams = useSearchParams();
   const intent = searchParams.get("intent") || "trial";
   const plan = searchParams.get("plan") || "pro";
-  const onboardingHref = `/onboarding/survey?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`;
+  const checkoutParams = new URLSearchParams({ intent, plan });
+  const billingCycle = searchParams.get("billingCycle");
+  const seats = searchParams.get("seats");
+
+  if (billingCycle === "annual") {
+    checkoutParams.set("billingCycle", billingCycle);
+  }
+
+  if (seats) {
+    checkoutParams.set("seats", seats);
+  }
+
+  const checkoutQuery = checkoutParams.toString();
+  const onboardingHref = `/onboarding/survey?${checkoutQuery}`;
 
   useTrackOnMount("Signup Form Viewed");
 
@@ -58,7 +71,7 @@ export function SignUpForm({
 
       const appUrl = getPublicAppUrl();
       const emailRedirectTo = appUrl
-        ? `${appUrl}/auth/callback?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+        ? `${appUrl}/auth/callback?${checkoutQuery}`
         : undefined;
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -125,7 +138,7 @@ export function SignUpForm({
 
       const appUrl = getPublicAppUrl();
       const redirectTo = appUrl
-        ? `${appUrl}/auth/callback?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+        ? `${appUrl}/auth/callback?${checkoutQuery}`
         : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",

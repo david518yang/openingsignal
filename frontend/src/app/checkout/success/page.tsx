@@ -4,6 +4,7 @@ import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
+import { hasCompletedTrialProfile } from "@/lib/onboarding-routing";
 
 function CheckoutSuccessContent() {
   const router = useRouter();
@@ -89,11 +90,22 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        const nextRoute =
-          confirmedTier === "team" ? "/onboarding/team" : "/onboarding/territory";
-        router.push(
-          `/onboarding/preferences?next=${encodeURIComponent(nextRoute)}`
-        );
+        if (confirmedTier === "team") {
+          router.push("/onboarding/team");
+          return;
+        }
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("industry, zipcodes")
+          .eq("user_id", session.user.id)
+          .maybeSingle();
+
+        const nextRoute = hasCompletedTrialProfile(profile)
+          ? "/restaurantmap"
+          : "/onboarding/territory";
+
+        router.push(nextRoute);
       } catch (err) {
         console.error("Error processing checkout success:", err);
         trackEvent("Checkout Failed", { session_id: sessionId, error: err instanceof Error ? err.message : "processing_error" });

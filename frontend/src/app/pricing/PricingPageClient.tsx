@@ -161,6 +161,15 @@ function PricingContent() {
 
   const handleCheckout = async (tier: "pro" | "max" | "team") => {
     checkoutIntentStartedRef.current = true;
+    const checkoutParams = new URLSearchParams({
+      intent: "trial",
+      plan: tier,
+      billingCycle: isAnnual ? "annual" : "monthly",
+    });
+
+    if (tier === "team") {
+      checkoutParams.set("seats", String(teamSeats));
+    }
 
     trackEvent("Checkout Started", {
       plan_tier: tier,
@@ -193,7 +202,7 @@ function PricingContent() {
           billing_cycle: isAnnual ? "annual" : "monthly",
           error: "unauthenticated",
         });
-        router.push(`/sign-up?intent=trial&plan=${tier}`);
+        router.push(`/sign-up?${checkoutParams.toString()}`);
         setLoading(false);
         return;
       }
@@ -227,7 +236,7 @@ function PricingContent() {
           plan_tier: tier,
           billing_cycle: isAnnual ? "annual" : "monthly",
         });
-        router.push(`/onboarding/survey?intent=trial&plan=${tier}`);
+        router.push(`/onboarding/survey?${checkoutParams.toString()}`);
         setLoading(false);
         return;
       }
