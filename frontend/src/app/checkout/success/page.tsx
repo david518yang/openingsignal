@@ -4,7 +4,6 @@ import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
-import { hasCompletedTrialProfile } from "@/lib/onboarding-routing";
 
 function CheckoutSuccessContent() {
   const router = useRouter();
@@ -13,7 +12,7 @@ function CheckoutSuccessContent() {
   const [statusMessage, setStatusMessage] = React.useState("Confirming subscription...");
   const [isLoaded, setIsLoaded] = React.useState(false);
 
-  // Redirect to restaurantmap after payment
+  // Confirm payment before showing the activation page.
   React.useEffect(() => {
     const processSuccess = async () => {
       trackEvent("Checkout Success Page Loaded", { session_id: sessionId });
@@ -90,22 +89,10 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        if (confirmedTier === "team") {
-          router.push("/onboarding/team");
-          return;
-        }
-
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("industry, zipcodes")
-          .eq("user_id", session.user.id)
-          .maybeSingle();
-
-        const nextRoute = hasCompletedTrialProfile(profile)
-          ? "/restaurantmap"
-          : "/onboarding/territory";
-
-        router.push(nextRoute);
+        trackEvent("Checkout Activation Page Shown", {
+          session_id: sessionId,
+          tier: confirmedTier,
+        });
       } catch (err) {
         console.error("Error processing checkout success:", err);
         trackEvent("Checkout Failed", { session_id: sessionId, error: err instanceof Error ? err.message : "processing_error" });
@@ -142,7 +129,19 @@ function CheckoutSuccessContent() {
     );
   }
 
-  return null;
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9] px-4 py-12 text-[#17211c]">
+      <main className="w-full max-w-xl text-center">
+        <h1 className="text-4xl font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
+          You&apos;re all set
+        </h1>
+        <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#60675c]">
+          We&apos;ll send your first newsletter and you&apos;ll gain access to
+          RestaurantMap within 48h.
+        </p>
+      </main>
+    </div>
+  );
 }
 
 export default function CheckoutSuccessPage() {
