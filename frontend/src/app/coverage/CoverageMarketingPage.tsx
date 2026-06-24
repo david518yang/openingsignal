@@ -3,12 +3,14 @@
 /* eslint-disable @next/next/no-img-element */
 import {
   type CSSProperties,
+  type FormEvent,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { ArrowRight } from "lucide-react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
@@ -34,6 +36,9 @@ type StateGroup = {
   label: string;
   areaNames: string[];
 };
+
+type CoverageRequestStatus = "idle" | "submitting" | "sent";
+type CoverageRequestStep = "area" | "email";
 
 const MAPBOX_TOKEN =
   "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
@@ -768,6 +773,8 @@ export default function CoverageMarketingPage() {
         </div>
       </section>
 
+        <CoverageRequestForm userEmail={session?.user?.email ?? ""} />
+
         <section className={styles.footerCta}>
           <Icon name="mail" />
           <span>Need a specific county added?</span>
@@ -775,6 +782,200 @@ export default function CoverageMarketingPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+function CoverageRequestForm({ userEmail }: { userEmail: string }) {
+  const [areaRequest, setAreaRequest] = useState("");
+  const [email, setEmail] = useState(userEmail);
+  const [step, setStep] = useState<CoverageRequestStep>("area");
+  const [status, setStatus] = useState<CoverageRequestStatus>("idle");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (userEmail && !email) {
+      setEmail(userEmail);
+    }
+  }, [email, userEmail]);
+
+  function continueToEmail() {
+    if (areaRequest.trim().length < 2) {
+      setError("Enter a city or ZIP.");
+      return;
+    }
+
+    setError("");
+    setStep("email");
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const requestedArea = areaRequest.trim();
+    const contactEmail = email.trim().toLowerCase();
+
+    if (requestedArea.length < 2) {
+      setError("Enter a city or ZIP.");
+      setStep("area");
+      return;
+    }
+
+    if (!contactEmail) {
+      setError("Enter your email.");
+      setStep("email");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      setError("Use a valid email.");
+      setStep("email");
+      return;
+    }
+
+    setStatus("submitting");
+    setError("");
+
+    try {
+      const response = await fetch("/api/coverage/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestedArea,
+          email: contactEmail,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+
+      if (!response.ok) {
+        setError(payload.error || "Could not send this request.");
+        setStatus("idle");
+        return;
+      }
+
+      setStatus("sent");
+      setAreaRequest("");
+      setEmail(userEmail);
+      setStep("area");
+    } catch {
+      setError("Could not send this request.");
+      setStatus("idle");
+    }
+  }
+
+  return (
+    <section
+      className={styles.requestPanel}
+      aria-label={status === "sent" ? "Coverage request sent" : undefined}
+      aria-labelledby={
+        status === "sent" ? undefined : "coverage-request-title"
+      }
+      data-status={status}
+    >
+      {status !== "sent" ? (
+        <div className={styles.requestCopy}>
+          <h2 id="coverage-request-title">Don&apos;t see your area?</h2>
+        </div>
+      ) : null}
+
+      {status === "sent" ? (
+        <div className={styles.requestSuccess} role="status">
+          We&apos;ll get back to you soon!
+        </div>
+      ) : (
+        <form
+          action="/api/coverage/request"
+          className={styles.requestForm}
+          method="post"
+          onSubmit={handleSubmit}
+        >
+          {step === "area" ? (
+            <>
+              <div className={styles.requestField}>
+                <label htmlFor="coverage-request-area">Cities or ZIPs</label>
+                <div className={styles.requestAreaRow}>
+                  <input
+                    id="coverage-request-area"
+                    name="requestedArea"
+                    type="text"
+                    value={areaRequest}
+                    onChange={(event) => {
+                      setAreaRequest(event.target.value);
+                      setError("");
+                    }}
+                    placeholder="94107, Phoenix, Austin"
+                    maxLength={500}
+                    required
+                  />
+                  <button
+                    aria-label="Continue to email"
+                    className={styles.requestContinue}
+                    onClick={continueToEmail}
+                    type="button"
+                  >
+                    <ArrowRight aria-hidden="true" size={17} strokeWidth={2.3} />
+                  </button>
+                </div>
+              </div>
+
+              {error ? (
+                <p className={styles.requestError} role="alert">
+                  {error}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <input name="requestedArea" type="hidden" value={areaRequest} />
+              <div className={styles.requestSummary}>
+                <strong>{areaRequest}</strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setStep("area");
+                  }}
+                >
+                  Edit
+                </button>
+              </div>
+
+              <div className={styles.requestField}>
+                <label htmlFor="coverage-request-email">Email</label>
+                <input
+                  id="coverage-request-email"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setError("");
+                  }}
+                  placeholder="you@company.com"
+                  required
+                />
+              </div>
+
+              {error ? (
+                <p className={styles.requestError} role="alert">
+                  {error}
+                </p>
+              ) : null}
+
+              <button
+                className={styles.requestSubmit}
+                disabled={status === "submitting"}
+                type="submit"
+              >
+                {status === "submitting" ? "Sending..." : "Request"}
+              </button>
+            </>
+          )}
+        </form>
+      )}
+    </section>
   );
 }
 
