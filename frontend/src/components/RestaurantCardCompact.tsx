@@ -1,10 +1,17 @@
 "use client";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
-import { normalizeEmails } from "@/lib/restaurant-contacts";
+import {
+  normalizeEmails,
+  normalizePhoneNumberText,
+} from "@/lib/restaurant-contacts";
+import {
+  collectNormalizedPersonContacts,
+  type NormalizedPersonContact,
+} from "@/lib/person-contacts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
-import { calculateSignalStrength } from "@/lib/signal-strength";
+import { calculateSignalStrength, type SignalSource } from "@/lib/signal-strength";
 import { userFacingTags } from "@/lib/tag-filter";
 import {
   getRestaurantOpeningPill,
@@ -30,6 +37,7 @@ import {
   BookmarkCheck,
   Mail,
   Loader2,
+  UserRound,
 } from "lucide-react";
 import { useState, useMemo, useEffect, type MouseEvent } from "react";
 
@@ -125,12 +133,12 @@ function truncateAddress(address: string | undefined, restaurant?: Restaurant): 
   return streetOnly;
 }
 
-function extractPhoneNumber(phone: any): string | null {
+function extractPhoneNumber(phone: unknown): string | null {
   if (!phone) return null;
-  if (typeof phone === 'string') return phone;
+  if (typeof phone === 'string') return normalizePhoneNumberText(phone);
   // Handle object format with {notes, number, source, person_name}
-  if (typeof phone === 'object' && phone.number) {
-    return String(phone.number);
+  if (typeof phone === 'object' && "number" in phone) {
+    return normalizePhoneNumberText(phone.number);
   }
   return null;
 }
@@ -147,20 +155,14 @@ function formatPhoneForDisplay(phone: string | null | undefined): string | null 
   return phone;
 }
 
-function toArray(value: unknown): any[] {
-  if (Array.isArray(value)) return value;
-  if (typeof value === "string") {
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
+function getNormalizedPeople(restaurant: Restaurant): NormalizedPersonContact[] {
+  return collectNormalizedPersonContacts({
+    people: restaurant.people,
+    evidence: restaurant.evidence,
+  });
 }
 
-function extractPersonConfidence(person: any): number | null {
+function extractPersonConfidence(person: NormalizedPersonContact): number | null {
   const c = Number(person?.confidence);
   if (Number.isFinite(c)) {
     return Math.max(0, Math.min(1, c));
@@ -168,19 +170,17 @@ function extractPersonConfidence(person: any): number | null {
   return null;
 }
 
-function extractPersonPhone(person: any): string | null {
-  if (typeof person?.phone === "string" && person.phone.trim()) {
-    return person.phone.trim();
-  }
-  return null;
+function extractPersonPhone(person: NormalizedPersonContact): string | null {
+  return normalizePhoneNumberText(person.phone);
 }
 
 function getBestPhoneSnapshot(
-  restaurant: Restaurant
+  restaurant: Restaurant,
+  people: NormalizedPersonContact[] = getNormalizedPeople(restaurant)
 ): { phone: string | null; confidence: number | null } {
   const candidates: Array<{ phone: string; confidence: number | null }> = [];
 
-  for (const person of toArray(restaurant.people)) {
+  for (const person of people) {
     const phone = extractPersonPhone(person);
     if (!phone) continue;
     candidates.push({ phone, confidence: extractPersonConfidence(person) });
@@ -205,6 +205,44 @@ function getBestPhoneSnapshot(
   }
 
   return best;
+}
+
+const GENERIC_PERSON_ROLE_LABELS = new Set(["contact", "n a", "na", "unknown"]);
+
+function getKnownPersonRoles(person: NormalizedPersonContact): string[] {
+  const roles = [
+    ...(Array.isArray(person.roles) ? person.roles : []),
+    person.role,
+  ];
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const role of roles) {
+    if (typeof role !== "string") continue;
+    const trimmed = role.replace(/\s+/g, " ").trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (!key || GENERIC_PERSON_ROLE_LABELS.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    output.push(trimmed);
+  }
+
+  return output;
+}
+
+function getPersonContactSnapshot(
+  people: NormalizedPersonContact[]
+): { name: string; roleText: string | null } | null {
+  for (const person of people) {
+    const name = person.name.replace(/\s+/g, " ").trim();
+    if (!name || person.contact_name_quality === "unknown_person") continue;
+    return {
+      name,
+      roleText: getKnownPersonRoles(person).join(", ") || null,
+    };
+  }
+
+  return null;
 }
 
 function getDisplayName(restaurant: Restaurant): string {
@@ -238,7 +276,7 @@ function shortenLabel(value: string | null | undefined, maxLength = 28): string 
 function SignalIconsCompact({
   signals,
 }: {
-  signals: any[];
+  signals: SignalSource[];
 }) {
   // Define signal order from earliest to latest in the restaurant opening lifecycle
   // Core business signals first, then web presence signals
@@ -262,7 +300,7 @@ function SignalIconsCompact({
   // Sort signals by chronological order, only include present signals
   const orderedSignals = signalOrder
     .map(id => signals.find(s => s.id === id))
-    .filter((s): s is NonNullable<typeof s> => Boolean(s) && s.present);
+    .filter((signal): signal is SignalSource => signal?.present === true);
 
   return (
     <div className="flex items-center gap-1.5">
@@ -330,9 +368,11 @@ export function RestaurantCardCompact({
     [restaurant]
   );
 
-  const phoneSnapshot = getBestPhoneSnapshot(restaurant);
+  const peopleContacts = getNormalizedPeople(restaurant);
+  const phoneSnapshot = getBestPhoneSnapshot(restaurant, peopleContacts);
   const phone = phoneSnapshot.phone;
   const phoneDisplay = formatPhoneForDisplay(phone) || phone;
+  const personContact = getPersonContactSnapshot(peopleContacts);
   const restaurantEmails = normalizeEmails(restaurant.emails);
   const fallbackEmail = restaurantEmails.find((email) => email.address?.trim())
     ?.address?.trim() ?? null;
@@ -530,6 +570,25 @@ export function RestaurantCardCompact({
                 </span>
               )}
             </>
+          ) : personContact ? (
+            <>
+              <UserRound className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+              <span
+                className="min-w-0 truncate text-[12.5px] font-medium text-gray-900"
+                title={
+                  personContact.roleText
+                    ? `${personContact.name} · ${personContact.roleText}`
+                    : personContact.name
+                }
+              >
+                {personContact.name}
+              </span>
+              {personContact.roleText && (
+                <span className="max-w-[40%] shrink truncate text-[10.5px] font-medium text-gray-400">
+                  {personContact.roleText}
+                </span>
+              )}
+            </>
           ) : fallbackEmail ? (
             <>
               <Mail className="h-3.5 w-3.5 shrink-0 text-gray-500" />
@@ -537,9 +596,7 @@ export function RestaurantCardCompact({
                 {fallbackEmail}
               </span>
             </>
-          ) : (
-            <span className="text-[12.5px] text-gray-400">No contact yet</span>
-          )}
+          ) : null}
 
           {fitTags.length > 0 && (
             <span className="ml-auto flex shrink-0 items-center gap-1">

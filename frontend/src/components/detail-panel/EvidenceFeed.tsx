@@ -741,6 +741,21 @@ function domainFromUrl(value: string): string | null {
   }
 }
 
+function canonicalDomainFromValue(value: unknown): string | null {
+  const url = normalizeUrl(value);
+  return url ? domainFromUrl(url)?.toLowerCase() ?? null : null;
+}
+
+function canonicalSocialKey(platform: string, url: string | undefined): string | null {
+  if (!url) return null;
+  const normalizedPlatform = normalizePlatform(platform);
+  const handle = extractSocialHandle(normalizedPlatform, url)?.toLowerCase();
+  if (handle) return `${normalizedPlatform}:${handle}`;
+
+  const domain = canonicalDomainFromValue(url);
+  return domain ? `${normalizedPlatform}:${domain}` : null;
+}
+
 function asRecordArray(value: unknown): Record<string, unknown>[] {
   if (Array.isArray(value)) {
     return value.filter(
@@ -1772,10 +1787,50 @@ const SOURCE_BRAND_STYLES = {
       "border-rose-100 bg-rose-50 text-rose-700 hover:border-rose-200 hover:bg-rose-100/80",
     countClassName: "text-rose-500",
   },
+  doordash: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
+  ubereats: {
+    chipClassName:
+      "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
+    countClassName: "text-emerald-500",
+  },
+  seamless: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
+  postmates: {
+    chipClassName:
+      "border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100",
+    countClassName: "text-slate-500",
+  },
+  tripadvisor: {
+    chipClassName:
+      "border-green-100 bg-green-50 text-green-800 hover:border-green-200 hover:bg-green-100/80",
+    countClassName: "text-green-600",
+  },
+  caviar: {
+    chipClassName:
+      "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-200 hover:bg-orange-100/80",
+    countClassName: "text-orange-500",
+  },
   google: {
     chipClassName:
       "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
     countClassName: "text-emerald-500",
+  },
+  grubhub: {
+    chipClassName:
+      "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-200 hover:bg-orange-100/80",
+    countClassName: "text-orange-500",
+  },
+  partner: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-500",
   },
   fallback: {
     chipClassName:
@@ -1851,6 +1906,131 @@ function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
       iconSrc: "/icons/yelp_icon.svg",
       iconAlt: "Yelp",
       ...SOURCE_BRAND_STYLES.yelp,
+    };
+  }
+  if (haystack.includes("doordash.com") || haystack.includes("doordash") || haystack.includes("door dash")) {
+    return {
+      label: "DoorDash",
+      iconSrc: "/icons/doordash.png",
+      iconAlt: "DoorDash",
+      ...SOURCE_BRAND_STYLES.doordash,
+    };
+  }
+  if (
+    haystack.includes("ubereats.com") ||
+    haystack.includes("uber eats") ||
+    haystack.includes("ubereats") ||
+    (haystack.includes("uber.com") && haystack.includes("eats"))
+  ) {
+    return {
+      label: "Uber Eats",
+      iconSrc: "/icons/ubereats.png",
+      iconAlt: "Uber Eats",
+      ...SOURCE_BRAND_STYLES.ubereats,
+    };
+  }
+  if (haystack.includes("seamless.com") || haystack.includes("seamless")) {
+    return {
+      label: "Seamless",
+      iconSrc: "/icons/seamless.png",
+      iconAlt: "Seamless",
+      ...SOURCE_BRAND_STYLES.seamless,
+    };
+  }
+  if (haystack.includes("postmates.com") || haystack.includes("postmates")) {
+    return {
+      label: "Postmates",
+      iconSrc: "/icons/postmates.png",
+      iconAlt: "Postmates",
+      ...SOURCE_BRAND_STYLES.postmates,
+    };
+  }
+  if (haystack.includes("tripadvisor.com") || haystack.includes("trip advisor") || haystack.includes("tripadvisor")) {
+    return {
+      label: "Tripadvisor",
+      iconSrc: "/icons/tripadvisor.png",
+      iconAlt: "Tripadvisor",
+      ...SOURCE_BRAND_STYLES.tripadvisor,
+    };
+  }
+  if (haystack.includes("trycaviar.com") || haystack.includes("caviar.com") || haystack.includes("caviar")) {
+    return {
+      label: "Caviar",
+      iconSrc: "/icons/caviar.png",
+      iconAlt: "Caviar",
+      ...SOURCE_BRAND_STYLES.caviar,
+    };
+  }
+  if (haystack.includes("grubhub.com") || haystack.includes("grubhub") || haystack.includes("grub hub")) {
+    return {
+      label: "Grubhub",
+      iconSrc: "/icons/grubhub.png",
+      iconAlt: "Grubhub",
+      ...SOURCE_BRAND_STYLES.grubhub,
+    };
+  }
+  if (haystack.includes("opentable.com") || haystack.includes("open table") || haystack.includes("opentable")) {
+    return {
+      label: "OpenTable",
+      iconSrc: "/logos/opentable.png",
+      iconAlt: "OpenTable",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("resy.com") || haystack.includes("resy")) {
+    return {
+      label: "Resy",
+      iconSrc: "/logos/resy.png",
+      iconAlt: "Resy",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("exploretock.com") || haystack.includes("tock")) {
+    return {
+      label: "Tock",
+      iconSrc: "/logos/tock.png",
+      iconAlt: "Tock",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("chownow.com") || haystack.includes("chownow") || haystack.includes("chow now")) {
+    return {
+      label: "ChowNow",
+      iconSrc: "/logos/chownow.png",
+      iconAlt: "ChowNow",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("toasttab.com") || haystack.includes("toast")) {
+    return {
+      label: "Toast",
+      iconSrc: "/logos/toast.png",
+      iconAlt: "Toast",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("sevenrooms.com") || haystack.includes("sevenrooms") || haystack.includes("seven rooms")) {
+    return {
+      label: "SevenRooms",
+      iconSrc: "/logos/sevenrooms.png",
+      iconAlt: "SevenRooms",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("clover.com") || haystack.includes("clover")) {
+    return {
+      label: "Clover",
+      iconSrc: "/logos/clover.png",
+      iconAlt: "Clover",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("squareup.com") || haystack.includes("square")) {
+    return {
+      label: "Square",
+      iconSrc: "/logos/square.png",
+      iconAlt: "Square",
+      ...SOURCE_BRAND_STYLES.partner,
     };
   }
   if (
@@ -1991,17 +2171,16 @@ function extractHandleFromText(value: string | undefined): string | undefined {
   return match ? `@${match[1]}` : undefined;
 }
 
-function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string {
+function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string | null {
   const poster = (
     source.author ||
     extractHandleFromText(source.title) ||
     extractHandleFromText(source.snippet) ||
-    (source.outlet ? normalizeSourceDisplay(source.outlet) : null) ||
-    brand.label
+    (source.outlet ? normalizeSourceDisplay(source.outlet) : null)
   );
+  if (!poster || poster.toLowerCase() === brand.label.toLowerCase()) return null;
   if (
     brand.label === "Instagram" &&
-    poster &&
     !poster.startsWith("@") &&
     poster !== brand.label
   ) {
@@ -2010,7 +2189,7 @@ function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSo
   return poster;
 }
 
-function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string {
+function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string | null {
   const cleaned = source.title
     .replace(/\s*[-–|]\s*Instagram\b.*$/i, "")
     .replace(/\s*[-–|]\s*Facebook\b.*$/i, "")
@@ -2021,22 +2200,18 @@ function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: We
     .replace(/\s*·\s*(Instagram|Facebook|TikTok)\b.*$/i, "")
     .replace(/\s+/g, " ")
     .trim();
-  return cleaned || `${brand.label} post`;
+  if (!cleaned || cleaned.toLowerCase() === brand.label.toLowerCase()) return null;
+  return cleaned;
 }
 
 function formatWebSourceContents(source: NormalizedWebResearchSignal): string | null {
   return formatSourceDetailText(source.snippet, 120);
 }
 
-function sourceCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "source" : "sources"}`;
-}
-
 function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brand = getWebSourceBrand(group);
-  const primarySource = group.sources.find((source) => source.url);
 
   const cancelClose = () => {
     if (closeTimer.current) {
@@ -2097,57 +2272,18 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
         onMouseLeave={queueClose}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
-        className="z-[100] w-[min(18.5rem,calc(100vw-2rem))] overflow-hidden rounded-lg border-slate-200 bg-white p-0 text-slate-900 shadow-xl"
+        className="z-[100] w-[min(17rem,calc(100vw-2rem))] overflow-hidden rounded-lg border-slate-200 bg-white p-0 text-slate-900 shadow-xl"
       >
-        <div className="border-b border-slate-100 bg-slate-50/80 px-2 py-1.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
-                {brand.iconSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={brand.iconSrc}
-                    alt={brand.iconAlt ?? ""}
-                    className="h-4 w-4 object-contain"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  <Globe2 className="h-3.5 w-3.5 text-slate-500" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[11px] font-semibold leading-tight text-slate-950">
-                  {brand.label}{" "}
-                  <span className="font-medium text-slate-400">
-                    {sourceCountLabel(group.sources.length)}
-                  </span>
-                </p>
-              </div>
-            </div>
-            {primarySource?.url && (
-              <a
-                href={primarySource.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open ${brand.label} source`}
-                className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900"
-              >
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
-          </div>
-        </div>
-
-        <div className="max-h-56 overflow-y-auto p-1">
+        <div className="max-h-48 overflow-y-auto p-1">
           {group.sources.map((source, index) => {
             const poster = formatWebSourcePoster(source, brand);
             const detail = formatWebSourceContents(source);
             const title = formatSourceDetailText(source.title, 140) ?? source.title;
             const postTitle = formatWebSourcePostTitle(source, brand);
+            const inlineTitle = postTitle ?? (!poster ? "Source post" : null);
             const row = (
               <>
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
                   {source.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -2172,17 +2308,24 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <p className="min-w-0 truncate text-[10px] font-semibold leading-tight text-slate-900">
-                      {poster}
+                  <div className="flex min-w-0 items-center gap-1">
+                    <p className="min-w-0 truncate text-[11px] leading-4 text-slate-800">
+                      {poster && (
+                        <span className="font-semibold text-slate-950">
+                          {poster}
+                        </span>
+                      )}
+                      {poster && postTitle && " "}
+                      {inlineTitle && (
+                        <span className="font-medium text-slate-700">
+                          {inlineTitle}
+                        </span>
+                      )}
                     </p>
                     {source.url && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 text-slate-400" />}
                   </div>
-                  <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-slate-700">
-                    {postTitle}
-                  </p>
                   {detail && (
-                    <p className="mt-0.5 truncate text-[9.5px] leading-tight text-slate-500">
+                    <p className="truncate text-[10px] leading-4 text-slate-500">
                       {detail}
                     </p>
                   )}
@@ -2196,7 +2339,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
                 href={source.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-left hover:bg-slate-50"
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-slate-50"
                 title={title}
               >
                 {row}
@@ -2204,7 +2347,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
             ) : (
               <div
                 key={`${source.title}-${index}`}
-                className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-left"
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left"
                 title={title}
               >
                 {row}
@@ -2214,6 +2357,160 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+type OnlineEvidenceLink = {
+  key: string;
+  label: string;
+  url: string;
+  iconSrc?: string;
+};
+
+function websiteDisplayLabel(url: string): string {
+  return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+}
+
+function addWebsiteLink(
+  links: Map<string, OnlineEvidenceLink>,
+  value: unknown
+) {
+  const url = normalizeUrl(value);
+  if (!url) return;
+  const domain = canonicalDomainFromValue(url);
+  if (!domain || links.has(domain)) return;
+  links.set(domain, {
+    key: domain,
+    label: websiteDisplayLabel(url),
+    url,
+  });
+}
+
+function addSocialLink(
+  links: Map<string, OnlineEvidenceLink>,
+  platform: string,
+  urlValue: unknown,
+  handleValue?: unknown
+) {
+  const normalizedPlatform = normalizePlatform(platform);
+  const rawUrl = toStringValue(urlValue)?.trim();
+  let handle = toStringValue(handleValue)?.replace(/^@/, "").trim();
+  const looksLikeHandle = rawUrl && !rawUrl.includes(".") && !/^https?:\/\//i.test(rawUrl);
+  let url = looksLikeHandle ? null : normalizeUrl(rawUrl);
+
+  if (!handle && looksLikeHandle) {
+    handle = rawUrl.replace(/^@/, "");
+  }
+
+  if (!url && handle) {
+    if (normalizedPlatform.includes("instagram")) {
+      url = `https://www.instagram.com/${handle}/`;
+    } else if (normalizedPlatform.includes("facebook")) {
+      url = `https://www.facebook.com/${handle}/`;
+    } else if (normalizedPlatform.includes("tiktok")) {
+      url = `https://www.tiktok.com/@${handle}/`;
+    }
+  }
+  if (!url) return;
+
+  const key = canonicalSocialKey(normalizedPlatform, url) ??
+    (handle ? `${normalizedPlatform}:${handle.toLowerCase()}` : null);
+  if (!key || links.has(key)) return;
+
+  const displayHandle = handle || extractSocialHandle(normalizedPlatform, url);
+  const { icon } = getSourceIconAndDomain(url);
+  links.set(key, {
+    key,
+    label: formatSocialLabel(normalizedPlatform, displayHandle),
+    url,
+    iconSrc: icon ?? undefined,
+  });
+}
+
+function collectOnlineWebsiteLinks(
+  evidence: Record<string, unknown>,
+  webResearch: NormalizedWebResearch
+): OnlineEvidenceLink[] {
+  const links = new Map<string, OnlineEvidenceLink>();
+  addWebsiteLink(links, webResearch.website);
+
+  const websiteEvidence = toRecordValue(evidence.website);
+  addWebsiteLink(links, websiteEvidence?.url);
+
+  const webPresence = toRecordValue(evidence.web_presence);
+  const officialWebsite = toRecordValue(webPresence?.official_website);
+  addWebsiteLink(links, officialWebsite?.url);
+  addWebsiteLink(links, webPresence?.website_url);
+  addWebsiteLink(links, webPresence?.website);
+
+  return Array.from(links.values());
+}
+
+function collectOnlineSocialLinks(
+  evidence: Record<string, unknown>,
+  webResearch: NormalizedWebResearch
+): OnlineEvidenceLink[] {
+  const links = new Map<string, OnlineEvidenceLink>();
+
+  for (const social of webResearch.socialMediaPages) {
+    addSocialLink(links, social.platform, social.url, social.handle);
+  }
+
+  const instagramEvidence = toRecordValue(evidence.instagram);
+  addSocialLink(links, "instagram", instagramEvidence?.url);
+
+  const webPresence = toRecordValue(evidence.web_presence);
+  const socialMedia = toRecordValue(webPresence?.social_media);
+  if (socialMedia) {
+    const claudeAnalysis = toRecordValue(socialMedia.claude_analysis);
+    const accountsFound = claudeAnalysis?.accounts_found;
+    if (Array.isArray(accountsFound)) {
+      for (const account of accountsFound) {
+        const record = toRecordValue(account);
+        if (!record) continue;
+        addSocialLink(links, toStringValue(record.platform) ?? "source", record.url, record.handle);
+      }
+    }
+
+    for (const [platform, value] of Object.entries(socialMedia)) {
+      if (platform === "claude_analysis") continue;
+      const record = toRecordValue(value);
+      if (record) {
+        addSocialLink(links, platform, record.url, record.handle);
+      } else {
+        addSocialLink(links, platform, value);
+      }
+    }
+  }
+
+  return Array.from(links.values());
+}
+
+function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={link.url}
+      className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 text-[11px] font-medium leading-none text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50"
+    >
+      <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
+        {link.iconSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={link.iconSrc}
+            alt=""
+            className="h-3.5 w-3.5 object-contain"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <Globe2 className="h-3 w-3 text-slate-500" />
+        )}
+      </span>
+      <span className="truncate">{link.label}</span>
+    </a>
   );
 }
 
@@ -4077,37 +4374,68 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       date: normalizedWebResearch.openingDateText ?? null,
       sortOrder: 0,
       render: () => {
-        const sourceDomainGroups = getSourceDomainGroups(normalizedWebResearch.sources);
+        const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence, normalizedWebResearch);
+        const onlineSocialLinks = collectOnlineSocialLinks(evidence, normalizedWebResearch);
+        const onlineLinks = [...onlineWebsiteLinks, ...onlineSocialLinks];
+        const officialDomains = new Set(
+          onlineWebsiteLinks
+            .map((link) => canonicalDomainFromValue(link.url))
+            .filter((domain): domain is string => Boolean(domain))
+        );
+        const sourceDomainGroups = getSourceDomainGroups(normalizedWebResearch.sources)
+          .filter((group) => !officialDomains.has(group.domain.toLowerCase()));
+        const sourceDomains = new Set(sourceDomainGroups.map((group) => group.domain.toLowerCase()));
+        const orderingLinks = normalizedWebResearch.deliveryApps
+          .map((app, idx): OnlineEvidenceLink | null => {
+            const url = normalizeUrl(app.url);
+            if (!url) return null;
+            const domain = canonicalDomainFromValue(url);
+            if (domain && sourceDomains.has(domain)) return null;
+            const brand = getWebSourceBrand({
+              domain: domain ?? app.platform,
+              sources: [{ title: app.platform, url, sourceType: "Delivery" }],
+            });
+            return {
+              key: `ordering:${domain ?? idx}`,
+              label: brand.label || normalizeSourceDisplay(app.platform),
+              url,
+              iconSrc: brand.iconSrc,
+            };
+          })
+          .filter((link): link is OnlineEvidenceLink => Boolean(link))
+          .filter((link, index, all) => index === all.findIndex((other) => other.key === link.key));
         const displayedSummary = normalizedWebResearch.summary
           ? formatWebResearchSummaryForDisplay(normalizedWebResearch.summary)
-          : null;
-        const knownSocials = normalizedWebResearch.socialMediaPages.filter((s) => {
-          const p = s.platform.toLowerCase();
-          return p !== "unknown" && p !== "source" && p.length > 0;
-        });
-        const isSingleSocial = knownSocials.length === 1;
-        const singleSocial = isSingleSocial ? knownSocials[0] : null;
-        const socialHandle =
-          singleSocial?.handle ??
-          extractSocialHandle(singleSocial?.platform || "", singleSocial?.url || "");
-        const socialDisplay = isSingleSocial && singleSocial
-          ? {
-              icon: getSourceIconAndDomain(singleSocial.url).icon,
-              label: formatSocialLabel(singleSocial.platform, socialHandle),
-            }
           : null;
 
         return (
           <div key="web-research" className="space-y-2">
             <CardHeader icon={Search} title="Web Research" />
 
-            {(displayedSummary || sourceDomainGroups.length > 0) && (
+            {(displayedSummary || onlineLinks.length > 0 || sourceDomainGroups.length > 0 || orderingLinks.length > 0) && (
               <div className="space-y-2">
                 {displayedSummary && (
                   <p className="text-[12px] leading-5 text-slate-700 line-clamp-3">
                     {displayedSummary}
                   </p>
                 )}
+
+                {onlineLinks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
+                      Online
+                    </span>
+                    {onlineLinks.slice(0, 8).map((link) => (
+                      <OnlineEvidenceChip key={link.key} link={link} />
+                    ))}
+                    {onlineLinks.length > 8 && (
+                      <span className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500">
+                        +{onlineLinks.length - 8} more
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {sourceDomainGroups.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
@@ -4121,6 +4449,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         +{sourceDomainGroups.length - 8} more
                       </span>
                     )}
+                  </div>
+                )}
+
+                {orderingLinks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
+                      Ordering
+                    </span>
+                    {orderingLinks.slice(0, 6).map((link) => (
+                      <OnlineEvidenceChip key={link.key} link={link} />
+                    ))}
                   </div>
                 )}
               </div>
@@ -4140,116 +4479,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               )}
 
             </div>
-
-            {(normalizedWebResearch.website || isSingleSocial) && (
-              <div
-                className={
-                  isSingleSocial && normalizedWebResearch.website
-                    ? "grid grid-cols-1 md:grid-cols-2 gap-2"
-                    : "block"
-                }
-              >
-                {normalizedWebResearch.website && (
-                  <a
-                    href={normalizedWebResearch.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700 text-[11px] hover:border-slate-300 transition-colors w-full min-w-0"
-                    title={normalizedWebResearch.website}
-                  >
-                    <Globe2 className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="inline-flex items-center gap-1 min-w-0 w-full">
-                      <span className="font-medium text-slate-700 truncate">
-                        {normalizedWebResearch.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}
-                      </span>
-                      <ExternalLink className="w-3 h-3 opacity-75 flex-shrink-0" />
-                    </span>
-                  </a>
-                )}
-
-                {socialDisplay && singleSocial && (
-                  <a
-                    href={singleSocial.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex flex-col items-start gap-1 px-2.5 py-1.5 rounded-md bg-sky-50 border border-sky-100 text-[11px] text-sky-700 hover:bg-sky-100 transition-colors w-full"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      {socialDisplay.icon && (
-                        <img
-                          src={socialDisplay.icon}
-                          alt=""
-                          className="w-3 h-3 object-contain"
-                        />
-                      )}
-                      <span className="font-semibold">{socialDisplay.label}</span>
-                    </span>
-                  </a>
-                )}
-              </div>
-            )}
-
-            {normalizedWebResearch.socialMediaPages.length > 1 && (() => {
-              const validSocials = normalizedWebResearch.socialMediaPages
-                .filter((s) => {
-                  const p = s.platform.toLowerCase();
-                  return p !== "unknown" && p !== "source" && p.length > 0;
-                });
-              if (validSocials.length === 0) return null;
-              return (
-                <div>
-                  <p className="text-[11px] text-gray-500 mb-1.5">Social channels</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {validSocials
-                      .slice(0, 6)
-                      .map((social, idx) => {
-                        const { icon } = getSourceIconAndDomain(social.url);
-                        const handle = social.handle ?? extractSocialHandle(social.platform, social.url);
-                        const label = formatSocialLabel(social.platform, handle);
-                        return (
-                          <a
-                            key={`${social.platform}-${idx}`}
-                            href={social.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-sky-50 border border-sky-100 text-[11px] text-sky-700 hover:bg-sky-100 transition-colors"
-                          >
-                            {icon && (
-                              <img
-                                src={icon}
-                                alt=""
-                                className="w-3 h-3 object-contain"
-                              />
-                            )}
-                            <span className="font-medium">{label}</span>
-                          </a>
-                        );
-                      })}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {normalizedWebResearch.deliveryApps.length > 0 && (
-              <div>
-                <p className="text-[11px] text-gray-500 mb-1.5">Delivery</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {normalizedWebResearch.deliveryApps.map((app, idx) => (
-                    <a
-                      key={`${app.platform}-${idx}`}
-                      href={app.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-[11px] text-emerald-700 hover:bg-emerald-100 transition-colors"
-                    >
-                      <span className="font-medium">
-                        {normalizeSourceDisplay(app.platform)}
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
 
           </div>
         );
@@ -4448,7 +4677,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         : `https://${igUrl}`
       : null;
 
-    if (igUrl || igNote) {
+    if (igNote || (igUrl && !hasWebResearchContent)) {
       cards.push({
         type: "instagram",
         date: null,
@@ -4475,7 +4704,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   if (websiteEvidence) {
     const siteUrl = websiteEvidence.url;
 
-    if (siteUrl) {
+    if (siteUrl && !hasWebResearchContent) {
       const siteHref = String(siteUrl).startsWith("http") ? String(siteUrl) : `https://${siteUrl}`;
       const siteDisplay = String(siteUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
       cards.push({
@@ -4619,7 +4848,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       : [];
 
     const hasSocialEntries = wpSocialMedia && Object.keys(wpSocialMedia).length > 0;
-    const hasContent = wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0 || wpVerifiedSources.length > 0 || wpEmails.length > 0 || wpSearchQuality != null;
+    const wpTechnologies = Array.isArray((webPresence as any).technologies)
+      ? ((webPresence as any).technologies as unknown[])
+      : [];
+    const showWebPresenceBasics = !hasWebResearchContent;
+    const hasWebPresenceDetails =
+      wpVerifiedSources.length > 0 ||
+      wpEmails.length > 0 ||
+      wpTechnologies.length > 0 ||
+      wpSearchQuality != null;
+    const hasContent =
+      hasWebPresenceDetails ||
+      (showWebPresenceBasics && (wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0));
     const wpWebsiteHref = wpWebsite
       ? String(wpWebsite).startsWith("http")
         ? String(wpWebsite)
@@ -4641,12 +4881,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               title="Web Presence"
               link={wpWebsiteHref ? { url: wpWebsiteHref, label: "Open website" } : null}
             />
-            {wpWebsite && (
+            {showWebPresenceBasics && wpWebsite && (
               <p className="truncate text-[11px] font-medium text-emerald-800">
                 {wpWebsiteDisplay}
               </p>
             )}
-            {hasSocialEntries && (
+            {showWebPresenceBasics && hasSocialEntries && (
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(wpSocialMedia!).map(([platform, data]) => {
                   const url = data?.url;
@@ -4680,7 +4920,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 })}
               </div>
             )}
-            {!hasSocialEntries && wpSocialPlatforms.length > 0 && (
+            {showWebPresenceBasics && !hasSocialEntries && wpSocialPlatforms.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {wpSocialPlatforms.map((p) => (
                   <Badge key={p} variant="outline" className="text-[10px] capitalize">{p}</Badge>
@@ -4724,10 +4964,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 ))}
               </div>
             )}
-            {Array.isArray((webPresence as any).technologies) && (webPresence as any).technologies.length > 0 && (() => {
+            {wpTechnologies.length > 0 && (() => {
               type LocMatch = { status: "own" | "other_location" | "ambiguous"; reason?: string; other_slugs?: string[] };
               type VT = { provider: string; display_name?: string; service_categories?: string[]; confidence?: string; evidence?: Array<{ snippet?: string; source_url?: string }>; detected_urls?: string[]; location_match?: LocMatch };
-              const techs = (webPresence as any).technologies as VT[];
+              const techs = wpTechnologies as VT[];
               const groups: Array<{ key: string; label: string; cats: string[]; dot: string }> = [
                 { key: "ordering", label: "POS & Ordering", cats: ["pos", "online_ordering"], dot: "bg-emerald-500" },
                 { key: "reservations", label: "Reservations", cats: ["reservations"], dot: "bg-indigo-500" },
