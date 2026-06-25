@@ -64,6 +64,32 @@ function cleanString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+const NON_PHONE_NUMBER_LABELS = new Set([
+  "n a",
+  "na",
+  "no contact",
+  "no contact available",
+  "no phone",
+  "no phone number",
+  "none",
+  "not available",
+  "unavailable",
+  "unknown",
+]);
+
+export function normalizePhoneNumberText(value: unknown): string | null {
+  const number = cleanString(value);
+  if (!number) return null;
+
+  const labelKey = number.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (NON_PHONE_NUMBER_LABELS.has(labelKey)) return null;
+
+  const digits = number.replace(/\D/g, "");
+  if (digits.length < 7) return null;
+
+  return number;
+}
+
 function phoneKey(value: string): string {
   return value.replace(/\D/g, "");
 }
@@ -115,10 +141,10 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
     const record = asRecord(row);
     const number =
       typeof row === "string"
-        ? row.trim()
-        : cleanString(record?.number) ||
-          cleanString(record?.phone) ||
-          cleanString(record?.phone_number);
+        ? normalizePhoneNumberText(row)
+        : normalizePhoneNumberText(record?.number) ||
+          normalizePhoneNumberText(record?.phone) ||
+          normalizePhoneNumberText(record?.phone_number);
     if (!number) continue;
 
     const key = phoneKey(number) || number.toLowerCase();
