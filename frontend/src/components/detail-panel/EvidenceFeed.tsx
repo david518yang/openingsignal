@@ -1991,17 +1991,16 @@ function extractHandleFromText(value: string | undefined): string | undefined {
   return match ? `@${match[1]}` : undefined;
 }
 
-function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string {
+function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string | null {
   const poster = (
     source.author ||
     extractHandleFromText(source.title) ||
     extractHandleFromText(source.snippet) ||
-    (source.outlet ? normalizeSourceDisplay(source.outlet) : null) ||
-    brand.label
+    (source.outlet ? normalizeSourceDisplay(source.outlet) : null)
   );
+  if (!poster || poster.toLowerCase() === brand.label.toLowerCase()) return null;
   if (
     brand.label === "Instagram" &&
-    poster &&
     !poster.startsWith("@") &&
     poster !== brand.label
   ) {
@@ -2010,7 +2009,7 @@ function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSo
   return poster;
 }
 
-function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string {
+function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string | null {
   const cleaned = source.title
     .replace(/\s*[-–|]\s*Instagram\b.*$/i, "")
     .replace(/\s*[-–|]\s*Facebook\b.*$/i, "")
@@ -2021,22 +2020,18 @@ function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: We
     .replace(/\s*·\s*(Instagram|Facebook|TikTok)\b.*$/i, "")
     .replace(/\s+/g, " ")
     .trim();
-  return cleaned || `${brand.label} post`;
+  if (!cleaned || cleaned.toLowerCase() === brand.label.toLowerCase()) return null;
+  return cleaned;
 }
 
 function formatWebSourceContents(source: NormalizedWebResearchSignal): string | null {
   return formatSourceDetailText(source.snippet, 120);
 }
 
-function sourceCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "source" : "sources"}`;
-}
-
 function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brand = getWebSourceBrand(group);
-  const primarySource = group.sources.find((source) => source.url);
 
   const cancelClose = () => {
     if (closeTimer.current) {
@@ -2097,57 +2092,18 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
         onMouseLeave={queueClose}
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
-        className="z-[100] w-[min(18.5rem,calc(100vw-2rem))] overflow-hidden rounded-lg border-slate-200 bg-white p-0 text-slate-900 shadow-xl"
+        className="z-[100] w-[min(17rem,calc(100vw-2rem))] overflow-hidden rounded-lg border-slate-200 bg-white p-0 text-slate-900 shadow-xl"
       >
-        <div className="border-b border-slate-100 bg-slate-50/80 px-2 py-1.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
-                {brand.iconSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={brand.iconSrc}
-                    alt={brand.iconAlt ?? ""}
-                    className="h-4 w-4 object-contain"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  <Globe2 className="h-3.5 w-3.5 text-slate-500" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-[11px] font-semibold leading-tight text-slate-950">
-                  {brand.label}{" "}
-                  <span className="font-medium text-slate-400">
-                    {sourceCountLabel(group.sources.length)}
-                  </span>
-                </p>
-              </div>
-            </div>
-            {primarySource?.url && (
-              <a
-                href={primarySource.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open ${brand.label} source`}
-                className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900"
-              >
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
-          </div>
-        </div>
-
-        <div className="max-h-56 overflow-y-auto p-1">
+        <div className="max-h-48 overflow-y-auto p-1">
           {group.sources.map((source, index) => {
             const poster = formatWebSourcePoster(source, brand);
             const detail = formatWebSourceContents(source);
             const title = formatSourceDetailText(source.title, 140) ?? source.title;
             const postTitle = formatWebSourcePostTitle(source, brand);
+            const inlineTitle = postTitle ?? (!poster ? "Source post" : null);
             const row = (
               <>
-                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
                   {source.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -2172,17 +2128,24 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <p className="min-w-0 truncate text-[10px] font-semibold leading-tight text-slate-900">
-                      {poster}
+                  <div className="flex min-w-0 items-center gap-1">
+                    <p className="min-w-0 truncate text-[11px] leading-4 text-slate-800">
+                      {poster && (
+                        <span className="font-semibold text-slate-950">
+                          {poster}
+                        </span>
+                      )}
+                      {poster && postTitle && " "}
+                      {inlineTitle && (
+                        <span className="font-medium text-slate-700">
+                          {inlineTitle}
+                        </span>
+                      )}
                     </p>
                     {source.url && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 text-slate-400" />}
                   </div>
-                  <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-slate-700">
-                    {postTitle}
-                  </p>
                   {detail && (
-                    <p className="mt-0.5 truncate text-[9.5px] leading-tight text-slate-500">
+                    <p className="truncate text-[10px] leading-4 text-slate-500">
                       {detail}
                     </p>
                   )}
@@ -2196,7 +2159,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
                 href={source.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-left hover:bg-slate-50"
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-slate-50"
                 title={title}
               >
                 {row}
@@ -2204,7 +2167,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
             ) : (
               <div
                 key={`${source.title}-${index}`}
-                className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-left"
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left"
                 title={title}
               >
                 {row}
