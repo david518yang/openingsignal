@@ -721,6 +721,68 @@ export interface RestaurantOpeningPill {
   tooltip: string | null;
 }
 
+export function getRestaurantOperationalStatusPill(restaurant: unknown): RestaurantOpeningPill {
+  if (isRestaurantPermanentlyClosed(restaurant)) {
+    return {
+      status: "closed",
+      label: "Closed",
+      tooltip: "Source signals indicate this business is permanently closed.",
+    };
+  }
+
+  const r = isRecord(restaurant) ? restaurant : {};
+  const operationalStatus = normalizeToken(r.operational_status);
+
+  if (operationalStatus === "pre-open") {
+    return {
+      status: "pre_open",
+      label: "Pre Open",
+      tooltip: "Restaurant is in pre-open status.",
+    };
+  }
+
+  if (operationalStatus === "opening-soon" || operationalStatus === "imminent") {
+    return {
+      status: "opening_soon",
+      label: operationalStatus === "imminent" ? "Imminent" : "Opening Soon",
+      tooltip: "Restaurant is expected to open soon.",
+    };
+  }
+
+  if (OPEN_OPERATIONAL_STATUSES.has(operationalStatus)) {
+    return {
+      status: "operational",
+      label: operationalStatus === "newly-operational" ? "Newly Operational" : "Operational",
+      tooltip: "Restaurant is operational.",
+    };
+  }
+
+  if (operationalStatus === "emerging" || operationalStatus === "detected") {
+    return {
+      status: "emerging",
+      label: operationalStatus === "detected" ? "Detected" : "Emerging",
+      tooltip:
+        operationalStatus === "detected"
+          ? "A new restaurant location has been detected."
+          : "Early-stage signals suggest a restaurant may be opening here.",
+    };
+  }
+
+  if (operationalStatus === "unknown" || operationalStatus === "unsure") {
+    return {
+      status: "unsure",
+      label: operationalStatus === "unsure" ? "Unsure" : "Unknown",
+      tooltip: "Operational status is unknown.",
+    };
+  }
+
+  return {
+    status: "other",
+    label: "Status Pending",
+    tooltip: "Operational status is not set.",
+  };
+}
+
 export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpeningPill {
   if (isRestaurantPermanentlyClosed(restaurant)) {
     return {

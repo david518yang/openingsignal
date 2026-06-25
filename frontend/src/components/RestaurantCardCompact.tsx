@@ -14,8 +14,7 @@ import { cn } from "@/lib/utils";
 import { calculateSignalStrength, type SignalSource } from "@/lib/signal-strength";
 import { userFacingTags } from "@/lib/tag-filter";
 import {
-  getRestaurantOpeningPill,
-  getRestaurantOpeningWindow,
+  getRestaurantOperationalStatusPill,
 } from "@/lib/opening-estimate";
 import {
   getLeadStatusTone,
@@ -50,67 +49,6 @@ interface RestaurantCardCompactProps {
   onToggleSaved?: (restaurant: Restaurant) => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
   className?: string;
-}
-
-function formatOpeningRange(restaurant: Restaurant): {
-  text: string | null;
-  isPast: boolean;
-} {
-  const formatOptions: Intl.DateTimeFormatOptions = {
-    month: "short",
-    year: "numeric",
-  };
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const window = getRestaurantOpeningWindow(restaurant);
-
-  const parseDate = (value: string | null): Date | null => {
-    if (!value) return null;
-    const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (iso) {
-      const year = Number(iso[1]);
-      const month = Number(iso[2]);
-      const day = Number(iso[3]);
-      if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-        return null;
-      }
-      return new Date(year, month - 1, day);
-    }
-
-    const parsed = new Date(value);
-    if (!Number.isFinite(parsed.getTime())) return null;
-    return parsed;
-  };
-
-  const startDate = parseDate(window.start);
-  const endDate = parseDate(window.end);
-  if (!startDate && !endDate) return { text: null, isPast: false };
-
-  const sameYear =
-    startDate && endDate && startDate.getFullYear() === endDate.getFullYear();
-  const startLabel = startDate
-    ? startDate.toLocaleDateString(
-        "en-US",
-        sameYear ? { month: "short" } : formatOptions
-      )
-    : null;
-  const endLabel = endDate
-    ? endDate.toLocaleDateString("en-US", formatOptions)
-    : null;
-
-  let text = startLabel ?? endLabel;
-  if (startLabel && endLabel) {
-    text =
-      startDate!.getTime() === endDate!.getTime() ||
-      startDate!.toLocaleDateString("en-US", formatOptions) === endLabel
-        ? endLabel
-        : `${startLabel} – ${endLabel}`;
-  }
-
-  const latestDate = endDate ?? startDate;
-  const isPast = Boolean(latestDate && latestDate < today);
-
-  return { text, isPast };
 }
 
 function isHomeBased(restaurant: Restaurant): boolean {
@@ -381,24 +319,15 @@ export function RestaurantCardCompact({
       ? Math.round(phoneSnapshot.confidence * 100)
       : null;
   const displayName = getDisplayName(restaurant);
-  const {
-    text: openingWindowText,
-    isPast: hasPastOpeningWindow,
-  } = formatOpeningRange(restaurant);
-  const openingPill = getRestaurantOpeningPill(restaurant);
-  const leadStatusTone = getLeadStatusTone(restaurant, openingPill.status);
+  const statusPill = getRestaurantOperationalStatusPill(restaurant);
+  const leadStatusTone = getLeadStatusTone(
+    { operational_status: restaurant.operational_status },
+    statusPill.status
+  );
   const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
-  const openingBadgeTooltip = (() => {
-    if (openingPill.status === "pre_open" && openingWindowText) {
-      return `Estimated opening window: ${openingWindowText}`;
-    }
-    if (openingPill.status === "other" && hasPastOpeningWindow && openingWindowText) {
-      return `Estimated opening window (${openingWindowText}) has passed.`;
-    }
-    return openingPill.tooltip;
-  })();
-  const OpeningBadgeIcon =
-    openingPill.status === "operational" || openingPill.status === "confirmed_open"
+  const statusBadgeTooltip = statusPill.tooltip;
+  const StatusBadgeIcon =
+    statusPill.status === "operational" || statusPill.status === "confirmed_open"
       ? CheckCircle2
       : Clock;
   const truncatedAddress = truncateAddress(restaurant.address, restaurant);
@@ -435,25 +364,7 @@ export function RestaurantCardCompact({
   };
   const saveButtonLabel = isSaved ? "Saved" : "Save";
 
-  // Timing is the one thing rendered in color. Everything else stays neutral
-  // so a rep can rank the list by scanning the right edge of the cards.
-  const timingPhrase = (() => {
-    if (
-      openingPill.status === "operational" ||
-      openingPill.status === "confirmed_open"
-    ) {
-      return openingPill.status === "confirmed_open"
-        ? "Confirmed open"
-        : "Newly open";
-    }
-    if (openingWindowText && hasPastOpeningWindow) return "Window passed";
-    if (openingWindowText) return `Opens ${openingWindowText}`;
-    if (openingPill.status === "unsure" || openingPill.status === "other") {
-      return "Timing unknown";
-    }
-    return openingPill.label;
-  })();
-  const timingTextClass = {
+  const statusTextClass = {
     detected: "text-amber-700",
     pre_open: "text-emerald-700",
     newly_operational: "text-sky-700",
@@ -510,14 +421,14 @@ export function RestaurantCardCompact({
         className
       )}
     >
-      {/* Timing rail — the card's only persistent color */}
+      {/* Status rail — the card's only persistent color */}
       <span
         className={cn("absolute inset-y-0 left-0 w-[3px]", leadStatusAccent.marker)}
         aria-hidden
       />
 
       <div className="py-2.5 pl-4 pr-3">
-        {/* Row 1: Name + timing phrase */}
+        {/* Row 1: Name + operational status */}
         <div className="flex items-baseline justify-between gap-2.5">
           <h3
             className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug text-gray-900"
@@ -530,16 +441,16 @@ export function RestaurantCardCompact({
               <span
                 className={cn(
                   "inline-flex shrink-0 cursor-default items-center gap-1 text-[11px] font-semibold",
-                  timingTextClass
+                  statusTextClass
                 )}
               >
-                <OpeningBadgeIcon className="h-3 w-3" />
-                {timingPhrase}
+                <StatusBadgeIcon className="h-3 w-3" />
+                {statusPill.label}
               </span>
             </TooltipTrigger>
-            {openingBadgeTooltip && (
+            {statusBadgeTooltip && (
               <TooltipContent side="bottom" className="text-[10px] max-w-xs">
-                {openingBadgeTooltip}
+                {statusBadgeTooltip}
               </TooltipContent>
             )}
           </Tooltip>
