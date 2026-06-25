@@ -1787,6 +1787,11 @@ const SOURCE_BRAND_STYLES = {
       "border-rose-100 bg-rose-50 text-rose-700 hover:border-rose-200 hover:bg-rose-100/80",
     countClassName: "text-rose-500",
   },
+  doordash: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
   google: {
     chipClassName:
       "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
@@ -1876,6 +1881,14 @@ function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
       iconSrc: "/icons/yelp_icon.svg",
       iconAlt: "Yelp",
       ...SOURCE_BRAND_STYLES.yelp,
+    };
+  }
+  if (haystack.includes("doordash.com") || haystack.includes("doordash") || haystack.includes("door dash")) {
+    return {
+      label: "DoorDash",
+      iconSrc: "/icons/doordash.png",
+      iconAlt: "DoorDash",
+      ...SOURCE_BRAND_STYLES.doordash,
     };
   }
   if (haystack.includes("grubhub.com") || haystack.includes("grubhub") || haystack.includes("grub hub")) {
