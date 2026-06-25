@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type {
   LeadPhoto,
   MediaFeedEvidence,
@@ -11,6 +11,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { Badge } from "../ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { RestaurantEmails } from "../RestaurantEmails";
 import { normalizeEmails } from "@/lib/restaurant-contacts";
 import {
@@ -361,6 +362,8 @@ interface NormalizedWebResearchSignal {
   snippet?: string;
   sourceType?: string;
   relevanceScore?: number;
+  imageUrl?: string;
+  author?: string;
 }
 
 interface NormalizedWebResearch {
@@ -1725,6 +1728,495 @@ function getSourceDomainGroups(sources: NormalizedWebResearchSignal[]): SourceDo
   return Array.from(map.values());
 }
 
+type WebSourceBrand = {
+  label: string;
+  iconSrc?: string;
+  iconAlt?: string;
+  chipClassName: string;
+  countClassName: string;
+};
+
+const SOURCE_BRAND_STYLES = {
+  instagram: {
+    chipClassName:
+      "border-pink-100 bg-pink-50 text-pink-700 hover:border-pink-200 hover:bg-pink-100/80",
+    countClassName: "text-pink-500",
+  },
+  facebook: {
+    chipClassName:
+      "border-blue-100 bg-blue-50 text-blue-700 hover:border-blue-200 hover:bg-blue-100/80",
+    countClassName: "text-blue-500",
+  },
+  whatnow: {
+    chipClassName:
+      "border-amber-100 bg-amber-50 text-amber-800 hover:border-amber-200 hover:bg-amber-100/80",
+    countClassName: "text-amber-600",
+  },
+  eater: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
+  infatuation: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-500",
+  },
+  tiktok: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-500",
+  },
+  yelp: {
+    chipClassName:
+      "border-rose-100 bg-rose-50 text-rose-700 hover:border-rose-200 hover:bg-rose-100/80",
+    countClassName: "text-rose-500",
+  },
+  google: {
+    chipClassName:
+      "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
+    countClassName: "text-emerald-500",
+  },
+  fallback: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-400",
+  },
+} as const;
+
+function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
+  const sample = group.sources[0];
+  const haystack = [
+    group.domain,
+    sample?.url,
+    sample?.outlet,
+    sample?.sourceType,
+    sample?.title,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  if (haystack.includes("instagram.com") || haystack.includes("instagram")) {
+    return {
+      label: "Instagram",
+      iconSrc: "/icons/Instagram_icon.png",
+      iconAlt: "Instagram",
+      ...SOURCE_BRAND_STYLES.instagram,
+    };
+  }
+  if (haystack.includes("facebook.com") || haystack.includes("facebook")) {
+    return {
+      label: "Facebook",
+      iconSrc: "/icons/facebook-official.svg",
+      iconAlt: "Facebook",
+      ...SOURCE_BRAND_STYLES.facebook,
+    };
+  }
+  if (haystack.includes("whatnow")) {
+    return {
+      label: "WhatNow",
+      iconSrc: "/icons/whatnow.png",
+      iconAlt: "WhatNow",
+      ...SOURCE_BRAND_STYLES.whatnow,
+    };
+  }
+  if (haystack.includes("eater.com") || haystack.includes("eater ")) {
+    return {
+      label: "Eater",
+      iconSrc: "/icons/eater.svg",
+      iconAlt: "Eater",
+      ...SOURCE_BRAND_STYLES.eater,
+    };
+  }
+  if (haystack.includes("theinfatuation.com") || haystack.includes("infatuation")) {
+    return {
+      label: "Infatuation",
+      iconSrc: "/icons/infatuation.png",
+      iconAlt: "Infatuation",
+      ...SOURCE_BRAND_STYLES.infatuation,
+    };
+  }
+  if (haystack.includes("tiktok.com") || haystack.includes("tiktok")) {
+    return {
+      label: "TikTok",
+      iconSrc: "/icons/tiktok-official.svg",
+      iconAlt: "TikTok",
+      ...SOURCE_BRAND_STYLES.tiktok,
+    };
+  }
+  if (haystack.includes("yelp.com") || haystack.includes("yelp")) {
+    return {
+      label: "Yelp",
+      iconSrc: "/icons/yelp_icon.svg",
+      iconAlt: "Yelp",
+      ...SOURCE_BRAND_STYLES.yelp,
+    };
+  }
+  if (
+    haystack.includes("google.com") ||
+    haystack.includes("maps.app.goo.gl") ||
+    haystack.includes("google maps")
+  ) {
+    return {
+      label: "Google",
+      iconSrc: "/icons/google-official.svg",
+      iconAlt: "Google",
+      ...SOURCE_BRAND_STYLES.google,
+    };
+  }
+
+  return {
+    label: group.domain,
+    ...SOURCE_BRAND_STYLES.fallback,
+  };
+}
+
+function trimTextAtWord(value: string, maxLength: number): string {
+  const compact = value.replace(/\s+/g, " ").trim();
+  if (compact.length <= maxLength) return compact;
+  const sliced = compact.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${sliced.slice(0, lastSpace > 80 ? lastSpace : maxLength).trim()}...`;
+}
+
+function isLowValueSocialSentence(value: string): boolean {
+  const lower = value.toLowerCase();
+  if (/\b(follow|save this|tag someone|link in bio|comment|share|sign up|log in|see more)\b/.test(lower)) {
+    return true;
+  }
+  if (/\byour first taste\b|\bfavorite froyo\b|\bfoodie\b|\bdelicious\b/.test(lower)) {
+    return true;
+  }
+  const words = lower.split(/\s+/).filter(Boolean);
+  return words.length <= 2 && !/\d/.test(lower);
+}
+
+function formatWebResearchSummaryForDisplay(value: string): string {
+  const cleaned = value
+    .replace(/\s+/g, " ")
+    .replace(/\s*[·•]\s*/g, ". ")
+    .replace(/\bRight now\s+\.{2,}\s*/gi, "")
+    .replace(/\s*,?\s+and\s+I\s+(?:ended up|was|am|have|had|went|stopped|visited)[^.?!]*[.?!]/gi, ".")
+    .replace(/\b(?:Follow for more|Follow us|Save this one|Tag someone|Link in bio)\b.*$/i, "")
+    .replace(/#[A-Za-z0-9_]+/g, "")
+    .replace(/\s+([,.!?])/g, "$1")
+    .replace(/\.{3,}/g, ".")
+    .replace(/\.\s*\./g, ".")
+    .trim();
+
+  const sentences = (cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [cleaned])
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+    .filter((sentence) => !isLowValueSocialSentence(sentence));
+
+  if (sentences.length === 0) {
+    return trimTextAtWord(cleaned || value, 260);
+  }
+
+  const selected: string[] = [];
+  for (const sentence of sentences) {
+    if (selected.length === 0) {
+      selected.push(sentence);
+      continue;
+    }
+
+    const isAddressLike = /\b\d{1,6}\s+[A-Za-z0-9]/.test(sentence);
+    const hasTimingSignal = /\b(open|opened|opening|coming soon|grand opening|soft opening|available)\b/i.test(sentence);
+    if (isAddressLike || hasTimingSignal || selected.length < 2) {
+      selected.push(sentence);
+    }
+
+    if (selected.length >= 2) break;
+  }
+
+  return trimTextAtWord(selected.join(" "), 280);
+}
+
+function formatSourceDetailText(value: string | undefined, maxLength = 220): string | null {
+  if (!value) return null;
+  const cleaned = value
+    .replace(/\s+/g, " ")
+    .replace(/\bRight now\s+\.{2,}\s*/gi, "")
+    .replace(/\s*,?\s+and\s+I\s+(?:ended up|was|am|have|had|went|stopped|visited)[^.?!]*[.?!]/gi, ".")
+    .replace(
+      /\b(Log In|Sign Up|Forgot Account|See more|View more comments|Save this one|Follow for more|Follow us|Tag someone|Link in bio)\b.*$/i,
+      ""
+    )
+    .replace(/\s+([,.!?])/g, "$1")
+    .trim();
+  return cleaned ? trimTextAtWord(cleaned, maxLength) : null;
+}
+
+function firstUrlFromValue(value: unknown): string | undefined {
+  const direct = normalizeUrl(value);
+  if (direct) return direct;
+  if (!Array.isArray(value)) return undefined;
+  for (const entry of value) {
+    const url = normalizeUrl(entry);
+    if (url) return url;
+    if (entry && typeof entry === "object") {
+      const record = entry as Record<string, unknown>;
+      const nestedUrl = normalizeUrl(
+        record.src ??
+          record.url ??
+          record.image_url ??
+          record.thumbnail ??
+          record.display_url
+      );
+      if (nestedUrl) return nestedUrl;
+    }
+  }
+  return undefined;
+}
+
+function extractWebSourceImageUrl(entry: Record<string, unknown>): string | undefined {
+  return firstUrlFromValue(
+    entry.image_url ??
+      entry.imageUrl ??
+      entry.thumbnail ??
+      entry.thumbnail_url ??
+      entry.thumbnailUrl ??
+      entry.display_url ??
+      entry.media_url ??
+      entry.photo_url ??
+      entry.image_urls ??
+      entry.images
+  );
+}
+
+function extractHandleFromText(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const match = value.match(/@([A-Za-z0-9_.]{2,30})/);
+  return match ? `@${match[1]}` : undefined;
+}
+
+function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string {
+  const poster = (
+    source.author ||
+    extractHandleFromText(source.title) ||
+    extractHandleFromText(source.snippet) ||
+    (source.outlet ? normalizeSourceDisplay(source.outlet) : null) ||
+    brand.label
+  );
+  if (
+    brand.label === "Instagram" &&
+    poster &&
+    !poster.startsWith("@") &&
+    poster !== brand.label
+  ) {
+    return `@${poster.replace(/^@/, "")}`;
+  }
+  return poster;
+}
+
+function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string {
+  const cleaned = source.title
+    .replace(/\s*[-–|]\s*Instagram\b.*$/i, "")
+    .replace(/\s*[-–|]\s*Facebook\b.*$/i, "")
+    .replace(/\s*[-–|]\s*TikTok\b.*$/i, "")
+    .replace(/\s+on\s+Instagram\b:?/i, "")
+    .replace(/\s+on\s+Facebook\b:?/i, "")
+    .replace(/\s+on\s+TikTok\b:?/i, "")
+    .replace(/\s*·\s*(Instagram|Facebook|TikTok)\b.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned || `${brand.label} post`;
+}
+
+function formatWebSourceContents(source: NormalizedWebResearchSignal): string | null {
+  return formatSourceDetailText(source.snippet, 120);
+}
+
+function sourceCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "source" : "sources"}`;
+}
+
+function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const brand = getWebSourceBrand(group);
+  const primarySource = group.sources.find((source) => source.url);
+
+  const cancelClose = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    setOpen(true);
+  };
+
+  const queueClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), 140);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen} modal={false}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          onMouseEnter={cancelClose}
+          onMouseLeave={queueClose}
+          onFocus={cancelClose}
+          onBlur={queueClose}
+          className={cn(
+            "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
+            brand.chipClassName
+          )}
+          aria-label={`Show ${brand.label} source details`}
+        >
+          <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
+            {brand.iconSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={brand.iconSrc}
+                alt={brand.iconAlt ?? ""}
+                className="h-3.5 w-3.5 object-contain"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <Globe2 className="h-3 w-3 text-slate-500" />
+            )}
+          </span>
+          <span className="truncate">{brand.label}</span>
+          {group.sources.length > 1 && (
+            <span className={cn("text-[10px] font-semibold", brand.countClassName)}>
+              {group.sources.length}
+            </span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        collisionPadding={12}
+        onMouseEnter={cancelClose}
+        onMouseLeave={queueClose}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        className="z-[100] w-[min(18.5rem,calc(100vw-2rem))] overflow-hidden rounded-lg border-slate-200 bg-white p-0 text-slate-900 shadow-xl"
+      >
+        <div className="border-b border-slate-100 bg-slate-50/80 px-2 py-1.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+                {brand.iconSrc ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={brand.iconSrc}
+                    alt={brand.iconAlt ?? ""}
+                    className="h-4 w-4 object-contain"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                ) : (
+                  <Globe2 className="h-3.5 w-3.5 text-slate-500" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-semibold leading-tight text-slate-950">
+                  {brand.label}{" "}
+                  <span className="font-medium text-slate-400">
+                    {sourceCountLabel(group.sources.length)}
+                  </span>
+                </p>
+              </div>
+            </div>
+            {primarySource?.url && (
+              <a
+                href={primarySource.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open ${brand.label} source`}
+                className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-900"
+              >
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div className="max-h-56 overflow-y-auto p-1">
+          {group.sources.map((source, index) => {
+            const poster = formatWebSourcePoster(source, brand);
+            const detail = formatWebSourceContents(source);
+            const title = formatSourceDetailText(source.title, 140) ?? source.title;
+            const postTitle = formatWebSourcePostTitle(source, brand);
+            const row = (
+              <>
+                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+                  {source.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={source.imageUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : brand.iconSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={brand.iconSrc}
+                      alt=""
+                      className="h-5 w-5 object-contain"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <Globe2 className="h-4 w-4 text-slate-500" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1">
+                    <p className="min-w-0 truncate text-[10px] font-semibold leading-tight text-slate-900">
+                      {poster}
+                    </p>
+                    {source.url && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 text-slate-400" />}
+                  </div>
+                  <p className="mt-0.5 truncate text-[10px] font-medium leading-tight text-slate-700">
+                    {postTitle}
+                  </p>
+                  {detail && (
+                    <p className="mt-0.5 truncate text-[9.5px] leading-tight text-slate-500">
+                      {detail}
+                    </p>
+                  )}
+                </div>
+              </>
+            );
+
+            return source.url ? (
+              <a
+                key={source.url ?? `${source.title}-${index}`}
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-left hover:bg-slate-50"
+                title={title}
+              >
+                {row}
+              </a>
+            ) : (
+              <div
+                key={`${source.title}-${index}`}
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-left"
+                title={title}
+              >
+                {row}
+              </div>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
   if (!raw || typeof raw !== "object") {
     return {
@@ -1880,11 +2372,17 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
         toStringValue((entry as Record<string, unknown>).headline);
       if (!title) continue;
       const url = normalizeUrl((entry as Record<string, unknown>).url);
+      const entryRecord = entry as Record<string, unknown>;
       newsArticles.push({
         title,
         url: url ?? undefined,
-        outlet: toStringValue((entry as Record<string, unknown>).outlet) ?? undefined,
-        snippet: toStringValue((entry as Record<string, unknown>).snippet) ?? undefined,
+        outlet: toStringValue(entryRecord.outlet) ?? undefined,
+        snippet: toStringValue(entryRecord.snippet) ?? undefined,
+        imageUrl: extractWebSourceImageUrl(entryRecord),
+        author:
+          toStringValue(entryRecord.author) ??
+          toStringValue(entryRecord.source_handle) ??
+          undefined,
         sourceType: "News",
       });
     }
@@ -1893,32 +2391,40 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
   const mappedSources = (Array.isArray(sourceRows) ? sourceRows : [])
     .map((entry) => {
       if (!entry || typeof entry !== "object") return null;
+      const entryRecord = entry as Record<string, unknown>;
       const title =
-        toStringValue((entry as Record<string, unknown>).title) ||
-        toStringValue((entry as Record<string, unknown>).headline) ||
-        toStringValue((entry as Record<string, unknown>).name) ||
-        toStringValue((entry as Record<string, unknown>).details);
+        toStringValue(entryRecord.title) ||
+        toStringValue(entryRecord.headline) ||
+        toStringValue(entryRecord.name) ||
+        toStringValue(entryRecord.details);
       if (!title) return null;
       const url = normalizeUrl(
-        (entry as Record<string, unknown>).url ??
-          (entry as Record<string, unknown>).link
+        entryRecord.url ??
+          entryRecord.link ??
+          entryRecord.post_url
       );
       const sourceType =
         normalizeSourceType(
-          (entry as Record<string, unknown>).source_type ??
-            (entry as Record<string, unknown>).sourceType
+          entryRecord.source_type ??
+            entryRecord.sourceType
         ) ?? "Signal";
       const relevance = normalizeNumber(
-        (entry as Record<string, unknown>).relevance_score ??
-          (entry as Record<string, unknown>).relevanceScore
+        entryRecord.relevance_score ??
+          entryRecord.relevanceScore
       );
       return {
         title,
         url: url ?? undefined,
         sourceType,
         relevanceScore: relevance,
-        outlet: toStringValue((entry as Record<string, unknown>).outlet),
-        snippet: toStringValue((entry as Record<string, unknown>).snippet),
+        outlet: toStringValue(entryRecord.outlet),
+        snippet: toStringValue(entryRecord.snippet),
+        imageUrl: extractWebSourceImageUrl(entryRecord),
+        author:
+          toStringValue(entryRecord.author) ??
+          toStringValue(entryRecord.source_handle) ??
+          toStringValue(entryRecord.username) ??
+          undefined,
       } as NormalizedWebResearchSignal;
     })
     .filter((entry): entry is NormalizedWebResearchSignal => Boolean(entry));
@@ -3572,6 +4078,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       sortOrder: 0,
       render: () => {
         const sourceDomainGroups = getSourceDomainGroups(normalizedWebResearch.sources);
+        const displayedSummary = normalizedWebResearch.summary
+          ? formatWebResearchSummaryForDisplay(normalizedWebResearch.summary)
+          : null;
         const knownSocials = normalizedWebResearch.socialMediaPages.filter((s) => {
           const p = s.platform.toLowerCase();
           return p !== "unknown" && p !== "source" && p.length > 0;
@@ -3592,102 +4101,26 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           <div key="web-research" className="space-y-2">
             <CardHeader icon={Search} title="Web Research" />
 
-            {normalizedWebResearch.summary && (
-              <div className="space-y-1">
-                <p className="text-xs text-gray-700 leading-relaxed">
-                  {normalizedWebResearch.summary}
-                </p>
+            {(displayedSummary || sourceDomainGroups.length > 0) && (
+              <div className="space-y-2">
+                {displayedSummary && (
+                  <p className="text-[12px] leading-5 text-slate-700 line-clamp-3">
+                    {displayedSummary}
+                  </p>
+                )}
                 {sourceDomainGroups.length > 0 && (
-                  <div className="flex flex-wrap gap-2 items-center">
-                    <span className="inline-flex h-6 items-center text-[11px] text-gray-500 font-medium leading-none">
-                      Sources:
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
+                      Sources
                     </span>
-                    <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
-                      {sourceDomainGroups.slice(0, 6).map((group) => {
-                        const primarySource = group.sources.find((source) => source.url);
-                        const mainUrl = primarySource?.url ?? "#";
-                        return (
-                          <div
-                            key={group.domain}
-                            className="relative inline-block group"
-                          >
-                            {mainUrl === "#" ? (
-                              <span className="inline-flex h-6 items-center px-2 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium leading-none">
-                                {group.domain}
-                                {group.sources.length > 1 && (
-                                  <span className="ml-1 text-[9px] text-slate-400 leading-none">
-                                    ({group.sources.length})
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              <a
-                                href={mainUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-6 items-center px-2 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium leading-none hover:bg-slate-200 transition-colors"
-                              >
-                                {group.domain}
-                                {group.sources.length > 1 && (
-                                  <span className="ml-1 text-[9px] text-slate-400 leading-none">
-                                    ({group.sources.length})
-                                  </span>
-                                )}
-                              </a>
-                            )}
-                            <div className="absolute left-0 top-full mt-0.5 w-80 rounded-md border border-slate-200 bg-white shadow-lg p-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-20">
-                              <div className="max-h-48 overflow-y-auto space-y-0.5">
-                                {group.sources.map((source) => {
-                                  const sourceFooter = [
-                                    source.sourceType,
-                                    source.outlet,
-                                    formatRelevanceScore(source.relevanceScore),
-                                  ].filter(Boolean);
-                                  const sourceRow = (
-                                    <>
-                                      <p className="font-medium text-slate-900 line-clamp-2">
-                                        {source.title}
-                                      </p>
-                                      {source.snippet && (
-                                        <p className="text-slate-500 text-[10px] mt-0.5 line-clamp-1">
-                                          {source.snippet}
-                                        </p>
-                                      )}
-                                      {sourceFooter.length > 0 && (
-                                        <p className="text-slate-400 text-[10px] mt-0.5">
-                                          {sourceFooter.join(" • ")}
-                                        </p>
-                                      )}
-                                    </>
-                                  );
-
-                                  return (
-                                    source.url ? (
-                                      <a
-                                        key={source.url ?? source.title}
-                                        href={source.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="block px-1.5 py-1 rounded-md text-left text-[11px] text-slate-700 hover:bg-slate-50"
-                                      >
-                                        {sourceRow}
-                                      </a>
-                                    ) : (
-                                      <div
-                                        key={source.title}
-                                        className="px-1.5 py-1 rounded-md text-left text-[11px] text-slate-700"
-                                      >
-                                        {sourceRow}
-                                      </div>
-                                    )
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {sourceDomainGroups.slice(0, 8).map((group) => (
+                      <WebResearchSourceChip key={group.domain} group={group} />
+                    ))}
+                    {sourceDomainGroups.length > 8 && (
+                      <span className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500">
+                        +{sourceDomainGroups.length - 8} more
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
