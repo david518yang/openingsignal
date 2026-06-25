@@ -4,11 +4,17 @@ function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function asNumber(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
+function asDigitString(value: unknown): string | null {
   if (typeof value === "string") {
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
+    const text = value.trim();
+    return /^\d+$/.test(text) ? text : null;
+  }
+  if (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    Number.isSafeInteger(value)
+  ) {
+    return String(value);
   }
   return null;
 }
@@ -91,7 +97,7 @@ export function hasVerifiedGoogleMapsPlace(record: unknown): boolean {
       asString(googleMaps.google_maps_url) ||
       asString(googleMaps.url) ||
       asString(googleMaps.maps_url) ||
-      asNumber(googleMaps.cid) != null
+      asDigitString(googleMaps.cid) != null
   );
 }
 
@@ -108,8 +114,8 @@ export function getGoogleMapsUrl(
     asString(googleMaps.maps_url);
   if (stored) return stored;
 
-  const cid = asNumber(googleMaps.cid);
-  if (cid != null) return `https://www.google.com/maps?cid=${cid}`;
+  const cid = asDigitString(googleMaps.cid);
+  if (cid) return `https://www.google.com/maps?cid=${encodeURIComponent(cid)}`;
 
   const placeId = asString(googleMaps.place_id);
   if (!placeId) return null;
