@@ -1792,6 +1792,31 @@ const SOURCE_BRAND_STYLES = {
       "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
     countClassName: "text-red-500",
   },
+  ubereats: {
+    chipClassName:
+      "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
+    countClassName: "text-emerald-500",
+  },
+  seamless: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
+  postmates: {
+    chipClassName:
+      "border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100",
+    countClassName: "text-slate-500",
+  },
+  tripadvisor: {
+    chipClassName:
+      "border-green-100 bg-green-50 text-green-800 hover:border-green-200 hover:bg-green-100/80",
+    countClassName: "text-green-600",
+  },
+  caviar: {
+    chipClassName:
+      "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-200 hover:bg-orange-100/80",
+    countClassName: "text-orange-500",
+  },
   google: {
     chipClassName:
       "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
@@ -1889,6 +1914,51 @@ function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
       iconSrc: "/icons/doordash.png",
       iconAlt: "DoorDash",
       ...SOURCE_BRAND_STYLES.doordash,
+    };
+  }
+  if (
+    haystack.includes("ubereats.com") ||
+    haystack.includes("uber eats") ||
+    haystack.includes("ubereats") ||
+    (haystack.includes("uber.com") && haystack.includes("eats"))
+  ) {
+    return {
+      label: "Uber Eats",
+      iconSrc: "/icons/ubereats.png",
+      iconAlt: "Uber Eats",
+      ...SOURCE_BRAND_STYLES.ubereats,
+    };
+  }
+  if (haystack.includes("seamless.com") || haystack.includes("seamless")) {
+    return {
+      label: "Seamless",
+      iconSrc: "/icons/seamless.png",
+      iconAlt: "Seamless",
+      ...SOURCE_BRAND_STYLES.seamless,
+    };
+  }
+  if (haystack.includes("postmates.com") || haystack.includes("postmates")) {
+    return {
+      label: "Postmates",
+      iconSrc: "/icons/postmates.png",
+      iconAlt: "Postmates",
+      ...SOURCE_BRAND_STYLES.postmates,
+    };
+  }
+  if (haystack.includes("tripadvisor.com") || haystack.includes("trip advisor") || haystack.includes("tripadvisor")) {
+    return {
+      label: "Tripadvisor",
+      iconSrc: "/icons/tripadvisor.png",
+      iconAlt: "Tripadvisor",
+      ...SOURCE_BRAND_STYLES.tripadvisor,
+    };
+  }
+  if (haystack.includes("trycaviar.com") || haystack.includes("caviar.com") || haystack.includes("caviar")) {
+    return {
+      label: "Caviar",
+      iconSrc: "/icons/caviar.png",
+      iconAlt: "Caviar",
+      ...SOURCE_BRAND_STYLES.caviar,
     };
   }
   if (haystack.includes("grubhub.com") || haystack.includes("grubhub") || haystack.includes("grub hub")) {
