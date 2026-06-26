@@ -2165,6 +2165,28 @@ function extractWebSourceImageUrl(entry: Record<string, unknown>): string | unde
   );
 }
 
+function extractWebSourceUrl(entry: Record<string, unknown>): string | undefined {
+  return firstUrlFromValue(
+    entry.url ??
+      entry.link ??
+      entry.href ??
+      entry.permalink ??
+      entry.post_url ??
+      entry.postUrl ??
+      entry.source_url ??
+      entry.sourceUrl ??
+      entry.canonical_url ??
+      entry.canonicalUrl ??
+      entry.page_url ??
+      entry.pageUrl ??
+      entry.profile_url ??
+      entry.profileUrl ??
+      entry.facebook_url ??
+      entry.instagram_url ??
+      entry.tiktok_url
+  );
+}
+
 function extractHandleFromText(value: string | undefined): string | undefined {
   if (!value) return undefined;
   const match = value.match(/@([A-Za-z0-9_.]{2,30})/);
@@ -2212,6 +2234,38 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brand = getWebSourceBrand(group);
+  const primarySource = group.sources.find((source) => source.url);
+  const triggerLabel = primarySource?.url
+    ? `Open ${brand.label} source in a new tab`
+    : `Show ${brand.label} source details`;
+  const triggerClassName = cn(
+    "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
+    brand.chipClassName
+  );
+  const triggerContent = (
+    <>
+      <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
+        {brand.iconSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={brand.iconSrc}
+            alt={brand.iconAlt ?? ""}
+            className="h-3.5 w-3.5 object-contain"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <Globe2 className="h-3 w-3 text-slate-500" />
+        )}
+      </span>
+      <span className="truncate">{brand.label}</span>
+      {group.sources.length > 1 && (
+        <span className={cn("text-[10px] font-semibold", brand.countClassName)}>
+          {group.sources.length}
+        </span>
+      )}
+    </>
+  );
 
   const cancelClose = () => {
     if (closeTimer.current) {
@@ -2229,39 +2283,35 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   return (
     <Popover open={open} onOpenChange={setOpen} modal={false}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          onMouseEnter={cancelClose}
-          onMouseLeave={queueClose}
-          onFocus={cancelClose}
-          onBlur={queueClose}
-          className={cn(
-            "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
-            brand.chipClassName
-          )}
-          aria-label={`Show ${brand.label} source details`}
-        >
-          <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
-            {brand.iconSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={brand.iconSrc}
-                alt={brand.iconAlt ?? ""}
-                className="h-3.5 w-3.5 object-contain"
-                loading="lazy"
-                decoding="async"
-              />
-            ) : (
-              <Globe2 className="h-3 w-3 text-slate-500" />
-            )}
-          </span>
-          <span className="truncate">{brand.label}</span>
-          {group.sources.length > 1 && (
-            <span className={cn("text-[10px] font-semibold", brand.countClassName)}>
-              {group.sources.length}
-            </span>
-          )}
-        </button>
+        {primarySource?.url ? (
+          <a
+            href={primarySource.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onMouseEnter={cancelClose}
+            onMouseLeave={queueClose}
+            onFocus={cancelClose}
+            onBlur={queueClose}
+            className={triggerClassName}
+            aria-label={triggerLabel}
+            title={triggerLabel}
+          >
+            {triggerContent}
+          </a>
+        ) : (
+          <button
+            type="button"
+            onMouseEnter={cancelClose}
+            onMouseLeave={queueClose}
+            onFocus={cancelClose}
+            onBlur={queueClose}
+            className={triggerClassName}
+            aria-label={triggerLabel}
+            title={triggerLabel}
+          >
+            {triggerContent}
+          </button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -2668,8 +2718,8 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
         toStringValue((entry as Record<string, unknown>).title) ||
         toStringValue((entry as Record<string, unknown>).headline);
       if (!title) continue;
-      const url = normalizeUrl((entry as Record<string, unknown>).url);
       const entryRecord = entry as Record<string, unknown>;
+      const url = extractWebSourceUrl(entryRecord);
       newsArticles.push({
         title,
         url: url ?? undefined,
@@ -2695,11 +2745,7 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
         toStringValue(entryRecord.name) ||
         toStringValue(entryRecord.details);
       if (!title) return null;
-      const url = normalizeUrl(
-        entryRecord.url ??
-          entryRecord.link ??
-          entryRecord.post_url
-      );
+      const url = extractWebSourceUrl(entryRecord);
       const sourceType =
         normalizeSourceType(
           entryRecord.source_type ??
