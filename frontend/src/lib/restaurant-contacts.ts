@@ -133,6 +133,65 @@ export function normalizeEmails(raw: unknown): RestaurantEmail[] {
     .filter((e): e is RestaurantEmail => e !== null);
 }
 
+const WEBSITE_NOTE_RE = /^website:\s*https?:\/\//i;
+
+/** True when notes only carry a website URL already reflected in the source label. */
+export function isWebsiteOnlyPhoneNote(notes: string | null | undefined): boolean {
+  const value = cleanString(notes);
+  return Boolean(value && WEBSITE_NOTE_RE.test(value));
+}
+
+/** Human-readable label for a phone `source` (+ optional notes hint). */
+export function formatPhoneSourceLabel(
+  source: string,
+  notes?: string | null,
+): string {
+  const normalized = source.trim().toLowerCase();
+  const notesLower = (notes || "").trim().toLowerCase();
+
+  if (
+    normalized.startsWith("web_presence") ||
+    notesLower.startsWith("website:") ||
+    notesLower.includes("official website")
+  ) {
+    return "Official website";
+  }
+  if (normalized === "google_maps") return "Google Maps";
+  if (normalized.startsWith("agentic_contact_search")) return "Web search";
+  if (normalized === "web_research" || normalized === "web_search") {
+    return "Web search";
+  }
+  if (normalized.startsWith("abc_licenses")) return "ABC license";
+  if (normalized.startsWith("business_license")) return "Business license";
+  if (normalized.startsWith("health_inspection")) return "Health permit";
+  if (normalized.startsWith("skiptrace")) return "Contact lookup";
+
+  const withoutPrefix = normalized.includes(":")
+    ? normalized.slice(normalized.indexOf(":") + 1)
+    : normalized;
+  return withoutPrefix
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+/** Subtitle under a phone: optional person name + formatted source labels. */
+export function formatPhoneContactSubtitle(phone: RestaurantPhoneNumber): string | null {
+  const rawSources = phone.sources?.length
+    ? phone.sources
+    : phone.source
+      ? [phone.source]
+      : [];
+  const labels = Array.from(
+    new Set(rawSources.map((source) => formatPhoneSourceLabel(source, phone.notes))),
+  );
+  const parts = [phone.person_name, ...labels].filter(
+    (part): part is string => Boolean(part && String(part).trim()),
+  );
+  return parts.length ? parts.join(" · ") : null;
+}
+
 export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
   const rows = parseArray(raw);
   const merged = new Map<string, RestaurantPhoneNumber>();
