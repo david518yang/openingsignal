@@ -9,6 +9,7 @@ import {
 } from "@/lib/onboarding-routing";
 import type { Session } from "@supabase/supabase-js";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
+import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 
 export default function AuthCallbackClient() {
   const router = useRouter();
@@ -28,6 +29,9 @@ export default function AuthCallbackClient() {
     // Check for ?next= deep-link parameter
     const callbackUrl = new URL(window.location.href);
     const nextUrl = callbackUrl.searchParams.get("next");
+    const checkoutSessionId = callbackUrl.searchParams.get("session_id");
+    const checkoutActivation =
+      callbackUrl.searchParams.get("checkout") === "activate";
     const intent = callbackUrl.searchParams.get("intent") || "trial";
     const plan = callbackUrl.searchParams.get("plan") || "pro";
     const checkoutParams = new URLSearchParams({ intent, plan });
@@ -79,6 +83,23 @@ export default function AuthCallbackClient() {
         session.user.email,
         session.access_token
       );
+
+      if (checkoutActivation && checkoutSessionId) {
+        try {
+          await linkCheckoutAndRedirect(
+            session,
+            checkoutSessionId,
+            router
+          );
+          return;
+        } catch (linkError) {
+          console.error("Checkout activation link failed:", linkError);
+          router.replace(
+            `/checkout/activate?session_id=${encodeURIComponent(checkoutSessionId)}&error=link_failed`
+          );
+          return;
+        }
+      }
 
       // Query profile for routing.
       const { data: profile } = await supabase
