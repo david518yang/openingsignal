@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       userEmail: user.email,
       snapshot,
+      grantUnlimitedZipcodes: true,
     });
 
     return NextResponse.json(result);

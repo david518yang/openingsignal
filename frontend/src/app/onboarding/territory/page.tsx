@@ -651,6 +651,7 @@ function TerritoryEntryContent() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [userTier, setUserTier] = useState<string | null>(null);
+  const [unlimitedZipcodes, setUnlimitedZipcodes] = useState(false);
 
   const [leadPreviewCount, setLeadPreviewCount] = useState<number | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
@@ -660,6 +661,7 @@ function TerritoryEntryContent() {
   const maxZips = resolveZipLimit({
     tier: effectiveZipTier,
     email: userEmail,
+    unlimitedZipcodes,
   });
   const hasZipLimit = Number.isFinite(maxZips);
 
@@ -885,7 +887,7 @@ function TerritoryEntryContent() {
       const { data: profile } = await supabase
         .from("profiles")
         .select(
-          "tier, team_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, subscription_status"
+          "tier, team_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, subscription_status, unlimited_zipcodes"
         )
         .eq("user_id", session.user.id)
         .maybeSingle();
@@ -902,6 +904,7 @@ function TerritoryEntryContent() {
       const tierMaxZips = resolveZipLimit({
         tier: effectiveTier,
         email: session.user.email,
+        unlimitedZipcodes: profile?.unlimited_zipcodes === true,
       });
 
       const initialCompanyName =
@@ -966,6 +969,7 @@ function TerritoryEntryContent() {
       const normalizedCustomPriorities = dedupe(initialCustomPriorities);
 
       setUserTier(effectiveTier);
+      setUnlimitedZipcodes(profile?.unlimited_zipcodes === true);
       setUserEmail(session.user.email || null);
       setUserAvatar(session.user.user_metadata?.avatar_url || null);
 

@@ -246,6 +246,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     useState(false);
   // Store profile zip codes separately so they're always available in filter options
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
+  const [unlimitedZipcodes, setUnlimitedZipcodes] = useState(false);
   const lastSavedZipcodesRef = useRef<string>("[]");
   const zipcodeSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const zipcodeSaveRequestVersionRef = useRef(0);
@@ -359,7 +360,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("zipcodes")
+          .select("zipcodes, unlimited_zipcodes")
           .eq("user_id", userId)
           .single();
 
@@ -376,6 +377,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const zips = normalizeZipcodes(raw);
         lastSavedZipcodesRef.current = JSON.stringify(zips);
         setProfileZipCodes(zips);
+        setUnlimitedZipcodes(
+          (profile as { unlimited_zipcodes?: boolean | null } | null)
+            ?.unlimited_zipcodes === true
+        );
 
         if (zips.length > 0) {
           setSelectedFilters((prev) => ({
@@ -1432,6 +1437,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           mostRecentDate={mostRecentDate}
           userTier={userTier}
           userEmail={userEmail}
+          unlimitedZipcodes={unlimitedZipcodes}
           quickFilters={{
             newLeads: quickFilters.newLeads,
             nowOpen: quickFilters.nowOpen,
@@ -1809,6 +1815,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       mostRecentDate={mostRecentDate}
                       userTier={userTier}
                       userEmail={userEmail}
+                      unlimitedZipcodes={unlimitedZipcodes}
                       quickFilters={{
                         newLeads: quickFilters.newLeads,
                         nowOpen: quickFilters.nowOpen,

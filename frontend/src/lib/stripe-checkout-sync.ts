@@ -228,10 +228,12 @@ export async function syncProfileFromCheckout({
   userId,
   userEmail,
   snapshot,
+  grantUnlimitedZipcodes = false,
 }: {
   userId: string;
   userEmail: string | null | undefined;
   snapshot: CheckoutSessionSnapshot;
+  grantUnlimitedZipcodes?: boolean;
 }) {
   const supabase = createServiceRoleClient();
   const confirmed = snapshot.isPaid && snapshot.isActiveSubscription;
@@ -245,6 +247,7 @@ export async function syncProfileFromCheckout({
     billing_cycle: confirmed ? snapshot.billingCycle : null,
     subscription_status: snapshot.subscriptionStatus,
     trial_end_at: snapshot.trialEndAt,
+    ...(grantUnlimitedZipcodes ? { unlimited_zipcodes: true } : {}),
   };
 
   const { data: updateData, error: updateError } = await supabase
@@ -296,6 +299,7 @@ export async function syncProfileFromCheckout({
   return {
     confirmed,
     tier: confirmed ? snapshot.tier : null,
+    unlimited_zipcodes: grantUnlimitedZipcodes,
   };
 }
 

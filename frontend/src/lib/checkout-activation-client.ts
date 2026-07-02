@@ -1,6 +1,31 @@
-import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
+import {
+  getPostAuthRedirectResult,
+  hasCompletedTrialProfile,
+} from "@/lib/onboarding-routing";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import { getSupabaseClient } from "@/lib/supabase-client";
+
+function buildCheckoutActivationDestination(
+  profile: {
+    tier?: string | null;
+    team_id?: string | null;
+    industry?: unknown;
+    zipcodes?: unknown;
+    subscription_status?: string | null;
+    map_access_granted_at?: string | null;
+  } | null,
+  tier: string | null | undefined
+) {
+  if (!hasCompletedTrialProfile(profile)) {
+    const params = new URLSearchParams({
+      intent: "paid",
+      plan: tier || profile?.tier || "max",
+    });
+    return `/onboarding/survey?${params.toString()}`;
+  }
+
+  return getPostAuthRedirectResult(profile).destination;
+}
 
 export async function linkCheckoutSession(
   accessToken: string,
@@ -41,7 +66,9 @@ export async function linkCheckoutAndRedirect(
 
   const supabase = getSupabaseClient();
   if (!supabase) {
-    router.replace("/onboarding/territory");
+    router.replace(
+      buildCheckoutActivationDestination(null, linkResult.tier ?? "max")
+    );
     return linkResult;
   }
 
@@ -53,7 +80,8 @@ export async function linkCheckoutAndRedirect(
     .eq("user_id", session.user.id)
     .maybeSingle();
 
-  const { destination } = getPostAuthRedirectResult(profile);
-  router.replace(destination);
+  router.replace(
+    buildCheckoutActivationDestination(profile, linkResult.tier ?? profile?.tier)
+  );
   return linkResult;
 }
