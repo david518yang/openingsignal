@@ -129,8 +129,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     perUser: true,
     minSeats: 5,
     details: [
-      { label: "ZIPs", value: "∞", meter: 100 },
-      { label: "Enrichments", value: "∞ enrichments", meter: 100 },
+      { label: "ZIPs", value: "Custom", meter: 100 },
+      { label: "Enrichments", value: "Custom", meter: 100 },
     ],
     included: ["Everything in Max", "Team access"],
   },
@@ -199,9 +199,6 @@ export default function PricingCard({
     : isAnnual
       ? `Billed $${annualTotal.toLocaleString()}/yr`
       : "Billed monthly";
-  const teamTotalText = isAnnual
-    ? `$${(currentPrice * seats).toLocaleString()}/mo equivalent`
-    : `$${monthlyTeamTotal.toLocaleString()}/mo total`;
 
   const updateTeamSeats = (nextSeats: number) => {
     const clampedSeats = Math.min(
@@ -269,19 +266,9 @@ export default function PricingCard({
 
       <div className="mt-3 border-t border-[#eee7dc] pt-3">
         {isTeam ? (
-          <>
-            <div className="flex items-end gap-1.5">
-              <span className="text-[2.15rem] font-semibold leading-none tracking-normal text-[#17211c]">
-                ${currentPrice}
-              </span>
-              <span className="pb-1.5 text-sm font-medium text-[#697267]">
-                /seat/mo
-              </span>
-            </div>
-            <p className="mt-1 text-xs font-medium leading-5 text-[#747b70]">
-              {teamTotalText} · {billedText}
-            </p>
-          </>
+          <p className="max-w-[14rem] text-sm font-semibold leading-5 text-[#17211c]">
+            Custom pricing based your team&apos;s needs
+          </p>
         ) : (
           <>
             <div className="flex items-end gap-1.5">
