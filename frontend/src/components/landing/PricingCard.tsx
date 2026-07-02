@@ -266,8 +266,10 @@ export default function PricingCard({
 
       <div className="mt-3 border-t border-[#eee7dc] pt-3">
         {isTeam ? (
-          <p className="max-w-[14rem] text-sm font-semibold leading-5 text-[#17211c]">
-            Custom pricing based your team&apos;s needs
+          <p className="text-[1.55rem] font-semibold leading-[1.1] tracking-normal text-[#17211c]">
+            Custom pricing based
+            <br />
+            on your team&apos;s needs
           </p>
         ) : (
           <>
