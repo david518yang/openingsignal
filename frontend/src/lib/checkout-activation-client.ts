@@ -13,15 +13,22 @@ function buildCheckoutActivationDestination(
     zipcodes?: unknown;
     subscription_status?: string | null;
     map_access_granted_at?: string | null;
+    unlimited_zipcodes?: boolean | null;
   } | null,
   tier: string | null | undefined
 ) {
+  const isDirectCheckout = profile?.unlimited_zipcodes === true;
+
   if (!hasCompletedTrialProfile(profile)) {
     const params = new URLSearchParams({
       intent: "paid",
       plan: tier || profile?.tier || "max",
     });
     return `/onboarding/survey?${params.toString()}`;
+  }
+
+  if (isDirectCheckout) {
+    return "/restaurantmap";
   }
 
   return getPostAuthRedirectResult(profile).destination;
@@ -75,7 +82,7 @@ export async function linkCheckoutAndRedirect(
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at"
+      "tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at, unlimited_zipcodes"
     )
     .eq("user_id", session.user.id)
     .maybeSingle();

@@ -181,6 +181,7 @@ function SurveyContent() {
   const [zipCodes, setZipCodes] = useState("");
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
+  const [isDirectCheckout, setIsDirectCheckout] = useState(false);
 
   const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
   const currentStep = STEPS[stepIndex];
@@ -253,12 +254,13 @@ function SurveyContent() {
       const { data: profile } = await supabase
         .from("profiles")
         .select(
-          "tier, team_id, subscription_status, company_name, industry, zipcodes",
+          "tier, team_id, subscription_status, company_name, industry, zipcodes, unlimited_zipcodes",
         )
         .eq("user_id", session.user.id)
         .maybeSingle();
 
       setHasActiveAccess(hasPaidAccess(profile));
+      setIsDirectCheckout(profile?.unlimited_zipcodes === true);
       setCompanyName(
         typeof profile?.company_name === "string" ? profile.company_name : "",
       );
@@ -316,7 +318,7 @@ function SurveyContent() {
           zipcodes: parsedZips,
           intent,
           plan,
-          source: "pre_checkout_survey",
+          source: isDirectCheckout ? "direct_checkout_survey" : "pre_checkout_survey",
         }),
       });
 
@@ -333,7 +335,7 @@ function SurveyContent() {
       });
 
       if (hasActiveAccess) {
-        router.push("/onboarding/territory");
+        router.push(isDirectCheckout ? "/restaurantmap" : "/onboarding/territory");
         return;
       }
 
@@ -524,11 +526,23 @@ function SurveyContent() {
                 {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : hasActiveAccess ? (
-                  <ArrowRight className="h-4 w-4" />
+                  isDirectCheckout ? (
+                    <>
+                      Open RestaurantMap
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  ) : (
+                    <>
+                      Save and continue
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )
                 ) : (
-                  <Search className="h-4 w-4" />
+                  <>
+                    Continue to checkout
+                    <Search className="h-4 w-4" />
+                  </>
                 )}
-                {hasActiveAccess ? "Save and continue" : "Continue to checkout"}
               </Button>
             ) : (
               <Button
