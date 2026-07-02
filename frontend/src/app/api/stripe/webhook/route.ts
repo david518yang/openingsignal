@@ -5,6 +5,10 @@ import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { notifyCheckoutCompleted } from "@/lib/openclaw-notifications";
+import {
+  buildCheckoutSessionSnapshot,
+  upsertPendingCheckout,
+} from "@/lib/stripe-checkout-sync";
 
 export const runtime = "nodejs";
 
@@ -350,7 +354,11 @@ export async function POST(req: NextRequest) {
             );
           }
         } else if (customerId) {
-          // Fallback: update existing profile by customer_id
+          // Guest/direct checkout: persist until the user claims it on /checkout/activate
+          const checkoutSnapshot = await buildCheckoutSessionSnapshot(session);
+          await upsertPendingCheckout(checkoutSnapshot);
+
+          // Fallback: update existing profile by customer_id if one already exists
           await updateProfileByCustomerId(customerId, {
             tier: profileTier,
             stripe_customer_id: customerId,

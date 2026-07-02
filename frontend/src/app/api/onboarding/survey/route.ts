@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
 
     const { data: existingProfile } = await supabase
       .from("profiles")
-      .select("email, tier, team_id, subscription_status")
+      .select("email, tier, team_id, subscription_status, unlimited_zipcodes")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
       hasTeam: Boolean(existingProfile?.team_id),
       subscriptionStatus: existingProfile?.subscription_status,
       email: user.email || existingProfile?.email,
+      unlimitedZipcodes: existingProfile?.unlimited_zipcodes,
     });
 
     if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {

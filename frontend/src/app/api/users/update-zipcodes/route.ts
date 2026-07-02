@@ -7,6 +7,7 @@ interface ExistingProfileRow {
   tier: string | null;
   team_id: string | null;
   subscription_status: string | null;
+  unlimited_zipcodes: boolean | null;
 }
 
 interface ProfileUpsertRow {
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     // Fetch existing profile to preserve email and enforce the account's ZIP cap.
     const { data: existingProfile, error: fetchError } = await supabase
       .from("profiles")
-      .select("email, tier, team_id, subscription_status")
+      .select("email, tier, team_id, subscription_status, unlimited_zipcodes")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -89,6 +90,7 @@ export async function POST(req: NextRequest) {
       hasTeam: Boolean(existing?.team_id),
       subscriptionStatus: existing?.subscription_status,
       email,
+      unlimitedZipcodes: existing?.unlimited_zipcodes,
     });
 
     if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {

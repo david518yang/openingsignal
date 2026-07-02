@@ -35,7 +35,7 @@ import {
 import { useMobile } from "@/hooks/useMobile";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { cn } from "@/lib/utils";
-import { ZIP_LIMITS, resolveZipLimitOverride } from "@/lib/zip-limits";
+import { resolveZipLimit, type ZipLimitTier } from "@/lib/zip-limits";
 
 const ZIP_UPGRADE_TRIGGER = 30;
 const ZIP_UPGRADE_MAX = 100;
@@ -64,6 +64,7 @@ interface ControlPanelProps {
   mostRecentDate?: string | null;
   userTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
   userEmail?: string | null;
+  unlimitedZipcodes?: boolean;
   // Secondary quick filters
   quickFilters?: {
     newLeads: boolean;
@@ -98,7 +99,7 @@ type SecondaryQuickFilters = NonNullable<ControlPanelProps["quickFilters"]>;
 
 function resolveTierForZipLimit(
   tier: ControlPanelProps["userTier"],
-): keyof typeof ZIP_LIMITS | null {
+): ZipLimitTier | null {
   const normalized = typeof tier === "string" ? tier.trim().toLowerCase() : "";
   if (normalized === "pro") return "pro";
   if (normalized === "max") return "max";
@@ -296,6 +297,7 @@ export function ControlPanel({
   mostRecentDate,
   userTier,
   userEmail,
+  unlimitedZipcodes = false,
   quickFilters,
   onQuickFilterChange,
   excludeNonCommercial = true,
@@ -330,9 +332,11 @@ export function ControlPanel({
   };
 
   const effectiveTier = resolveTierForZipLimit(userTier);
-  const zipLimit =
-    resolveZipLimitOverride(userEmail) ??
-    (effectiveTier !== null ? ZIP_LIMITS[effectiveTier] : Infinity);
+  const zipLimit = resolveZipLimit({
+    tier: userTier,
+    email: userEmail,
+    unlimitedZipcodes,
+  });
   const isAtLimit = zipCode.length >= zipLimit;
   const showZipUpgradeCta =
     zipLimit === ZIP_UPGRADE_TRIGGER && zipCode.length >= ZIP_UPGRADE_TRIGGER;

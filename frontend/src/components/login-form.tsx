@@ -18,13 +18,19 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
 import { getPostAuthRedirect } from "@/lib/onboarding-routing";
+import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 
 import Image from "next/image";
 
 export function LoginForm({
+  checkoutSessionId = null,
+  checkoutActivation = false,
   className,
   ...props
-}: React.ComponentPropsWithoutRef<"div">) {
+}: React.ComponentPropsWithoutRef<"div"> & {
+  checkoutSessionId?: string | null;
+  checkoutActivation?: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -53,16 +59,21 @@ export function LoginForm({
         throw error;
       }
 
-      // Check user profile for tier
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
 
-      if (user) {
+      if (session) {
+        if (checkoutActivation && checkoutSessionId) {
+          await linkCheckoutAndRedirect(session, checkoutSessionId, router);
+          router.refresh();
+          return;
+        }
+
         const { data: profile } = await supabase
           .from("profiles")
           .select("tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at")
-          .eq("user_id", user.id)
+          .eq("user_id", session.user.id)
           .single();
 
         router.push(getPostAuthRedirect(profile));
@@ -87,7 +98,15 @@ export function LoginForm({
       }
 
       const appUrl = getPublicAppUrl();
-      const redirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
+      const callbackParams = new URLSearchParams();
+      if (checkoutActivation && checkoutSessionId) {
+        callbackParams.set("checkout", "activate");
+        callbackParams.set("session_id", checkoutSessionId);
+      }
+      const callbackQuery = callbackParams.toString();
+      const redirectTo = appUrl
+        ? `${appUrl}/auth/callback${callbackQuery ? `?${callbackQuery}` : ""}`
+        : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {

@@ -11,6 +11,7 @@ const publicRoutes = [
   "/test",
   "/success",
   "/checkout/success",
+  "/checkout/activate",
 ];
 
 export function middleware(req: NextRequest) {

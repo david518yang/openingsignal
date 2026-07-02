@@ -187,6 +187,17 @@ function SurveyContent() {
   const isFirstStep = stepIndex === 0;
   const isLastStep = stepIndex === STEPS.length - 1;
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const setupLabel = intent === "paid" ? "Account setup" : "Quick trial setup";
+  const usesPaidCopy = intent === "paid" || hasActiveAccess;
+  const currentStepHelp = (() => {
+    if (currentStep.id === "company" && usesPaidCopy) {
+      return "We'll use this to label your account.";
+    }
+    if (currentStep.id === "industry" && usesPaidCopy) {
+      return "Pick one or more so we can tune your account.";
+    }
+    return currentStep.help;
+  })();
   const canSubmit =
     companyName.trim().length > 1 &&
     parsedZips.length > 0 &&
@@ -464,7 +475,7 @@ function SurveyContent() {
         >
           <div className="flex items-center justify-between gap-4">
             <div className="inline-flex min-w-0 items-center rounded-full border border-[#ded7ca] bg-white px-3 py-1.5 text-xs font-semibold text-[#60675c]">
-              <span className="truncate">Quick trial setup</span>
+              <span className="truncate">{setupLabel}</span>
             </div>
             <p className="shrink-0 text-xs font-semibold text-[#7a7368]">
               {stepIndex + 1} / {STEPS.length}
@@ -486,7 +497,7 @@ function SurveyContent() {
               {currentStep.title}
             </h1>
             <p className="mx-auto mt-2 max-w-[30rem] text-sm leading-6 text-[#60675c] sm:text-[0.95rem]">
-              {currentStep.help}
+              {currentStepHelp}
             </p>
           </div>
 
