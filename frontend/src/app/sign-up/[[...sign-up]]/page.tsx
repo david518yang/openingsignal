@@ -29,15 +29,10 @@ function SignUpContent() {
           Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ inviteCode: teamCode }),
+        body: JSON.stringify({ teamId: teamCode }),
       });
 
-      if (response.ok) {
-        return true;
-      } else {
-        const data = await response.json();
-        return false;
-      }
+      return response.ok;
     } catch (err) {
       console.error("Error joining team:", err);
       return false;

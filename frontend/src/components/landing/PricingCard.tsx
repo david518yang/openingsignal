@@ -2,7 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { ArrowUpRight, Check, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -116,7 +121,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     name: "Team",
     kicker: "Team rollout",
     description:
-      "For sales teams coordinating shared access and account ownership.",
+      "For sales managers rolling OpeningSignal out across a rep team.",
     monthlyPrice: 85,
     annualPrice: 70,
     annualBilledTotalUsd: 840,
@@ -127,12 +132,7 @@ const tiers: Record<PricingTier, TierConfig> = {
       { label: "ZIPs", value: "∞", meter: 100 },
       { label: "Enrichments", value: "∞ enrichments", meter: 100 },
     ],
-    included: [
-      "Everything in Pro",
-      "Team access",
-      "Shared account ownership",
-      "CRM Integration & Export",
-    ],
+    included: ["Everything in Max", "Team access"],
   },
 };
 
@@ -382,38 +382,48 @@ export default function PricingCard({
             {loading ? "..." : `Switch to ${isAnnual ? "annual" : "monthly"}`}
           </Button>
         ) : isTeam ? (
-          <div className="grid grid-cols-[7.25rem_minmax(0,1fr)] gap-2">
-            <div
-              role="group"
-              aria-label="Team seats"
-              className="grid h-9 grid-cols-[minmax(0,1fr)_1.45rem] items-stretch rounded-[0.7rem] bg-[#fbf8f2] pl-3 text-[#17211c] ring-1 ring-[#e2d9cc]"
-            >
-              <span
-                aria-live="polite"
-                className="flex items-center text-sm font-semibold tabular-nums"
+          <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2">
+            <div className="grid h-9 grid-cols-[3.15rem_minmax(0,1fr)] overflow-hidden rounded-[0.7rem] bg-[#17211c] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]">
+              <div
+                role="group"
+                aria-label="Team seats"
+                className="grid min-w-0 grid-cols-[1.8rem_1.35rem] items-stretch border-r border-white/15"
               >
-                {seats}
-              </span>
-              <span className="grid border-l border-[#e2d9cc]">
-                <button
-                  type="button"
-                  onClick={() => updateTeamSeats(seats + 1)}
-                  disabled={seats >= maxTeamSeats}
-                  aria-label="Increase team seats"
-                  className="flex items-center justify-center rounded-tr-[0.7rem] text-[#315748] transition-colors hover:bg-[#edf6ee] disabled:pointer-events-none disabled:text-[#b8b3a9]"
+                <span
+                  aria-live="polite"
+                  className="flex items-center justify-center text-sm font-semibold tabular-nums"
                 >
-                  <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateTeamSeats(seats - 1)}
-                  disabled={seats <= minTeamSeats}
-                  aria-label="Decrease team seats"
-                  className="flex items-center justify-center rounded-br-[0.7rem] border-t border-[#e2d9cc] text-[#315748] transition-colors hover:bg-[#edf6ee] disabled:pointer-events-none disabled:text-[#b8b3a9]"
-                >
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </span>
+                  {seats}
+                </span>
+                <span className="grid border-l border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => updateTeamSeats(seats + 1)}
+                    disabled={seats >= maxTeamSeats}
+                    aria-label="Increase team seats"
+                    className="flex items-center justify-center text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateTeamSeats(seats - 1)}
+                    disabled={seats <= minTeamSeats}
+                    aria-label="Decrease team seats"
+                    className="flex items-center justify-center border-t border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onCheckout}
+                disabled={loading}
+                className="flex min-w-0 items-center justify-center px-2 text-xs font-semibold transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-60"
+              >
+                {loading ? "..." : "Start free trial"}
+              </button>
             </div>
             <Dialog
               onOpenChange={(open) => {
@@ -425,9 +435,9 @@ export default function PricingCard({
               <DialogTrigger asChild>
                 <Button
                   type="button"
-                  className="rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
+                  className="h-9 w-full rounded-[0.7rem] bg-white px-2 text-xs font-semibold text-[#17211c] ring-1 ring-[#d8d0c3] hover:bg-[#fbf8f2]"
                 >
-                  Contact sales
+                  Talk to Sales
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-md rounded-[1rem] border-[#d8d0c3] bg-[#fffdf8] p-5 text-[#18211c]">
