@@ -409,9 +409,9 @@ export default function PricingCard({
                 type="button"
                 onClick={onCheckout}
                 disabled={loading}
-                className="flex min-w-0 items-center justify-center px-2 text-xs font-semibold transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-60"
+                className="flex min-w-0 items-center justify-center whitespace-nowrap px-2 text-xs font-semibold transition-colors hover:bg-white/10 disabled:pointer-events-none disabled:opacity-60"
               >
-                {loading ? "..." : "Start your first month"}
+                {loading ? "..." : "Start first month"}
               </button>
             </div>
             <Dialog
