@@ -138,6 +138,10 @@ export async function POST(req: NextRequest) {
 
     updateData.zipcodes = zipcodes;
 
+    if (existingProfile?.unlimited_zipcodes === true) {
+      updateData.map_access_granted_at = new Date().toISOString();
+    }
+
     // Preserve email if exists
     if (user.email) {
       updateData.email = user.email;
@@ -147,7 +151,7 @@ export async function POST(req: NextRequest) {
       .from("profiles")
       .upsert(updateData, { onConflict: "user_id" })
       .select(
-        "user_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes"
+        "user_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, map_access_granted_at"
       )
       .single();
 
