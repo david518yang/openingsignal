@@ -161,8 +161,9 @@ function PricingContent() {
 
   const handleCheckout = async (tier: "pro" | "max" | "team") => {
     checkoutIntentStartedRef.current = true;
+    const checkoutIntent = tier === "team" ? "team" : "trial";
     const checkoutParams = new URLSearchParams({
-      intent: "trial",
+      intent: checkoutIntent,
       plan: tier,
       billingCycle: isAnnual ? "annual" : "monthly",
     });
@@ -222,7 +223,7 @@ function PricingContent() {
             typeof profile?.company_name === "string"
               ? profile.company_name
               : null,
-          intent: "trial",
+          intent: checkoutIntent,
           plan: tier,
           metadata: {
             billing_cycle: isAnnual ? "annual" : "monthly",
