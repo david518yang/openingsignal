@@ -134,37 +134,96 @@ export function normalizeEmails(raw: unknown): RestaurantEmail[] {
 }
 
 const WEBSITE_NOTE_RE = /^website:\s*https?:\/\//i;
+const HTTP_URL_RE = /https?:\/\/[^\s"'<>]+/i;
+const AGENTIC_NOTE_RE = /^agentic_contact_search:\s*(https?:\/\/.+)/i;
 
-/** True when notes only carry a website URL already reflected in the source label. */
-export function isWebsiteOnlyPhoneNote(notes: string | null | undefined): boolean {
+const GENERIC_NOTE_LABELS = new Set([
+  "web research",
+  "web research finding",
+  "agentic_contact_search",
+  "agentic contact search",
+  "gemini contact enrichment",
+  "web search",
+  "website",
+  "scraped page",
+]);
+
+function extractUrlFromNotes(notes: string | null | undefined): string | null {
   const value = cleanString(notes);
-  return Boolean(value && WEBSITE_NOTE_RE.test(value));
+  if (!value) return null;
+  const websiteMatch = value.match(/^website:\s*(https?:\/\/.+)/i);
+  if (websiteMatch?.[1]) return websiteMatch[1].trim();
+  const agenticMatch = value.match(AGENTIC_NOTE_RE);
+  if (agenticMatch?.[1]) return agenticMatch[1].trim();
+  const httpMatch = value.match(HTTP_URL_RE);
+  return httpMatch?.[0] ?? null;
 }
 
-/** Human-readable label for a phone `source` (+ optional notes hint). */
-export function formatPhoneSourceLabel(
-  source: string,
-  notes?: string | null,
-): string {
+function provenanceFromUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
+    const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+
+    if (host.includes("instagram.com")) {
+      if (path.includes("/p/") || path.includes("/reel/")) return "Instagram post";
+      return "Instagram profile";
+    }
+    if (host.includes("facebook.com") || host.includes("fb.com")) {
+      if (path.includes("/posts/") || path.includes("/reel/")) return "Facebook post";
+      return "Facebook page";
+    }
+    if (host.includes("yelp.com")) return "Yelp listing";
+    if (host.includes("google.com") && path.includes("/maps")) return "Google Maps";
+    if (host.includes("maps.google")) return "Google Maps";
+    if (host.includes("tiktok.com")) return "TikTok";
+    if (host.includes("linkedin.com")) return "LinkedIn";
+    if (host.includes("tripadvisor.")) return "TripAdvisor";
+    if (host.includes("opentable.com")) return "OpenTable";
+    if (host.includes("doordash.com")) return "DoorDash";
+    if (host.includes("ubereats.com")) return "Uber Eats";
+    if (host.includes("indeed.com")) return "Indeed job post";
+    if (host.includes("craigslist.org")) return "Craigslist post";
+    if (host.includes("abc.ca.gov")) return "ABC license";
+    if (host.includes("bizfileonline.sos.ca.gov")) return "CA Secretary of State";
+    if (host.includes("data.lacity.org")) return "LA City permit record";
+    if (host.includes("sla.ny.gov")) return "NY liquor license";
+    if (host.includes("eater.com") || host.includes("whatnow.com") || host.includes("patch.com")) {
+      return "Press article";
+    }
+    if (host.endsWith(".gov")) return "Government record";
+    if (/\.(pdf|doc|docx)(\?|$)/i.test(path)) return "Public document";
+    return "Official website";
+  } catch {
+    return null;
+  }
+}
+
+function provenanceFromSource(source: string, notes?: string | null): string | null {
   const normalized = source.trim().toLowerCase();
   const notesLower = (notes || "").trim().toLowerCase();
 
-  if (
-    normalized.startsWith("web_presence") ||
-    notesLower.startsWith("website:") ||
-    notesLower.includes("official website")
-  ) {
-    return "Official website";
-  }
+  if (normalized.startsWith("web_presence")) return "Official website";
   if (normalized === "google_maps") return "Google Maps";
-  if (normalized.startsWith("agentic_contact_search")) return "Web search";
-  if (normalized === "web_research" || normalized === "web_search") {
-    return "Web search";
-  }
   if (normalized.startsWith("abc_licenses")) return "ABC license";
   if (normalized.startsWith("business_license")) return "Business license";
   if (normalized.startsWith("health_inspection")) return "Health permit";
-  if (normalized.startsWith("skiptrace")) return "Contact lookup";
+  if (normalized.startsWith("building_permits")) return "Building permit";
+  if (normalized.startsWith("press_coverage") || normalized === "media_feed") {
+    return "Press article";
+  }
+  if (normalized.startsWith("instagram_analysis") || normalized.includes("instagram_profile")) {
+    return "Instagram profile";
+  }
+  if (normalized.startsWith("skiptrace")) return "Verified contact lookup";
+  if (normalized.startsWith("gemini_contact_enrichment")) return "Web lookup";
+  if (normalized.startsWith("agentic_contact_search")) return "Web lookup";
+  if (normalized === "web_research" || normalized === "web_search") {
+    if (notesLower.includes("instagram")) return "Instagram profile";
+    return "Web article";
+  }
+  if (normalized.startsWith("ca_sos")) return "CA Secretary of State";
+  if (normalized.startsWith("fbn_filing")) return "FBN filing";
 
   const withoutPrefix = normalized.includes(":")
     ? normalized.slice(normalized.indexOf(":") + 1)
@@ -176,20 +235,69 @@ export function formatPhoneSourceLabel(
     .join(" ");
 }
 
-/** Subtitle under a phone: optional person name + formatted source labels. */
-export function formatPhoneContactSubtitle(phone: RestaurantPhoneNumber): string | null {
+/** True when notes only carry a website URL already reflected in the source label. */
+export function isWebsiteOnlyPhoneNote(notes: string | null | undefined): boolean {
+  const value = cleanString(notes);
+  return Boolean(value && WEBSITE_NOTE_RE.test(value));
+}
+
+/** Best-effort human label for where a phone number came from. */
+export function formatPhoneProvenance(phone: RestaurantPhoneNumber): string | null {
+  const notes = cleanString(phone.notes);
+  const url = extractUrlFromNotes(notes);
+  if (url) {
+    const fromUrl = provenanceFromUrl(url);
+    if (fromUrl) return fromUrl;
+  }
+
   const rawSources = phone.sources?.length
     ? phone.sources
     : phone.source
       ? [phone.source]
       : [];
-  const labels = Array.from(
-    new Set(rawSources.map((source) => formatPhoneSourceLabel(source, phone.notes))),
+  for (const source of rawSources) {
+    const label = provenanceFromSource(source, notes);
+    if (label) return label;
+  }
+
+  if (notes && !GENERIC_NOTE_LABELS.has(notes.toLowerCase())) {
+    return notes;
+  }
+  return null;
+}
+
+/** @deprecated Prefer formatPhoneProvenance — kept for callers passing source only. */
+export function formatPhoneSourceLabel(
+  source: string,
+  notes?: string | null,
+): string {
+  return (
+    provenanceFromUrl(extractUrlFromNotes(notes) || "") ||
+    provenanceFromSource(source, notes) ||
+    "Contact source"
   );
-  const parts = [phone.person_name, ...labels].filter(
+}
+
+/** Subtitle under a phone: optional person name + where the number came from. */
+export function formatPhoneContactSubtitle(phone: RestaurantPhoneNumber): string | null {
+  const provenance = formatPhoneProvenance(phone);
+  const parts = [phone.person_name, provenance].filter(
     (part): part is string => Boolean(part && String(part).trim()),
   );
   return parts.length ? parts.join(" · ") : null;
+}
+
+/** Hide notes already represented by the provenance subtitle. */
+export function shouldDisplayPhoneNotes(phone: RestaurantPhoneNumber): boolean {
+  const notes = cleanString(phone.notes);
+  if (!notes) return false;
+  if (isWebsiteOnlyPhoneNote(notes)) return false;
+  if (AGENTIC_NOTE_RE.test(notes)) return false;
+  if (GENERIC_NOTE_LABELS.has(notes.toLowerCase())) return false;
+  if (HTTP_URL_RE.test(notes)) return false;
+  const provenance = formatPhoneProvenance(phone);
+  if (provenance && notes.toLowerCase() === provenance.toLowerCase()) return false;
+  return true;
 }
 
 export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {

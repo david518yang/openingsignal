@@ -13,7 +13,7 @@ import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { RestaurantEmails } from "../RestaurantEmails";
-import { normalizeEmails } from "@/lib/restaurant-contacts";
+import { normalizeEmails, formatPhoneProvenance } from "@/lib/restaurant-contacts";
 import {
   formatDate,
   formatSnakeCaseLabel,
@@ -5669,8 +5669,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         : "";
                   if (!phoneStr) return null;
                   const phoneSource =
-                    phone && typeof phone === "object" && typeof phone.source === "string"
-                      ? formatPortalLabel(phone.source.replace(/^quality_gate:/, ""))
+                    phone && typeof phone === "object"
+                      ? formatPhoneProvenance({
+                          number: phoneStr,
+                          source:
+                            typeof phone.source === "string" ? phone.source : null,
+                          notes: typeof phone.notes === "string" ? phone.notes : null,
+                          person_name:
+                            typeof phone.person_name === "string"
+                              ? phone.person_name
+                              : null,
+                        })
                       : null;
                   const digits = phoneStr.replace(/\D/g, "");
                   const display =

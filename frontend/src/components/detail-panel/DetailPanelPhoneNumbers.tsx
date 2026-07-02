@@ -4,7 +4,8 @@ import { Phone } from "lucide-react";
 import type { Restaurant } from "@/lib/api";
 import {
   formatPhoneContactSubtitle,
-  isWebsiteOnlyPhoneNote,
+  formatPhoneProvenance,
+  shouldDisplayPhoneNotes,
   normalizePhoneNumbers,
 } from "@/lib/restaurant-contacts";
 import { formatPhoneForDisplay, formatPhoneForTel } from "./helpers";
@@ -28,7 +29,7 @@ export function DetailPanelPhoneNumbers({ restaurant }: DetailPanelPhoneNumbersP
           const display = formatPhoneForDisplay(phone.number) || phone.number;
           const href = formatPhoneForTel(phone.number);
           const subtitle = formatPhoneContactSubtitle(phone);
-          const showNotes = phone.notes && !isWebsiteOnlyPhoneNote(phone.notes);
+          const showNotes = shouldDisplayPhoneNotes(phone);
           return (
             <div
               key={`${phone.number}-${idx}`}
