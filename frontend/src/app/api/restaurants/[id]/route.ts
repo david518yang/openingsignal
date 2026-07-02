@@ -841,7 +841,10 @@ function mergeEvidenceRows(
     }
 
     if (source === "instagram_analysis") {
-      merged[source] = payloads;
+      // Unwrap single payloads so the frontend's `readNormalizedCards` finds
+      // `raw_data.normalized.cards[]` at the expected level. Multi-row leads
+      // still get the array form (legacy path handles both shapes).
+      merged[source] = payloads.length === 1 ? payloads[0] : payloads;
       return;
     }
 
