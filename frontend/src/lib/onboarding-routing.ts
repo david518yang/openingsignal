@@ -10,6 +10,7 @@ export interface OnboardingProfileSnapshot {
   industry?: unknown;
   zipcodes?: unknown;
   subscription_status?: string | null;
+  subscription_cancel_at?: string | null;
   map_access_granted_at?: string | null;
 }
 

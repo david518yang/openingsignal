@@ -254,7 +254,7 @@ function SurveyContent() {
       const { data: profile } = await supabase
         .from("profiles")
         .select(
-          "tier, team_id, subscription_status, company_name, industry, zipcodes, unlimited_zipcodes",
+          "tier, team_id, subscription_status, company_name, industry, zipcodes, unlimited_zipcodes, subscription_cancel_at",
         )
         .eq("user_id", session.user.id)
         .maybeSingle();

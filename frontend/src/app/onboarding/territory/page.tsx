@@ -887,7 +887,7 @@ function TerritoryEntryContent() {
       const { data: profile } = await supabase
         .from("profiles")
         .select(
-          "tier, team_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, subscription_status, unlimited_zipcodes"
+          "tier, team_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, subscription_status, unlimited_zipcodes, subscription_cancel_at"
         )
         .eq("user_id", session.user.id)
         .maybeSingle();

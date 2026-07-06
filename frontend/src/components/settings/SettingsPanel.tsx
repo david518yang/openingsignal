@@ -127,7 +127,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
         setDirectProfile(null);
         const response = await supabase
           .from("profiles")
-          .select("tier, team_id, subscription_status")
+          .select("tier, team_id, subscription_status, subscription_cancel_at")
           .eq("user_id", user.id)
           .maybeSingle();
 
