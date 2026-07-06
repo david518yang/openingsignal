@@ -2,6 +2,7 @@ export interface PlanAccessProfile {
   tier?: string | null;
   team_id?: string | null;
   subscription_status?: string | null;
+  subscription_cancel_at?: string | null;
 }
 
 export const CURRENT_PAID_PLAN_TIERS = new Set(["pro", "max", "team"]);
@@ -18,6 +19,14 @@ export function hasActiveSubscriptionStatus(value: unknown): boolean {
   return Boolean(normalized && ACTIVE_PLAN_STATUSES.has(normalized));
 }
 
+// subscription_cancel_at is authoritative for manually-activated (non-Stripe) plans:
+// no webhook will ever flip their status, so the gate must expire them itself.
+export function hasPlanExpired(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const cancelAt = Date.parse(value);
+  return Number.isFinite(cancelAt) && cancelAt <= Date.now();
+}
+
 export function hasDirectCurrentPlanAccess(
   profile: PlanAccessProfile | null | undefined
 ): boolean {
@@ -25,6 +34,8 @@ export function hasDirectCurrentPlanAccess(
 
   const tier = normalizePlanValue(profile.tier);
   if (tier === "admin") return true;
+
+  if (hasPlanExpired(profile.subscription_cancel_at)) return false;
 
   return Boolean(
     tier &&

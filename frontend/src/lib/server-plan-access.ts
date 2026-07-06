@@ -44,7 +44,7 @@ async function hasVerifiedTeamAccess(teamId: string): Promise<boolean> {
     const { data: ownerProfile, error: ownerProfileError } =
       await serviceSupabase
         .from("profiles")
-        .select("tier, subscription_status")
+        .select("tier, subscription_status, subscription_cancel_at")
         .eq("user_id", team.owner_id)
         .maybeSingle();
 
@@ -84,7 +84,7 @@ export async function requireRestaurantMapAccess(
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("tier, team_id, subscription_status")
+    .select("tier, team_id, subscription_status, subscription_cancel_at")
     .eq("user_id", user.id)
     .maybeSingle();
 
