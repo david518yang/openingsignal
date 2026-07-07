@@ -41,13 +41,13 @@ type BillingCycle = "monthly" | "annual";
 type StepId =
   | "company"
   | "territory"
-  | "industry";
+  | "industry"
+  | "timing";
 
 type Step = {
   id: StepId;
   eyebrow: string;
   title: string;
-  help: string;
 };
 
 const INDUSTRY_OPTIONS: Option[] = [
@@ -61,24 +61,34 @@ const INDUSTRY_OPTIONS: Option[] = [
   { id: "professional-services", label: "Professional services" },
 ];
 
+const TIMING_OPTIONS: Option[] = [
+  { id: "initial-filing", label: "Initial filing" },
+  { id: "permitting", label: "Permitting" },
+  { id: "buildout", label: "Buildout" },
+  { id: "pre-open", label: "Pre open" },
+  { id: "newly-operational", label: "Newly operational" },
+];
+
 const STEPS: Step[] = [
   {
     id: "company",
     eyebrow: "Step 1",
     title: "What company do you work at?",
-    help: "We'll use this to label your trial.",
   },
   {
     id: "territory",
     eyebrow: "Step 2",
-    title: "Which ZIPs should we watch?",
-    help: "Add the first sales area you care about.",
+    title: "What ZIP codes do you want us to monitor?",
   },
   {
     id: "industry",
-    eyebrow: "Final step",
+    eyebrow: "Step 3",
     title: "What do you sell?",
-    help: "Pick one or more so we can tune your trial before checkout.",
+  },
+  {
+    id: "timing",
+    eyebrow: "Final step",
+    title: "When do you want to catch leads?",
   },
 ];
 
@@ -122,23 +132,27 @@ function OptionGrid({
   options,
   selected,
   onToggle,
+  variant = "default",
 }: {
   options: Option[];
   selected: string[];
   onToggle: (id: string) => void;
+  variant?: "default" | "square";
 }) {
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {options.map((option) => {
         const isSelected = selected.includes(option.id);
+        const isSquare = variant === "square";
         return (
           <button
             key={option.id}
             type="button"
             onClick={() => onToggle(option.id)}
             className={[
-              "flex min-h-[3.25rem] w-full items-center justify-between gap-3 rounded-[0.95rem] border px-4 py-3 text-left text-sm font-semibold leading-5 transition-all",
+              "flex min-h-[3.25rem] w-full items-center justify-between gap-3 border px-4 py-3 text-left text-sm font-semibold leading-5 transition-all",
               "whitespace-normal break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2",
+              isSquare ? "rounded-md" : "rounded-[0.95rem]",
               isSelected
                 ? "border-[#10B981] bg-[#e8f8f1] text-[#116548] shadow-[inset_0_0_0_1px_rgba(16,185,129,0.16)]"
                 : "border-[#ded7ca] bg-white text-[#4f594f] hover:border-[#c7bdad] hover:bg-[#fffdf8]",
@@ -148,7 +162,8 @@ function OptionGrid({
             <span className="min-w-0">{option.label}</span>
             <span
               className={[
-                "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                "flex h-5 w-5 shrink-0 items-center justify-center border",
+                isSquare ? "rounded-[0.2rem]" : "rounded-full",
                 isSelected
                   ? "border-[#10B981] bg-[#10B981] text-white"
                   : "border-[#d6cdbc] bg-[#fbf8f2] text-transparent",
@@ -180,6 +195,7 @@ function SurveyContent() {
   const [companyName, setCompanyName] = useState("");
   const [zipCodes, setZipCodes] = useState("");
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
+  const [selectedTimings, setSelectedTimings] = useState<string[]>([]);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [isDirectCheckout, setIsDirectCheckout] = useState(false);
 
@@ -189,20 +205,11 @@ function SurveyContent() {
   const isLastStep = stepIndex === STEPS.length - 1;
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
   const setupLabel = intent === "paid" ? "Account setup" : "Quick trial setup";
-  const usesPaidCopy = intent === "paid" || hasActiveAccess;
-  const currentStepHelp = (() => {
-    if (currentStep.id === "company" && usesPaidCopy) {
-      return "We'll use this to label your account.";
-    }
-    if (currentStep.id === "industry" && usesPaidCopy) {
-      return "Pick one or more so we can tune your account.";
-    }
-    return currentStep.help;
-  })();
   const canSubmit =
     companyName.trim().length > 1 &&
     parsedZips.length > 0 &&
-    selectedIndustries.length > 0;
+    selectedIndustries.length > 0 &&
+    selectedTimings.length > 0;
 
   const toggleSelected = (
     setter: Dispatch<SetStateAction<string[]>>,
@@ -219,6 +226,7 @@ function SurveyContent() {
     if (currentStep.id === "company") return companyName.trim().length > 1;
     if (currentStep.id === "territory") return parsedZips.length > 0;
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
+    if (currentStep.id === "timing") return selectedTimings.length > 0;
     return true;
   })();
 
@@ -254,7 +262,7 @@ function SurveyContent() {
       const { data: profile } = await supabase
         .from("profiles")
         .select(
-          "tier, team_id, subscription_status, company_name, industry, zipcodes, unlimited_zipcodes, subscription_cancel_at",
+          "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes, subscription_cancel_at",
         )
         .eq("user_id", session.user.id)
         .maybeSingle();
@@ -265,6 +273,7 @@ function SurveyContent() {
         typeof profile?.company_name === "string" ? profile.company_name : "",
       );
       setSelectedIndustries(parseStringArray(profile?.industry));
+      setSelectedTimings(parseStringArray(profile?.lead_timing));
       setZipCodes(parseStringArray(profile?.zipcodes).join(", "));
       setIsCheckingSession(false);
 
@@ -315,6 +324,7 @@ function SurveyContent() {
         body: JSON.stringify({
           company_name: companyName.trim(),
           industry: selectedIndustries,
+          lead_timing: selectedTimings,
           zipcodes: parsedZips,
           intent,
           plan,
@@ -330,6 +340,7 @@ function SurveyContent() {
       trackEvent("Pre Checkout Survey Completed", {
         zip_count: parsedZips.length,
         industry_count: selectedIndustries.length,
+        timing_count: selectedTimings.length,
         plan,
         intent,
       });
@@ -440,11 +451,6 @@ function SurveyContent() {
                 className="min-h-[8rem] w-full resize-none rounded-[0.9rem] border border-[#d8d0c3] bg-white px-4 py-3 pl-11 text-base leading-7 shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
-            <p className="min-h-5 text-sm text-[#60675c]">
-              {parsedZips.length > 0
-                ? `${parsedZips.length} ZIP${parsedZips.length === 1 ? "" : "s"} detected`
-                : "Commas, spaces, or new lines all work."}
-            </p>
           </div>
         );
       case "industry":
@@ -453,6 +459,15 @@ function SurveyContent() {
             options={INDUSTRY_OPTIONS}
             selected={selectedIndustries}
             onToggle={(id) => toggleSelected(setSelectedIndustries, id)}
+          />
+        );
+      case "timing":
+        return (
+          <OptionGrid
+            options={TIMING_OPTIONS}
+            selected={selectedTimings}
+            onToggle={(id) => toggleSelected(setSelectedTimings, id)}
+            variant="square"
           />
         );
     }
@@ -498,9 +513,6 @@ function SurveyContent() {
             <h1 className="mt-2 text-balance text-[1.85rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-[2.18rem]">
               {currentStep.title}
             </h1>
-            <p className="mx-auto mt-2 max-w-[30rem] text-sm leading-6 text-[#60675c] sm:text-[0.95rem]">
-              {currentStepHelp}
-            </p>
           </div>
 
           <div className="mx-auto mt-6 w-full max-w-[38rem]">{renderStep()}</div>
