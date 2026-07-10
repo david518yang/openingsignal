@@ -48,6 +48,7 @@ import {
   MapPin,
   User,
   Calendar,
+  ChevronDown,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -107,6 +108,12 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconColor: "#6d28d9",
   },
   la_city_planning_case: {
+    accent: "border-l-violet-500",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
+  la_city_planning_hearing: {
     accent: "border-l-violet-500",
     surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
     iconBg: "#ede9fe",
@@ -1083,6 +1090,341 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+interface HearingSnippet {
+  label: string;
+  text: string;
+  page?: number;
+}
+
+interface HearingDocumentView {
+  caseNumber?: string | null;
+  hearingDate?: string | null;
+  hearingTime?: string | null;
+  requestedAction?: string | null;
+  businessName?: string | null;
+  applicant?: string | null;
+  representative?: string | null;
+  address?: string | null;
+  councilDistrict?: string | null;
+  communityPlan?: string | null;
+  zone?: string | null;
+  environmentalCase?: string | null;
+  alcoholType?: string | null;
+  establishmentType?: string | null;
+  openingSignalType?: string | null;
+  relatedCases?: string[];
+  previewImageUrl?: string | null;
+  previewImageCaption?: string | null;
+  hearingDocUrl?: string | null;
+  snippets: HearingSnippet[];
+  documentRole?: string | null;
+  label?: string | null;
+}
+
+function formatHearingSchedule(date?: string | null, time?: string | null): string | null {
+  const parts: string[] = [];
+  if (date) parts.push(formatDate(date));
+  if (time) parts.push(time);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function alcoholChipLabel(alcoholType?: string | null): string | null {
+  if (!alcoholType) return null;
+  const normalized = alcoholType.toLowerCase();
+  if (normalized.includes("full_line")) return "Full-line alcohol";
+  if (normalized.includes("beer_wine")) return "Beer & wine";
+  if (normalized.includes("none")) return null;
+  return formatSnakeCaseLabel(alcoholType);
+}
+
+function normalizeHearingDocument(
+  document: Record<string, unknown>,
+  fallbackRole?: string | null
+): HearingDocumentView {
+  const snippetsRaw = Array.isArray(document.exact_snippets)
+    ? document.exact_snippets
+    : [];
+  const snippets = snippetsRaw
+    .map((entry) => toRecordValue(entry))
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry))
+    .map((entry) => ({
+      label: firstDisplayValue(entry.label) ?? "Notice excerpt",
+      text: firstDisplayValue(entry.text) ?? "",
+      page: typeof entry.page === "number" ? entry.page : undefined,
+    }))
+    .filter((entry) => entry.text);
+
+  return {
+    caseNumber: firstDisplayValue(document.case_number),
+    hearingDate: firstDisplayValue(document.hearing_date, document.signal_date),
+    hearingTime: firstDisplayValue(document.hearing_time),
+    requestedAction: firstDisplayValue(document.requested_action),
+    businessName: firstDisplayValue(document.business_name, document.concept_hint),
+    applicant: firstDisplayValue(document.applicant, document.business_owner_operator),
+    representative: firstDisplayValue(document.representative),
+    address: addressFromRecord(document, ["facility_address", "project_address", "address"]),
+    councilDistrict: firstDisplayValue(document.council_district),
+    communityPlan: firstDisplayValue(document.community_plan_area),
+    zone: firstDisplayValue(document.zone),
+    environmentalCase: firstDisplayValue(document.environmental_case),
+    alcoholType: firstDisplayValue(document.alcohol_type),
+    establishmentType: firstDisplayValue(document.establishment_type),
+    openingSignalType: firstDisplayValue(document.opening_signal_type),
+    relatedCases: Array.isArray(document.related_case_numbers)
+      ? document.related_case_numbers.map((value) => String(value)).filter(Boolean)
+      : [],
+    previewImageUrl: firstDisplayValue(
+      document.preview_image_url,
+      Array.isArray(document.images) && document.images.length > 0
+        ? toRecordValue(document.images[0])?.preview_image_url
+        : null
+    ),
+    previewImageCaption: firstDisplayValue(
+      document.preview_image_caption,
+      Array.isArray(document.images) && document.images.length > 0
+        ? toRecordValue(document.images[0])?.caption
+        : null
+    ),
+    hearingDocUrl: sourceRecordUrl("la_city_planning_hearing", document),
+    snippets,
+    documentRole: firstDisplayValue(document.document_role, fallbackRole),
+  };
+}
+
+function normalizeHearingEvidence(raw: Record<string, unknown>): {
+  primary: HearingDocumentView;
+  related: HearingDocumentView[];
+  date: string | null;
+} | null {
+  const primaryRaw =
+    toRecordValue(raw.primary_document) ??
+    toRecordValue(raw);
+  if (!primaryRaw) return null;
+
+  const relatedRaw = [
+    ...asRecordArray(raw.related_documents),
+    ...asRecordArray(raw.documents).filter((document) => {
+      const role = firstDisplayValue(document.document_role);
+      return role === "related_context";
+    }),
+  ];
+  const primary = normalizeHearingDocument(primaryRaw, "primary");
+  const related = relatedRaw
+    .map((document) => normalizeHearingDocument(document, "related_context"))
+    .filter((document) => document.caseNumber || document.requestedAction);
+
+  const seen = new Set<string>();
+  const dedupedRelated = related.filter((document) => {
+    const key = document.caseNumber ?? document.hearingDocUrl ?? document.requestedAction ?? "";
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return document.documentRole === "related_context"
+      || document.caseNumber !== primary.caseNumber;
+  });
+
+  if (
+    !primary.caseNumber &&
+    !primary.requestedAction &&
+    !primary.hearingDate &&
+    dedupedRelated.length === 0
+  ) {
+    return null;
+  }
+
+  return {
+    primary,
+    related: dedupedRelated,
+    date: primary.hearingDate ?? null,
+  };
+}
+
+function HearingMetadataRow({
+  label,
+  value,
+}: {
+  label: string;
+  value?: string | null;
+}) {
+  if (!value) return null;
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10px] uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="truncate text-[11px] font-medium text-slate-700">{value}</dd>
+    </div>
+  );
+}
+
+function HearingDocumentSection({
+  document,
+  defaultExpanded = true,
+}: {
+  document: HearingDocumentView;
+  defaultExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const schedule = formatHearingSchedule(document.hearingDate, document.hearingTime);
+  const alcoholLabel = alcoholChipLabel(document.alcoholType);
+  const isRelated = document.documentRole === "related_context";
+  const previewLink = document.previewImageUrl;
+  const pdfLink = document.hearingDocUrl;
+
+  return (
+    <div className={cn("space-y-2", isRelated && "rounded-md border border-violet-100 bg-violet-50/40 p-2.5")}>
+      {isRelated && (
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+        >
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">
+              Related hearing notice
+            </p>
+            <p className="text-xs font-medium text-slate-800">
+              {document.caseNumber ?? "Related case context"}
+            </p>
+          </div>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 flex-shrink-0 text-violet-600 transition-transform",
+              expanded ? "rotate-180" : ""
+            )}
+          />
+        </button>
+      )}
+
+      {(!isRelated || expanded) && (
+        <>
+          {previewLink && (
+            <a
+              href={pdfLink ?? previewLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block overflow-hidden rounded-md border border-violet-100 bg-white"
+            >
+              <div className="relative aspect-[2/1] w-full bg-slate-100">
+                <Image
+                  src={previewLink}
+                  alt={document.previewImageCaption ?? "Storefront image from LA City Planning hearing notice"}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 768px) 100vw, 480px"
+                  unoptimized
+                />
+              </div>
+              {document.previewImageCaption && (
+                <p className="border-t border-violet-50 px-2 py-1 text-[10px] text-slate-500">
+                  {document.previewImageCaption}
+                </p>
+              )}
+            </a>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {document.caseNumber && (
+              <span className="font-mono text-xs font-semibold text-slate-950">
+                {document.caseNumber}
+              </span>
+            )}
+            {schedule && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-800">
+                <Calendar className="h-3 w-3" />
+                {schedule}
+              </span>
+            )}
+            {document.establishmentType && (
+              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                {formatSnakeCaseLabel(document.establishmentType)}
+              </span>
+            )}
+            {alcoholLabel && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                {alcoholLabel}
+              </span>
+            )}
+            {document.openingSignalType && (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                {formatSnakeCaseLabel(document.openingSignalType)}
+              </span>
+            )}
+          </div>
+
+          {document.requestedAction && (
+            <p className="text-[11px] font-medium leading-relaxed text-slate-800">
+              {document.requestedAction}
+            </p>
+          )}
+
+          {document.snippets.length > 0 && (
+            <div className="space-y-1.5 rounded-md border border-slate-100 bg-white/80 p-2">
+              {document.snippets.slice(0, 4).map((snippet) => (
+                <div key={`${snippet.label}-${snippet.text.slice(0, 24)}`}>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    {snippet.label}
+                    {snippet.page ? ` · p.${snippet.page}` : ""}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-slate-700">{snippet.text}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <HearingMetadataRow label="Applicant" value={document.applicant} />
+            <HearingMetadataRow label="Representative" value={document.representative} />
+            <HearingMetadataRow label="Project address" value={document.address} />
+            <HearingMetadataRow label="Council district" value={document.councilDistrict} />
+            <HearingMetadataRow label="Community plan" value={document.communityPlan} />
+            <HearingMetadataRow label="Zone" value={document.zone} />
+            <HearingMetadataRow label="Environmental case" value={document.environmentalCase} />
+            {(document.relatedCases?.length ?? 0) > 0 && (
+              <HearingMetadataRow
+                label="Related cases"
+                value={document.relatedCases?.join(", ")}
+              />
+            )}
+          </dl>
+
+          {pdfLink && (
+            <a
+              href={pdfLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-700 hover:text-violet-900"
+            >
+              <ExternalLink className="h-3 w-3" />
+              View hearing notice PDF
+            </a>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function LaCityPlanningHearingCard({ raw }: { raw: Record<string, unknown> }) {
+  const normalized = normalizeHearingEvidence(raw);
+  if (!normalized) return null;
+  const link = sourceHeaderLink("la_city_planning_hearing", raw);
+
+  return (
+    <div>
+      <CardHeader
+        icon={Gavel}
+        title="LA City Planning Hearing"
+        date={normalized.date}
+        link={link}
+      />
+      <HearingDocumentSection document={normalized.primary} defaultExpanded />
+      {normalized.related.map((document) => (
+        <div key={document.caseNumber ?? document.hearingDocUrl ?? document.requestedAction} className="mt-3">
+          <HearingDocumentSection document={document} defaultExpanded={false} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -4062,6 +4404,22 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           )}
         </div>
       ),
+    });
+  }
+
+  // --- LA City Planning Hearing (ENS notice PDFs) ---
+  const laPlanningHearing = toRecordValue(evidence?.la_city_planning_hearing);
+  if (laPlanningHearing && normalizeHearingEvidence(laPlanningHearing)) {
+    const hearingDate = firstDisplayValue(
+      laPlanningHearing.hearing_date,
+      toRecordValue(laPlanningHearing.primary_document)?.hearing_date,
+      laPlanningHearing.signal_date
+    );
+    cards.push({
+      type: "la_city_planning_hearing",
+      date: hearingDate,
+      sortOrder: -5,
+      render: () => <LaCityPlanningHearingCard raw={laPlanningHearing} />,
     });
   }
 

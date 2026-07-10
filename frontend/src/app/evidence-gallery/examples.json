@@ -1127,6 +1127,92 @@
       }
     },
     {
+      "key": "la_city_planning_hearing",
+      "label": "LA City Planning Hearing",
+      "group": "planning",
+      "dbSource": "la_city_planning_hearing",
+      "rowId": "chill-hearing-fixture",
+      "restaurantId": "7dd1c960-07f1-42d7-8cb4-b9798f988633",
+      "rowCountSampled": 1,
+      "score": 92,
+      "collectedAt": "2026-07-10T00:00:00+00:00",
+      "restaurantName": "Chill Since '93",
+      "restaurant": {
+        "id": "7dd1c960-07f1-42d7-8cb4-b9798f988633",
+        "restaurant_name": "Chill Since '93",
+        "address": "923 South Broxton Avenue",
+        "city": "Los Angeles",
+        "state": "CA",
+        "zip_code": "90024",
+        "photos": [],
+        "evidence": {
+          "la_city_planning_hearing": {
+            "portal": "la_city_planning_hearing",
+            "agency": "City of Los Angeles Department of City Planning",
+            "case_number": "ZA-2025-5418-SPPC-DRB-CUB",
+            "hearing_doc_id": 81091,
+            "hearing_doc_url": "https://planning.lacity.gov/dcpapi2/meetings/document/81091",
+            "hearing_date": "2025-07-30",
+            "hearing_time": "9:30 a.m.",
+            "requested_action": "Tenant improvement for new restaurant use with full-line alcohol",
+            "business_name": "Chill Since '93 - Brandy Melville",
+            "establishment_type": "restaurant",
+            "alcohol_type": "full_line_onsite",
+            "opening_signal_type": "tenant_improvement_new_restaurant",
+            "applicant": "Brandy Melville USA, Inc.",
+            "representative": "Planning and Land Use Resources Company",
+            "facility_address": "923-925 South Broxton Avenue, Los Angeles, 90024",
+            "council_district": "5",
+            "community_plan_area": "West Los Angeles",
+            "zone": "[Q]Q1XL",
+            "environmental_case": "ENV-2025-5419-CE",
+            "preview_image_url": "https://images.openingsignal.com/lead-photos/chill-storefront-fixture.jpg",
+            "preview_image_caption": "Storefront photo from hearing notice",
+            "exact_snippets": [
+              {
+                "label": "Requested action",
+                "text": "Tenant improvement for new restaurant use with full-line alcohol",
+                "page": 1
+              }
+            ],
+            "primary_document": {
+              "document_role": "primary",
+              "case_number": "ZA-2025-5418-SPPC-DRB-CUB",
+              "hearing_doc_id": 81091,
+              "hearing_doc_url": "https://planning.lacity.gov/dcpapi2/meetings/document/81091",
+              "hearing_date": "2025-07-30",
+              "hearing_time": "9:30 a.m.",
+              "requested_action": "Tenant improvement for new restaurant use with full-line alcohol",
+              "business_name": "Chill Since '93 - Brandy Melville",
+              "establishment_type": "restaurant",
+              "alcohol_type": "full_line_onsite",
+              "preview_image_url": "https://images.openingsignal.com/lead-photos/chill-storefront-fixture.jpg",
+              "preview_image_caption": "Storefront photo from hearing notice"
+            },
+            "related_documents": [
+              {
+                "document_role": "related_context",
+                "case_number": "DIR-2021-1463-RV-M1",
+                "hearing_doc_id": 81087,
+                "hearing_doc_url": "https://planning.lacity.gov/dcpapi2/meetings/document/81087",
+                "hearing_date": "2025-07-30",
+                "hearing_time": "9:30 a.m.",
+                "requested_action": "Modification of conditions to reinstate the restaurant/retail use that was discontinued by City Council",
+                "establishment_type": "restaurant",
+                "opening_signal_type": "reopening_reinstatement"
+              }
+            ],
+            "related_case_numbers": [
+              "DIR-2021-1463-RV-M1"
+            ],
+            "signal_date": "2025-07-30",
+            "freshness_state": "fresh",
+            "relevance_confidence": "high"
+          }
+        }
+      }
+    },
+    {
       "key": "ceqa_cup",
       "label": "CEQA CUP Filing",
       "group": "planning",

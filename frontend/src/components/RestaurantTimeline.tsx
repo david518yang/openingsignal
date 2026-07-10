@@ -309,6 +309,40 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
+  // LA City Planning hearing notices (ENS PDFs) — scheduled public hearings.
+  const laPlanningHearing = (restaurant.evidence as any)?.la_city_planning_hearing;
+  if (laPlanningHearing) {
+    const hearingDocuments = [
+      laPlanningHearing.primary_document,
+      ...(Array.isArray(laPlanningHearing.related_documents)
+        ? laPlanningHearing.related_documents
+        : []),
+      ...(Array.isArray(laPlanningHearing.documents) ? laPlanningHearing.documents : []),
+    ].filter(Boolean);
+    const seenHearingCases = new Set<string>();
+    for (const document of hearingDocuments) {
+      const hearingDate = document?.hearing_date || document?.signal_date;
+      const caseNum = String(document?.case_number || "").toUpperCase();
+      if (!hearingDate || !caseNum || seenHearingCases.has(caseNum)) continue;
+      seenHearingCases.add(caseNum);
+      const ts = new Date(hearingDate).getTime();
+      const detailParts: string[] = [caseNum];
+      if (document?.hearing_time) detailParts.push(String(document.hearing_time));
+      if (document?.requested_action) detailParts.push(String(document.requested_action));
+      events.push({
+        id: `la_planning_hearing_${caseNum}`,
+        label: document?.document_role === "related_context"
+          ? "Related Planning Hearing"
+          : "Planning Hearing Scheduled",
+        date: formatTimelineDate(hearingDate),
+        detail: detailParts.join(" · ").slice(0, 180),
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+        href: document?.hearing_doc_url || laPlanningHearing.hearing_doc_url,
+      });
+    }
+  }
+
   // LA City Planning bi-weekly case (CUB / RBPA / ZAA / DIR / ENV).
   // 6-12mo pre-open signal — the earliest entitlement event in LA City.
   const laPlanning = (restaurant.evidence as any)?.la_city_planning_case;

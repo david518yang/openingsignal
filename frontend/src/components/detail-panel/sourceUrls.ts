@@ -120,6 +120,21 @@ export function planCheckUrl(_record: Json): string | null {
   return null;
 }
 
+/** LA City Planning hearing notice PDF. */
+export function laCityPlanningHearingUrl(record: Json): string | null {
+  return (
+    asString(record.hearing_doc_url) ??
+    asString(toRecordValue(record.primary_document)?.hearing_doc_url) ??
+    null
+  );
+}
+
+function toRecordValue(value: unknown): Json | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Json)
+    : null;
+}
+
 /** LA City CUB / zoning entitlement — no stable per-case deep link. */
 export function cubEntitlementUrl(_record: Json): string | null {
   return null;
@@ -226,6 +241,8 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
     case "planning_entitlement":
     case "la_city_planning_case":
       return planningEntitlementUrl(record);
+    case "la_city_planning_hearing":
+      return laCityPlanningHearingUrl(record);
     case "burbank_econdev":
       return burbankEconDevUrl(record);
     case "burbank_pdf":
@@ -324,6 +341,7 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "plan_check": return "Plan Check (Accela)";
     case "cub_entitlement": return "LA City Planning";
     case "la_city_planning_case": return "LA City Planning";
+    case "la_city_planning_hearing": return "LA City Planning Hearing";
     case "ceqa_cup": return "CEQAnet";
     case "sd_county_deh_aca": return "SD County DEH (Accela)";
     case "sb_county_official": return "SB County DPH";
