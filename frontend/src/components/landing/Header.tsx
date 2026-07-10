@@ -73,12 +73,6 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             >
               Pricing
             </Link>
-            <Link
-              href="/coverage"
-              className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
-            >
-              Coverage
-            </Link>
             {session && (
               <Link
                 href="/referrals"
@@ -138,13 +132,6 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Pricing
-              </Link>
-              <Link
-                href="/coverage"
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Coverage
               </Link>
               {session ? (
                 <Link

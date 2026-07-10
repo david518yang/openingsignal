@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { ArrowUpRight, Building2, Database } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Building2, Database } from "lucide-react";
 import { coverageAreas } from "./coverage-data";
 
 const previewAreas = coverageAreas.slice(0, 5);
@@ -23,30 +21,14 @@ export default function CoveragePreviewSection() {
             and local web signals that reveal restaurant openings before they
             reach generic sales databases.
           </p>
-
-          <div className="mt-7">
-            <Button
-              asChild
-              className="group h-auto rounded-[0.9rem] bg-[#17211c] px-5 py-3 text-sm font-semibold text-white shadow-[0_16px_30px_rgba(24,33,28,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#243229]"
-            >
-              <Link href="/coverage">
-                View Coverage
-                <ArrowUpRight
-                  size={16}
-                  className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                />
-              </Link>
-            </Button>
-          </div>
         </div>
 
         <div className="rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] p-4 shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:p-5">
           <div className="space-y-3">
             {previewAreas.map((area) => (
-              <Link
-                href="/coverage"
+              <div
                 key={area.name}
-                className="group block rounded-[1rem] border border-[#eee7dd] bg-[#fbf8f2] px-4 py-4 transition duration-200 hover:border-[#d7cbbb] hover:bg-white"
+                className="rounded-[1rem] border border-[#eee7dd] bg-[#fbf8f2] px-4 py-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -102,7 +84,7 @@ export default function CoveragePreviewSection() {
                     </span>
                   ) : null}
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         </div>

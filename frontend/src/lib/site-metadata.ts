@@ -9,7 +9,6 @@ export const DEFAULT_OG_IMAGE = "/favicon-192.png";
 export const PUBLIC_STATIC_PATHS = [
   "/",
   "/pricing",
-  "/coverage",
   "/privacy-policy",
   "/industry/point-of-sale",
   "/industry/food-distributors",
