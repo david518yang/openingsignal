@@ -26,7 +26,13 @@ export function RestaurantEmails({
 
         const personName = typeof email.person_name === "string" ? email.person_name : null;
         const source = typeof email.source === "string" ? email.source : null;
+        const sourceTitle = typeof email.source_title === "string" ? email.source_title : null;
+        const sourceUrl =
+          typeof email.source_url === "string" && /^https?:\/\//i.test(email.source_url)
+            ? email.source_url
+            : null;
         const notes = typeof email.notes === "string" ? email.notes : null;
+        const sourceLabel = sourceTitle || source;
 
         return (
           <li key={`${address}-${idx}`} className="rounded border px-3 py-2">
@@ -40,8 +46,20 @@ export function RestaurantEmails({
             </div>
             <div className="text-sm text-gray-600">
               {personName ? <span>{personName}</span> : null}
-              {personName && source ? " · " : null}
-              {source ? <span>{source}</span> : null}
+              {personName && sourceLabel ? " · " : null}
+              {sourceLabel && sourceUrl ? (
+                <a
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:underline"
+                  title={`Open source page: ${sourceUrl}`}
+                >
+                  {sourceLabel}
+                </a>
+              ) : sourceLabel ? (
+                <span>{sourceLabel}</span>
+              ) : null}
             </div>
             {notes ? (
               <div className="text-xs text-gray-500">{notes}</div>

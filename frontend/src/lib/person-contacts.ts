@@ -28,6 +28,10 @@ export interface NormalizedPersonContact {
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
   contact_sources?: string[];
+  source_url?: string | null;
+  source_title?: string | null;
+  source_type?: string | null;
+  verification_status?: string | null;
   contact_name_quality?: ContactNameQuality;
   raw_name?: string | null;
   normalization_warnings?: ContactNormalizationIssue[];
@@ -281,6 +285,10 @@ export function normalizePersonContact(
         ? raw.provider_agreement
         : undefined,
     contact_sources: contactSources.length ? contactSources : undefined,
+    source_url: compactString(raw.source_url) || null,
+    source_title: compactString(raw.source_title) || null,
+    source_type: compactString(raw.source_type) || null,
+    verification_status: compactString(raw.verification_status) || null,
     contact_name_quality: issue ? "unknown_person" : "person",
     raw_name: issue && rawName ? rawName : null,
     normalization_warnings: warnings,
@@ -364,6 +372,11 @@ function mergeContact(
     retrieved_at: candidate.retrieved_at || current.retrieved_at || null,
     verification_grade: candidate.verification_grade || current.verification_grade || null,
     provider_agreement: candidate.provider_agreement || current.provider_agreement,
+    source_url: preferValue(current.source_url, candidate.source_url) ?? null,
+    source_title: preferValue(current.source_title, candidate.source_title) ?? null,
+    source_type: preferValue(current.source_type, candidate.source_type) ?? null,
+    verification_status:
+      preferValue(current.verification_status, candidate.verification_status) ?? null,
     raw_name: current.raw_name || candidate.raw_name || null,
     normalization_warnings: warnings.length ? warnings : undefined,
     contact_updated_at: candidate.contact_updated_at || current.contact_updated_at,

@@ -19,6 +19,10 @@ export interface Person {
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
   contact_sources?: string[];
+  source_url?: string | null;
+  source_title?: string | null;
+  source_type?: string | null;
+  verification_status?: string | null;
   contact_name_quality?: "person" | "unknown_person";
   raw_name?: string | null;
   normalization_warnings?: string[];
