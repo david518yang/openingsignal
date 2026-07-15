@@ -29,6 +29,11 @@ export function DetailPanelPhoneNumbers({ restaurant }: DetailPanelPhoneNumbersP
           const display = formatPhoneForDisplay(phone.number) || phone.number;
           const href = formatPhoneForTel(phone.number);
           const subtitle = formatPhoneContactSubtitle(phone);
+          const provenance = formatPhoneProvenance(phone);
+          const sourceUrl =
+            typeof phone.source_url === "string" && /^https?:\/\//i.test(phone.source_url)
+              ? phone.source_url
+              : null;
           const showNotes = shouldDisplayPhoneNotes(phone);
           return (
             <div
@@ -47,7 +52,20 @@ export function DetailPanelPhoneNumbers({ restaurant }: DetailPanelPhoneNumbersP
                   ) : (
                     <div className="text-xs font-medium text-gray-900">{display}</div>
                   )}
-                  {subtitle ? (
+                  {sourceUrl && provenance ? (
+                    <div className="mt-0.5 truncate text-[11px] text-gray-500">
+                      {phone.person_name ? <span>{phone.person_name} · </span> : null}
+                      <a
+                        href={sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-600 hover:underline"
+                        title={`Open source page: ${sourceUrl}`}
+                      >
+                        {provenance}
+                      </a>
+                    </div>
+                  ) : subtitle ? (
                     <div className="mt-0.5 truncate text-[11px] text-gray-500">
                       {subtitle}
                     </div>
