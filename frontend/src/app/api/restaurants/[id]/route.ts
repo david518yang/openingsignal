@@ -15,6 +15,10 @@ import {
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import {
+  isRevokedEvidencePayload,
+  stripRevokedEvidence,
+} from "@/lib/evidence-revocation";
 
 interface RestaurantEvidenceRow {
   id: string;
@@ -762,6 +766,8 @@ function mergeEvidenceRows(
     if (HIDDEN_EVIDENCE_SOURCES.has(source)) continue;
 
     const parsedRaw = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+    // Backstop: never merge a soft-revoked evidence row (raw_data.revoked_at).
+    if (isRevokedEvidencePayload(parsedRaw)) continue;
     const parsed =
       parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
         ? {
@@ -879,7 +885,9 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
   const computedAddress = formatDisplayAddress(rawStreet, city, state, zip);
 
-  const fallbackEvidence = parseJsonSafe(row.evidence) ?? row.evidence ?? null;
+  const fallbackEvidence = stripRevokedEvidence(
+    parseJsonSafe(row.evidence) ?? row.evidence ?? null
+  );
   const evidence =
     evidenceOverride === undefined ? fallbackEvidence : evidenceOverride;
   const emails = safeArray(row.emails);
@@ -1045,6 +1053,9 @@ export async function GET(
       .from("restaurant_evidence_prod")
       .select("id, restaurant_id, source, raw_data, collected_at")
       .eq("restaurant_id", id)
+      // Exclude soft-revoked evidence (hide-don't-delete: the backend stamps
+      // raw_data.revoked_at instead of deleting the row).
+      .is("raw_data->>revoked_at", null)
       .order("collected_at", { ascending: false, nullsFirst: false });
 
     if (evidenceError) {

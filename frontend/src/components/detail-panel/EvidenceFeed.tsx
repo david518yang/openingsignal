@@ -9,6 +9,7 @@ import type {
   Restaurant,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { stripRevokedEvidence } from "@/lib/evidence-revocation";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -3876,7 +3877,10 @@ function ExpandableDescription({ text }: { text: string }) {
 }
 
 export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
-  const evidence = restaurant.evidence as any;
+  // UI backstop: the API already filters soft-revoked evidence
+  // (raw_data.revoked_at, hide-don't-delete), but never render a revoked
+  // payload that slips through another fetch path.
+  const evidence = stripRevokedEvidence(restaurant.evidence) as any;
   const cards: EvidenceCard[] = [];
 
   // --- CA SOS ---
