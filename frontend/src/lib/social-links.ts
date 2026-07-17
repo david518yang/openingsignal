@@ -163,7 +163,12 @@ export function extractSocialHandle(
   const first = parsed.pathname.split("/").filter(Boolean)[0];
   if (!first) return undefined;
   if (platform === "yelp") return undefined;
-  return normalizeHandle(decodeURIComponent(first));
+  try {
+    return normalizeHandle(decodeURIComponent(first));
+  } catch {
+    // Malformed percent-escapes in scraped URLs must not throw.
+    return normalizeHandle(first);
+  }
 }
 
 /**

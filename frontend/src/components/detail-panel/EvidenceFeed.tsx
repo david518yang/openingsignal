@@ -1997,11 +1997,18 @@ function normalizePlanCheckRecord(
 
 const SHARED_HANDLE_PLATFORMS = ["instagram", "facebook", "tiktok", "twitter", "yelp"] as const;
 
+function sharedPlatformFor(
+  platformKey: string
+): (typeof SHARED_HANDLE_PLATFORMS)[number] | undefined {
+  return (
+    SHARED_HANDLE_PLATFORMS.find((p) => platformKey.includes(p)) ??
+    (platformKey === "x" || platformKey.includes("x.com") ? "twitter" : undefined)
+  );
+}
+
 function extractSocialHandle(platform: string, rawUrl: string): string | undefined {
   const platformKey = platform.toLowerCase();
-  const sharedPlatform =
-    SHARED_HANDLE_PLATFORMS.find((p) => platformKey.includes(p)) ??
-    (platformKey === "x" || platformKey.includes("x.com") ? "twitter" : undefined);
+  const sharedPlatform = sharedPlatformFor(platformKey);
   if (sharedPlatform) {
     // Guarded: post/reel/story/system URLs yield no handle (a shortcode is
     // not a username), and the host must belong to the platform.
@@ -2046,7 +2053,7 @@ function formatSocialLabel(
   if (!handle) {
     // A link without a username may still be a post — say so instead of
     // implying it is the business's profile.
-    const sharedPlatform = SHARED_HANDLE_PLATFORMS.find((p) => normalized.includes(p));
+    const sharedPlatform = sharedPlatformFor(normalized);
     if (sharedPlatform && url) {
       const kind = socialUrlKind(sharedPlatform, url);
       if (kind === "post" || kind === "story") {

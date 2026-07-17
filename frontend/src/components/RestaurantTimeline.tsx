@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
-import { socialPlatformForUrl } from "@/lib/social-links";
+import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
   FileText,
   HardHat,
@@ -861,18 +861,27 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const publication = article.publication
         ? String(article.publication).replace(/\s*\([^)]+\)\s*$/, "")
         : null;
-      // Some press_coverage rows actually point at social posts — show them
-      // as what the reader will find behind the link, not as press.
+      // Some press_coverage rows actually point at social URLs — show them
+      // as what the reader will find behind the link, not as press. Only
+      // post/story paths get the "Post" label; a profile link is just the
+      // platform.
       const articleUrl = typeof article.url === "string" ? article.url : undefined;
       const socialPlatform = socialPlatformForUrl(articleUrl);
+      const socialKind = socialPlatform
+        ? socialUrlKind(socialPlatform, articleUrl)
+        : undefined;
+      const platformName =
+        socialPlatform === "instagram"
+          ? "Instagram"
+          : socialPlatform === "facebook"
+            ? "Facebook"
+            : "Social";
       events.push({
         id: `press-${idx}`,
         label: socialPlatform
-          ? socialPlatform === "instagram"
-            ? "Instagram Post"
-            : socialPlatform === "facebook"
-              ? "Facebook Post"
-              : "Social Post"
+          ? socialKind === "post" || socialKind === "story"
+            ? `${platformName} Post`
+            : platformName
           : "Press Coverage",
         date: formatTimelineDate(article.published_date),
         detail: publication

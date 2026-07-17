@@ -343,7 +343,13 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     if (socialPlatforms.includes("instagram") && looksLike("instagram") && normalizedUrl) {
       socialMedia.instagram = {
         url: normalizedUrl,
-        handle: toHandleFromUrl("instagram", normalizedUrl) ?? source.title?.toString(),
+        // Titles are arbitrary text ("Opening") — only trust one as a
+        // handle when it is literally written as @handle.
+        handle:
+          toHandleFromUrl("instagram", normalizedUrl) ??
+          (typeof source.title === "string" && source.title.trim().startsWith("@")
+            ? source.title.trim()
+            : undefined),
       };
       continue;
     }
