@@ -13,6 +13,7 @@ import {
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
+import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
@@ -142,17 +143,23 @@ function detectWebsiteUrl(payload: Record<string, unknown>): string | null {
   return null;
 }
 
-function toHandleFromUrl(url: string): string | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    if (!parts.length) return undefined;
-    const handle = parts[parts.length - 1].replace(/[^a-zA-Z0-9._-]/g, "");
-    return handle ? `@${handle}` : undefined;
-  } catch {
-    return undefined;
-  }
+const HANDLE_PLATFORM_ALIASES: Record<string, SocialPlatform> = {
+  instagram: "instagram",
+  facebook: "facebook",
+  tiktok: "tiktok",
+  twitter: "twitter",
+  x: "twitter",
+  yelp: "yelp",
+};
+
+// Post/reel/story URLs carry a content id in their path, not a username —
+// extractSocialHandle returns undefined for those instead of a bogus
+// "@<shortcode>" handle.
+function toHandleFromUrl(platform: string, url: string): string | undefined {
+  const socialPlatform = HANDLE_PLATFORM_ALIASES[platform.toLowerCase()];
+  if (!socialPlatform) return undefined;
+  const handle = extractSocialHandle(socialPlatform, url);
+  return handle ? `@${handle}` : undefined;
 }
 
 function normalizeWebPresencePayload(rawPayload: unknown): unknown {
@@ -197,7 +204,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     const normalizedUrl = firstUrl.startsWith("http") ? firstUrl : `https://${firstUrl}`;
     directSocialMedia[platform] = {
       url: normalizedUrl,
-      handle: toHandleFromUrl(normalizedUrl),
+      handle: toHandleFromUrl(platform, normalizedUrl),
     };
   }
 
@@ -257,7 +264,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
         }
         socialMedia[platform] = {
           url: normalizedUrl,
-          handle: toHandleFromUrl(normalizedUrl),
+          handle: toHandleFromUrl(platform, normalizedUrl),
         };
       }
     }
@@ -336,7 +343,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     if (socialPlatforms.includes("instagram") && looksLike("instagram") && normalizedUrl) {
       socialMedia.instagram = {
         url: normalizedUrl,
-        handle: toHandleFromUrl(normalizedUrl) ?? source.title?.toString(),
+        handle: toHandleFromUrl("instagram", normalizedUrl) ?? source.title?.toString(),
       };
       continue;
     }

@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
+import { socialPlatformForUrl } from "@/lib/social-links";
 import {
   FileText,
   HardHat,
@@ -788,16 +789,25 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     .slice(0, 3)
     .forEach((m, idx) => {
       const ts = new Date(m.article_published_at).getTime();
-      const feed = typeof m.feed_source === "string" ? m.feed_source.replace(/_/g, " ") : null;
+      // Name the outlet in the label (matches sourceLabel's media_feed rule)
+      // instead of a generic "News Mention".
+      const feed =
+        typeof m.feed_source === "string" && m.feed_source.trim()
+          ? m.feed_source
+              .split(/[_\s-]+/)
+              .filter(Boolean)
+              .map((token: string) =>
+                token.length <= 3
+                  ? token.toUpperCase()
+                  : token.charAt(0).toUpperCase() + token.slice(1)
+              )
+              .join(" ")
+          : null;
       events.push({
         id: `media-${idx}`,
-        label: "News Mention",
+        label: feed ?? "Press",
         date: formatTimelineDate(m.article_published_at),
-        detail: m.article_title
-          ? feed
-            ? `${feed} · ${m.article_title}`
-            : m.article_title
-          : feed ?? undefined,
+        detail: m.article_title ?? undefined,
         icon: Newspaper,
         status: ts <= now ? "completed" : "upcoming",
         href: typeof m.article_url === "string" ? m.article_url : undefined,
@@ -851,18 +861,28 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const publication = article.publication
         ? String(article.publication).replace(/\s*\([^)]+\)\s*$/, "")
         : null;
+      // Some press_coverage rows actually point at social posts — show them
+      // as what the reader will find behind the link, not as press.
+      const articleUrl = typeof article.url === "string" ? article.url : undefined;
+      const socialPlatform = socialPlatformForUrl(articleUrl);
       events.push({
         id: `press-${idx}`,
-        label: "Press Coverage",
+        label: socialPlatform
+          ? socialPlatform === "instagram"
+            ? "Instagram Post"
+            : socialPlatform === "facebook"
+              ? "Facebook Post"
+              : "Social Post"
+          : "Press Coverage",
         date: formatTimelineDate(article.published_date),
         detail: publication
           ? article.title
             ? `${publication} · ${article.title}`
             : publication
           : article.title,
-        icon: Newspaper,
+        icon: socialPlatform === "instagram" ? Instagram : Newspaper,
         status: ts <= now ? "completed" : "upcoming",
-        href: typeof article.url === "string" ? article.url : undefined,
+        href: articleUrl,
       });
     });
 

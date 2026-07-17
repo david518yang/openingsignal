@@ -1,5 +1,10 @@
 import { Restaurant } from './api';
 import { getGoogleMapsUrl, hasStreetAddress } from './location-quality';
+import {
+  extractSocialHandle,
+  normalizeHandle as normalizeSocialHandle,
+  socialUrlKind,
+} from './social-links';
 import { isRestaurantOpeningWithinDays } from './opening-estimate';
 import {
   formatRestaurantSignalLabel,
@@ -164,17 +169,15 @@ function normalizeInstagramHandle(value: unknown): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
 
-  if (trimmed.startsWith("@")) return trimmed;
-
-  try {
-    const maybeUrl = new URL(trimmed.startsWith("http") ? trimmed : `https://www.instagram.com/${trimmed}`);
-    const handle = maybeUrl.pathname.split("/").filter(Boolean).pop();
-    if (handle) return `@${handle}`;
-  } catch {
-    // fall through to raw text
+  // URLs only yield a handle when they point at a profile — post/reel
+  // URLs carry a content shortcode in the path, not a username.
+  if (/^(https?:)?\/\//i.test(trimmed) || /instagram\.com\//i.test(trimmed)) {
+    const handle = extractSocialHandle("instagram", trimmed);
+    return handle ? `@${handle}` : null;
   }
 
-  return `@${trimmed}`;
+  const handle = normalizeSocialHandle(trimmed);
+  return handle ? `@${handle}` : null;
 }
 
 function getSignalValue<T>(
@@ -752,14 +755,29 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
     };
   }
 
+  // Only surface a real username. "Instagram" is the row-signal placeholder,
+  // and a post/reel URL carries a content shortcode, not a handle.
+  const igUrl = isString(instagram.url) ? instagram.url : undefined;
+  const igKind = igUrl ? socialUrlKind('instagram', igUrl) : 'invalid';
+  const explicitHandle =
+    isString(instagram.handle) && instagram.handle.trim() !== 'Instagram'
+      ? normalizeSocialHandle(instagram.handle)
+      : undefined;
+  const igHandle = explicitHandle ?? (igUrl ? extractSocialHandle('instagram', igUrl) : undefined);
+  const status = igHandle
+    ? `@${igHandle}`
+    : igKind === 'post' || igKind === 'story'
+      ? 'Instagram post'
+      : 'Found';
+
   return {
     id: 'instagram',
     name: 'Instagram',
     icon: 'Instagram',
     present: true,
     score: 100,
-    status: instagram.handle || 'Found',
-    details: instagram.url ? new URL(instagram.url).pathname.replace(/\//g, '') : undefined,
+    status,
+    details: undefined,
     rawData: instagram ? [instagram] : undefined,
   };
 }
