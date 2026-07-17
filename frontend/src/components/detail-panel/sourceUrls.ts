@@ -352,7 +352,34 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "planning_entitlement": return "Burbank Planning";
     case "burbank_econdev": return "Burbank Economic Development";
     case "burbank_pdf": return "Burbank Business License";
-    case "media_feed": return "Article";
+    case "media_feed": {
+      // Name the outlet; a bare "Article" tells the user nothing about
+      // where the record lives.
+      const outlet =
+        asString(record?.feed_source) ??
+        asString(record?.publication) ??
+        asString(record?.outlet);
+      if (outlet) {
+        return outlet
+          .split(/[_\s-]+/)
+          .filter(Boolean)
+          .map((token) =>
+            token.length <= 3
+              ? token.toUpperCase()
+              : token.charAt(0).toUpperCase() + token.slice(1)
+          )
+          .join(" ");
+      }
+      const articleUrl = asString(record?.article_url) ?? asString(record?.source_url);
+      if (articleUrl) {
+        try {
+          return new URL(articleUrl).hostname.replace(/^www\./, "");
+        } catch {
+          // fall through to the generic label
+        }
+      }
+      return "Press";
+    }
     case "instagram":
     case "instagram_analysis":
     case "instagram_community_feed": return "Instagram";

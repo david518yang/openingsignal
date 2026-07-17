@@ -23,6 +23,11 @@ import {
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import {
+  extractSocialHandle as extractGuardedSocialHandle,
+  socialPlatformForUrl,
+  socialUrlKind,
+} from "@/lib/social-links";
+import {
   FileText,
   Gavel,
   HardHat,
@@ -1990,35 +1995,33 @@ function normalizePlanCheckRecord(
   };
 }
 
+const SHARED_HANDLE_PLATFORMS = ["instagram", "facebook", "tiktok", "twitter", "yelp"] as const;
+
+function sharedPlatformFor(
+  platformKey: string
+): (typeof SHARED_HANDLE_PLATFORMS)[number] | undefined {
+  return (
+    SHARED_HANDLE_PLATFORMS.find((p) => platformKey.includes(p)) ??
+    (platformKey === "x" || platformKey.includes("x.com") ? "twitter" : undefined)
+  );
+}
+
 function extractSocialHandle(platform: string, rawUrl: string): string | undefined {
   const platformKey = platform.toLowerCase();
+  const sharedPlatform = sharedPlatformFor(platformKey);
+  if (sharedPlatform) {
+    // Guarded: post/reel/story/system URLs yield no handle (a shortcode is
+    // not a username), and the host must belong to the platform.
+    return extractGuardedSocialHandle(sharedPlatform, rawUrl);
+  }
+
   try {
     const parsed = new URL(rawUrl);
-    const candidateSegments = parsed.pathname
+    const firstSegment = parsed.pathname
       .split("/")
       .map((segment) => segment.trim())
       .filter(Boolean)
-      .map((segment) => segment.replace(/^@/, ""));
-
-    const blockedInstagramSegments = new Set([
-      "p",
-      "reels",
-      "reel",
-      "stories",
-      "explore",
-      "tv",
-      "share",
-    ]);
-
-    if (platformKey.includes("instagram") && candidateSegments.length > 0) {
-      const first = candidateSegments[0].toLowerCase();
-      if (blockedInstagramSegments.has(first)) {
-        return undefined;
-      }
-      return candidateSegments[0] || undefined;
-    }
-
-    const firstSegment = candidateSegments[0];
+      .map((segment) => segment.replace(/^@/, ""))[0];
     if (firstSegment) {
       return firstSegment;
     }
@@ -2041,9 +2044,22 @@ function normalizeSourceDisplay(platform: string): string {
   return formatSnakeCaseLabel(platform) || platform;
 }
 
-function formatSocialLabel(platform: string, handle: string | undefined): string {
+function formatSocialLabel(
+  platform: string,
+  handle: string | undefined,
+  url?: string | null
+): string {
   const normalized = platform.toLowerCase();
   if (!handle) {
+    // A link without a username may still be a post — say so instead of
+    // implying it is the business's profile.
+    const sharedPlatform = sharedPlatformFor(normalized);
+    if (sharedPlatform && url) {
+      const kind = socialUrlKind(sharedPlatform, url);
+      if (kind === "post" || kind === "story") {
+        return `${normalizeSourceDisplay(platform)} Post`;
+      }
+    }
     return `${normalizeSourceDisplay(platform)} Profile`;
   }
 
@@ -2181,211 +2197,77 @@ const SOURCE_BRAND_STYLES = {
   },
 } as const;
 
+interface WebSourceBrandDef {
+  style: keyof typeof SOURCE_BRAND_STYLES;
+  label: string;
+  iconSrc?: string;
+  iconAlt?: string;
+  /** Matched against the group's domain / sample URL. */
+  domains: string[];
+  /** Matched against outlet + sourceType only — never titles/captions,
+   *  so common words ("toast", "square", "tock") can't mislabel a source. */
+  outletTokens?: string[];
+}
+
+const WEB_SOURCE_BRAND_DEFS: WebSourceBrandDef[] = [
+  { style: "instagram", label: "Instagram", iconSrc: "/icons/Instagram_icon.png", iconAlt: "Instagram", domains: ["instagram.com"], outletTokens: ["instagram"] },
+  { style: "facebook", label: "Facebook", iconSrc: "/icons/facebook-official.svg", iconAlt: "Facebook", domains: ["facebook.com", "fb.com"], outletTokens: ["facebook"] },
+  { style: "whatnow", label: "WhatNow", iconSrc: "/icons/whatnow.png", iconAlt: "WhatNow", domains: ["whatnow"], outletTokens: ["whatnow", "what now"] },
+  { style: "eater", label: "Eater", iconSrc: "/icons/eater.svg", iconAlt: "Eater", domains: ["eater.com"], outletTokens: ["eater"] },
+  { style: "infatuation", label: "Infatuation", iconSrc: "/icons/infatuation.png", iconAlt: "Infatuation", domains: ["theinfatuation.com"], outletTokens: ["infatuation"] },
+  { style: "tiktok", label: "TikTok", iconSrc: "/icons/tiktok-official.svg", iconAlt: "TikTok", domains: ["tiktok.com"], outletTokens: ["tiktok"] },
+  { style: "yelp", label: "Yelp", iconSrc: "/icons/yelp_icon.svg", iconAlt: "Yelp", domains: ["yelp.com"], outletTokens: ["yelp"] },
+  { style: "doordash", label: "DoorDash", iconSrc: "/icons/doordash.png", iconAlt: "DoorDash", domains: ["doordash.com"], outletTokens: ["doordash", "door dash"] },
+  { style: "ubereats", label: "Uber Eats", iconSrc: "/icons/ubereats.png", iconAlt: "Uber Eats", domains: ["ubereats.com", "uber.com/store", "uber.com/eats"], outletTokens: ["uber eats", "ubereats"] },
+  { style: "seamless", label: "Seamless", iconSrc: "/icons/seamless.png", iconAlt: "Seamless", domains: ["seamless.com"] },
+  { style: "postmates", label: "Postmates", iconSrc: "/icons/postmates.png", iconAlt: "Postmates", domains: ["postmates.com"], outletTokens: ["postmates"] },
+  { style: "tripadvisor", label: "Tripadvisor", iconSrc: "/icons/tripadvisor.png", iconAlt: "Tripadvisor", domains: ["tripadvisor.com"], outletTokens: ["tripadvisor", "trip advisor"] },
+  { style: "caviar", label: "Caviar", iconSrc: "/icons/caviar.png", iconAlt: "Caviar", domains: ["trycaviar.com", "caviar.com"] },
+  { style: "grubhub", label: "Grubhub", iconSrc: "/icons/grubhub.png", iconAlt: "Grubhub", domains: ["grubhub.com"], outletTokens: ["grubhub", "grub hub"] },
+  { style: "partner", label: "OpenTable", iconSrc: "/logos/opentable.png", iconAlt: "OpenTable", domains: ["opentable.com"], outletTokens: ["opentable", "open table"] },
+  { style: "partner", label: "Resy", iconSrc: "/logos/resy.png", iconAlt: "Resy", domains: ["resy.com"] },
+  { style: "partner", label: "Tock", iconSrc: "/logos/tock.png", iconAlt: "Tock", domains: ["exploretock.com"] },
+  { style: "partner", label: "ChowNow", iconSrc: "/logos/chownow.png", iconAlt: "ChowNow", domains: ["chownow.com"], outletTokens: ["chownow", "chow now"] },
+  { style: "partner", label: "Toast", iconSrc: "/logos/toast.png", iconAlt: "Toast", domains: ["toasttab.com"] },
+  { style: "partner", label: "SevenRooms", iconSrc: "/logos/sevenrooms.png", iconAlt: "SevenRooms", domains: ["sevenrooms.com"], outletTokens: ["sevenrooms", "seven rooms"] },
+  { style: "partner", label: "Clover", iconSrc: "/logos/clover.png", iconAlt: "Clover", domains: ["clover.com"] },
+  { style: "partner", label: "Square", iconSrc: "/logos/square.png", iconAlt: "Square", domains: ["squareup.com", "square.site"] },
+  { style: "google", label: "Google", iconSrc: "/icons/google-official.svg", iconAlt: "Google", domains: ["google.com", "maps.app.goo.gl"], outletTokens: ["google maps"] },
+];
+
+function brandFromDef(def: WebSourceBrandDef): WebSourceBrand {
+  return {
+    label: def.label,
+    iconSrc: def.iconSrc,
+    iconAlt: def.iconAlt,
+    ...SOURCE_BRAND_STYLES[def.style],
+  };
+}
+
 function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
   const sample = group.sources[0];
-  const haystack = [
-    group.domain,
-    sample?.url,
-    sample?.outlet,
-    sample?.sourceType,
-    sample?.title,
-  ]
+  // Domain identifies the brand; free text is only trusted for the outlet
+  // and sourceType fields (titles/captions routinely contain brand words).
+  const domainHaystack = [group.domain, sample?.url]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  const outletHaystack = [sample?.outlet, sample?.sourceType]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
 
-  if (haystack.includes("instagram.com") || haystack.includes("instagram")) {
-    return {
-      label: "Instagram",
-      iconSrc: "/icons/Instagram_icon.png",
-      iconAlt: "Instagram",
-      ...SOURCE_BRAND_STYLES.instagram,
-    };
+  for (const def of WEB_SOURCE_BRAND_DEFS) {
+    if (def.domains.some((domain) => domainHaystack.includes(domain))) {
+      return brandFromDef(def);
+    }
   }
-  if (haystack.includes("facebook.com") || haystack.includes("facebook")) {
-    return {
-      label: "Facebook",
-      iconSrc: "/icons/facebook-official.svg",
-      iconAlt: "Facebook",
-      ...SOURCE_BRAND_STYLES.facebook,
-    };
-  }
-  if (haystack.includes("whatnow")) {
-    return {
-      label: "WhatNow",
-      iconSrc: "/icons/whatnow.png",
-      iconAlt: "WhatNow",
-      ...SOURCE_BRAND_STYLES.whatnow,
-    };
-  }
-  if (haystack.includes("eater.com") || haystack.includes("eater ")) {
-    return {
-      label: "Eater",
-      iconSrc: "/icons/eater.svg",
-      iconAlt: "Eater",
-      ...SOURCE_BRAND_STYLES.eater,
-    };
-  }
-  if (haystack.includes("theinfatuation.com") || haystack.includes("infatuation")) {
-    return {
-      label: "Infatuation",
-      iconSrc: "/icons/infatuation.png",
-      iconAlt: "Infatuation",
-      ...SOURCE_BRAND_STYLES.infatuation,
-    };
-  }
-  if (haystack.includes("tiktok.com") || haystack.includes("tiktok")) {
-    return {
-      label: "TikTok",
-      iconSrc: "/icons/tiktok-official.svg",
-      iconAlt: "TikTok",
-      ...SOURCE_BRAND_STYLES.tiktok,
-    };
-  }
-  if (haystack.includes("yelp.com") || haystack.includes("yelp")) {
-    return {
-      label: "Yelp",
-      iconSrc: "/icons/yelp_icon.svg",
-      iconAlt: "Yelp",
-      ...SOURCE_BRAND_STYLES.yelp,
-    };
-  }
-  if (haystack.includes("doordash.com") || haystack.includes("doordash") || haystack.includes("door dash")) {
-    return {
-      label: "DoorDash",
-      iconSrc: "/icons/doordash.png",
-      iconAlt: "DoorDash",
-      ...SOURCE_BRAND_STYLES.doordash,
-    };
-  }
-  if (
-    haystack.includes("ubereats.com") ||
-    haystack.includes("uber eats") ||
-    haystack.includes("ubereats") ||
-    (haystack.includes("uber.com") && haystack.includes("eats"))
-  ) {
-    return {
-      label: "Uber Eats",
-      iconSrc: "/icons/ubereats.png",
-      iconAlt: "Uber Eats",
-      ...SOURCE_BRAND_STYLES.ubereats,
-    };
-  }
-  if (haystack.includes("seamless.com") || haystack.includes("seamless")) {
-    return {
-      label: "Seamless",
-      iconSrc: "/icons/seamless.png",
-      iconAlt: "Seamless",
-      ...SOURCE_BRAND_STYLES.seamless,
-    };
-  }
-  if (haystack.includes("postmates.com") || haystack.includes("postmates")) {
-    return {
-      label: "Postmates",
-      iconSrc: "/icons/postmates.png",
-      iconAlt: "Postmates",
-      ...SOURCE_BRAND_STYLES.postmates,
-    };
-  }
-  if (haystack.includes("tripadvisor.com") || haystack.includes("trip advisor") || haystack.includes("tripadvisor")) {
-    return {
-      label: "Tripadvisor",
-      iconSrc: "/icons/tripadvisor.png",
-      iconAlt: "Tripadvisor",
-      ...SOURCE_BRAND_STYLES.tripadvisor,
-    };
-  }
-  if (haystack.includes("trycaviar.com") || haystack.includes("caviar.com") || haystack.includes("caviar")) {
-    return {
-      label: "Caviar",
-      iconSrc: "/icons/caviar.png",
-      iconAlt: "Caviar",
-      ...SOURCE_BRAND_STYLES.caviar,
-    };
-  }
-  if (haystack.includes("grubhub.com") || haystack.includes("grubhub") || haystack.includes("grub hub")) {
-    return {
-      label: "Grubhub",
-      iconSrc: "/icons/grubhub.png",
-      iconAlt: "Grubhub",
-      ...SOURCE_BRAND_STYLES.grubhub,
-    };
-  }
-  if (haystack.includes("opentable.com") || haystack.includes("open table") || haystack.includes("opentable")) {
-    return {
-      label: "OpenTable",
-      iconSrc: "/logos/opentable.png",
-      iconAlt: "OpenTable",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (haystack.includes("resy.com") || haystack.includes("resy")) {
-    return {
-      label: "Resy",
-      iconSrc: "/logos/resy.png",
-      iconAlt: "Resy",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (haystack.includes("exploretock.com") || haystack.includes("tock")) {
-    return {
-      label: "Tock",
-      iconSrc: "/logos/tock.png",
-      iconAlt: "Tock",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (haystack.includes("chownow.com") || haystack.includes("chownow") || haystack.includes("chow now")) {
-    return {
-      label: "ChowNow",
-      iconSrc: "/logos/chownow.png",
-      iconAlt: "ChowNow",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (haystack.includes("toasttab.com") || haystack.includes("toast")) {
-    return {
-      label: "Toast",
-      iconSrc: "/logos/toast.png",
-      iconAlt: "Toast",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (haystack.includes("sevenrooms.com") || haystack.includes("sevenrooms") || haystack.includes("seven rooms")) {
-    return {
-      label: "SevenRooms",
-      iconSrc: "/logos/sevenrooms.png",
-      iconAlt: "SevenRooms",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (haystack.includes("clover.com") || haystack.includes("clover")) {
-    return {
-      label: "Clover",
-      iconSrc: "/logos/clover.png",
-      iconAlt: "Clover",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (haystack.includes("squareup.com") || haystack.includes("square")) {
-    return {
-      label: "Square",
-      iconSrc: "/logos/square.png",
-      iconAlt: "Square",
-      ...SOURCE_BRAND_STYLES.partner,
-    };
-  }
-  if (
-    haystack.includes("google.com") ||
-    haystack.includes("maps.app.goo.gl") ||
-    haystack.includes("google maps")
-  ) {
-    return {
-      label: "Google",
-      iconSrc: "/icons/google-official.svg",
-      iconAlt: "Google",
-      ...SOURCE_BRAND_STYLES.google,
-    };
+  if (outletHaystack) {
+    for (const def of WEB_SOURCE_BRAND_DEFS) {
+      if (def.outletTokens?.some((token) => outletHaystack.includes(token))) {
+        return brandFromDef(def);
+      }
+    }
   }
 
   return {
@@ -2536,10 +2418,24 @@ function extractHandleFromText(value: string | undefined): string | undefined {
 }
 
 function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string | null {
+  // The URL is the only trustworthy poster signal — captions/snippets are
+  // full of @mentions of *other* accounts, so never mine them for a poster.
+  const brandPlatform =
+    brand.label === "Instagram"
+      ? ("instagram" as const)
+      : brand.label === "Facebook"
+        ? ("facebook" as const)
+        : brand.label === "TikTok"
+          ? ("tiktok" as const)
+          : undefined;
+  const urlHandle =
+    brandPlatform && source.url
+      ? extractGuardedSocialHandle(brandPlatform, source.url)
+      : undefined;
   const poster = (
+    (urlHandle ? `@${urlHandle}` : null) ||
     source.author ||
     extractHandleFromText(source.title) ||
-    extractHandleFromText(source.snippet) ||
     (source.outlet ? normalizeSourceDisplay(source.outlet) : null)
   );
   if (!poster || poster.toLowerCase() === brand.label.toLowerCase()) return null;
@@ -2813,7 +2709,7 @@ function addSocialLink(
   const { icon } = getSourceIconAndDomain(url);
   links.set(key, {
     key,
-    label: formatSocialLabel(normalizedPlatform, displayHandle),
+    label: formatSocialLabel(normalizedPlatform, displayHandle, url),
     url,
     iconSrc: icon ?? undefined,
   });
@@ -3072,7 +2968,10 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
           toStringValue(entryRecord.author) ??
           toStringValue(entryRecord.source_handle) ??
           undefined,
-        sourceType: "News",
+        // The pipeline's news classifier sometimes buckets social posts and
+        // platform-hosted business blogs as news — a social-host URL is a
+        // social source to the reader, not press.
+        sourceType: url && socialPlatformForUrl(url) ? "Social" : "News",
       });
     }
   }
