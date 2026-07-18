@@ -30,16 +30,9 @@ interface TimelineEvent {
   icon: React.ComponentType<{ className?: string }>;
   // completed/recent = done · upcoming = dated future occurrence · pending =
   // real in-progress evidence (e.g. ABC application pending).
-  // Synthetic pipeline placeholders are NOT timeline events — see SignalProgress.
+  // Synthetic pipeline placeholders are NOT timeline events.
   status: "completed" | "upcoming" | "recent" | "pending";
   href?: string;
-}
-
-interface SignalProgressStage {
-  id: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  done: boolean;
 }
 
 interface RestaurantTimelineProps {
@@ -48,21 +41,6 @@ interface RestaurantTimelineProps {
 }
 
 type EvidenceRecord = Record<string, unknown>;
-
-// Opening-pipeline stages for the separate progress widget — not timeline dots.
-const SIGNAL_PROGRESS_STAGES: Array<{
-  id: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: "filing", label: "Business Filed", icon: FileText },
-  { id: "zoning", label: "Zoning Filing", icon: Gavel },
-  { id: "permit", label: "Building Permit", icon: HardHat },
-  { id: "alcohol", label: "ABC License", icon: Wine },
-  { id: "health", label: "Health Inspection", icon: HeartPulse },
-  { id: "operational", label: "Google Maps Listing", icon: MapPin },
-  { id: "opening", label: "Grand Opening", icon: Store },
-];
 
 // Administrative windows / expiries — keep on evidence cards, never in the feed.
 const METADATA_DATE_TYPES = new Set(["deadline", "validity", "appeal"]);
@@ -1280,105 +1258,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   return events;
 }
 
-function eventMatchesStage(eventId: string, stageId: string): boolean {
-  if (eventId === stageId) return true;
-  switch (stageId) {
-    case "filing":
-      return eventId === "fbn_filing" || eventId === "business_license";
-    case "zoning":
-      return (
-        eventId === "zoning" ||
-        eventId === "ceqa" ||
-        eventId === "la_planning_case" ||
-        eventId === "gov-hearing" ||
-        eventId === "gov-decision" ||
-        eventId.startsWith("la_planning_hearing_") ||
-        eventId === "chula_vista_planning" ||
-        eventId === "anaheim_planning"
-      );
-    case "permit":
-      return (
-        eventId === "permit" ||
-        eventId.startsWith("permit_") ||
-        eventId === "sd_city_dev_permit" ||
-        eventId === "chula_vista_building"
-      );
-    case "alcohol":
-      return eventId === "alcohol";
-    case "health":
-      return (
-        eventId === "health" ||
-        eventId === "plan_check" ||
-        eventId === "sd_deh" ||
-        eventId === "sd_deh_permit" ||
-        eventId === "sb_county_official"
-      );
-    case "operational":
-      return eventId === "operational";
-    case "opening":
-      return eventId === "opening" || eventId === "ig_grand_opening";
-    default:
-      return false;
-  }
-}
-
-/** Separate from the chronological feed — pipeline stage checklist. */
-function getSignalProgress(events: TimelineEvent[]): SignalProgressStage[] {
-  return SIGNAL_PROGRESS_STAGES.map((stage) => ({
-    ...stage,
-    done: events.some(
-      (event) =>
-        eventMatchesStage(event.id, stage.id) &&
-        (event.status === "completed" ||
-          event.status === "recent" ||
-          event.status === "pending")
-    ),
-  }));
-}
-
-function SignalProgress({ stages }: { stages: SignalProgressStage[] }) {
-  const anyDone = stages.some((s) => s.done);
-  if (!anyDone) return null;
-
-  return (
-    <div className="mb-4 rounded-md border border-gray-100 bg-gray-50/80 px-3 py-2.5">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 mb-2">
-        Opening progress
-      </p>
-      <ul className="space-y-1">
-        {stages.map((stage) => {
-          const Icon = stage.icon;
-          return (
-            <li key={stage.id} className="flex items-center gap-2 text-xs">
-              <Icon
-                className={cn(
-                  "w-3.5 h-3.5 shrink-0",
-                  stage.done ? "text-emerald-600" : "text-gray-300"
-                )}
-              />
-              <span
-                className={cn(
-                  stage.done ? "text-gray-800" : "text-gray-400"
-                )}
-              >
-                {stage.label}
-              </span>
-              {stage.done ? (
-                <span className="ml-auto text-[10px] text-emerald-600">Done</span>
-              ) : (
-                <span className="ml-auto text-[10px] text-gray-300">—</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 export function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
   const events = getTimelineEvents(restaurant);
-  const progress = getSignalProgress(events);
 
   if (events.length === 0) {
     return (
@@ -1390,8 +1271,6 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
 
   return (
     <div className={cn(className)}>
-      <SignalProgress stages={progress} />
-
       <div className="relative">
       {/* Timeline connector line — dated occurrence events only */}
       {events.length > 1 && (
