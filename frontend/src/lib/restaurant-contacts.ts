@@ -42,7 +42,7 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as RawEmail;
   const address = asString(r.address) ?? asString(r.email);
-  if (!address) return null;
+  if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())) return null;
   return {
     address,
     person_name: asString(r.person_name) ?? asString(r.person),
@@ -203,7 +203,7 @@ function provenanceFromUrl(url: string): string | null {
     }
     if (host.endsWith(".gov")) return "Government record";
     if (/\.(pdf|doc|docx)(\?|$)/i.test(path)) return "Public document";
-    return "Official website";
+    return host;
   } catch {
     return null;
   }
@@ -228,9 +228,10 @@ function provenanceFromSource(source: string, notes?: string | null): string | n
   if (normalized.startsWith("skiptrace")) return "Verified contact lookup";
   if (normalized.startsWith("gemini_contact_enrichment")) return "Web lookup";
   if (normalized.startsWith("agentic_contact_search")) return "Web lookup";
+  if (normalized === "web_research:official_website") return "Official website";
   if (normalized === "web_research" || normalized === "web_search") {
     if (notesLower.includes("instagram")) return "Instagram profile";
-    return "Web article";
+    return "Web research result";
   }
   if (normalized.startsWith("ca_sos")) return "CA Secretary of State";
   if (normalized.startsWith("fbn_filing")) return "FBN filing";

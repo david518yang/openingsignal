@@ -256,6 +256,12 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconBg: "#ede9fe",
     iconColor: "#6d28d9",
   },
+  gov_decision_letter: {
+    accent: "border-l-violet-500",
+    surface: "border-violet-100 bg-gradient-to-br from-white to-violet-50/35",
+    iconBg: "#ede9fe",
+    iconColor: "#6d28d9",
+  },
   yelp_predecessor: {
     accent: "border-l-rose-400",
     surface: "border-rose-100 bg-gradient-to-br from-white to-rose-50/35",
@@ -338,10 +344,12 @@ function getEvidenceTheme(type: string): EvidenceTheme {
 // the RestaurantTimeline (each as a discrete dot/event) and should NOT also
 // appear in the bottom Evidence feed — keep the bottom for content sources
 // (news articles, Instagram, web research, Yelp listing).
+// Dated regulatory events also render on RestaurantTimeline. Keep a small
+// set here for sources that are *only* timeline dots (busy permit noise).
+// Official identity / ABC / planning decision letters stay in the Evidence
+// feed so undated-but-real filings (e.g. pending ABC with no applied_date)
+// still surface as customer-visible cards.
 const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
-  "ca_sos",
-  "abc_license",
-  "abc_licenses",
   "building_permit",
   "building_permits",
   "health_inspection",
@@ -358,7 +366,6 @@ const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
   "anaheim_planning",
   "ceqanet_pdf",
   "ceqa_cup",
-  "planning_entitlement",
   "plan_check",
   "kern_county_eh",
   "glendale_energov",
@@ -1726,7 +1733,7 @@ function normalizeSdDehPermitRecord(
   const status = firstDisplayValue(permit.permit_status, permit.status);
   const identifier = firstDisplayValue(permit.record_id, permit.permit_number, permit.id);
   const owner = firstDisplayValue(permit.owner, permit.owner_name);
-  const date = firstDisplayValue(permit.signal_date, permit.issue_date, permit.ingested_at, permit.collected_at);
+  const date = firstDisplayValue(permit.source_event_date, permit.signal_date, permit.issue_date);
   const address = addressFromRecord(permit, ["street_address", "address", "facility_address"]);
   const gateReason = firstDisplayValue(permit.gate_reason, permit.reason, permit.description);
   const gateUrl = normalizeUrl(permit.gate_url);
@@ -4091,13 +4098,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       statusToken.includes("pending") ||
       String(lic.type_status || "").toUpperCase() === "PEND" ||
       String(lic.lic_or_app || "").toUpperCase() === "APP";
-    const filedDate = firstDateValue(
+    const applicationDate = firstDateValue(
       lic.applied_date,
       lic.application_date,
-      lic.application_status_date,
       lic.filed_date,
       lic.file_date,
-      lic.filing_date,
+      lic.filing_date
+    );
+    const applicationStatusDate = firstDateValue(
+      lic.application_status_date,
       lic.status_date,
       lic.decision_date
     );
@@ -4106,14 +4115,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       lic.issued_date,
       lic.original_issue_date
     );
-    const reportDate = firstDateValue(
-      lic.report_date,
-      lic.abc_export_report_date,
-      lic.collected_at
-    );
     const bestDate = isPending
-      ? filedDate || reportDate || issueDate
-      : issueDate || filedDate || reportDate;
+      ? applicationDate || applicationStatusDate || issueDate
+      : issueDate || applicationDate || applicationStatusDate;
     const primaryOwner = lic.primary_owner;
     const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
     const cardTitle = isPending ? "ABC Application" : "ABC License";
@@ -4152,16 +4156,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               Owner: {primaryOwner}
             </p>
           )}
-          {(filedDate || issueDate || expirationDate || reportDate) && (
+          {(applicationDate || applicationStatusDate || issueDate || expirationDate) && (
             <div className="mt-1 grid gap-0.5 text-[11px] text-gray-500">
-              {filedDate && (
-                <p>
-                  {isPending ? "Applied / status date" : "Filed"}: {formatDate(filedDate)}
-                </p>
+              {applicationDate && <p>Applied / filed: {formatDate(applicationDate)}</p>}
+              {applicationStatusDate && (
+                <p>ABC status date: {formatDate(applicationStatusDate)}</p>
               )}
               {issueDate && <p>Issued: {formatDate(issueDate)}</p>}
               {expirationDate && <p>Expires: {formatDate(expirationDate)}</p>}
-              {reportDate && <p>ABC report: {formatDate(reportDate)}</p>}
             </div>
           )}
         </div>
@@ -5588,9 +5590,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         igProfileUrl ||
         (igHandle ? `https://instagram.com/${String(igHandle).replace(/^@/, "")}` : null);
       const officialDate =
+        toStringValue(grandPost?.source_event_date) ||
         toStringValue(grandPost?.posted_at) ||
         toStringValue(grandPost?.date_posted) ||
-        toStringValue(ig.fetched_at) ||
         null;
       const openingSummary = toStringValue(igSummary.opening_summary);
       const earliestVisiblePostDate = toStringValue(igSummary.earliest_visible_post_date);
@@ -5628,7 +5630,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
       cards.push({
         type: "instagram_analysis",
-        date: toStringValue(ig.fetched_at),
+        date: officialDate || earliestVisiblePostDate,
         sortOrder: 5 + idx,
         render: () => (
           <div key={`ig-official-${idx}`} className="space-y-2">
@@ -6219,56 +6221,183 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
-  // --- Planning Entitlement (Burbank caselog — CUPs/AUPs/DR) ---
+  // --- Planning Entitlement (Burbank caselog objects OR Glendale string cases) ---
   const planning = evidence?.planning_entitlement;
-  if (planning?.cases?.length > 0) {
-    const cases = planning.cases as Array<{
-      app_type?: string;
-      project_number?: string;
-      planner?: string;
-      description?: string;
-      application_date?: string;
-      status?: string;
-    }>;
-    const top = cases[0];
+  if (planning && (planning.cases?.length > 0 || planning.case_number || planning.description)) {
+    const casesRaw = Array.isArray(planning.cases) ? planning.cases : [];
+    const caseObjects = casesRaw.filter(
+      (c: unknown): c is Record<string, unknown> => Boolean(c && typeof c === "object")
+    );
+    const caseStrings = casesRaw.filter((c: unknown): c is string => typeof c === "string");
+    const top = caseObjects[0] || {};
+    const status =
+      firstDisplayValue(top.status, planning.status) || null;
+    const description =
+      firstDisplayValue(top.description, planning.description) || null;
+    const planner =
+      firstDisplayValue(top.planner, planning.planner, planning.planner_name) || null;
+    const caseLabel =
+      firstDisplayValue(
+        top.project_number,
+        top.app_type,
+        planning.case_number,
+        caseStrings[0]
+      ) || null;
+    const date =
+      firstDateValue(
+        top.application_date,
+        planning.source_event_date,
+        planning.decision_date,
+        planning.approval_date,
+        planning.hearing_date,
+        planning.application_date
+      ) || null;
     cards.push({
       type: "planning_entitlement",
-      date: top.application_date || null,
+      date,
       sortOrder: 0,
       render: () => (
         <div key="planning-entitlement">
           <CardHeader
             icon={Gavel}
             title="Planning Entitlement"
-            date={top.application_date}
+            date={date}
             link={sourceHeaderLink("planning_entitlement", planning)}
           />
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {top.app_type && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-700 border border-violet-200">
-                {top.app_type}
+                {String(top.app_type)}
               </span>
             )}
-            {top.status && (
+            {status && (
               <StatusBadge
-                status={top.status}
-                positiveValues={["approved", "in process"]}
+                status={String(status)}
+                positiveValues={["approved", "in process", "decision_letter", "approved with conditions"]}
                 warningValues={["submitted", "under review", "on hold"]}
               />
             )}
-            {top.project_number && (
-              <span className="text-[10px] text-gray-500 font-mono">{top.project_number}</span>
+            {caseLabel && (
+              <span className="text-[10px] text-gray-500 font-mono">{caseLabel}</span>
+            )}
+            {caseStrings.length > 1 && (
+              <span className="text-[10px] text-gray-500 font-mono">
+                {caseStrings.slice(1, 3).join(" · ")}
+              </span>
             )}
           </div>
-          {top.description && <ExpandableDescription text={top.description} />}
-          {top.planner && (
-            <p className="text-[11px] text-gray-500 mt-0.5">Planner: {top.planner}</p>
+          {description && <ExpandableDescription text={String(description)} />}
+          {planner && (
+            <p className="text-[11px] text-gray-500 mt-0.5">Planner: {planner}</p>
           )}
-          {cases.length > 1 && (
+          {caseObjects.length > 1 && (
             <p className="text-[11px] text-gray-500 mt-0.5">
-              + {cases.length - 1} more case{cases.length > 2 ? "s" : ""} at this address
+              + {caseObjects.length - 1} more case{caseObjects.length > 2 ? "s" : ""} at this address
             </p>
           )}
+        </div>
+      ),
+    });
+  }
+
+  // --- Government decision letters / municipal planning PDFs ---
+  const govLetter =
+    evidence?.gov_decision_letter ||
+    evidence?.glendale_decision_letter ||
+    evidence?.gov_record;
+  if (
+    govLetter &&
+    (govLetter.cases?.length ||
+      govLetter.case_number ||
+      govLetter.decision_date ||
+      govLetter.hearing_date ||
+      govLetter.description ||
+      govLetter.applicant)
+  ) {
+    const cases = Array.isArray(govLetter.cases)
+      ? govLetter.cases.map((c: unknown) =>
+          typeof c === "string" ? c : firstDisplayValue((c as any)?.case_number, (c as any)?.project_number)
+        ).filter(Boolean)
+      : [];
+    const date =
+      firstDateValue(
+        govLetter.source_event_date,
+        govLetter.decision_date,
+        govLetter.approval_date,
+        govLetter.hearing_date
+      ) || null;
+    const jurisdiction =
+      firstDisplayValue(govLetter.jurisdiction, govLetter.city) || "Municipal";
+    const concept = firstDisplayValue(govLetter.concept_name, govLetter.concept);
+    cards.push({
+      type: "gov_decision_letter",
+      date,
+      sortOrder: 0,
+      render: () => (
+        <div key="gov-decision-letter">
+          <CardHeader
+            icon={Gavel}
+            title={`${jurisdiction} Decision Letter`}
+            date={date}
+            link={sourceHeaderLink(
+              "gov_decision_letter",
+              govLetter
+            )}
+          />
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            {govLetter.status && (
+              <StatusBadge
+                status={String(govLetter.status)}
+                positiveValues={["approved", "decision_letter", "approved with conditions"]}
+                warningValues={["pending", "under review"]}
+              />
+            )}
+            {concept && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-50 text-violet-700 border border-violet-200">
+                {concept}
+              </span>
+            )}
+            {govLetter.sqft && (
+              <span className="text-[10px] text-gray-500">{govLetter.sqft} sq ft</span>
+            )}
+            {govLetter.zone && (
+              <span className="text-[10px] text-gray-500">{govLetter.zone}</span>
+            )}
+          </div>
+          {cases.length > 0 && (
+            <p className="text-[11px] text-gray-500 mt-1 font-mono">
+              {cases.slice(0, 4).join(" · ")}
+            </p>
+          )}
+          {govLetter.description && (
+            <ExpandableDescription text={String(govLetter.description)} />
+          )}
+          <div className="mt-1 grid gap-0.5 text-[11px] text-gray-500">
+            {govLetter.hearing_date && (
+              <p>Hearing: {formatDate(String(govLetter.hearing_date))}</p>
+            )}
+            {govLetter.decision_date && (
+              <p>Decision: {formatDate(String(govLetter.decision_date))}</p>
+            )}
+            {govLetter.appeal_deadline && (
+              <p>Appeal deadline: {formatDate(String(govLetter.appeal_deadline))}</p>
+            )}
+            {govLetter.validity_through && (
+              <p>Valid through: {formatDate(String(govLetter.validity_through))}</p>
+            )}
+            {govLetter.applicant && (
+              <p>
+                Applicant: {govLetter.applicant}
+                {govLetter.applicant_company ? ` · ${govLetter.applicant_company}` : ""}
+              </p>
+            )}
+            {govLetter.planner_name && (
+              <p>
+                Planner: {govLetter.planner_name}
+                {govLetter.planner_phone ? ` · ${govLetter.planner_phone}` : ""}
+              </p>
+            )}
+          </div>
         </div>
       ),
     });
@@ -6425,7 +6554,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   pvBlogs.slice(0, 2).forEach((entry, idx) => {
     const businessName = firstDisplayValue(entry.business_name, entry.name, entry.title);
     const blogSource = firstDisplayValue(entry.blog_source, entry.source, entry.publication);
-    const date = firstDisplayValue(entry.scraped_at, entry.published_at, entry.date);
+    const date = firstDisplayValue(
+      entry.source_event_date,
+      entry.published_at,
+      entry.published_date,
+      entry.date
+    );
     const address = addressFromRecord(entry);
     const summary = firstDisplayValue(entry.description, entry.summary, entry.notes);
 
@@ -6467,17 +6601,23 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Burbank EconDev (city press-release biz signal) ---
   const econdev = evidence?.burbank_econdev;
-  if (econdev?.name || econdev?.scraped_at) {
+  if (econdev?.name || econdev?.source_event_date || econdev?.published_at || econdev?.published_date) {
+    const econdevDate = firstDisplayValue(
+      econdev.source_event_date,
+      econdev.published_at,
+      econdev.published_date,
+      econdev.event_date
+    );
     cards.push({
       type: "burbank_econdev",
-      date: typeof econdev.scraped_at === "string" ? econdev.scraped_at : null,
+      date: econdevDate,
       sortOrder: 0,
       render: () => (
         <div key="burbank-econdev">
           <CardHeader
             icon={Rss}
             title="Burbank EconDev"
-            date={econdev.scraped_at}
+            date={econdevDate}
             link={sourceHeaderLink("burbank_econdev", econdev)}
           />
           {econdev.name && (
