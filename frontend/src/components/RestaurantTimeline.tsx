@@ -28,11 +28,18 @@ interface TimelineEvent {
   date: string;
   detail?: string;
   icon: React.ComponentType<{ className?: string }>;
-  // completed/recent = done · upcoming = dated future event · pending = real
-  // in-progress evidence (e.g. ABC application pending, listed-not-yet-open) ·
-  // future = synthetic next-step placeholder with no evidence yet.
-  status: "completed" | "upcoming" | "recent" | "pending" | "future";
+  // completed/recent = done · upcoming = dated future occurrence · pending =
+  // real in-progress evidence (e.g. ABC application pending).
+  // Synthetic pipeline placeholders are NOT timeline events — see SignalProgress.
+  status: "completed" | "upcoming" | "recent" | "pending";
   href?: string;
+}
+
+interface SignalProgressStage {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  done: boolean;
 }
 
 interface RestaurantTimelineProps {
@@ -42,8 +49,8 @@ interface RestaurantTimelineProps {
 
 type EvidenceRecord = Record<string, unknown>;
 
-// Canonical milestone sequence for next-step logic
-const MILESTONE_SEQUENCE: Array<{
+// Opening-pipeline stages for the separate progress widget — not timeline dots.
+const SIGNAL_PROGRESS_STAGES: Array<{
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -56,6 +63,9 @@ const MILESTONE_SEQUENCE: Array<{
   { id: "operational", label: "Google Maps Listing", icon: MapPin },
   { id: "opening", label: "Grand Opening", icon: Store },
 ];
+
+// Administrative windows / expiries — keep on evidence cards, never in the feed.
+const METADATA_DATE_TYPES = new Set(["deadline", "validity", "appeal"]);
 
 function formatTimelineDate(dateStr: string): string {
   try {
@@ -251,8 +261,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Municipal decision letters / planning entitlements — dated hearing,
-  // decision, appeal deadline, and approval validity when present.
+  // Municipal decision letters / planning entitlements — occurrence events only
+  // (hearing held, decision issued). Appeal windows and entitlement validity
+  // stay on the evidence card as metadata, not timeline dots.
   const govLetter =
     (restaurant.evidence as any)?.gov_decision_letter ||
     (restaurant.evidence as any)?.glendale_decision_letter ||
@@ -295,13 +306,19 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       });
     }
   }
+  const govSourceEventDate = (() => {
+    const type = normalizedToken(
+      govLetter?.source_event_date_type ?? planningEv?.source_event_date_type
+    );
+    if (METADATA_DATE_TYPES.has(type)) return null;
+    return govLetter?.source_event_date || planningEv?.source_event_date || null;
+  })();
   const decisionDate =
-    govLetter?.source_event_date ||
     govLetter?.decision_date ||
     govLetter?.approval_date ||
-    planningEv?.source_event_date ||
     planningEv?.decision_date ||
     planningEv?.approval_date ||
+    govSourceEventDate ||
     null;
   if (decisionDate) {
     const ts = new Date(decisionDate).getTime();
@@ -319,35 +336,6 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
             : typeof govLetter?.url === "string"
               ? govLetter.url
               : undefined,
-      });
-    }
-  }
-  const appealDeadline = govLetter?.appeal_deadline || planningEv?.appeal_deadline || null;
-  if (appealDeadline) {
-    const ts = new Date(appealDeadline).getTime();
-    if (!Number.isNaN(ts)) {
-      events.push({
-        id: "gov-appeal",
-        label: "Appeal Deadline",
-        date: formatTimelineDate(appealDeadline),
-        detail: caseDetail,
-        icon: Gavel,
-        status: ts <= now ? "completed" : "upcoming",
-      });
-    }
-  }
-  const validityThrough =
-    govLetter?.validity_through || planningEv?.validity_through || null;
-  if (validityThrough) {
-    const ts = new Date(validityThrough).getTime();
-    if (!Number.isNaN(ts)) {
-      events.push({
-        id: "gov-validity",
-        label: "Entitlement Valid Through",
-        date: formatTimelineDate(validityThrough),
-        detail: caseDetail,
-        icon: Gavel,
-        status: ts <= now ? "completed" : "upcoming",
       });
     }
   }
@@ -1267,53 +1255,130 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Sort events by date (completed first, then by actual date)
+  // Sort occurrence events chronologically. Soft-pin undated / "listed"
+  // operational rows to the end so they don't scramble dated history.
   events.sort((a, b) => {
     if (a.id === "operational") return 1;
     if (b.id === "operational") return -1;
 
     try {
-      const dateA = a.date.includes("operational") ? Infinity : new Date(a.date).getTime();
-      const dateB = b.date.includes("operational") ? Infinity : new Date(b.date).getTime();
+      const dateA = a.date.includes("operational") || a.date === "Listed"
+        ? Infinity
+        : new Date(a.date).getTime();
+      const dateB = b.date.includes("operational") || b.date === "Listed"
+        ? Infinity
+        : new Date(b.date).getTime();
+      if (!Number.isFinite(dateA) && !Number.isFinite(dateB)) return 0;
+      if (!Number.isFinite(dateA)) return 1;
+      if (!Number.isFinite(dateB)) return -1;
       return dateA - dateB;
     } catch {
       return 0;
     }
   });
 
-  // Add pending next-step milestones
-  const completedIds = new Set(events.map((e) => e.id));
-  let lastCompletedIndex = -1;
-  for (let i = MILESTONE_SEQUENCE.length - 1; i >= 0; i--) {
-    if (completedIds.has(MILESTONE_SEQUENCE[i].id)) {
-      lastCompletedIndex = i;
-      break;
-    }
-  }
-
-  // Only add pending steps that come AFTER the last completed step
-  if (lastCompletedIndex >= 0) {
-    for (let i = lastCompletedIndex + 1; i < MILESTONE_SEQUENCE.length; i++) {
-      const milestone = MILESTONE_SEQUENCE[i];
-      if (!completedIds.has(milestone.id)) {
-        events.push({
-          id: milestone.id,
-          label: milestone.label,
-          date: "",
-          icon: milestone.icon,
-          // Synthetic "what's next" placeholder (no evidence yet) — render as a
-          // faded gray-dashed hint, distinct from real pending evidence events.
-          status: "future",
-        });
-      }
-    }
-  }
-
   return events;
+}
+
+function eventMatchesStage(eventId: string, stageId: string): boolean {
+  if (eventId === stageId) return true;
+  switch (stageId) {
+    case "filing":
+      return eventId === "fbn_filing" || eventId === "business_license";
+    case "zoning":
+      return (
+        eventId === "zoning" ||
+        eventId === "ceqa" ||
+        eventId === "la_planning_case" ||
+        eventId === "gov-hearing" ||
+        eventId === "gov-decision" ||
+        eventId.startsWith("la_planning_hearing_") ||
+        eventId === "chula_vista_planning" ||
+        eventId === "anaheim_planning"
+      );
+    case "permit":
+      return (
+        eventId === "permit" ||
+        eventId.startsWith("permit_") ||
+        eventId === "sd_city_dev_permit" ||
+        eventId === "chula_vista_building"
+      );
+    case "alcohol":
+      return eventId === "alcohol";
+    case "health":
+      return (
+        eventId === "health" ||
+        eventId === "plan_check" ||
+        eventId === "sd_deh" ||
+        eventId === "sd_deh_permit" ||
+        eventId === "sb_county_official"
+      );
+    case "operational":
+      return eventId === "operational";
+    case "opening":
+      return eventId === "opening" || eventId === "ig_grand_opening";
+    default:
+      return false;
+  }
+}
+
+/** Separate from the chronological feed — pipeline stage checklist. */
+function getSignalProgress(events: TimelineEvent[]): SignalProgressStage[] {
+  return SIGNAL_PROGRESS_STAGES.map((stage) => ({
+    ...stage,
+    done: events.some(
+      (event) =>
+        eventMatchesStage(event.id, stage.id) &&
+        (event.status === "completed" ||
+          event.status === "recent" ||
+          event.status === "pending")
+    ),
+  }));
+}
+
+function SignalProgress({ stages }: { stages: SignalProgressStage[] }) {
+  const anyDone = stages.some((s) => s.done);
+  if (!anyDone) return null;
+
+  return (
+    <div className="mb-4 rounded-md border border-gray-100 bg-gray-50/80 px-3 py-2.5">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 mb-2">
+        Opening progress
+      </p>
+      <ul className="space-y-1">
+        {stages.map((stage) => {
+          const Icon = stage.icon;
+          return (
+            <li key={stage.id} className="flex items-center gap-2 text-xs">
+              <Icon
+                className={cn(
+                  "w-3.5 h-3.5 shrink-0",
+                  stage.done ? "text-emerald-600" : "text-gray-300"
+                )}
+              />
+              <span
+                className={cn(
+                  stage.done ? "text-gray-800" : "text-gray-400"
+                )}
+              >
+                {stage.label}
+              </span>
+              {stage.done ? (
+                <span className="ml-auto text-[10px] text-emerald-600">Done</span>
+              ) : (
+                <span className="ml-auto text-[10px] text-gray-300">—</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 export function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
   const events = getTimelineEvents(restaurant);
+  const progress = getSignalProgress(events);
 
   if (events.length === 0) {
     return (
@@ -1324,8 +1389,11 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
   }
 
   return (
-    <div className={cn("relative", className)}>
-      {/* Timeline connector line */}
+    <div className={cn(className)}>
+      <SignalProgress stages={progress} />
+
+      <div className="relative">
+      {/* Timeline connector line — dated occurrence events only */}
       {events.length > 1 && (
         <div className="absolute left-4 top-6 bottom-6 w-0.5 bg-gray-200" />
       )}
@@ -1359,7 +1427,6 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               bg: "bg-white",
             },
             // Real in-progress evidence (ABC application pending, listed-not-yet-open).
-            // This is a genuine signal — render amber/yellow, not gray.
             pending: {
               border: "border-amber-500",
               icon: "text-amber-500",
@@ -1367,15 +1434,6 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               dateText: "text-amber-600",
               detailText: "text-gray-500",
               bg: "bg-amber-50",
-            },
-            // Synthetic next-step placeholder (no evidence yet) — faded gray dashed.
-            future: {
-              border: "border-gray-300 border-dashed",
-              icon: "text-gray-300",
-              text: "text-gray-400",
-              dateText: "text-gray-300",
-              detailText: "text-gray-300",
-              bg: "bg-gray-50",
             },
           };
           const colors = statusColors[event.status];
@@ -1433,6 +1491,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
           );
         })}
       </div>
+      </div>
     </div>
   );
 }
@@ -1447,9 +1506,7 @@ export function RestaurantTimelineCompact({
   restaurant,
   className,
 }: RestaurantTimelineCompactProps) {
-  const events = getTimelineEvents(restaurant).filter(
-    (e) => e.status !== "future"
-  );
+  const events = getTimelineEvents(restaurant);
 
   if (events.length === 0) {
     return null;
