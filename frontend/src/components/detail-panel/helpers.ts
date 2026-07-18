@@ -78,8 +78,15 @@ export function formatPhoneForTel(
 }
 
 export function getPrimaryEmail(person: Person): string | null {
-  if (typeof person.email === "string") return person.email.trim() || null;
-  return null;
+  if (typeof person.email !== "string") return null;
+  const email = person.email.trim();
+  if (!email) return null;
+  // Street mailing lines must never render in the Email slot.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  if (/\b(blvd|boulevard|avenue|street|suite|ste\.|road|drive|lane|way)\b/i.test(email)) {
+    return null;
+  }
+  return email;
 }
 
 export function getPrimaryPhone(person: Person): string | null {

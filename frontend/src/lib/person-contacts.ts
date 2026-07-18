@@ -37,6 +37,8 @@ export interface NormalizedPersonContact {
   normalization_warnings?: ContactNormalizationIssue[];
   contact_normalized_at?: string;
   contact_updated_at?: string;
+  contact_type?: string | null;
+  is_outreach_contact?: boolean;
 }
 
 interface NormalizePersonContactOptions {
@@ -96,11 +98,29 @@ export function normalizePhoneText(value: unknown): string | null {
 }
 
 export function normalizeEmailText(value: unknown): string | null {
-  if (typeof value === "string" && value.trim()) return value.trim();
-  const record = asRecord(value);
-  if (!record) return null;
-  const address = compactString(record.address);
-  return address || null;
+  // Prefer explicit email keys. `address` on person contacts is a *street*
+  // mailing line — only treat it as email when it contains @.
+  let candidate: string | null = null;
+  if (typeof value === "string") {
+    candidate = value.trim();
+  } else {
+    const rec = asRecord(value);
+    candidate =
+      compactString(rec?.email) ||
+      compactString(rec?.email_address) ||
+      null;
+    const addr = compactString(rec?.address);
+    if (!candidate && addr && addr.includes("@")) {
+      candidate = addr;
+    }
+  }
+  if (!candidate) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)) return null;
+  // Reject street / suite lines that somehow include an @ typo.
+  if (/\b(blvd|boulevard|avenue|street|suite|ste\.|road|drive)\b/i.test(candidate)) {
+    return null;
+  }
+  return candidate;
 }
 
 function normalizeSourceList(...values: unknown[]): string[] {
@@ -238,7 +258,7 @@ export function normalizePersonContact(
         : "non_name_text")
     : nameIssue(rawName);
   const phone = normalizePhoneText(raw.phone ?? raw.phone_number ?? raw.number);
-  const email = normalizeEmailText(raw.email ?? raw.email_address ?? raw.address);
+  const email = normalizeEmailText(raw.email ?? raw.email_address);
   const inferredSource = options.source === "people" ? undefined : options.source;
   const contactSources = normalizeSourceList(
     raw.contact_sources,
@@ -294,6 +314,8 @@ export function normalizePersonContact(
     normalization_warnings: warnings,
     contact_normalized_at: normalizedAt,
     contact_updated_at: compactString(raw.contact_updated_at) || normalizedAt,
+    contact_type: compactString(raw.contact_type) || null,
+    is_outreach_contact: raw.is_outreach_contact !== false,
   };
 }
 
@@ -402,6 +424,7 @@ export function collectNormalizedPersonContacts(restaurant: {
 }): NormalizedPersonContact[] {
   const seeds: ContactSeed[] = [];
   for (const raw of safeJsonArray(restaurant.people)) {
+    if (raw.is_outreach_contact === false) continue;
     seeds.push({ raw, source: "people" });
   }
 

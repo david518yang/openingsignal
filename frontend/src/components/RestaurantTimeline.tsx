@@ -251,10 +251,113 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
+  // Municipal decision letters / planning entitlements — dated hearing,
+  // decision, appeal deadline, and approval validity when present.
+  const govLetter =
+    (restaurant.evidence as any)?.gov_decision_letter ||
+    (restaurant.evidence as any)?.glendale_decision_letter ||
+    (restaurant.evidence as any)?.gov_record;
+  const planningEv = (restaurant.evidence as any)?.planning_entitlement;
+  const govCases: string[] = (() => {
+    const raw = govLetter?.cases ?? planningEv?.cases ?? [];
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((c: unknown) =>
+        typeof c === "string"
+          ? c
+          : typeof (c as any)?.case_number === "string"
+            ? (c as any).case_number
+            : typeof (c as any)?.project_number === "string"
+              ? (c as any).project_number
+              : null
+      )
+      .filter((c: string | null): c is string => Boolean(c));
+  })();
+  const caseDetail = govCases.length ? govCases.slice(0, 2).join(" · ") : undefined;
+  const hearingDate =
+    govLetter?.hearing_date || planningEv?.hearing_date || null;
+  if (hearingDate) {
+    const ts = new Date(hearingDate).getTime();
+    if (!Number.isNaN(ts)) {
+      events.push({
+        id: "gov-hearing",
+        label: "Planning Hearing",
+        date: formatTimelineDate(hearingDate),
+        detail: caseDetail,
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+        href:
+          typeof govLetter?.source_url === "string"
+            ? govLetter.source_url
+            : typeof govLetter?.url === "string"
+              ? govLetter.url
+              : undefined,
+      });
+    }
+  }
+  const decisionDate =
+    govLetter?.source_event_date ||
+    govLetter?.decision_date ||
+    govLetter?.approval_date ||
+    planningEv?.source_event_date ||
+    planningEv?.decision_date ||
+    planningEv?.approval_date ||
+    null;
+  if (decisionDate) {
+    const ts = new Date(decisionDate).getTime();
+    if (!Number.isNaN(ts)) {
+      events.push({
+        id: "gov-decision",
+        label: "Planning Decision",
+        date: formatTimelineDate(decisionDate),
+        detail: caseDetail,
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+        href:
+          typeof govLetter?.source_url === "string"
+            ? govLetter.source_url
+            : typeof govLetter?.url === "string"
+              ? govLetter.url
+              : undefined,
+      });
+    }
+  }
+  const appealDeadline = govLetter?.appeal_deadline || planningEv?.appeal_deadline || null;
+  if (appealDeadline) {
+    const ts = new Date(appealDeadline).getTime();
+    if (!Number.isNaN(ts)) {
+      events.push({
+        id: "gov-appeal",
+        label: "Appeal Deadline",
+        date: formatTimelineDate(appealDeadline),
+        detail: caseDetail,
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+      });
+    }
+  }
+  const validityThrough =
+    govLetter?.validity_through || planningEv?.validity_through || null;
+  if (validityThrough) {
+    const ts = new Date(validityThrough).getTime();
+    if (!Number.isNaN(ts)) {
+      events.push({
+        id: "gov-validity",
+        label: "Entitlement Valid Through",
+        date: formatTimelineDate(validityThrough),
+        detail: caseDetail,
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+      });
+    }
+  }
+
   // FBN (Fictitious Business Name / DBA) filing — county-level, co-equal to
   // the state-level CA SOS filing. la_county_fbn shape exposes filed_date.
   const fbn = (restaurant.evidence as any)?.fbn_filing;
   const fbnFiledDate =
+    fbn?.source_event_date ??
+    fbn?.la_county_fbn?.source_event_date ??
     fbn?.la_county_fbn?.filed_date ??
     fbn?.filed_date ??
     fbn?.signal_date;
@@ -275,7 +378,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // date marks the start of the entitlement clock.
   const ceqaCup = (restaurant.evidence as any)?.ceqa_cup;
   const ceqaSubmitted =
-    ceqaCup?.submitted_date ?? ceqaCup?.signal_date;
+    ceqaCup?.source_event_date ?? ceqaCup?.submitted_date ?? ceqaCup?.signal_date;
   if (ceqaSubmitted) {
     const ts = new Date(ceqaSubmitted).getTime();
     const caseLabel: string | undefined =
@@ -349,6 +452,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const laPlanning = (restaurant.evidence as any)?.la_city_planning_case;
   if (laPlanning?.case_number) {
     const filingDate =
+      laPlanning.source_event_date ||
       laPlanning.application_date ||
       laPlanning.signal_date ||
       laPlanning.biweekly_report_date;
@@ -386,6 +490,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     (restaurant.evidence as any)?.sd_county_deh_aca;
   if (sdDehLive?.record_id || sdDehLive?.record_number) {
     const dehDate =
+      sdDehLive.source_event_date ||
       sdDehLive.signal_date ||
       sdDehLive.application_date ||
       sdDehLive.last_updated ||
@@ -435,6 +540,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const sdCityPermit = (restaurant.evidence as any)?.sd_city_dev_permit;
   if (sdCityPermit?.approval_id || sdCityPermit?.permit_number) {
     const permitDate =
+      sdCityPermit.source_event_date ||
       sdCityPermit.issue_date ||
       sdCityPermit.application_date ||
       sdCityPermit.signal_date;
@@ -460,7 +566,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   ]) {
     const ev = (restaurant.evidence as any)?.[src];
     if (!ev?.record_number) continue;
-    const evDate = ev.signal_date || ev.application_date || ev.date;
+    const evDate = ev.source_event_date || ev.signal_date || ev.application_date || ev.date;
     if (!evDate) continue;
     const ts = new Date(evDate).getTime();
     const labelMap: Record<string, string> = {
@@ -493,12 +599,12 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : [];
   if (permitArray.length > 0) {
     const sorted = [...permitArray].sort((a, b) => {
-      const da = new Date(String(a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
-      const db = new Date(String(b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
+      const da = new Date(String(a.source_event_date || a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
+      const db = new Date(String(b.source_event_date || b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
       return db - da;
     });
     sorted.forEach((p, i) => {
-      const permitDate = String(p.issue_date || p.permit_issue_date || p.issued || "");
+      const permitDate = String(p.source_event_date || p.issue_date || p.permit_issue_date || p.issued || "");
       if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
       const permitTs = new Date(permitDate).getTime();
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
@@ -556,13 +662,16 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       normalizedToken(license.lic_or_app) === "app";
     const isActive = licenseStatusToken.includes("active");
     const applicationDate = firstDateValue(
+      license.source_event_date,
       license.applied_date,
       license.application_date,
+      license.filed_date,
+      license.file_date,
+      license.filing_date
+    );
+    const applicationStatusDate = firstDateValue(
       license.application_status_date,
-      license.status_date,
-      license.report_date,
-      license.abc_export_report_date,
-      license.collected_at
+      license.status_date
     );
     const issuedDate = firstDateValue(
       license.issue_date,
@@ -570,8 +679,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       license.original_issue_date
     );
     const licenseDate = isPending
-      ? applicationDate ?? issuedDate
-      : issuedDate ?? applicationDate;
+      ? applicationDate ?? applicationStatusDate ?? issuedDate
+      : issuedDate ?? applicationDate ?? applicationStatusDate;
     const licenseType =
       typeof license.license_type === "string"
         ? license.license_type.replace(/^(\d+)\s*-\s*/, "Type $1 ")
@@ -585,7 +694,11 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     if (licenseDate) {
       events.push({
         id: "alcohol",
-        label: isPending ? "ABC Application Pending" : "Alcohol License",
+        label: isPending
+          ? applicationDate
+            ? "ABC Application Pending"
+            : "ABC Pending Status"
+          : "Alcohol License",
         date: formatTimelineDate(licenseDate),
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
@@ -609,15 +722,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const bizLic = (restaurant.evidence as any)?.business_license;
   if (bizLic && typeof bizLic === "object") {
     const bizDate =
+      bizLic.source_event_date ||
       bizLic.issue_date ||
       bizLic.application_date ||
       bizLic.la_city_data?.location_start_date ||
       bizLic.location_start_date ||
-      (Array.isArray(bizLic.licenses) && bizLic.licenses[0]?.issue_date) ||
-      bizLic.source_query_to_date ||
-      bizLic.query_to_date ||
-      bizLic.source_query_from_date ||
-      bizLic.query_from_date;
+      (Array.isArray(bizLic.licenses) && (
+        bizLic.licenses[0]?.source_event_date || bizLic.licenses[0]?.issue_date
+      ));
     const bizStatus: string | undefined =
       typeof bizLic.status === "string"
         ? bizLic.status
@@ -680,10 +792,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   }
 
   // SD County Dept of Environmental Health permit — county-specific
-  // pre-opening permit. ingested_at is when we first saw it on the portal.
+  // pre-opening permit. Never substitute ingestion time for the permit date.
   const sdDeh = (restaurant.evidence as any)?.sd_deh_permit;
   const sdDehDate: string | undefined =
-    sdDeh?.signal_date ?? sdDeh?.ingested_at;
+    sdDeh?.source_event_date ?? sdDeh?.signal_date ?? sdDeh?.issue_date;
   if (sdDehDate && sdDeh) {
     const ts = new Date(sdDehDate).getTime();
     const detailParts: string[] = [];
@@ -700,15 +812,16 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   }
 
   // Job postings — hiring is the strongest "opening within weeks" signal.
-  // Use the job's posted_at if present, else the evidence collected_at.
+  // An undated scrape is still useful evidence, but is not a timeline event.
   const jobs = (restaurant.evidence as any)?.job_postings;
   const jobArray: any[] = Array.isArray(jobs?.jobs) ? jobs.jobs : [];
   if (jobArray.length > 0 || (jobs && jobs.entity_status === "opening_soon")) {
     const firstJob = jobArray[0];
     const jobDate: string | undefined =
+      firstJob?.source_event_date ??
       firstJob?.posted_at ??
       firstJob?.published_at ??
-      jobs?.collected_at;
+      jobs?.source_event_date;
     if (jobDate) {
       const ts = new Date(jobDate).getTime();
       const platformName =
@@ -781,14 +894,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const mediaFeed = (restaurant.evidence as any)?.media_feed;
   const mediaItems: any[] = Array.isArray(mediaFeed) ? mediaFeed : (mediaFeed ? [mediaFeed] : []);
   mediaItems
-    .filter((m) => m?.article_published_at)
+    .filter((m) => m?.source_event_date || m?.article_published_at)
     .sort((a, b) =>
-      new Date(b.article_published_at).getTime() -
-      new Date(a.article_published_at).getTime()
+      new Date(b.source_event_date || b.article_published_at).getTime() -
+      new Date(a.source_event_date || a.article_published_at).getTime()
     )
     .slice(0, 3)
     .forEach((m, idx) => {
-      const ts = new Date(m.article_published_at).getTime();
+      const publishedDate = m.source_event_date || m.article_published_at;
+      const ts = new Date(publishedDate).getTime();
       // Name the outlet in the label (matches sourceLabel's media_feed rule)
       // instead of a generic "News Mention".
       const feed =
@@ -806,7 +920,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       events.push({
         id: `media-${idx}`,
         label: feed ?? "Press",
-        date: formatTimelineDate(m.article_published_at),
+        date: formatTimelineDate(publishedDate),
         detail: m.article_title ?? undefined,
         icon: Newspaper,
         status: ts <= now ? "completed" : "upcoming",
@@ -854,10 +968,11 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     ? pressCoverage.articles
     : [];
   pressArticles
-    .filter((a) => a?.published_date)
+    .filter((a) => a?.source_event_date || a?.published_date)
     .slice(0, 4)
     .forEach((article, idx) => {
-      const ts = new Date(article.published_date).getTime();
+      const publishedDate = article.source_event_date || article.published_date;
+      const ts = new Date(publishedDate).getTime();
       const publication = article.publication
         ? String(article.publication).replace(/\s*\([^)]+\)\s*$/, "")
         : null;
@@ -883,7 +998,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
             ? `${platformName} Post`
             : platformName
           : "Press Coverage",
-        date: formatTimelineDate(article.published_date),
+        date: formatTimelineDate(publishedDate),
         detail: publication
           ? article.title
             ? `${publication} · ${article.title}`

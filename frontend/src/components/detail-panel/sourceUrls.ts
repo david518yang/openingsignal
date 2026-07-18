@@ -240,7 +240,19 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
       return ceqaCupUrl(record);
     case "planning_entitlement":
     case "la_city_planning_case":
-      return planningEntitlementUrl(record);
+    case "gov_decision_letter":
+    case "glendale_decision_letter":
+    case "gov_record":
+      return (
+        asString(record.source_url) ??
+        asString(record.url) ??
+        (Array.isArray(record.document_urls)
+          ? asString(record.document_urls[0])
+          : null) ??
+        (Array.isArray(record.pdf_urls) ? asString(record.pdf_urls[0]) : null) ??
+        (Array.isArray(record.index_urls) ? asString(record.index_urls[0]) : null) ??
+        planningEntitlementUrl(record)
+      );
     case "la_city_planning_hearing":
       return laCityPlanningHearingUrl(record);
     case "burbank_econdev":
@@ -349,7 +361,21 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "chula_vista_building": return "Chula Vista Building";
     case "chula_vista_planning": return "Chula Vista Planning";
     case "anaheim_planning": return "Anaheim Planning";
-    case "planning_entitlement": return "Burbank Planning";
+    case "planning_entitlement": {
+      const j = (asString(record?.jurisdiction) ?? asString(record?.city) ?? "").toLowerCase();
+      if (j.includes("glendale")) return "Glendale Planning";
+      if (j.includes("burbank")) return "Burbank Planning";
+      return j ? `${j.replace(/\b\w/g, (c) => c.toUpperCase())} Planning` : "Planning Entitlement";
+    }
+    case "gov_decision_letter":
+    case "glendale_decision_letter":
+    case "gov_record": {
+      const j = (asString(record?.jurisdiction) ?? asString(record?.city) ?? "").toLowerCase();
+      if (j.includes("glendale")) return "Glendale Decision Letter";
+      return j
+        ? `${j.replace(/\b\w/g, (c) => c.toUpperCase())} Decision Letter`
+        : "Decision Letter";
+    }
     case "burbank_econdev": return "Burbank Economic Development";
     case "burbank_pdf": return "Burbank Business License";
     case "media_feed": {

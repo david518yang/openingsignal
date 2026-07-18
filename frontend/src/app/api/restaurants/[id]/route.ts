@@ -73,6 +73,16 @@ function canonicalEvidenceSource(source: string): string {
     return "web_presence";
   }
   if (normalized === "web_search") return "web_research";
+  // Deep-enrich overlay written beside thin web_research government hits.
+  if (normalized === "web_research:enrich") return "web_research";
+  // Jurisdiction-specific decision letters / gov PDFs share one card shape.
+  if (
+    normalized === "gov_record" ||
+    normalized.endsWith("_gov_record") ||
+    normalized.endsWith("_decision_letter")
+  ) {
+    return "gov_decision_letter";
+  }
   return normalized;
 }
 
@@ -87,6 +97,8 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "web_research",
   "fbn_filing",
   "opening_analysis",
+  "planning_entitlement",
+  "gov_decision_letter",
   // yelp_listing enforces UNIQUE (restaurant_id, source) at the DB level —
   // treating it as a singleton guarantees evidence.yelp_listing is always an
   // object (never an array) so EvidenceFeed.tsx can safely read .verdict /
@@ -107,7 +119,23 @@ const MULTI_EVIDENCE_SOURCES = new Set([
 const HIDDEN_EVIDENCE_SOURCES = new Set([
   "manual_audit",
   "manual_context",
+  "google_maps_reverify_attempt",
 ]);
+
+function isHiddenEvidenceSource(source: string): boolean {
+  if (HIDDEN_EVIDENCE_SOURCES.has(source)) return true;
+  // Internal triage / audit noise — keep official filings customer-visible.
+  if (
+    source.startsWith("manual_triage") ||
+    source.startsWith("manual_") ||
+    source.startsWith("round") ||
+    source.startsWith("audit_") ||
+    source.includes("_audit")
+  ) {
+    return true;
+  }
+  return false;
+}
 
 interface VerifiedSourceInput {
   url?: unknown;
@@ -772,7 +800,7 @@ function mergeEvidenceRows(
   for (const row of sortedRows) {
     const source = canonicalEvidenceSource(String(row.source ?? "").trim());
     if (!source) continue;
-    if (HIDDEN_EVIDENCE_SOURCES.has(source)) continue;
+    if (isHiddenEvidenceSource(source)) continue;
 
     const parsedRaw = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
     const parsed =
