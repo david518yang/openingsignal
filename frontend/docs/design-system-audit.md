@@ -71,7 +71,7 @@ Repository-level indicators explain the drift:
 
 Marketing and the newer onboarding surfaces use cream, near-black green, and emerald. Authentication previously used the generic blue/slate token theme. The core map/detail product is also blue/slate-heavy. This makes sign-in feel detached from the product a user just evaluated and creates ambiguity about which palette is canonical.
 
-**Implemented:** authentication now uses a shared warm brand shell, the real OpeningSignal mark, emerald primary actions, semantic page structure, and the existing compact form layout.
+**Implemented:** authentication now uses a shared warm neutral shell, emerald primary actions, semantic page structure, and the existing compact form layout.
 
 **Decision required:** choose whether emerald becomes the action color throughout the signed-in product or remains a marketing/onboarding accent. Do this as a reviewed migration with map/detail screenshots; do not globally replace `primary` in one mechanical change because blue currently encodes selected states and information in the product.
 
@@ -127,7 +127,7 @@ The codebase uses many `transition-all` declarations, multiple duration values, 
 
 Auth sign-in/sign-up duplicated full-screen wrappers and plain `Loading...` states. Elsewhere loading uses text, one of several spinner sizes, pulsing blocks, or skeletons. Demos do not always expose production-quality landmarks.
 
-**Implemented:** one shared auth shell now owns the landmark, brand context, layout, and labeled loading state. Sign-in/sign-up capitalization, internal navigation, field names, and autocomplete metadata are normalized.
+**Implemented:** one shared auth shell now owns the landmark, neutral page background, layout, and labeled loading state. Sign-in/sign-up capitalization, internal navigation, field names, and autocomplete metadata are normalized.
 
 **Next:** create a small page-state vocabulary: inline spinner for actions, skeleton for content whose geometry is known, and one compact empty/error state per surface density. Demo-only routes should be excluded from production navigation or brought up to the same semantic standard.
 
@@ -175,7 +175,7 @@ The root layout includes Vercel and Google analytics, but the CSP previously blo
 | Tokens | Added brand, warm surface, radius, elevation, and motion tokens | Gives primitives a stable vocabulary without replacing product-state colors |
 | Buttons/forms | Normalized default controls to 40px and consistent focus/elevation transitions | Removes button/input/select height drift |
 | Cards | Removed universal hover elevation | Static surfaces no longer imply clickability |
-| Auth | Added one branded semantic shell; normalized copy, links, autocomplete, loading | Connects acquisition to sign-in and removes duplicated wrappers |
+| Auth | Added one warm neutral semantic shell; normalized copy, links, autocomplete, loading | Connects acquisition to sign-in and removes duplicated wrappers |
 | Pricing | Enlarged cadence and seat controls; changed the stepper to horizontal minus/value/plus | Fixes the smallest high-value touch targets without expanding the card excessively |
 | Overlays/feedback | Tokenized select/dialog/toast elevation; labeled dismiss action; fixed mobile toast gutters | Improves consistency and screen-reader behavior |
 | Motion | Added a global reduced-motion safety net | Covers future/local animation gaps |

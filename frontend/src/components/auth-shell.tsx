@@ -1,5 +1,3 @@
-import Image from "next/image";
-import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -12,33 +10,8 @@ interface AuthShellProps {
 
 export function AuthShell({ children, className }: AuthShellProps) {
   return (
-    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-warm px-4 py-8 sm:px-6 sm:py-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,rgba(16,185,129,0.16),transparent_42%)]"
-      />
-      <div className={cn("relative w-full max-w-md", className)}>
-        <Link
-          href="/"
-          aria-label="OpeningSignal home"
-          className="mx-auto mb-5 flex w-fit items-center gap-2.5 rounded-control text-brand-ink transition-opacity hover:opacity-75"
-        >
-          <Image
-            src="/logos/openingsignal-mark.svg"
-            alt=""
-            width={36}
-            height={36}
-            priority
-          />
-          <span className="text-lg font-semibold tracking-[-0.02em]">
-            OpeningSignal
-          </span>
-        </Link>
-        <p className="mb-5 text-center text-sm text-brand-ink/65">
-          Restaurant opening intelligence for sales teams
-        </p>
-        {children}
-      </div>
+    <main className="flex min-h-screen w-full items-center justify-center bg-warm px-4 py-8 sm:px-6 sm:py-10">
+      <div className={cn("w-full max-w-md", className)}>{children}</div>
     </main>
   );
 }
