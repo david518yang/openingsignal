@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
+import { AuthLoading, AuthShell } from "@/components/auth-shell";
 
 function SignUpContent() {
   const router = useRouter();
@@ -121,26 +122,18 @@ function SignUpContent() {
   }, [router, teamCode]);
 
   if (isChecking) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-        <div className="text-center space-y-2">
-          <p className="text-lg font-semibold">Loading...</p>
-        </div>
-      </div>
-    );
+    return <AuthLoading />;
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        {hasValidReferral && (
-          <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
-            You&apos;ve been referred! Get 50% off your first month.
-          </div>
-        )}
-        <SignUpForm />
-      </div>
-    </div>
+    <AuthShell>
+      {hasValidReferral && (
+        <div className="mb-4 rounded-surface border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-800">
+          You&apos;ve been referred! Get 50% off your first month.
+        </div>
+      )}
+      <SignUpForm />
+    </AuthShell>
   );
 }
 
@@ -148,11 +141,7 @@ export default function SignUpPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-          <div className="text-center space-y-2">
-            <p className="text-lg font-semibold">Loading...</p>
-          </div>
-        </div>
+        <AuthLoading />
       }
     >
       <SignUpContent />

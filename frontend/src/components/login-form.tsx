@@ -7,7 +7,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +20,7 @@ import { getPostAuthRedirect } from "@/lib/onboarding-routing";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 
 import Image from "next/image";
+import Link from "next/link";
 
 export function LoginForm({
   checkoutSessionId = null,
@@ -123,20 +123,22 @@ export function LoginForm({
   };
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">Welcome back</CardTitle>
-          <CardDescription>Login with your Google account</CardDescription>
+    <div className={cn("flex flex-col gap-5", className)} {...props}>
+      <Card className="border-warm-border bg-warm-raised shadow-raised">
+        <CardHeader className="space-y-1 px-5 pb-4 pt-5 text-center sm:px-6 sm:pt-6">
+          <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
+            Welcome back
+          </h1>
+          <CardDescription>Sign in to continue to your leads</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailLogin}>
-            <div className="grid gap-6">
+            <div className="grid gap-5">
               <div className="flex flex-col gap-4">
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full"
+                  className="w-full border-warm-border bg-white hover:bg-warm"
                   onClick={handleGoogleLogin}
                   disabled={loading}
                 >
@@ -147,7 +149,7 @@ export function LoginForm({
                     height={16}
                     className="h-4 w-4 object-contain"
                   />
-                  Login with Google
+                  Sign in with Google
                 </Button>
               </div>
               <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
@@ -168,51 +170,61 @@ export function LoginForm({
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     placeholder="m@example.com"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={loading}
+                    className="bg-white"
                   />
                 </div>
                 <div className="grid gap-2">
                   <div className="flex items-center">
                     <Label htmlFor="password">Password</Label>
-                    <a
+                    <Link
                       href="/sign-in?reset=1"
                       className="ml-auto text-sm underline-offset-4 hover:underline"
                     >
                       Forgot your password?
-                    </a>
+                    </Link>
                   </div>
                   <Input
                     id="password"
+                    name="password"
                     type="password"
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
+                    className="bg-white"
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
+                <Button
+                  type="submit"
+                  className="w-full bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:ring-brand"
+                  disabled={loading}
+                >
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Login
+                  Sign in
                 </Button>
               </div>
               <div className="text-center text-sm">
                 Don&apos;t have an account?{" "}
-                <a href="/sign-up" className="underline underline-offset-4">
+                <Link href="/sign-up" className="underline underline-offset-4">
                   Sign up
-                </a>
+                </Link>
               </div>
             </div>
           </form>
         </CardContent>
       </Card>
       <div className="text-balance text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 [&_a]:hover:text-primary  ">
-        By clicking continue, you agree to our <a href="/privacy-policy">Terms of Service</a>{" "}
-        and <a href="/privacy-policy">Privacy Policy</a>.
+        By continuing, you agree to our <Link href="/privacy-policy">Terms of Service</Link>{" "}
+        and <Link href="/privacy-policy">Privacy Policy</Link>.
       </div>
     </div>
   );

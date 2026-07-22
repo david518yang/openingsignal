@@ -6,6 +6,7 @@ import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
+import { AuthLoading, AuthShell } from "@/components/auth-shell";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -98,23 +99,15 @@ export default function SignInPage() {
   }, [router, nextUrl, checkoutSessionId, checkoutActivation]);
 
   if (isChecking) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-        <div className="text-center space-y-2">
-          <p className="text-lg font-semibold">Loading...</p>
-        </div>
-      </div>
-    );
+    return <AuthLoading />;
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <LoginForm
-          checkoutSessionId={checkoutSessionId}
-          checkoutActivation={checkoutActivation}
-        />
-      </div>
-    </div>
+    <AuthShell>
+      <LoginForm
+        checkoutSessionId={checkoutSessionId}
+        checkoutActivation={checkoutActivation}
+      />
+    </AuthShell>
   );
 }
