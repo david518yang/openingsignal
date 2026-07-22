@@ -5,8 +5,8 @@ import Image from "next/image";
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
-  ChevronUp,
+  Minus,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -371,39 +371,37 @@ export default function PricingCard({
             {loading ? "..." : `Switch to ${isAnnual ? "annual" : "monthly"}`}
           </Button>
         ) : isTeam ? (
-          <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2">
-            <div className="grid h-9 grid-cols-[3.15rem_minmax(0,1fr)] overflow-hidden rounded-[0.7rem] bg-[#17211c] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]">
+          <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+            <div className="grid h-10 grid-cols-[6rem_minmax(0,1fr)] overflow-hidden rounded-[0.7rem] bg-[#17211c] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]">
               <div
                 role="group"
                 aria-label="Team seats"
-                className="grid min-w-0 grid-cols-[1.8rem_1.35rem] items-stretch border-r border-white/15"
+                className="grid min-w-0 grid-cols-[2rem_2rem_2rem] items-stretch border-r border-white/15"
               >
+                <button
+                  type="button"
+                  onClick={() => updateTeamSeats(seats - 1)}
+                  disabled={seats <= minTeamSeats}
+                  aria-label="Decrease team seats"
+                  className="flex items-center justify-center text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
+                >
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
                 <span
                   aria-live="polite"
-                  className="flex items-center justify-center text-sm font-semibold tabular-nums"
+                  className="flex items-center justify-center border-x border-white/15 text-sm font-semibold tabular-nums"
                 >
                   {seats}
                 </span>
-                <span className="grid border-l border-white/15">
-                  <button
-                    type="button"
-                    onClick={() => updateTeamSeats(seats + 1)}
-                    disabled={seats >= maxTeamSeats}
-                    aria-label="Increase team seats"
-                    className="flex items-center justify-center text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateTeamSeats(seats - 1)}
-                    disabled={seats <= minTeamSeats}
-                    aria-label="Decrease team seats"
-                    className="flex items-center justify-center border-t border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </span>
+                <button
+                  type="button"
+                  onClick={() => updateTeamSeats(seats + 1)}
+                  disabled={seats >= maxTeamSeats}
+                  aria-label="Increase team seats"
+                  className="flex items-center justify-center text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
               <button
                 type="button"

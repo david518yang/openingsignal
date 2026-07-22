@@ -7,7 +7,6 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +21,7 @@ import { useTrackOnMount } from "@/hooks/useTrackEvent";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 
 import Image from "next/image";
+import Link from "next/link";
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -162,22 +162,24 @@ export function SignUpForm({
   };
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">Create an account</CardTitle>
+    <div className={cn("flex flex-col gap-5", className)} {...props}>
+      <Card className="border-warm-border bg-warm-raised shadow-raised">
+        <CardHeader className="space-y-1 px-5 pb-4 pt-5 text-center sm:px-6 sm:pt-6">
+          <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
+            Create an account
+          </h1>
           <CardDescription>
-            Enter your email below to create your account
+            Start finding restaurant openings in your territory
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailSignUp}>
-            <div className="grid gap-6">
+            <div className="grid gap-5">
               <div className="flex flex-col gap-4">
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full"
+                  className="w-full border-warm-border bg-white hover:bg-warm"
                   onClick={handleGoogleLogin}
                   disabled={loading}
                 >
@@ -209,43 +211,53 @@ export function SignUpForm({
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     placeholder="m@example.com"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={loading}
+                    className="bg-white"
                   />
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="password">Password</Label>
                   <Input
                     id="password"
+                    name="password"
                     type="password"
+                    autoComplete="new-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
+                    className="bg-white"
                   />
                 </div>
-                <Button type="submit" className="w-full" disabled={loading}>
+                <Button
+                  type="submit"
+                  className="w-full bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:ring-brand"
+                  disabled={loading}
+                >
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Sign Up
+                  Sign up
                 </Button>
               </div>
               <div className="text-center text-sm">
                 Already have an account?{" "}
-                <a href="/sign-in" className="underline underline-offset-4">
+                <Link href="/sign-in" className="underline underline-offset-4">
                   Sign in
-                </a>
+                </Link>
               </div>
             </div>
           </form>
         </CardContent>
       </Card>
       <div className="text-balance text-center text-xs text-muted-foreground [&_a]:underline [&_a]:underline-offset-4 [&_a]:hover:text-primary  ">
-        By clicking continue, you agree to our <a href="#">Terms of Service</a>{" "}
-        and <a href="/privacy-policy">Privacy Policy</a>.
+        By continuing, you agree to our <Link href="/privacy-policy">Terms of Service</Link>{" "}
+        and <Link href="/privacy-policy">Privacy Policy</Link>.
       </div>
     </div>
   );
