@@ -21,7 +21,17 @@ const config: Config = {
   		}
   	},
   	extend: {
-  		colors: {
+		colors: {
+			brand: {
+				DEFAULT: 'hsl(var(--brand))',
+				foreground: 'hsl(var(--brand-foreground))',
+				ink: 'hsl(var(--brand-ink))'
+			},
+			warm: {
+				DEFAULT: 'hsl(var(--surface-warm))',
+				raised: 'hsl(var(--surface-warm-raised))',
+				border: 'hsl(var(--border-warm))'
+			},
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
@@ -65,11 +75,26 @@ const config: Config = {
   				'5': 'hsl(var(--chart-5))'
   			}
   		},
-  		borderRadius: {
-  			lg: 'var(--radius)',
-  			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
-  		},
+		borderRadius: {
+			lg: 'var(--radius-surface)',
+			md: 'calc(var(--radius) - 2px)',
+			sm: 'calc(var(--radius) - 4px)',
+			control: 'var(--radius-control)',
+			surface: 'var(--radius-surface)',
+			overlay: 'var(--radius-overlay)'
+		},
+		boxShadow: {
+			surface: 'var(--shadow-surface)',
+			raised: 'var(--shadow-raised)',
+			overlay: 'var(--shadow-overlay)'
+		},
+		transitionDuration: {
+			fast: 'var(--duration-fast)',
+			standard: 'var(--duration-standard)'
+		},
+		transitionTimingFunction: {
+			standard: 'var(--ease-standard)'
+		},
   		keyframes: {
   			'accordion-down': {
   				from: {
