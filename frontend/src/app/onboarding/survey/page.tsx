@@ -325,7 +325,7 @@ function SurveyContent() {
         supabase
           .from("profiles")
           .select(
-            "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes",
+            "tier, team_id, subscription_status, full_name, job_position, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes",
           )
           .eq("user_id", session.user.id)
           .maybeSingle(),
@@ -344,12 +344,14 @@ function SurveyContent() {
         ...parseResponseObject(responseProfile?.onboarding_survey_responses),
       };
       setFullName(
-        parseResponseString(savedResponses.full_name) ||
+        parseResponseString(profile?.full_name) ||
+          parseResponseString(savedResponses.full_name) ||
           parseResponseString(userMetadata.full_name) ||
           parseResponseString(userMetadata.name),
       );
       setJobPosition(
-        parseResponseString(savedResponses.job_position) ||
+        parseResponseString(profile?.job_position) ||
+          parseResponseString(savedResponses.job_position) ||
           parseResponseString(userMetadata.job_position) ||
           parseResponseString(userMetadata.job_title),
       );
