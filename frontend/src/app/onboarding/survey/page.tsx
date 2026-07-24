@@ -23,6 +23,7 @@ import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import CompanySelect from "@/components/onboarding/CompanySelect";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
 import { hasPaidAccess } from "@/lib/onboarding-routing";
@@ -33,12 +34,14 @@ import type { Session } from "@supabase/supabase-js";
 type Option = {
   id: string;
   label: string;
+  description?: string;
 };
 
 type CheckoutTier = "pro" | "max" | "team";
 type BillingCycle = "monthly" | "annual";
 
 type StepId =
+  | "profile"
   | "company"
   | "territory"
   | "industry"
@@ -62,27 +65,47 @@ const INDUSTRY_OPTIONS: Option[] = [
 ];
 
 const TIMING_OPTIONS: Option[] = [
-  { id: "initial-filing", label: "Initial filing" },
-  { id: "permitting", label: "Permitting" },
-  { id: "buildout", label: "Buildout" },
-  { id: "pre-open", label: "Pre open" },
-  { id: "newly-operational", label: "Newly operational" },
+  {
+    id: "initial-filing",
+    label: "Initial filing",
+  },
+  {
+    id: "permitting",
+    label: "Permitting",
+  },
+  {
+    id: "buildout",
+    label: "Buildout",
+  },
+  {
+    id: "pre-open",
+    label: "Pre open",
+  },
+  {
+    id: "newly-operational",
+    label: "Newly operational",
+  },
 ];
 
 const STEPS: Step[] = [
   {
-    id: "company",
+    id: "profile",
     eyebrow: "Step 1",
+    title: "What's your name and job position?",
+  },
+  {
+    id: "company",
+    eyebrow: "Step 2",
     title: "What company do you work at?",
   },
   {
     id: "territory",
-    eyebrow: "Step 2",
+    eyebrow: "Step 3",
     title: "What ZIP codes do you want us to monitor?",
   },
   {
     id: "industry",
-    eyebrow: "Step 3",
+    eyebrow: "Step 4",
     title: "What do you sell?",
   },
   {
@@ -107,10 +130,30 @@ function parseZipCodes(input: string): string[] {
 }
 
 function parseStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
-    .filter(Boolean);
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
+      .filter(Boolean);
+  }
+
+  if (typeof value === "string" && value.trim()) {
+    try {
+      return parseStringArray(JSON.parse(value));
+    } catch {
+      return [value.trim()];
+    }
+  }
+
+  return [];
+}
+
+function parseResponseObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
+}
+
+function parseResponseString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function normalizeCheckoutTier(value: string | null): CheckoutTier {
@@ -159,10 +202,22 @@ function OptionGrid({
             ].join(" ")}
             aria-pressed={isSelected}
           >
-            <span className="min-w-0">{option.label}</span>
+            <span className="min-w-0">
+              <span className="block">{option.label}</span>
+              {option.description ? (
+                <span
+                  className={[
+                    "mt-0.5 block text-xs font-medium leading-5",
+                    isSelected ? "text-[#2d765d]" : "text-[#60675c]",
+                  ].join(" ")}
+                >
+                  {option.description}
+                </span>
+              ) : null}
+            </span>
             <span
               className={[
-                "flex h-5 w-5 shrink-0 items-center justify-center border",
+                "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
                 isSquare ? "rounded-[0.2rem]" : "rounded-full",
                 isSelected
                   ? "border-[#10B981] bg-[#10B981] text-white"
@@ -192,6 +247,8 @@ function SurveyContent() {
   const [isCheckingSession, setIsCheckingSession] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
+  const [fullName, setFullName] = useState("");
+  const [jobPosition, setJobPosition] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [zipCodes, setZipCodes] = useState("");
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
@@ -206,6 +263,8 @@ function SurveyContent() {
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
   const setupLabel = intent === "paid" ? "Account setup" : "Quick trial setup";
   const canSubmit =
+    fullName.trim().length > 1 &&
+    jobPosition.trim().length > 1 &&
     companyName.trim().length > 1 &&
     parsedZips.length > 0 &&
     selectedIndustries.length > 0 &&
@@ -223,6 +282,9 @@ function SurveyContent() {
   };
 
   const canContinue = (() => {
+    if (currentStep.id === "profile") {
+      return fullName.trim().length > 1 && jobPosition.trim().length > 1;
+    }
     if (currentStep.id === "company") return companyName.trim().length > 1;
     if (currentStep.id === "territory") return parsedZips.length > 0;
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
@@ -259,16 +321,38 @@ function SurveyContent() {
 
       setSession(session);
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select(
-          "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes, subscription_cancel_at",
-        )
-        .eq("user_id", session.user.id)
-        .maybeSingle();
+      const [{ data: profile }, { data: responseProfile }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select(
+            "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes",
+          )
+          .eq("user_id", session.user.id)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("onboarding_survey_responses")
+          .eq("user_id", session.user.id)
+          .maybeSingle(),
+      ]);
 
       setHasActiveAccess(hasPaidAccess(profile));
       setIsDirectCheckout(profile?.unlimited_zipcodes === true);
+      const userMetadata = parseResponseObject(session.user.user_metadata);
+      const savedResponses = {
+        ...parseResponseObject(userMetadata.onboarding_survey_responses),
+        ...parseResponseObject(responseProfile?.onboarding_survey_responses),
+      };
+      setFullName(
+        parseResponseString(savedResponses.full_name) ||
+          parseResponseString(userMetadata.full_name) ||
+          parseResponseString(userMetadata.name),
+      );
+      setJobPosition(
+        parseResponseString(savedResponses.job_position) ||
+          parseResponseString(userMetadata.job_position) ||
+          parseResponseString(userMetadata.job_title),
+      );
       setCompanyName(
         typeof profile?.company_name === "string" ? profile.company_name : "",
       );
@@ -322,6 +406,8 @@ function SurveyContent() {
           Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
+          full_name: fullName.trim(),
+          job_position: jobPosition.trim(),
           company_name: companyName.trim(),
           industry: selectedIndustries,
           lead_timing: selectedTimings,
@@ -329,6 +415,14 @@ function SurveyContent() {
           intent,
           plan,
           source: isDirectCheckout ? "direct_checkout_survey" : "pre_checkout_survey",
+          survey_responses: {
+            full_name: fullName.trim(),
+            job_position: jobPosition.trim(),
+            company_name: companyName.trim(),
+            industry: selectedIndustries,
+            lead_timing: selectedTimings,
+            zipcodes: parsedZips,
+          },
         }),
       });
 
@@ -419,6 +513,45 @@ function SurveyContent() {
 
   const renderStep = () => {
     switch (currentStep.id) {
+      case "profile":
+        return (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="full-name" className="font-semibold">
+                Name
+              </Label>
+              <Input
+                id="full-name"
+                name="full_name"
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                placeholder="Jane Smith"
+                autoComplete="name"
+                maxLength={120}
+                disabled={isSubmitting}
+                required
+                className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white px-4 text-base shadow-sm"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="job-position" className="font-semibold">
+                Job position
+              </Label>
+              <Input
+                id="job-position"
+                name="job_position"
+                value={jobPosition}
+                onChange={(event) => setJobPosition(event.target.value)}
+                placeholder="Sales manager"
+                autoComplete="organization-title"
+                maxLength={120}
+                disabled={isSubmitting}
+                required
+                className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white px-4 text-base shadow-sm"
+              />
+            </div>
+          </div>
+        );
       case "company":
         return (
           <div className="grid gap-2">
