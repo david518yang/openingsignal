@@ -180,3 +180,74 @@ describe("buildSummary — precedence", () => {
     assertCustomerSafe(summary);
   });
 });
+
+describe("buildSummary — health plan check evidence", () => {
+  const planCheck = (businessName: string) => ({
+    evidence: {
+      health_plan_check: {
+        found: true,
+        record: {
+          business_name: businessName,
+          record_id: "SR0883577",
+          due_date: "2026-05-07T00:00:00.000",
+          city: "SAN JOSE",
+        },
+      },
+    },
+  });
+
+  test("a matching plan check produces real copy instead of a bare stub", () => {
+    // Regression: 9 display-eligible leads in one territory rendered only
+    // "Korean bakery chain lead in San Jose." while holding an approved county
+    // plan check — the strongest pre-open signal we carry.
+    const summary = summaryFor(
+      lead({ restaurant_name: "Tous Les Jours", ...planCheck("E-TOUS LES JOURS TENANT IMPROVEMENT") })
+    );
+    assert.match(summary, /county health plan check/);
+    assert.match(summary, /SR0883577/);
+    assertCustomerSafe(summary);
+  });
+
+  test("a plan check for a different record is NOT used", () => {
+    // Iniburger's address matched a "TANKLESS WATER HEATER" plan check. Using it
+    // would describe a water heater as a restaurant.
+    const summary = summaryFor(
+      lead({ restaurant_name: "Iniburger", ...planCheck("TANKLESS WATER HEATER") })
+    );
+    assert.doesNotMatch(summary, /plan check/i);
+    assertCustomerSafe(summary);
+  });
+
+  test("permit-form noise words alone do not count as a name match", () => {
+    const summary = summaryFor(
+      lead({ restaurant_name: "Cane Corner", ...planCheck("RTI TENANT IMPROVEMENT NEW RESTAURANT") })
+    );
+    assert.doesNotMatch(summary, /plan check/i);
+  });
+});
+
+describe("establishment type sanitisation", () => {
+  for (const label of [
+    "Unknown - no evidence",
+    "Unclear — no evidence of format",
+    "N/A",
+    "unspecified",
+  ]) {
+    test(`"${label}" never reaches the customer sentence`, () => {
+      const summary = summaryFor(
+        lead({ lead_analysis_json: { establishment_type_label: label } }),
+        "Pre-open"
+      );
+      assert.doesNotMatch(summary, /unknown|unclear|no evidence|n\/a|unspecified/i);
+      assertCustomerSafe(summary);
+    });
+  }
+
+  test("a real concept label is preserved", () => {
+    const summary = summaryFor(
+      lead({ lead_analysis_json: { establishment_type_label: "gelato shop" } }),
+      "Pre-open"
+    );
+    assert.match(summary, /gelato shop/i);
+  });
+});

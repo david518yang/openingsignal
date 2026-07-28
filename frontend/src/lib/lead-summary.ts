@@ -239,6 +239,76 @@ function formatBriefDate(value: unknown): string | null {
  * Positive, evidence-grounded copy assembled from signals we actually hold.
  * Never asserts anything about absence.
  */
+/**
+ * `establishment_type_label` is written by the analyzer and is only sometimes a
+ * real concept label. When the analyzer could not classify the venue it writes
+ * its own uncertainty into the field — "Unknown - no evidence", "Unclear — no
+ * evidence of format" — and that string was being spliced straight into the
+ * customer sentence ("a pre-open unknown - no evidence lead in San Jose").
+ * Treat those as absent so the caller falls back to a neutral noun.
+ */
+function cleanEstablishmentType(value: unknown): string | null {
+  const label = toCleanString(value);
+  if (!label) return null;
+  if (/\b(unknown|unclear|unidentified|undetermined|n\/?a|tbd|none|not\s+\w+)\b/i.test(label)) {
+    return null;
+  }
+  if (/no\s+evidence|no\s+data|cannot|unspecified|placeholder/i.test(label)) return null;
+  return label;
+}
+
+/**
+ * A county health plan check is one of the strongest pre-open signals we hold:
+ * a kitchen cannot open without clearing it. But the record is filed against a
+ * permit description, not a brand — values look like "E-TOUS LES JOURS TENANT
+ * IMPROVEMENT", "RTI BAOBAE EXPRESS", or, when the scraper matched the wrong
+ * record for the address, "TANKLESS WATER HEATER". So we only use it when the
+ * record's business name still shares a real token with the lead name;
+ * otherwise we would describe a water heater as a restaurant.
+ */
+function getMatchingHealthPlanCheck(
+  restaurant: Restaurant,
+  leadName: string
+): { recordId: string | null; date: string | null } | null {
+  const evidence = asRecord(restaurant.evidence);
+  const entry = asRecord(evidence.health_plan_check);
+  if (entry.found !== true) return null;
+
+  const record = asRecord(entry.record);
+  const recordName = toCleanString(record.business_name) ?? "";
+  if (!recordName) return null;
+
+  const tokens = (value: string): Set<string> => {
+    const stop = new Set([
+      "the", "and", "tenant", "improvement", "rti", "ti", "new", "restaurant",
+      "cafe", "kitchen", "inc", "llc", "co", "san", "jose", "santa", "clara",
+      "sunnyvale", "remodel", "buildout", "build",
+    ]);
+    return new Set(
+      value
+        .toLowerCase()
+        .replace(/^e-/, " ")
+        .split(/[^a-z0-9]+/)
+        .filter((token) => token.length > 2 && !stop.has(token))
+    );
+  };
+
+  const recordTokens = tokens(recordName);
+  const leadTokens = tokens(leadName);
+  if (recordTokens.size === 0 || leadTokens.size === 0) return null;
+
+  let overlap = false;
+  leadTokens.forEach((token) => {
+    if (recordTokens.has(token)) overlap = true;
+  });
+  if (!overlap) return null;
+
+  return {
+    recordId: toCleanString(record.record_id),
+    date: formatBriefDate(record.due_date ?? record.received_date ?? entry.collected_at),
+  };
+}
+
 export function buildEvidenceBackedSummary(
   restaurant: Restaurant,
   evidenceSignals: string[]
@@ -249,9 +319,9 @@ export function buildEvidenceBackedSummary(
   const name = getStoredName(restaurant);
   const city = restaurant.city ? ` in ${restaurant.city}` : "";
   const type =
-    toCleanString(leadAnalysis.establishment_type_label) ||
-    toCleanString(restaurant.restaurant_type) ||
-    "restaurant";
+    cleanEstablishmentType(leadAnalysis.establishment_type_label) ||
+    cleanEstablishmentType(restaurant.restaurant_type) ||
+    "food & beverage";
   const businessLicense = asRecord(evidence.business_license);
 
   if (abcLicense) {
@@ -277,6 +347,20 @@ export function buildEvidenceBackedSummary(
         ? ` Additional support comes from ${extraSignals.join(" and ").toLowerCase()}.`
         : "";
     return `${name} is a strong pre-open lead${city}: the operator has a pending California ABC application${typeClause}${dateClause}, which is a concrete near-term opening signal. This looks actionable for outreach while licensing is still in process.${corroboration}`;
+  }
+
+  const planCheck = getMatchingHealthPlanCheck(restaurant, name);
+  if (planCheck) {
+    const dateClause = planCheck.date ? ` dated ${planCheck.date}` : "";
+    const idClause = planCheck.recordId ? ` (record ${planCheck.recordId})` : "";
+    const extraSignals = evidenceSignals
+      .filter((signal) => !/health/i.test(signal))
+      .slice(0, 2);
+    const corroboration =
+      extraSignals.length > 0
+        ? ` It is corroborated by ${extraSignals.join(" and ").toLowerCase()} evidence.`
+        : "";
+    return `${name} is a pre-open ${type.toLowerCase()} lead${city} backed by a county health plan check${idClause}${dateClause} — the food-facility review a new kitchen must clear before it can open. A plan check on file means the build-out is committed and equipment decisions are live, so this is a well-timed lead to work.${corroboration}`;
   }
 
   if (Object.keys(businessLicense).length > 0) {
@@ -313,10 +397,11 @@ function buildNeutralSummary(
 ): string {
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const type =
-    toCleanString(leadAnalysis.establishment_type_label) ||
+    cleanEstablishmentType(leadAnalysis.establishment_type_label) ||
     (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
-      ? restaurant.restaurant_type
-      : "restaurant");
+      ? cleanEstablishmentType(restaurant.restaurant_type)
+      : null) ||
+    "food & beverage";
   const city = restaurant.city ? ` in ${restaurant.city}` : "";
   const evidence =
     evidenceSignals.length > 0
