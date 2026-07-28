@@ -10,6 +10,7 @@ import type {
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
+import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { RestaurantEmails } from "../RestaurantEmails";
@@ -5690,7 +5691,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const openingAnalysis = evidence?.opening_analysis;
   if (openingAnalysis && typeof openingAnalysis === "object" && openingAnalysis.status) {
     const oaStatus = openingAnalysis.status;
-    const oaReasoning = openingAnalysis.reasoning;
+    // Analyst reasoning is LLM scratch: it is where "no positive evidence" /
+    // "assessed as non-viable" / rule-code phrasing lives. Show it only when it
+    // survives the customer-text sanitizer; otherwise omit the paragraph and
+    // let the status badge and key signals speak for themselves.
+    const oaReasoning = sanitizeCustomerAnalysisText(openingAnalysis.reasoning);
     const oaConfidence = openingAnalysis.confidence;
     const oaKeySignals: string[] = Array.isArray(openingAnalysis.key_signals) ? openingAnalysis.key_signals : [];
     const oaAnalyzedAt = openingAnalysis.analyzed_at;
@@ -5731,9 +5736,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Manual Audit ---
   const manualAudit = evidence?.manual_audit;
-  if (manualAudit && typeof manualAudit === "object" && (manualAudit.notes || manualAudit.status)) {
+  // Manual-audit notes are written by internal reviewers and routinely carry
+  // workflow ids, rule codes and kill-guard language ("FALSE KILL REVERSED",
+  // "absence-of-evidence sweep"). Sanitize before deciding whether the card has
+  // anything to say, so suppressed notes don't leave an empty card behind.
+  const maNotes = manualAudit && typeof manualAudit === "object"
+    ? sanitizeCustomerAnalysisText(manualAudit.notes)
+    : null;
+  if (manualAudit && typeof manualAudit === "object" && (maNotes || manualAudit.status)) {
     const maStatus = manualAudit.status;
-    const maNotes = manualAudit.notes;
     const maDate = manualAudit.date;
     const maVerifiedBy = manualAudit.verified_by;
 
