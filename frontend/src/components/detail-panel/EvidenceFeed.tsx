@@ -21,8 +21,19 @@ import {
   getCaseTypeLabel,
   getCaseDeterminationStyle,
   getSourceIconAndDomain,
+  matchesStatusWord,
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
+import {
+  aliasesForBucket,
+  baseSource,
+  bucketForSource,
+  coerceEvidenceDate,
+  isNonDisplaySource,
+  portalLabel,
+  BUCKET_LABEL,
+  type EvidenceBucket,
+} from "./evidenceSourceBuckets";
 import {
   extractSocialHandle as extractGuardedSocialHandle,
   socialPlatformForUrl,
@@ -999,20 +1010,25 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
   const meta = item.secondaryMeta?.filter(Boolean) ?? [];
   const missing = item.missingFields?.filter(Boolean) ?? [];
+  // `links` render as visible chips so the reader can see WHICH portal issued
+  // the record. The header icon keeps its own per-source deep link.
   const links = item.links?.filter((link) => link.url) ?? [];
-  const primaryLink = links[0]
-    ? { url: links[0].url, label: links[0].label }
-    : sourceHeaderLink(item.source, item.record);
-  const remainingLinks = links.slice(primaryLink && links[0]?.url === primaryLink.url ? 1 : 0);
+  const primaryLink = sourceHeaderLink(item.source, item.record);
+
+  // One rhythm for the whole card. Each block used to set its own `mt-*`, so
+  // the gap between two lines depended on which optional fields happened to
+  // be present and sparse records rendered with visible dead space.
+  const hasFactRow = Boolean(item.identifier || item.status || chips.length);
 
   return (
-    <div key={item.key}>
+    <div key={item.key} className="space-y-1.5">
       <CardHeader icon={item.icon} title={item.title} date={item.date} link={primaryLink} />
       {item.headline && (
-        <p className="mb-1 text-sm font-medium leading-snug text-slate-950">
+        <p className="text-sm font-medium leading-snug text-slate-950">
           {item.headline}
         </p>
       )}
+      {hasFactRow && (
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         {item.identifier && (
           <span className="font-mono font-medium text-slate-950">
@@ -1038,13 +1054,14 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           </span>
         ))}
       </div>
+      )}
       {item.summary && (
-        <p className="mt-1 text-[11px] font-medium leading-relaxed text-slate-800">
+        <p className="text-[11px] font-medium leading-relaxed text-slate-800">
           {item.summary}
         </p>
       )}
       {metrics.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[10px]">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[10px]">
           {metrics.map((metric) => (
             <span key={`${item.key}-${metric.label}`} className="inline-flex items-baseline gap-1">
               <span className="text-slate-400">{metric.label}</span>
@@ -1061,35 +1078,39 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           ))}
         </div>
       )}
-      {item.address && (
-        <p className="mt-1.5 flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
-          <MapPin className="h-3 w-3 flex-shrink-0 text-slate-400" />
-          <span className="truncate">{item.address}</span>
-        </p>
-      )}
-      {item.actor && (
-        <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[11px] text-slate-500">
-          <User className="h-3 w-3 flex-shrink-0 text-slate-400" />
-          <span className="truncate">
-            {item.actorLabel ?? "Contact"}: {item.actor}
-          </span>
-        </p>
+      {(item.address || item.actor) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+          {item.address && (
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+              <MapPin className="h-3 w-3 flex-shrink-0 text-slate-400" />
+              <span className="truncate">{item.address}</span>
+            </span>
+          )}
+          {item.actor && (
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+              <User className="h-3 w-3 flex-shrink-0 text-slate-400" />
+              <span className="truncate">
+                {item.actorLabel ?? "Contact"}: {item.actor}
+              </span>
+            </span>
+          )}
+        </div>
       )}
       {item.description && <ExpandableDescription text={item.description} />}
       {meta.length > 0 && (
-        <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+        <p className="text-[10px] leading-relaxed text-slate-400">
           {meta.join(" · ")}
         </p>
       )}
       {missing.length > 0 && (
-        <p className="mt-1.5 flex items-center gap-1 text-[10px] text-amber-700">
+        <p className="flex items-center gap-1 text-[10px] text-amber-700">
           <AlertTriangle className="h-3 w-3 flex-shrink-0" />
           <span>Source missing {missing.slice(0, 3).join(", ")}</span>
         </p>
       )}
-      {remainingLinks.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {remainingLinks.map((link) => (
+      {links.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {links.map((link) => (
             <a
               key={`${item.key}-${link.url}`}
               href={link.url}
@@ -1454,6 +1475,213 @@ function pushRegulatoryCard(
     sortOrder,
     render: () => <RegulatoryEvidenceCard item={item} />,
   });
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ *  Bucketed fallback rendering
+ *
+ *  Every hand-written branch below reads one named evidence key. Sources
+ *  without a branch used to reach the client inside `restaurant.evidence`
+ *  and render nothing. These helpers give them a card built from their
+ *  bucket (see ./evidenceSourceBuckets.ts), so a new scraper is visible the
+ *  day it lands instead of the day someone writes a card for it.
+ *  ───────────────────────────────────────────────────────────────────── */
+
+/** Evidence keys with a hand-written card above. Kept in one place so the
+ *  fallback pass can skip exactly what is already rendered. */
+const HANDWRITTEN_EVIDENCE_KEYS: ReadonlySet<string> = new Set([
+  "abc_licenses", "building_permits", "burbank_econdev", "business_license",
+  "ca_sos", "ceqa_cup", "cub_entitlement", "fbn_filing", "glendale_decision_letter",
+  "google_maps", "gov_decision_letter", "gov_record", "health_inspection",
+  "instagram", "instagram_analysis", "instagram_community_feed", "job_postings",
+  "la_city_planning_case", "la_city_planning_hearing", "manual_audit",
+  "media_feed", "opening_analysis", "plan_check", "planning_entitlement",
+  "press_coverage", "pv_blogs", "sb_county_official", "sd_city_dev_permit",
+  "sd_county_deh_aca", "sd_deh_permit", "web_presence", "web_research",
+  "website", "yelp_listing",
+]);
+
+const BUCKET_ICONS: Record<EvidenceBucket, React.ComponentType<{ className?: string }>> = {
+  plan_check: ClipboardCheck,
+  alcohol_license: Wine,
+  health_permit: HeartPulse,
+  building_permit: HardHat,
+  planning: Gavel,
+  business_license: Store,
+  business_entity: FileText,
+  economic_program: Building2,
+  tenant_directory: MapPin,
+  press_media: Newspaper,
+  social: Instagram,
+  web_presence: Globe2,
+  other: ScrollText,
+};
+
+const BUCKET_SORT_ORDER: Record<EvidenceBucket, number> = {
+  plan_check: 1, building_permit: 1, health_permit: 1, alcohol_license: 1,
+  planning: 2, business_license: 2, business_entity: 2, economic_program: 2,
+  press_media: 3, tenant_directory: 4, social: 5, web_presence: 6, other: 7,
+};
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Case-insensitive field index — portals disagree on casing (`Date_Issued`
+ *  vs `date_issued`), so index once per record and probe lowercased. */
+function lowercaseFieldIndex(
+  record: Record<string, unknown>
+): Map<string, unknown> {
+  const index = new Map<string, unknown>();
+  for (const [key, value] of Object.entries(record)) {
+    index.set(key.toLowerCase(), value);
+  }
+  return index;
+}
+
+/** First alias present on the record, as raw value — date coercion needs to
+ *  see numbers, so stringification happens at the call site. */
+function lookupAliasRaw(index: Map<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) {
+    const value = index.get(key.toLowerCase());
+    if (value !== null && value !== undefined && value !== "") return value;
+  }
+  return null;
+}
+
+function lookupAlias(index: Map<string, unknown>, keys: string[]): string | null {
+  for (const key of keys) {
+    const value = toDisplayValue(index.get(key.toLowerCase()));
+    if (value) return value;
+  }
+  return null;
+}
+
+/** Sub-record arrays a payload may wrap its real rows in. */
+const BUCKET_ROW_KEYS = ["license_rows", "permits", "records", "rows", "items"];
+
+function collectBucketRecords(payload: unknown): Record<string, unknown>[] {
+  if (Array.isArray(payload)) {
+    return payload.filter(isPlainRecord).slice(0, 3);
+  }
+  if (!isPlainRecord(payload)) return [];
+  const merged = isPlainRecord(payload.record)
+    ? { ...payload, ...payload.record }
+    : payload;
+  for (const key of BUCKET_ROW_KEYS) {
+    const rows = merged[key];
+    if (Array.isArray(rows) && rows.some(isPlainRecord)) {
+      const { [key]: _rows, ...parent } = merged;
+      return rows
+        .filter(isPlainRecord)
+        .slice(0, 3)
+        .map((row) => ({ ...parent, ...row }));
+    }
+  }
+  return [merged];
+}
+
+function bucketedRecordUrl(source: string, record: Record<string, unknown>): string | null {
+  return (
+    sourceRecordUrl(baseSource(source), record) ??
+    firstDisplayValue(
+      record.detail_url,
+      record.source_url,
+      record.url,
+      record.article_url,
+      record.profile_url,
+      record.link
+    )
+  );
+}
+
+function normalizeBucketedRecord(
+  source: string,
+  record: Record<string, unknown>,
+  index: number
+): NormalizedRegulatoryEvidence | null {
+  // A negative probe ("we looked, found nothing") is not customer evidence.
+  if (record.found === false || record.found === "false") return null;
+
+  const bucket = bucketForSource(source);
+  const aliases = aliasesForBucket(bucket);
+  const fields = lowercaseFieldIndex(record);
+
+  // The card is titled by department ("Building Permit"), not by city. The
+  // jurisdiction belongs on the portal link, where it tells the reader where
+  // the record actually lives.
+  const title = BUCKET_LABEL[bucket];
+  const portal = portalLabel(source, record);
+
+  const headline = lookupAlias(fields, aliases.headline);
+  const identifier = lookupAlias(fields, aliases.identifier);
+  const status = lookupAlias(fields, aliases.status);
+  const date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date));
+  const description = lookupAlias(fields, aliases.description);
+  const actor = lookupAlias(fields, aliases.actor);
+
+  // Nothing worth a card — a bare `{found: true, freshness_state: "fresh"}`
+  // stub would otherwise render an empty box.
+  if (!headline && !identifier && !date && !description) return null;
+
+  const address = addressFromRecord(record, [
+    "address", "site_location", "work_location", "facility_address",
+    "street_address", "formatted_address", "resolved_address", "location",
+  ]);
+
+  const chips = compactRegulatoryChips([
+    record.permit_type ? { label: String(record.permit_type), tone: "slate" } : null,
+    record.license_type ? { label: String(record.license_type), tone: "slate" } : null,
+    record.business_type ? { label: String(record.business_type), tone: "slate" } : null,
+    record.record_type ? { label: String(record.record_type), tone: "slate" } : null,
+    record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
+    record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
+  ]);
+
+  const url = bucketedRecordUrl(source, record);
+
+  return {
+    type: `bucket:${bucket}`,
+    source: baseSource(source),
+    key: `bucket-${baseSource(source)}-${index}`,
+    title,
+    icon: BUCKET_ICONS[bucket],
+    date,
+    record,
+    identifier,
+    status,
+    statusPositiveValues: ["approved", "issued", "active", "complete", "final"],
+    statusWarningValues: ["pending", "submitted", "in review", "received", "expired"],
+    headline,
+    description,
+    address,
+    actorLabel: aliases.actorLabel,
+    actor,
+    chips,
+    // No URL for this portal? Still name it, so the reader knows the issuer.
+    // With a URL the portal name becomes the link; without one it still gets
+    // named, so the reader always knows who issued the record.
+    secondaryMeta: url ? undefined : [portal],
+    links: url ? [{ label: portal, url }] : undefined,
+  };
+}
+
+/** Push a card for every evidence key with no hand-written branch. */
+function pushBucketedCards(
+  cards: EvidenceCard[],
+  evidence: Record<string, unknown> | null | undefined
+) {
+  if (!isPlainRecord(evidence)) return;
+  for (const [key, payload] of Object.entries(evidence)) {
+    if (key.startsWith("_")) continue;
+    if (HANDWRITTEN_EVIDENCE_KEYS.has(baseSource(key))) continue;
+    if (isNonDisplaySource(key)) continue;
+    const bucket = bucketForSource(key);
+    collectBucketRecords(payload).forEach((record, index) => {
+      const item = normalizeBucketedRecord(key, record, index);
+      pushRegulatoryCard(cards, item, BUCKET_SORT_ORDER[bucket]);
+    });
+  }
 }
 
 function compactRegulatoryChips(
@@ -3165,8 +3393,10 @@ function StatusBadge({
   warningValues?: string[];
 }) {
   const lower = status.toLowerCase();
-  const isPositive = positiveValues.some((v) => lower.includes(v));
-  const isWarning = warningValues.some((v) => lower.includes(v));
+  // Whole-word match: a substring test scores "Inactive" as positive because
+  // it contains "active", which tells the customer a dead record is good.
+  const isPositive = positiveValues.some((v) => matchesStatusWord(lower, v));
+  const isWarning = warningValues.some((v) => matchesStatusWord(lower, v));
   const StatusIcon = isPositive ? CheckCircle : isWarning ? AlertTriangle : Eye;
   return (
     <span
@@ -6817,6 +7047,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       ),
     });
   }
+
+  // Fail open: anything the branches above didn't claim still gets a card,
+  // built from its source bucket. Runs last so a hand-written card always
+  // wins for the keys it owns.
+  pushBucketedCards(cards, evidence);
 
   // Sort: newest first, null dates last
   cards.sort((a, b) => {
