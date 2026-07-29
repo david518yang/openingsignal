@@ -71,3 +71,22 @@ WHERE referred_stripe_customer_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_referrals_token
 ON referrals (referral_token);
+
+-- Keep status check in sync with the new lifecycle (also applied by
+-- 20260729_fix_referrals_status_check.sql for already-migrated DBs).
+ALTER TABLE referrals DROP CONSTRAINT IF EXISTS referrals_status_check;
+
+ALTER TABLE referrals
+  ADD CONSTRAINT referrals_status_check
+  CHECK (
+    status IN (
+      'sent',
+      'opened',
+      'account_created',
+      'free_trial',
+      'active_subscription',
+      'pending',
+      'completed',
+      'rewarded'
+    )
+  );
