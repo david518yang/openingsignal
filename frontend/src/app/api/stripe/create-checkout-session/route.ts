@@ -4,6 +4,14 @@ import Mixpanel from "mixpanel";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import {
+  isClaimableReferralStatus,
+  isReferralToken,
+} from "@/lib/referrals";
+import {
+  attributeReferralToUser,
+  getReferralByToken,
+} from "@/lib/referral-server";
 
 export const runtime = "nodejs";
 
@@ -61,26 +69,31 @@ export async function POST(req: NextRequest) {
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
     const ref = typeof body.ref === "string" ? body.ref : undefined;
 
-    // Check if ref is a valid 16-char hex referral token
-    let isReferral = false;
+    // Attribution-only referral: no referred-user discount, keep normal trial.
+    // Link is based on the referral token (not the invite email).
     let referralToken: string | undefined;
-    if (ref && /^[0-9a-f]{16}$/.test(ref) && tier === "pro") {
+    if (ref && isReferralToken(ref) && tier !== "team") {
       try {
         const serviceClient = createServiceRoleClient();
-        const { data: referral } = await serviceClient
-          .from("referrals")
-          .select("id, status, referrer_user_id, referred_email")
-          .eq("referral_token", ref)
-          .maybeSingle();
+        const referral = await getReferralByToken(serviceClient, ref);
 
         if (
           referral &&
-          referral.status === "pending" &&
           referral.referrer_user_id !== userId &&
-          referral.referred_email === userEmail?.toLowerCase()
+          (
+            !referral.referred_user_id ||
+            referral.referred_user_id === userId
+          ) &&
+          (
+            isClaimableReferralStatus(referral.status) ||
+            referral.referred_user_id === userId
+          )
         ) {
-          isReferral = true;
           referralToken = ref;
+          // Best-effort: attribute the signup if it hasn't been claimed yet.
+          if (!referral.referred_user_id) {
+            await attributeReferralToUser(serviceClient, ref, userId);
+          }
         }
       } catch (e) {
         console.error("Referral token lookup failed:", e);
@@ -221,25 +234,12 @@ export async function POST(req: NextRequest) {
       metadata: sharedMetadata,
     };
 
-    if (isReferral) {
-      const referredCouponId = process.env.STRIPE_REFERRAL_REFERRED_COUPON_ID;
-      if (!referredCouponId) {
-        console.error("STRIPE_REFERRAL_REFERRED_COUPON_ID not configured");
-        // Fall back to non-referral flow (trial + promo codes)
-        isReferral = false;
-      } else {
-        // Referral: 50% off first month, no trial
-        // discounts and allow_promotion_codes are mutually exclusive in Stripe API
-        baseParams.discounts = [{ coupon: referredCouponId }];
-        baseParams.subscription_data = { metadata: sharedMetadata };
-      }
-    }
-
-    if (!isReferral && tier === "team") {
+    if (tier === "team") {
       baseParams.subscription_data = { metadata: sharedMetadata };
       baseParams.allow_promotion_codes = true;
-    } else if (!isReferral) {
-      // Default individual-plan checkout: 30-day trial + allow promotion codes
+    } else {
+      // Referred users onboard with the normal free trial. Referrer reward
+      // is applied later when the referred trial converts to paid.
       baseParams.subscription_data = {
         trial_period_days: 30,
         metadata: sharedMetadata,

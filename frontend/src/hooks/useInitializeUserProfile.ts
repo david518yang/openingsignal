@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { isReferralToken } from "@/lib/referrals";
 
 /**
  * Hook: Initialize user profile in Supabase after signup
@@ -111,9 +112,40 @@ export async function initializeUserProfile(
 
     const data = await response.json();
     console.log("[Profile Init] ✅ Profile initialized:", data);
+
+    // Attribute referral by token (not by invite email).
+    await attributeReferralFromStorage(token);
   } catch (err) {
     console.error("[Profile Init] Exception:", err);
     // Don't throw - this is a background operation
     // User can still continue even if profile init fails
+  }
+}
+
+async function attributeReferralFromStorage(accessToken: string) {
+  if (typeof window === "undefined") return;
+
+  const referralToken = localStorage.getItem("os_ref");
+  if (!isReferralToken(referralToken)) return;
+
+  try {
+    const response = await fetch("/api/referrals/attribute", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ referral_token: referralToken }),
+    });
+
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      console.warn("[Referral Attribute] skipped:", body?.error || response.status);
+      return;
+    }
+
+    console.log("[Referral Attribute] ✅ Referral linked to account");
+  } catch (err) {
+    console.warn("[Referral Attribute] Exception:", err);
   }
 }

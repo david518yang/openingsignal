@@ -1,33 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase-server";
+import { isClaimableReferralStatus, isReferralToken } from "@/lib/referrals";
+import { getReferralByToken, markReferralOpened } from "@/lib/referral-server";
 
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token");
 
-  if (!token || typeof token !== "string") {
+  if (!token || !isReferralToken(token)) {
     return NextResponse.json({ valid: false, reason: "Missing token" });
   }
 
   try {
     const supabase = createServiceRoleClient();
-
-    const { data: referral } = await supabase
-      .from("referrals")
-      .select("id, status")
-      .eq("referral_token", token)
-      .maybeSingle();
+    const referral = await getReferralByToken(supabase, token);
 
     if (!referral) {
       return NextResponse.json({ valid: false, reason: "Token not found" });
     }
 
-    if (referral.status !== "pending") {
+    if (!isClaimableReferralStatus(referral.status)) {
       return NextResponse.json({ valid: false, reason: "Token already used" });
     }
 
-    return NextResponse.json({ valid: true });
+    // Visiting the signup link counts as an open.
+    await markReferralOpened(supabase, token);
+
+    const { data: referrerProfile } = await supabase
+      .from("profiles")
+      .select("email")
+      .eq("user_id", referral.referrer_user_id)
+      .maybeSingle();
+
+    return NextResponse.json({
+      valid: true,
+      referrer_email: referrerProfile?.email ?? null,
+    });
   } catch (error) {
     console.error("Referral validate error:", error);
     return NextResponse.json({ valid: false, reason: "Server error" });

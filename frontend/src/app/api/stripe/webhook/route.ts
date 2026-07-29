@@ -9,6 +9,12 @@ import {
   buildCheckoutSessionSnapshot,
   upsertPendingCheckout,
 } from "@/lib/stripe-checkout-sync";
+import {
+  claimReferrerReward,
+  clearReferrerRewardClaim,
+  markReferralActiveSubscription,
+  markReferralFreeTrial,
+} from "@/lib/referral-server";
 
 export const runtime = "nodejs";
 
@@ -313,34 +319,30 @@ export async function POST(req: NextRequest) {
             });
           }
 
-          // Handle referral completion
+          // Referral: trial started for attributed user (benefit remains referrer-only).
           const referralToken = session.metadata?.referral_token;
-          if (referralToken && customerId) {
+          if (customerId) {
             try {
-              const { error: refError } = await supabaseServer
-                .from("referrals")
-                .update({
-                  status: "completed",
-                  completed_at: new Date().toISOString(),
-                  referred_stripe_customer_id: customerId,
-                  referred_subscription_id: subscriptionId,
-                })
-                .eq("referral_token", referralToken)
-                .eq("status", "pending");
+              const referral = await markReferralFreeTrial(supabaseServer, {
+                token: referralToken,
+                userId,
+                stripeCustomerId: customerId,
+                subscriptionId,
+              });
 
-              if (refError) {
-                console.error("Webhook: Error updating referral:", refError);
-              } else {
-                console.log(`Webhook: Referral ${referralToken} marked completed`);
+              if (referral) {
+                console.log(
+                  `Webhook: Referral ${referral.referral_token} marked free_trial`
+                );
                 if (mixpanelServer && userId) {
-                  mixpanelServer.track("Referral Completed", {
+                  mixpanelServer.track("Referral Free Trial Started", {
                     distinct_id: userId,
-                    referral_token: referralToken,
+                    referral_token: referral.referral_token,
                   });
                 }
               }
             } catch (refErr) {
-              console.error("Webhook: Referral completion error:", refErr);
+              console.error("Webhook: Referral free trial update error:", refErr);
             }
           }
 
@@ -590,17 +592,14 @@ export async function POST(req: NextRequest) {
           `Webhook: invoice.paid — synced tier=${invoiceTier ?? "unchanged"}, subscription_status=${invoiceStatus}, reset monthly_enrichment_count for customer ${invoiceCustomerId}`
         );
 
-        // Atomic claim: update status to "rewarded" and return the row only if it was "completed".
-        // This prevents double-reward when two invoice.paid webhooks fire concurrently.
-        const { data: referral } = await supabaseServer
-          .from("referrals")
-          .update({ status: "rewarded" })
-          .eq("referred_stripe_customer_id", invoiceCustomerId)
-          .eq("status", "completed")
-          .select("id, referrer_user_id, referral_token")
-          .maybeSingle();
+        // When the referred user's free trial ends and they pay, mark active and
+        // apply one month of 50% off to the referrer's next invoice.
+        const referral = await markReferralActiveSubscription(
+          supabaseServer,
+          invoiceCustomerId
+        );
 
-        if (!referral) break; // Already claimed by another webhook or no match
+        if (!referral || referral.referrer_rewarded_at) break;
 
         try {
           const { data: referrerProfile } = await supabaseServer
@@ -610,46 +609,50 @@ export async function POST(req: NextRequest) {
             .maybeSingle();
 
           if (
-            referrerProfile?.stripe_subscription_id &&
-            referrerProfile.subscription_status === "active"
+            !referrerProfile?.stripe_subscription_id ||
+            referrerProfile.subscription_status !== "active"
           ) {
-            const couponId = process.env.STRIPE_REFERRAL_REFERRER_COUPON_ID;
-            if (!couponId) throw new Error("STRIPE_REFERRAL_REFERRER_COUPON_ID not set");
+            console.warn(
+              `Webhook: Referrer ${referral.referrer_user_id} has no active subscription — reward deferred`
+            );
+            break;
+          }
 
+          const couponId = process.env.STRIPE_REFERRAL_REFERRER_COUPON_ID;
+          if (!couponId) {
+            throw new Error("STRIPE_REFERRAL_REFERRER_COUPON_ID not set");
+          }
+
+          // Atomically claim before applying coupon to avoid double-discount.
+          const claimed = await claimReferrerReward(
+            supabaseServer,
+            referral.id,
+            referrerProfile.stripe_subscription_id
+          );
+          if (!claimed) break;
+
+          try {
             await stripe.subscriptions.update(
               referrerProfile.stripe_subscription_id,
               { discounts: [{ coupon: couponId }] }
             );
-            // Status already "rewarded" — done
+          } catch (couponErr) {
+            await clearReferrerRewardClaim(supabaseServer, referral.id);
+            throw couponErr;
+          }
 
-            console.log(
-              `Webhook: Referral ${referral.referral_token} rewarded — coupon applied to referrer ${referral.referrer_user_id}`
-            );
+          console.log(
+            `Webhook: Referral ${referral.referral_token} active_subscription — 50% referrer coupon applied to ${referral.referrer_user_id}`
+          );
 
-            if (mixpanelServer) {
-              mixpanelServer.track("Referral Rewarded", {
-                distinct_id: referral.referrer_user_id,
-                referral_token: referral.referral_token,
-                referred_customer_id: invoiceCustomerId,
-              });
-            }
-          } else {
-            // Referrer not active — revert to "completed" so the reward is retried
-            // on the next invoice.paid event from the referred person
-            await supabaseServer
-              .from("referrals")
-              .update({ status: "completed" })
-              .eq("id", referral.id);
-            console.warn(
-              `Webhook: Referrer ${referral.referrer_user_id} has no active subscription — reverted to completed for retry`
-            );
+          if (mixpanelServer) {
+            mixpanelServer.track("Referral Rewarded", {
+              distinct_id: referral.referrer_user_id,
+              referral_token: referral.referral_token,
+              referred_customer_id: invoiceCustomerId,
+            });
           }
         } catch (rewardErr) {
-          // Revert on failure so future webhooks can retry
-          await supabaseServer
-            .from("referrals")
-            .update({ status: "completed" })
-            .eq("id", referral.id);
           console.error("Webhook: Referral reward error:", rewardErr);
         }
         break;
