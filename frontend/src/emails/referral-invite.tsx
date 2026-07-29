@@ -1,3 +1,4 @@
+import React, { type CSSProperties } from "react";
 import {
   Html,
   Head,
@@ -83,7 +84,7 @@ export default function ReferralInvite({
   );
 }
 
-const body: React.CSSProperties = {
+const body: CSSProperties = {
   backgroundColor: "#f1f5f9",
   fontFamily:
     "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
@@ -91,7 +92,7 @@ const body: React.CSSProperties = {
   padding: 0,
 };
 
-const container: React.CSSProperties = {
+const container: CSSProperties = {
   backgroundColor: "#ffffff",
   borderRadius: 12,
   margin: "40px auto",
@@ -100,12 +101,12 @@ const container: React.CSSProperties = {
   padding: "0 0 8px",
 };
 
-const wordmarkSection: React.CSSProperties = {
+const wordmarkSection: CSSProperties = {
   textAlign: "center" as const,
   padding: "32px 28px 0",
 };
 
-const wordmark: React.CSSProperties = {
+const wordmark: CSSProperties = {
   fontSize: 22,
   fontWeight: 700,
   color: "#0f172a",
@@ -113,7 +114,7 @@ const wordmark: React.CSSProperties = {
   margin: 0,
 };
 
-const headline: React.CSSProperties = {
+const headline: CSSProperties = {
   fontSize: 24,
   fontWeight: 700,
   color: "#0f172a",
@@ -123,7 +124,7 @@ const headline: React.CSSProperties = {
   lineHeight: "1.35",
 };
 
-const paragraph: React.CSSProperties = {
+const paragraph: CSSProperties = {
   fontSize: 15,
   lineHeight: "1.65",
   color: "#475569",
@@ -132,12 +133,12 @@ const paragraph: React.CSSProperties = {
   textAlign: "center" as const,
 };
 
-const ctaSection: React.CSSProperties = {
+const ctaSection: CSSProperties = {
   textAlign: "center" as const,
   padding: "10px 28px 8px",
 };
 
-const ctaButton: React.CSSProperties = {
+const ctaButton: CSSProperties = {
   backgroundColor: "#059669",
   borderRadius: 8,
   color: "#ffffff",
@@ -148,7 +149,7 @@ const ctaButton: React.CSSProperties = {
   textDecoration: "none",
 };
 
-const secondary: React.CSSProperties = {
+const secondary: CSSProperties = {
   fontSize: 13,
   lineHeight: "1.55",
   color: "#64748b",
@@ -157,12 +158,12 @@ const secondary: React.CSSProperties = {
   textAlign: "center" as const,
 };
 
-const divider: React.CSSProperties = {
+const divider: CSSProperties = {
   borderColor: "#e2e8f0",
   margin: "20px 28px 0",
 };
 
-const footer: React.CSSProperties = {
+const footer: CSSProperties = {
   fontSize: 12,
   color: "#94a3b8",
   textAlign: "center" as const,
