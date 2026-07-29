@@ -62,12 +62,13 @@ export async function POST(req: NextRequest) {
 
     const normalizedStatus = normalizeStatus(profile?.subscription_status);
     const normalizedTier = normalizeTier(profile?.tier);
+    const isAdmin = normalizedTier === "admin";
+    const canSendReferral =
+      isAdmin ||
+      (normalizedStatus === "active" &&
+        ["basic", "pro"].includes(normalizedTier));
 
-    if (
-      !profile ||
-      normalizedStatus !== "active" ||
-      !["basic", "pro"].includes(normalizedTier)
-    ) {
+    if (!profile || !canSendReferral) {
       return NextResponse.json(
         { error: "Only active subscribers can send referrals" },
         { status: 403 }

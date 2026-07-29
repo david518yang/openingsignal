@@ -85,10 +85,12 @@ export default function ReferralsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const isAdmin = normalizedTier === "admin";
   const isActiveMembership = normalizedStatus === "active";
   const canRefer =
-    isActiveMembership &&
-    (normalizedTier === "basic" || normalizedTier === "pro");
+    isAdmin ||
+    (isActiveMembership &&
+      (normalizedTier === "basic" || normalizedTier === "pro"));
 
   useEffect(() => {
     const init = async () => {
