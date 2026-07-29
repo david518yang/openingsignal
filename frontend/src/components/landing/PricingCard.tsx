@@ -47,7 +47,6 @@ interface PricingCardProps {
   onManageSubscription?: () => void;
   onSeatsChange?: (seats: number) => void;
   contactEmail?: string | null;
-  hasReferral?: boolean;
 }
 
 type PlanDetail = {
@@ -150,7 +149,6 @@ export default function PricingCard({
   onManageSubscription,
   onSeatsChange,
   contactEmail,
-  hasReferral,
   isFeatured = false,
 }: PricingCardProps) {
   const [teamEmail, setTeamEmail] = useState(contactEmail ?? "");
@@ -160,11 +158,9 @@ export default function PricingCard({
   >("idle");
   const tierData = tiers[tier];
   const isTeam = tier === "team";
-  const showReferralPrice = hasReferral && tier === "pro";
   const currentPrice = isAnnual
     ? (tierData.annualDisplayPerMonth ?? tierData.annualPrice)
     : tierData.monthlyPrice;
-  const referralPrice = Math.round(currentPrice / 2);
   const annualPerSeat =
     tierData.annualBilledTotalUsd ?? tierData.annualPrice * 12;
   const annualTotal = isTeam ? annualPerSeat * seats : annualPerSeat;
@@ -274,22 +270,15 @@ export default function PricingCard({
         ) : (
           <>
             <div className="flex items-end gap-1.5">
-              {showReferralPrice ? (
-                <span className="pb-1 text-lg font-semibold text-[#9a968b] line-through">
-                  ${currentPrice}
-                </span>
-              ) : null}
               <span className="text-[2.35rem] font-semibold leading-none tracking-normal text-[#17211c]">
-                ${showReferralPrice ? referralPrice : currentPrice}
+                ${currentPrice}
               </span>
               <span className="pb-1.5 text-sm font-medium text-[#697267]">
                 /mo
               </span>
             </div>
             <p className="mt-1 text-xs font-medium text-[#747b70]">
-              {showReferralPrice
-                ? `First month only, then $${currentPrice}/mo`
-                : billedText}
+              {billedText}
             </p>
           </>
         )}
@@ -505,7 +494,7 @@ export default function PricingCard({
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
             <a href="/sign-up">
-              {hasReferral ? "Select plan" : "Start free month"}
+              Start free month
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>
           </Button>
@@ -526,7 +515,7 @@ export default function PricingCard({
             disabled={loading}
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            {loading ? "..." : hasReferral ? "Get 50% off" : "Start free month"}
+            {loading ? "..." : "Start free month"}
           </Button>
         )}
       </div>

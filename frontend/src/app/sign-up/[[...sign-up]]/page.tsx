@@ -129,7 +129,7 @@ function SignUpContent() {
     <AuthShell>
       {hasValidReferral && (
         <div className="mb-4 rounded-surface border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-800">
-          You&apos;ve been referred! Get 50% off your first month.
+          You&apos;ve been referred — claim your free first month after signup.
         </div>
       )}
       <SignUpForm />

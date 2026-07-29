@@ -34,7 +34,6 @@ function PricingContent() {
   const [teamSeats, setTeamSeats] = useState(5);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [hasReferral, setHasReferral] = useState(false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -89,22 +88,6 @@ function PricingContent() {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [isLoggedIn, isPaid]);
-
-  // Validate referral token from localStorage
-  useEffect(() => {
-    const osRef = localStorage.getItem("os_ref");
-    if (osRef && /^[0-9a-f]{16}$/.test(osRef)) {
-      fetch(`/api/referrals/validate?token=${osRef}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.valid) {
-            setHasReferral(true);
-            setIsAnnual(false); // Force monthly for referral users
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
 
   // Checkout Canceled — detect ?checkout_canceled=true
   useEffect(() => {
@@ -389,15 +372,12 @@ function PricingContent() {
             </h1>
           </div>
 
-          {/* Billing Toggle — hidden for referral users (monthly only) */}
-          {!hasReferral && (
-            <div className="mt-6 flex justify-center">
-              <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
-            </div>
-          )}
+          <div className="mt-6 flex justify-center">
+            <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
+          </div>
 
           <p className="mt-3 text-center text-xs font-medium text-[#747b70]">
-            {hasReferral ? "50% off your first month" : "Try free for a month"}
+            Try free for a month
           </p>
 
           {/* Pricing Cards - Grid */}
@@ -414,7 +394,6 @@ function PricingContent() {
                 subscriptionStatus={subscriptionStatus}
                 isLoggedIn={isLoggedIn}
                 onManageSubscription={handleManageSubscription}
-                hasReferral={hasReferral}
               />
               <PricingCard
                 tier="max"
@@ -429,7 +408,6 @@ function PricingContent() {
                 subscriptionStatus={subscriptionStatus}
                 isLoggedIn={isLoggedIn}
                 onManageSubscription={handleManageSubscription}
-                hasReferral={hasReferral}
               />
               <PricingCard
                 tier="team"
@@ -445,7 +423,6 @@ function PricingContent() {
                 isLoggedIn={isLoggedIn}
                 onManageSubscription={handleManageSubscription}
                 contactEmail={userEmail}
-                hasReferral={hasReferral}
               />
             </div>
           </div>

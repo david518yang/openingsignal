@@ -5,6 +5,10 @@ import { createServerClient, createServiceRoleClient } from "@/lib/supabase-serv
 import { render } from "@react-email/components";
 import { getResendClient } from "@/lib/resend";
 import ReferralInvite from "@/emails/referral-invite";
+import {
+  normalizeReferralStatus,
+  referrerDisplayName,
+} from "@/lib/referrals";
 
 export const runtime = "nodejs";
 
@@ -44,17 +48,18 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const referredEmail = typeof body.referred_email === "string" ? body.referred_email.trim().toLowerCase() : "";
+    const referredEmail =
+      typeof body.referred_email === "string"
+        ? body.referred_email.trim().toLowerCase()
+        : "";
 
-    // Validate inputs
     if (!referredEmail || !EMAIL_REGEX.test(referredEmail)) {
       return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
     }
 
-    // Check user's subscription — must be active paid individual (not trial, not team)
     const { data: profile } = await supabase
       .from("profiles")
-      .select("subscription_status, tier")
+      .select("subscription_status, tier, full_name, email")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -72,27 +77,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Prevent self-referral
     if (referredEmail === user.email?.toLowerCase()) {
       return NextResponse.json({ error: "You cannot refer yourself" }, { status: 400 });
     }
 
     const serviceClient = createServiceRoleClient();
 
-    // Prevent duplicate referral (same referrer + same email with active status)
     const { data: existing } = await serviceClient
       .from("referrals")
       .select("id")
       .eq("referrer_user_id", user.id)
       .eq("referred_email", referredEmail)
-      .in("status", ["pending", "completed", "rewarded"])
+      .in("status", [
+        "sent",
+        "opened",
+        "account_created",
+        "free_trial",
+        "active_subscription",
+        "pending",
+        "completed",
+        "rewarded",
+      ])
       .limit(1);
 
     if (existing && existing.length > 0) {
-      return NextResponse.json({ error: "You've already referred this email" }, { status: 409 });
+      return NextResponse.json(
+        { error: "You've already referred this email" },
+        { status: 409 }
+      );
     }
 
-    // Rate limit: max 10 referrals per day
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { count } = await serviceClient
       .from("referrals")
@@ -101,10 +115,12 @@ export async function POST(req: NextRequest) {
       .gte("created_at", oneDayAgo);
 
     if ((count ?? 0) >= 10) {
-      return NextResponse.json({ error: "Daily referral limit reached (10/day)" }, { status: 429 });
+      return NextResponse.json(
+        { error: "Daily referral limit reached (10/day)" },
+        { status: 429 }
+      );
     }
 
-    // Generate token and insert
     const referralToken = randomBytes(8).toString("hex");
 
     const { data: referral, error: insertError } = await serviceClient
@@ -113,48 +129,56 @@ export async function POST(req: NextRequest) {
         referrer_user_id: user.id,
         referred_email: referredEmail,
         referral_token: referralToken,
+        status: "sent",
       })
       .select()
       .single();
 
     if (insertError) {
-      if (insertError.code === '23505') { // unique_violation
-        return NextResponse.json({ error: "You've already referred this email" }, { status: 409 });
+      if (insertError.code === "23505") {
+        return NextResponse.json(
+          { error: "You've already referred this email" },
+          { status: 409 }
+        );
       }
       console.error("Error creating referral:", insertError);
       return NextResponse.json({ error: "Failed to create referral" }, { status: 500 });
     }
 
-    // Build referral URL
     const origin =
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
-    const referralUrl = `${origin}/sign-up?ref=${referralToken}`;
+    const referralUrl = `${origin}/api/referrals/click?t=${referralToken}`;
+    const openPixelUrl = `${origin}/api/referrals/track?t=${referralToken}`;
+    const referrerName = referrerDisplayName({
+      fullName: profile.full_name,
+      email: profile.email || user.email,
+    });
 
-    // Send referral email via Resend
     const resend = getResendClient();
-    const fromAddress = process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>";
+    const fromAddress =
+      process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>";
     if (!resend) {
       console.warn("Skipping referral email because RESEND_API_KEY is not set");
     } else {
       try {
         const emailHtml = await render(
           ReferralInvite({
-            referrerEmail: user.email || "",
+            referrerName,
             referralUrl,
+            openPixelUrl,
           })
         );
 
         await resend.emails.send({
           from: fromAddress,
           to: referredEmail,
-          subject: `${user.email} invited you to OpeningSignal — get 50% off`,
+          subject: `${referrerName} thought OpeningSignal might be a good fit for you`,
           html: emailHtml,
         });
       } catch (emailError) {
         console.error("Error sending referral email:", emailError);
-        // Don't fail the whole request — referral is already created
       }
     }
 
@@ -168,8 +192,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      referral,
-      referral_url: referralUrl,
+      referral: {
+        ...referral,
+        status: normalizeReferralStatus(referral.status) ?? "sent",
+      },
+      referral_url: `${origin}/sign-up?ref=${referralToken}`,
     });
   } catch (error) {
     console.error("Referral creation error:", error);
@@ -209,7 +236,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Failed to fetch referrals" }, { status: 500 });
     }
 
-    return NextResponse.json({ referrals: referrals ?? [] });
+    const normalized = (referrals ?? []).map((referral) => ({
+      ...referral,
+      status: normalizeReferralStatus(referral.status) ?? "sent",
+    }));
+
+    return NextResponse.json({ referrals: normalized });
   } catch (error) {
     console.error("Referral list error:", error);
     return NextResponse.json({ error: "Failed to fetch referrals" }, { status: 500 });
