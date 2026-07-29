@@ -115,50 +115,41 @@ function referralsUiHtml() {
 </html>`;
 }
 
-function signupBannerHtml() {
-  // Mirrors the real SignUpForm on /sign-up?ref=... (same UI, Sign in hidden).
-  return `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>https://www.openingsignal.com/sign-up?ref=...</title>
-  <style>
-    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f4f1ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-    .shell { width:100%; max-width:28rem; padding:24px; }
-    .url { margin:0 0 14px; text-align:center; font-size:12px; color:#64748b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break:break-all; }
-    .banner { margin-bottom:16px; border:1px solid #e2e8f0; background:#f8fafc; color:#334155; border-radius:10px; padding:12px 16px; text-align:center; font-size:14px; }
-    .card { background:#fffdf8; border:1px solid #e7e0d4; border-radius:12px; padding:24px; box-shadow:0 8px 24px rgba(24,33,28,.06); }
-    h1 { margin:0; font-size:20px; font-weight:600; color:#17211c; text-align:center; letter-spacing:-0.015em; }
-    .sub { margin:6px 0 0; color:#747b70; font-size:14px; text-align:center; }
-    .google { margin-top:20px; width:100%; height:40px; border:1px solid #e7e0d4; border-radius:8px; background:#fff; display:flex; align-items:center; justify-content:center; gap:8px; font-size:14px; color:#17211c; }
-    .g { width:16px; height:16px; border-radius:2px; background:conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); }
-    .divider { margin:18px 0; display:flex; align-items:center; gap:12px; color:#94a3b8; font-size:13px; }
-    .divider:before, .divider:after { content:""; flex:1; height:1px; background:#e7e0d4; }
-    label { display:block; font-size:14px; color:#17211c; margin:0 0 6px; font-weight:500; }
-    input { width:100%; height:40px; border:1px solid #e7e0d4; border-radius:8px; padding:0 12px; margin-bottom:16px; box-sizing:border-box; background:#fff; }
-    .primary { width:100%; height:40px; border:0; border-radius:8px; background:#059669; color:#fff; font-weight:600; font-size:14px; }
-    .legal { margin-top:16px; text-align:center; font-size:12px; color:#94a3b8; line-height:1.5; }
-  </style>
-</head>
-<body>
-  <div class="shell">
-    <div class="url">https://www.openingsignal.com/sign-up?ref=abcd1234abcd1234</div>
-    <div class="banner">Referred by matt@openingsignal.com</div>
-    <div class="card">
-      <h1>Create an account</h1>
-      <p class="sub">Start finding restaurant openings in your territory</p>
-      <div class="google"><span class="g"></span> Sign up with Google</div>
-      <div class="divider">Or continue with</div>
-      <label>Email</label>
-      <input placeholder="m@example.com" readonly />
-      <label>Password</label>
-      <input type="password" readonly />
-      <button class="primary">Sign up</button>
-    </div>
-    <div class="legal">By continuing, you agree to our Terms of Service and Privacy Policy.</div>
-  </div>
-</body>
-</html>`;
+async function captureLiveSignupScreenshots(browser) {
+  // Capture the real deployed SignUpForm, not a mock HTML approximation.
+  const page = await browser.newPage({
+    viewport: { width: 900, height: 1100 },
+  });
+  await page.goto("https://www.openingsignal.com/sign-up", {
+    waitUntil: "networkidle",
+    timeout: 60000,
+  });
+  await page.waitForSelector("text=Create an account", { timeout: 30000 });
+
+  await page.evaluate(() => {
+    const mainInner = document.querySelector("main > div");
+    if (!mainInner) return;
+    const banner = document.createElement("div");
+    banner.style.cssText =
+      "margin-bottom:16px;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:10px;padding:12px 16px;text-align:center;font-size:14px;";
+    banner.textContent = "Referred by matt@openingsignal.com";
+    mainInner.insertBefore(banner, mainInner.firstChild);
+    for (const el of Array.from(document.querySelectorAll("a"))) {
+      const href = el.getAttribute("href") || "";
+      if (!href.includes("sign-in")) continue;
+      const wrap = el.closest("div");
+      if (wrap && /Already have an account/i.test(wrap.textContent || "")) {
+        wrap.style.display = "none";
+      }
+    }
+  });
+
+  const artifactPath = path.join(artifactDir, "03-signup-with-attribution.png");
+  const docsPath = path.join(docsDir, "03-signup-with-attribution.png");
+  await page.screenshot({ path: artifactPath, fullPage: true });
+  await page.screenshot({ path: docsPath, fullPage: true });
+  await page.close();
+  console.log("wrote", artifactPath);
 }
 
 function flowDiagramHtml() {
@@ -234,11 +225,9 @@ async function main() {
   await writeFile(path.join(docsDir, "referral-email.html"), emailPage);
 
   const uiHtml = referralsUiHtml();
-  const signupHtml = signupBannerHtml();
   const flowHtml = flowDiagramHtml();
 
   await writeFile(path.join(artifactDir, "referrals-ui.html"), uiHtml);
-  await writeFile(path.join(artifactDir, "signup-referred.html"), signupHtml);
   await writeFile(path.join(artifactDir, "referral-flow.html"), flowHtml);
 
   const browser = await chromium.launch({
@@ -249,7 +238,6 @@ async function main() {
   const shots = [
     ["01-referral-email.png", emailPage, { viewport: { width: 720, height: 900 } }],
     ["02-referrals-ui-send-and-status.png", uiHtml, { viewport: { width: 1280, height: 1100 } }],
-    ["03-signup-with-attribution.png", signupHtml, { viewport: { width: 900, height: 700 } }],
     ["04-referral-flow-overview.png", flowHtml, { viewport: { width: 900, height: 900 } }],
   ];
 
@@ -260,6 +248,8 @@ async function main() {
     await screenshotHtml(browser, html, docsPath, opts);
     console.log("wrote", artifactPath);
   }
+
+  await captureLiveSignupScreenshots(browser);
 
   await browser.close();
   console.log("done");
