@@ -17,7 +17,7 @@ function SignUpContent() {
   const teamCode = searchParams.get("team");
   const refToken = searchParams.get("ref");
   const [isChecking, setIsChecking] = useState(true);
-  const [hasValidReferral, setHasValidReferral] = useState(false);
+  const [referrerEmail, setReferrerEmail] = useState<string | null>(null);
 
   // Function to attempt to join team
   const attemptJoinTeam = async (accessToken: string) => {
@@ -80,12 +80,16 @@ function SignUpContent() {
 
     checkSession();
 
-    // Validate referral token
+    // Validate referral token and show referrer attribution only
     if (refToken && /^[0-9a-f]{16}$/.test(refToken)) {
       fetch(`/api/referrals/validate?token=${refToken}`)
         .then((res) => res.json())
         .then((data) => {
-          if (data.valid) setHasValidReferral(true);
+          if (data.valid && typeof data.referrer_email === "string") {
+            setReferrerEmail(data.referrer_email);
+          } else if (data.valid) {
+            setReferrerEmail("a colleague");
+          }
         })
         .catch(() => {});
     }
@@ -127,9 +131,9 @@ function SignUpContent() {
 
   return (
     <AuthShell>
-      {hasValidReferral && (
-        <div className="mb-4 rounded-surface border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-800">
-          You&apos;ve been referred — claim your free first month after signup.
+      {referrerEmail && (
+        <div className="mb-4 rounded-surface border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-700">
+          Referred by {referrerEmail}
         </div>
       )}
       <SignUpForm />

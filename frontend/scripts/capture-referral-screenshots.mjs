@@ -124,7 +124,7 @@ function signupBannerHtml() {
   <style>
     body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f8fafc; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
     .shell { width:100%; max-width:420px; padding:24px; }
-    .banner { margin-bottom:16px; border:1px solid #a7f3d0; background:#ecfdf5; color:#065f46; border-radius:10px; padding:12px 16px; text-align:center; font-size:14px; font-weight:600; }
+    .banner { margin-bottom:16px; border:1px solid #e2e8f0; background:#f8fafc; color:#334155; border-radius:10px; padding:12px 16px; text-align:center; font-size:14px; }
     .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; }
     h1 { margin:0 0 8px; font-size:22px; }
     p { margin:0 0 16px; color:#64748b; font-size:14px; }
@@ -135,10 +135,10 @@ function signupBannerHtml() {
 </head>
 <body>
   <div class="shell">
-    <div class="banner">You've been referred — claim your free first month after signup.</div>
+    <div class="banner">Referred by matt@openingsignal.com</div>
     <div class="card">
       <h1>Create your account</h1>
-      <p>Use any email — attribution comes from your invite link.</p>
+      <p>Default signup — attribution comes from the invite link.</p>
       <label>Work email</label>
       <input value="alex@kitchen.co" readonly />
       <label>Password</label>
@@ -152,10 +152,10 @@ function signupBannerHtml() {
 
 function flowDiagramHtml() {
   const steps = [
-    ["1. Send", "Referrer emails an invite with a unique ?ref= token"],
-    ["2. Open", "Pixel/click marks the invite opened"],
-    ["3. Account created", "Any email can sign up with the attribution link"],
-    ["4. Free trial", "Referred user onboards normally; Stripe trial starts"],
+    ["1. Send", "Referrer emails an invite linking to /sign-up?ref=token"],
+    ["2. Open", "Pixel/click on the default signup page marks the invite opened"],
+    ["3. Account created", "Any email can sign up; page shows “Referred by ___”"],
+    ["4. Free trial", "Normal onboarding + free trial (same as non-referred users)"],
     ["5. Active + reward", "When trial converts, referrer gets 50% off next month"],
   ];
   const cards = steps
@@ -207,8 +207,8 @@ async function main() {
   const emailHtml = await render(
     React.createElement(ReferralInvite, {
       referrerName: "Matt",
-      referralUrl:
-        "https://openingsignal.com/api/referrals/click?t=abcd1234abcd1234",
+      referrerEmail: "matt@openingsignal.com",
+      referralUrl: "https://openingsignal.com/sign-up?ref=abcd1234abcd1234",
       openPixelUrl:
         "https://openingsignal.com/api/referrals/track?t=abcd1234abcd1234",
     })

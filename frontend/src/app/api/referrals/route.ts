@@ -149,11 +149,12 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
-    const referralUrl = `${origin}/api/referrals/click?t=${referralToken}`;
+    const referralUrl = `${origin}/sign-up?ref=${referralToken}`;
     const openPixelUrl = `${origin}/api/referrals/track?t=${referralToken}`;
+    const referrerEmail = profile.email || user.email || "";
     const referrerName = referrerDisplayName({
       fullName: profile.full_name,
-      email: profile.email || user.email,
+      email: referrerEmail,
     });
 
     const resend = getResendClient();
@@ -166,6 +167,7 @@ export async function POST(req: NextRequest) {
         const emailHtml = await render(
           ReferralInvite({
             referrerName,
+            referrerEmail,
             referralUrl,
             openPixelUrl,
           })

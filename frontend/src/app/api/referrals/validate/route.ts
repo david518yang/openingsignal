@@ -27,7 +27,16 @@ export async function GET(req: NextRequest) {
     // Visiting the signup link counts as an open.
     await markReferralOpened(supabase, token);
 
-    return NextResponse.json({ valid: true });
+    const { data: referrerProfile } = await supabase
+      .from("profiles")
+      .select("email")
+      .eq("user_id", referral.referrer_user_id)
+      .maybeSingle();
+
+    return NextResponse.json({
+      valid: true,
+      referrer_email: referrerProfile?.email ?? null,
+    });
   } catch (error) {
     console.error("Referral validate error:", error);
     return NextResponse.json({ valid: false, reason: "Server error" });

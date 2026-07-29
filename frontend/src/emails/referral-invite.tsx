@@ -14,12 +14,14 @@ import {
 
 interface ReferralInviteProps {
   referrerName?: string;
+  referrerEmail?: string;
   referralUrl?: string;
   openPixelUrl?: string;
 }
 
 export default function ReferralInvite({
   referrerName = "A colleague",
+  referrerEmail,
   referralUrl = "https://openingsignal.com/sign-up?ref=referral",
   openPixelUrl,
 }: ReferralInviteProps) {
@@ -45,28 +47,25 @@ export default function ReferralInvite({
             place.
           </Text>
 
-          <Text style={paragraph}>
-            Claim your free first month and see if it&apos;s useful for your
-            territory.
-          </Text>
-
           <Section style={ctaSection}>
             <Button href={referralUrl} style={ctaButton}>
-              Claim your free first month here
+              Sign up
             </Button>
           </Section>
 
           <Text style={secondary}>
-            No commitment to start — you can explore the product during your free
-            trial and decide from there.
+            {referrerEmail
+              ? `This invite is from ${referrerEmail}. `
+              : ""}
+            Use the link above to create your account — you can sign up with any
+            email.
           </Text>
 
           <Hr style={divider} />
 
           <Text style={footer}>
             You received this because {referrerName} thought you might find
-            OpeningSignal helpful. Sign up with any email using the link above —
-            the invite is tied to this referral link, not a specific address.
+            OpeningSignal helpful.
           </Text>
 
           {openPixelUrl ? (
