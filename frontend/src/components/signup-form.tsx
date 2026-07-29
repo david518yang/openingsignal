@@ -39,6 +39,7 @@ export function SignUpForm({
   const searchParams = useSearchParams();
   const intent = searchParams.get("intent") || "trial";
   const plan = searchParams.get("plan") || "pro";
+  const hasReferralRef = Boolean(searchParams.get("ref"));
   const checkoutParams = new URLSearchParams({ intent, plan });
   const billingCycle = searchParams.get("billingCycle");
   const seats = searchParams.get("seats");
@@ -245,12 +246,14 @@ export function SignUpForm({
                   Sign up
                 </Button>
               </div>
-              <div className="text-center text-sm">
-                Already have an account?{" "}
-                <Link href="/sign-in" className="underline underline-offset-4">
-                  Sign in
-                </Link>
-              </div>
+              {!hasReferralRef && (
+                <div className="text-center text-sm">
+                  Already have an account?{" "}
+                  <Link href="/sign-in" className="underline underline-offset-4">
+                    Sign in
+                  </Link>
+                </div>
+              )}
             </div>
           </form>
         </CardContent>

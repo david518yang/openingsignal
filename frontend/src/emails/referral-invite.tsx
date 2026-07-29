@@ -7,65 +7,59 @@ import {
   Section,
   Text,
   Button,
-  Hr,
+  Link,
   Preview,
   Img,
 } from "@react-email/components";
 
 interface ReferralInviteProps {
-  referrerName?: string;
   referrerEmail?: string;
   referralUrl?: string;
   openPixelUrl?: string;
 }
 
+const CALENDLY_URL =
+  "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
+
 export default function ReferralInvite({
-  referrerName = "A colleague",
-  referrerEmail,
-  referralUrl = "https://openingsignal.com/sign-up?ref=referral",
+  referrerEmail = "colleague@company.com",
+  referralUrl = "https://www.openingsignal.com/sign-up?ref=referral",
   openPixelUrl,
 }: ReferralInviteProps) {
   return (
     <Html>
       <Head />
       <Preview>
-        {referrerName} thought OpeningSignal might be a good fit for you
+        {referrerEmail} thought OpeningSignal might be a good fit for you
       </Preview>
       <Body style={body}>
         <Container style={container}>
-          <Section style={wordmarkSection}>
-            <Text style={wordmark}>OpeningSignal</Text>
-          </Section>
-
           <Text style={headline}>
-            {referrerName} thought OpeningSignal might be a good fit for you!
+            {referrerEmail} thought OpeningSignal might be a good fit for you!
           </Text>
 
           <Text style={paragraph}>
-            OpeningSignal helps sales teams find new restaurants before they
-            open — with live leads, owner contacts, and opening timelines in one
-            place.
+            OpeningSignal is a platform to help sales reps find the latest pre
+            opening leads in their area, with updated filings, owner contacts,
+            and opening analysis in one place.
           </Text>
 
           <Section style={ctaSection}>
             <Button href={referralUrl} style={ctaButton}>
-              Sign up
+              Sign Up to Try Free for a Month
             </Button>
           </Section>
 
-          <Text style={secondary}>
-            {referrerEmail
-              ? `This invite is from ${referrerEmail}. `
-              : ""}
-            Use the link above to create your account — you can sign up with any
-            email.
-          </Text>
-
-          <Hr style={divider} />
-
           <Text style={footer}>
-            You received this because {referrerName} thought you might find
-            OpeningSignal helpful.
+            If you have any questions, feel free to reach out to{" "}
+            <Link href="mailto:matt@openingsignal.com" style={link}>
+              matt@openingsignal.com
+            </Link>{" "}
+            or book a meeting with me{" "}
+            <Link href={CALENDLY_URL} style={link}>
+              here
+            </Link>
+            .
           </Text>
 
           {openPixelUrl ? (
@@ -97,29 +91,16 @@ const container: CSSProperties = {
   margin: "40px auto",
   maxWidth: 560,
   overflow: "hidden",
-  padding: "0 0 8px",
-};
-
-const wordmarkSection: CSSProperties = {
-  textAlign: "center" as const,
-  padding: "32px 28px 0",
-};
-
-const wordmark: CSSProperties = {
-  fontSize: 22,
-  fontWeight: 700,
-  color: "#0f172a",
-  letterSpacing: "-0.02em",
-  margin: 0,
+  padding: "36px 0 32px",
 };
 
 const headline: CSSProperties = {
-  fontSize: 24,
+  fontSize: 22,
   fontWeight: 700,
   color: "#0f172a",
   textAlign: "center" as const,
   padding: "0 28px",
-  margin: "20px 0 16px",
+  margin: "0 0 16px",
   lineHeight: "1.35",
 };
 
@@ -128,13 +109,13 @@ const paragraph: CSSProperties = {
   lineHeight: "1.65",
   color: "#475569",
   padding: "0 28px",
-  margin: "0 0 14px",
+  margin: "0 0 22px",
   textAlign: "center" as const,
 };
 
 const ctaSection: CSSProperties = {
   textAlign: "center" as const,
-  padding: "10px 28px 8px",
+  padding: "0 28px 8px",
 };
 
 const ctaButton: CSSProperties = {
@@ -148,24 +129,16 @@ const ctaButton: CSSProperties = {
   textDecoration: "none",
 };
 
-const secondary: CSSProperties = {
-  fontSize: 13,
-  lineHeight: "1.55",
-  color: "#64748b",
-  padding: "0 28px",
-  margin: "16px 0 8px",
-  textAlign: "center" as const,
-};
-
-const divider: CSSProperties = {
-  borderColor: "#e2e8f0",
-  margin: "20px 28px 0",
-};
-
 const footer: CSSProperties = {
-  fontSize: 12,
-  color: "#94a3b8",
+  fontSize: 13,
+  color: "#64748b",
   textAlign: "center" as const,
-  padding: "16px 28px 24px",
-  lineHeight: "1.5",
+  padding: "20px 28px 0",
+  lineHeight: "1.6",
+  margin: 0,
+};
+
+const link: CSSProperties = {
+  color: "#0f172a",
+  textDecoration: "underline",
 };

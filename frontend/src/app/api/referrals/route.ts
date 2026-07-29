@@ -5,10 +5,7 @@ import { createServerClient, createServiceRoleClient } from "@/lib/supabase-serv
 import { render } from "@react-email/components";
 import { getResendClient } from "@/lib/resend";
 import ReferralInvite from "@/emails/referral-invite";
-import {
-  normalizeReferralStatus,
-  referrerDisplayName,
-} from "@/lib/referrals";
+import { normalizeReferralStatus } from "@/lib/referrals";
 
 export const runtime = "nodejs";
 
@@ -149,13 +146,12 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
-    const referralUrl = `${origin}/sign-up?ref=${referralToken}`;
+    const appOrigin = origin.includes("localhost")
+      ? origin
+      : "https://www.openingsignal.com";
+    const referralUrl = `${appOrigin}/sign-up?ref=${referralToken}`;
     const openPixelUrl = `${origin}/api/referrals/track?t=${referralToken}`;
-    const referrerEmail = profile.email || user.email || "";
-    const referrerName = referrerDisplayName({
-      fullName: profile.full_name,
-      email: referrerEmail,
-    });
+    const referrerEmail = (profile.email || user.email || "").toLowerCase();
 
     const resend = getResendClient();
     const fromAddress =
@@ -166,8 +162,7 @@ export async function POST(req: NextRequest) {
       try {
         const emailHtml = await render(
           ReferralInvite({
-            referrerName,
-            referrerEmail,
+            referrerEmail: referrerEmail || "a colleague",
             referralUrl,
             openPixelUrl,
           })
@@ -176,7 +171,7 @@ export async function POST(req: NextRequest) {
         await resend.emails.send({
           from: fromAddress,
           to: referredEmail,
-          subject: `${referrerName} thought OpeningSignal might be a good fit for you`,
+          subject: `${referrerEmail || "A colleague"} thought OpeningSignal might be a good fit for you`,
           html: emailHtml,
         });
       } catch (emailError) {
@@ -198,7 +193,7 @@ export async function POST(req: NextRequest) {
         ...referral,
         status: normalizeReferralStatus(referral.status) ?? "sent",
       },
-      referral_url: `${origin}/sign-up?ref=${referralToken}`,
+      referral_url: referralUrl,
     });
   } catch (error) {
     console.error("Referral creation error:", error);

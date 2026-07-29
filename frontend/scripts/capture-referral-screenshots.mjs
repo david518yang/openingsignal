@@ -116,39 +116,46 @@ function referralsUiHtml() {
 }
 
 function signupBannerHtml() {
+  // Mirrors the real SignUpForm on /sign-up?ref=... (same UI, Sign in hidden).
   return `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>OpeningSignal Sign up from referral link</title>
+  <title>https://www.openingsignal.com/sign-up?ref=...</title>
   <style>
     body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f4f1ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
     .shell { width:100%; max-width:28rem; padding:24px; }
-    .url { margin:0 0 16px; text-align:center; font-size:12px; color:#64748b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .url { margin:0 0 14px; text-align:center; font-size:12px; color:#64748b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break:break-all; }
     .banner { margin-bottom:16px; border:1px solid #e2e8f0; background:#f8fafc; color:#334155; border-radius:10px; padding:12px 16px; text-align:center; font-size:14px; }
-    .card { background:#fffdf8; border:1px solid #e7e0d4; border-radius:12px; padding:24px; box-shadow:0 1px 2px rgba(24,33,28,.04); }
-    .brand { display:flex; justify-content:center; margin-bottom:12px; font-weight:700; letter-spacing:-0.02em; color:#17211c; }
-    h1 { margin:0 0 6px; font-size:22px; color:#17211c; text-align:center; }
-    p { margin:0 0 18px; color:#60675c; font-size:14px; text-align:center; }
-    label { display:block; font-size:12px; color:#60675c; margin:0 0 6px; font-weight:500; }
-    input { width:100%; height:44px; border:1px solid #e7e0d4; border-radius:8px; padding:0 12px; margin-bottom:12px; box-sizing:border-box; background:#fff; }
-    button { width:100%; height:44px; border:0; border-radius:8px; background:#17211c; color:#fff; font-weight:600; margin-top:4px; }
+    .card { background:#fffdf8; border:1px solid #e7e0d4; border-radius:12px; padding:24px; box-shadow:0 8px 24px rgba(24,33,28,.06); }
+    h1 { margin:0; font-size:20px; font-weight:600; color:#17211c; text-align:center; letter-spacing:-0.015em; }
+    .sub { margin:6px 0 0; color:#747b70; font-size:14px; text-align:center; }
+    .google { margin-top:20px; width:100%; height:40px; border:1px solid #e7e0d4; border-radius:8px; background:#fff; display:flex; align-items:center; justify-content:center; gap:8px; font-size:14px; color:#17211c; }
+    .g { width:16px; height:16px; border-radius:2px; background:conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); }
+    .divider { margin:18px 0; display:flex; align-items:center; gap:12px; color:#94a3b8; font-size:13px; }
+    .divider:before, .divider:after { content:""; flex:1; height:1px; background:#e7e0d4; }
+    label { display:block; font-size:14px; color:#17211c; margin:0 0 6px; font-weight:500; }
+    input { width:100%; height:40px; border:1px solid #e7e0d4; border-radius:8px; padding:0 12px; margin-bottom:16px; box-sizing:border-box; background:#fff; }
+    .primary { width:100%; height:40px; border:0; border-radius:8px; background:#059669; color:#fff; font-weight:600; font-size:14px; }
+    .legal { margin-top:16px; text-align:center; font-size:12px; color:#94a3b8; line-height:1.5; }
   </style>
 </head>
 <body>
   <div class="shell">
-    <div class="url">/sign-up?ref=abcd1234abcd1234</div>
+    <div class="url">https://www.openingsignal.com/sign-up?ref=abcd1234abcd1234</div>
     <div class="banner">Referred by matt@openingsignal.com</div>
     <div class="card">
-      <div class="brand">OpeningSignal</div>
-      <h1>Create your account</h1>
-      <p>Default signup page from the referral email link.</p>
-      <label>Work email</label>
-      <input value="" placeholder="you@company.com" readonly />
+      <h1>Create an account</h1>
+      <p class="sub">Start finding restaurant openings in your territory</p>
+      <div class="google"><span class="g"></span> Sign up with Google</div>
+      <div class="divider">Or continue with</div>
+      <label>Email</label>
+      <input placeholder="m@example.com" readonly />
       <label>Password</label>
-      <input type="password" value="" placeholder="••••••••" readonly />
-      <button>Sign up</button>
+      <input type="password" readonly />
+      <button class="primary">Sign up</button>
     </div>
+    <div class="legal">By continuing, you agree to our Terms of Service and Privacy Policy.</div>
   </div>
 </body>
 </html>`;
@@ -210,11 +217,11 @@ async function main() {
   const ReferralInvite = await loadReferralInvite();
   const emailHtml = await render(
     React.createElement(ReferralInvite, {
-      referrerName: "Matt",
       referrerEmail: "matt@openingsignal.com",
-      referralUrl: "https://openingsignal.com/sign-up?ref=abcd1234abcd1234",
+      referralUrl:
+        "https://www.openingsignal.com/sign-up?ref=abcd1234abcd1234",
       openPixelUrl:
-        "https://openingsignal.com/api/referrals/track?t=abcd1234abcd1234",
+        "https://www.openingsignal.com/api/referrals/track?t=abcd1234abcd1234",
     })
   );
 
