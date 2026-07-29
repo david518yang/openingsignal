@@ -120,29 +120,33 @@ function signupBannerHtml() {
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>OpeningSignal Sign up</title>
+  <title>OpeningSignal Sign up from referral link</title>
   <style>
-    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f8fafc; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-    .shell { width:100%; max-width:420px; padding:24px; }
+    body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f4f1ea; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    .shell { width:100%; max-width:28rem; padding:24px; }
+    .url { margin:0 0 16px; text-align:center; font-size:12px; color:#64748b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .banner { margin-bottom:16px; border:1px solid #e2e8f0; background:#f8fafc; color:#334155; border-radius:10px; padding:12px 16px; text-align:center; font-size:14px; }
-    .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; }
-    h1 { margin:0 0 8px; font-size:22px; }
-    p { margin:0 0 16px; color:#64748b; font-size:14px; }
-    label { display:block; font-size:12px; color:#64748b; margin:0 0 6px; }
-    input { width:100%; height:44px; border:1px solid #e2e8f0; border-radius:8px; padding:0 12px; margin-bottom:12px; box-sizing:border-box; }
-    button { width:100%; height:44px; border:0; border-radius:8px; background:#0f172a; color:#fff; font-weight:600; }
+    .card { background:#fffdf8; border:1px solid #e7e0d4; border-radius:12px; padding:24px; box-shadow:0 1px 2px rgba(24,33,28,.04); }
+    .brand { display:flex; justify-content:center; margin-bottom:12px; font-weight:700; letter-spacing:-0.02em; color:#17211c; }
+    h1 { margin:0 0 6px; font-size:22px; color:#17211c; text-align:center; }
+    p { margin:0 0 18px; color:#60675c; font-size:14px; text-align:center; }
+    label { display:block; font-size:12px; color:#60675c; margin:0 0 6px; font-weight:500; }
+    input { width:100%; height:44px; border:1px solid #e7e0d4; border-radius:8px; padding:0 12px; margin-bottom:12px; box-sizing:border-box; background:#fff; }
+    button { width:100%; height:44px; border:0; border-radius:8px; background:#17211c; color:#fff; font-weight:600; margin-top:4px; }
   </style>
 </head>
 <body>
   <div class="shell">
+    <div class="url">/sign-up?ref=abcd1234abcd1234</div>
     <div class="banner">Referred by matt@openingsignal.com</div>
     <div class="card">
+      <div class="brand">OpeningSignal</div>
       <h1>Create your account</h1>
-      <p>Default signup — attribution comes from the invite link.</p>
+      <p>Default signup page from the referral email link.</p>
       <label>Work email</label>
-      <input value="alex@kitchen.co" readonly />
+      <input value="" placeholder="you@company.com" readonly />
       <label>Password</label>
-      <input type="password" value="••••••••" readonly />
+      <input type="password" value="" placeholder="••••••••" readonly />
       <button>Sign up</button>
     </div>
   </div>
