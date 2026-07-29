@@ -55,7 +55,7 @@ export default function ReferralInvite({
             <Link href="mailto:matt@openingsignal.com" style={link}>
               matt@openingsignal.com
             </Link>{" "}
-            or book a meeting with me{" "}
+            or book a demo{" "}
             <Link href={CALENDLY_URL} style={link}>
               here
             </Link>
