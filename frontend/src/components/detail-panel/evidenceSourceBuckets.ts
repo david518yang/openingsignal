@@ -106,6 +106,37 @@ export function bucketForSource(source: string): EvidenceBucket {
   return "other";
 }
 
+/**
+ * How much a source can be leaned on, mirroring the four tiers in
+ * `agent/evidence_trust.py` collapsed to the three the ledger rail can
+ * actually draw: a government filing, a corroborating third party, and
+ * anything we derived ourselves.
+ *
+ * `other` is a mixed bag, so it resolves to `derived` — understating trust is
+ * the safe direction when a rep is deciding whether to call.
+ */
+export type EvidenceTrustTier = "official" | "corroborated" | "derived";
+
+const BUCKET_TRUST: Record<EvidenceBucket, EvidenceTrustTier> = {
+  plan_check: "official",
+  alcohol_license: "official",
+  health_permit: "official",
+  building_permit: "official",
+  planning: "official",
+  business_license: "official",
+  business_entity: "official",
+  economic_program: "official",
+  tenant_directory: "corroborated",
+  press_media: "corroborated",
+  social: "derived",
+  web_presence: "derived",
+  other: "derived",
+};
+
+export function evidenceTrustTier(source: string): EvidenceTrustTier {
+  return BUCKET_TRUST[bucketForSource(source)];
+}
+
 /* ─────────────────────────────────────────────────────────────────────
  *  Field aliases
  *
@@ -287,6 +318,13 @@ const DEPARTMENT_TOKENS = new Set([
   "dev", "sos", "fbn", "v1", "v2",
 ]);
 
+/** How WE obtained the record. Never part of the agency's name, and a rep
+ *  reading "Cpra LA County DPH" learns nothing from the first word. */
+const ACQUISITION_TOKENS = new Set([
+  "cpra", "serper", "firecrawl", "tavily", "apify", "brightdata", "zenrows",
+  "scrape", "scraped", "export", "pdf", "api", "socrata", "arcgis", "v1", "v2",
+]);
+
 const ACRONYMS: Record<string, string> = {
   la: "LA", sd: "SD", sf: "SF", oc: "OC", nyc: "NYC", dc: "DC", tn: "TN",
   ca: "CA", ny: "NY", tx: "TX", fl: "FL", wa: "WA", hdl: "HdL",
@@ -363,7 +401,8 @@ function explicitAgency(record?: Record<string, unknown> | null): string | null 
   for (const key of ["agency", "jurisdiction", "feed_source", "publication", "outlet", "source_portal"]) {
     const value = record[key];
     if (typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "none") {
-      return humanize(value.trim());
+      const named = humanize(value.trim(), ACQUISITION_TOKENS);
+      if (named) return named;
     }
   }
   return null;
@@ -396,11 +435,12 @@ export function coerceEvidenceDate(value: unknown): string | null {
   return null;
 }
 
-function humanize(value: string): string {
+function humanize(value: string, drop?: ReadonlySet<string>): string {
   return value
     .replace(/\.(com|org|net|gov)$/i, "")
     .split(/[_\s-]+/)
     .filter(Boolean)
+    .filter((token) => !drop?.has(token.toLowerCase()))
     .map((token) => titleCaseToken(token.toLowerCase()))
     .join(" ");
 }

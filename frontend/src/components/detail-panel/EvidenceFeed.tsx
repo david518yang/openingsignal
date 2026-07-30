@@ -29,6 +29,7 @@ import {
   baseSource,
   bucketForSource,
   coerceEvidenceDate,
+  evidenceTrustTier,
   isNonDisplaySource,
   portalLabel,
   BUCKET_LABEL,
@@ -903,6 +904,8 @@ interface NormalizedRegulatoryEvidence {
   secondaryMeta?: string[];
   missingFields?: string[];
   links?: RegulatoryLink[];
+  /** The lead's own name, so the row can decline to repeat it back. */
+  leadName?: string | null;
 }
 
 function toDisplayValue(value: unknown): string | null {
@@ -1005,125 +1008,337 @@ function regulatoryChipClasses(tone: RegulatoryTone = "neutral"): string {
   return classes[tone];
 }
 
+/* ─────────────────────────────────────────────────────────────────────
+ *  Filing ledger
+ *
+ *  Institutional records are dated events from an agency about a business,
+ *  and the question a rep is actually scanning for is "what moved, and how
+ *  recently". So they render as a ledger on a shared time rail rather than as
+ *  a stack of cards: chronology becomes the structure instead of something
+ *  each row has to restate in its own date pill.
+ *
+ *  What the rail encodes — one mark doing real work rather than decoration:
+ *    fill    trust tier. Solid = official filing, ring = corroborated
+ *            record, hollow = derived. Mirrors agent/evidence_trust.py.
+ *    accent  reserved for a completed milestone (issued / approved / active),
+ *            which is the buy signal. Everything else is ink.
+ *    opacity recency. A cluster of dark marks reads as an active lead at a
+ *            glance; a faded column reads as a stale one.
+ *
+ *  Deliberate omissions: no per-row icon, no card border, no calendar glyph,
+ *  no status chip. The department and its status fuse into one verb phrase
+ *  ("Building permit issued"), and the record number IS the portal link, so
+ *  nothing on the row is said twice.
+ *  ───────────────────────────────────────────────────────────────────── */
+
+/** Statuses safe to fuse into a headline verb phrase. Anything else stays a
+ *  separate dim clause, because "Building permit EC Online Submission" is
+ *  worse than two honest fragments. */
+const FILING_VERBS: Record<string, string> = {
+  approved: "approved",
+  issued: "issued",
+  active: "active",
+  complete: "completed",
+  completed: "completed",
+  finaled: "finaled",
+  final: "finaled",
+  pending: "pending",
+  submitted: "submitted",
+  received: "received",
+  filed: "filed",
+  expired: "expired",
+  inactive: "inactive",
+  closed: "closed",
+  withdrawn: "withdrawn",
+  denied: "denied",
+};
+
+/** Verbs that mean the agency said yes — the rep's buy signal. */
+const MILESTONE_VERBS = new Set(["approved", "issued", "active", "completed", "finaled"]);
+
+function filingVerb(status: string | null | undefined): string | null {
+  const key = (status ?? "").trim().toLowerCase();
+  if (!key) return null;
+  if (FILING_VERBS[key]) return FILING_VERBS[key];
+  const single = key.split(/\s+/);
+  if (single.length === 1 && FILING_VERBS[single[0]]) return FILING_VERBS[single[0]];
+  return null;
+}
+
+/** "Building Permit" + "ISSUED" -> "Building permit issued". */
+function filingHeadline(title: string, status: string | null | undefined) {
+  const verb = filingVerb(status);
+  const noun = title.charAt(0).toUpperCase() + title.slice(1).toLowerCase();
+  return {
+    text: verb ? `${noun} ${verb}` : noun,
+    verb,
+    isMilestone: Boolean(verb && MILESTONE_VERBS.has(verb)),
+    // Only surface the raw status separately when it would not fuse cleanly.
+    residualStatus: verb ? null : (status ?? null),
+  };
+}
+
+/** Portals shout. `537 W HARVARD BL SANTA PAULA CA 93060` is the agency's
+ *  storage format, not a thing to render at a customer. Title-case anything
+ *  overwhelmingly uppercase, leaving acronyms and unit numbers intact. */
+function softenPortalCaps(value: string): string {
+  const letters = value.replace(/[^A-Za-z]/g, "");
+  if (letters.length < 6) return value;
+  const upper = value.replace(/[^A-Z]/g, "").length;
+  if (upper / letters.length < 0.8) return value;
+  return value
+    .toLowerCase()
+    .replace(/\b[a-z]/g, (c) => c.toUpperCase())
+    .replace(/\b(Llc|Inc|Bl|Blvd|Ave|St|Rd|Dr|Ca|Tn|Ny|Tx|Fl|Wa|Ste|Dba)\b/g, (w) =>
+      w.length <= 2 ? w.toUpperCase() : w
+    );
+}
+
+/** Text carries no new information when the reader has already read it on a
+ *  line above. Compared on letters only, so casing and punctuation differences
+ *  do not smuggle a duplicate through. */
+function alreadySaid(candidate: string | null, ...seen: (string | null | undefined)[]): boolean {
+  if (!candidate) return true;
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const c = norm(candidate);
+  if (!c) return true;
+  return seen.some((other) => {
+    if (!other) return false;
+    const o = norm(other);
+    return o.includes(c) || c.includes(o);
+  });
+}
+
+/** Drop a leading restatement of the subject: the Ventura payload writes
+ *  "Dutch Bros New walk-up and drive-thru Dutch Bros Coffee" under a record
+ *  already titled Dutch Bros. */
+function stripLeadingSubject(body: string, subject: string | null): string {
+  if (!subject) return body;
+  const trimmed = body.trimStart();
+  if (!trimmed.toLowerCase().startsWith(subject.toLowerCase())) return body;
+  const rest = trimmed.slice(subject.length).replace(/^[\s,:;.\u2013\u2014-]+/, "");
+  if (rest.length < 12) return body;
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+/** Month/day for the rail; the year only when it is not the current one. */
+function railDate(value: string | null): { primary: string; full: string } | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const sameYear = parsed.getUTCFullYear() === new Date().getUTCFullYear();
+  // Day precision for this year, month-and-year for older records. Keeping the
+  // day on a 2024 filing wrapped the rail column and bought nothing — nobody
+  // schedules outreach off the exact day of a two-year-old permit.
+  const primary = sameYear
+    ? parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+    : `${parsed.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })} \u2019${String(
+        parsed.getUTCFullYear()
+      ).slice(2)}`;
+  return {
+    primary,
+    full: parsed.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+  };
+}
+
+/** 1 for anything inside 60 days, easing to 0.45 across two years. Age is the
+ *  only thing dimming a row, so a faded column always means "stale", never
+ *  "unimportant". */
+function recencyInk(value: string | null): number {
+  if (!value) return 0.45;
+  const parsed = new Date(value).getTime();
+  if (Number.isNaN(parsed)) return 0.45;
+  const days = (Date.now() - parsed) / 86_400_000;
+  if (days <= 60) return 1;
+  return Math.max(0.45, 1 - ((days - 60) / 670) * 0.55);
+}
+
 function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }) {
-  const chips = item.chips?.filter((chip) => chip.label) ?? [];
+  const rawChips = item.chips?.filter((chip) => chip.label) ?? [];
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
   const meta = item.secondaryMeta?.filter(Boolean) ?? [];
   const missing = item.missingFields?.filter(Boolean) ?? [];
-  // `links` render as visible chips so the reader can see WHICH portal issued
-  // the record. The header icon keeps its own per-source deep link.
   const links = item.links?.filter((link) => link.url) ?? [];
-  const primaryLink = sourceHeaderLink(item.source, item.record);
+  const recordLink = links[0] ?? sourceHeaderLink(item.source, item.record);
 
-  // One rhythm for the whole card. Each block used to set its own `mt-*`, so
-  // the gap between two lines depended on which optional fields happened to
-  // be present and sparse records rendered with visible dead space.
-  const hasFactRow = Boolean(item.identifier || item.status || chips.length);
+  const headline = filingHeadline(item.title, item.status);
+  // Portals store machine tokens (`plan_check`) in the same columns as human
+  // labels, and a qualifier the headline already stated is noise.
+  const chips = rawChips
+    .map((chip) => ({ ...chip, label: formatSnakeCaseLabel(chip.label) }))
+    .filter((chip) => !alreadySaid(chip.label, item.title, headline.text));
+  const date = railDate(item.date);
+  const ink = recencyInk(item.date);
+  const tier = evidenceTrustTier(item.source);
+
+  // The lead's own name repeated back is noise; a trading name only earns a
+  // line when it is genuinely new next to the headline and the body.
+  const rawBody = item.summary ?? item.description ?? null;
+  const rawSubject = item.headline ?? null;
+  const subject =
+    rawSubject && !alreadySaid(rawSubject, item.title, item.leadName)
+      ? softenPortalCaps(rawSubject)
+      : null;
+  const body = rawBody
+    ? softenPortalCaps(stripLeadingSubject(rawBody, subject ?? rawSubject))
+    : null;
+  // A body that only restates the subject is not worth its own line.
+  const bodyText = body && !alreadySaid(body, subject, item.title) ? body : null;
+  const address = item.address ? softenPortalCaps(item.address) : null;
 
   return (
-    <div key={item.key} className="space-y-1.5">
-      <CardHeader icon={item.icon} title={item.title} date={item.date} link={primaryLink} />
-      {item.headline && (
-        <p className="text-sm font-medium leading-snug text-slate-950">
-          {item.headline}
-        </p>
-      )}
-      {hasFactRow && (
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        {item.identifier && (
-          <span className="font-mono font-medium text-slate-950">
-            {item.identifier}
-          </span>
-        )}
-        {item.status && (
-          <StatusBadge
-            status={item.status}
-            positiveValues={item.statusPositiveValues}
-            warningValues={item.statusWarningValues}
-          />
-        )}
-        {chips.map((chip) => (
-          <span
-            key={`${item.key}-${chip.label}`}
+    <div
+      key={item.key}
+      className="group grid grid-cols-[3.75rem_9px_minmax(0,1fr)] pb-3 last:pb-0"
+    >
+      {/* Date column — the axis label. Stated once here, never in the row. */}
+      <time
+        dateTime={item.date ?? undefined}
+        title={date?.full}
+        className="whitespace-nowrap pr-2.5 pt-[0.15rem] text-right text-[10px] font-medium uppercase leading-tight tracking-[0.05em] text-slate-500 tabular-nums"
+        style={{ opacity: ink }}
+      >
+        {date?.primary ?? "—"}
+      </time>
+
+      {/* Rail column — mark plus connector, so neither can collide with text. */}
+      <div className="relative" aria-hidden>
+        <span
+          className="absolute left-1/2 top-[0.55rem] bottom-[-0.75rem] w-px -translate-x-1/2 bg-slate-200 group-last:hidden"
+        />
+        <span
+          className={cn(
+            "absolute left-1/2 top-[0.3rem] h-[7px] w-[7px] -translate-x-1/2 rounded-full",
+            tier === "official"
+              ? headline.isMilestone
+                ? "bg-[hsl(var(--brand))]"
+                : "bg-slate-600"
+              : tier === "corroborated"
+                ? "border-[1.5px] border-slate-400 bg-white"
+                : "border border-slate-300 bg-white"
+          )}
+          style={{ opacity: ink }}
+        />
+      </div>
+
+      {/* Entry */}
+      <div className="min-w-0 pl-2.5">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h4
             className={cn(
-              "inline-flex max-w-full items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
-              regulatoryChipClasses(chip.tone)
+              "text-[13px] leading-tight text-slate-900",
+              headline.isMilestone ? "font-semibold" : "font-medium"
             )}
           >
-            <span className="truncate">{chip.label}</span>
-          </span>
-        ))}
-      </div>
-      )}
-      {item.summary && (
-        <p className="text-[11px] font-medium leading-relaxed text-slate-800">
-          {item.summary}
-        </p>
-      )}
-      {metrics.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[10px]">
-          {metrics.map((metric) => (
-            <span key={`${item.key}-${metric.label}`} className="inline-flex items-baseline gap-1">
-              <span className="text-slate-400">{metric.label}</span>
-              <span className={cn(
-                "font-semibold",
-                metric.tone === "green" ? "text-emerald-700" :
-                  metric.tone === "amber" ? "text-amber-700" :
-                    metric.tone === "rose" ? "text-rose-700" :
-                      "text-slate-800"
-              )}>
-                {metric.value}
-              </span>
+            {headline.text}
+          </h4>
+          {headline.residualStatus && (
+            <span className="text-[11px] leading-tight text-slate-500">
+              {headline.residualStatus}
+            </span>
+          )}
+          {/* Kind-of-thing qualifiers ride the headline baseline rather than
+              claiming a row of their own. */}
+          {chips.map((chip) => (
+            <span
+              key={`${item.key}-${chip.label}`}
+              className={cn(
+                "max-w-full truncate text-[11px] leading-tight",
+                chip.tone === "green"
+                  ? "text-[hsl(var(--brand))]"
+                  : chip.tone === "amber" || chip.tone === "rose"
+                    ? "text-amber-700"
+                    : "text-slate-500"
+              )}
+            >
+              {chip.label}
             </span>
           ))}
         </div>
-      )}
-      {(item.address || item.actor) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-          {item.address && (
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
-              <MapPin className="h-3 w-3 flex-shrink-0 text-slate-400" />
-              <span className="truncate">{item.address}</span>
-            </span>
-          )}
-          {item.actor && (
-            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
-              <User className="h-3 w-3 flex-shrink-0 text-slate-400" />
-              <span className="truncate">
-                {item.actorLabel ?? "Contact"}: {item.actor}
+
+        {subject && (
+          <p className="mt-0.5 truncate text-[12px] leading-snug text-slate-700">
+            {subject}
+          </p>
+        )}
+        {bodyText && <ExpandableDescription text={bodyText} />}
+
+        {metrics.length > 0 && (
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
+            {metrics.map((metric) => (
+              <span key={`${item.key}-${metric.label}`} className="inline-flex items-baseline gap-1">
+                <span className="text-slate-400">{metric.label}</span>
+                <span className="font-medium tabular-nums text-slate-700">{metric.value}</span>
               </span>
-            </span>
-          )}
-        </div>
-      )}
-      {item.description && <ExpandableDescription text={item.description} />}
-      {meta.length > 0 && (
-        <p className="text-[10px] leading-relaxed text-slate-400">
-          {meta.join(" · ")}
-        </p>
-      )}
-      {missing.length > 0 && (
-        <p className="flex items-center gap-1 text-[10px] text-amber-700">
-          <AlertTriangle className="h-3 w-3 flex-shrink-0" />
-          <span>Source missing {missing.slice(0, 3).join(", ")}</span>
-        </p>
-      )}
-      {links.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pt-0.5">
-          {links.map((link) => (
+            ))}
+          </div>
+        )}
+
+        {/* Provenance line. The record number IS the portal link, so the
+            issuer is named once — in the hover — instead of three times. */}
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+          {item.identifier &&
+            (recordLink ? (
+              <a
+                href={recordLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={recordLink.label}
+                className="inline-flex max-w-full items-center gap-0.5 border-b border-dotted border-slate-300 pb-px text-slate-600 transition-colors hover:border-slate-500 hover:text-slate-900"
+              >
+                <span className="truncate tabular-nums">{item.identifier}</span>
+                <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-70" />
+              </a>
+            ) : (
+              <span className="truncate tabular-nums text-slate-500">{item.identifier}</span>
+            ))}
+          {!item.identifier && recordLink && (
             <a
-              key={`${item.key}-${link.url}`}
-              href={link.url}
+              href={recordLink.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex max-w-full items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-1 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900"
+              className="inline-flex max-w-full items-center gap-0.5 border-b border-dotted border-slate-300 pb-px text-slate-600 transition-colors hover:border-slate-500 hover:text-slate-900"
             >
-              <ExternalLink className="h-3 w-3 flex-shrink-0" />
-              <span className="truncate">{link.label}</span>
+              <span className="truncate">{recordLink.label}</span>
+              <ExternalLink className="h-2.5 w-2.5 flex-shrink-0" />
             </a>
-          ))}
+          )}
+          {item.actor && (
+            <span className="truncate">
+              {item.actorLabel ?? "Contact"} {item.actor}
+            </span>
+          )}
+          {address && <span className="truncate">{address}</span>}
+          {meta.length > 0 && <span className="truncate">{meta.join(" · ")}</span>}
         </div>
-      )}
+
+        {missing.length > 0 && (
+          <p className="mt-0.5 text-[10px] text-amber-700">
+            Source omits {missing.slice(0, 3).join(", ")}
+          </p>
+        )}
+
+        {links.length > 1 && (
+          <div className="mt-1 flex flex-wrap gap-x-3 text-[11px]">
+            {links.slice(1).map((link) => (
+              <a
+                key={`${item.key}-${link.url}`}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="truncate border-b border-dotted border-slate-300 pb-px text-slate-600 transition-colors hover:border-slate-500 hover:text-slate-900"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1598,7 +1813,8 @@ function bucketedRecordUrl(source: string, record: Record<string, unknown>): str
 function normalizeBucketedRecord(
   source: string,
   record: Record<string, unknown>,
-  index: number
+  index: number,
+  leadName?: string | null
 ): NormalizedRegulatoryEvidence | null {
   // A negative probe ("we looked, found nothing") is not customer evidence.
   if (record.found === false || record.found === "false") return null;
@@ -1658,6 +1874,7 @@ function normalizeBucketedRecord(
     actorLabel: aliases.actorLabel,
     actor,
     chips,
+    leadName,
     // No URL for this portal? Still name it, so the reader knows the issuer.
     // With a URL the portal name becomes the link; without one it still gets
     // named, so the reader always knows who issued the record.
@@ -1669,7 +1886,8 @@ function normalizeBucketedRecord(
 /** Push a card for every evidence key with no hand-written branch. */
 function pushBucketedCards(
   cards: EvidenceCard[],
-  evidence: Record<string, unknown> | null | undefined
+  evidence: Record<string, unknown> | null | undefined,
+  leadName?: string | null
 ) {
   if (!isPlainRecord(evidence)) return;
   for (const [key, payload] of Object.entries(evidence)) {
@@ -1678,7 +1896,7 @@ function pushBucketedCards(
     if (isNonDisplaySource(key)) continue;
     const bucket = bucketForSource(key);
     collectBucketRecords(payload).forEach((record, index) => {
-      const item = normalizeBucketedRecord(key, record, index);
+      const item = normalizeBucketedRecord(key, record, index, leadName);
       pushRegulatoryCard(cards, item, BUCKET_SORT_ORDER[bucket]);
     });
   }
@@ -7051,7 +7269,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // Fail open: anything the branches above didn't claim still gets a card,
   // built from its source bucket. Runs last so a hand-written card always
   // wins for the keys it owns.
-  pushBucketedCards(cards, evidence);
+  pushBucketedCards(cards, evidence, restaurant.restaurant_name);
 
   // Sort: newest first, null dates last
   cards.sort((a, b) => {
