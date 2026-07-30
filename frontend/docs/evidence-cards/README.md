@@ -12,9 +12,22 @@ Before this change, every source shown here rendered **nothing** — `buildEvide
 had a hand-written card for 31 evidence keys and prod carries 1,094 distinct public
 source strings on customer-visible leads.
 
-Cards are titled by **department** ("Building Permit"), never by city. The jurisdiction
-becomes the portal link at the bottom of the card, or plain grey text when the portal
-exposes no per-record URL.
+Records render as a **filing ledger on a shared time rail**, not as a stack of cards.
+Chronology is the structure, because "what moved, and how recently" is the question a
+rep is actually scanning for.
+
+The rail mark is the only graphic element, and it carries three channels at once:
+
+| Channel | Meaning |
+|---|---|
+| Fill | Trust tier — solid = government filing, ring = corroborated third party, hollow = derived. Mirrors `agent/evidence_trust.py`. |
+| Accent | Green marks a completed milestone (issued / approved / active) — the buy signal. |
+| Opacity | Recency. A column of dark marks reads as an active lead; a faded one reads as stale. |
+
+Rows are titled by **department fused with status** — "Building permit issued" — so the
+status never repeats as a separate chip, and the **record number is the portal link**, so
+the issuing agency is named once (on hover) rather than in a title, a meta line and a
+link. Nothing on a row is said twice.
 
 ---
 
