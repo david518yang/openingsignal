@@ -298,8 +298,21 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   }
 }
 
-/** Human-readable label for the source — for "View on [LABEL] ↗" link text. */
+/** Human-readable label for the source — for "View on [LABEL] ↗" link text.
+ *
+ *  The backend stamps `agency` on every evidence row at the write chokepoint
+ *  (`scripts/lib/evidence_agency.py`): the exact issuing body when it knows one
+ *  ("Chicago Department of Public Health"), otherwise the normalized DEPARTMENT
+ *  ("Health Department") from a closed vocabulary of eight. Rendering that is
+ *  the whole job — a market that launches tomorrow labels correctly with no
+ *  change here, which the per-city `case` arms below could never do.
+ *
+ *  Those arms stay for rows written before the stamp existed. They are a
+ *  backstop, not the path. */
 export function sourceLabel(source: string, record?: Json | null): string {
+  const stamped = asString(record?.agency);
+  if (stamped) return stamped;
+
   switch (source) {
     case "abc_licenses": return "California ABC";
     case "ca_sos":
