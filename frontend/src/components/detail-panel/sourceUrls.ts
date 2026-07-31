@@ -298,8 +298,21 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   }
 }
 
-/** Human-readable label for the source — for "View on [LABEL] ↗" link text. */
+/** Human-readable label for the source — for "View on [LABEL] ↗" link text.
+ *
+ *  The backend stamps `agency` on every evidence row at the write chokepoint
+ *  (`scripts/lib/evidence_agency.py`): the exact issuing body when it knows one
+ *  ("Chicago Department of Public Health"), otherwise the normalized DEPARTMENT
+ *  ("Health Department") from a closed vocabulary of eight. Rendering that is
+ *  the whole job — a market that launches tomorrow labels correctly with no
+ *  change here, which the per-city `case` arms below could never do.
+ *
+ *  Those arms stay for rows written before the stamp existed. They are a
+ *  backstop, not the path. */
 export function sourceLabel(source: string, record?: Json | null): string {
+  const stamped = asString(record?.agency);
+  if (stamped) return stamped;
+
   switch (source) {
     case "abc_licenses": return "California ABC";
     case "ca_sos":
@@ -311,17 +324,11 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "yelp_listing:v9_overlay":
     case "yelp_listing:v12_overlay": return "Yelp";
     case "health_inspection": {
-      const portal = (asString(record?.source_portal) ?? "").toLowerCase();
-      // Chicago inspects a food establishment BEFORE it licenses one, so these
-      // rows are the earliest official signal in the market. Naming the agency
-      // matters: "Health Department" reads as a routine inspection.
-      if (portal.includes("chicago_food_inspections")) return "Chicago Dept. of Public Health";
       const j = (asString(record?.jurisdiction) ?? "").toLowerCase();
       if (j.includes("la")) return "LA County Public Health";
       if (j.includes("orange")) return "OC Food Info";
       if (j.includes("san diego")) return "SD County DEH";
       if (j.includes("kern")) return "Kern Public Health";
-      if (j.includes("chicago") || j.includes("cook")) return "Chicago Dept. of Public Health";
       return "Health Department";
     }
     case "building_permits": {
@@ -332,7 +339,6 @@ export function sourceLabel(source: string, record?: Json | null): string {
       if (portal.includes("burbank")) return "Burbank Public Access";
       if (portal.includes("kern")) return "Kern Accela";
       if (portal.includes("ladbs")) return "LA DBS";
-      if (portal.includes("chicago_building_permits")) return "Chicago Buildings Dept.";
       return "Building Department";
     }
     case "business_license": {
@@ -353,15 +359,6 @@ export function sourceLabel(source: string, record?: Json | null): string {
         case "burbank_pdf": return "Burbank Business License";
         case "bakersfield_pdf": return "Bakersfield Business License";
         case "la_city_naics": return "LA City Business License";
-        // Chicago: three different regulators land on the shared
-        // "business_license" source, and the distinction is what the rep is
-        // buying. A BACP liquor application is pre-open by construction; an
-        // issued city licence is a tight trailing window; an Illinois Gaming
-        // Board filing means a bar is adding terminals.
-        case "chicago_business_licenses": return "Chicago Business License";
-        case "chicago_bacp_liquor": return "Chicago BACP (liquor application)";
-        case "illinois_igb_video_gaming": return "Illinois Gaming Board";
-        case "indiana_atc_local_board": return "Indiana ATC Local Board";
       }
       return asString(record?.city_portal)?.replace(".hdlgov.com", " Business License") ??
              "Business License";
