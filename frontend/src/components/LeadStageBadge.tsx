@@ -80,15 +80,30 @@ const HIDDEN_BADGE_LABELS = new Set([
   'Partial',
   'Thin',
   // primary
-  'Past Window',
   'Status Unknown',
 ]);
 
-function isUserFacingBadge(badge: LeadBadge): boolean {
-  return !HIDDEN_BADGE_LABELS.has(badge.label);
+const WINDOW_BADGE_TOKEN = 'window';
+const STALE_TIMING_TOKENS = new Set(['past', 'passed']);
+
+function normalizeBadgeToken(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-/** Render the array; primary first, coverage second, signals last. */
+function isStaleWindowBadgeToken(token: string): boolean {
+  const parts = token.split('_').filter(Boolean);
+  return parts.includes(WINDOW_BADGE_TOKEN) && parts.some((part) => STALE_TIMING_TOKENS.has(part));
+}
+
+function isUserFacingBadge(badge: LeadBadge): boolean {
+  const labelToken = normalizeBadgeToken(badge.label);
+  const keyToken = normalizeBadgeToken(badge.key);
+  if (HIDDEN_BADGE_LABELS.has(badge.label)) return false;
+  if (isStaleWindowBadgeToken(labelToken) || isStaleWindowBadgeToken(keyToken)) return false;
+  return true;
+}
+
+/** Render coverage and source-signal chips. Primary timing badges stay out of lead cards. */
 export function LeadStageBadgeRow({
   badges,
   className,
@@ -101,13 +116,12 @@ export function LeadStageBadgeRow({
   if (!badges || badges.length === 0) return null;
 
   const visible = badges.filter(isUserFacingBadge);
-  const primary = visible.find((b) => b.kind === 'primary');
   const coverage = visible.find((b) => b.kind === 'coverage');
   const signals = visible.filter((b) => b.kind === 'signal').slice(0, maxSignals);
+  if (!coverage && signals.length === 0) return null;
 
   return (
     <div className={cn('flex flex-wrap items-center gap-1', className)}>
-      {primary && <LeadStageBadge badge={primary} />}
       {coverage && <LeadStageBadge badge={coverage} />}
       {signals.map((s) => (
         <LeadStageBadge key={s.key} badge={s} />

@@ -376,11 +376,6 @@ export function DetailPanelContacts({
           title: "Contact details found",
           description: `${person.name} now has unlocked phone or email details.`,
         });
-      } else {
-        toast({
-          title: "Lookup complete",
-          description: `No direct phone or email was found for ${person.name}.`,
-        });
       }
     } catch (err) {
       console.error("Contact enrichment error:", err);
@@ -458,6 +453,7 @@ export function DetailPanelContacts({
           const isUserEnriched = hasSavedAccess || hasSessionAccess;
           const hasDirectContact = Boolean(phoneDisplay || primaryEmail);
           const isEnriched = isUserEnriched && (hasBeenEnriched || hasDirectContact);
+          const noDirectContactFound = isEnriched && !hasDirectContact && !isLoading;
           const hasConfidenceValue =
             confidencePercent !== null &&
             (confidencePercent > 0 || hasDirectContact);
@@ -488,8 +484,15 @@ export function DetailPanelContacts({
                 {/* Info */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="font-medium text-xs text-gray-900 truncate">
-                      {person.name}
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-xs font-medium text-gray-900">
+                        {person.name}
+                      </span>
+                      {noDirectContactFound && (
+                        <span className="flex-shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
+                          No direct contact
+                        </span>
+                      )}
                     </div>
                     {!isEnriched && (
                       <button
@@ -594,9 +597,9 @@ export function DetailPanelContacts({
                   )}
 
                   {/* Enriched but no contact — compact message */}
-                  {isEnriched && !hasDirectContact && !isLoading && (
+                  {noDirectContactFound && lastEnrichedAt && (
                     <p className="mt-1.5 text-[11px] text-gray-400 italic">
-                      No direct contact found{lastEnrichedAt ? ` · ${lastEnrichedAt}` : ""}
+                      Checked {lastEnrichedAt}
                     </p>
                   )}
 

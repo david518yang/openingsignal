@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type {
   LeadPhoto,
   MediaFeedEvidence,
@@ -11,8 +11,9 @@ import type {
 import { cn } from "@/lib/utils";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { Badge } from "../ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { RestaurantEmails } from "../RestaurantEmails";
-import { normalizeEmails } from "@/lib/restaurant-contacts";
+import { normalizeEmails, formatPhoneProvenance } from "@/lib/restaurant-contacts";
 import {
   formatDate,
   formatSnakeCaseLabel,
@@ -361,6 +362,8 @@ interface NormalizedWebResearchSignal {
   snippet?: string;
   sourceType?: string;
   relevanceScore?: number;
+  imageUrl?: string;
+  author?: string;
 }
 
 interface NormalizedWebResearch {
@@ -736,6 +739,25 @@ function domainFromUrl(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+function canonicalDomainFromValue(value: unknown): string | null {
+  const url = normalizeUrl(value);
+  return url ? domainFromUrl(url)?.toLowerCase() ?? null : null;
+}
+
+function canonicalSocialKey(platform: string, url: string | undefined): string | null {
+  if (!url) return null;
+  const normalizedPlatform = normalizePlatform(platform);
+  const destination = getSocialDestinationKind(normalizedPlatform, url);
+  if (destination !== "profile") {
+    return `${normalizedPlatform}:${url.replace(/[?#].*$/, "").replace(/\/$/, "")}`;
+  }
+  const handle = extractSocialHandle(normalizedPlatform, url)?.toLowerCase();
+  if (handle) return `${normalizedPlatform}:${handle}`;
+
+  const domain = canonicalDomainFromValue(url);
+  return domain ? `${normalizedPlatform}:${domain}` : null;
 }
 
 function asRecordArray(value: unknown): Record<string, unknown>[] {
@@ -1681,21 +1703,69 @@ function normalizeSourceDisplay(platform: string): string {
   return formatSnakeCaseLabel(platform) || platform;
 }
 
-function formatSocialLabel(platform: string, handle: string | undefined): string {
-  const normalized = platform.toLowerCase();
-  if (!handle) {
-    return `${normalizeSourceDisplay(platform)} Profile`;
+type SocialDestinationKind = "profile" | "post" | "reel" | "story" | "video";
+
+function getSocialDestinationKind(
+  platform: string,
+  rawUrl: string
+): SocialDestinationKind {
+  const normalizedPlatform = platform.toLowerCase();
+  try {
+    const parsed = new URL(rawUrl);
+    const path = parsed.pathname.toLowerCase();
+
+    if (normalizedPlatform.includes("instagram")) {
+      if (/^\/(reel|reels)\//.test(path)) return "reel";
+      if (/^\/p\//.test(path)) return "post";
+      if (/^\/stories\//.test(path)) return "story";
+    }
+    if (normalizedPlatform.includes("tiktok") && /\/video\//.test(path)) {
+      return "video";
+    }
+    if (normalizedPlatform.includes("facebook")) {
+      if (/\/(reel|videos?|watch)\//.test(path)) return "video";
+      if (/\/(posts?|permalink)\//.test(path)) return "post";
+    }
+    if (
+      (normalizedPlatform === "x" || normalizedPlatform.includes("twitter")) &&
+      /\/status\//.test(path)
+    ) {
+      return "post";
+    }
+    if (normalizedPlatform.includes("linkedin") && /\/posts?\//.test(path)) {
+      return "post";
+    }
+  } catch {
+    return "profile";
   }
 
+  return "profile";
+}
+
+function formatSocialLabel(
+  platform: string,
+  handle: string | undefined,
+  url: string
+): string {
+  const normalized = platform.toLowerCase();
+  const platformLabel = normalizeSourceDisplay(platform);
+  const destination = getSocialDestinationKind(platform, url);
+
+  if (destination !== "profile") {
+    return `${platformLabel} ${destination}`;
+  }
+
+  if (!handle) return `${platformLabel} profile`;
+
   if (normalized.includes("instagram")) {
-    return `@${handle}`;
+    return `Instagram profile · @${handle}`;
   }
 
   if (normalized.includes("facebook")) {
-    return handle;
+    return `Facebook page · ${handle}`;
   }
 
-  return `${normalizeSourceDisplay(platform)} @${handle}`;
+  return `${platformLabel} profile · @${handle}`;
 }
 
 function formatRelevanceScore(score: number | undefined): string | undefined {
@@ -1709,20 +1779,940 @@ interface SourceDomainGroup {
   sources: NormalizedWebResearchSignal[];
 }
 
-function getSourceDomainGroups(sources: NormalizedWebResearchSignal[]): SourceDomainGroup[] {
-  const map = new Map<string, SourceDomainGroup>();
-  for (const source of sources) {
-    const domain = source.url
-      ? domainFromUrl(source.url) || "web source"
-      : source.sourceType || "web source";
-    const key = domain.toLowerCase();
-    if (map.has(key)) {
-      map.get(key)!.sources.push(source);
-    } else {
-      map.set(key, { domain, sources: [source] });
+type WebSourceBrand = {
+  label: string;
+  iconSrc?: string;
+  iconAlt?: string;
+  chipClassName: string;
+  countClassName: string;
+};
+
+const SOURCE_BRAND_STYLES = {
+  instagram: {
+    chipClassName:
+      "border-pink-100 bg-pink-50 text-pink-700 hover:border-pink-200 hover:bg-pink-100/80",
+    countClassName: "text-pink-500",
+  },
+  facebook: {
+    chipClassName:
+      "border-blue-100 bg-blue-50 text-blue-700 hover:border-blue-200 hover:bg-blue-100/80",
+    countClassName: "text-blue-500",
+  },
+  whatnow: {
+    chipClassName:
+      "border-amber-100 bg-amber-50 text-amber-800 hover:border-amber-200 hover:bg-amber-100/80",
+    countClassName: "text-amber-600",
+  },
+  eater: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
+  infatuation: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-500",
+  },
+  tiktok: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-500",
+  },
+  yelp: {
+    chipClassName:
+      "border-rose-100 bg-rose-50 text-rose-700 hover:border-rose-200 hover:bg-rose-100/80",
+    countClassName: "text-rose-500",
+  },
+  doordash: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
+  ubereats: {
+    chipClassName:
+      "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
+    countClassName: "text-emerald-500",
+  },
+  seamless: {
+    chipClassName:
+      "border-red-100 bg-red-50 text-red-700 hover:border-red-200 hover:bg-red-100/80",
+    countClassName: "text-red-500",
+  },
+  postmates: {
+    chipClassName:
+      "border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-300 hover:bg-slate-100",
+    countClassName: "text-slate-500",
+  },
+  tripadvisor: {
+    chipClassName:
+      "border-green-100 bg-green-50 text-green-800 hover:border-green-200 hover:bg-green-100/80",
+    countClassName: "text-green-600",
+  },
+  caviar: {
+    chipClassName:
+      "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-200 hover:bg-orange-100/80",
+    countClassName: "text-orange-500",
+  },
+  google: {
+    chipClassName:
+      "border-emerald-100 bg-emerald-50 text-emerald-700 hover:border-emerald-200 hover:bg-emerald-100/80",
+    countClassName: "text-emerald-500",
+  },
+  grubhub: {
+    chipClassName:
+      "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-200 hover:bg-orange-100/80",
+    countClassName: "text-orange-500",
+  },
+  partner: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-500",
+  },
+  fallback: {
+    chipClassName:
+      "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+    countClassName: "text-slate-400",
+  },
+} as const;
+
+function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
+  const sample = group.sources[0];
+  const haystack = [
+    group.domain,
+    sample?.url,
+    sample?.outlet,
+    sample?.sourceType,
+    sample?.title,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  if (haystack.includes("instagram.com") || haystack.includes("instagram")) {
+    return {
+      label: "Instagram",
+      iconSrc: "/icons/Instagram_icon.png",
+      iconAlt: "Instagram",
+      ...SOURCE_BRAND_STYLES.instagram,
+    };
+  }
+  if (haystack.includes("facebook.com") || haystack.includes("facebook")) {
+    return {
+      label: "Facebook",
+      iconSrc: "/icons/facebook-official.svg",
+      iconAlt: "Facebook",
+      ...SOURCE_BRAND_STYLES.facebook,
+    };
+  }
+  if (haystack.includes("whatnow")) {
+    return {
+      label: "WhatNow",
+      iconSrc: "/icons/whatnow.png",
+      iconAlt: "WhatNow",
+      ...SOURCE_BRAND_STYLES.whatnow,
+    };
+  }
+  if (haystack.includes("eater.com") || haystack.includes("eater ")) {
+    return {
+      label: "Eater",
+      iconSrc: "/icons/eater.svg",
+      iconAlt: "Eater",
+      ...SOURCE_BRAND_STYLES.eater,
+    };
+  }
+  if (haystack.includes("theinfatuation.com") || haystack.includes("infatuation")) {
+    return {
+      label: "Infatuation",
+      iconSrc: "/icons/infatuation.png",
+      iconAlt: "Infatuation",
+      ...SOURCE_BRAND_STYLES.infatuation,
+    };
+  }
+  if (haystack.includes("tiktok.com") || haystack.includes("tiktok")) {
+    return {
+      label: "TikTok",
+      iconSrc: "/icons/tiktok-official.svg",
+      iconAlt: "TikTok",
+      ...SOURCE_BRAND_STYLES.tiktok,
+    };
+  }
+  if (haystack.includes("yelp.com") || haystack.includes("yelp")) {
+    return {
+      label: "Yelp",
+      iconSrc: "/icons/yelp_icon.svg",
+      iconAlt: "Yelp",
+      ...SOURCE_BRAND_STYLES.yelp,
+    };
+  }
+  if (haystack.includes("doordash.com") || haystack.includes("doordash") || haystack.includes("door dash")) {
+    return {
+      label: "DoorDash",
+      iconSrc: "/icons/doordash.png",
+      iconAlt: "DoorDash",
+      ...SOURCE_BRAND_STYLES.doordash,
+    };
+  }
+  if (
+    haystack.includes("ubereats.com") ||
+    haystack.includes("uber eats") ||
+    haystack.includes("ubereats") ||
+    (haystack.includes("uber.com") && haystack.includes("eats"))
+  ) {
+    return {
+      label: "Uber Eats",
+      iconSrc: "/icons/ubereats.png",
+      iconAlt: "Uber Eats",
+      ...SOURCE_BRAND_STYLES.ubereats,
+    };
+  }
+  if (haystack.includes("seamless.com") || haystack.includes("seamless")) {
+    return {
+      label: "Seamless",
+      iconSrc: "/icons/seamless.png",
+      iconAlt: "Seamless",
+      ...SOURCE_BRAND_STYLES.seamless,
+    };
+  }
+  if (haystack.includes("postmates.com") || haystack.includes("postmates")) {
+    return {
+      label: "Postmates",
+      iconSrc: "/icons/postmates.png",
+      iconAlt: "Postmates",
+      ...SOURCE_BRAND_STYLES.postmates,
+    };
+  }
+  if (haystack.includes("tripadvisor.com") || haystack.includes("trip advisor") || haystack.includes("tripadvisor")) {
+    return {
+      label: "Tripadvisor",
+      iconSrc: "/icons/tripadvisor.png",
+      iconAlt: "Tripadvisor",
+      ...SOURCE_BRAND_STYLES.tripadvisor,
+    };
+  }
+  if (haystack.includes("trycaviar.com") || haystack.includes("caviar.com") || haystack.includes("caviar")) {
+    return {
+      label: "Caviar",
+      iconSrc: "/icons/caviar.png",
+      iconAlt: "Caviar",
+      ...SOURCE_BRAND_STYLES.caviar,
+    };
+  }
+  if (haystack.includes("grubhub.com") || haystack.includes("grubhub") || haystack.includes("grub hub")) {
+    return {
+      label: "Grubhub",
+      iconSrc: "/icons/grubhub.png",
+      iconAlt: "Grubhub",
+      ...SOURCE_BRAND_STYLES.grubhub,
+    };
+  }
+  if (haystack.includes("opentable.com") || haystack.includes("open table") || haystack.includes("opentable")) {
+    return {
+      label: "OpenTable",
+      iconSrc: "/logos/opentable.png",
+      iconAlt: "OpenTable",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("resy.com") || haystack.includes("resy")) {
+    return {
+      label: "Resy",
+      iconSrc: "/logos/resy.png",
+      iconAlt: "Resy",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("exploretock.com") || haystack.includes("tock")) {
+    return {
+      label: "Tock",
+      iconSrc: "/logos/tock.png",
+      iconAlt: "Tock",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("chownow.com") || haystack.includes("chownow") || haystack.includes("chow now")) {
+    return {
+      label: "ChowNow",
+      iconSrc: "/logos/chownow.png",
+      iconAlt: "ChowNow",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("toasttab.com") || haystack.includes("toast")) {
+    return {
+      label: "Toast",
+      iconSrc: "/logos/toast.png",
+      iconAlt: "Toast",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("sevenrooms.com") || haystack.includes("sevenrooms") || haystack.includes("seven rooms")) {
+    return {
+      label: "SevenRooms",
+      iconSrc: "/logos/sevenrooms.png",
+      iconAlt: "SevenRooms",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("clover.com") || haystack.includes("clover")) {
+    return {
+      label: "Clover",
+      iconSrc: "/logos/clover.png",
+      iconAlt: "Clover",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (haystack.includes("squareup.com") || haystack.includes("square")) {
+    return {
+      label: "Square",
+      iconSrc: "/logos/square.png",
+      iconAlt: "Square",
+      ...SOURCE_BRAND_STYLES.partner,
+    };
+  }
+  if (
+    haystack.includes("google.com") ||
+    haystack.includes("maps.app.goo.gl") ||
+    haystack.includes("google maps")
+  ) {
+    return {
+      label: "Google",
+      iconSrc: "/icons/google-official.svg",
+      iconAlt: "Google",
+      ...SOURCE_BRAND_STYLES.google,
+    };
+  }
+
+  return {
+    label: group.domain,
+    ...SOURCE_BRAND_STYLES.fallback,
+  };
+}
+
+function trimTextAtWord(value: string, maxLength: number): string {
+  const compact = value.replace(/\s+/g, " ").trim();
+  if (compact.length <= maxLength) return compact;
+  const sliced = compact.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return `${sliced.slice(0, lastSpace > 80 ? lastSpace : maxLength).trim()}...`;
+}
+
+function isLowValueSocialSentence(value: string): boolean {
+  const lower = value.toLowerCase();
+  if (/\b(follow|save this|tag someone|link in bio|comment|share|sign up|log in|see more)\b/.test(lower)) {
+    return true;
+  }
+  if (/\byour first taste\b|\bfavorite froyo\b|\bfoodie\b|\bdelicious\b/.test(lower)) {
+    return true;
+  }
+  const words = lower.split(/\s+/).filter(Boolean);
+  return words.length <= 2 && !/\d/.test(lower);
+}
+
+function formatWebResearchSummaryForDisplay(value: string): string {
+  const cleaned = value
+    .replace(/\s+/g, " ")
+    .replace(/\s*[·•]\s*/g, ". ")
+    .replace(/\bRight now\s+\.{2,}\s*/gi, "")
+    .replace(/\s*,?\s+and\s+I\s+(?:ended up|was|am|have|had|went|stopped|visited)[^.?!]*[.?!]/gi, ".")
+    .replace(/\b(?:Follow for more|Follow us|Save this one|Tag someone|Link in bio)\b.*$/i, "")
+    .replace(/#[A-Za-z0-9_]+/g, "")
+    .replace(/\s+([,.!?])/g, "$1")
+    .replace(/\.{3,}/g, ".")
+    .replace(/\.\s*\./g, ".")
+    .trim();
+
+  const sentences = (cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [cleaned])
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+    .filter((sentence) => !isLowValueSocialSentence(sentence));
+
+  if (sentences.length === 0) {
+    return trimTextAtWord(cleaned || value, 260);
+  }
+
+  const selected: string[] = [];
+  for (const sentence of sentences) {
+    if (selected.length === 0) {
+      selected.push(sentence);
+      continue;
+    }
+
+    const isAddressLike = /\b\d{1,6}\s+[A-Za-z0-9]/.test(sentence);
+    const hasTimingSignal = /\b(open|opened|opening|coming soon|grand opening|soft opening|available)\b/i.test(sentence);
+    if (isAddressLike || hasTimingSignal || selected.length < 2) {
+      selected.push(sentence);
+    }
+
+    if (selected.length >= 2) break;
+  }
+
+  return trimTextAtWord(selected.join(" "), 280);
+}
+
+function formatSourceDetailText(value: string | undefined, maxLength = 220): string | null {
+  if (!value) return null;
+  const cleaned = value
+    .replace(/\s+/g, " ")
+    .replace(/\bRight now\s+\.{2,}\s*/gi, "")
+    .replace(/\s*,?\s+and\s+I\s+(?:ended up|was|am|have|had|went|stopped|visited)[^.?!]*[.?!]/gi, ".")
+    .replace(
+      /\b(Log In|Sign Up|Forgot Account|See more|View more comments|Save this one|Follow for more|Follow us|Tag someone|Link in bio)\b.*$/i,
+      ""
+    )
+    .replace(/\s+([,.!?])/g, "$1")
+    .trim();
+  return cleaned ? trimTextAtWord(cleaned, maxLength) : null;
+}
+
+function firstUrlFromValue(value: unknown): string | undefined {
+  const direct = normalizeUrl(value);
+  if (direct) return direct;
+  if (!Array.isArray(value)) return undefined;
+  for (const entry of value) {
+    const url = normalizeUrl(entry);
+    if (url) return url;
+    if (entry && typeof entry === "object") {
+      const record = entry as Record<string, unknown>;
+      const nestedUrl = normalizeUrl(
+        record.src ??
+          record.url ??
+          record.image_url ??
+          record.thumbnail ??
+          record.display_url
+      );
+      if (nestedUrl) return nestedUrl;
     }
   }
-  return Array.from(map.values());
+  return undefined;
+}
+
+function extractWebSourceImageUrl(entry: Record<string, unknown>): string | undefined {
+  return firstUrlFromValue(
+    entry.image_url ??
+      entry.imageUrl ??
+      entry.thumbnail ??
+      entry.thumbnail_url ??
+      entry.thumbnailUrl ??
+      entry.display_url ??
+      entry.media_url ??
+      entry.photo_url ??
+      entry.image_urls ??
+      entry.images
+  );
+}
+
+function extractWebSourceUrl(entry: Record<string, unknown>): string | undefined {
+  return firstUrlFromValue(
+    entry.url ??
+      entry.link ??
+      entry.href ??
+      entry.permalink ??
+      entry.post_url ??
+      entry.postUrl ??
+      entry.source_url ??
+      entry.sourceUrl ??
+      entry.canonical_url ??
+      entry.canonicalUrl ??
+      entry.page_url ??
+      entry.pageUrl ??
+      entry.profile_url ??
+      entry.profileUrl ??
+      entry.facebook_url ??
+      entry.instagram_url ??
+      entry.tiktok_url
+  );
+}
+
+function extractHandleFromText(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const match = value.match(/@([A-Za-z0-9_.]{2,30})/);
+  return match ? `@${match[1]}` : undefined;
+}
+
+function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string | null {
+  const poster = (
+    source.author ||
+    extractHandleFromText(source.title) ||
+    extractHandleFromText(source.snippet) ||
+    (source.outlet ? normalizeSourceDisplay(source.outlet) : null)
+  );
+  if (!poster || poster.toLowerCase() === brand.label.toLowerCase()) return null;
+  if (
+    brand.label === "Instagram" &&
+    !poster.startsWith("@") &&
+    poster !== brand.label
+  ) {
+    return `@${poster.replace(/^@/, "")}`;
+  }
+  return poster;
+}
+
+function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: WebSourceBrand): string | null {
+  const cleaned = source.title
+    .replace(/\s*[-–|]\s*Instagram\b.*$/i, "")
+    .replace(/\s*[-–|]\s*Facebook\b.*$/i, "")
+    .replace(/\s*[-–|]\s*TikTok\b.*$/i, "")
+    .replace(/\s+on\s+Instagram\b:?/i, "")
+    .replace(/\s+on\s+Facebook\b:?/i, "")
+    .replace(/\s+on\s+TikTok\b:?/i, "")
+    .replace(/\s*·\s*(Instagram|Facebook|TikTok)\b.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned || cleaned.toLowerCase() === brand.label.toLowerCase()) return null;
+  return cleaned;
+}
+
+function formatWebSourceContents(source: NormalizedWebResearchSignal): string | null {
+  return formatSourceDetailText(source.snippet, 120);
+}
+
+function formatWebSourceChipLabel(
+  source: NormalizedWebResearchSignal,
+  brand: WebSourceBrand
+): string {
+  const url = source.url;
+  const domain = url ? canonicalDomainFromValue(url) : null;
+  const poster = formatWebSourcePoster(source, brand);
+
+  if (url && domain && /(^|\.)(instagram|facebook|tiktok|x|twitter)\.com$/.test(domain)) {
+    const destination = getSocialDestinationKind(brand.label, url);
+    const destinationLabel = `${brand.label} ${destination}`;
+    return poster ? `${destinationLabel} · ${poster}` : destinationLabel;
+  }
+
+  if (
+    /\b(news|press|article|publication)\b/i.test(source.sourceType ?? "") ||
+    Boolean(source.outlet) ||
+    ["WhatNow", "Eater", "Infatuation"].includes(brand.label)
+  ) {
+    return `${brand.label} article`;
+  }
+
+  if (url) {
+    const destinationLabel = websiteLinkLabel(url, "community");
+    if (!destinationLabel.endsWith(" source")) return destinationLabel;
+  }
+
+  return `${brand.label} source`;
+}
+
+function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const brand = getWebSourceBrand(group);
+  const primarySource = group.sources.find((source) => source.url);
+  const chipLabel = group.sources[0]
+    ? formatWebSourceChipLabel(group.sources[0], brand)
+    : `${brand.label} source`;
+  const triggerLabel = primarySource?.url
+    ? `Open ${chipLabel} in a new tab`
+    : `Show ${chipLabel} details`;
+  const triggerClassName = cn(
+    "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
+    "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80"
+  );
+  const triggerContent = (
+    <>
+      <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
+        {brand.iconSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={brand.iconSrc}
+            alt={brand.iconAlt ?? ""}
+            className="h-3.5 w-3.5 object-contain"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <Globe2 className="h-3 w-3 text-slate-500" />
+        )}
+      </span>
+      <span className="truncate">{chipLabel}</span>
+      {primarySource?.url && (
+        <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-60" />
+      )}
+    </>
+  );
+
+  const cancelClose = () => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    setOpen(true);
+  };
+
+  const queueClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setOpen(false), 140);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen} modal={false}>
+      <PopoverTrigger asChild>
+        {primarySource?.url ? (
+          <a
+            href={primarySource.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onMouseEnter={cancelClose}
+            onMouseLeave={queueClose}
+            onFocus={cancelClose}
+            onBlur={queueClose}
+            className={triggerClassName}
+            aria-label={triggerLabel}
+            title={triggerLabel}
+          >
+            {triggerContent}
+          </a>
+        ) : (
+          <button
+            type="button"
+            onMouseEnter={cancelClose}
+            onMouseLeave={queueClose}
+            onFocus={cancelClose}
+            onBlur={queueClose}
+            className={triggerClassName}
+            aria-label={triggerLabel}
+            title={triggerLabel}
+          >
+            {triggerContent}
+          </button>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        collisionPadding={12}
+        onMouseEnter={cancelClose}
+        onMouseLeave={queueClose}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        className="z-[100] w-[min(17rem,calc(100vw-2rem))] overflow-hidden rounded-lg border-slate-200 bg-white p-0 text-slate-900 shadow-xl"
+      >
+        <div className="max-h-48 overflow-y-auto p-1">
+          {group.sources.map((source, index) => {
+            const poster = formatWebSourcePoster(source, brand);
+            const detail = formatWebSourceContents(source);
+            const title = formatSourceDetailText(source.title, 140) ?? source.title;
+            const postTitle = formatWebSourcePostTitle(source, brand);
+            const inlineTitle = postTitle ?? (!poster ? "Source post" : null);
+            const row = (
+              <>
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
+                  {source.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={source.imageUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : brand.iconSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={brand.iconSrc}
+                      alt=""
+                      className="h-5 w-5 object-contain"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <Globe2 className="h-4 w-4 text-slate-500" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-1">
+                    <p className="min-w-0 truncate text-[11px] leading-4 text-slate-800">
+                      {poster && (
+                        <span className="font-semibold text-slate-950">
+                          {poster}
+                        </span>
+                      )}
+                      {poster && postTitle && " "}
+                      {inlineTitle && (
+                        <span className="font-medium text-slate-700">
+                          {inlineTitle}
+                        </span>
+                      )}
+                    </p>
+                    {source.url && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 text-slate-400" />}
+                  </div>
+                  {detail && (
+                    <p className="truncate text-[10px] leading-4 text-slate-500">
+                      {detail}
+                    </p>
+                  )}
+                </div>
+              </>
+            );
+
+            return source.url ? (
+              <a
+                key={source.url ?? `${source.title}-${index}`}
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-slate-50"
+                title={title}
+              >
+                {row}
+              </a>
+            ) : (
+              <div
+                key={`${source.title}-${index}`}
+                className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left"
+                title={title}
+              >
+                {row}
+              </div>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+type OnlineEvidenceLink = {
+  key: string;
+  label: string;
+  url: string;
+  iconSrc?: string;
+  kind: "official" | "community" | "press" | "ordering";
+};
+
+function websiteDisplayLabel(url: string): string {
+  return canonicalDomainFromValue(url) ?? url;
+}
+
+const THIRD_PARTY_WEBSITE_LABELS: Record<string, string> = {
+  "redfin.com": "Redfin property listing",
+  "homes.com": "Homes.com property listing",
+  "zillow.com": "Zillow property listing",
+  "realtor.com": "Realtor.com property listing",
+  "trulia.com": "Trulia property listing",
+  "pmz.com": "PMZ property listing",
+  "yelp.com": "Yelp business listing",
+  "tripadvisor.com": "Tripadvisor listing",
+  "google.com": "Google listing",
+  "maps.google.com": "Google Maps listing",
+};
+
+function websiteLinkKind(url: string): OnlineEvidenceLink["kind"] {
+  const domain = canonicalDomainFromValue(url);
+  if (!domain) return "community";
+
+  const normalizedDomain = domain.replace(/^www\./, "");
+  const isKnownThirdParty = Object.keys(THIRD_PARTY_WEBSITE_LABELS).some(
+    (candidate) =>
+      normalizedDomain === candidate || normalizedDomain.endsWith(`.${candidate}`)
+  );
+  const isSocial = /(^|\.)(instagram|facebook|tiktok|x|twitter|linkedin)\.com$/.test(
+    normalizedDomain
+  );
+  const isPublisher = /(^|\.)(eater|whatnow|theinfatuation)\.com$/.test(
+    normalizedDomain
+  );
+
+  if (isPublisher) return "press";
+  if (isSocial) {
+    const platform = normalizedDomain.split(".").at(-2) ?? normalizedDomain;
+    return getSocialDestinationKind(platform, url) === "profile"
+      ? "official"
+      : "community";
+  }
+  return isKnownThirdParty ? "community" : "official";
+}
+
+function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string {
+  const domain = canonicalDomainFromValue(url)?.replace(/^www\./, "");
+  if (!domain) return "Website";
+
+  const socialPlatform = domain === "x.com" || domain.endsWith(".x.com")
+    ? "x"
+    : ["instagram", "facebook", "tiktok", "twitter", "linkedin"].find(
+        (platform) =>
+          domain === `${platform}.com` || domain.endsWith(`.${platform}.com`)
+      );
+  if (socialPlatform) {
+    return formatSocialLabel(
+      socialPlatform,
+      extractSocialHandle(socialPlatform, url),
+      url
+    );
+  }
+
+  const thirdPartyLabel = Object.entries(THIRD_PARTY_WEBSITE_LABELS).find(
+    ([candidate]) => domain === candidate || domain.endsWith(`.${candidate}`)
+  )?.[1];
+  if (thirdPartyLabel) return thirdPartyLabel;
+  if (kind === "press") return `${websiteDisplayLabel(url)} article`;
+  return kind === "official" ? "Official website" : `${websiteDisplayLabel(url)} source`;
+}
+
+function addWebsiteLink(
+  links: Map<string, OnlineEvidenceLink>,
+  value: unknown
+) {
+  const url = normalizeUrl(value);
+  if (!url) return;
+  const domain = canonicalDomainFromValue(url);
+  if (!domain) return;
+  const kind = websiteLinkKind(url);
+  const key = kind === "official" ? domain : url.replace(/[?#].*$/, "").replace(/\/$/, "");
+  if (links.has(key)) return;
+  const { icon } = getSourceIconAndDomain(url);
+  links.set(key, {
+    key,
+    label: websiteLinkLabel(url, kind),
+    url,
+    iconSrc: icon ?? undefined,
+    kind,
+  });
+}
+
+function addSocialLink(
+  links: Map<string, OnlineEvidenceLink>,
+  platform: string,
+  urlValue: unknown,
+  handleValue?: unknown
+) {
+  const normalizedPlatform = normalizePlatform(platform);
+  const rawUrl = toStringValue(urlValue)?.trim();
+  let handle = toStringValue(handleValue)?.replace(/^@/, "").trim();
+  const looksLikeHandle = rawUrl && !rawUrl.includes(".") && !/^https?:\/\//i.test(rawUrl);
+  let url = looksLikeHandle ? null : normalizeUrl(rawUrl);
+
+  if (!handle && looksLikeHandle) {
+    handle = rawUrl.replace(/^@/, "");
+  }
+
+  if (!url && handle) {
+    if (normalizedPlatform.includes("instagram")) {
+      url = `https://www.instagram.com/${handle}/`;
+    } else if (normalizedPlatform.includes("facebook")) {
+      url = `https://www.facebook.com/${handle}/`;
+    } else if (normalizedPlatform.includes("tiktok")) {
+      url = `https://www.tiktok.com/@${handle}/`;
+    }
+  }
+  if (!url) return;
+
+  const key = canonicalSocialKey(normalizedPlatform, url) ??
+    (handle ? `${normalizedPlatform}:${handle.toLowerCase()}` : null);
+  if (!key || links.has(key)) return;
+
+  const displayHandle = handle || extractSocialHandle(normalizedPlatform, url);
+  const destination = getSocialDestinationKind(normalizedPlatform, url);
+  const { icon } = getSourceIconAndDomain(url);
+  links.set(key, {
+    key,
+    label: formatSocialLabel(normalizedPlatform, displayHandle, url),
+    url,
+    iconSrc: icon ?? undefined,
+    kind: destination === "profile" ? "official" : "community",
+  });
+}
+
+function collectOnlineWebsiteLinks(
+  evidence: Record<string, unknown>,
+  webResearch: NormalizedWebResearch
+): OnlineEvidenceLink[] {
+  const links = new Map<string, OnlineEvidenceLink>();
+  addWebsiteLink(links, webResearch.website);
+
+  const websiteEvidence = toRecordValue(evidence.website);
+  addWebsiteLink(links, websiteEvidence?.url);
+
+  const webPresence = toRecordValue(evidence.web_presence);
+  const officialWebsite = toRecordValue(webPresence?.official_website);
+  addWebsiteLink(links, officialWebsite?.url);
+  addWebsiteLink(links, webPresence?.website_url);
+  addWebsiteLink(links, webPresence?.website);
+
+  return Array.from(links.values());
+}
+
+function collectOnlineSocialLinks(
+  evidence: Record<string, unknown>,
+  webResearch: NormalizedWebResearch
+): OnlineEvidenceLink[] {
+  const links = new Map<string, OnlineEvidenceLink>();
+
+  for (const social of webResearch.socialMediaPages) {
+    addSocialLink(links, social.platform, social.url, social.handle);
+  }
+
+  const instagramEvidence = toRecordValue(evidence.instagram);
+  addSocialLink(links, "instagram", instagramEvidence?.url);
+
+  const webPresence = toRecordValue(evidence.web_presence);
+  const socialMedia = toRecordValue(webPresence?.social_media);
+  if (socialMedia) {
+    const claudeAnalysis = toRecordValue(socialMedia.claude_analysis);
+    const accountsFound = claudeAnalysis?.accounts_found;
+    if (Array.isArray(accountsFound)) {
+      for (const account of accountsFound) {
+        const record = toRecordValue(account);
+        if (!record) continue;
+        addSocialLink(links, toStringValue(record.platform) ?? "source", record.url, record.handle);
+      }
+    }
+
+    for (const [platform, value] of Object.entries(socialMedia)) {
+      if (platform === "claude_analysis") continue;
+      const record = toRecordValue(value);
+      if (record) {
+        addSocialLink(links, platform, record.url, record.handle);
+      } else {
+        addSocialLink(links, platform, value);
+      }
+    }
+  }
+
+  return Array.from(links.values());
+}
+
+function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={link.url}
+      aria-label={`Open ${link.label} in a new tab`}
+      className={cn(
+        "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
+        link.kind === "official" &&
+          "border-sky-200 bg-sky-50 text-sky-800 hover:border-sky-300 hover:bg-sky-100/80",
+        (link.kind === "community" || link.kind === "press") &&
+          "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80",
+        link.kind === "ordering" &&
+          "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+      )}
+    >
+      <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
+        {link.iconSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={link.iconSrc}
+            alt=""
+            className="h-3.5 w-3.5 object-contain"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <Globe2 className="h-3 w-3 text-slate-500" />
+        )}
+      </span>
+      <span className="truncate">{link.label}</span>
+      <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-60" />
+    </a>
+  );
 }
 
 function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
@@ -1879,12 +2869,18 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
         toStringValue((entry as Record<string, unknown>).title) ||
         toStringValue((entry as Record<string, unknown>).headline);
       if (!title) continue;
-      const url = normalizeUrl((entry as Record<string, unknown>).url);
+      const entryRecord = entry as Record<string, unknown>;
+      const url = extractWebSourceUrl(entryRecord);
       newsArticles.push({
         title,
         url: url ?? undefined,
-        outlet: toStringValue((entry as Record<string, unknown>).outlet) ?? undefined,
-        snippet: toStringValue((entry as Record<string, unknown>).snippet) ?? undefined,
+        outlet: toStringValue(entryRecord.outlet) ?? undefined,
+        snippet: toStringValue(entryRecord.snippet) ?? undefined,
+        imageUrl: extractWebSourceImageUrl(entryRecord),
+        author:
+          toStringValue(entryRecord.author) ??
+          toStringValue(entryRecord.source_handle) ??
+          undefined,
         sourceType: "News",
       });
     }
@@ -1893,32 +2889,36 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
   const mappedSources = (Array.isArray(sourceRows) ? sourceRows : [])
     .map((entry) => {
       if (!entry || typeof entry !== "object") return null;
+      const entryRecord = entry as Record<string, unknown>;
       const title =
-        toStringValue((entry as Record<string, unknown>).title) ||
-        toStringValue((entry as Record<string, unknown>).headline) ||
-        toStringValue((entry as Record<string, unknown>).name) ||
-        toStringValue((entry as Record<string, unknown>).details);
+        toStringValue(entryRecord.title) ||
+        toStringValue(entryRecord.headline) ||
+        toStringValue(entryRecord.name) ||
+        toStringValue(entryRecord.details);
       if (!title) return null;
-      const url = normalizeUrl(
-        (entry as Record<string, unknown>).url ??
-          (entry as Record<string, unknown>).link
-      );
+      const url = extractWebSourceUrl(entryRecord);
       const sourceType =
         normalizeSourceType(
-          (entry as Record<string, unknown>).source_type ??
-            (entry as Record<string, unknown>).sourceType
+          entryRecord.source_type ??
+            entryRecord.sourceType
         ) ?? "Signal";
       const relevance = normalizeNumber(
-        (entry as Record<string, unknown>).relevance_score ??
-          (entry as Record<string, unknown>).relevanceScore
+        entryRecord.relevance_score ??
+          entryRecord.relevanceScore
       );
       return {
         title,
         url: url ?? undefined,
         sourceType,
         relevanceScore: relevance,
-        outlet: toStringValue((entry as Record<string, unknown>).outlet),
-        snippet: toStringValue((entry as Record<string, unknown>).snippet),
+        outlet: toStringValue(entryRecord.outlet),
+        snippet: toStringValue(entryRecord.snippet),
+        imageUrl: extractWebSourceImageUrl(entryRecord),
+        author:
+          toStringValue(entryRecord.author) ??
+          toStringValue(entryRecord.source_handle) ??
+          toStringValue(entryRecord.username) ??
+          undefined,
       } as NormalizedWebResearchSignal;
     })
     .filter((entry): entry is NormalizedWebResearchSignal => Boolean(entry));
@@ -3571,123 +4571,134 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       date: normalizedWebResearch.openingDateText ?? null,
       sortOrder: 0,
       render: () => {
-        const sourceDomainGroups = getSourceDomainGroups(normalizedWebResearch.sources);
-        const knownSocials = normalizedWebResearch.socialMediaPages.filter((s) => {
-          const p = s.platform.toLowerCase();
-          return p !== "unknown" && p !== "source" && p.length > 0;
-        });
-        const isSingleSocial = knownSocials.length === 1;
-        const singleSocial = isSingleSocial ? knownSocials[0] : null;
-        const socialHandle =
-          singleSocial?.handle ??
-          extractSocialHandle(singleSocial?.platform || "", singleSocial?.url || "");
-        const socialDisplay = isSingleSocial && singleSocial
-          ? {
-              icon: getSourceIconAndDomain(singleSocial.url).icon,
-              label: formatSocialLabel(singleSocial.platform, socialHandle),
-            }
+        const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence, normalizedWebResearch);
+        const onlineSocialLinks = collectOnlineSocialLinks(evidence, normalizedWebResearch);
+        const pageLinks = [...onlineWebsiteLinks, ...onlineSocialLinks].filter(
+          (link, index, all) =>
+            index ===
+            all.findIndex(
+              (other) =>
+                other.url.replace(/[?#].*$/, "").replace(/\/$/, "") ===
+                link.url.replace(/[?#].*$/, "").replace(/\/$/, "")
+            )
+        );
+        const officialLinks = pageLinks.filter((link) => link.kind === "official");
+        const communityLinks = pageLinks.filter((link) => link.kind !== "official");
+        const pageLinkUrls = new Set(
+          pageLinks.map((link) => link.url.replace(/[?#].*$/, "").replace(/\/$/, ""))
+        );
+        const sourceGroups = normalizedWebResearch.sources
+          .filter((source, index, all) => {
+            if (!source.url) return true;
+            const key = source.url.replace(/[?#].*$/, "").replace(/\/$/, "");
+            return (
+              !pageLinkUrls.has(key) &&
+              index ===
+                all.findIndex(
+                  (other) =>
+                    other.url?.replace(/[?#].*$/, "").replace(/\/$/, "") === key
+                )
+            );
+          })
+          .map((source, index): SourceDomainGroup => ({
+            domain: source.url
+              ? domainFromUrl(source.url) || source.sourceType || "web source"
+              : source.sourceType || `web source ${index + 1}`,
+            sources: [source],
+          }));
+        const sourceDomains = new Set(
+          sourceGroups.map((group) => group.domain.toLowerCase())
+        );
+        const orderingLinks = normalizedWebResearch.deliveryApps
+          .map((app, idx): OnlineEvidenceLink | null => {
+            const url = normalizeUrl(app.url);
+            if (!url) return null;
+            const domain = canonicalDomainFromValue(url);
+            if (domain && sourceDomains.has(domain)) return null;
+            const brand = getWebSourceBrand({
+              domain: domain ?? app.platform,
+              sources: [{ title: app.platform, url, sourceType: "Delivery" }],
+            });
+            return {
+              key: `ordering:${domain ?? idx}`,
+              label: brand.label || normalizeSourceDisplay(app.platform),
+              url,
+              iconSrc: brand.iconSrc,
+              kind: "ordering",
+            };
+          })
+          .filter((link): link is OnlineEvidenceLink => Boolean(link))
+          .filter((link, index, all) => index === all.findIndex((other) => other.key === link.key));
+        const visibleCommunityLinks = communityLinks.slice(0, 8);
+        const visibleSourceGroups = sourceGroups.slice(
+          0,
+          Math.max(0, 8 - visibleCommunityLinks.length)
+        );
+        const communityAndPressCount = communityLinks.length + sourceGroups.length;
+        const visibleCommunityAndPressCount =
+          visibleCommunityLinks.length + visibleSourceGroups.length;
+        const displayedSummary = normalizedWebResearch.summary
+          ? formatWebResearchSummaryForDisplay(normalizedWebResearch.summary)
           : null;
 
         return (
           <div key="web-research" className="space-y-2">
             <CardHeader icon={Search} title="Web Research" />
 
-            {normalizedWebResearch.summary && (
-              <div className="space-y-1">
-                <p className="text-xs text-gray-700 leading-relaxed">
-                  {normalizedWebResearch.summary}
-                </p>
-                {sourceDomainGroups.length > 0 && (
-                  <div className="flex flex-wrap gap-2 items-center">
-                    <span className="inline-flex h-6 items-center text-[11px] text-gray-500 font-medium leading-none">
-                      Sources:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5 flex-1 min-w-0">
-                      {sourceDomainGroups.slice(0, 6).map((group) => {
-                        const primarySource = group.sources.find((source) => source.url);
-                        const mainUrl = primarySource?.url ?? "#";
-                        return (
-                          <div
-                            key={group.domain}
-                            className="relative inline-block group"
-                          >
-                            {mainUrl === "#" ? (
-                              <span className="inline-flex h-6 items-center px-2 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium leading-none">
-                                {group.domain}
-                                {group.sources.length > 1 && (
-                                  <span className="ml-1 text-[9px] text-slate-400 leading-none">
-                                    ({group.sources.length})
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              <a
-                                href={mainUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-6 items-center px-2 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-medium leading-none hover:bg-slate-200 transition-colors"
-                              >
-                                {group.domain}
-                                {group.sources.length > 1 && (
-                                  <span className="ml-1 text-[9px] text-slate-400 leading-none">
-                                    ({group.sources.length})
-                                  </span>
-                                )}
-                              </a>
-                            )}
-                            <div className="absolute left-0 top-full mt-0.5 w-80 rounded-md border border-slate-200 bg-white shadow-lg p-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-20">
-                              <div className="max-h-48 overflow-y-auto space-y-0.5">
-                                {group.sources.map((source) => {
-                                  const sourceFooter = [
-                                    source.sourceType,
-                                    source.outlet,
-                                    formatRelevanceScore(source.relevanceScore),
-                                  ].filter(Boolean);
-                                  const sourceRow = (
-                                    <>
-                                      <p className="font-medium text-slate-900 line-clamp-2">
-                                        {source.title}
-                                      </p>
-                                      {source.snippet && (
-                                        <p className="text-slate-500 text-[10px] mt-0.5 line-clamp-1">
-                                          {source.snippet}
-                                        </p>
-                                      )}
-                                      {sourceFooter.length > 0 && (
-                                        <p className="text-slate-400 text-[10px] mt-0.5">
-                                          {sourceFooter.join(" • ")}
-                                        </p>
-                                      )}
-                                    </>
-                                  );
+            {(displayedSummary || officialLinks.length > 0 || communityAndPressCount > 0 || orderingLinks.length > 0) && (
+              <div className="space-y-2">
+                {displayedSummary && (
+                  <p className="text-[12px] leading-5 text-slate-700 line-clamp-3">
+                    {displayedSummary}
+                  </p>
+                )}
 
-                                  return (
-                                    source.url ? (
-                                      <a
-                                        key={source.url ?? source.title}
-                                        href={source.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="block px-1.5 py-1 rounded-md text-left text-[11px] text-slate-700 hover:bg-slate-50"
-                                      >
-                                        {sourceRow}
-                                      </a>
-                                    ) : (
-                                      <div
-                                        key={source.title}
-                                        className="px-1.5 py-1 rounded-md text-left text-[11px] text-slate-700"
-                                      >
-                                        {sourceRow}
-                                      </div>
-                                    )
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                {officialLinks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
+                      Official
+                    </span>
+                    {officialLinks.slice(0, 8).map((link) => (
+                      <OnlineEvidenceChip key={link.key} link={link} />
+                    ))}
+                    {officialLinks.length > 8 && (
+                      <span className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500">
+                        +{officialLinks.length - 8} more
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {communityAndPressCount > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
+                      Community &amp; press
+                    </span>
+                    {visibleCommunityLinks.map((link) => (
+                      <OnlineEvidenceChip key={link.key} link={link} />
+                    ))}
+                    {visibleSourceGroups.map((group, index) => (
+                      <WebResearchSourceChip
+                        key={group.sources[0]?.url ?? `${group.domain}-${index}`}
+                        group={group}
+                      />
+                    ))}
+                    {communityAndPressCount > visibleCommunityAndPressCount && (
+                      <span className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500">
+                        +{communityAndPressCount - visibleCommunityAndPressCount} more
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {orderingLinks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
+                      Ordering
+                    </span>
+                    {orderingLinks.slice(0, 6).map((link) => (
+                      <OnlineEvidenceChip key={link.key} link={link} />
+                    ))}
                   </div>
                 )}
               </div>
@@ -3707,116 +4718,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               )}
 
             </div>
-
-            {(normalizedWebResearch.website || isSingleSocial) && (
-              <div
-                className={
-                  isSingleSocial && normalizedWebResearch.website
-                    ? "grid grid-cols-1 md:grid-cols-2 gap-2"
-                    : "block"
-                }
-              >
-                {normalizedWebResearch.website && (
-                  <a
-                    href={normalizedWebResearch.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-700 text-[11px] hover:border-slate-300 transition-colors w-full min-w-0"
-                    title={normalizedWebResearch.website}
-                  >
-                    <Globe2 className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="inline-flex items-center gap-1 min-w-0 w-full">
-                      <span className="font-medium text-slate-700 truncate">
-                        {normalizedWebResearch.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}
-                      </span>
-                      <ExternalLink className="w-3 h-3 opacity-75 flex-shrink-0" />
-                    </span>
-                  </a>
-                )}
-
-                {socialDisplay && singleSocial && (
-                  <a
-                    href={singleSocial.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex flex-col items-start gap-1 px-2.5 py-1.5 rounded-md bg-sky-50 border border-sky-100 text-[11px] text-sky-700 hover:bg-sky-100 transition-colors w-full"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      {socialDisplay.icon && (
-                        <img
-                          src={socialDisplay.icon}
-                          alt=""
-                          className="w-3 h-3 object-contain"
-                        />
-                      )}
-                      <span className="font-semibold">{socialDisplay.label}</span>
-                    </span>
-                  </a>
-                )}
-              </div>
-            )}
-
-            {normalizedWebResearch.socialMediaPages.length > 1 && (() => {
-              const validSocials = normalizedWebResearch.socialMediaPages
-                .filter((s) => {
-                  const p = s.platform.toLowerCase();
-                  return p !== "unknown" && p !== "source" && p.length > 0;
-                });
-              if (validSocials.length === 0) return null;
-              return (
-                <div>
-                  <p className="text-[11px] text-gray-500 mb-1.5">Social channels</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {validSocials
-                      .slice(0, 6)
-                      .map((social, idx) => {
-                        const { icon } = getSourceIconAndDomain(social.url);
-                        const handle = social.handle ?? extractSocialHandle(social.platform, social.url);
-                        const label = formatSocialLabel(social.platform, handle);
-                        return (
-                          <a
-                            key={`${social.platform}-${idx}`}
-                            href={social.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-sky-50 border border-sky-100 text-[11px] text-sky-700 hover:bg-sky-100 transition-colors"
-                          >
-                            {icon && (
-                              <img
-                                src={icon}
-                                alt=""
-                                className="w-3 h-3 object-contain"
-                              />
-                            )}
-                            <span className="font-medium">{label}</span>
-                          </a>
-                        );
-                      })}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {normalizedWebResearch.deliveryApps.length > 0 && (
-              <div>
-                <p className="text-[11px] text-gray-500 mb-1.5">Delivery</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {normalizedWebResearch.deliveryApps.map((app, idx) => (
-                    <a
-                      key={`${app.platform}-${idx}`}
-                      href={app.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-[11px] text-emerald-700 hover:bg-emerald-100 transition-colors"
-                    >
-                      <span className="font-medium">
-                        {normalizeSourceDisplay(app.platform)}
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
 
           </div>
         );
@@ -4015,7 +4916,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         : `https://${igUrl}`
       : null;
 
-    if (igUrl || igNote) {
+    if (igNote || (igUrl && !hasWebResearchContent)) {
       cards.push({
         type: "instagram",
         date: null,
@@ -4042,7 +4943,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   if (websiteEvidence) {
     const siteUrl = websiteEvidence.url;
 
-    if (siteUrl) {
+    if (siteUrl && !hasWebResearchContent) {
       const siteHref = String(siteUrl).startsWith("http") ? String(siteUrl) : `https://${siteUrl}`;
       const siteDisplay = String(siteUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
       cards.push({
@@ -4186,7 +5087,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       : [];
 
     const hasSocialEntries = wpSocialMedia && Object.keys(wpSocialMedia).length > 0;
-    const hasContent = wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0 || wpVerifiedSources.length > 0 || wpEmails.length > 0 || wpSearchQuality != null;
+    const wpTechnologies = Array.isArray((webPresence as any).technologies)
+      ? ((webPresence as any).technologies as unknown[])
+      : [];
+    const showWebPresenceBasics = !hasWebResearchContent;
+    const hasWebPresenceDetails =
+      wpVerifiedSources.length > 0 ||
+      wpEmails.length > 0 ||
+      wpTechnologies.length > 0 ||
+      wpSearchQuality != null;
+    const hasContent =
+      hasWebPresenceDetails ||
+      (showWebPresenceBasics && (wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0));
     const wpWebsiteHref = wpWebsite
       ? String(wpWebsite).startsWith("http")
         ? String(wpWebsite)
@@ -4208,12 +5120,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               title="Web Presence"
               link={wpWebsiteHref ? { url: wpWebsiteHref, label: "Open website" } : null}
             />
-            {wpWebsite && (
+            {showWebPresenceBasics && wpWebsite && (
               <p className="truncate text-[11px] font-medium text-emerald-800">
                 {wpWebsiteDisplay}
               </p>
             )}
-            {hasSocialEntries && (
+            {showWebPresenceBasics && hasSocialEntries && (
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(wpSocialMedia!).map(([platform, data]) => {
                   const url = data?.url;
@@ -4247,7 +5159,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 })}
               </div>
             )}
-            {!hasSocialEntries && wpSocialPlatforms.length > 0 && (
+            {showWebPresenceBasics && !hasSocialEntries && wpSocialPlatforms.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {wpSocialPlatforms.map((p) => (
                   <Badge key={p} variant="outline" className="text-[10px] capitalize">{p}</Badge>
@@ -4291,10 +5203,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 ))}
               </div>
             )}
-            {Array.isArray((webPresence as any).technologies) && (webPresence as any).technologies.length > 0 && (() => {
+            {wpTechnologies.length > 0 && (() => {
               type LocMatch = { status: "own" | "other_location" | "ambiguous"; reason?: string; other_slugs?: string[] };
               type VT = { provider: string; display_name?: string; service_categories?: string[]; confidence?: string; evidence?: Array<{ snippet?: string; source_url?: string }>; detected_urls?: string[]; location_match?: LocMatch };
-              const techs = (webPresence as any).technologies as VT[];
+              const techs = wpTechnologies as VT[];
               const groups: Array<{ key: string; label: string; cats: string[]; dot: string }> = [
                 { key: "ordering", label: "POS & Ordering", cats: ["pos", "online_ordering"], dot: "bg-emerald-500" },
                 { key: "reservations", label: "Reservations", cats: ["reservations"], dot: "bg-indigo-500" },
@@ -4950,8 +5862,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         : "";
                   if (!phoneStr) return null;
                   const phoneSource =
-                    phone && typeof phone === "object" && typeof phone.source === "string"
-                      ? formatPortalLabel(phone.source.replace(/^quality_gate:/, ""))
+                    phone && typeof phone === "object"
+                      ? formatPhoneProvenance({
+                          number: phoneStr,
+                          source:
+                            typeof phone.source === "string" ? phone.source : null,
+                          notes: typeof phone.notes === "string" ? phone.notes : null,
+                          person_name:
+                            typeof phone.person_name === "string"
+                              ? phone.person_name
+                              : null,
+                        })
                       : null;
                   const digits = phoneStr.replace(/\D/g, "");
                   const display =
@@ -5755,3 +6676,4 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
     </div>
   );
 }
+// 1783004241

@@ -68,12 +68,19 @@ export function resolveZipLimitTier(opts: {
   return "basic";
 }
 
+export function hasUnlimitedZipcodes(value: unknown): boolean {
+  return value === true;
+}
+
 export function resolveZipLimit(opts: {
   tier: unknown;
   hasTeam?: boolean;
   subscriptionStatus?: unknown;
   email?: unknown;
+  unlimitedZipcodes?: unknown;
 }): number {
+  if (hasUnlimitedZipcodes(opts.unlimitedZipcodes)) return Infinity;
+
   const override = resolveZipLimitOverride(opts.email);
   if (override !== null) return override;
   return ZIP_LIMITS[resolveZipLimitTier(opts)];
