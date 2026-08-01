@@ -175,22 +175,27 @@ const heroSignalFlow = [
 
 function HeroSignalFlow() {
   return (
+    // inline-flex, not w-full: the pill hugs its contents so the card's
+    // items-center genuinely centres it. A full-width flex box with a
+    // max-width leaves the pill hanging off-centre inside its own track.
     <div
-      className="mt-4 flex w-full max-w-[41rem] items-center justify-center rounded-full border border-[#e1d8ca] bg-[#fffaf1]/82 px-2 py-1.5 text-[#3c463e] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_rgba(36,42,38,0.04)] sm:mt-5 sm:px-3"
+      className="mt-3.5 inline-flex max-w-full items-center rounded-full border border-[#e1d8ca] bg-[#fffaf1]/82 px-2.5 py-1.5 text-[#3c463e] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_rgba(36,42,38,0.04)] sm:mt-4 sm:px-3"
       aria-label="Early filings flow into LLM analysis, contact data, and a sales ready lead"
     >
       {heroSignalFlow.map((item, index) => (
-        <div className="flex min-w-0 items-center" key={item.label}>
-          <span className="flex min-w-0 items-center gap-1.5 rounded-full px-1 py-1 text-[0.68rem] font-semibold leading-none text-[#39443c] sm:gap-2 sm:px-1.5 sm:text-[0.74rem]">
+        <div className="flex items-center" key={item.label}>
+          {/* Icons and arrows share one size so the row reads as an even
+              cadence: label, connector, label. */}
+          <span className="flex items-center gap-1.5 whitespace-nowrap px-1 text-[0.7rem] font-semibold leading-none text-[#39443c] sm:px-1.5 sm:text-[0.75rem]">
             <item.Icon
-              className={`h-4 w-4 shrink-0 ${item.color}`}
+              className={`h-3.5 w-3.5 shrink-0 ${item.color}`}
               aria-hidden="true"
             />
             <span className="hidden sm:inline">{item.label}</span>
           </span>
           {index < heroSignalFlow.length - 1 ? (
             <ArrowRight
-              className="mx-0.5 h-3.5 w-3.5 shrink-0 text-[#9c9385] sm:mx-1 sm:h-4 sm:w-4"
+              className="h-3.5 w-3.5 shrink-0 text-[#b8afa1]"
               aria-hidden="true"
             />
           ) : null}
@@ -456,9 +461,7 @@ export default function LandingPage() {
                 {/* Shown from the smallest width up so phone and desktop tell
                     the same story; the chip itself already drops its labels to
                     icons on narrow screens. */}
-                <div className="w-full">
-                  <HeroSignalFlow />
-                </div>
+                <HeroSignalFlow />
                 <div className="mt-5 flex w-full max-w-[44rem] flex-col items-center gap-4 lg:mt-6 lg:flex-row lg:justify-between lg:gap-6">
                   <p className="max-w-[27rem] text-center text-[0.9rem] leading-[1.45] text-[#4e584f] sm:text-[0.95rem] lg:text-left lg:text-[1.01rem]">
                     Monitor permits, licenses, social signals, and enriched
