@@ -33,7 +33,6 @@ export default function NewsletterCaptureToast() {
     if (!EMAIL_REGEX.test(normalized)) {
       toast.error({
         title: "Enter a work email",
-        description: "Use the inbox where you want sample territory updates.",
       });
       return;
     }
@@ -57,13 +56,11 @@ export default function NewsletterCaptureToast() {
       window.localStorage.setItem(STORAGE_KEY, "1");
       setIsVisible(false);
       toast.success({
-        title: "You're on the list",
-        description: "We'll send practical opening signals, not generic noise.",
+        title: "You're on the newsletter list",
       });
     } catch {
       toast.error({
         title: "Could not save email",
-        description: "Please try again in a moment.",
       });
     } finally {
       setIsSubmitting(false);
@@ -73,21 +70,16 @@ export default function NewsletterCaptureToast() {
   if (!isVisible) return null;
 
   return (
-    <aside className="fixed bottom-4 right-4 z-[70] w-[calc(100vw-2rem)] max-w-[24.5rem] rounded-[1rem] border border-[#ded7ca] bg-[#fffdf8]/96 p-4 text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.18)] backdrop-blur sm:bottom-5 sm:right-5">
+    <aside className="fixed bottom-4 right-4 z-[70] w-[calc(100vw-2rem)] max-w-[24.5rem] rounded-[1rem] border border-[#ded7ca] bg-white p-4 text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.18)] sm:bottom-5 sm:right-5">
       <div className="flex items-start gap-3">
         <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.75rem] bg-[#e8f8f1] text-[#0f8f61]">
           <Mail className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold leading-5">
-                Want sample leads from your market?
-              </p>
-              <p className="mt-1 text-xs leading-5 text-[#60675c]">
-                Get a short weekly signal digest before you start a full trial.
-              </p>
-            </div>
+            <p className="text-sm font-semibold leading-5">
+              Get the OpeningSignal newsletter.
+            </p>
             <Button
               type="button"
               variant="ghost"
@@ -102,6 +94,8 @@ export default function NewsletterCaptureToast() {
 
           <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
             <Input
+              id="newsletter-email"
+              name="email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}

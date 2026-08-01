@@ -2,7 +2,12 @@
 
 import { Phone } from "lucide-react";
 import type { Restaurant } from "@/lib/api";
-import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import {
+  formatPhoneContactSubtitle,
+  formatPhoneProvenance,
+  shouldDisplayPhoneNotes,
+  normalizePhoneNumbers,
+} from "@/lib/restaurant-contacts";
 import { formatPhoneForDisplay, formatPhoneForTel } from "./helpers";
 
 interface DetailPanelPhoneNumbersProps {
@@ -23,11 +28,8 @@ export function DetailPanelPhoneNumbers({ restaurant }: DetailPanelPhoneNumbersP
         {phones.slice(0, 8).map((phone, idx) => {
           const display = formatPhoneForDisplay(phone.number) || phone.number;
           const href = formatPhoneForTel(phone.number);
-          const sources = phone.sources?.length
-            ? phone.sources
-            : phone.source
-              ? [phone.source]
-              : [];
+          const subtitle = formatPhoneContactSubtitle(phone);
+          const showNotes = shouldDisplayPhoneNotes(phone);
           return (
             <div
               key={`${phone.number}-${idx}`}
@@ -45,13 +47,14 @@ export function DetailPanelPhoneNumbers({ restaurant }: DetailPanelPhoneNumbersP
                   ) : (
                     <div className="text-xs font-medium text-gray-900">{display}</div>
                   )}
-                  <div className="mt-0.5 truncate text-[11px] text-gray-500">
-                    {phone.person_name || "No person listed"}
-                    {sources.length ? ` · ${sources.join(", ")}` : ""}
-                  </div>
+                  {subtitle ? (
+                    <div className="mt-0.5 truncate text-[11px] text-gray-500">
+                      {subtitle}
+                    </div>
+                  ) : null}
                 </div>
               </div>
-              {phone.notes ? (
+              {showNotes ? (
                 <p className="mt-1 text-[11px] text-gray-400">{phone.notes}</p>
               ) : null}
             </div>

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowUpRight,
   ArrowRight,
   Clock,
   Users,
@@ -16,6 +15,9 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { captureWarmLeadEvent } from "@/lib/marketing-capture";
+import { trackEvent } from "@/lib/mixpanel";
 import Header from "./Header";
 import Footer from "./Footer";
 import { Badge } from "@/components/ui/badge";
@@ -74,6 +76,30 @@ interface IndustryPageProps {
   finalHeadline: string;
 }
 
+function FaqJsonLd({ items }: { items: FAQ[] }) {
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(schema).replace(/</g, "\\u003c"),
+      }}
+    />
+  );
+}
+
 const iconMap: Record<IconType, React.ComponentType<{ className?: string }>> = {
   clock: Clock,
   calendar: Calendar,
@@ -107,8 +133,24 @@ export default function IndustryPageTemplate({
     checkSession();
   }, []);
 
+  const handleDemoClick = (ctaLocation: string) => {
+    trackEvent("CTA Clicked", {
+      cta_text: "Book a Demo",
+      cta_location: ctaLocation,
+    });
+    if (session?.user?.email) {
+      captureWarmLeadEvent({
+        eventType: "demo.intent",
+        source: ctaLocation,
+        email: session.user.email,
+        intent: "demo",
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-white flex flex-col">
+      {faqs.length > 0 && <FaqJsonLd items={faqs} />}
       <Header session={session} hasBanner={false} />
 
       <main className="flex-1">
@@ -133,20 +175,25 @@ export default function IndustryPageTemplate({
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href={session ? "/restaurantmap" : "/sign-up"}
+                  <a
+                    href={CALENDLY_DEMO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => handleDemoClick("industry_hero")}
                     className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-emerald-600 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.98]"
                   >
-                    Start free month
-                    <ArrowUpRight size={16} />
-                  </Link>
-                  <Link
-                    href="/pricing"
-                    className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
-                  >
-                    See Pricing
-                    <ArrowRight size={14} />
-                  </Link>
+                    <Calendar size={16} />
+                    Book a Demo
+                  </a>
+                  {session ? (
+                    <Link
+                      href="/restaurantmap"
+                      className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+                    >
+                      Open Map
+                      <ArrowRight size={14} />
+                    </Link>
+                  ) : null}
                 </div>
               </div>
 
@@ -264,15 +311,20 @@ export default function IndustryPageTemplate({
             <div className="rounded-xl p-6 border border-slate-200 border-l-4 border-l-emerald-500 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">{finalHeadline}</h2>
-                <p className="text-sm text-slate-500 mt-1">Your first month is free.</p>
+                <p className="text-sm text-slate-500 mt-1">
+                  We will walk you through live coverage in your territory.
+                </p>
               </div>
-              <Link
-                href={session ? "/restaurantmap" : "/sign-up"}
+              <a
+                href={CALENDLY_DEMO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => handleDemoClick("industry_final")}
                 className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-emerald-600 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.98]"
               >
-                Get Started
-                <ArrowRight size={16} />
-              </Link>
+                <Calendar size={16} />
+                Book a Demo
+              </a>
             </div>
           </div>
         </section>
