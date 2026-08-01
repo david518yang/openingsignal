@@ -351,3 +351,16 @@ export function toPerson(p: any, defaultRole?: string): Person {
 export function collectAllPeople(restaurant: any): Person[] {
   return collectNormalizedPersonContacts(restaurant);
 }
+
+/**
+ * Whole-word status match used by the evidence StatusBadge.
+ *
+ * A substring test scores "Inactive" as positive because it contains
+ * "active", which tells the customer a dead record is a good one. Portal
+ * statuses reach the badge verbatim, so the match has to respect word
+ * boundaries. Multi-word terms ("in review") match across the space.
+ */
+export function matchesStatusWord(status: string, term: string): boolean {
+  const escaped = term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`).test(status.toLowerCase());
+}
