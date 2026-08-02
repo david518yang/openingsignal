@@ -5,8 +5,8 @@ import Image from "next/image";
 import {
   ArrowUpRight,
   Check,
-  ChevronDown,
-  ChevronUp,
+  Minus,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,7 +47,6 @@ interface PricingCardProps {
   onManageSubscription?: () => void;
   onSeatsChange?: (seats: number) => void;
   contactEmail?: string | null;
-  hasReferral?: boolean;
 }
 
 type PlanDetail = {
@@ -150,7 +149,6 @@ export default function PricingCard({
   onManageSubscription,
   onSeatsChange,
   contactEmail,
-  hasReferral,
   isFeatured = false,
 }: PricingCardProps) {
   const [teamEmail, setTeamEmail] = useState(contactEmail ?? "");
@@ -160,11 +158,9 @@ export default function PricingCard({
   >("idle");
   const tierData = tiers[tier];
   const isTeam = tier === "team";
-  const showReferralPrice = hasReferral && tier === "pro";
   const currentPrice = isAnnual
     ? (tierData.annualDisplayPerMonth ?? tierData.annualPrice)
     : tierData.monthlyPrice;
-  const referralPrice = Math.round(currentPrice / 2);
   const annualPerSeat =
     tierData.annualBilledTotalUsd ?? tierData.annualPrice * 12;
   const annualTotal = isTeam ? annualPerSeat * seats : annualPerSeat;
@@ -297,22 +293,15 @@ export default function PricingCard({
         ) : (
           <>
             <div className="flex items-end gap-1.5">
-              {showReferralPrice ? (
-                <span className="pb-1 text-lg font-semibold text-[#9a968b] line-through">
-                  ${currentPrice}
-                </span>
-              ) : null}
               <span className="text-[2.35rem] font-semibold leading-none tracking-normal text-[#17211c]">
-                ${showReferralPrice ? referralPrice : currentPrice}
+                ${currentPrice}
               </span>
               <span className="pb-1.5 text-sm font-medium text-[#697267]">
                 /mo
               </span>
             </div>
             <p className="mt-1 text-xs font-medium text-[#747b70]">
-              {showReferralPrice
-                ? `First month only, then $${currentPrice}/mo`
-                : billedText}
+              {billedText}
             </p>
           </>
         )}
@@ -394,39 +383,37 @@ export default function PricingCard({
             {loading ? "..." : `Switch to ${isAnnual ? "annual" : "monthly"}`}
           </Button>
         ) : isTeam ? (
-          <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-2">
-            <div className="grid h-9 grid-cols-[3.15rem_minmax(0,1fr)] overflow-hidden rounded-[0.7rem] bg-[#17211c] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]">
+          <div className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+            <div className="grid h-10 grid-cols-[6rem_minmax(0,1fr)] overflow-hidden rounded-[0.7rem] bg-[#17211c] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]">
               <div
                 role="group"
                 aria-label="Team seats"
-                className="grid min-w-0 grid-cols-[1.8rem_1.35rem] items-stretch border-r border-white/15"
+                className="grid min-w-0 grid-cols-[2rem_2rem_2rem] items-stretch border-r border-white/15"
               >
+                <button
+                  type="button"
+                  onClick={() => updateTeamSeats(seats - 1)}
+                  disabled={seats <= minTeamSeats}
+                  aria-label="Decrease team seats"
+                  className="flex items-center justify-center text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
+                >
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
                 <span
                   aria-live="polite"
-                  className="flex items-center justify-center text-sm font-semibold tabular-nums"
+                  className="flex items-center justify-center border-x border-white/15 text-sm font-semibold tabular-nums"
                 >
                   {seats}
                 </span>
-                <span className="grid border-l border-white/15">
-                  <button
-                    type="button"
-                    onClick={() => updateTeamSeats(seats + 1)}
-                    disabled={seats >= maxTeamSeats}
-                    aria-label="Increase team seats"
-                    className="flex items-center justify-center text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
-                  >
-                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateTeamSeats(seats - 1)}
-                    disabled={seats <= minTeamSeats}
-                    aria-label="Decrease team seats"
-                    className="flex items-center justify-center border-t border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
-                  >
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </span>
+                <button
+                  type="button"
+                  onClick={() => updateTeamSeats(seats + 1)}
+                  disabled={seats >= maxTeamSeats}
+                  aria-label="Increase team seats"
+                  className="flex items-center justify-center text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:text-white/25"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
               <button
                 type="button"
@@ -530,7 +517,7 @@ export default function PricingCard({
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
             <a href={guestSurveyHref}>
-              {hasReferral ? "Select plan" : "Start free month"}
+              Start free month
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>
           </Button>
@@ -551,7 +538,7 @@ export default function PricingCard({
             disabled={loading}
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            {loading ? "..." : hasReferral ? "Get 50% off" : "Start free month"}
+            {loading ? "..." : "Start free month"}
           </Button>
         )}
       </div>

@@ -191,6 +191,14 @@ export async function POST(req: NextRequest) {
       industry: industries,
     };
 
+    if (fullName) {
+      updateData.full_name = fullName;
+    }
+
+    if (jobPosition) {
+      updateData.job_position = jobPosition;
+    }
+
     // Add optional array fields if provided
     const leadTiming = normalizeStringArray(body.lead_timing);
     if (leadTiming.length > 0) {
@@ -258,7 +266,7 @@ export async function POST(req: NextRequest) {
       .from("profiles")
       .upsert(updateData, { onConflict: "user_id" })
       .select(
-        "user_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, map_access_granted_at"
+        "user_id, full_name, job_position, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, map_access_granted_at"
       )
       .single();
 

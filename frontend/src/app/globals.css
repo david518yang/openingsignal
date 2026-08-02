@@ -26,6 +26,21 @@
     --input: 214 24% 86%;
     --ring: 206 96% 34%;
     --radius: 0.625rem;
+    --radius-control: 0.625rem;
+    --radius-surface: 0.75rem;
+    --radius-overlay: 1rem;
+    --brand: 160 84% 39%;
+    --brand-foreground: 0 0% 100%;
+    --brand-ink: 150 18% 11%;
+    --surface-warm: 36 42% 94%;
+    --surface-warm-raised: 40 100% 99%;
+    --border-warm: 35 26% 84%;
+    --shadow-surface: 0 1px 2px hsl(218 34% 13% / 0.06);
+    --shadow-raised: 0 10px 30px hsl(150 18% 11% / 0.10);
+    --shadow-overlay: 0 24px 64px hsl(218 34% 13% / 0.18);
+    --duration-fast: 150ms;
+    --duration-standard: 200ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
     --success: 120 60% 50%;
     --warning: 38 92% 55%;
     --chart-1: 12 76% 61%;
@@ -137,6 +152,21 @@
   *:focus-visible {
     outline: 2px solid hsl(var(--ring) / 0.6);
     outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html:focus-within {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
   }
 
   ::selection {

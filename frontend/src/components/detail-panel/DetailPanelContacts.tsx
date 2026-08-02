@@ -457,6 +457,12 @@ export function DetailPanelContacts({
           const hasConfidenceValue =
             confidencePercent !== null &&
             (confidencePercent > 0 || hasDirectContact);
+          const personSourceUrl =
+            typeof mergedPerson.source_url === "string" &&
+            /^https?:\/\//i.test(mergedPerson.source_url)
+              ? mergedPerson.source_url
+              : null;
+          const personSourceTitle = mergedPerson.source_title?.trim() || null;
           const statusText = isLoading
             ? "Finding contact details..."
             : hasDirectContact
@@ -524,6 +530,17 @@ export function DetailPanelContacts({
                     {normalizePersonRole(mergedPerson).join(", ")}
                     {mergedPerson.address && ` · ${mergedPerson.address}`}
                   </div>
+                  {personSourceUrl && personSourceTitle ? (
+                    <a
+                      href={personSourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-0.5 block truncate text-[11px] text-blue-600 hover:underline"
+                      title={`Open source page: ${personSourceUrl}`}
+                    >
+                      {personSourceTitle}
+                    </a>
+                  ) : null}
 
                   {/* Contact grid — only when loading or actual contact found */}
                   {(isLoading || hasDirectContact) && (

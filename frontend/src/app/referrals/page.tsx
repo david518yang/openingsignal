@@ -7,12 +7,18 @@ import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import {
   Send,
-  Clock,
-  CheckCircle2,
-  Award,
+  Mail,
+  Eye,
   UserPlus,
+  Sparkles,
+  BadgeCheck,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
+import {
+  REFERRAL_STATUS_LABELS,
+  normalizeReferralStatus,
+  type ReferralStatus,
+} from "@/lib/referrals";
 
 type Referral = {
   id: string;
@@ -20,29 +26,52 @@ type Referral = {
   referral_token: string;
   status: string;
   created_at: string;
+  opened_at: string | null;
+  account_created_at: string | null;
+  trial_started_at: string | null;
+  activated_at: string | null;
+  referrer_rewarded_at: string | null;
   completed_at: string | null;
 };
 
 const statusConfig: Record<
-  string,
-  { label: string; color: string; icon: typeof Clock }
+  ReferralStatus,
+  { label: string; color: string; icon: typeof Mail }
 > = {
-  pending: {
-    label: "Pending",
+  sent: {
+    label: REFERRAL_STATUS_LABELS.sent,
+    color: "bg-slate-50 text-slate-700 ring-1 ring-slate-200",
+    icon: Mail,
+  },
+  opened: {
+    label: REFERRAL_STATUS_LABELS.opened,
     color: "bg-amber-50 text-amber-700 ring-1 ring-amber-200",
-    icon: Clock,
+    icon: Eye,
   },
-  completed: {
-    label: "Completed",
+  account_created: {
+    label: REFERRAL_STATUS_LABELS.account_created,
     color: "bg-sky-50 text-sky-700 ring-1 ring-sky-200",
-    icon: CheckCircle2,
+    icon: UserPlus,
   },
-  rewarded: {
-    label: "Rewarded",
+  free_trial: {
+    label: REFERRAL_STATUS_LABELS.free_trial,
+    color: "bg-violet-50 text-violet-700 ring-1 ring-violet-200",
+    icon: Sparkles,
+  },
+  active_subscription: {
+    label: REFERRAL_STATUS_LABELS.active_subscription,
     color: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
-    icon: Award,
+    icon: BadgeCheck,
   },
 };
+
+const STATUS_PIPELINE: ReferralStatus[] = [
+  "sent",
+  "opened",
+  "account_created",
+  "free_trial",
+  "active_subscription",
+];
 
 export default function ReferralsPage() {
   const { userTier, isLoaded, subscriptionStatus } = usePaidStatus();
@@ -56,10 +85,12 @@ export default function ReferralsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const isAdmin = normalizedTier === "admin";
   const isActiveMembership = normalizedStatus === "active";
   const canRefer =
-    isActiveMembership &&
-    (normalizedTier === "basic" || normalizedTier === "pro");
+    isAdmin ||
+    (isActiveMembership &&
+      (normalizedTier === "basic" || normalizedTier === "pro"));
 
   useEffect(() => {
     const init = async () => {
@@ -155,9 +186,13 @@ export default function ReferralsPage() {
       <main className="flex-1 px-5 pb-16 pt-14 md:px-8 md:pb-20 md:pt-20">
         <div className="mx-auto max-w-[58rem]">
           <div>
-            <p className="mx-auto mt-6 text-center text-base leading-7 text-slate-600 md:mt-8 md:whitespace-nowrap">
-              Know someone who might find OpeningSignal useful? Invite them
-              and get 50% off your next month when they sign up.
+            <h1 className="text-center text-2xl font-semibold tracking-tight text-slate-950 md:text-3xl">
+              Referrals
+            </h1>
+            <p className="mx-auto mt-4 max-w-2xl text-center text-base leading-7 text-slate-600">
+              Invite someone who might find OpeningSignal useful. When they
+              finish their free trial and become a paying subscriber, you get
+              50% off your next month.
             </p>
           </div>
 
@@ -206,7 +241,7 @@ export default function ReferralsPage() {
                     <button
                       type="submit"
                       disabled={loading}
-                        className="absolute right-1.5 inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-slate-950 px-2.5 text-sm font-medium text-white transition hover:bg-[#007aff] focus-visible:bg-[#007aff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007aff]/25 disabled:opacity-50 sm:px-3"
+                      className="absolute right-1.5 inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-slate-950 px-2.5 text-sm font-medium text-white transition hover:bg-[#007aff] focus-visible:bg-[#007aff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007aff]/25 disabled:opacity-50 sm:px-3"
                     >
                       <Send className="h-4 w-4" />
                       <span className="hidden sm:inline">
@@ -240,6 +275,10 @@ export default function ReferralsPage() {
                 ) : null}
               </div>
 
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Status updates as {STATUS_PIPELINE.map((s) => REFERRAL_STATUS_LABELS[s].toLowerCase()).join(" → ")}.
+              </p>
+
               {fetchingReferrals ? (
                 <p className="mt-4 text-sm text-slate-400">Loading...</p>
               ) : referrals.length === 0 ? (
@@ -252,8 +291,11 @@ export default function ReferralsPage() {
               ) : (
                 <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
                   {referrals.map((r) => {
-                    const cfg = statusConfig[r.status] || statusConfig.pending;
+                    const status =
+                      normalizeReferralStatus(r.status) ?? "sent";
+                    const cfg = statusConfig[status];
                     const Icon = cfg.icon;
+                    const rewarded = Boolean(r.referrer_rewarded_at);
                     return (
                       <li
                         key={r.id}
@@ -272,6 +314,11 @@ export default function ReferralsPage() {
                                 year: "numeric",
                               }
                             )}
+                            {rewarded
+                              ? " · 50% reward applied"
+                              : status === "active_subscription"
+                                ? " · reward pending"
+                                : ""}
                           </p>
                         </div>
                         <span

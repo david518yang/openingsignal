@@ -34,7 +34,6 @@ function PricingContent() {
   const [teamSeats, setTeamSeats] = useState(5);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [hasReferral, setHasReferral] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const openSettings = () => {
@@ -95,22 +94,6 @@ function PricingContent() {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [isLoggedIn, isPaid]);
-
-  // Validate referral token from localStorage
-  useEffect(() => {
-    const osRef = localStorage.getItem("os_ref");
-    if (osRef && /^[0-9a-f]{16}$/.test(osRef)) {
-      fetch(`/api/referrals/validate?token=${osRef}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.valid) {
-            setHasReferral(true);
-            setIsAnnual(false); // Force monthly for referral users
-          }
-        })
-        .catch(() => {});
-    }
-  }, []);
 
   // Checkout Canceled — detect ?checkout_canceled=true
   useEffect(() => {
@@ -382,12 +365,6 @@ function PricingContent() {
 
       <main className="flex-1 px-4 pb-8 pt-24 sm:px-6 md:pb-16 lg:px-10 xl:px-14">
         <div className="mx-auto max-w-[1180px]">
-          {hasReferral && (
-            <div className="mb-4 rounded-[0.9rem] border border-[#cdddcf] bg-[#f3fbf3] px-4 py-3 text-center text-sm font-medium text-[#315748]">
-              Referral applied. Get 50% off your first month.
-            </div>
-          )}
-
           {/* Page Header */}
           <div className="mx-auto max-w-3xl text-center">
             <p className="text-[0.75rem] font-semibold uppercase tracking-normal text-[#756f63]">
@@ -403,18 +380,14 @@ function PricingContent() {
             </p>
           </div>
 
-          {/* Billing Toggle — hidden for referral users (monthly only) */}
-          {!hasReferral && (
-            <div className="mt-6 flex justify-center">
-              <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
-            </div>
-          )}
+          <div className="mt-6 flex justify-center">
+            <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
+          </div>
 
           <div className="mx-auto mt-5 flex max-w-3xl flex-col gap-3 rounded-[1rem] border border-[#ded7ca] bg-[#fffdf8]/82 px-4 py-4 shadow-[0_16px_44px_rgba(36,42,38,0.06)] sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm font-medium leading-6 text-[#424a43]">
-              {hasReferral
-                ? "50% off your first month. Cancel anytime."
-                : "Free first month. Cancel anytime. Upgrade when territory demand grows."}
+              Free first month. Cancel anytime. Upgrade when territory demand
+              grows.
             </p>
             <div className="flex flex-wrap gap-2">
               {comparisonSignals.map((signal) => (
@@ -443,7 +416,6 @@ function PricingContent() {
                 subscriptionStatus={subscriptionStatus}
                 isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
-                hasReferral={hasReferral}
               />
               <PricingCard
                 tier="max"
@@ -458,7 +430,6 @@ function PricingContent() {
                 subscriptionStatus={subscriptionStatus}
                 isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
-                hasReferral={hasReferral}
               />
               <PricingCard
                 tier="team"
@@ -474,7 +445,6 @@ function PricingContent() {
                 isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 contactEmail={userEmail}
-                hasReferral={hasReferral}
               />
             </div>
           </div>

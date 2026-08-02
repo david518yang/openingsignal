@@ -28,11 +28,17 @@ export interface NormalizedPersonContact {
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
   contact_sources?: string[];
+  source_url?: string | null;
+  source_title?: string | null;
+  source_type?: string | null;
+  verification_status?: string | null;
   contact_name_quality?: ContactNameQuality;
   raw_name?: string | null;
   normalization_warnings?: ContactNormalizationIssue[];
   contact_normalized_at?: string;
   contact_updated_at?: string;
+  contact_type?: string | null;
+  is_outreach_contact?: boolean;
 }
 
 interface NormalizePersonContactOptions {
@@ -92,11 +98,29 @@ export function normalizePhoneText(value: unknown): string | null {
 }
 
 export function normalizeEmailText(value: unknown): string | null {
-  if (typeof value === "string" && value.trim()) return value.trim();
-  const record = asRecord(value);
-  if (!record) return null;
-  const address = compactString(record.address);
-  return address || null;
+  // Prefer explicit email keys. `address` on person contacts is a *street*
+  // mailing line — only treat it as email when it contains @.
+  let candidate: string | null = null;
+  if (typeof value === "string") {
+    candidate = value.trim();
+  } else {
+    const rec = asRecord(value);
+    candidate =
+      compactString(rec?.email) ||
+      compactString(rec?.email_address) ||
+      null;
+    const addr = compactString(rec?.address);
+    if (!candidate && addr && addr.includes("@")) {
+      candidate = addr;
+    }
+  }
+  if (!candidate) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)) return null;
+  // Reject street / suite lines that somehow include an @ typo.
+  if (/\b(blvd|boulevard|avenue|street|suite|ste\.|road|drive)\b/i.test(candidate)) {
+    return null;
+  }
+  return candidate;
 }
 
 function normalizeSourceList(...values: unknown[]): string[] {
@@ -234,7 +258,7 @@ export function normalizePersonContact(
         : "non_name_text")
     : nameIssue(rawName);
   const phone = normalizePhoneText(raw.phone ?? raw.phone_number ?? raw.number);
-  const email = normalizeEmailText(raw.email ?? raw.email_address ?? raw.address);
+  const email = normalizeEmailText(raw.email ?? raw.email_address);
   const inferredSource = options.source === "people" ? undefined : options.source;
   const contactSources = normalizeSourceList(
     raw.contact_sources,
@@ -281,11 +305,17 @@ export function normalizePersonContact(
         ? raw.provider_agreement
         : undefined,
     contact_sources: contactSources.length ? contactSources : undefined,
+    source_url: compactString(raw.source_url) || null,
+    source_title: compactString(raw.source_title) || null,
+    source_type: compactString(raw.source_type) || null,
+    verification_status: compactString(raw.verification_status) || null,
     contact_name_quality: issue ? "unknown_person" : "person",
     raw_name: issue && rawName ? rawName : null,
     normalization_warnings: warnings,
     contact_normalized_at: normalizedAt,
     contact_updated_at: compactString(raw.contact_updated_at) || normalizedAt,
+    contact_type: compactString(raw.contact_type) || null,
+    is_outreach_contact: raw.is_outreach_contact !== false,
   };
 }
 
@@ -364,6 +394,11 @@ function mergeContact(
     retrieved_at: candidate.retrieved_at || current.retrieved_at || null,
     verification_grade: candidate.verification_grade || current.verification_grade || null,
     provider_agreement: candidate.provider_agreement || current.provider_agreement,
+    source_url: preferValue(current.source_url, candidate.source_url) ?? null,
+    source_title: preferValue(current.source_title, candidate.source_title) ?? null,
+    source_type: preferValue(current.source_type, candidate.source_type) ?? null,
+    verification_status:
+      preferValue(current.verification_status, candidate.verification_status) ?? null,
     raw_name: current.raw_name || candidate.raw_name || null,
     normalization_warnings: warnings.length ? warnings : undefined,
     contact_updated_at: candidate.contact_updated_at || current.contact_updated_at,
@@ -389,6 +424,7 @@ export function collectNormalizedPersonContacts(restaurant: {
 }): NormalizedPersonContact[] {
   const seeds: ContactSeed[] = [];
   for (const raw of safeJsonArray(restaurant.people)) {
+    if (raw.is_outreach_contact === false) continue;
     seeds.push({ raw, source: "people" });
   }
 

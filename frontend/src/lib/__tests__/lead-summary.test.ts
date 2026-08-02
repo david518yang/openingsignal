@@ -1,0 +1,261 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+
+import type { LeadAnalysisJson, OpeningEstimateJson, Restaurant } from "@/lib/api";
+import { buildSummary, getEvidenceSignals } from "@/lib/lead-summary";
+
+function lead(overrides: Partial<Restaurant> = {}): Restaurant {
+  return {
+    id: "test-lead",
+    restaurant_name: "Test Kitchen",
+    city: "San Jose",
+    ...overrides,
+  };
+}
+
+function withBrief(brief: string, overrides: Partial<Restaurant> = {}): Restaurant {
+  return lead({ lead_analysis_json: { brief } as LeadAnalysisJson, ...overrides });
+}
+
+function withReasoning(reasoning: string, overrides: Partial<Restaurant> = {}): Restaurant {
+  return lead({
+    opening_estimate_json: { reasoning } as OpeningEstimateJson,
+    ...overrides,
+  });
+}
+
+function summaryFor(restaurant: Restaurant, statusLabel = "Pre-open"): string {
+  return buildSummary(restaurant, getEvidenceSignals(restaurant), statusLabel);
+}
+
+/** Pad to clear the 220-char substantiality gate without changing meaning. */
+function pad(text: string): string {
+  let out = text;
+  while (out.length < 260) out = `${out} ${text}`;
+  return out;
+}
+
+/**
+ * Verbatim strings measured in prod on 2026-07-28 across the 13 affected
+ * Santa Clara leads. None of these may ever be returned by buildSummary,
+ * from any field, at any length.
+ */
+const PROD_NEGATIVE_SAMPLES = [
+  "No positive evidence confirms Joe & The Juice at this address. All evidence sections (SOS, business license, permits, health, web, job postings) return No data.",
+  "No official filings, web presence, or any other evidence connect Iniburger to 2200 Eastridge Lp Fc2. Without a single positive signal, existence cannot be established.",
+  "No concrete evidence of any kind was found for this lead.",
+  "This could be a phantom concept or incorrect name/address.",
+  "Given the above, this lead is assessed as non-viable.",
+  "Unverified source record on record for Chicha San Chen at 1701 Lundy Avenue Ste 170, San Jose.",
+];
+
+const FORBIDDEN_FRAGMENTS = [
+  "no positive evidence",
+  "no concrete evidence",
+  "no official filings",
+  "without a single positive signal",
+  "cannot be established",
+  "non-viable",
+  "phantom",
+  "incorrect name/address",
+  "unverified source record",
+  "return no data",
+];
+
+function assertCustomerSafe(summary: string) {
+  assert.ok(summary.trim().length > 0, "summary must never be empty");
+  const lower = summary.toLowerCase();
+  for (const fragment of FORBIDDEN_FRAGMENTS) {
+    assert.ok(
+      !lower.includes(fragment),
+      `summary leaked forbidden fragment "${fragment}": ${summary}`
+    );
+  }
+}
+
+describe("buildSummary — negative text never reaches the customer", () => {
+  for (const sample of PROD_NEGATIVE_SAMPLES) {
+    test(`suppresses brief: ${sample.slice(0, 44)}…`, () => {
+      const summary = summaryFor(withBrief(pad(sample)));
+      assert.notEqual(summary, pad(sample));
+      assertCustomerSafe(summary);
+    });
+
+    test(`suppresses reasoning: ${sample.slice(0, 44)}…`, () => {
+      const summary = summaryFor(withReasoning(pad(sample)));
+      assert.ok(!summary.includes(sample));
+      assertCustomerSafe(summary);
+    });
+  }
+
+  test("suppresses negative briefs even with rich evidence present", () => {
+    const restaurant = withBrief(pad(PROD_NEGATIVE_SAMPLES[0]), {
+      signal_abc_license: true,
+      evidence: {
+        abc_licenses: [
+          {
+            license_number: "123456",
+            status: "PENDING",
+            license_type_description: "On-Sale Beer & Wine",
+            applied_date: "03-Mar-2026",
+          },
+        ],
+      },
+    });
+    const summary = summaryFor(restaurant);
+    assertCustomerSafe(summary);
+    assert.match(summary, /pending California ABC application/);
+  });
+});
+
+describe("buildSummary — opening_estimate_json.reasoning is never customer copy", () => {
+  test("a clean, long reasoning paragraph is still not rendered", () => {
+    const reasoning = pad(
+      "The operator filed a tenant improvement permit in March and the buildout is progressing on schedule toward a summer opening."
+    );
+    const summary = summaryFor(withReasoning(reasoning));
+    assert.notEqual(summary, reasoning);
+    assert.ok(!summary.includes("buildout is progressing"));
+    assertCustomerSafe(summary);
+  });
+
+  test("reasoning cannot win over an evidence-backed summary", () => {
+    const restaurant = withReasoning(
+      pad("Analyst notes on the estimate methodology and confidence banding."),
+      {
+        signal_business_license: true,
+        evidence: { business_license: { issue_date: "2026-02-11" } },
+      }
+    );
+    const summary = summaryFor(restaurant);
+    assert.match(summary, /public business-license evidence is present/);
+    assertCustomerSafe(summary);
+  });
+});
+
+describe("buildSummary — precedence", () => {
+  const cleanBrief = pad(
+    "Test Kitchen is a strong pre-open lead in San Jose with an issued tenant improvement permit covering a full commercial kitchen, plus a pending alcohol application. The operator runs two other locations, so this is an experienced buyer with a short evaluation cycle."
+  );
+
+  test("1. a substantial, clean brief is returned verbatim", () => {
+    const summary = summaryFor(withBrief(cleanBrief));
+    assert.equal(summary, cleanBrief);
+  });
+
+  test("1b. a clean brief carrying internal jargon is rejected", () => {
+    const summary = summaryFor(withBrief(`${cleanBrief} FALSE KILL REVERSED on review.`));
+    assert.ok(!summary.includes("FALSE KILL REVERSED"));
+    assertCustomerSafe(summary);
+  });
+
+  test("2. falls through to the evidence-backed summary", () => {
+    const restaurant = lead({
+      signal_abc_license: true,
+      evidence: {
+        abc_licenses: [
+          { license_number: "987654", status: "PENDING", applied_date: "03-Mar-2026" },
+        ],
+      },
+    });
+    assert.match(summaryFor(restaurant), /pending California ABC application/);
+  });
+
+  test("3. falls through to a neutral line when there is nothing else", () => {
+    const summary = summaryFor(lead({ restaurant_type: "cafe" }), "Pre-open");
+    assert.equal(summary, "Pre-open cafe lead in San Jose.");
+    assertCustomerSafe(summary);
+  });
+
+  test("never returns an empty string for a bare lead", () => {
+    const summary = summaryFor(lead({ city: undefined, restaurant_name: undefined }), "Lead");
+    assertCustomerSafe(summary);
+  });
+
+  test("a short but clean brief is replaced, not rendered", () => {
+    // Below the 220-char substantiality gate: we prefer evidence-grounded copy
+    // over a one-line fragment.
+    const summary = summaryFor(withBrief("Coffee shop opening soon."));
+    assert.notEqual(summary, "Coffee shop opening soon.");
+    assertCustomerSafe(summary);
+  });
+});
+
+describe("buildSummary — health plan check evidence", () => {
+  const planCheck = (businessName: string) => ({
+    evidence: {
+      health_plan_check: {
+        found: true,
+        record: {
+          business_name: businessName,
+          record_id: "SR0883577",
+          due_date: "2026-05-07T00:00:00.000",
+          city: "SAN JOSE",
+        },
+      },
+    },
+  });
+
+  test("a matching plan check produces real copy instead of a bare stub", () => {
+    // Regression: 9 display-eligible leads in one territory rendered only
+    // "Korean bakery chain lead in San Jose." while holding an approved county
+    // plan check — the strongest pre-open signal we carry.
+    const summary = summaryFor(
+      lead({ restaurant_name: "Tous Les Jours", ...planCheck("E-TOUS LES JOURS TENANT IMPROVEMENT") })
+    );
+    assert.match(summary, /county health plan check/);
+    assert.match(summary, /SR0883577/);
+    assertCustomerSafe(summary);
+  });
+
+  test("a plan check for a different record is NOT used", () => {
+    // Iniburger's address matched a "TANKLESS WATER HEATER" plan check. Using it
+    // would describe a water heater as a restaurant.
+    const summary = summaryFor(
+      lead({ restaurant_name: "Iniburger", ...planCheck("TANKLESS WATER HEATER") })
+    );
+    assert.doesNotMatch(summary, /plan check/i);
+    assertCustomerSafe(summary);
+  });
+
+  test("permit-form noise words alone do not count as a name match", () => {
+    const summary = summaryFor(
+      lead({ restaurant_name: "Cane Corner", ...planCheck("RTI TENANT IMPROVEMENT NEW RESTAURANT") })
+    );
+    assert.doesNotMatch(summary, /plan check/i);
+  });
+});
+
+describe("establishment type sanitisation", () => {
+  for (const label of [
+    "Unknown - no evidence",
+    "Unclear — no evidence of format",
+    "N/A",
+    "unspecified",
+  ]) {
+    test(`"${label}" never reaches the customer sentence`, () => {
+      const summary = summaryFor(
+        lead({
+          lead_analysis_json: {
+            establishment_type_label: label,
+          } as LeadAnalysisJson,
+        }),
+        "Pre-open"
+      );
+      assert.doesNotMatch(summary, /unknown|unclear|no evidence|n\/a|unspecified/i);
+      assertCustomerSafe(summary);
+    });
+  }
+
+  test("a real concept label is preserved", () => {
+    const summary = summaryFor(
+      lead({
+        lead_analysis_json: {
+          establishment_type_label: "gelato shop",
+        } as LeadAnalysisJson,
+      }),
+      "Pre-open"
+    );
+    assert.match(summary, /gelato shop/i);
+  });
+});

@@ -120,6 +120,21 @@ export function planCheckUrl(_record: Json): string | null {
   return null;
 }
 
+/** LA City Planning hearing notice PDF. */
+export function laCityPlanningHearingUrl(record: Json): string | null {
+  return (
+    asString(record.hearing_doc_url) ??
+    asString(toRecordValue(record.primary_document)?.hearing_doc_url) ??
+    null
+  );
+}
+
+function toRecordValue(value: unknown): Json | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Json)
+    : null;
+}
+
 /** LA City CUB / zoning entitlement — no stable per-case deep link. */
 export function cubEntitlementUrl(_record: Json): string | null {
   return null;
@@ -225,7 +240,21 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
       return ceqaCupUrl(record);
     case "planning_entitlement":
     case "la_city_planning_case":
-      return planningEntitlementUrl(record);
+    case "gov_decision_letter":
+    case "glendale_decision_letter":
+    case "gov_record":
+      return (
+        asString(record.source_url) ??
+        asString(record.url) ??
+        (Array.isArray(record.document_urls)
+          ? asString(record.document_urls[0])
+          : null) ??
+        (Array.isArray(record.pdf_urls) ? asString(record.pdf_urls[0]) : null) ??
+        (Array.isArray(record.index_urls) ? asString(record.index_urls[0]) : null) ??
+        planningEntitlementUrl(record)
+      );
+    case "la_city_planning_hearing":
+      return laCityPlanningHearingUrl(record);
     case "burbank_econdev":
       return burbankEconDevUrl(record);
     case "burbank_pdf":
@@ -269,8 +298,21 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   }
 }
 
-/** Human-readable label for the source — for "View on [LABEL] ↗" link text. */
+/** Human-readable label for the source — for "View on [LABEL] ↗" link text.
+ *
+ *  The backend stamps `agency` on every evidence row at the write chokepoint
+ *  (`scripts/lib/evidence_agency.py`): the exact issuing body when it knows one
+ *  ("Chicago Department of Public Health"), otherwise the normalized DEPARTMENT
+ *  ("Health Department") from a closed vocabulary of eight. Rendering that is
+ *  the whole job — a market that launches tomorrow labels correctly with no
+ *  change here, which the per-city `case` arms below could never do.
+ *
+ *  Those arms stay for rows written before the stamp existed. They are a
+ *  backstop, not the path. */
 export function sourceLabel(source: string, record?: Json | null): string {
+  const stamped = asString(record?.agency);
+  if (stamped) return stamped;
+
   switch (source) {
     case "abc_licenses": return "California ABC";
     case "ca_sos":
@@ -324,6 +366,7 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "plan_check": return "Plan Check (Accela)";
     case "cub_entitlement": return "LA City Planning";
     case "la_city_planning_case": return "LA City Planning";
+    case "la_city_planning_hearing": return "LA City Planning Hearing";
     case "ceqa_cup": return "CEQAnet";
     case "sd_county_deh_aca": return "SD County DEH (Accela)";
     case "sb_county_official": return "SB County DPH";
@@ -331,10 +374,51 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "chula_vista_building": return "Chula Vista Building";
     case "chula_vista_planning": return "Chula Vista Planning";
     case "anaheim_planning": return "Anaheim Planning";
-    case "planning_entitlement": return "Burbank Planning";
+    case "planning_entitlement": {
+      const j = (asString(record?.jurisdiction) ?? asString(record?.city) ?? "").toLowerCase();
+      if (j.includes("glendale")) return "Glendale Planning";
+      if (j.includes("burbank")) return "Burbank Planning";
+      return j ? `${j.replace(/\b\w/g, (c) => c.toUpperCase())} Planning` : "Planning Entitlement";
+    }
+    case "gov_decision_letter":
+    case "glendale_decision_letter":
+    case "gov_record": {
+      const j = (asString(record?.jurisdiction) ?? asString(record?.city) ?? "").toLowerCase();
+      if (j.includes("glendale")) return "Glendale Decision Letter";
+      return j
+        ? `${j.replace(/\b\w/g, (c) => c.toUpperCase())} Decision Letter`
+        : "Decision Letter";
+    }
     case "burbank_econdev": return "Burbank Economic Development";
     case "burbank_pdf": return "Burbank Business License";
-    case "media_feed": return "Article";
+    case "media_feed": {
+      // Name the outlet; a bare "Article" tells the user nothing about
+      // where the record lives.
+      const outlet =
+        asString(record?.feed_source) ??
+        asString(record?.publication) ??
+        asString(record?.outlet);
+      if (outlet) {
+        return outlet
+          .split(/[_\s-]+/)
+          .filter(Boolean)
+          .map((token) =>
+            token.length <= 3
+              ? token.toUpperCase()
+              : token.charAt(0).toUpperCase() + token.slice(1)
+          )
+          .join(" ");
+      }
+      const articleUrl = asString(record?.article_url) ?? asString(record?.source_url);
+      if (articleUrl) {
+        try {
+          return new URL(articleUrl).hostname.replace(/^www\./, "");
+        } catch {
+          // fall through to the generic label
+        }
+      }
+      return "Press";
+    }
     case "instagram":
     case "instagram_analysis":
     case "instagram_community_feed": return "Instagram";

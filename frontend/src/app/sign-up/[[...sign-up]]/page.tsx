@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
+import { AuthLoading, AuthShell } from "@/components/auth-shell";
 
 function SignUpContent() {
   const router = useRouter();
@@ -16,7 +17,7 @@ function SignUpContent() {
   const teamCode = searchParams.get("team");
   const refToken = searchParams.get("ref");
   const [isChecking, setIsChecking] = useState(true);
-  const [hasValidReferral, setHasValidReferral] = useState(false);
+  const [referrerEmail, setReferrerEmail] = useState<string | null>(null);
 
   // Function to attempt to join team
   const attemptJoinTeam = async (accessToken: string) => {
@@ -66,7 +67,7 @@ function SignUpContent() {
         // Refresh profile data after potential team join
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at")
+          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
           .eq("user_id", session.user.id)
           .single();
 
@@ -79,12 +80,16 @@ function SignUpContent() {
 
     checkSession();
 
-    // Validate referral token
+    // Validate referral token and show referrer attribution only
     if (refToken && /^[0-9a-f]{16}$/.test(refToken)) {
       fetch(`/api/referrals/validate?token=${refToken}`)
         .then((res) => res.json())
         .then((data) => {
-          if (data.valid) setHasValidReferral(true);
+          if (data.valid && typeof data.referrer_email === "string") {
+            setReferrerEmail(data.referrer_email);
+          } else if (data.valid) {
+            setReferrerEmail("a colleague");
+          }
         })
         .catch(() => {});
     }
@@ -107,7 +112,7 @@ function SignUpContent() {
         // Refresh profile data
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at")
+          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
           .eq("user_id", session.user.id)
           .single();
 
@@ -121,26 +126,18 @@ function SignUpContent() {
   }, [router, teamCode]);
 
   if (isChecking) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-        <div className="text-center space-y-2">
-          <p className="text-lg font-semibold">Loading...</p>
-        </div>
-      </div>
-    );
+    return <AuthLoading />;
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        {hasValidReferral && (
-          <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center text-sm font-medium text-emerald-700">
-            You&apos;ve been referred! Get 50% off your first month.
-          </div>
-        )}
-        <SignUpForm />
-      </div>
-    </div>
+    <AuthShell>
+      {referrerEmail && (
+        <div className="mb-4 rounded-surface border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-700">
+          Referred by {referrerEmail}
+        </div>
+      )}
+      <SignUpForm />
+    </AuthShell>
   );
 }
 
@@ -148,11 +145,7 @@ export default function SignUpPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
-          <div className="text-center space-y-2">
-            <p className="text-lg font-semibold">Loading...</p>
-          </div>
-        </div>
+        <AuthLoading />
       }
     >
       <SignUpContent />

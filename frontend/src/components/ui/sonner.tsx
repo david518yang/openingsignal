@@ -79,13 +79,13 @@ function Toaster() {
     <div
       aria-live="polite"
       role="status"
-      className="pointer-events-none fixed right-4 top-4 z-[120] flex w-full max-w-sm flex-col gap-2"
+      className="pointer-events-none fixed inset-x-3 top-3 z-[120] flex max-w-sm flex-col gap-2 sm:left-auto sm:right-4 sm:top-4 sm:w-full"
     >
       {toasts.map((item) => (
         <div
           key={item.id}
           className={cn(
-            "pointer-events-auto rounded-xl border bg-background p-4 shadow-xl backdrop-blur",
+            "pointer-events-auto rounded-surface border bg-background p-4 shadow-overlay backdrop-blur",
             item.variant === "success" && "border-[hsl(var(--success))]/30 bg-[hsl(var(--success))]/10 text-[hsl(var(--success))]",
             item.variant === "destructive" && "border-destructive/30 bg-destructive/10 text-destructive"
           )}
@@ -134,6 +134,7 @@ function Toaster() {
               variant="ghost"
               size="icon"
               className="h-7 w-7 shrink-0 rounded-full"
+              aria-label="Dismiss notification"
               onClick={() => toast.dismiss(item.id)}
             >
               <X className="h-4 w-4" />

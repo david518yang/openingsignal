@@ -13,6 +13,7 @@ import {
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
+import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
@@ -72,6 +73,16 @@ function canonicalEvidenceSource(source: string): string {
     return "web_presence";
   }
   if (normalized === "web_search") return "web_research";
+  // Deep-enrich overlay written beside thin web_research government hits.
+  if (normalized === "web_research:enrich") return "web_research";
+  // Jurisdiction-specific decision letters / gov PDFs share one card shape.
+  if (
+    normalized === "gov_record" ||
+    normalized.endsWith("_gov_record") ||
+    normalized.endsWith("_decision_letter")
+  ) {
+    return "gov_decision_letter";
+  }
   return normalized;
 }
 
@@ -86,6 +97,8 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "web_research",
   "fbn_filing",
   "opening_analysis",
+  "planning_entitlement",
+  "gov_decision_letter",
   // yelp_listing enforces UNIQUE (restaurant_id, source) at the DB level —
   // treating it as a singleton guarantees evidence.yelp_listing is always an
   // object (never an array) so EvidenceFeed.tsx can safely read .verdict /
@@ -106,7 +119,23 @@ const MULTI_EVIDENCE_SOURCES = new Set([
 const HIDDEN_EVIDENCE_SOURCES = new Set([
   "manual_audit",
   "manual_context",
+  "google_maps_reverify_attempt",
 ]);
+
+function isHiddenEvidenceSource(source: string): boolean {
+  if (HIDDEN_EVIDENCE_SOURCES.has(source)) return true;
+  // Internal triage / audit noise — keep official filings customer-visible.
+  if (
+    source.startsWith("manual_triage") ||
+    source.startsWith("manual_") ||
+    source.startsWith("round") ||
+    source.startsWith("audit_") ||
+    source.includes("_audit")
+  ) {
+    return true;
+  }
+  return false;
+}
 
 interface VerifiedSourceInput {
   url?: unknown;
@@ -142,17 +171,23 @@ function detectWebsiteUrl(payload: Record<string, unknown>): string | null {
   return null;
 }
 
-function toHandleFromUrl(url: string): string | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url.startsWith("http") ? url : `https://${url}`);
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    if (!parts.length) return undefined;
-    const handle = parts[parts.length - 1].replace(/[^a-zA-Z0-9._-]/g, "");
-    return handle ? `@${handle}` : undefined;
-  } catch {
-    return undefined;
-  }
+const HANDLE_PLATFORM_ALIASES: Record<string, SocialPlatform> = {
+  instagram: "instagram",
+  facebook: "facebook",
+  tiktok: "tiktok",
+  twitter: "twitter",
+  x: "twitter",
+  yelp: "yelp",
+};
+
+// Post/reel/story URLs carry a content id in their path, not a username —
+// extractSocialHandle returns undefined for those instead of a bogus
+// "@<shortcode>" handle.
+function toHandleFromUrl(platform: string, url: string): string | undefined {
+  const socialPlatform = HANDLE_PLATFORM_ALIASES[platform.toLowerCase()];
+  if (!socialPlatform) return undefined;
+  const handle = extractSocialHandle(socialPlatform, url);
+  return handle ? `@${handle}` : undefined;
 }
 
 function normalizeWebPresencePayload(rawPayload: unknown): unknown {
@@ -197,7 +232,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     const normalizedUrl = firstUrl.startsWith("http") ? firstUrl : `https://${firstUrl}`;
     directSocialMedia[platform] = {
       url: normalizedUrl,
-      handle: toHandleFromUrl(normalizedUrl),
+      handle: toHandleFromUrl(platform, normalizedUrl),
     };
   }
 
@@ -257,7 +292,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
         }
         socialMedia[platform] = {
           url: normalizedUrl,
-          handle: toHandleFromUrl(normalizedUrl),
+          handle: toHandleFromUrl(platform, normalizedUrl),
         };
       }
     }
@@ -336,7 +371,13 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     if (socialPlatforms.includes("instagram") && looksLike("instagram") && normalizedUrl) {
       socialMedia.instagram = {
         url: normalizedUrl,
-        handle: toHandleFromUrl(normalizedUrl) ?? source.title?.toString(),
+        // Titles are arbitrary text ("Opening") — only trust one as a
+        // handle when it is literally written as @handle.
+        handle:
+          toHandleFromUrl("instagram", normalizedUrl) ??
+          (typeof source.title === "string" && source.title.trim().startsWith("@")
+            ? source.title.trim()
+            : undefined),
       };
       continue;
     }
@@ -759,7 +800,7 @@ function mergeEvidenceRows(
   for (const row of sortedRows) {
     const source = canonicalEvidenceSource(String(row.source ?? "").trim());
     if (!source) continue;
-    if (HIDDEN_EVIDENCE_SOURCES.has(source)) continue;
+    if (isHiddenEvidenceSource(source)) continue;
 
     const parsedRaw = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
     const parsed =

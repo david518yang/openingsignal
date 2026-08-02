@@ -60,7 +60,7 @@ async function fetchProfilePlanOnly(
 ): Promise<ProfilePlanOnly | null> {
   const response = await supabase
     .from("profiles")
-    .select("tier, team_id, billing_cycle, subscription_status")
+    .select("tier, team_id, billing_cycle, subscription_status, subscription_cancel_at")
     .eq("user_id", userId)
     .maybeSingle();
 

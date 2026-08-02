@@ -30,7 +30,7 @@ function WelcomeContent() {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier, team_id, industry, zipcodes, subscription_status, map_access_granted_at")
+        .select("tier, team_id, industry, zipcodes, subscription_status, map_access_granted_at, subscription_cancel_at")
         .eq("user_id", session.user.id)
         .single();
 

@@ -1,0 +1,446 @@
+/**
+ * Evidence source bucketing.
+ *
+ * The backend writes one `restaurant_evidence.source` string per scraper, and
+ * scrapers are per-jurisdiction: `dalycity_hdl`, `fullerton_primeweb`,
+ * `san_diego_county_dehq_food_plan_check`, `nashville_building_permits_issued`.
+ * As of 2026-07-29 prod carries 1,094 distinct public source strings on
+ * customer-visible leads while `buildEvidenceFeed` had a hand-written card for
+ * ~31 of them, so 15.5% of mirrored evidence rows rendered nothing at all.
+ *
+ * This module collapses that long tail into a small set of BUCKETS — what kind
+ * of record it is, i.e. which department issued it — plus a DEPARTMENT LABEL
+ * derived from the same string. A bucket picks the icon, tone, and the field
+ * aliases used to read a headline/identifier/status/date out of payloads whose
+ * shapes differ per portal.
+ *
+ * Adding a scraper should not require touching this file: an unrecognised
+ * source falls into `other` and still renders. Ordering matters — the first
+ * matching rule wins, so specific families precede generic ones.
+ */
+
+export type EvidenceBucket =
+  | "plan_check"
+  | "alcohol_license"
+  | "health_permit"
+  | "building_permit"
+  | "planning"
+  | "business_license"
+  | "business_entity"
+  | "economic_program"
+  | "tenant_directory"
+  | "press_media"
+  | "social"
+  | "web_presence"
+  | "other";
+
+/**
+ * Sources deliberately kept off the customer surface. These are real rows the
+ * mirror publishes, but they are telemetry or provenance about our own
+ * pipeline rather than a fact about the business, so a card would be noise.
+ * Everything NOT listed here renders — the default is fail-open.
+ */
+export const NON_DISPLAY_SOURCES: ReadonlySet<string> = new Set([
+  // Land-use classification we attach during geocoding. 50% of rows are
+  // `classification: "unknown"` or an outright `error`, and none of it is a
+  // filing the customer can act on.
+  "zoning",
+  // Review-count telemetry that feeds the established-vs-new heuristic.
+  "google_maps_reviews_tenure",
+  // How discovery found the venue, not evidence about the venue.
+  "osm_newly_added",
+  "scout_v1",
+]);
+
+/** Researcher/operator overlay sources (`*_nathalia_*`, `keep_*`, `gt_vis_*`). */
+const OPERATOR_OVERLAY_RE =
+  /_nathalia_|^keep_|^gt_vis_|^tier\d+_agent_|^scc_|^la_\d+zip_|^conejo_|_reapply_|^kiri_/i;
+
+export function isNonDisplaySource(source: string): boolean {
+  const base = baseSource(source);
+  return NON_DISPLAY_SOURCES.has(base) || OPERATOR_OVERLAY_RE.test(base);
+}
+
+/** Strip a `:variant` suffix — `media_feed:whatnow_nashville` → `media_feed`. */
+export function baseSource(source: string): string {
+  return (source || "").trim().toLowerCase().split(":")[0];
+}
+
+const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
+  ["plan_check", /plan.?check|plan.?review|food.?plan/],
+  ["alcohol_license", /(^|_)abc(_|$)|abc_licen|liquor|tabc|rlps|beer.?(permit|board)|alcohol/],
+  [
+    "health_permit",
+    /health.?inspection|health.?permit|(^|_)deh(q)?(_|$)|environmental.?health|(^|_)ehd?(_|$)|county.?health|food.?facility/,
+  ],
+  // Ahead of the permit rule: `planning_sign_permits` is a storefront-signage
+  // case the planning desk publishes, not a building permit, and the generic
+  // `_permit_` token below would otherwise claim it.
+  ["planning", /sign.?permit|(^|_)planning(_|$)/],
+  [
+    "building_permit",
+    /building.?permit|trade.?permit|dev.?permit|permits?.?(issued|applications)|energov|dsd_permit|(^|_)permits?(_|$)/,
+  ],
+  [
+    "planning",
+    /planning|entitlement|ceqa|discretionary|(^|_)cup(_|$)|(^|_)cub(_|$)|land.?use|sign.?permit|hearing|decision_letter|zoning/,
+  ],
+  ["business_license", /business.?licen|bizlic|(^|_)hdl(_|$)|primeweb|business.?portal|new.?business/],
+  ["business_entity", /(^|_)sos(_|$)|secretary|(^|_)fbn(_|$)|fictitious|business.?(filings|registration)/],
+  ["economic_program", /grant|econdev|award|storefront/],
+  ["tenant_directory", /directory|commercial_real_estate|retail_tenant|leasing|(^|_)locations(_|$)/],
+  ["press_media", /media_feed|press|substack|news|blog|whatnow|guru|scene|lifestyles|journal|patch/],
+  ["social", /instagram|tiktok|facebook|social|apify|brightdata|bio_link/],
+  [
+    "web_presence",
+    /web_research|web_presence|web_search|web_enrich|website|serper|tavily|firecrawl|delivery_menu|ordering|google_maps|yelp|maps/,
+  ],
+  ["other", /public_records|cpra|nextrequest/],
+];
+
+export function bucketForSource(source: string): EvidenceBucket {
+  const base = baseSource(source);
+  for (const [bucket, pattern] of BUCKET_RULES) {
+    if (pattern.test(base)) return bucket;
+  }
+  return "other";
+}
+
+/**
+ * How much a source can be leaned on, mirroring the four tiers in
+ * `agent/evidence_trust.py` collapsed to the three the ledger rail can
+ * actually draw: a government filing, a corroborating third party, and
+ * anything we derived ourselves.
+ *
+ * `other` is a mixed bag, so it resolves to `derived` — understating trust is
+ * the safe direction when a rep is deciding whether to call.
+ */
+export type EvidenceTrustTier = "official" | "corroborated" | "derived";
+
+const BUCKET_TRUST: Record<EvidenceBucket, EvidenceTrustTier> = {
+  plan_check: "official",
+  alcohol_license: "official",
+  health_permit: "official",
+  building_permit: "official",
+  planning: "official",
+  business_license: "official",
+  business_entity: "official",
+  economic_program: "official",
+  tenant_directory: "corroborated",
+  press_media: "corroborated",
+  social: "derived",
+  web_presence: "derived",
+  other: "derived",
+};
+
+export function evidenceTrustTier(source: string): EvidenceTrustTier {
+  return BUCKET_TRUST[bucketForSource(source)];
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ *  Field aliases
+ *
+ *  Portal payloads disagree on field names for the same fact: Nashville's
+ *  ArcGIS layers use `Date_Issued`/`Permit__`, Accela exports use
+ *  `application_date`/`record_number`, Santa Clara nests everything under
+ *  `record`. Lookups are case-insensitive and also probe `record.*`, so one
+ *  alias list covers all three.
+ *  ───────────────────────────────────────────────────────────────────── */
+
+export interface BucketFieldAliases {
+  headline: string[];
+  identifier: string[];
+  status: string[];
+  date: string[];
+  description: string[];
+  actor: string[];
+  actorLabel: string;
+}
+
+const COMMON_DATE_ALIASES = [
+  "source_event_date",
+  "approval_date",
+  "date_plan_approved",
+  "issue_date",
+  "issued_date",
+  "date_issued",
+  "signal_date",
+  "application_date",
+  "applied_date",
+  "submitted_date",
+  "received_date",
+  "date_received",
+  "start_date",
+  "file_date",
+  "filing_date",
+  "date_entered",
+  "first_published_at",
+  "article_published_at",
+  "published_at",
+  "opening_date",
+  "scraped_at",
+];
+
+const COMMON_NAME_ALIASES = [
+  "business_name",
+  "facility_dba",
+  "facility_name",
+  "dba",
+  "dba/business name",
+  "legal_entity",
+  "company_name",
+  "legal_name",
+  "project_name",
+  "name",
+  "title",
+  "article_title",
+  "restaurant_name",
+];
+
+const BASE_ALIASES: BucketFieldAliases = {
+  headline: COMMON_NAME_ALIASES,
+  identifier: [
+    "record_id",
+    "record_number",
+    "permit_number",
+    "permit__",
+    "case_number",
+    "file_number",
+    "license_number",
+    "account_number",
+    "approval_id",
+    "sr_number",
+    "objectid",
+  ],
+  status: ["normalized_status", "status", "official_status", "permit_status", "approval_status", "case_status", "standing", "opening_status"],
+  date: COMMON_DATE_ALIASES,
+  description: ["description", "summary", "short_notes", "snippet", "purpose", "work_description", "narrative", "item", "comments"],
+  actor: ["owner_name", "applicant_name", "requester", "contact", "business_owner", "contractor", "planner", "decision_maker", "case_manager"],
+  actorLabel: "Filed by",
+};
+
+const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>>> = {
+  plan_check: {
+    // A plan check's meaningful date is approval; submission is the fallback.
+    date: ["date_plan_approved", "approval_date", "source_event_date", "received_date", "date_received", "submitted_date", "application_date", "issue_date", "scraped_at"],
+    actor: ["requester", "owner_name", "applicant_name"],
+    actorLabel: "Submitted by",
+  },
+  alcohol_license: { actorLabel: "Licensee" },
+  building_permit: {
+    description: ["purpose", "work_description", "description", "permit_type_description", "summary"],
+    actorLabel: "Applicant",
+  },
+  planning: { actorLabel: "Applicant" },
+  business_license: {
+    date: ["issue_date", "start_date", "applied_date", "application_date", "source_event_date", "scraped_at"],
+    actorLabel: "Owner",
+  },
+  economic_program: {
+    date: ["first_published_at", "award_year", "source_event_date"],
+    actorLabel: "Awarded to",
+  },
+  tenant_directory: {
+    headline: ["business_name", "title", "name", "center_name"],
+    description: ["snippet", "summary", "description", "page_title"],
+    actorLabel: "Listed by",
+  },
+  press_media: {
+    headline: ["article_title", "title", "headline", "name"],
+    date: ["article_published_at", "published_at", "source_event_date", "fetched_at"],
+    description: ["summary", "snippet", "description", "narrative"],
+    actorLabel: "Published by",
+  },
+  social: {
+    headline: ["restaurant_name", "handle", "username", "name"],
+    date: ["collected_at", "checked_at", "post_date", "taken_at"],
+    description: ["caption", "summary", "biography", "description"],
+    actorLabel: "Account",
+  },
+  web_presence: {
+    headline: ["title", "name", "restaurant_name"],
+    description: ["snippet", "summary", "description"],
+    actorLabel: "Source",
+  },
+};
+
+export function aliasesForBucket(bucket: EvidenceBucket): BucketFieldAliases {
+  return { ...BASE_ALIASES, ...(BUCKET_ALIASES[bucket] ?? {}) };
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ *  Department labels
+ *  ───────────────────────────────────────────────────────────────────── */
+
+const BUCKET_DEPARTMENT_SUFFIX: Record<EvidenceBucket, string> = {
+  plan_check: "Food Plan Check",
+  alcohol_license: "Alcohol License",
+  health_permit: "Health Department",
+  building_permit: "Building Permit",
+  planning: "Planning",
+  business_license: "Business License",
+  business_entity: "Business Registry",
+  economic_program: "Economic Development",
+  tenant_directory: "Leasing Directory",
+  press_media: "Press",
+  social: "Social",
+  web_presence: "Web",
+  other: "Public Record",
+};
+
+export const BUCKET_LABEL: Record<EvidenceBucket, string> = {
+  plan_check: "Food Plan Check",
+  alcohol_license: "Alcohol License",
+  health_permit: "Health Permit",
+  building_permit: "Building Permit",
+  planning: "Planning & Entitlement",
+  business_license: "Business License",
+  business_entity: "Business Registration",
+  economic_program: "Economic Development",
+  tenant_directory: "Leasing Directory",
+  press_media: "Press & Media",
+  social: "Social",
+  web_presence: "Web Presence",
+  other: "Public Record",
+};
+
+/** Tokens that name the department, not the jurisdiction — dropped from the
+ *  place name so `san_diego_county_dehq_food_plan_check` reads "San Diego
+ *  County" and the bucket supplies "Food Plan Check". */
+const DEPARTMENT_TOKENS = new Set([
+  "food", "plan", "check", "review", "permit", "permits", "license", "licenses",
+  "licensing", "business", "building", "trade", "beer", "abc", "tabc", "rlps",
+  "deh", "dehq", "eh", "ehd", "ehs", "dph", "health", "environmental",
+  "planning", "discretionary", "entitlement", "zoning", "issued",
+  "applications", "application", "bizlic", "hdl", "primeweb", "energov",
+  "accela", "aca", "portal", "directory", "news", "official", "grant", "award",
+  "locations", "minutes", "board", "record", "records", "public", "city",
+  "dev", "sos", "fbn", "v1", "v2",
+]);
+
+/** How WE obtained the record. Never part of the agency's name, and a rep
+ *  reading "Cpra LA County DPH" learns nothing from the first word. */
+const ACQUISITION_TOKENS = new Set([
+  "cpra", "serper", "firecrawl", "tavily", "apify", "brightdata", "zenrows",
+  "scrape", "scraped", "export", "pdf", "api", "socrata", "arcgis", "v1", "v2",
+]);
+
+const ACRONYMS: Record<string, string> = {
+  la: "LA", sd: "SD", sf: "SF", oc: "OC", nyc: "NYC", dc: "DC", tn: "TN",
+  ca: "CA", ny: "NY", tx: "TX", fl: "FL", wa: "WA", hdl: "HdL",
+  dph: "DPH", deh: "DEH", dehq: "DEHQ", ehd: "EHD", ehs: "EHS", eh: "EH",
+  abc: "ABC", tabc: "TABC", ceqa: "CEQA", cup: "CUP", cub: "CUB",
+  osm: "OSM", ig: "IG", cre: "CRE", dbs: "DBS", ladbs: "LADBS",
+};
+
+function titleCaseToken(token: string): string {
+  if (ACRONYMS[token]) return ACRONYMS[token];
+  return token.charAt(0).toUpperCase() + token.slice(1);
+}
+
+/**
+ * Where the record lives — used as the link text, never as the card title.
+ *
+ * Cards are titled by department alone (`BUCKET_LABEL`), because "Building
+ * Permit" is what the reader is scanning for; the city belongs on the link
+ * that takes them to the issuing portal.
+ *
+ * `san_diego_county_dehq_food_plan_check` → "San Diego County Food Plan Check"
+ * `dalycity_hdl`                          → "Dalycity Business License"
+ * `nashville_building_permits_issued`     → "Nashville Building Permit"
+ * `media_feed:whatnow_nashville`          → "Whatnow Nashville"
+ *
+ * `record` overrides the derived jurisdiction when the payload names one
+ * explicitly (`jurisdiction`, `agency`, `source_portal`, `feed_source`).
+ */
+export function portalLabel(
+  source: string,
+  record?: Record<string, unknown> | null
+): string {
+  const bucket = bucketForSource(source);
+  const explicit = explicitAgency(record);
+  if (explicit) return withDepartment(explicit, bucket);
+
+  const raw = (source || "").trim().toLowerCase();
+  const [base, variant] = [raw.split(":")[0], raw.split(":").slice(1).join(":")];
+
+  // `media_feed:whatnow_nashville` — the variant IS the outlet name.
+  if (variant) return humanize(variant);
+
+  const place = base
+    .split(/[_\s-]+/)
+    .filter((token) => token && !DEPARTMENT_TOKENS.has(token))
+    .map(titleCaseToken)
+    .join(" ")
+    .trim();
+
+  return withDepartment(place, bucket);
+}
+
+/** "Sacramento" + plan_check -> "Sacramento Food Plan Check". A place that
+ *  already names the department is returned unchanged, so we never render
+ *  "Burbank Planning Planning". */
+function withDepartment(place: string, bucket: EvidenceBucket): string {
+  const suffix = BUCKET_DEPARTMENT_SUFFIX[bucket];
+  if (!place) return suffix;
+  const lower = place.toLowerCase();
+  if (
+    lower.includes(suffix.toLowerCase()) ||
+    suffix
+      .toLowerCase()
+      .split(" ")
+      .every((word) => lower.includes(word))
+  ) {
+    return place;
+  }
+  return `${place} ${suffix}`;
+}
+
+function explicitAgency(record?: Record<string, unknown> | null): string | null {
+  if (!record) return null;
+  for (const key of ["agency", "jurisdiction", "feed_source", "publication", "outlet", "source_portal"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "none") {
+      const named = humanize(value.trim(), ACQUISITION_TOKENS);
+      if (named) return named;
+    }
+  }
+  return null;
+}
+
+/**
+ * Coerce a portal date value to something `new Date()` can parse.
+ *
+ * ArcGIS layers (Nashville's permit feeds) publish dates as epoch
+ * milliseconds. Passing those through verbatim renders "Invalid Date" on the
+ * card. Anything already string-shaped is returned untouched — we do not
+ * reformat portal text.
+ *
+ * Milliseconds only, bounded to 1990-2100. Epoch *seconds* overlap the range
+ * of real permit numbers (`2026050750` reads as a 2034 timestamp), and
+ * printing a fabricated date to a customer is worse than printing none, so an
+ * unrecognised number yields null.
+ */
+export function coerceEvidenceDate(value: unknown): string | null {
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!text) return null;
+    if (!/^\d+$/.test(text)) return text;
+    return coerceEvidenceDate(Number(text));
+  }
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const MS_1990 = 631152000000;
+  const MS_2100 = 4102444800000;
+  if (value >= MS_1990 && value <= MS_2100) return new Date(value).toISOString();
+  return null;
+}
+
+function humanize(value: string, drop?: ReadonlySet<string>): string {
+  return value
+    .replace(/\.(com|org|net|gov)$/i, "")
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .filter((token) => !drop?.has(token.toLowerCase()))
+    .map((token) => titleCaseToken(token.toLowerCase()))
+    .join(" ");
+}

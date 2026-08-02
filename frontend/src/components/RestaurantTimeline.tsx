@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
+import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
   FileText,
   HardHat,
@@ -27,10 +28,10 @@ interface TimelineEvent {
   date: string;
   detail?: string;
   icon: React.ComponentType<{ className?: string }>;
-  // completed/recent = done · upcoming = dated future event · pending = real
-  // in-progress evidence (e.g. ABC application pending, listed-not-yet-open) ·
-  // future = synthetic next-step placeholder with no evidence yet.
-  status: "completed" | "upcoming" | "recent" | "pending" | "future";
+  // completed/recent = done · upcoming = dated future occurrence · pending =
+  // real in-progress evidence (e.g. ABC application pending).
+  // Synthetic pipeline placeholders are NOT timeline events.
+  status: "completed" | "upcoming" | "recent" | "pending";
   href?: string;
 }
 
@@ -41,20 +42,8 @@ interface RestaurantTimelineProps {
 
 type EvidenceRecord = Record<string, unknown>;
 
-// Canonical milestone sequence for next-step logic
-const MILESTONE_SEQUENCE: Array<{
-  id: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: "filing", label: "Business Filed", icon: FileText },
-  { id: "zoning", label: "Zoning Filing", icon: Gavel },
-  { id: "permit", label: "Building Permit", icon: HardHat },
-  { id: "alcohol", label: "ABC License", icon: Wine },
-  { id: "health", label: "Health Inspection", icon: HeartPulse },
-  { id: "operational", label: "Google Maps Listing", icon: MapPin },
-  { id: "opening", label: "Grand Opening", icon: Store },
-];
+// Administrative windows / expiries — keep on evidence cards, never in the feed.
+const METADATA_DATE_TYPES = new Set(["deadline", "validity", "appeal"]);
 
 function formatTimelineDate(dateStr: string): string {
   try {
@@ -250,10 +239,91 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
+  // Municipal decision letters / planning entitlements — occurrence events only
+  // (hearing held, decision issued). Appeal windows and entitlement validity
+  // stay on the evidence card as metadata, not timeline dots.
+  const govLetter =
+    (restaurant.evidence as any)?.gov_decision_letter ||
+    (restaurant.evidence as any)?.glendale_decision_letter ||
+    (restaurant.evidence as any)?.gov_record;
+  const planningEv = (restaurant.evidence as any)?.planning_entitlement;
+  const govCases: string[] = (() => {
+    const raw = govLetter?.cases ?? planningEv?.cases ?? [];
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((c: unknown) =>
+        typeof c === "string"
+          ? c
+          : typeof (c as any)?.case_number === "string"
+            ? (c as any).case_number
+            : typeof (c as any)?.project_number === "string"
+              ? (c as any).project_number
+              : null
+      )
+      .filter((c: string | null): c is string => Boolean(c));
+  })();
+  const caseDetail = govCases.length ? govCases.slice(0, 2).join(" · ") : undefined;
+  const hearingDate =
+    govLetter?.hearing_date || planningEv?.hearing_date || null;
+  if (hearingDate) {
+    const ts = new Date(hearingDate).getTime();
+    if (!Number.isNaN(ts)) {
+      events.push({
+        id: "gov-hearing",
+        label: "Planning Hearing",
+        date: formatTimelineDate(hearingDate),
+        detail: caseDetail,
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+        href:
+          typeof govLetter?.source_url === "string"
+            ? govLetter.source_url
+            : typeof govLetter?.url === "string"
+              ? govLetter.url
+              : undefined,
+      });
+    }
+  }
+  const govSourceEventDate = (() => {
+    const type = normalizedToken(
+      govLetter?.source_event_date_type ?? planningEv?.source_event_date_type
+    );
+    if (METADATA_DATE_TYPES.has(type)) return null;
+    return govLetter?.source_event_date || planningEv?.source_event_date || null;
+  })();
+  const decisionDate =
+    govLetter?.decision_date ||
+    govLetter?.approval_date ||
+    planningEv?.decision_date ||
+    planningEv?.approval_date ||
+    govSourceEventDate ||
+    null;
+  if (decisionDate) {
+    const ts = new Date(decisionDate).getTime();
+    if (!Number.isNaN(ts)) {
+      events.push({
+        id: "gov-decision",
+        label: "Planning Decision",
+        date: formatTimelineDate(decisionDate),
+        detail: caseDetail,
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+        href:
+          typeof govLetter?.source_url === "string"
+            ? govLetter.source_url
+            : typeof govLetter?.url === "string"
+              ? govLetter.url
+              : undefined,
+      });
+    }
+  }
+
   // FBN (Fictitious Business Name / DBA) filing — county-level, co-equal to
   // the state-level CA SOS filing. la_county_fbn shape exposes filed_date.
   const fbn = (restaurant.evidence as any)?.fbn_filing;
   const fbnFiledDate =
+    fbn?.source_event_date ??
+    fbn?.la_county_fbn?.source_event_date ??
     fbn?.la_county_fbn?.filed_date ??
     fbn?.filed_date ??
     fbn?.signal_date;
@@ -274,7 +344,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // date marks the start of the entitlement clock.
   const ceqaCup = (restaurant.evidence as any)?.ceqa_cup;
   const ceqaSubmitted =
-    ceqaCup?.submitted_date ?? ceqaCup?.signal_date;
+    ceqaCup?.source_event_date ?? ceqaCup?.submitted_date ?? ceqaCup?.signal_date;
   if (ceqaSubmitted) {
     const ts = new Date(ceqaSubmitted).getTime();
     const caseLabel: string | undefined =
@@ -309,11 +379,46 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
+  // LA City Planning hearing notices (ENS PDFs) — scheduled public hearings.
+  const laPlanningHearing = (restaurant.evidence as any)?.la_city_planning_hearing;
+  if (laPlanningHearing) {
+    const hearingDocuments = [
+      laPlanningHearing.primary_document,
+      ...(Array.isArray(laPlanningHearing.related_documents)
+        ? laPlanningHearing.related_documents
+        : []),
+      ...(Array.isArray(laPlanningHearing.documents) ? laPlanningHearing.documents : []),
+    ].filter(Boolean);
+    const seenHearingCases = new Set<string>();
+    for (const document of hearingDocuments) {
+      const hearingDate = document?.hearing_date || document?.signal_date;
+      const caseNum = String(document?.case_number || "").toUpperCase();
+      if (!hearingDate || !caseNum || seenHearingCases.has(caseNum)) continue;
+      seenHearingCases.add(caseNum);
+      const ts = new Date(hearingDate).getTime();
+      const detailParts: string[] = [caseNum];
+      if (document?.hearing_time) detailParts.push(String(document.hearing_time));
+      if (document?.requested_action) detailParts.push(String(document.requested_action));
+      events.push({
+        id: `la_planning_hearing_${caseNum}`,
+        label: document?.document_role === "related_context"
+          ? "Related Planning Hearing"
+          : "Planning Hearing Scheduled",
+        date: formatTimelineDate(hearingDate),
+        detail: detailParts.join(" · ").slice(0, 180),
+        icon: Gavel,
+        status: ts <= now ? "completed" : "upcoming",
+        href: document?.hearing_doc_url || laPlanningHearing.hearing_doc_url,
+      });
+    }
+  }
+
   // LA City Planning bi-weekly case (CUB / RBPA / ZAA / DIR / ENV).
   // 6-12mo pre-open signal — the earliest entitlement event in LA City.
   const laPlanning = (restaurant.evidence as any)?.la_city_planning_case;
   if (laPlanning?.case_number) {
     const filingDate =
+      laPlanning.source_event_date ||
       laPlanning.application_date ||
       laPlanning.signal_date ||
       laPlanning.biweekly_report_date;
@@ -351,6 +456,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     (restaurant.evidence as any)?.sd_county_deh_aca;
   if (sdDehLive?.record_id || sdDehLive?.record_number) {
     const dehDate =
+      sdDehLive.source_event_date ||
       sdDehLive.signal_date ||
       sdDehLive.application_date ||
       sdDehLive.last_updated ||
@@ -400,6 +506,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const sdCityPermit = (restaurant.evidence as any)?.sd_city_dev_permit;
   if (sdCityPermit?.approval_id || sdCityPermit?.permit_number) {
     const permitDate =
+      sdCityPermit.source_event_date ||
       sdCityPermit.issue_date ||
       sdCityPermit.application_date ||
       sdCityPermit.signal_date;
@@ -425,7 +532,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   ]) {
     const ev = (restaurant.evidence as any)?.[src];
     if (!ev?.record_number) continue;
-    const evDate = ev.signal_date || ev.application_date || ev.date;
+    const evDate = ev.source_event_date || ev.signal_date || ev.application_date || ev.date;
     if (!evDate) continue;
     const ts = new Date(evDate).getTime();
     const labelMap: Record<string, string> = {
@@ -458,12 +565,12 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : [];
   if (permitArray.length > 0) {
     const sorted = [...permitArray].sort((a, b) => {
-      const da = new Date(String(a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
-      const db = new Date(String(b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
+      const da = new Date(String(a.source_event_date || a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
+      const db = new Date(String(b.source_event_date || b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
       return db - da;
     });
     sorted.forEach((p, i) => {
-      const permitDate = String(p.issue_date || p.permit_issue_date || p.issued || "");
+      const permitDate = String(p.source_event_date || p.issue_date || p.permit_issue_date || p.issued || "");
       if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
       const permitTs = new Date(permitDate).getTime();
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
@@ -521,13 +628,16 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       normalizedToken(license.lic_or_app) === "app";
     const isActive = licenseStatusToken.includes("active");
     const applicationDate = firstDateValue(
+      license.source_event_date,
       license.applied_date,
       license.application_date,
+      license.filed_date,
+      license.file_date,
+      license.filing_date
+    );
+    const applicationStatusDate = firstDateValue(
       license.application_status_date,
-      license.status_date,
-      license.report_date,
-      license.abc_export_report_date,
-      license.collected_at
+      license.status_date
     );
     const issuedDate = firstDateValue(
       license.issue_date,
@@ -535,8 +645,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       license.original_issue_date
     );
     const licenseDate = isPending
-      ? applicationDate ?? issuedDate
-      : issuedDate ?? applicationDate;
+      ? applicationDate ?? applicationStatusDate ?? issuedDate
+      : issuedDate ?? applicationDate ?? applicationStatusDate;
     const licenseType =
       typeof license.license_type === "string"
         ? license.license_type.replace(/^(\d+)\s*-\s*/, "Type $1 ")
@@ -550,7 +660,11 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     if (licenseDate) {
       events.push({
         id: "alcohol",
-        label: isPending ? "ABC Application Pending" : "Alcohol License",
+        label: isPending
+          ? applicationDate
+            ? "ABC Application Pending"
+            : "ABC Pending Status"
+          : "Alcohol License",
         date: formatTimelineDate(licenseDate),
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
@@ -574,15 +688,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const bizLic = (restaurant.evidence as any)?.business_license;
   if (bizLic && typeof bizLic === "object") {
     const bizDate =
+      bizLic.source_event_date ||
       bizLic.issue_date ||
       bizLic.application_date ||
       bizLic.la_city_data?.location_start_date ||
       bizLic.location_start_date ||
-      (Array.isArray(bizLic.licenses) && bizLic.licenses[0]?.issue_date) ||
-      bizLic.source_query_to_date ||
-      bizLic.query_to_date ||
-      bizLic.source_query_from_date ||
-      bizLic.query_from_date;
+      (Array.isArray(bizLic.licenses) && (
+        bizLic.licenses[0]?.source_event_date || bizLic.licenses[0]?.issue_date
+      ));
     const bizStatus: string | undefined =
       typeof bizLic.status === "string"
         ? bizLic.status
@@ -645,10 +758,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   }
 
   // SD County Dept of Environmental Health permit — county-specific
-  // pre-opening permit. ingested_at is when we first saw it on the portal.
+  // pre-opening permit. Never substitute ingestion time for the permit date.
   const sdDeh = (restaurant.evidence as any)?.sd_deh_permit;
   const sdDehDate: string | undefined =
-    sdDeh?.signal_date ?? sdDeh?.ingested_at;
+    sdDeh?.source_event_date ?? sdDeh?.signal_date ?? sdDeh?.issue_date;
   if (sdDehDate && sdDeh) {
     const ts = new Date(sdDehDate).getTime();
     const detailParts: string[] = [];
@@ -665,15 +778,16 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   }
 
   // Job postings — hiring is the strongest "opening within weeks" signal.
-  // Use the job's posted_at if present, else the evidence collected_at.
+  // An undated scrape is still useful evidence, but is not a timeline event.
   const jobs = (restaurant.evidence as any)?.job_postings;
   const jobArray: any[] = Array.isArray(jobs?.jobs) ? jobs.jobs : [];
   if (jobArray.length > 0 || (jobs && jobs.entity_status === "opening_soon")) {
     const firstJob = jobArray[0];
     const jobDate: string | undefined =
+      firstJob?.source_event_date ??
       firstJob?.posted_at ??
       firstJob?.published_at ??
-      jobs?.collected_at;
+      jobs?.source_event_date;
     if (jobDate) {
       const ts = new Date(jobDate).getTime();
       const platformName =
@@ -746,24 +860,34 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const mediaFeed = (restaurant.evidence as any)?.media_feed;
   const mediaItems: any[] = Array.isArray(mediaFeed) ? mediaFeed : (mediaFeed ? [mediaFeed] : []);
   mediaItems
-    .filter((m) => m?.article_published_at)
+    .filter((m) => m?.source_event_date || m?.article_published_at)
     .sort((a, b) =>
-      new Date(b.article_published_at).getTime() -
-      new Date(a.article_published_at).getTime()
+      new Date(b.source_event_date || b.article_published_at).getTime() -
+      new Date(a.source_event_date || a.article_published_at).getTime()
     )
     .slice(0, 3)
     .forEach((m, idx) => {
-      const ts = new Date(m.article_published_at).getTime();
-      const feed = typeof m.feed_source === "string" ? m.feed_source.replace(/_/g, " ") : null;
+      const publishedDate = m.source_event_date || m.article_published_at;
+      const ts = new Date(publishedDate).getTime();
+      // Name the outlet in the label (matches sourceLabel's media_feed rule)
+      // instead of a generic "News Mention".
+      const feed =
+        typeof m.feed_source === "string" && m.feed_source.trim()
+          ? m.feed_source
+              .split(/[_\s-]+/)
+              .filter(Boolean)
+              .map((token: string) =>
+                token.length <= 3
+                  ? token.toUpperCase()
+                  : token.charAt(0).toUpperCase() + token.slice(1)
+              )
+              .join(" ")
+          : null;
       events.push({
         id: `media-${idx}`,
-        label: "News Mention",
-        date: formatTimelineDate(m.article_published_at),
-        detail: m.article_title
-          ? feed
-            ? `${feed} · ${m.article_title}`
-            : m.article_title
-          : feed ?? undefined,
+        label: feed ?? "Press",
+        date: formatTimelineDate(publishedDate),
+        detail: m.article_title ?? undefined,
         icon: Newspaper,
         status: ts <= now ? "completed" : "upcoming",
         href: typeof m.article_url === "string" ? m.article_url : undefined,
@@ -810,25 +934,45 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     ? pressCoverage.articles
     : [];
   pressArticles
-    .filter((a) => a?.published_date)
+    .filter((a) => a?.source_event_date || a?.published_date)
     .slice(0, 4)
     .forEach((article, idx) => {
-      const ts = new Date(article.published_date).getTime();
+      const publishedDate = article.source_event_date || article.published_date;
+      const ts = new Date(publishedDate).getTime();
       const publication = article.publication
         ? String(article.publication).replace(/\s*\([^)]+\)\s*$/, "")
         : null;
+      // Some press_coverage rows actually point at social URLs — show them
+      // as what the reader will find behind the link, not as press. Only
+      // post/story paths get the "Post" label; a profile link is just the
+      // platform.
+      const articleUrl = typeof article.url === "string" ? article.url : undefined;
+      const socialPlatform = socialPlatformForUrl(articleUrl);
+      const socialKind = socialPlatform
+        ? socialUrlKind(socialPlatform, articleUrl)
+        : undefined;
+      const platformName =
+        socialPlatform === "instagram"
+          ? "Instagram"
+          : socialPlatform === "facebook"
+            ? "Facebook"
+            : "Social";
       events.push({
         id: `press-${idx}`,
-        label: "Press Coverage",
-        date: formatTimelineDate(article.published_date),
+        label: socialPlatform
+          ? socialKind === "post" || socialKind === "story"
+            ? `${platformName} Post`
+            : platformName
+          : "Press Coverage",
+        date: formatTimelineDate(publishedDate),
         detail: publication
           ? article.title
             ? `${publication} · ${article.title}`
             : publication
           : article.title,
-        icon: Newspaper,
+        icon: socialPlatform === "instagram" ? Instagram : Newspaper,
         status: ts <= now ? "completed" : "upcoming",
-        href: typeof article.url === "string" ? article.url : undefined,
+        href: articleUrl,
       });
     });
 
@@ -1089,47 +1233,27 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Sort events by date (completed first, then by actual date)
+  // Sort occurrence events chronologically. Soft-pin undated / "listed"
+  // operational rows to the end so they don't scramble dated history.
   events.sort((a, b) => {
     if (a.id === "operational") return 1;
     if (b.id === "operational") return -1;
 
     try {
-      const dateA = a.date.includes("operational") ? Infinity : new Date(a.date).getTime();
-      const dateB = b.date.includes("operational") ? Infinity : new Date(b.date).getTime();
+      const dateA = a.date.includes("operational") || a.date === "Listed"
+        ? Infinity
+        : new Date(a.date).getTime();
+      const dateB = b.date.includes("operational") || b.date === "Listed"
+        ? Infinity
+        : new Date(b.date).getTime();
+      if (!Number.isFinite(dateA) && !Number.isFinite(dateB)) return 0;
+      if (!Number.isFinite(dateA)) return 1;
+      if (!Number.isFinite(dateB)) return -1;
       return dateA - dateB;
     } catch {
       return 0;
     }
   });
-
-  // Add pending next-step milestones
-  const completedIds = new Set(events.map((e) => e.id));
-  let lastCompletedIndex = -1;
-  for (let i = MILESTONE_SEQUENCE.length - 1; i >= 0; i--) {
-    if (completedIds.has(MILESTONE_SEQUENCE[i].id)) {
-      lastCompletedIndex = i;
-      break;
-    }
-  }
-
-  // Only add pending steps that come AFTER the last completed step
-  if (lastCompletedIndex >= 0) {
-    for (let i = lastCompletedIndex + 1; i < MILESTONE_SEQUENCE.length; i++) {
-      const milestone = MILESTONE_SEQUENCE[i];
-      if (!completedIds.has(milestone.id)) {
-        events.push({
-          id: milestone.id,
-          label: milestone.label,
-          date: "",
-          icon: milestone.icon,
-          // Synthetic "what's next" placeholder (no evidence yet) — render as a
-          // faded gray-dashed hint, distinct from real pending evidence events.
-          status: "future",
-        });
-      }
-    }
-  }
 
   return events;
 }
@@ -1146,8 +1270,9 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
   }
 
   return (
-    <div className={cn("relative", className)}>
-      {/* Timeline connector line */}
+    <div className={cn(className)}>
+      <div className="relative">
+      {/* Timeline connector line — dated occurrence events only */}
       {events.length > 1 && (
         <div className="absolute left-4 top-6 bottom-6 w-0.5 bg-gray-200" />
       )}
@@ -1181,7 +1306,6 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               bg: "bg-white",
             },
             // Real in-progress evidence (ABC application pending, listed-not-yet-open).
-            // This is a genuine signal — render amber/yellow, not gray.
             pending: {
               border: "border-amber-500",
               icon: "text-amber-500",
@@ -1189,15 +1313,6 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               dateText: "text-amber-600",
               detailText: "text-gray-500",
               bg: "bg-amber-50",
-            },
-            // Synthetic next-step placeholder (no evidence yet) — faded gray dashed.
-            future: {
-              border: "border-gray-300 border-dashed",
-              icon: "text-gray-300",
-              text: "text-gray-400",
-              dateText: "text-gray-300",
-              detailText: "text-gray-300",
-              bg: "bg-gray-50",
             },
           };
           const colors = statusColors[event.status];
@@ -1255,6 +1370,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
           );
         })}
       </div>
+      </div>
     </div>
   );
 }
@@ -1269,9 +1385,7 @@ export function RestaurantTimelineCompact({
   restaurant,
   className,
 }: RestaurantTimelineCompactProps) {
-  const events = getTimelineEvents(restaurant).filter(
-    (e) => e.status !== "future"
-  );
+  const events = getTimelineEvents(restaurant);
 
   if (events.length === 0) {
     return null;

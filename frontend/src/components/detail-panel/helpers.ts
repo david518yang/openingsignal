@@ -19,6 +19,10 @@ export interface Person {
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
   contact_sources?: string[];
+  source_url?: string | null;
+  source_title?: string | null;
+  source_type?: string | null;
+  verification_status?: string | null;
   contact_name_quality?: "person" | "unknown_person";
   raw_name?: string | null;
   normalization_warnings?: string[];
@@ -74,8 +78,15 @@ export function formatPhoneForTel(
 }
 
 export function getPrimaryEmail(person: Person): string | null {
-  if (typeof person.email === "string") return person.email.trim() || null;
-  return null;
+  if (typeof person.email !== "string") return null;
+  const email = person.email.trim();
+  if (!email) return null;
+  // Street mailing lines must never render in the Email slot.
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  if (/\b(blvd|boulevard|avenue|street|suite|ste\.|road|drive|lane|way)\b/i.test(email)) {
+    return null;
+  }
+  return email;
 }
 
 export function getPrimaryPhone(person: Person): string | null {
@@ -339,4 +350,17 @@ export function toPerson(p: any, defaultRole?: string): Person {
 // Collect person contacts only. Phone-only records live in phone_numbers.
 export function collectAllPeople(restaurant: any): Person[] {
   return collectNormalizedPersonContacts(restaurant);
+}
+
+/**
+ * Whole-word status match used by the evidence StatusBadge.
+ *
+ * A substring test scores "Inactive" as positive because it contains
+ * "active", which tells the customer a dead record is a good one. Portal
+ * statuses reach the badge verbatim, so the match has to respect word
+ * boundaries. Multi-word terms ("in review") match across the space.
+ */
+export function matchesStatusWord(status: string, term: string): boolean {
+  const escaped = term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`).test(status.toLowerCase());
 }

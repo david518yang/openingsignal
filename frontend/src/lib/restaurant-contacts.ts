@@ -3,6 +3,8 @@ export type RestaurantEmail = {
   source?: string | null;
   person_name?: string | null;
   notes?: string | null;
+  source_url?: string | null;
+  source_title?: string | null;
 };
 
 export type RestaurantPhoneNumber = {
@@ -11,6 +13,10 @@ export type RestaurantPhoneNumber = {
   sources?: string[];
   person_name?: string | null;
   notes?: string | null;
+  source_url?: string | null;
+  source_title?: string | null;
+  source_type?: string | null;
+  verification_status?: string | null;
 };
 
 type RawEmail = {
@@ -22,6 +28,8 @@ type RawEmail = {
   notes?: unknown;
   label?: unknown;
   type?: unknown;
+  source_url?: unknown;
+  source_title?: unknown;
 };
 
 function asString(value: unknown): string | null {
@@ -34,12 +42,14 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as RawEmail;
   const address = asString(r.address) ?? asString(r.email);
-  if (!address) return null;
+  if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())) return null;
   return {
     address,
     person_name: asString(r.person_name) ?? asString(r.person),
     source: asString(r.source),
     notes: asString(r.notes) ?? asString(r.label) ?? asString(r.type),
+    source_url: asString(r.source_url),
+    source_title: asString(r.source_title),
   };
 }
 
@@ -193,7 +203,7 @@ function provenanceFromUrl(url: string): string | null {
     }
     if (host.endsWith(".gov")) return "Government record";
     if (/\.(pdf|doc|docx)(\?|$)/i.test(path)) return "Public document";
-    return "Official website";
+    return host;
   } catch {
     return null;
   }
@@ -218,9 +228,10 @@ function provenanceFromSource(source: string, notes?: string | null): string | n
   if (normalized.startsWith("skiptrace")) return "Verified contact lookup";
   if (normalized.startsWith("gemini_contact_enrichment")) return "Web lookup";
   if (normalized.startsWith("agentic_contact_search")) return "Web lookup";
+  if (normalized === "web_research:official_website") return "Official website";
   if (normalized === "web_research" || normalized === "web_search") {
     if (notesLower.includes("instagram")) return "Instagram profile";
-    return "Web article";
+    return "Web research result";
   }
   if (normalized.startsWith("ca_sos")) return "CA Secretary of State";
   if (normalized.startsWith("fbn_filing")) return "FBN filing";
@@ -243,8 +254,11 @@ export function isWebsiteOnlyPhoneNote(notes: string | null | undefined): boolea
 
 /** Best-effort human label for where a phone number came from. */
 export function formatPhoneProvenance(phone: RestaurantPhoneNumber): string | null {
+  const sourceTitle = cleanString(phone.source_title);
+  if (sourceTitle) return sourceTitle;
+
   const notes = cleanString(phone.notes);
-  const url = extractUrlFromNotes(notes);
+  const url = cleanString(phone.source_url) || extractUrlFromNotes(notes);
   if (url) {
     const fromUrl = provenanceFromUrl(url);
     if (fromUrl) return fromUrl;
@@ -328,6 +342,11 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
       cleanString(record?.name) ||
       cleanString(record?.full_name);
     const notes = existing?.notes || cleanString(record?.notes);
+    const sourceUrl = existing?.source_url || cleanString(record?.source_url);
+    const sourceTitle = existing?.source_title || cleanString(record?.source_title);
+    const sourceType = existing?.source_type || cleanString(record?.source_type);
+    const verificationStatus =
+      existing?.verification_status || cleanString(record?.verification_status);
 
     merged.set(key, {
       number: existing?.number || number,
@@ -335,6 +354,10 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
       sources: sources.length ? sources : undefined,
       person_name: personName || null,
       notes: notes || null,
+      source_url: sourceUrl || null,
+      source_title: sourceTitle || null,
+      source_type: sourceType || null,
+      verification_status: verificationStatus || null,
     });
   }
 
