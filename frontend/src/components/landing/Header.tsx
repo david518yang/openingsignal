@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { Calendar, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
 import type { Session } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import {
   Sheet,
   SheetContent,
@@ -17,27 +19,48 @@ import {
 interface HeaderProps {
   session?: Session | null;
   hasBanner?: boolean;
+  hideMobileBrandUntilHeroPast?: boolean;
 }
 
-export default function Header({ session, hasBanner = true }: HeaderProps) {
+export default function Header({
+  session,
+  hasBanner = true,
+  hideMobileBrandUntilHeroPast = false,
+}: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
+  const [mobileBrandVisible, setMobileBrandVisible] = useState(
+    !hideMobileBrandUntilHeroPast,
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let ticking = false;
+
+    const updateScrollState = () => {
+      const scrollY = window.scrollY;
+      setScrolled(scrollY > 50);
+
+      if (hideMobileBrandUntilHeroPast) {
+        setMobileBrandVisible(scrollY > window.innerHeight * 0.72);
+      } else {
+        setMobileBrandVisible(true);
+      }
+    };
+
     const handleScroll = () => {
       if (!ticking) {
         requestAnimationFrame(() => {
-          setScrolled(window.scrollY > 50);
+          updateScrollState();
           ticking = false;
         });
         ticking = true;
       }
     };
 
+    updateScrollState();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [hideMobileBrandUntilHeroPast]);
 
   return (
     <header
@@ -55,7 +78,11 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
         <div className="relative flex items-center justify-between">
           <Link
             href="/"
-            className="text-2xl font-bold tracking-tight text-slate-900 transition-all duration-300 hover:opacity-80"
+            className={`text-2xl font-bold tracking-normal text-slate-900 transition-all duration-300 hover:opacity-80 ${
+              mobileBrandVisible
+                ? "max-lg:translate-y-0 max-lg:opacity-100"
+                : "max-lg:pointer-events-none max-lg:translate-y-1 max-lg:opacity-0"
+            }`}
             aria-label="OpeningSignal home"
           >
             OpeningSignal
@@ -64,15 +91,9 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
           {/* Desktop Navigation */}
           <nav
             aria-label="Main navigation"
-            className="hidden md:flex items-center gap-8"
+            className="hidden items-center gap-8 lg:flex"
           >
             <IndustriesDropdown />
-            <Link
-              href="/pricing"
-              className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
-            >
-              Pricing
-            </Link>
             {session && (
               <Link
                 href="/referrals"
@@ -89,15 +110,27 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             </Link>
             <Button
               asChild
-              className="h-auto rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
+              className="h-10 min-w-[8.6rem] rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
             >
-              <Link
-                href={session ? "/restaurantmap" : "/sign-up"}
+              <a
+                href={CALENDLY_DEMO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="whitespace-nowrap"
+                onClick={() => {
+                  if (session?.user?.email) {
+                    captureWarmLeadEvent({
+                      eventType: "demo.intent",
+                      source: "header",
+                      email: session.user.email,
+                      intent: "demo",
+                    });
+                  }
+                }}
               >
-                {session ? "Open Map" : "Get Started"}
-                <ArrowUpRight size={16} />
-              </Link>
+                <Calendar size={15} />
+                Book Demo
+              </a>
             </Button>
           </nav>
 
@@ -107,7 +140,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             variant="ghost"
             size="icon"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:hidden"
+            className="text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
           >
@@ -118,7 +151,7 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
           <SheetContent
             side="top"
-            className="rounded-b-2xl border-x-0 border-t-0 bg-white/95 px-6 pb-6 pt-16 backdrop-blur-md md:hidden"
+            className="rounded-b-2xl border-x-0 border-t-0 bg-white/95 px-6 pb-6 pt-16 backdrop-blur-md lg:hidden"
           >
             <SheetHeader className="sr-only">
               <SheetTitle>Navigation</SheetTitle>
@@ -126,13 +159,6 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
             </SheetHeader>
             <div className="flex flex-col gap-4">
               <IndustriesDropdown />
-              <Link
-                href="/pricing"
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Pricing
-              </Link>
               {session ? (
                 <Link
                   href="/referrals"
@@ -151,15 +177,27 @@ export default function Header({ session, hasBanner = true }: HeaderProps) {
               </Link>
               <Button
                 asChild
-                className="h-auto rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
+                className="h-11 w-full rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
               >
-                <Link
-                  href={session ? "/restaurantmap" : "/sign-up"}
-                  onClick={() => setMobileMenuOpen(false)}
+                <a
+                  href={CALENDLY_DEMO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    if (session?.user?.email) {
+                      captureWarmLeadEvent({
+                        eventType: "demo.intent",
+                        source: "mobile_header",
+                        email: session.user.email,
+                        intent: "demo",
+                      });
+                    }
+                  }}
                 >
-                  {session ? "Open Map" : "Get Started"}
-                  <ArrowUpRight size={16} />
-                </Link>
+                  <Calendar size={16} />
+                  Book Demo
+                </a>
               </Button>
             </div>
           </SheetContent>

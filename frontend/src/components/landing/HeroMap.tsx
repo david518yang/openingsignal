@@ -269,8 +269,11 @@ export function HeroMap({ onReady, variant = "preview" }: HeroMapProps) {
   const baseZoom = isMobile ? 8.8 : 9.1;
   const focusZoom = isMobile ? 9.1 : 9.45;
   const isBackground = variant === "background";
+  // Pushes the focused lead below the hero card so its signal card lands in
+  // the clear lower band. The phone value was tuned for the old ~424px hero
+  // container; the frame is taller now, so the card needs to sit lower.
   const mapTargetOffset = useMemo<[number, number]>(
-    () => (isBackground ? [0, isMobile ? 305 : 430] : [0, 0]),
+    () => (isBackground ? [0, isMobile ? 360 : 430] : [0, 0]),
     [isBackground, isMobile],
   );
 
