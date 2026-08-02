@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import {
+  createServerClient,
+  createServiceRoleClient,
+} from "@/lib/supabase-server";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { resolveZipLimit } from "@/lib/zip-limits";
+import { hasCurrentPlanAccess } from "@/lib/plan-access";
 
 interface SurveyData {
+  full_name?: string;
+  job_position?: string;
   company_name?: string;
   industry?: string | string[];
   lead_timing?: string[];
@@ -14,6 +20,66 @@ interface SurveyData {
   intent?: string;
   plan?: string;
   source?: string;
+  survey_responses?: Record<string, unknown>;
+}
+
+const BLOCKED_RESPONSE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function normalizeSurveyResponseValue(
+  input: unknown,
+  depth = 0,
+): unknown | undefined {
+  if (input === null || typeof input === "boolean") {
+    return input;
+  }
+
+  if (typeof input === "string") return input.slice(0, 5000);
+
+  if (typeof input === "number") {
+    return Number.isFinite(input) ? input : undefined;
+  }
+
+  if (depth >= 4) return undefined;
+
+  if (Array.isArray(input)) {
+    return input
+      .slice(0, 100)
+      .map((value) => normalizeSurveyResponseValue(value, depth + 1))
+      .filter((value) => value !== undefined);
+  }
+
+  if (typeof input === "object") {
+    return normalizeSurveyResponseObject(input, depth + 1);
+  }
+
+  return undefined;
+}
+
+function normalizeSurveyResponseObject(
+  input: unknown,
+  depth = 0,
+): Record<string, unknown> {
+  if (!input || typeof input !== "object" || Array.isArray(input) || depth > 4) {
+    return {};
+  }
+
+  const normalized: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(input).slice(0, 100)) {
+    if (
+      BLOCKED_RESPONSE_KEYS.has(key) ||
+      key.length === 0 ||
+      key.length > 100
+    ) {
+      continue;
+    }
+
+    const normalizedValue = normalizeSurveyResponseValue(value, depth);
+    if (normalizedValue !== undefined) {
+      normalized[key] = normalizedValue;
+    }
+  }
+
+  return normalized;
 }
 
 function normalizeStringArray(input: unknown): string[] {
@@ -43,10 +109,10 @@ function normalizeZipcodes(input: unknown): string[] {
   return zips;
 }
 
-function cleanString(input: unknown) {
+function cleanString(input: unknown, maxLength = 5000) {
   if (typeof input !== "string") return null;
   const trimmed = input.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return trimmed.length > 0 ? trimmed.slice(0, maxLength) : null;
 }
 
 export async function POST(req: NextRequest) {
@@ -70,6 +136,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body: SurveyData = await req.json();
+    const fullName = cleanString(body.full_name, 120);
+    const jobPosition = cleanString(body.job_position, 120);
     const companyName = String(body.company_name ?? "").trim();
     const industries = Array.isArray(body.industry)
       ? normalizeStringArray(body.industry)
@@ -87,17 +155,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { data: existingProfile } = await supabase
-      .from("profiles")
-      .select("email, tier, team_id, subscription_status")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const [{ data: existingProfile }, { data: responseProfile }] =
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .select("email, tier, team_id, subscription_status, unlimited_zipcodes")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("onboarding_survey_responses")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+      ]);
 
     const zipLimit = resolveZipLimit({
       tier: existingProfile?.tier,
       hasTeam: Boolean(existingProfile?.team_id),
       subscriptionStatus: existingProfile?.subscription_status,
       email: user.email || existingProfile?.email,
+      unlimitedZipcodes: existingProfile?.unlimited_zipcodes,
     });
 
     if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {
@@ -137,6 +214,41 @@ export async function POST(req: NextRequest) {
 
     updateData.zipcodes = zipcodes;
 
+    const surveyResponses: Record<string, unknown> = {
+      ...normalizeSurveyResponseObject(
+        normalizeSurveyResponseObject(user.user_metadata)
+          .onboarding_survey_responses,
+      ),
+      ...normalizeSurveyResponseObject(
+        responseProfile?.onboarding_survey_responses,
+      ),
+      ...normalizeSurveyResponseObject(body.survey_responses),
+      company_name: companyName,
+      industry: industries,
+      zipcodes,
+      submitted_at: new Date().toISOString(),
+    };
+
+    if (fullName) surveyResponses.full_name = fullName;
+    if (jobPosition) surveyResponses.job_position = jobPosition;
+    if (leadTiming.length > 0) surveyResponses.lead_timing = leadTiming;
+    if (targetTypes.length > 0) surveyResponses.target_types = targetTypes;
+    if (currentSourcing.length > 0) {
+      surveyResponses.current_sourcing = currentSourcing;
+    }
+    if (leadPriorities.length > 0) {
+      surveyResponses.lead_priorities = leadPriorities;
+    }
+
+    // Unlock RestaurantMap for anyone who already has paid access (direct
+    // checkout, subscribers who paid before finishing the survey, team members).
+    if (
+      existingProfile?.unlimited_zipcodes === true ||
+      hasCurrentPlanAccess(existingProfile)
+    ) {
+      updateData.map_access_granted_at = new Date().toISOString();
+    }
+
     // Preserve email if exists
     if (user.email) {
       updateData.email = user.email;
@@ -146,7 +258,7 @@ export async function POST(req: NextRequest) {
       .from("profiles")
       .upsert(updateData, { onConflict: "user_id" })
       .select(
-        "user_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes"
+        "user_id, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes, map_access_granted_at"
       )
       .single();
 
@@ -154,17 +266,54 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });
     }
 
+    let responseStorage: "profile" | "auth_metadata" = "profile";
+    const { error: responseUpdateError } = await supabase
+      .from("profiles")
+      .update({ onboarding_survey_responses: surveyResponses })
+      .eq("user_id", user.id);
+
+    if (responseUpdateError) {
+      let metadataError: Error | null = null;
+
+      try {
+        const adminClient = createServiceRoleClient();
+        const { error } = await adminClient.auth.admin.updateUserById(user.id, {
+          user_metadata: { onboarding_survey_responses: surveyResponses },
+        });
+        metadataError = error;
+      } catch (error) {
+        metadataError = error instanceof Error ? error : new Error(String(error));
+      }
+
+      if (metadataError) {
+        return NextResponse.json(
+          {
+            error: "Profile saved, but survey responses could not be saved",
+          },
+          { status: 500 },
+        );
+      }
+
+      responseStorage = "auth_metadata";
+      console.warn(
+        "Survey response profile column unavailable; saved responses to auth metadata:",
+        responseUpdateError.message,
+      );
+    }
+
     try {
       await recordMarketingLeadEvent({
         eventType: "trial.survey_completed",
         source: cleanString(body.source) ?? "onboarding_survey",
         email: user.email ?? null,
+        name: fullName,
         companyName,
         pagePath: "/onboarding/survey",
         userId: user.id,
         plan: cleanString(body.plan) ?? "pro",
         intent: cleanString(body.intent) ?? "trial",
         metadata: {
+          survey_responses: surveyResponses,
           industry: industries,
           lead_timing: leadTiming,
           target_types: targetTypes,
@@ -177,7 +326,11 @@ export async function POST(req: NextRequest) {
       console.warn("Failed to record onboarding survey marketing event:", notificationError);
     }
 
-    return NextResponse.json({ success: true, profile: data });
+    return NextResponse.json({
+      success: true,
+      profile: { ...data, onboarding_survey_responses: surveyResponses },
+      response_storage: responseStorage,
+    });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },

@@ -9,6 +9,7 @@ import {
 } from "@/lib/onboarding-routing";
 import type { Session } from "@supabase/supabase-js";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
+import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 
 export default function AuthCallbackClient() {
   const router = useRouter();
@@ -28,8 +29,22 @@ export default function AuthCallbackClient() {
     // Check for ?next= deep-link parameter
     const callbackUrl = new URL(window.location.href);
     const nextUrl = callbackUrl.searchParams.get("next");
+    const checkoutSessionId = callbackUrl.searchParams.get("session_id");
+    const checkoutActivation =
+      callbackUrl.searchParams.get("checkout") === "activate";
     const intent = callbackUrl.searchParams.get("intent") || "trial";
     const plan = callbackUrl.searchParams.get("plan") || "pro";
+    const checkoutParams = new URLSearchParams({ intent, plan });
+    const billingCycle = callbackUrl.searchParams.get("billingCycle");
+    const seats = callbackUrl.searchParams.get("seats");
+
+    if (billingCycle === "annual") {
+      checkoutParams.set("billingCycle", billingCycle);
+    }
+
+    if (seats) {
+      checkoutParams.set("seats", seats);
+    }
 
     const handleSessionRedirect = async (session: Session) => {
       // Detect new user: on first sign-up, created_at and last_sign_in_at are
@@ -69,10 +84,27 @@ export default function AuthCallbackClient() {
         session.access_token
       );
 
+      if (checkoutActivation && checkoutSessionId) {
+        try {
+          await linkCheckoutAndRedirect(
+            session,
+            checkoutSessionId,
+            router
+          );
+          return;
+        } catch (linkError) {
+          console.error("Checkout activation link failed:", linkError);
+          router.replace(
+            `/checkout/activate?session_id=${encodeURIComponent(checkoutSessionId)}&error=link_failed`
+          );
+          return;
+        }
+      }
+
       // Query profile for routing.
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier, team_id, zipcodes, industry, subscription_status")
+        .select("tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at")
         .eq("user_id", session.user.id)
         .maybeSingle();
 
@@ -82,7 +114,7 @@ export default function AuthCallbackClient() {
         nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
       router.replace(
         finalDestination === "/onboarding/survey"
-          ? `${finalDestination}?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+          ? `${finalDestination}?${checkoutParams.toString()}`
           : finalDestination
       );
     };

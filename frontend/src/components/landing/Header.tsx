@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Calendar, Menu, X } from "lucide-react";
+import { Calendar, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
 import type { Session } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
@@ -32,8 +32,6 @@ export default function Header({
     !hideMobileBrandUntilHeroPast,
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const trialHref = session ? "/restaurantmap" : "/sign-up?intent=trial&plan=pro";
-  const primaryCtaLabel = session ? "Open Map" : "Start Free Trial";
 
   useEffect(() => {
     let ticking = false;
@@ -96,12 +94,6 @@ export default function Header({
             className="hidden items-center gap-8 lg:flex"
           >
             <IndustriesDropdown />
-            <Link
-              href="/pricing"
-              className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
-            >
-              Pricing
-            </Link>
             {session && (
               <Link
                 href="/referrals"
@@ -118,8 +110,7 @@ export default function Header({
             </Link>
             <Button
               asChild
-              variant="outline"
-              className="h-10 min-w-[8.6rem] rounded-lg border-[#d8d0c3] bg-[#fffdf8]/88 px-4 text-sm font-semibold text-[#303a33] shadow-sm hover:bg-white"
+              className="h-10 min-w-[8.6rem] rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
             >
               <a
                 href={CALENDLY_DEMO_URL}
@@ -140,18 +131,6 @@ export default function Header({
                 <Calendar size={15} />
                 Book Demo
               </a>
-            </Button>
-            <Button
-              asChild
-              className="h-10 min-w-[10.25rem] rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
-            >
-              <Link
-                href={trialHref}
-                className="whitespace-nowrap"
-              >
-                {primaryCtaLabel}
-                <ArrowUpRight size={16} />
-              </Link>
             </Button>
           </nav>
 
@@ -180,13 +159,6 @@ export default function Header({
             </SheetHeader>
             <div className="flex flex-col gap-4">
               <IndustriesDropdown />
-              <Link
-                href="/pricing"
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Pricing
-              </Link>
               {session ? (
                 <Link
                   href="/referrals"
@@ -205,8 +177,7 @@ export default function Header({
               </Link>
               <Button
                 asChild
-                variant="outline"
-                className="h-11 w-full rounded-lg border-[#d8d0c3] bg-[#fffdf8] px-5 text-sm font-semibold text-[#303a33]"
+                className="h-11 w-full rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
               >
                 <a
                   href={CALENDLY_DEMO_URL}
@@ -227,18 +198,6 @@ export default function Header({
                   <Calendar size={16} />
                   Book Demo
                 </a>
-              </Button>
-              <Button
-                asChild
-                className="h-11 w-full rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
-              >
-                <Link
-                  href={trialHref}
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  {primaryCtaLabel}
-                  <ArrowUpRight size={16} />
-                </Link>
               </Button>
             </div>
           </SheetContent>

@@ -12,7 +12,7 @@ function CheckoutSuccessContent() {
   const [statusMessage, setStatusMessage] = React.useState("Confirming subscription...");
   const [isLoaded, setIsLoaded] = React.useState(false);
 
-  // Redirect to restaurantmap after payment
+  // Confirm payment before showing the activation page.
   React.useEffect(() => {
     const processSuccess = async () => {
       trackEvent("Checkout Success Page Loaded", { session_id: sessionId });
@@ -89,11 +89,10 @@ function CheckoutSuccessContent() {
           return;
         }
 
-        const nextRoute =
-          confirmedTier === "team" ? "/onboarding/team" : "/onboarding/territory";
-        router.push(
-          `/onboarding/preferences?next=${encodeURIComponent(nextRoute)}`
-        );
+        trackEvent("Checkout Activation Page Shown", {
+          session_id: sessionId,
+          tier: confirmedTier,
+        });
       } catch (err) {
         console.error("Error processing checkout success:", err);
         trackEvent("Checkout Failed", { session_id: sessionId, error: err instanceof Error ? err.message : "processing_error" });
@@ -130,7 +129,26 @@ function CheckoutSuccessContent() {
     );
   }
 
-  return null;
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9] px-4 py-12 text-[#17211c]">
+      <main className="w-full max-w-xl text-center">
+        <h1 className="text-4xl font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
+          You&apos;re all set
+        </h1>
+        <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#60675c]">
+          We&apos;ll get back to you with your first newsletter in the next few
+          days.
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push("/restaurantmap")}
+          className="mt-8 inline-flex h-11 items-center justify-center rounded-[0.9rem] bg-[#10B981] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#0ea371]"
+        >
+          Open RestaurantMap
+        </button>
+      </main>
+    </div>
+  );
 }
 
 export default function CheckoutSuccessPage() {

@@ -20,6 +20,8 @@ export type MarketingLeadEventInput = {
 
 export type MarketingLeadEventResult = {
   eventId: string | null;
+  storageStatus: "stored" | "failed";
+  storageError: string | null;
   hubspot: HubSpotSyncResult;
   notificationStatuses: string[];
 };
@@ -37,32 +39,51 @@ export async function recordMarketingLeadEvent(
   input: MarketingLeadEventInput
 ): Promise<MarketingLeadEventResult> {
   const email = normalizeEmail(input.email);
-  const supabase = createServiceRoleClient();
+  const eventType = clean(input.eventType) ?? "marketing.lead";
+  let eventId: string | null = null;
+  let storageStatus: MarketingLeadEventResult["storageStatus"] = "failed";
+  let storageError: string | null = null;
+  const supabase = (() => {
+    try {
+      return createServiceRoleClient();
+    } catch (error) {
+      storageError = error instanceof Error ? error.message : String(error);
+      return null;
+    }
+  })();
 
-  const { data, error } = await supabase
-    .from("marketing_lead_events")
-    .insert({
-      event_type: clean(input.eventType) ?? "marketing.lead",
-      source: clean(input.source),
-      email,
-      name: clean(input.name),
-      company_name: clean(input.companyName),
-      phone: clean(input.phone),
-      page_path: clean(input.pagePath),
-      user_id: clean(input.userId),
-      plan: clean(input.plan),
-      intent: clean(input.intent),
-      metadata: input.metadata ?? {},
-    })
-    .select("id")
-    .single();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("marketing_lead_events")
+      .insert({
+        event_type: eventType,
+        source: clean(input.source),
+        email,
+        name: clean(input.name),
+        company_name: clean(input.companyName),
+        phone: clean(input.phone),
+        page_path: clean(input.pagePath),
+        user_id: clean(input.userId),
+        plan: clean(input.plan),
+        intent: clean(input.intent),
+        metadata: input.metadata ?? {},
+      })
+      .select("id")
+      .single();
 
-  if (error) throw new Error(error.message);
-
-  const eventId =
-    data && typeof (data as { id?: unknown }).id === "string"
-      ? (data as { id: string }).id
-      : null;
+    if (error) {
+      storageError = error.message;
+      console.error("Marketing lead event storage failed:", error.message);
+    } else {
+      storageStatus = "stored";
+      eventId =
+        data && typeof (data as { id?: unknown }).id === "string"
+          ? (data as { id: string }).id
+          : null;
+    }
+  } else if (storageError) {
+    console.error("Marketing lead event storage failed:", storageError);
+  }
 
   const hubspot = await syncHubSpotContact({
     email,
@@ -73,7 +94,7 @@ export async function recordMarketingLeadEvent(
 
   const notificationResults = await notifyWarmLeadEvent({
     eventId,
-    eventType: clean(input.eventType) ?? "marketing.lead",
+    eventType,
     source: clean(input.source),
     email,
     name: clean(input.name),
@@ -91,7 +112,7 @@ export async function recordMarketingLeadEvent(
     (result) => `${result.target}:${result.status}`
   );
 
-  if (eventId) {
+  if (supabase && eventId) {
     await supabase
       .from("marketing_lead_events")
       .update({
@@ -108,5 +129,11 @@ export async function recordMarketingLeadEvent(
       .eq("id", eventId);
   }
 
-  return { eventId, hubspot, notificationStatuses };
+  return {
+    eventId,
+    storageStatus,
+    storageError,
+    hubspot,
+    notificationStatuses,
+  };
 }

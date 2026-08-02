@@ -117,7 +117,9 @@ export async function POST(req: NextRequest) {
       req.headers.get("origin") ||
       req.nextUrl.origin;
 
-    const successUrl = `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`;
+    const successPath =
+      tier === "team" ? "/checkout/success/team" : "/checkout/success";
+    const successUrl = `${origin}${successPath}?session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${origin}/pricing?checkout_canceled=true`;
 
     // Find or create Stripe customer, persist to Supabase.
@@ -233,8 +235,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!isReferral) {
-      // Default: 30-day trial + allow promotion codes
+    if (!isReferral && tier === "team") {
+      baseParams.subscription_data = { metadata: sharedMetadata };
+      baseParams.allow_promotion_codes = true;
+    } else if (!isReferral) {
+      // Default individual-plan checkout: 30-day trial + allow promotion codes
       baseParams.subscription_data = {
         trial_period_days: 30,
         metadata: sharedMetadata,

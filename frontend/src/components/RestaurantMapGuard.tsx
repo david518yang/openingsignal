@@ -84,6 +84,7 @@ export default function RestaurantMapGuard() {
       industry?: unknown;
       zipcodes?: unknown;
       subscription_status?: string | null;
+      map_access_granted_at?: string | null;
     } | null;
   };
 
@@ -133,7 +134,7 @@ export default function RestaurantMapGuard() {
           // Get user data from profiles table
           const { data: profile, error } = await supabase
             .from("profiles")
-            .select("tier, team_id, industry, zipcodes, subscription_status")
+            .select("tier, team_id, industry, zipcodes, subscription_status, map_access_granted_at")
             .eq("user_id", session.user.id)
             .single();
 
@@ -229,6 +230,7 @@ export default function RestaurantMapGuard() {
             industry: payload.new?.industry,
             zipcodes: payload.new?.zipcodes,
             subscription_status: payload.new?.subscription_status,
+            map_access_granted_at: payload.new?.map_access_granted_at,
           }).destination;
 
           if (redirect !== "/restaurantmap") {

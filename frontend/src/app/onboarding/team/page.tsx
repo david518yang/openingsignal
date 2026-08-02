@@ -1,16 +1,19 @@
 "use client";
 
-import { Suspense, useState, useEffect, useCallback } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
-import { getSupabaseClient } from "@/lib/supabase-client";
-import { Input } from "@/components/ui/input";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Loader2, Plus, X, Users, Settings, LogOut } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { trackEvent } from "@/lib/mixpanel";
-import OnboardingShell from "@/components/onboarding/OnboardingShell";
-import { Switch } from "@/components/ui/switch";
-import { UserMenu } from "@/components/shared/UserMenu";
+import { getSupabaseClient } from "@/lib/supabase-client";
 
 interface TeamData {
   id: string;
@@ -21,42 +24,83 @@ interface TeamData {
   ownerUsesSeat: boolean;
 }
 
+function TeamInviteShell({ children }: { children: ReactNode }) {
+  return (
+    <main className="min-h-screen bg-[#f6f7fb] text-slate-950">
+      <div className="mx-auto flex min-h-screen w-full max-w-[680px] flex-col px-5 py-8 sm:px-6 sm:py-10">
+        <Link
+          href="/"
+          className="w-fit text-xl font-bold tracking-tight text-slate-950 transition-opacity hover:opacity-75 sm:text-2xl"
+        >
+          OpeningSignal
+        </Link>
+
+        <section className="mt-12 sm:mt-16">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-[2rem]">
+              Invite your team
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Add one email per paid seat.
+            </p>
+          </div>
+
+          {children}
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function TeamOnboardingContent() {
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const isPreview =
+    process.env.NODE_ENV !== "production" && searchParams.get("preview") === "1";
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
-
-  // Form state
   const [teamName, setTeamName] = useState("");
-  const [ownerUsesSeat, setOwnerUsesSeat] = useState(true);
-  const [emails, setEmails] = useState<string[]>([]);
-  const [emailInput, setEmailInput] = useState("");
+  const [emailEntries, setEmailEntries] = useState<string[]>([]);
   const [teamData, setTeamData] = useState<TeamData | null>(null);
 
-  const fetchTeamInfo = useCallback(async (token: string): Promise<TeamData | null> => {
-    try {
-      const response = await fetch("/api/teams", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        return data.team;
+  const fetchTeamInfo = useCallback(
+    async (token: string): Promise<TeamData | null> => {
+      try {
+        const response = await fetch("/api/teams", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          return data.team;
+        }
+      } catch (err) {
+        console.error("Error fetching team info:", err);
       }
-    } catch (err) {
-      console.error("Error fetching team info:", err);
-    }
-    return null;
-  }, []);
+      return null;
+    },
+    []
+  );
 
-  // Auth check + poll for team creation (webhook race)
   useEffect(() => {
     const checkAuth = async () => {
+      if (isPreview) {
+        const previewTeam: TeamData = {
+          id: "preview",
+          name: "West Coast Sales",
+          seatCount: 5,
+          seatsUsed: 0,
+          seatsAvailable: 5,
+          ownerUsesSeat: false,
+        };
+        setTeamData(previewTeam);
+        setTeamName(previewTeam.name);
+        setEmailEntries(Array.from({ length: previewTeam.seatCount }, () => ""));
+        setIsLoading(false);
+        return;
+      }
+
       const supabase = getSupabaseClient();
       if (!supabase) {
         router.push("/sign-in");
@@ -72,11 +116,8 @@ function TeamOnboardingContent() {
         return;
       }
 
-      setUserEmail(session.user.email || null);
-      setUserAvatar(session.user.user_metadata?.avatar_url || null);
       setAccessToken(session.access_token);
 
-      // Poll for team info (webhook may not have processed yet)
       let team: TeamData | null = null;
       for (let attempt = 0; attempt < 10; attempt++) {
         team = await fetchTeamInfo(session.access_token);
@@ -92,63 +133,57 @@ function TeamOnboardingContent() {
 
       setTeamData(team);
       if (team.name) setTeamName(team.name);
+      setEmailEntries(Array.from({ length: team.seatCount }, () => ""));
       setIsLoading(false);
       trackEvent("Team Onboarding Started");
     };
 
     checkAuth();
-  }, [router, fetchTeamInfo]);
+  }, [fetchTeamInfo, isPreview, router]);
 
   const seatCount = teamData?.seatCount ?? 0;
-  const usedByOwner = ownerUsesSeat ? 1 : 0;
-  const remainingSeats = seatCount - usedByOwner;
-  const filledSeats = emails.length + usedByOwner;
-
+  const normalizedEmails = emailEntries
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  const filledSeats = normalizedEmails.length;
   const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const hasInvalidEmail = emailEntries.some((email) => {
+    const trimmed = email.trim();
+    return trimmed.length > 0 && !isValidEmail(trimmed);
+  });
+  const hasDuplicateEmail =
+    new Set(normalizedEmails).size !== normalizedEmails.length;
 
-  const addEmail = () => {
-    const trimmed = emailInput.trim().toLowerCase();
-    if (!trimmed) return;
-
-    if (!isValidEmail(trimmed)) {
-      setError("Please enter a valid email address");
-      return;
-    }
-
-    if (trimmed === userEmail?.toLowerCase()) {
-      setError("You can't invite yourself — toggle the seat option instead");
-      return;
-    }
-
-    if (emails.includes(trimmed)) {
-      setError("This email is already in the list");
-      return;
-    }
-
-    if (emails.length >= remainingSeats) {
-      setError("No more seats available");
-      return;
-    }
-
-    setEmails((prev) => [...prev, trimmed]);
-    setEmailInput("");
+  const updateEmailEntry = (index: number, value: string) => {
+    setEmailEntries((current) =>
+      current.map((email, emailIndex) => (emailIndex === index ? value : email))
+    );
     setError(null);
-  };
-
-  const removeEmail = (email: string) => {
-    setEmails((prev) => prev.filter((e) => e !== email));
-  };
-
-  const handleEmailKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      addEmail();
-    }
   };
 
   const handleSubmit = async () => {
     if (!teamName.trim()) {
-      setError("Please enter a team name");
+      setError("Enter a team name.");
+      return;
+    }
+
+    if (normalizedEmails.length === 0) {
+      setError("Enter at least one email address.");
+      return;
+    }
+
+    if (hasInvalidEmail) {
+      setError("Fix invalid email addresses before sending.");
+      return;
+    }
+
+    if (hasDuplicateEmail) {
+      setError("Each email address can only be used once.");
+      return;
+    }
+
+    if (isPreview) {
+      setError("Preview mode does not send access emails.");
       return;
     }
 
@@ -164,14 +199,14 @@ function TeamOnboardingContent() {
         },
         body: JSON.stringify({
           teamName: teamName.trim(),
-          emails,
-          ownerUsesSeat,
+          emails: normalizedEmails,
+          ownerUsesSeat: false,
         }),
       });
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Failed to send invites");
+        throw new Error(data.error || "Failed to send access emails");
       }
 
       const result = await response.json();
@@ -179,229 +214,119 @@ function TeamOnboardingContent() {
         team_name: teamName.trim(),
         invites_sent: result.sent,
         invites_failed: result.failed,
-        owner_uses_seat: ownerUsesSeat,
+        owner_uses_seat: false,
       });
 
       router.push("/settings/team");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send invites");
+      setError(
+        err instanceof Error ? err.message : "Failed to send access emails"
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSignOut = async () => {
-    const supabase = getSupabaseClient();
-    if (!supabase) return;
-    localStorage.removeItem("os_ref");
-    await supabase.auth.signOut();
-    router.push("/");
-  };
-
-  const openSettings = () => {
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.set("settings", "1");
-    const nextQuery = nextParams.toString();
-    router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
-      scroll: false,
-    });
-  };
-
-  const getInitials = (email: string) => email.charAt(0).toUpperCase();
-
-  const isFormValid = teamName.trim() && emails.length > 0;
+  const isFormValid =
+    Boolean(teamName.trim()) &&
+    normalizedEmails.length > 0 &&
+    !hasInvalidEmail &&
+    !hasDuplicateEmail;
 
   if (isLoading) {
     return (
-      <OnboardingShell
-        currentStep="team"
-        title="Set up your team"
-        subtitle="Name your team and invite members to get started."
-      >
-        <div className="flex min-h-[320px] items-center justify-center">
-          <div className="text-center space-y-3">
-            <Loader2 className="h-8 w-8 animate-spin text-emerald-500 mx-auto" />
-            <p className="text-sm text-slate-500">Setting up your team...</p>
+      <TeamInviteShell>
+        <div className="mt-14 flex min-h-[220px] items-center justify-center">
+          <div className="space-y-3 text-center">
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-slate-400" />
+            <p className="text-sm text-slate-500">Preparing your seats...</p>
           </div>
         </div>
-      </OnboardingShell>
+      </TeamInviteShell>
     );
   }
 
   return (
-    <OnboardingShell
-      currentStep="team"
-      title="Set up your team"
-      subtitle="Name your team and invite members to get started."
-    >
-      <div className="max-w-lg mx-auto px-6 py-6 space-y-8">
-        {/* Hero */}
-        <div className="text-center space-y-3">
-          <div className="mx-auto w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mb-2">
-            <Users className="w-6 h-6 text-blue-600" />
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
-            Set up your team
-          </h1>
-          <p className="text-lg text-slate-600">
-            Name your team and invite members to get started.
-          </p>
-        </div>
-
-        {/* Error display */}
+    <TeamInviteShell>
+      <div className="mt-10 pb-16">
         {error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-red-600 text-sm text-center">
+          <div className="mb-7 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </div>
         )}
 
-        {/* Form */}
-        <div className="space-y-6">
-          {/* Team Name */}
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-slate-200 pt-7">
+            <div>
+              <h2 className="text-base font-semibold text-slate-950">
+                {seatCount} paid seats
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">{filledSeats} filled</p>
+            </div>
+            <p className="text-sm font-medium text-slate-500">
+              Manager stays admin-only
+            </p>
+          </div>
+
+          <div className="mt-8 space-y-2">
+            <label className="text-sm font-medium text-slate-700">
               Team name
             </label>
             <Input
               value={teamName}
-              onChange={(e) => setTeamName(e.target.value)}
+              onChange={(event) => setTeamName(event.target.value)}
               placeholder="e.g. Acme Sales"
-              className="bg-white border-slate-200 focus:border-emerald-500 focus:ring-emerald-500"
+              className="h-11 rounded-lg border-slate-200 bg-white px-3 shadow-none"
             />
           </div>
 
-          {/* Owner seat toggle */}
-          <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4">
-            <div>
-              <p className="text-sm font-medium text-slate-700">
-                Include yourself as a seat
-              </p>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {ownerUsesSeat
-                  ? "You count toward the seat limit"
-                  : "Admin-only — all seats are for team members"}
-              </p>
-            </div>
-            <Switch checked={ownerUsesSeat} onCheckedChange={setOwnerUsesSeat} />
-          </div>
-
-          {/* Seat counter */}
-          <div className="text-center">
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
-              {filledSeats} of {seatCount} seats
-            </span>
-          </div>
-
-          {/* Owner email (shown when toggle is on) */}
-          {ownerUsesSeat && userEmail && (
-            <div className="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
-              <div className="w-6 h-6 rounded-full bg-slate-300 flex items-center justify-center text-xs font-medium text-slate-600">
-                {getInitials(userEmail)}
-              </div>
-              <span className="text-sm text-slate-400 flex-1 truncate">
-                {userEmail}
-              </span>
-              <span className="text-xs text-slate-400">You</span>
-            </div>
-          )}
-
-          {/* Email input */}
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">
-              Invite team members
-            </label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="email"
-                value={emailInput}
-                onChange={(e) => {
-                  setEmailInput(e.target.value);
-                  setError(null);
-                }}
-                onKeyDown={handleEmailKeyDown}
-                placeholder="colleague@company.com"
-                disabled={emails.length >= remainingSeats}
-                className="bg-white border-slate-200 focus:border-emerald-500 focus:ring-emerald-500"
-              />
-              <Button
-                type="button"
-                size="sm"
-                onClick={addEmail}
-                disabled={!emailInput.trim() || emails.length >= remainingSeats}
-                className="bg-blue-500 hover:bg-blue-600 text-white px-3"
+          <div className="mt-7 grid gap-3 sm:grid-cols-2">
+            {emailEntries.map((email, index) => (
+              <label
+                key={index}
+                className="grid grid-cols-[1.65rem_minmax(0,1fr)] items-center gap-3"
               >
-                <Plus className="w-4 h-4" />
-              </Button>
-            </div>
+                <span className="text-right text-xs font-semibold text-slate-400">
+                  {index + 1}
+                </span>
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(event) => updateEmailEntry(index, event.target.value)}
+                  placeholder={`rep${index + 1}@company.com`}
+                  autoComplete="email"
+                  className="h-11 rounded-lg border-slate-200 bg-white px-3 shadow-none"
+                />
+              </label>
+            ))}
           </div>
 
-          {/* Email list */}
-          {emails.length > 0 && (
-            <div className="space-y-2">
-              {emails.map((email) => (
-                <div
-                  key={email}
-                  className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
-                >
-                  <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-xs font-medium text-blue-600">
-                    {email.charAt(0).toUpperCase()}
-                  </div>
-                  <span className="text-sm text-slate-700 flex-1 truncate">
-                    {email}
-                  </span>
-                  <button
-                    onClick={() => removeEmail(email)}
-                    className="p-1 rounded-md hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Submit */}
-        <div className="pt-2 pb-8 space-y-3">
-          <Button
-            size="lg"
-            className="w-full h-14 text-base font-semibold bg-emerald-500 hover:bg-emerald-600 shadow-lg shadow-emerald-500/25 transition-all duration-200 hover:-translate-y-0.5"
-            onClick={handleSubmit}
-            disabled={!isFormValid || isSubmitting}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                Sending invites...
-              </>
-            ) : (
-              "Send Invites & Continue"
-            )}
-          </Button>
-          <div className="text-center">
+          <div className="mt-9 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
             <Link
               href="/settings/team"
-              className="text-sm text-slate-500 hover:text-slate-700 transition-colors"
+              className="text-center text-sm font-medium text-slate-500 transition-colors hover:text-slate-800"
             >
               Skip for now
             </Link>
+            <Button
+              size="lg"
+              className="h-11 rounded-lg bg-slate-950 px-6 text-sm font-semibold text-white hover:bg-slate-800"
+              onClick={handleSubmit}
+              disabled={!isFormValid || isSubmitting}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Sending...
+                </>
+              ) : (
+                "Send access"
+              )}
+            </Button>
           </div>
         </div>
       </div>
-
-      {/* Profile menu - bottom right */}
-      <div className="fixed bottom-6 right-6 z-50">
-        <UserMenu
-          email={userEmail}
-          avatarUrl={userAvatar}
-          className="h-10 w-10 border-slate-300 bg-slate-700 hover:bg-slate-600"
-          items={[
-            { label: "Settings", icon: Settings, onSelect: openSettings },
-            { label: "Sign out", icon: LogOut, onSelect: handleSignOut },
-          ]}
-        />
-      </div>
-    </OnboardingShell>
+    </TeamInviteShell>
   );
 }
 
@@ -409,18 +334,14 @@ export default function TeamOnboardingPage() {
   return (
     <Suspense
       fallback={
-        <OnboardingShell
-          currentStep="team"
-          title="Set up your team"
-          subtitle="Name your team and invite members to get started."
-        >
-          <div className="flex min-h-[320px] items-center justify-center">
+        <TeamInviteShell>
+          <div className="mt-14 flex min-h-[220px] items-center justify-center">
             <div className="space-y-3 text-center">
-              <Loader2 className="mx-auto h-8 w-8 animate-spin text-emerald-500" />
-              <p className="text-sm text-slate-500">Setting up your team...</p>
+              <Loader2 className="mx-auto h-7 w-7 animate-spin text-slate-400" />
+              <p className="text-sm text-slate-500">Preparing your seats...</p>
             </div>
           </div>
-        </OnboardingShell>
+        </TeamInviteShell>
       }
     >
       <TeamOnboardingContent />

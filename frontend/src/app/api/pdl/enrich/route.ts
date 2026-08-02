@@ -664,23 +664,24 @@ async function insertRowsBestEffort(
   supabase: SupabaseClient,
   table: string,
   rows: Array<Record<string, unknown>>
-) {
-  if (rows.length === 0) return;
+): Promise<boolean> {
+  if (rows.length === 0) return true;
   const { error } = await supabase.from(table).insert(rows);
-  if (!error) return;
+  if (!error) return true;
   if (isMissingTableError(error, table)) {
     console.warn(
       `[Lookup] Usage table '${table}' is missing. Run SQL migration to enable enrichment usage logging.`
     );
-    return;
+    return false;
   }
   if (isMissingColumnError(error)) {
     console.warn(
       `[Lookup] Usage table '${table}' has an older schema. Run the latest Supabase migrations.`
     );
-    return;
+    return false;
   }
   console.error(`Failed to insert ${table} logs:`, error);
+  return false;
 }
 
 function escalationLevelForProvider(provider: string): number {
@@ -689,7 +690,87 @@ function escalationLevelForProvider(provider: string): number {
   return 1;
 }
 
-function toApiCallRows(rows: Array<Record<string, unknown>>) {
+function usageMetadata(row: Record<string, unknown>): JsonRecord {
+  const responseSummary =
+    row.response_summary &&
+    typeof row.response_summary === "object" &&
+    !Array.isArray(row.response_summary)
+      ? (row.response_summary as JsonRecord)
+      : {};
+
+  return {
+    lookup_id: row.lookup_id,
+    user_id: row.user_id,
+    feature: "contact_enrichment",
+    is_billable: row.is_billable,
+    estimated_cost_usd: row.estimated_cost_usd,
+    request_strategy: row.request_strategy,
+    request_payload: row.request_payload,
+    provider_status: row.provider_status,
+    matched: row.matched,
+    likelihood: row.likelihood,
+    phone_count: row.phone_count,
+    email_count: row.email_count,
+    latency_ms: row.latency_ms,
+    restaurant_name: row.restaurant_name,
+    person_name: row.person_name,
+    city: row.city,
+    state: row.state,
+    error: row.error,
+    response_summary: responseSummary,
+  };
+}
+
+function toContactEnrichmentApiCallRows(rows: Array<Record<string, unknown>>) {
+  return rows.map((row) => {
+    const responseSummary =
+      row.response_summary &&
+      typeof row.response_summary === "object" &&
+      !Array.isArray(row.response_summary)
+        ? (row.response_summary as JsonRecord)
+        : {};
+    const { lookup_id, is_billable, estimated_cost_usd, ...rest } = row;
+
+    return {
+      ...rest,
+      response_summary: {
+        ...responseSummary,
+        lookup_id,
+        is_billable,
+        estimated_cost_usd,
+      },
+    };
+  });
+}
+
+function toAgentLedgerApiCallRows(rows: Array<Record<string, unknown>>) {
+  return rows.map((row) => {
+    const provider = String(row.provider || "unknown");
+    const cost = Number(row.estimated_cost_usd ?? 0);
+    return {
+      agent_run_id: null,
+      agent_name: "contact_enrichment",
+      provider,
+      model: null,
+      endpoint: row.endpoint || "contact_enrichment",
+      units: 1,
+      unit_type: "requests",
+      usd_cost: Number.isFinite(cost) ? Number(cost.toFixed(6)) : 0,
+      input_tokens: null,
+      output_tokens: null,
+      cache_read_input_tokens: null,
+      cache_creation_input_tokens: null,
+      success: !row.error,
+      status_code: row.response_status,
+      error: row.error,
+      latency_ms: row.latency_ms,
+      restaurant_id: row.restaurant_id,
+      meta: usageMetadata(row),
+    };
+  });
+}
+
+function toFeatureApiCallRows(rows: Array<Record<string, unknown>>) {
   return rows.map((row) => {
     const provider = String(row.provider || "unknown");
     return {
@@ -708,19 +789,7 @@ function toApiCallRows(rows: Array<Record<string, unknown>>) {
       restaurant_id: row.restaurant_id,
       restaurant_name: row.restaurant_name,
       person_name: row.person_name,
-      metadata: {
-        request_strategy: row.request_strategy,
-        provider_status: row.provider_status,
-        matched: row.matched,
-        likelihood: row.likelihood,
-        phone_count: row.phone_count,
-        email_count: row.email_count,
-        latency_ms: row.latency_ms,
-        city: row.city,
-        state: row.state,
-        error: row.error,
-        response_summary: row.response_summary,
-      },
+      metadata: usageMetadata(row),
     };
   });
 }
@@ -730,8 +799,19 @@ async function insertUsageLogs(
   rows: Array<Record<string, unknown>>
 ) {
   if (rows.length === 0) return;
-  await insertRowsBestEffort(supabase, "contact_enrichment_api_calls", rows);
-  await insertRowsBestEffort(supabase, "api_calls", toApiCallRows(rows));
+  await insertRowsBestEffort(
+    supabase,
+    "contact_enrichment_api_calls",
+    toContactEnrichmentApiCallRows(rows)
+  );
+  const wroteAgentLedgerRows = await insertRowsBestEffort(
+    supabase,
+    "api_calls",
+    toAgentLedgerApiCallRows(rows)
+  );
+  if (!wroteAgentLedgerRows) {
+    await insertRowsBestEffort(supabase, "api_calls", toFeatureApiCallRows(rows));
+  }
 }
 
 export async function POST(request: NextRequest) {

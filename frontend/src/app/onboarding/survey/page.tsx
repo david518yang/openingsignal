@@ -23,9 +23,21 @@ import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import CompanySelect from "@/components/onboarding/CompanySelect";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
-import { hasPaidAccess } from "@/lib/onboarding-routing";
+import {
+  getPostAuthRedirect,
+  hasCompletedTrialProfile,
+  hasPaidAccess,
+} from "@/lib/onboarding-routing";
+import { captureWarmLeadEvent } from "@/lib/marketing-capture";
+import {
+  clearSurveyDraft,
+  readSurveyDraft,
+  saveSurveyDraft,
+  type SurveyDraft,
+} from "@/lib/survey-draft";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import type { Session } from "@supabase/supabase-js";
@@ -33,23 +45,23 @@ import type { Session } from "@supabase/supabase-js";
 type Option = {
   id: string;
   label: string;
+  description?: string;
 };
 
+type CheckoutTier = "pro" | "max" | "team";
+type BillingCycle = "monthly" | "annual";
+
 type StepId =
+  | "profile"
   | "company"
   | "territory"
   | "industry"
-  | "timing"
-  | "targets"
-  | "sourcing"
-  | "priorities"
-  | "review";
+  | "timing";
 
 type Step = {
   id: StepId;
   eyebrow: string;
   title: string;
-  help: string;
 };
 
 const INDUSTRY_OPTIONS: Option[] = [
@@ -64,88 +76,53 @@ const INDUSTRY_OPTIONS: Option[] = [
 ];
 
 const TIMING_OPTIONS: Option[] = [
-  { id: "concept", label: "Concept" },
-  { id: "permitting", label: "Permitting" },
-  { id: "buildout", label: "Buildout" },
-  { id: "systems", label: "Systems" },
-  { id: "prelaunch", label: "Pre-launch" },
-  { id: "newly-opened", label: "Newly opened" },
-];
-
-const TARGET_OPTIONS: Option[] = [
-  { id: "qsr", label: "QSR" },
-  { id: "fast-casual", label: "Fast casual" },
-  { id: "casual-dining", label: "Casual dining" },
-  { id: "fine-dining", label: "Fine dining" },
-  { id: "bar-nightclub-lounge", label: "Bars/nightlife" },
-  { id: "cafe-bakery-dessert", label: "Cafe/bakery" },
-];
-
-const SOURCING_OPTIONS: Option[] = [
-  { id: "manual-research", label: "Manual research" },
-  { id: "google", label: "Google" },
-  { id: "google-maps", label: "Google Maps" },
-  { id: "instagram", label: "Instagram" },
-  { id: "permit-filings", label: "Permit filings" },
-  { id: "paid-list", label: "Paid lists" },
-];
-
-const PRIORITY_OPTIONS: Option[] = [
-  { id: "early", label: "Being early" },
-  { id: "accuracy", label: "Contact accuracy" },
-  { id: "volume", label: "Lead volume" },
-  { id: "exclusivity", label: "Exclusivity" },
-  { id: "location", label: "Location targeting" },
+  {
+    id: "initial-filing",
+    label: "Initial filing",
+  },
+  {
+    id: "permitting",
+    label: "Permitting",
+  },
+  {
+    id: "buildout",
+    label: "Buildout",
+  },
+  {
+    id: "pre-open",
+    label: "Pre open",
+  },
+  {
+    id: "newly-operational",
+    label: "Newly operational",
+  },
 ];
 
 const STEPS: Step[] = [
   {
-    id: "company",
+    id: "profile",
     eyebrow: "Step 1",
+    title: "What's your name and job position?",
+  },
+  {
+    id: "company",
+    eyebrow: "Step 2",
     title: "What company do you work at?",
-    help: "We'll use this to label your trial.",
   },
   {
     id: "territory",
-    eyebrow: "Step 2",
-    title: "Which ZIPs should we watch?",
-    help: "Add the first sales area you care about.",
+    eyebrow: "Step 3",
+    title: "What ZIP codes do you want us to monitor?",
   },
   {
     id: "industry",
-    eyebrow: "Step 3",
+    eyebrow: "Step 4",
     title: "What do you sell?",
-    help: "Pick one or more so we can tune the lead examples.",
   },
   {
     id: "timing",
-    eyebrow: "Step 4",
-    title: "When do you want leads?",
-    help: "Optional. Choose the stages that matter most.",
-  },
-  {
-    id: "targets",
-    eyebrow: "Step 5",
-    title: "Who do you sell to?",
-    help: "Pick the restaurant types that fit best.",
-  },
-  {
-    id: "sourcing",
-    eyebrow: "Step 6",
-    title: "How do you find leads now?",
-    help: "A quick sense of your current workflow.",
-  },
-  {
-    id: "priorities",
-    eyebrow: "Step 7",
-    title: "What matters most?",
-    help: "Pick what makes a lead useful to your team.",
-  },
-  {
-    id: "review",
     eyebrow: "Final step",
-    title: "Looks good?",
-    help: "We'll save this before checkout so your trial starts ready.",
+    title: "When do you want to catch leads?",
   },
 ];
 
@@ -164,51 +141,106 @@ function parseZipCodes(input: string): string[] {
 }
 
 function parseStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
-    .filter(Boolean);
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
+      .filter(Boolean);
+  }
+
+  if (typeof value === "string" && value.trim()) {
+    try {
+      return parseStringArray(JSON.parse(value));
+    } catch {
+      return [value.trim()];
+    }
+  }
+
+  return [];
 }
 
-function selectedLabels(options: Option[], selected: string[]) {
-  const labels = selected
-    .map((id) => options.find((option) => option.id === id)?.label)
-    .filter((label): label is string => Boolean(label));
-
-  return labels.length > 0 ? labels.join(", ") : "Not selected";
+function parseResponseObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
 }
+
+function parseResponseString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeCheckoutTier(value: string | null): CheckoutTier {
+  if (value === "max" || value === "team") return value;
+  return "pro";
+}
+
+function normalizeBillingCycle(value: string | null): BillingCycle {
+  return value === "annual" ? "annual" : "monthly";
+}
+
+function normalizeSeatCount(value: string | null): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  if (!Number.isFinite(parsed)) return 5;
+  return Math.max(5, Math.min(99, parsed));
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type SurveyAnswers = {
+  fullName: string;
+  jobPosition: string;
+  companyName: string;
+  zipcodes: string[];
+  industries: string[];
+  timings: string[];
+};
 
 function OptionGrid({
   options,
   selected,
   onToggle,
+  variant = "default",
 }: {
   options: Option[];
   selected: string[];
   onToggle: (id: string) => void;
+  variant?: "default" | "square";
 }) {
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {options.map((option) => {
         const isSelected = selected.includes(option.id);
+        const isSquare = variant === "square";
         return (
           <button
             key={option.id}
             type="button"
             onClick={() => onToggle(option.id)}
             className={[
-              "flex min-h-[3.25rem] w-full items-center justify-between gap-3 rounded-[0.95rem] border px-4 py-3 text-left text-sm font-semibold leading-5 transition-all",
+              "flex min-h-[3.25rem] w-full items-center justify-between gap-3 border px-4 py-3 text-left text-sm font-semibold leading-5 transition-all",
               "whitespace-normal break-words focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2",
+              isSquare ? "rounded-md" : "rounded-[0.95rem]",
               isSelected
                 ? "border-[#10B981] bg-[#e8f8f1] text-[#116548] shadow-[inset_0_0_0_1px_rgba(16,185,129,0.16)]"
                 : "border-[#ded7ca] bg-white text-[#4f594f] hover:border-[#c7bdad] hover:bg-[#fffdf8]",
             ].join(" ")}
             aria-pressed={isSelected}
           >
-            <span className="min-w-0">{option.label}</span>
+            <span className="min-w-0">
+              <span className="block">{option.label}</span>
+              {option.description ? (
+                <span
+                  className={[
+                    "mt-0.5 block text-xs font-medium leading-5",
+                    isSelected ? "text-[#2d765d]" : "text-[#60675c]",
+                  ].join(" ")}
+                >
+                  {option.description}
+                </span>
+              ) : null}
+            </span>
             <span
               className={[
                 "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                isSquare ? "rounded-[0.2rem]" : "rounded-full",
                 isSelected
                   ? "border-[#10B981] bg-[#10B981] text-white"
                   : "border-[#d6cdbc] bg-[#fbf8f2] text-transparent",
@@ -224,48 +256,47 @@ function OptionGrid({
   );
 }
 
-function ReviewRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[0.9rem] border border-[#e3dbcf] bg-white px-4 py-3">
-      <p className="text-[0.72rem] font-semibold uppercase tracking-normal text-[#7b7469]">
-        {label}
-      </p>
-      <p className="mt-1 break-words text-sm font-semibold leading-6 text-[#17211c]">
-        {value || "Not selected"}
-      </p>
-    </div>
-  );
-}
-
 function SurveyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const intent = searchParams.get("intent") || "trial";
-  const plan = searchParams.get("plan") || "pro";
+  const plan = normalizeCheckoutTier(searchParams.get("plan"));
+  const billingCycle = normalizeBillingCycle(searchParams.get("billingCycle"));
+  const seats = normalizeSeatCount(searchParams.get("seats"));
   const captureStartedRef = useRef(false);
+  // Guards the draft auto-submit so re-renders (or dev strict-mode double
+  // effects) can't create duplicate survey submissions or checkout sessions.
+  const autoResumeRef = useRef(false);
 
   const [session, setSession] = useState<Session | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [isResuming, setIsResuming] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
+  const [email, setEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [jobPosition, setJobPosition] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [zipCodes, setZipCodes] = useState("");
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
   const [selectedTimings, setSelectedTimings] = useState<string[]>([]);
-  const [selectedTargets, setSelectedTargets] = useState<string[]>([]);
-  const [selectedSourcing, setSelectedSourcing] = useState<string[]>([]);
-  const [selectedPriorities, setSelectedPriorities] = useState<string[]>([]);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
+  const [isDirectCheckout, setIsDirectCheckout] = useState(false);
 
   const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
   const currentStep = STEPS[stepIndex];
   const isFirstStep = stepIndex === 0;
   const isLastStep = stepIndex === STEPS.length - 1;
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const isEmailValid = EMAIL_REGEX.test(email.trim());
   const canSubmit =
+    (session ? true : isEmailValid) &&
+    fullName.trim().length > 1 &&
+    jobPosition.trim().length > 1 &&
     companyName.trim().length > 1 &&
     parsedZips.length > 0 &&
-    selectedIndustries.length > 0;
+    selectedIndustries.length > 0 &&
+    selectedTimings.length > 0;
 
   const toggleSelected = (
     setter: Dispatch<SetStateAction<string[]>>,
@@ -279,16 +310,161 @@ function SurveyContent() {
   };
 
   const canContinue = (() => {
+    if (currentStep.id === "profile") {
+      return (
+        (session ? true : isEmailValid) &&
+        fullName.trim().length > 1 &&
+        jobPosition.trim().length > 1
+      );
+    }
     if (currentStep.id === "company") return companyName.trim().length > 1;
     if (currentStep.id === "territory") return parsedZips.length > 0;
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
-    if (currentStep.id === "review") return canSubmit;
+    if (currentStep.id === "timing") return selectedTimings.length > 0;
     return true;
   })();
 
+  // Saves the survey to the API and continues to checkout (or the app for
+  // users who already have access). Used by both the signed-in submit button
+  // and the automatic resume after a pre-signup visitor creates an account.
+  const submitAnswers = async (
+    activeSession: Session,
+    answers: SurveyAnswers,
+    options: {
+      hasAccess: boolean;
+      directCheckout: boolean;
+      plan: CheckoutTier;
+      billingCycle: BillingCycle;
+      seats: number;
+    },
+  ) => {
+    const response = await fetch("/api/onboarding/survey", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${activeSession.access_token}`,
+      },
+      body: JSON.stringify({
+        full_name: answers.fullName,
+        job_position: answers.jobPosition,
+        company_name: answers.companyName,
+        industry: answers.industries,
+        lead_timing: answers.timings,
+        zipcodes: answers.zipcodes,
+        intent,
+        plan: options.plan,
+        source: options.directCheckout
+          ? "direct_checkout_survey"
+          : "pre_checkout_survey",
+        survey_responses: {
+          full_name: answers.fullName,
+          job_position: answers.jobPosition,
+          company_name: answers.companyName,
+          industry: answers.industries,
+          lead_timing: answers.timings,
+          zipcodes: answers.zipcodes,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload?.error || "Failed to save survey");
+    }
+
+    clearSurveyDraft();
+
+    trackEvent("Pre Checkout Survey Completed", {
+      zip_count: answers.zipcodes.length,
+      industry_count: answers.industries.length,
+      timing_count: answers.timings.length,
+      plan: options.plan,
+      intent,
+    });
+
+    if (options.hasAccess) {
+      router.push(options.directCheckout ? "/restaurantmap" : "/welcome");
+      return;
+    }
+
+    const ref =
+      typeof window !== "undefined"
+        ? localStorage.getItem("os_ref") || undefined
+        : undefined;
+
+    const checkoutResponse = await fetch("/api/stripe/create-checkout-session", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${activeSession.access_token}`,
+      },
+      body: JSON.stringify({
+        tier: options.plan,
+        billingCycle: options.billingCycle,
+        seats: options.plan === "team" ? options.seats : undefined,
+        ref,
+      }),
+    });
+
+    const checkoutData = await checkoutResponse.json().catch(() => ({}));
+
+    if (!checkoutResponse.ok) {
+      throw new Error(
+        typeof checkoutData?.error === "string"
+          ? checkoutData.error
+          : "Failed to create checkout session",
+      );
+    }
+
+    const { url, session_id: sessionId } = checkoutData as {
+      url?: string;
+      session_id?: string;
+    };
+
+    await trackEvent("Checkout Session Created Client", {
+      plan_tier: options.plan,
+      billing_cycle: options.billingCycle,
+      checkout_session_id: sessionId,
+      source: "pre_checkout_survey",
+      team_seats: options.plan === "team" ? options.seats : 1,
+    });
+
+    if (!url) {
+      throw new Error("Failed to redirect to checkout. Please try again.");
+    }
+
+    localStorage.removeItem("os_ref");
+
+    await trackEvent("Checkout Redirected", {
+      plan_tier: options.plan,
+      billing_cycle: options.billingCycle,
+      checkout_session_id: sessionId,
+      source: "pre_checkout_survey",
+    });
+
+    window.location.href = url;
+  };
+
   useEffect(() => {
     const supabase = getSupabaseClient();
+
+    const hydrateFromDraft = (draft: SurveyDraft | null) => {
+      if (!draft) return;
+      if (draft.email) setEmail(draft.email);
+      if (draft.fullName) setFullName(draft.fullName);
+      if (draft.jobPosition) setJobPosition(draft.jobPosition);
+      if (draft.companyName) setCompanyName(draft.companyName);
+      if (draft.zipCodes) setZipCodes(draft.zipCodes);
+      if (draft.industries?.length) {
+        setSelectedIndustries(parseStringArray(draft.industries));
+      }
+      if (draft.timings?.length) {
+        setSelectedTimings(parseStringArray(draft.timings));
+      }
+    };
+
     if (!supabase) {
+      hydrateFromDraft(readSurveyDraft());
       setIsCheckingSession(false);
       return;
     }
@@ -299,32 +475,71 @@ function SurveyContent() {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        router.replace(
-          `/sign-up?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`,
-        );
+        // Pre-signup mode: the survey runs before account creation so we can
+        // capture the lead, then hands off to /sign-up on submit.
+        hydrateFromDraft(readSurveyDraft());
+        setIsCheckingSession(false);
         return;
       }
 
       setSession(session);
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select(
-          "tier, team_id, subscription_status, company_name, industry, lead_timing, target_types, current_sourcing, lead_priorities, zipcodes",
-        )
-        .eq("user_id", session.user.id)
-        .maybeSingle();
+      const [{ data: profile }, { data: responseProfile }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select(
+            "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes",
+          )
+          .eq("user_id", session.user.id)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("onboarding_survey_responses")
+          .eq("user_id", session.user.id)
+          .maybeSingle(),
+      ]);
 
-      setHasActiveAccess(hasPaidAccess(profile));
+      const profileComplete = hasCompletedTrialProfile(profile);
+      const paidAccess = hasPaidAccess(profile);
+
+      setHasActiveAccess(paidAccess);
+      setIsDirectCheckout(profile?.unlimited_zipcodes === true);
+
+      if (profileComplete) {
+        // Never let a leftover pre-signup draft overwrite answers a user
+        // already finished; and if they also have access, the survey has
+        // nothing left to collect — send them onward instead.
+        clearSurveyDraft();
+        if (paidAccess) {
+          router.replace(getPostAuthRedirect(profile));
+          return;
+        }
+      }
+
+      const userMetadata = parseResponseObject(session.user.user_metadata);
+      const savedResponses = {
+        ...parseResponseObject(userMetadata.onboarding_survey_responses),
+        ...parseResponseObject(responseProfile?.onboarding_survey_responses),
+      };
+      setFullName(
+        parseResponseString(savedResponses.full_name) ||
+          parseResponseString(userMetadata.full_name) ||
+          parseResponseString(userMetadata.name),
+      );
+      setJobPosition(
+        parseResponseString(savedResponses.job_position) ||
+          parseResponseString(userMetadata.job_position) ||
+          parseResponseString(userMetadata.job_title),
+      );
       setCompanyName(
         typeof profile?.company_name === "string" ? profile.company_name : "",
       );
       setSelectedIndustries(parseStringArray(profile?.industry));
       setSelectedTimings(parseStringArray(profile?.lead_timing));
-      setSelectedTargets(parseStringArray(profile?.target_types));
-      setSelectedSourcing(parseStringArray(profile?.current_sourcing));
-      setSelectedPriorities(parseStringArray(profile?.lead_priorities));
       setZipCodes(parseStringArray(profile?.zipcodes).join(", "));
+
+      const draft = profileComplete ? null : readSurveyDraft();
+      hydrateFromDraft(draft);
       setIsCheckingSession(false);
 
       if (!captureStartedRef.current && session.user.email) {
@@ -345,13 +560,98 @@ function SurveyContent() {
           }),
         }).catch(() => {});
       }
+
+      // A complete pre-signup draft means the visitor already answered
+      // everything before creating this account — submit it for them and
+      // continue straight to checkout instead of replaying the survey.
+      if (draft) {
+        const draftZips = parseZipCodes(draft.zipCodes ?? "");
+        const draftIndustries = parseStringArray(draft.industries);
+        const draftTimings = parseStringArray(draft.timings);
+        const draftComplete =
+          (draft.fullName ?? "").trim().length > 1 &&
+          (draft.jobPosition ?? "").trim().length > 1 &&
+          (draft.companyName ?? "").trim().length > 1 &&
+          draftZips.length > 0 &&
+          draftIndustries.length > 0 &&
+          draftTimings.length > 0;
+
+        if (draftComplete && !autoResumeRef.current) {
+          autoResumeRef.current = true;
+          setIsResuming(true);
+          try {
+            await submitAnswers(
+              session,
+              {
+                fullName: (draft.fullName ?? "").trim(),
+                jobPosition: (draft.jobPosition ?? "").trim(),
+                companyName: (draft.companyName ?? "").trim(),
+                zipcodes: draftZips,
+                industries: draftIndustries,
+                timings: draftTimings,
+              },
+              {
+                hasAccess: hasPaidAccess(profile),
+                directCheckout: profile?.unlimited_zipcodes === true,
+                plan: draft.plan ?? plan,
+                billingCycle: draft.billingCycle ?? billingCycle,
+                seats: draft.seats ?? seats,
+              },
+            );
+          } catch (error) {
+            setIsResuming(false);
+            setStepIndex(STEPS.length - 1);
+            toast.error({
+              title: "Could not finish setup",
+              description:
+                error instanceof Error
+                  ? error.message
+                  : "Please review your answers and try again.",
+            });
+          }
+        }
+      }
     };
 
     void loadSession();
-  }, [intent, plan, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [billingCycle, intent, plan, router, seats]);
+
+  const buildDraft = (): SurveyDraft => ({
+    email: email.trim(),
+    fullName: fullName.trim(),
+    jobPosition: jobPosition.trim(),
+    companyName: companyName.trim(),
+    zipCodes: zipCodes,
+    industries: selectedIndustries,
+    timings: selectedTimings,
+    intent,
+    plan,
+    billingCycle,
+    seats: plan === "team" ? seats : undefined,
+  });
 
   const handleNext = () => {
     if (!canContinue) return;
+    if (!session) {
+      saveSurveyDraft(buildDraft());
+      if (
+        currentStep.id === "profile" &&
+        !captureStartedRef.current &&
+        isEmailValid
+      ) {
+        captureStartedRef.current = true;
+        captureWarmLeadEvent({
+          eventType: "trial.survey_started",
+          source: "pre_signup_survey",
+          email: email.trim(),
+          name: fullName.trim(),
+          plan,
+          intent,
+          metadata: { job_position: jobPosition.trim(), pre_signup: true },
+        });
+      }
+    }
     setStepIndex((value) => Math.min(value + 1, STEPS.length - 1));
   };
 
@@ -361,50 +661,68 @@ function SurveyContent() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!session || !canSubmit) return;
+    if (!canSubmit) return;
 
-    setIsSubmitting(true);
-    try {
-      const response = await fetch("/api/onboarding/survey", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          company_name: companyName.trim(),
+    if (!session) {
+      // Warm-lead capture: persist the completed survey locally and record the
+      // lead before the visitor is asked to create an account.
+      saveSurveyDraft(buildDraft());
+      captureWarmLeadEvent({
+        eventType: "trial.survey_completed",
+        source: "pre_signup_survey",
+        email: email.trim(),
+        name: fullName.trim(),
+        companyName: companyName.trim(),
+        plan,
+        intent,
+        metadata: {
+          job_position: jobPosition.trim(),
+          zipcodes: parsedZips,
           industry: selectedIndustries,
           lead_timing: selectedTimings,
-          target_types: selectedTargets,
-          current_sourcing: selectedSourcing,
-          lead_priorities: selectedPriorities,
-          zipcodes: parsedZips,
-          intent,
-          plan,
-          source: "pre_checkout_survey",
-        }),
+          billing_cycle: billingCycle,
+          pre_signup: true,
+        },
       });
-
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload?.error || "Failed to save survey");
-      }
-
-      trackEvent("Pre Checkout Survey Completed", {
+      trackEvent("Pre Signup Survey Completed", {
         zip_count: parsedZips.length,
         industry_count: selectedIndustries.length,
+        timing_count: selectedTimings.length,
         plan,
         intent,
       });
 
-      router.push(
-        hasActiveAccess
-          ? "/onboarding/territory"
-          : `/pricing?profiled=true&plan=${plan}`,
+      const signupParams = new URLSearchParams({ intent, plan, billingCycle });
+      if (plan === "team") {
+        signupParams.set("seats", String(seats));
+      }
+      router.push(`/sign-up?${signupParams.toString()}`);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await submitAnswers(
+        session,
+        {
+          fullName: fullName.trim(),
+          jobPosition: jobPosition.trim(),
+          companyName: companyName.trim(),
+          zipcodes: parsedZips,
+          industries: selectedIndustries,
+          timings: selectedTimings,
+        },
+        {
+          hasAccess: hasActiveAccess,
+          directCheckout: isDirectCheckout,
+          plan,
+          billingCycle,
+          seats,
+        },
       );
     } catch (error) {
       toast.error({
-        title: "Could not save profile",
+        title: "Could not continue to checkout",
         description:
           error instanceof Error ? error.message : "Please try again in a moment.",
       });
@@ -415,6 +733,67 @@ function SurveyContent() {
 
   const renderStep = () => {
     switch (currentStep.id) {
+      case "profile":
+        return (
+          <div className="grid gap-5">
+            {!session ? (
+              <div className="grid gap-2">
+                <Label htmlFor="email" className="font-semibold">
+                  Work email
+                </Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@company.com"
+                  autoComplete="email"
+                  maxLength={254}
+                  disabled={isSubmitting}
+                  required
+                  className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white px-4 text-base shadow-sm"
+                />
+              </div>
+            ) : null}
+            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="full-name" className="font-semibold">
+                Name
+              </Label>
+              <Input
+                id="full-name"
+                name="full_name"
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                placeholder="Jane Smith"
+                autoComplete="name"
+                maxLength={120}
+                disabled={isSubmitting}
+                required
+                className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white px-4 text-base shadow-sm"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="job-position" className="font-semibold">
+                Job position
+              </Label>
+              <Input
+                id="job-position"
+                name="job_position"
+                value={jobPosition}
+                onChange={(event) => setJobPosition(event.target.value)}
+                placeholder="Sales manager"
+                autoComplete="organization-title"
+                maxLength={120}
+                disabled={isSubmitting}
+                required
+                className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white px-4 text-base shadow-sm"
+              />
+            </div>
+            </div>
+          </div>
+        );
       case "company":
         return (
           <div className="grid gap-2">
@@ -447,11 +826,6 @@ function SurveyContent() {
                 className="min-h-[8rem] w-full resize-none rounded-[0.9rem] border border-[#d8d0c3] bg-white px-4 py-3 pl-11 text-base leading-7 shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
-            <p className="min-h-5 text-sm text-[#60675c]">
-              {parsedZips.length > 0
-                ? `${parsedZips.length} ZIP${parsedZips.length === 1 ? "" : "s"} detected`
-                : "Commas, spaces, or new lines all work."}
-            </p>
           </div>
         );
       case "industry":
@@ -468,62 +842,21 @@ function SurveyContent() {
             options={TIMING_OPTIONS}
             selected={selectedTimings}
             onToggle={(id) => toggleSelected(setSelectedTimings, id)}
+            variant="square"
           />
-        );
-      case "targets":
-        return (
-          <OptionGrid
-            options={TARGET_OPTIONS}
-            selected={selectedTargets}
-            onToggle={(id) => toggleSelected(setSelectedTargets, id)}
-          />
-        );
-      case "sourcing":
-        return (
-          <OptionGrid
-            options={SOURCING_OPTIONS}
-            selected={selectedSourcing}
-            onToggle={(id) => toggleSelected(setSelectedSourcing, id)}
-          />
-        );
-      case "priorities":
-        return (
-          <OptionGrid
-            options={PRIORITY_OPTIONS}
-            selected={selectedPriorities}
-            onToggle={(id) => toggleSelected(setSelectedPriorities, id)}
-          />
-        );
-      case "review":
-        return (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ReviewRow label="Company" value={companyName.trim()} />
-            <ReviewRow label="ZIPs" value={parsedZips.join(", ")} />
-            <ReviewRow
-              label="Industry"
-              value={selectedLabels(INDUSTRY_OPTIONS, selectedIndustries)}
-            />
-            <ReviewRow
-              label="Timing"
-              value={selectedLabels(TIMING_OPTIONS, selectedTimings)}
-            />
-            <ReviewRow
-              label="Targets"
-              value={selectedLabels(TARGET_OPTIONS, selectedTargets)}
-            />
-            <ReviewRow
-              label="Priority"
-              value={selectedLabels(PRIORITY_OPTIONS, selectedPriorities)}
-            />
-          </div>
         );
     }
   };
 
-  if (isCheckingSession) {
+  if (isCheckingSession || isResuming) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9]">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#f6f1e9]">
         <Loader2 className="h-6 w-6 animate-spin text-[#10B981]" />
+        {isResuming ? (
+          <p className="text-sm font-medium text-[#60675c]">
+            Saving your answers…
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -537,10 +870,7 @@ function SurveyContent() {
           onSubmit={handleSubmit}
           className="mx-auto w-full max-w-[44rem] rounded-[1.25rem] border border-[#ded7ca] bg-[#fffdf8] p-4 shadow-[0_20px_58px_rgba(36,42,38,0.1)] sm:p-5"
         >
-          <div className="flex items-center justify-between gap-4">
-            <div className="inline-flex min-w-0 items-center rounded-full border border-[#ded7ca] bg-white px-3 py-1.5 text-xs font-semibold text-[#60675c]">
-              <span className="truncate">Quick trial setup</span>
-            </div>
+          <div className="flex items-center justify-end">
             <p className="shrink-0 text-xs font-semibold text-[#7a7368]">
               {stepIndex + 1} / {STEPS.length}
             </p>
@@ -560,9 +890,6 @@ function SurveyContent() {
             <h1 className="mt-2 text-balance text-[1.85rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-[2.18rem]">
               {currentStep.title}
             </h1>
-            <p className="mx-auto mt-2 max-w-[30rem] text-sm leading-6 text-[#60675c] sm:text-[0.95rem]">
-              {currentStep.help}
-            </p>
           </div>
 
           <div className="mx-auto mt-6 w-full max-w-[38rem]">{renderStep()}</div>
@@ -587,12 +914,29 @@ function SurveyContent() {
               >
                 {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : !session ? (
+                  <>
+                    Create my account
+                    <ArrowRight className="h-4 w-4" />
+                  </>
                 ) : hasActiveAccess ? (
-                  <ArrowRight className="h-4 w-4" />
+                  isDirectCheckout ? (
+                    <>
+                      Open RestaurantMap
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  ) : (
+                    <>
+                      Save and continue
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )
                 ) : (
-                  <Search className="h-4 w-4" />
+                  <>
+                    Continue to checkout
+                    <Search className="h-4 w-4" />
+                  </>
                 )}
-                {hasActiveAccess ? "Save and continue" : "Continue to checkout"}
               </Button>
             ) : (
               <Button

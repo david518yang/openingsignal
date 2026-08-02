@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
+import { createPageMetadata } from "@/lib/site-metadata";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Restaurant Leads for Equipment & Supply Sales | OpeningSignal",
   description:
     "Find restaurants during construction when they're making $50k-200k in equipment decisions. Get leads from building permits.",
-};
+  path: "/industry/equipment",
+  openGraphTitle: "Restaurant Leads for Equipment & Supply Sales",
+});
 
 export default function EquipmentPage() {
   return (

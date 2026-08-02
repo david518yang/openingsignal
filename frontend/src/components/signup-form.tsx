@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { readSurveyDraft } from "@/lib/survey-draft";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -31,15 +32,36 @@ export function SignUpForm({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
-  const searchParams = useSearchParams();
+
+  // Prefill the email a visitor already gave us in the pre-signup survey.
+  useEffect(() => {
+    const draftEmail = readSurveyDraft()?.email;
+    if (draftEmail) {
+      setEmail((current) => current || draftEmail);
+    }
+  }, []);
   const intent = searchParams.get("intent") || "trial";
   const plan = searchParams.get("plan") || "pro";
-  const onboardingHref = `/onboarding/survey?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`;
+  const checkoutParams = new URLSearchParams({ intent, plan });
+  const billingCycle = searchParams.get("billingCycle");
+  const seats = searchParams.get("seats");
+
+  if (billingCycle === "annual") {
+    checkoutParams.set("billingCycle", billingCycle);
+  }
+
+  if (seats) {
+    checkoutParams.set("seats", seats);
+  }
+
+  const checkoutQuery = checkoutParams.toString();
+  const onboardingHref = `/onboarding/survey?${checkoutQuery}`;
 
   useTrackOnMount("Signup Form Viewed");
 
@@ -58,7 +80,7 @@ export function SignUpForm({
 
       const appUrl = getPublicAppUrl();
       const emailRedirectTo = appUrl
-        ? `${appUrl}/auth/callback?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+        ? `${appUrl}/auth/callback?${checkoutQuery}`
         : undefined;
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -125,7 +147,7 @@ export function SignUpForm({
 
       const appUrl = getPublicAppUrl();
       const redirectTo = appUrl
-        ? `${appUrl}/auth/callback?intent=${encodeURIComponent(intent)}&plan=${encodeURIComponent(plan)}`
+        ? `${appUrl}/auth/callback?${checkoutQuery}`
         : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",

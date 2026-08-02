@@ -2,6 +2,7 @@
 
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
+import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
@@ -10,6 +11,8 @@ export default function SignInPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
+  const checkoutSessionId = searchParams.get("session_id");
+  const checkoutActivation = searchParams.get("checkout") === "activate";
   const [isChecking, setIsChecking] = useState(true);
 
   // Resolve the post-auth destination, honouring ?next= for deep links
@@ -23,6 +26,37 @@ export default function SignInPage() {
     return defaultDestination;
   };
 
+  const handleAuthenticatedRedirect = async (
+    session: NonNullable<Awaited<ReturnType<NonNullable<ReturnType<typeof getSupabaseClient>>["auth"]["getSession"]>>["data"]["session"]>
+  ) => {
+    if (checkoutActivation && checkoutSessionId) {
+      try {
+        await linkCheckoutAndRedirect(session, checkoutSessionId, router);
+        return;
+      } catch (linkError) {
+        console.error("Checkout activation link failed:", linkError);
+        router.replace(
+          `/checkout/activate?session_id=${encodeURIComponent(checkoutSessionId)}&error=link_failed`
+        );
+        return;
+      }
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select(
+        "tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at"
+      )
+      .eq("user_id", session.user.id)
+      .single();
+
+    const { destination } = getPostAuthRedirectResult(profile);
+    router.replace(resolveDestination(destination));
+  };
+
   useEffect(() => {
     const checkSession = async () => {
       const supabase = getSupabaseClient();
@@ -31,18 +65,11 @@ export default function SignInPage() {
         return;
       }
 
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (session) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("tier, team_id, zipcodes, industry, subscription_status")
-          .eq("user_id", session.user.id)
-          .single();
-
-        const { destination } = getPostAuthRedirectResult(profile);
-        router.replace(resolveDestination(destination));
+        await handleAuthenticatedRedirect(session);
         // Don't set isChecking to false - keep showing loading while redirecting
       } else {
         setIsChecking(false);
@@ -60,14 +87,7 @@ export default function SignInPage() {
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session) {
         setIsChecking(true);
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("tier, team_id, zipcodes, industry, subscription_status")
-          .eq("user_id", session.user.id)
-          .single();
-
-        const { destination } = getPostAuthRedirectResult(profile);
-        router.replace(resolveDestination(destination));
+        await handleAuthenticatedRedirect(session);
       }
     });
 
@@ -75,7 +95,7 @@ export default function SignInPage() {
       subscription?.unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router, nextUrl]);
+  }, [router, nextUrl, checkoutSessionId, checkoutActivation]);
 
   if (isChecking) {
     return (
@@ -90,7 +110,10 @@ export default function SignInPage() {
   return (
     <div className="flex min-h-screen w-full items-center justify-center p-6 md:p-10">
       <div className="w-full max-w-sm">
-        <LoginForm />
+        <LoginForm
+          checkoutSessionId={checkoutSessionId}
+          checkoutActivation={checkoutActivation}
+        />
       </div>
     </div>
   );

@@ -238,7 +238,7 @@ export default function JoinTeamPage() {
                     <p className="text-sm text-slate-500">
                       Already have an account?{" "}
                       <Link
-                        href={`/sign-in?redirect=/team/join/${code}`}
+                        href={`/sign-in?next=/team/join/${code}`}
                         className="text-[#3B82F6] hover:underline"
                       >
                         Sign in

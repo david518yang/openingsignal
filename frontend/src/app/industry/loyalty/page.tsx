@@ -1,10 +1,14 @@
+import type { Metadata } from "next";
 import IndustryPageTemplate from "@/components/landing/IndustryPageTemplate";
+import { createPageMetadata } from "@/lib/site-metadata";
 
-export const metadata = {
+export const metadata: Metadata = createPageMetadata({
   title: "Restaurant Leads for Loyalty & Marketing Platforms | OpeningSignal",
   description:
     "Get in before competitors during soft launch planning. Find restaurants building their marketing strategy.",
-};
+  path: "/industry/loyalty",
+  openGraphTitle: "Restaurant Leads for Loyalty & Marketing Platforms",
+});
 
 export default function LoyaltyPage() {
   return (

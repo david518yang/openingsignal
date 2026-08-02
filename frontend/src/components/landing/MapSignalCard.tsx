@@ -81,7 +81,7 @@ export function MapLeadCard({ lead }: MapLeadCardProps) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.96 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
-      className="relative w-[148px] overflow-hidden rounded-[0.9rem] border border-[#ded7ca] bg-[#fffdf8] text-left shadow-[0_16px_32px_rgba(31,42,35,0.14)] sm:w-[210px]"
+      className="relative w-[148px] rounded-[0.9rem] border border-[#ded7ca] bg-[#fffdf8] text-left shadow-[0_16px_32px_rgba(31,42,35,0.14)] sm:w-[210px]"
     >
       {/* Status header band */}
       <div className={`px-1.5 py-1 sm:px-2.5 sm:py-1 ${config.bg}`}>
@@ -139,7 +139,7 @@ export function MapLeadCard({ lead }: MapLeadCardProps) {
       </div>
 
       {/* Triangle pointer */}
-      <div className="absolute bottom-[-5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#ded7ca] bg-[#fffdf8]" />
+      <div className="absolute bottom-[-7px] left-1/2 z-10 h-3 w-3 -translate-x-1/2 rotate-45 border-b border-r border-[#ded7ca] bg-[#fffdf8] shadow-[4px_4px_8px_rgba(31,42,35,0.08)]" />
     </motion.div>
   );
 }

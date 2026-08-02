@@ -1,6 +1,7 @@
 import {
   hasActiveSubscriptionStatus,
   hasCurrentPlanAccess,
+  normalizePlanValue,
 } from "@/lib/plan-access";
 
 export interface OnboardingProfileSnapshot {
@@ -9,19 +10,21 @@ export interface OnboardingProfileSnapshot {
   industry?: unknown;
   zipcodes?: unknown;
   subscription_status?: string | null;
+  map_access_granted_at?: string | null;
 }
 
 export type OnboardingRedirectReason =
   | "requires_pricing"
   | "requires_profile"
   | "requires_onboarding"
+  | "awaiting_first_newsletter"
   | "ready";
 
 export type OnboardingRedirectResult = {
   destination:
     | "/onboarding/survey"
     | "/pricing"
-    | "/onboarding/territory"
+    | "/welcome"
     | "/restaurantmap";
   reason: OnboardingRedirectReason;
 };
@@ -32,6 +35,14 @@ export function hasPaidAccess(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
   return hasCurrentPlanAccess(profile);
+}
+
+export function hasMapAccess(
+  profile: OnboardingProfileSnapshot | null | undefined
+): boolean {
+  if (!profile) return false;
+  if (normalizePlanValue(profile.tier) === "admin") return true;
+  return Boolean(profile.map_access_granted_at);
 }
 
 export function hasCompletedSurvey(industry: unknown): boolean {
@@ -79,11 +90,18 @@ export function getPostAuthRedirectResult(
     };
   }
 
-  // Paid users who haven't completed the onboarding survey go to territory setup
+  // Paid users who haven't completed the onboarding survey finish it there too
   if (!hasCompletedTrialProfile(profile)) {
     return {
-      destination: "/onboarding/territory",
+      destination: "/onboarding/survey",
       reason: "requires_onboarding",
+    };
+  }
+
+  if (!hasMapAccess(profile)) {
+    return {
+      destination: "/welcome",
+      reason: "awaiting_first_newsletter",
     };
   }
 
@@ -95,6 +113,6 @@ export function getPostAuthRedirectResult(
 
 export function getPostAuthRedirect(
   profile: OnboardingProfileSnapshot | null | undefined
-): "/onboarding/survey" | "/pricing" | "/onboarding/territory" | "/restaurantmap" {
+): "/onboarding/survey" | "/pricing" | "/welcome" | "/restaurantmap" {
   return getPostAuthRedirectResult(profile).destination;
 }
