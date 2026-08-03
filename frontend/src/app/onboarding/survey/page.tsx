@@ -26,7 +26,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
-import { hasPaidAccess } from "@/lib/onboarding-routing";
+import {
+  getPostAuthRedirect,
+  hasCompletedTrialProfile,
+  hasPaidAccess,
+} from "@/lib/onboarding-routing";
+import { captureWarmLeadEvent } from "@/lib/marketing-capture";
+import {
+  clearSurveyDraft,
+  readSurveyDraft,
+  saveSurveyDraft,
+  type SurveyDraft,
+} from "@/lib/survey-draft";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import type { Session } from "@supabase/supabase-js";
@@ -171,6 +182,17 @@ function normalizeSeatCount(value: string | null): number {
   return Math.max(5, Math.min(99, parsed));
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type SurveyAnswers = {
+  fullName: string;
+  jobPosition: string;
+  companyName: string;
+  zipcodes: string[];
+  industries: string[];
+  timings: string[];
+};
+
 function OptionGrid({
   options,
   selected,
@@ -242,11 +264,16 @@ function SurveyContent() {
   const billingCycle = normalizeBillingCycle(searchParams.get("billingCycle"));
   const seats = normalizeSeatCount(searchParams.get("seats"));
   const captureStartedRef = useRef(false);
+  // Guards the draft auto-submit so re-renders (or dev strict-mode double
+  // effects) can't create duplicate survey submissions or checkout sessions.
+  const autoResumeRef = useRef(false);
 
   const [session, setSession] = useState<Session | null>(null);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [isResuming, setIsResuming] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
+  const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [jobPosition, setJobPosition] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -261,8 +288,9 @@ function SurveyContent() {
   const isFirstStep = stepIndex === 0;
   const isLastStep = stepIndex === STEPS.length - 1;
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
-  const setupLabel = intent === "paid" ? "Account setup" : "Quick trial setup";
+  const isEmailValid = EMAIL_REGEX.test(email.trim());
   const canSubmit =
+    (session ? true : isEmailValid) &&
     fullName.trim().length > 1 &&
     jobPosition.trim().length > 1 &&
     companyName.trim().length > 1 &&
@@ -283,7 +311,11 @@ function SurveyContent() {
 
   const canContinue = (() => {
     if (currentStep.id === "profile") {
-      return fullName.trim().length > 1 && jobPosition.trim().length > 1;
+      return (
+        (session ? true : isEmailValid) &&
+        fullName.trim().length > 1 &&
+        jobPosition.trim().length > 1
+      );
     }
     if (currentStep.id === "company") return companyName.trim().length > 1;
     if (currentStep.id === "territory") return parsedZips.length > 0;
@@ -292,9 +324,147 @@ function SurveyContent() {
     return true;
   })();
 
+  // Saves the survey to the API and continues to checkout (or the app for
+  // users who already have access). Used by both the signed-in submit button
+  // and the automatic resume after a pre-signup visitor creates an account.
+  const submitAnswers = async (
+    activeSession: Session,
+    answers: SurveyAnswers,
+    options: {
+      hasAccess: boolean;
+      directCheckout: boolean;
+      plan: CheckoutTier;
+      billingCycle: BillingCycle;
+      seats: number;
+    },
+  ) => {
+    const response = await fetch("/api/onboarding/survey", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${activeSession.access_token}`,
+      },
+      body: JSON.stringify({
+        full_name: answers.fullName,
+        job_position: answers.jobPosition,
+        company_name: answers.companyName,
+        industry: answers.industries,
+        lead_timing: answers.timings,
+        zipcodes: answers.zipcodes,
+        intent,
+        plan: options.plan,
+        source: options.directCheckout
+          ? "direct_checkout_survey"
+          : "pre_checkout_survey",
+        survey_responses: {
+          full_name: answers.fullName,
+          job_position: answers.jobPosition,
+          company_name: answers.companyName,
+          industry: answers.industries,
+          lead_timing: answers.timings,
+          zipcodes: answers.zipcodes,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload?.error || "Failed to save survey");
+    }
+
+    clearSurveyDraft();
+
+    trackEvent("Pre Checkout Survey Completed", {
+      zip_count: answers.zipcodes.length,
+      industry_count: answers.industries.length,
+      timing_count: answers.timings.length,
+      plan: options.plan,
+      intent,
+    });
+
+    if (options.hasAccess) {
+      router.push(options.directCheckout ? "/restaurantmap" : "/welcome");
+      return;
+    }
+
+    const ref =
+      typeof window !== "undefined"
+        ? localStorage.getItem("os_ref") || undefined
+        : undefined;
+
+    const checkoutResponse = await fetch("/api/stripe/create-checkout-session", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${activeSession.access_token}`,
+      },
+      body: JSON.stringify({
+        tier: options.plan,
+        billingCycle: options.billingCycle,
+        seats: options.plan === "team" ? options.seats : undefined,
+        ref,
+      }),
+    });
+
+    const checkoutData = await checkoutResponse.json().catch(() => ({}));
+
+    if (!checkoutResponse.ok) {
+      throw new Error(
+        typeof checkoutData?.error === "string"
+          ? checkoutData.error
+          : "Failed to create checkout session",
+      );
+    }
+
+    const { url, session_id: sessionId } = checkoutData as {
+      url?: string;
+      session_id?: string;
+    };
+
+    await trackEvent("Checkout Session Created Client", {
+      plan_tier: options.plan,
+      billing_cycle: options.billingCycle,
+      checkout_session_id: sessionId,
+      source: "pre_checkout_survey",
+      team_seats: options.plan === "team" ? options.seats : 1,
+    });
+
+    if (!url) {
+      throw new Error("Failed to redirect to checkout. Please try again.");
+    }
+
+    localStorage.removeItem("os_ref");
+
+    await trackEvent("Checkout Redirected", {
+      plan_tier: options.plan,
+      billing_cycle: options.billingCycle,
+      checkout_session_id: sessionId,
+      source: "pre_checkout_survey",
+    });
+
+    window.location.href = url;
+  };
+
   useEffect(() => {
     const supabase = getSupabaseClient();
+
+    const hydrateFromDraft = (draft: SurveyDraft | null) => {
+      if (!draft) return;
+      if (draft.email) setEmail(draft.email);
+      if (draft.fullName) setFullName(draft.fullName);
+      if (draft.jobPosition) setJobPosition(draft.jobPosition);
+      if (draft.companyName) setCompanyName(draft.companyName);
+      if (draft.zipCodes) setZipCodes(draft.zipCodes);
+      if (draft.industries?.length) {
+        setSelectedIndustries(parseStringArray(draft.industries));
+      }
+      if (draft.timings?.length) {
+        setSelectedTimings(parseStringArray(draft.timings));
+      }
+    };
+
     if (!supabase) {
+      hydrateFromDraft(readSurveyDraft());
       setIsCheckingSession(false);
       return;
     }
@@ -305,17 +475,10 @@ function SurveyContent() {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        const checkoutParams = new URLSearchParams({
-          intent,
-          plan,
-          billingCycle,
-        });
-
-        if (plan === "team") {
-          checkoutParams.set("seats", String(seats));
-        }
-
-        router.replace(`/sign-up?${checkoutParams.toString()}`);
+        // Pre-signup mode: the survey runs before account creation so we can
+        // capture the lead, then hands off to /sign-up on submit.
+        hydrateFromDraft(readSurveyDraft());
+        setIsCheckingSession(false);
         return;
       }
 
@@ -325,7 +488,7 @@ function SurveyContent() {
         supabase
           .from("profiles")
           .select(
-            "tier, team_id, subscription_status, full_name, job_position, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes",
+            "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes",
           )
           .eq("user_id", session.user.id)
           .maybeSingle(),
@@ -336,22 +499,35 @@ function SurveyContent() {
           .maybeSingle(),
       ]);
 
-      setHasActiveAccess(hasPaidAccess(profile));
+      const profileComplete = hasCompletedTrialProfile(profile);
+      const paidAccess = hasPaidAccess(profile);
+
+      setHasActiveAccess(paidAccess);
       setIsDirectCheckout(profile?.unlimited_zipcodes === true);
+
+      if (profileComplete) {
+        // Never let a leftover pre-signup draft overwrite answers a user
+        // already finished; and if they also have access, the survey has
+        // nothing left to collect — send them onward instead.
+        clearSurveyDraft();
+        if (paidAccess) {
+          router.replace(getPostAuthRedirect(profile));
+          return;
+        }
+      }
+
       const userMetadata = parseResponseObject(session.user.user_metadata);
       const savedResponses = {
         ...parseResponseObject(userMetadata.onboarding_survey_responses),
         ...parseResponseObject(responseProfile?.onboarding_survey_responses),
       };
       setFullName(
-        parseResponseString(profile?.full_name) ||
-          parseResponseString(savedResponses.full_name) ||
+        parseResponseString(savedResponses.full_name) ||
           parseResponseString(userMetadata.full_name) ||
           parseResponseString(userMetadata.name),
       );
       setJobPosition(
-        parseResponseString(profile?.job_position) ||
-          parseResponseString(savedResponses.job_position) ||
+        parseResponseString(savedResponses.job_position) ||
           parseResponseString(userMetadata.job_position) ||
           parseResponseString(userMetadata.job_title),
       );
@@ -361,6 +537,9 @@ function SurveyContent() {
       setSelectedIndustries(parseStringArray(profile?.industry));
       setSelectedTimings(parseStringArray(profile?.lead_timing));
       setZipCodes(parseStringArray(profile?.zipcodes).join(", "));
+
+      const draft = profileComplete ? null : readSurveyDraft();
+      hydrateFromDraft(draft);
       setIsCheckingSession(false);
 
       if (!captureStartedRef.current && session.user.email) {
@@ -381,13 +560,98 @@ function SurveyContent() {
           }),
         }).catch(() => {});
       }
+
+      // A complete pre-signup draft means the visitor already answered
+      // everything before creating this account — submit it for them and
+      // continue straight to checkout instead of replaying the survey.
+      if (draft) {
+        const draftZips = parseZipCodes(draft.zipCodes ?? "");
+        const draftIndustries = parseStringArray(draft.industries);
+        const draftTimings = parseStringArray(draft.timings);
+        const draftComplete =
+          (draft.fullName ?? "").trim().length > 1 &&
+          (draft.jobPosition ?? "").trim().length > 1 &&
+          (draft.companyName ?? "").trim().length > 1 &&
+          draftZips.length > 0 &&
+          draftIndustries.length > 0 &&
+          draftTimings.length > 0;
+
+        if (draftComplete && !autoResumeRef.current) {
+          autoResumeRef.current = true;
+          setIsResuming(true);
+          try {
+            await submitAnswers(
+              session,
+              {
+                fullName: (draft.fullName ?? "").trim(),
+                jobPosition: (draft.jobPosition ?? "").trim(),
+                companyName: (draft.companyName ?? "").trim(),
+                zipcodes: draftZips,
+                industries: draftIndustries,
+                timings: draftTimings,
+              },
+              {
+                hasAccess: hasPaidAccess(profile),
+                directCheckout: profile?.unlimited_zipcodes === true,
+                plan: draft.plan ?? plan,
+                billingCycle: draft.billingCycle ?? billingCycle,
+                seats: draft.seats ?? seats,
+              },
+            );
+          } catch (error) {
+            setIsResuming(false);
+            setStepIndex(STEPS.length - 1);
+            toast.error({
+              title: "Could not finish setup",
+              description:
+                error instanceof Error
+                  ? error.message
+                  : "Please review your answers and try again.",
+            });
+          }
+        }
+      }
     };
 
     void loadSession();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [billingCycle, intent, plan, router, seats]);
+
+  const buildDraft = (): SurveyDraft => ({
+    email: email.trim(),
+    fullName: fullName.trim(),
+    jobPosition: jobPosition.trim(),
+    companyName: companyName.trim(),
+    zipCodes: zipCodes,
+    industries: selectedIndustries,
+    timings: selectedTimings,
+    intent,
+    plan,
+    billingCycle,
+    seats: plan === "team" ? seats : undefined,
+  });
 
   const handleNext = () => {
     if (!canContinue) return;
+    if (!session) {
+      saveSurveyDraft(buildDraft());
+      if (
+        currentStep.id === "profile" &&
+        !captureStartedRef.current &&
+        isEmailValid
+      ) {
+        captureStartedRef.current = true;
+        captureWarmLeadEvent({
+          eventType: "trial.survey_started",
+          source: "pre_signup_survey",
+          email: email.trim(),
+          name: fullName.trim(),
+          plan,
+          intent,
+          metadata: { job_position: jobPosition.trim(), pre_signup: true },
+        });
+      }
+    }
     setStepIndex((value) => Math.min(value + 1, STEPS.length - 1));
   };
 
@@ -397,43 +661,30 @@ function SurveyContent() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!session || !canSubmit) return;
+    if (!canSubmit) return;
 
-    setIsSubmitting(true);
-    try {
-      const response = await fetch("/api/onboarding/survey", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({
-          full_name: fullName.trim(),
+    if (!session) {
+      // Warm-lead capture: persist the completed survey locally and record the
+      // lead before the visitor is asked to create an account.
+      saveSurveyDraft(buildDraft());
+      captureWarmLeadEvent({
+        eventType: "trial.survey_completed",
+        source: "pre_signup_survey",
+        email: email.trim(),
+        name: fullName.trim(),
+        companyName: companyName.trim(),
+        plan,
+        intent,
+        metadata: {
           job_position: jobPosition.trim(),
-          company_name: companyName.trim(),
+          zipcodes: parsedZips,
           industry: selectedIndustries,
           lead_timing: selectedTimings,
-          zipcodes: parsedZips,
-          intent,
-          plan,
-          source: isDirectCheckout ? "direct_checkout_survey" : "pre_checkout_survey",
-          survey_responses: {
-            full_name: fullName.trim(),
-            job_position: jobPosition.trim(),
-            company_name: companyName.trim(),
-            industry: selectedIndustries,
-            lead_timing: selectedTimings,
-            zipcodes: parsedZips,
-          },
-        }),
+          billing_cycle: billingCycle,
+          pre_signup: true,
+        },
       });
-
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload?.error || "Failed to save survey");
-      }
-
-      trackEvent("Pre Checkout Survey Completed", {
+      trackEvent("Pre Signup Survey Completed", {
         zip_count: parsedZips.length,
         industry_count: selectedIndustries.length,
         timing_count: selectedTimings.length,
@@ -441,67 +692,34 @@ function SurveyContent() {
         intent,
       });
 
-      if (hasActiveAccess) {
-        router.push(isDirectCheckout ? "/restaurantmap" : "/onboarding/territory");
-        return;
+      const signupParams = new URLSearchParams({ intent, plan, billingCycle });
+      if (plan === "team") {
+        signupParams.set("seats", String(seats));
       }
+      router.push(`/sign-up?${signupParams.toString()}`);
+      return;
+    }
 
-      const ref =
-        typeof window !== "undefined"
-          ? localStorage.getItem("os_ref") || undefined
-          : undefined;
-
-      const checkoutResponse = await fetch("/api/stripe/create-checkout-session", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.access_token}`,
+    setIsSubmitting(true);
+    try {
+      await submitAnswers(
+        session,
+        {
+          fullName: fullName.trim(),
+          jobPosition: jobPosition.trim(),
+          companyName: companyName.trim(),
+          zipcodes: parsedZips,
+          industries: selectedIndustries,
+          timings: selectedTimings,
         },
-        body: JSON.stringify({
-          tier: plan,
+        {
+          hasAccess: hasActiveAccess,
+          directCheckout: isDirectCheckout,
+          plan,
           billingCycle,
-          seats: plan === "team" ? seats : undefined,
-          ref,
-        }),
-      });
-
-      const checkoutData = await checkoutResponse.json().catch(() => ({}));
-
-      if (!checkoutResponse.ok) {
-        throw new Error(
-          typeof checkoutData?.error === "string"
-            ? checkoutData.error
-            : "Failed to create checkout session",
-        );
-      }
-
-      const { url, session_id: sessionId } = checkoutData as {
-        url?: string;
-        session_id?: string;
-      };
-
-      await trackEvent("Checkout Session Created Client", {
-        plan_tier: plan,
-        billing_cycle: billingCycle,
-        checkout_session_id: sessionId,
-        source: "pre_checkout_survey",
-        team_seats: plan === "team" ? seats : 1,
-      });
-
-      if (!url) {
-        throw new Error("Failed to redirect to checkout. Please try again.");
-      }
-
-      localStorage.removeItem("os_ref");
-
-      await trackEvent("Checkout Redirected", {
-        plan_tier: plan,
-        billing_cycle: billingCycle,
-        checkout_session_id: sessionId,
-        source: "pre_checkout_survey",
-      });
-
-      window.location.href = url;
+          seats,
+        },
+      );
     } catch (error) {
       toast.error({
         title: "Could not continue to checkout",
@@ -517,7 +735,28 @@ function SurveyContent() {
     switch (currentStep.id) {
       case "profile":
         return (
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5">
+            {!session ? (
+              <div className="grid gap-2">
+                <Label htmlFor="email" className="font-semibold">
+                  Work email
+                </Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@company.com"
+                  autoComplete="email"
+                  maxLength={254}
+                  disabled={isSubmitting}
+                  required
+                  className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white px-4 text-base shadow-sm"
+                />
+              </div>
+            ) : null}
+            <div className="grid gap-5 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label htmlFor="full-name" className="font-semibold">
                 Name
@@ -551,6 +790,7 @@ function SurveyContent() {
                 required
                 className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white px-4 text-base shadow-sm"
               />
+            </div>
             </div>
           </div>
         );
@@ -608,10 +848,15 @@ function SurveyContent() {
     }
   };
 
-  if (isCheckingSession) {
+  if (isCheckingSession || isResuming) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9]">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#f6f1e9]">
         <Loader2 className="h-6 w-6 animate-spin text-[#10B981]" />
+        {isResuming ? (
+          <p className="text-sm font-medium text-[#60675c]">
+            Saving your answers…
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -625,10 +870,7 @@ function SurveyContent() {
           onSubmit={handleSubmit}
           className="mx-auto w-full max-w-[44rem] rounded-[1.25rem] border border-[#ded7ca] bg-[#fffdf8] p-4 shadow-[0_20px_58px_rgba(36,42,38,0.1)] sm:p-5"
         >
-          <div className="flex items-center justify-between gap-4">
-            <div className="inline-flex min-w-0 items-center rounded-full border border-[#ded7ca] bg-white px-3 py-1.5 text-xs font-semibold text-[#60675c]">
-              <span className="truncate">{setupLabel}</span>
-            </div>
+          <div className="flex items-center justify-end">
             <p className="shrink-0 text-xs font-semibold text-[#7a7368]">
               {stepIndex + 1} / {STEPS.length}
             </p>
@@ -672,6 +914,11 @@ function SurveyContent() {
               >
                 {isSubmitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : !session ? (
+                  <>
+                    Create my account
+                    <ArrowRight className="h-4 w-4" />
+                  </>
                 ) : hasActiveAccess ? (
                   isDirectCheckout ? (
                     <>

@@ -9,6 +9,7 @@ const ALLOWED_EVENT_TYPES = new Set([
   "newsletter.signup",
   "demo.intent",
   "demo.requested",
+  "signup.intent",
   "trial.started",
   "trial.survey_started",
   "trial.survey_completed",

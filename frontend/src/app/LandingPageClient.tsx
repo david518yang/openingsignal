@@ -270,9 +270,8 @@ export default function LandingPage() {
     setIsHeroMapReady(true);
   }, []);
 
-  // Signed-out visitors create an account first; getPostAuthRedirect then sends
-  // a profile-less user straight to /onboarding/survey, so both branches land
-  // in the same place.
+  // The survey runs before signup so we capture warm leads even when a
+  // visitor never checks out; signed-in users land on the same page.
   const startGetStarted = useCallback(
     (ctaLocation: string) => {
       trackEvent("CTA Clicked", {
@@ -287,7 +286,7 @@ export default function LandingPage() {
           intent: "signup",
         });
       }
-      router.push(session ? "/onboarding/survey" : "/sign-up");
+      router.push("/onboarding/survey");
     },
     [router, session],
   );

@@ -49,7 +49,7 @@ const TRIAL_LOCKED = new Set<CadenceKey>([
 
 const NEXT_ROUTES = new Set([
   "/onboarding/team",
-  "/onboarding/territory",
+  "/onboarding/survey",
   "/restaurantmap",
 ]);
 
@@ -117,7 +117,7 @@ const cadenceGroups: Array<{
 
 function safeNextRoute(value: string | null) {
   if (value && NEXT_ROUTES.has(value)) return value;
-  return "/onboarding/territory";
+  return "/onboarding/survey";
 }
 
 function normalizeCadences(input: PreferencesResponse["cadences"]): CadenceState {

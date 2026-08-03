@@ -781,6 +781,10 @@ function canonicalDomainFromValue(value: unknown): string | null {
 function canonicalSocialKey(platform: string, url: string | undefined): string | null {
   if (!url) return null;
   const normalizedPlatform = normalizePlatform(platform);
+  const destination = getSocialDestinationKind(normalizedPlatform, url);
+  if (destination !== "profile") {
+    return `${normalizedPlatform}:${url.replace(/[?#].*$/, "").replace(/\/$/, "")}`;
+  }
   const handle = extractSocialHandle(normalizedPlatform, url)?.toLowerCase();
   if (handle) return `${normalizedPlatform}:${handle}`;
 
@@ -2498,34 +2502,69 @@ function normalizeSourceDisplay(platform: string): string {
   return formatSnakeCaseLabel(platform) || platform;
 }
 
+type SocialDestinationKind = "profile" | "post" | "reel" | "story" | "video";
+
+function getSocialDestinationKind(
+  platform: string,
+  rawUrl: string
+): SocialDestinationKind {
+  const normalizedPlatform = platform.toLowerCase();
+  try {
+    const parsed = new URL(rawUrl);
+    const path = parsed.pathname.toLowerCase();
+
+    if (normalizedPlatform.includes("instagram")) {
+      if (/^\/(reel|reels)\//.test(path)) return "reel";
+      if (/^\/p\//.test(path)) return "post";
+      if (/^\/stories\//.test(path)) return "story";
+    }
+    if (normalizedPlatform.includes("tiktok") && /\/video\//.test(path)) {
+      return "video";
+    }
+    if (normalizedPlatform.includes("facebook")) {
+      if (/\/(reel|videos?|watch)\//.test(path)) return "video";
+      if (/\/(posts?|permalink)\//.test(path)) return "post";
+    }
+    if (
+      (normalizedPlatform === "x" || normalizedPlatform.includes("twitter")) &&
+      /\/status\//.test(path)
+    ) {
+      return "post";
+    }
+    if (normalizedPlatform.includes("linkedin") && /\/posts?\//.test(path)) {
+      return "post";
+    }
+  } catch {
+    return "profile";
+  }
+
+  return "profile";
+}
+
 function formatSocialLabel(
   platform: string,
   handle: string | undefined,
-  url?: string | null
+  url: string
 ): string {
   const normalized = platform.toLowerCase();
-  if (!handle) {
-    // A link without a username may still be a post — say so instead of
-    // implying it is the business's profile.
-    const sharedPlatform = sharedPlatformFor(normalized);
-    if (sharedPlatform && url) {
-      const kind = socialUrlKind(sharedPlatform, url);
-      if (kind === "post" || kind === "story") {
-        return `${normalizeSourceDisplay(platform)} Post`;
-      }
-    }
-    return `${normalizeSourceDisplay(platform)} Profile`;
+  const platformLabel = normalizeSourceDisplay(platform);
+  const destination = getSocialDestinationKind(platform, url);
+
+  if (destination !== "profile") {
+    return `${platformLabel} ${destination}`;
   }
 
+  if (!handle) return `${platformLabel} profile`;
+
   if (normalized.includes("instagram")) {
-    return `@${handle}`;
+    return `Instagram profile · @${handle}`;
   }
 
   if (normalized.includes("facebook")) {
-    return handle;
+    return `Facebook page · ${handle}`;
   }
 
-  return `${normalizeSourceDisplay(platform)} @${handle}`;
+  return `${platformLabel} profile · @${handle}`;
 }
 
 function formatRelevanceScore(score: number | undefined): string | undefined {
@@ -2537,22 +2576,6 @@ function formatRelevanceScore(score: number | undefined): string | undefined {
 interface SourceDomainGroup {
   domain: string;
   sources: NormalizedWebResearchSignal[];
-}
-
-function getSourceDomainGroups(sources: NormalizedWebResearchSignal[]): SourceDomainGroup[] {
-  const map = new Map<string, SourceDomainGroup>();
-  for (const source of sources) {
-    const domain = source.url
-      ? domainFromUrl(source.url) || "web source"
-      : source.sourceType || "web source";
-    const key = domain.toLowerCase();
-    if (map.has(key)) {
-      map.get(key)!.sources.push(source);
-    } else {
-      map.set(key, { domain, sources: [source] });
-    }
-  }
-  return Array.from(map.values());
 }
 
 type WebSourceBrand = {
@@ -2922,17 +2945,50 @@ function formatWebSourceContents(source: NormalizedWebResearchSignal): string | 
   return formatSourceDetailText(source.snippet, 120);
 }
 
+function formatWebSourceChipLabel(
+  source: NormalizedWebResearchSignal,
+  brand: WebSourceBrand
+): string {
+  const url = source.url;
+  const domain = url ? canonicalDomainFromValue(url) : null;
+  const poster = formatWebSourcePoster(source, brand);
+
+  if (url && domain && /(^|\.)(instagram|facebook|tiktok|x|twitter)\.com$/.test(domain)) {
+    const destination = getSocialDestinationKind(brand.label, url);
+    const destinationLabel = `${brand.label} ${destination}`;
+    return poster ? `${destinationLabel} · ${poster}` : destinationLabel;
+  }
+
+  if (
+    /\b(news|press|article|publication)\b/i.test(source.sourceType ?? "") ||
+    Boolean(source.outlet) ||
+    ["WhatNow", "Eater", "Infatuation"].includes(brand.label)
+  ) {
+    return `${brand.label} article`;
+  }
+
+  if (url) {
+    const destinationLabel = websiteLinkLabel(url, "community");
+    if (!destinationLabel.endsWith(" source")) return destinationLabel;
+  }
+
+  return `${brand.label} source`;
+}
+
 function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brand = getWebSourceBrand(group);
   const primarySource = group.sources.find((source) => source.url);
+  const chipLabel = group.sources[0]
+    ? formatWebSourceChipLabel(group.sources[0], brand)
+    : `${brand.label} source`;
   const triggerLabel = primarySource?.url
-    ? `Open ${brand.label} source in a new tab`
-    : `Show ${brand.label} source details`;
+    ? `Open ${chipLabel} in a new tab`
+    : `Show ${chipLabel} details`;
   const triggerClassName = cn(
     "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
-    brand.chipClassName
+    "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80"
   );
   const triggerContent = (
     <>
@@ -2950,11 +3006,9 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
           <Globe2 className="h-3 w-3 text-slate-500" />
         )}
       </span>
-      <span className="truncate">{brand.label}</span>
-      {group.sources.length > 1 && (
-        <span className={cn("text-[10px] font-semibold", brand.countClassName)}>
-          {group.sources.length}
-        </span>
+      <span className="truncate">{chipLabel}</span>
+      {primarySource?.url && (
+        <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-60" />
       )}
     </>
   );
@@ -3107,10 +3161,76 @@ type OnlineEvidenceLink = {
   label: string;
   url: string;
   iconSrc?: string;
+  kind: "official" | "community" | "press" | "ordering";
 };
 
 function websiteDisplayLabel(url: string): string {
-  return url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+  return canonicalDomainFromValue(url) ?? url;
+}
+
+const THIRD_PARTY_WEBSITE_LABELS: Record<string, string> = {
+  "redfin.com": "Redfin property listing",
+  "homes.com": "Homes.com property listing",
+  "zillow.com": "Zillow property listing",
+  "realtor.com": "Realtor.com property listing",
+  "trulia.com": "Trulia property listing",
+  "pmz.com": "PMZ property listing",
+  "yelp.com": "Yelp business listing",
+  "tripadvisor.com": "Tripadvisor listing",
+  "google.com": "Google listing",
+  "maps.google.com": "Google Maps listing",
+};
+
+function websiteLinkKind(url: string): OnlineEvidenceLink["kind"] {
+  const domain = canonicalDomainFromValue(url);
+  if (!domain) return "community";
+
+  const normalizedDomain = domain.replace(/^www\./, "");
+  const isKnownThirdParty = Object.keys(THIRD_PARTY_WEBSITE_LABELS).some(
+    (candidate) =>
+      normalizedDomain === candidate || normalizedDomain.endsWith(`.${candidate}`)
+  );
+  const isSocial = /(^|\.)(instagram|facebook|tiktok|x|twitter|linkedin)\.com$/.test(
+    normalizedDomain
+  );
+  const isPublisher = /(^|\.)(eater|whatnow|theinfatuation)\.com$/.test(
+    normalizedDomain
+  );
+
+  if (isPublisher) return "press";
+  if (isSocial) {
+    const platform = normalizedDomain.split(".").at(-2) ?? normalizedDomain;
+    return getSocialDestinationKind(platform, url) === "profile"
+      ? "official"
+      : "community";
+  }
+  return isKnownThirdParty ? "community" : "official";
+}
+
+function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string {
+  const domain = canonicalDomainFromValue(url)?.replace(/^www\./, "");
+  if (!domain) return "Website";
+
+  const socialPlatform = domain === "x.com" || domain.endsWith(".x.com")
+    ? "x"
+    : ["instagram", "facebook", "tiktok", "twitter", "linkedin"].find(
+        (platform) =>
+          domain === `${platform}.com` || domain.endsWith(`.${platform}.com`)
+      );
+  if (socialPlatform) {
+    return formatSocialLabel(
+      socialPlatform,
+      extractSocialHandle(socialPlatform, url),
+      url
+    );
+  }
+
+  const thirdPartyLabel = Object.entries(THIRD_PARTY_WEBSITE_LABELS).find(
+    ([candidate]) => domain === candidate || domain.endsWith(`.${candidate}`)
+  )?.[1];
+  if (thirdPartyLabel) return thirdPartyLabel;
+  if (kind === "press") return `${websiteDisplayLabel(url)} article`;
+  return kind === "official" ? "Official website" : `${websiteDisplayLabel(url)} source`;
 }
 
 function addWebsiteLink(
@@ -3120,11 +3240,17 @@ function addWebsiteLink(
   const url = normalizeUrl(value);
   if (!url) return;
   const domain = canonicalDomainFromValue(url);
-  if (!domain || links.has(domain)) return;
-  links.set(domain, {
-    key: domain,
-    label: websiteDisplayLabel(url),
+  if (!domain) return;
+  const kind = websiteLinkKind(url);
+  const key = kind === "official" ? domain : url.replace(/[?#].*$/, "").replace(/\/$/, "");
+  if (links.has(key)) return;
+  const { icon } = getSourceIconAndDomain(url);
+  links.set(key, {
+    key,
+    label: websiteLinkLabel(url, kind),
     url,
+    iconSrc: icon ?? undefined,
+    kind,
   });
 }
 
@@ -3160,12 +3286,14 @@ function addSocialLink(
   if (!key || links.has(key)) return;
 
   const displayHandle = handle || extractSocialHandle(normalizedPlatform, url);
+  const destination = getSocialDestinationKind(normalizedPlatform, url);
   const { icon } = getSourceIconAndDomain(url);
   links.set(key, {
     key,
     label: formatSocialLabel(normalizedPlatform, displayHandle, url),
     url,
     iconSrc: icon ?? undefined,
+    kind: destination === "profile" ? "official" : "community",
   });
 }
 
@@ -3235,7 +3363,16 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
       target="_blank"
       rel="noopener noreferrer"
       title={link.url}
-      className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 text-[11px] font-medium leading-none text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50"
+      aria-label={`Open ${link.label} in a new tab`}
+      className={cn(
+        "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
+        link.kind === "official" &&
+          "border-sky-200 bg-sky-50 text-sky-800 hover:border-sky-300 hover:bg-sky-100/80",
+        (link.kind === "community" || link.kind === "press") &&
+          "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80",
+        link.kind === "ordering" &&
+          "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+      )}
     >
       <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
         {link.iconSrc ? (
@@ -3252,6 +3389,7 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
         )}
       </span>
       <span className="truncate">{link.label}</span>
+      <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-60" />
     </a>
   );
 }
@@ -5130,15 +5268,42 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       render: () => {
         const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence, normalizedWebResearch);
         const onlineSocialLinks = collectOnlineSocialLinks(evidence, normalizedWebResearch);
-        const onlineLinks = [...onlineWebsiteLinks, ...onlineSocialLinks];
-        const officialDomains = new Set(
-          onlineWebsiteLinks
-            .map((link) => canonicalDomainFromValue(link.url))
-            .filter((domain): domain is string => Boolean(domain))
+        const pageLinks = [...onlineWebsiteLinks, ...onlineSocialLinks].filter(
+          (link, index, all) =>
+            index ===
+            all.findIndex(
+              (other) =>
+                other.url.replace(/[?#].*$/, "").replace(/\/$/, "") ===
+                link.url.replace(/[?#].*$/, "").replace(/\/$/, "")
+            )
         );
-        const sourceDomainGroups = getSourceDomainGroups(normalizedWebResearch.sources)
-          .filter((group) => !officialDomains.has(group.domain.toLowerCase()));
-        const sourceDomains = new Set(sourceDomainGroups.map((group) => group.domain.toLowerCase()));
+        const officialLinks = pageLinks.filter((link) => link.kind === "official");
+        const communityLinks = pageLinks.filter((link) => link.kind !== "official");
+        const pageLinkUrls = new Set(
+          pageLinks.map((link) => link.url.replace(/[?#].*$/, "").replace(/\/$/, ""))
+        );
+        const sourceGroups = normalizedWebResearch.sources
+          .filter((source, index, all) => {
+            if (!source.url) return true;
+            const key = source.url.replace(/[?#].*$/, "").replace(/\/$/, "");
+            return (
+              !pageLinkUrls.has(key) &&
+              index ===
+                all.findIndex(
+                  (other) =>
+                    other.url?.replace(/[?#].*$/, "").replace(/\/$/, "") === key
+                )
+            );
+          })
+          .map((source, index): SourceDomainGroup => ({
+            domain: source.url
+              ? domainFromUrl(source.url) || source.sourceType || "web source"
+              : source.sourceType || `web source ${index + 1}`,
+            sources: [source],
+          }));
+        const sourceDomains = new Set(
+          sourceGroups.map((group) => group.domain.toLowerCase())
+        );
         const orderingLinks = normalizedWebResearch.deliveryApps
           .map((app, idx): OnlineEvidenceLink | null => {
             const url = normalizeUrl(app.url);
@@ -5154,10 +5319,19 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               label: brand.label || normalizeSourceDisplay(app.platform),
               url,
               iconSrc: brand.iconSrc,
+              kind: "ordering",
             };
           })
           .filter((link): link is OnlineEvidenceLink => Boolean(link))
           .filter((link, index, all) => index === all.findIndex((other) => other.key === link.key));
+        const visibleCommunityLinks = communityLinks.slice(0, 8);
+        const visibleSourceGroups = sourceGroups.slice(
+          0,
+          Math.max(0, 8 - visibleCommunityLinks.length)
+        );
+        const communityAndPressCount = communityLinks.length + sourceGroups.length;
+        const visibleCommunityAndPressCount =
+          visibleCommunityLinks.length + visibleSourceGroups.length;
         const displayedSummary = normalizedWebResearch.summary
           ? formatWebResearchSummaryForDisplay(normalizedWebResearch.summary)
           : null;
@@ -5166,7 +5340,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           <div key="web-research" className="space-y-2">
             <CardHeader icon={Search} title="Web Research" />
 
-            {(displayedSummary || onlineLinks.length > 0 || sourceDomainGroups.length > 0 || orderingLinks.length > 0) && (
+            {(displayedSummary || officialLinks.length > 0 || communityAndPressCount > 0 || orderingLinks.length > 0) && (
               <div className="space-y-2">
                 {displayedSummary && (
                   <p className="text-[12px] leading-5 text-slate-700 line-clamp-3">
@@ -5174,33 +5348,39 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   </p>
                 )}
 
-                {onlineLinks.length > 0 && (
+                {officialLinks.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
-                      Online
+                      Official
                     </span>
-                    {onlineLinks.slice(0, 8).map((link) => (
+                    {officialLinks.slice(0, 8).map((link) => (
                       <OnlineEvidenceChip key={link.key} link={link} />
                     ))}
-                    {onlineLinks.length > 8 && (
+                    {officialLinks.length > 8 && (
                       <span className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500">
-                        +{onlineLinks.length - 8} more
+                        +{officialLinks.length - 8} more
                       </span>
                     )}
                   </div>
                 )}
 
-                {sourceDomainGroups.length > 0 && (
+                {communityAndPressCount > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-slate-500">
-                      Sources
+                      Community &amp; press
                     </span>
-                    {sourceDomainGroups.slice(0, 8).map((group) => (
-                      <WebResearchSourceChip key={group.domain} group={group} />
+                    {visibleCommunityLinks.map((link) => (
+                      <OnlineEvidenceChip key={link.key} link={link} />
                     ))}
-                    {sourceDomainGroups.length > 8 && (
+                    {visibleSourceGroups.map((group, index) => (
+                      <WebResearchSourceChip
+                        key={group.sources[0]?.url ?? `${group.domain}-${index}`}
+                        group={group}
+                      />
+                    ))}
+                    {communityAndPressCount > visibleCommunityAndPressCount && (
                       <span className="inline-flex h-7 items-center rounded-full border border-slate-200 bg-white px-2 text-[10px] font-medium text-slate-500">
-                        +{sourceDomainGroups.length - 8} more
+                        +{communityAndPressCount - visibleCommunityAndPressCount} more
                       </span>
                     )}
                   </div>

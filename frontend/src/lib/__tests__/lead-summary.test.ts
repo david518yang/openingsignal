@@ -235,7 +235,11 @@ describe("establishment type sanitisation", () => {
   ]) {
     test(`"${label}" never reaches the customer sentence`, () => {
       const summary = summaryFor(
-        lead({ lead_analysis_json: { establishment_type_label: label } }),
+        lead({
+          lead_analysis_json: {
+            establishment_type_label: label,
+          } as LeadAnalysisJson,
+        }),
         "Pre-open"
       );
       assert.doesNotMatch(summary, /unknown|unclear|no evidence|n\/a|unspecified/i);
@@ -245,7 +249,11 @@ describe("establishment type sanitisation", () => {
 
   test("a real concept label is preserved", () => {
     const summary = summaryFor(
-      lead({ lead_analysis_json: { establishment_type_label: "gelato shop" } }),
+      lead({
+        lead_analysis_json: {
+          establishment_type_label: "gelato shop",
+        } as LeadAnalysisJson,
+      }),
       "Pre-open"
     );
     assert.match(summary, /gelato shop/i);

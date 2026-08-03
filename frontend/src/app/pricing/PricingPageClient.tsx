@@ -18,13 +18,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, Settings } from "lucide-react";
+import { Check, LogOut, Settings } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 function PricingContent() {
-  const { isPaid, userTier, isLoaded, billingCycle, subscriptionStatus } =
+  const { isPaid, userTier, billingCycle, subscriptionStatus } =
     usePaidStatus();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -35,16 +35,22 @@ function PricingContent() {
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const openSettings = () => {
-    const nextParams = new URLSearchParams(searchParams.toString());
+    // Read live query at click-time instead of useSearchParams so /pricing can SSR.
+    const nextParams = new URLSearchParams(window.location.search);
     nextParams.set("settings", "1");
     const nextQuery = nextParams.toString();
     router.push(nextQuery ? `${pathname}?${nextQuery}` : pathname, {
       scroll: false,
     });
   };
+  const comparisonSignals = [
+    "Territory size",
+    "Contact credits",
+    "Workflow depth",
+    "Team rollout",
+  ];
   const isAnnualInitialRender = useRef(true);
   const pageLoadTime = useRef(Date.now());
   const checkoutIntentStartedRef = useRef(false);
@@ -186,7 +192,7 @@ function PricingContent() {
           billing_cycle: isAnnual ? "annual" : "monthly",
           error: "unauthenticated",
         });
-        router.push(`/sign-up?${checkoutParams.toString()}`);
+        router.push(`/onboarding/survey?${checkoutParams.toString()}`);
         setLoading(false);
         return;
       }
@@ -351,14 +357,8 @@ function PricingContent() {
     }
   };
 
-  if (!isLoaded || isLoggedIn === null) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-[#d4d7dd]">
-        <div className="animate-pulse text-slate-600">Loading...</div>
-      </div>
-    );
-  }
-
+  // Render the static marketing page immediately. Cards default to logged-out
+  // CTAs and update in place once auth resolves.
   return (
     <div className="flex min-h-screen flex-col bg-[#f5f0e8] text-[#18211c]">
       <Header session={session} hasBanner={false} />
@@ -366,22 +366,44 @@ function PricingContent() {
       <main className="flex-1 px-4 pb-8 pt-24 sm:px-6 md:pb-16 lg:px-10 xl:px-14">
         <div className="mx-auto max-w-[1180px]">
           {/* Page Header */}
-          <div className="mx-auto text-center">
-            <h1 className="text-[2.15rem] font-semibold leading-none tracking-normal text-[#17211c] sm:text-5xl">
-              Pricing
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-[0.75rem] font-semibold uppercase tracking-normal text-[#756f63]">
+              OpeningSignal pricing
+            </p>
+            <h1 className="mt-3 text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
+              Choose by coverage, contacts, and how your team sells.
             </h1>
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#60675c]">
+              Current rates are founding pricing. If public pricing changes,
+              active subscribers keep their current plan price while their
+              subscription stays active.
+            </p>
           </div>
 
           <div className="mt-6 flex justify-center">
             <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
           </div>
 
-          <p className="mt-3 text-center text-xs font-medium text-[#747b70]">
-            Try free for a month
-          </p>
+          <div className="mx-auto mt-5 flex max-w-3xl flex-col gap-3 rounded-[1rem] border border-[#ded7ca] bg-[#fffdf8]/82 px-4 py-4 shadow-[0_16px_44px_rgba(36,42,38,0.06)] sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-medium leading-6 text-[#424a43]">
+              Free first month. Cancel anytime. Upgrade when territory demand
+              grows.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {comparisonSignals.map((signal) => (
+                <span
+                  key={signal}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#e2d9cc] bg-[#fbf8f2] px-2.5 py-1 text-[0.72rem] font-semibold text-[#60675c]"
+                >
+                  <Check className="h-3 w-3 text-[#315748]" />
+                  {signal}
+                </span>
+              ))}
+            </div>
+          </div>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-6 overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
+          <div className="mt-8 overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
             <div className="grid grid-cols-1 items-stretch md:grid-cols-3">
               <PricingCard
                 tier="pro"
@@ -392,7 +414,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
               />
               <PricingCard
@@ -406,7 +428,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
               />
               <PricingCard
@@ -420,7 +442,7 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn}
+                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
                 contactEmail={userEmail}
               />

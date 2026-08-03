@@ -25,7 +25,6 @@ export type OnboardingRedirectResult = {
   destination:
     | "/onboarding/survey"
     | "/pricing"
-    | "/onboarding/territory"
     | "/welcome"
     | "/restaurantmap";
   reason: OnboardingRedirectReason;
@@ -92,10 +91,10 @@ export function getPostAuthRedirectResult(
     };
   }
 
-  // Paid users who haven't completed the onboarding survey go to territory setup
+  // Paid users who haven't completed the onboarding survey finish it there too
   if (!hasCompletedTrialProfile(profile)) {
     return {
-      destination: "/onboarding/territory",
+      destination: "/onboarding/survey",
       reason: "requires_onboarding",
     };
   }
@@ -115,6 +114,6 @@ export function getPostAuthRedirectResult(
 
 export function getPostAuthRedirect(
   profile: OnboardingProfileSnapshot | null | undefined
-): "/onboarding/survey" | "/pricing" | "/onboarding/territory" | "/welcome" | "/restaurantmap" {
+): "/onboarding/survey" | "/pricing" | "/welcome" | "/restaurantmap" {
   return getPostAuthRedirectResult(profile).destination;
 }

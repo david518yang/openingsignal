@@ -128,8 +128,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     perUser: true,
     minSeats: 5,
     details: [
-      { label: "ZIPs", value: "Custom", meter: 100 },
-      { label: "Enrichments", value: "Custom", meter: 100 },
+      { label: "ZIPs", value: "∞", meter: 100 },
+      { label: "Enrichments", value: "∞ enrichments", meter: 100 },
     ],
     included: ["Everything in Max", "Team access"],
   },
@@ -195,6 +195,9 @@ export default function PricingCard({
     : isAnnual
       ? `Billed $${annualTotal.toLocaleString()}/yr`
       : "Billed monthly";
+  const teamTotalText = isAnnual
+    ? `$${(currentPrice * seats).toLocaleString()}/mo equivalent`
+    : `$${monthlyTeamTotal.toLocaleString()}/mo total`;
 
   const updateTeamSeats = (nextSeats: number) => {
     const clampedSeats = Math.min(
@@ -243,6 +246,18 @@ export default function PricingCard({
     }
   };
 
+  // Logged-out visitors take the survey first (warm-lead capture happens
+  // there), carrying the plan they picked through to signup and checkout.
+  const guestCheckoutParams = new URLSearchParams({
+    intent: "trial",
+    plan: tier,
+    billingCycle: isAnnual ? "annual" : "monthly",
+  });
+  if (isTeam) {
+    guestCheckoutParams.set("seats", String(seats));
+  }
+  const guestSurveyHref = `/onboarding/survey?${guestCheckoutParams.toString()}`;
+
   return (
     <section
       className={cn(
@@ -262,11 +277,19 @@ export default function PricingCard({
 
       <div className="mt-3 border-t border-[#eee7dc] pt-3">
         {isTeam ? (
-          <p className="text-[1.55rem] font-semibold leading-[1.1] tracking-normal text-[#17211c]">
-            Custom pricing based
-            <br />
-            on your team&apos;s needs
-          </p>
+          <>
+            <div className="flex items-end gap-1.5">
+              <span className="text-[2.15rem] font-semibold leading-none tracking-normal text-[#17211c]">
+                ${currentPrice}
+              </span>
+              <span className="pb-1.5 text-sm font-medium text-[#697267]">
+                /seat/mo
+              </span>
+            </div>
+            <p className="mt-1 text-xs font-medium leading-5 text-[#747b70]">
+              {teamTotalText} · {billedText}
+            </p>
+          </>
         ) : (
           <>
             <div className="flex items-end gap-1.5">
@@ -493,7 +516,7 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href="/sign-up">
+            <a href={guestSurveyHref}>
               Start free month
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>

@@ -247,6 +247,10 @@ export async function POST(req: NextRequest) {
       surveyResponses.lead_priorities = leadPriorities;
     }
 
+    // Direct-checkout (payment link) customers get instant map access; every
+    // other subscriber stays gated on /welcome until the team sends their
+    // first newsletter — the admin panel's newsletter sender flips
+    // map_access_granted_at at that point (quality control on their territory).
     if (existingProfile?.unlimited_zipcodes === true) {
       updateData.map_access_granted_at = new Date().toISOString();
     }

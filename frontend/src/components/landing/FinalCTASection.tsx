@@ -70,7 +70,7 @@ export default function FinalCTASection({
                 cta_text: "Get My First Leads Free",
                 cta_location: "final",
               });
-              router.push("/sign-up");
+              router.push("/onboarding/survey");
             }}
             className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
           >

@@ -10,8 +10,9 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { readSurveyDraft } from "@/lib/survey-draft";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -31,12 +32,20 @@ export function SignUpForm({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
-  const searchParams = useSearchParams();
+
+  // Prefill the email a visitor already gave us in the pre-signup survey.
+  useEffect(() => {
+    const draftEmail = readSurveyDraft()?.email;
+    if (draftEmail) {
+      setEmail((current) => current || draftEmail);
+    }
+  }, []);
   const intent = searchParams.get("intent") || "trial";
   const plan = searchParams.get("plan") || "pro";
   const hasReferralRef = Boolean(searchParams.get("ref"));

@@ -78,7 +78,7 @@ function TeamCheckoutSuccessContent() {
             if (confirmData.tier === "team") {
               router.push("/onboarding/team");
             } else {
-              router.push("/onboarding/territory");
+              router.push("/onboarding/survey");
             }
             return;
           }

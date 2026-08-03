@@ -70,8 +70,8 @@ function WelcomeContent() {
           You&apos;re all set
         </h1>
         <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#60675c]">
-          We&apos;ll send your first newsletter and you&apos;ll gain access to
-          RestaurantMap within 48h.
+          We&apos;ll get back to you with your first newsletter and access to
+          RestaurantMap in the next few days.
         </p>
       </main>
     </div>
