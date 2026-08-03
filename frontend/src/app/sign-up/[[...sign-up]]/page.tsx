@@ -73,6 +73,12 @@ function SignUpContent() {
 
         await handlePostSignupRedirect(profile);
         // Don't set isChecking to false - keep showing loading while redirecting
+      } else if (!teamCode) {
+        // Self-serve signup is closed. Accounts are created on sales-led
+        // flows only: team invites (?team=) render this page, and Stripe
+        // payment links create accounts on /checkout/activate. Everyone else
+        // books a demo from the landing page or signs in.
+        router.replace("/sign-in");
       } else {
         setIsChecking(false);
       }

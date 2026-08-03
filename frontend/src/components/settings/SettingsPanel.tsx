@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -223,9 +222,6 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
     <Card className="relative w-full max-w-2xl overflow-hidden border-slate-200 bg-white shadow-2xl">
       <CardHeader className="space-y-1 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white pb-5 pr-14">
         <CardTitle className="text-2xl text-slate-900">Settings</CardTitle>
-        <CardDescription>
-          Manage your account and preferences
-        </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5 p-4 sm:p-6">
@@ -237,9 +233,6 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
               </div>
               <div className="space-y-0.5">
                 <CardTitle className="text-lg text-slate-900">Profile</CardTitle>
-                <CardDescription>
-                  Account identity and sign-in details
-                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -291,9 +284,6 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
                 <CardTitle className="text-lg text-slate-900">
                   Subscription
                 </CardTitle>
-                <CardDescription>
-                  Billing plan and access overview
-                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -395,9 +385,6 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
               </div>
               <div className="space-y-0.5">
                 <CardTitle className="text-lg text-slate-900">Support</CardTitle>
-                <CardDescription>
-                  Need help getting unstuck?
-                </CardDescription>
               </div>
             </div>
           </CardHeader>
