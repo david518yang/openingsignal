@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -130,7 +129,6 @@ export function LoginForm({
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
             Welcome back
           </h1>
-          <CardDescription>Sign in to continue to your leads</CardDescription>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailLogin}>

@@ -103,13 +103,18 @@ export default function RootLayout({
     <html lang="en" translate="no" className="notranslate">
       <head>
         <meta name="google" content="notranslate" />
-        <script
-          async
-          src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
-        />
-        <script
-          dangerouslySetInnerHTML={{ __html: googleAnalyticsScript }}
-        />
+        {/* Only ship GA in production so localhost/dev traffic never lands in the property. */}
+        {process.env.NODE_ENV === "production" ? (
+          <>
+            <script
+              async
+              src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
+            />
+            <script
+              dangerouslySetInnerHTML={{ __html: googleAnalyticsScript }}
+            />
+          </>
+        ) : null}
       </head>
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} min-h-screen bg-background font-sans antialiased`}

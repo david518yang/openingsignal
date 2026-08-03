@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -178,9 +177,6 @@ export function SignUpForm({
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
             Create an account
           </h1>
-          <CardDescription>
-            Start finding restaurant openings in your territory
-          </CardDescription>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailSignUp}>
