@@ -4,6 +4,7 @@ import React, { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
+import { trackGaEvent } from "@/lib/analytics";
 
 function CheckoutSuccessContent() {
   const router = useRouter();
@@ -71,6 +72,7 @@ function CheckoutSuccessContent() {
             const confirmData = await confirmRes.json();
             confirmedTier = confirmData.tier;
             if (confirmData.confirmed) {
+              trackGaEvent("checkout_confirmed", { tier: confirmedTier });
               trackEvent("Checkout Confirmed", { session_id: sessionId, tier: confirmedTier });
               break;
             }

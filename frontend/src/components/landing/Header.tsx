@@ -6,8 +6,7 @@ import { Calendar, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
 import type { Session } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { captureWarmLeadEvent } from "@/lib/marketing-capture";
+import { trackDemoClick, useDemoUrl } from "@/lib/analytics";
 import {
   Sheet,
   SheetContent,
@@ -32,6 +31,8 @@ export default function Header({
     !hideMobileBrandUntilHeroPast,
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerDemoUrl = useDemoUrl("header");
+  const mobileDemoUrl = useDemoUrl("mobile_header");
 
   useEffect(() => {
     let ticking = false;
@@ -113,19 +114,15 @@ export default function Header({
               className="h-10 min-w-[8.6rem] rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
             >
               <a
-                href={CALENDLY_DEMO_URL}
+                href={headerDemoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="whitespace-nowrap"
                 onClick={() => {
-                  if (session?.user?.email) {
-                    captureWarmLeadEvent({
-                      eventType: "demo.intent",
-                      source: "header",
-                      email: session.user.email,
-                      intent: "demo",
-                    });
-                  }
+                  trackDemoClick({
+                    location: "header",
+                    email: session?.user?.email,
+                  });
                 }}
               >
                 <Calendar size={15} />
@@ -180,19 +177,15 @@ export default function Header({
                 className="h-11 w-full rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
               >
                 <a
-                  href={CALENDLY_DEMO_URL}
+                  href={mobileDemoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    if (session?.user?.email) {
-                      captureWarmLeadEvent({
-                        eventType: "demo.intent",
-                        source: "mobile_header",
-                        email: session.user.email,
-                        intent: "demo",
-                      });
-                    }
+                    trackDemoClick({
+                      location: "mobile_header",
+                      email: session?.user?.email,
+                    });
                   }}
                 >
                   <Calendar size={16} />

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { trackGaEvent } from "@/lib/analytics";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -64,6 +65,7 @@ export function LoginForm({
       } = await supabase.auth.getSession();
 
       if (session) {
+        trackGaEvent("login", { method: "email" });
         if (checkoutActivation && checkoutSessionId) {
           await linkCheckoutAndRedirect(session, checkoutSessionId, router);
           router.refresh();

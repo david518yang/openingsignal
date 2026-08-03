@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useEffect, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { readSurveyDraft } from "@/lib/survey-draft";
+import { trackGaEvent } from "@/lib/analytics";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -110,6 +111,7 @@ export function SignUpForm({
         setOnceUserProps({
           signup_date: new Date().toISOString(),
         });
+        trackGaEvent("sign_up", { method: "email" });
         await trackEvent("Sign Up", {
           method: "email",
           email: data.session.user.email,

@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { buildDemoUrl, trackDemoClick } from "@/lib/analytics";
 import { hasCompletedTrialProfile } from "@/lib/onboarding-routing";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
@@ -195,7 +195,12 @@ function PricingContent() {
           billing_cycle: isAnnual ? "annual" : "monthly",
           error: "unauthenticated",
         });
-        window.open(CALENDLY_DEMO_URL, "_blank", "noopener,noreferrer");
+        trackDemoClick({ location: "pricing_checkout_fallback" });
+        window.open(
+          buildDemoUrl("pricing_checkout_fallback"),
+          "_blank",
+          "noopener,noreferrer",
+        );
         setLoading(false);
         return;
       }

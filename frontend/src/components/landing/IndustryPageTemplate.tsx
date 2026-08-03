@@ -15,9 +15,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { captureWarmLeadEvent } from "@/lib/marketing-capture";
-import { trackEvent } from "@/lib/mixpanel";
+import { trackDemoClick, useDemoUrl } from "@/lib/analytics";
 import Header from "./Header";
 import Footer from "./Footer";
 import { Badge } from "@/components/ui/badge";
@@ -133,19 +131,11 @@ export default function IndustryPageTemplate({
     checkSession();
   }, []);
 
+  const heroDemoUrl = useDemoUrl("industry_hero");
+  const finalDemoUrl = useDemoUrl("industry_final");
+
   const handleDemoClick = (ctaLocation: string) => {
-    trackEvent("CTA Clicked", {
-      cta_text: "Book a Demo",
-      cta_location: ctaLocation,
-    });
-    if (session?.user?.email) {
-      captureWarmLeadEvent({
-        eventType: "demo.intent",
-        source: ctaLocation,
-        email: session.user.email,
-        intent: "demo",
-      });
-    }
+    trackDemoClick({ location: ctaLocation, email: session?.user?.email });
   };
 
   return (
@@ -176,7 +166,7 @@ export default function IndustryPageTemplate({
 
                 <div className="flex flex-wrap items-center gap-3">
                   <a
-                    href={CALENDLY_DEMO_URL}
+                    href={heroDemoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => handleDemoClick("industry_hero")}
@@ -316,7 +306,7 @@ export default function IndustryPageTemplate({
                 </p>
               </div>
               <a
-                href={CALENDLY_DEMO_URL}
+                href={finalDemoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => handleDemoClick("industry_final")}

@@ -6,9 +6,7 @@ import NewsletterCaptureToast from "@/components/landing/NewsletterCaptureToast"
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { captureWarmLeadEvent } from "@/lib/marketing-capture";
-import { trackEvent } from "@/lib/mixpanel";
+import { trackDemoClick, useDemoUrl } from "@/lib/analytics";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   ArrowRight,
@@ -257,6 +255,8 @@ function LiveCoverageBanner() {
 
 export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
+  const heroDemoUrl = useDemoUrl("hero");
+  const finalDemoUrl = useDemoUrl("final_cta");
   const [shouldLoadHeroMap, setShouldLoadHeroMap] = useState(false);
   const [isHeroMapReady, setIsHeroMapReady] = useState(false);
   const [leadMaxPhraseWidth, setLeadMaxPhraseWidth] = useState(0);
@@ -451,22 +451,14 @@ export default function LandingPage() {
                       className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <a
-                        href={CALENDLY_DEMO_URL}
+                        href={heroDemoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => {
-                          trackEvent("CTA Clicked", {
-                            cta_text: "Book a Demo",
-                            cta_location: "hero",
+                          trackDemoClick({
+                            location: "hero",
+                            email: session?.user?.email,
                           });
-                          if (session?.user?.email) {
-                            captureWarmLeadEvent({
-                              eventType: "demo.intent",
-                              source: "hero",
-                              email: session.user.email,
-                              intent: "demo",
-                            });
-                          }
                         }}
                       >
                         <Calendar size={16} />
@@ -494,22 +486,14 @@ export default function LandingPage() {
                 className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
               >
                 <a
-                  href={CALENDLY_DEMO_URL}
+                  href={finalDemoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
-                    trackEvent("CTA Clicked", {
-                      cta_text: "Book a Demo",
-                      cta_location: "final",
+                    trackDemoClick({
+                      location: "final_cta",
+                      email: session?.user?.email,
                     });
-                    if (session?.user?.email) {
-                      captureWarmLeadEvent({
-                        eventType: "demo.intent",
-                        source: "final_cta",
-                        email: session.user.email,
-                        intent: "demo",
-                      });
-                    }
                   }}
                 >
                   <Calendar size={16} />

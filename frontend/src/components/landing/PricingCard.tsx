@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { trackDemoClick, useDemoUrl } from "@/lib/analytics";
 
 type PricingTier = "pro" | "max" | "team";
 
@@ -71,8 +72,6 @@ type TierConfig = {
 
 const minTeamSeats = 5;
 const maxTeamSeats = 30;
-const calendlyUrl =
-  "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const tiers: Record<PricingTier, TierConfig> = {
@@ -151,6 +150,8 @@ export default function PricingCard({
   contactEmail,
   isFeatured = false,
 }: PricingCardProps) {
+  const teamDemoUrl = useDemoUrl("pricing_team_dialog");
+  const cardDemoUrl = useDemoUrl(`pricing_card_${tier}`);
   const [teamEmail, setTeamEmail] = useState(contactEmail ?? "");
   const [teamEmailError, setTeamEmailError] = useState("");
   const [teamSubmitState, setTeamSubmitState] = useState<
@@ -446,9 +447,10 @@ export default function PricingCard({
                     onSubmit={handleTeamContactSubmit}
                   >
                     <a
-                      href={calendlyUrl}
+                      href={teamDemoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => trackDemoClick({ location: "pricing_team_dialog", email: contactEmail })}
                       className="inline-flex w-full items-center justify-center gap-2 rounded-[0.7rem] border border-[#d8d0c3] bg-white px-3 py-2 text-sm font-semibold text-[#17211c] transition-colors hover:bg-[#fbf8f2]"
                     >
                       <Image
@@ -504,7 +506,12 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+            <a
+              href={cardDemoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackDemoClick({ location: `pricing_card_${tier}` })}
+            >
               Book a demo
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>

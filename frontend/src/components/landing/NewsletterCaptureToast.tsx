@@ -5,6 +5,7 @@ import { ArrowUpRight, Mail, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
+import { trackGaEvent } from "@/lib/analytics";
 
 const STORAGE_KEY = "os_newsletter_toast_dismissed";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -53,6 +54,7 @@ export default function NewsletterCaptureToast() {
 
       if (!response.ok) throw new Error("Signup failed");
 
+      trackGaEvent("newsletter_signup", { source: "landing_newsletter_toast" });
       window.localStorage.setItem(STORAGE_KEY, "1");
       setIsVisible(false);
       toast.success({

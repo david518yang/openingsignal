@@ -3,15 +3,10 @@
 import { useRef } from "react";
 import { motion, useInView, useReducedMotion } from "framer-motion";
 import { Calendar } from "lucide-react";
-import { trackEvent } from "@/lib/mixpanel";
+import { trackDemoClick, useDemoUrl } from "@/lib/analytics";
 
-interface FinalCTASectionProps {
-  calendlyUrl?: string;
-}
-
-export default function FinalCTASection({
-  calendlyUrl = "https://calendly.com/matt-openingsignal/openingsignal-demo-remote",
-}: FinalCTASectionProps) {
+export default function FinalCTASection() {
+  const calendlyUrl = useDemoUrl("final_section");
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true, margin: "-50px" });
   const prefersReducedMotion = useReducedMotion();
@@ -67,10 +62,7 @@ export default function FinalCTASection({
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => {
-              trackEvent("CTA Clicked", {
-                cta_text: "Book a Demo",
-                cta_location: "final",
-              });
+              trackDemoClick({ location: "final_section" });
             }}
             className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
           >

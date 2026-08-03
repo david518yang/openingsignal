@@ -32,6 +32,7 @@ import {
   hasPaidAccess,
 } from "@/lib/onboarding-routing";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
+import { trackGaEvent } from "@/lib/analytics";
 import {
   clearSurveyDraft,
   readSurveyDraft,
@@ -374,6 +375,7 @@ function SurveyContent() {
 
     clearSurveyDraft();
 
+    trackGaEvent("survey_completed", { plan: options.plan, intent });
     trackEvent("Pre Checkout Survey Completed", {
       zip_count: answers.zipcodes.length,
       industry_count: answers.industries.length,
@@ -421,6 +423,10 @@ function SurveyContent() {
       session_id?: string;
     };
 
+    trackGaEvent("begin_checkout", {
+      plan: options.plan,
+      billing_cycle: options.billingCycle,
+    });
     await trackEvent("Checkout Session Created Client", {
       plan_tier: options.plan,
       billing_cycle: options.billingCycle,
@@ -545,6 +551,7 @@ function SurveyContent() {
 
       if (!captureStartedRef.current && session.user.email) {
         captureStartedRef.current = true;
+        trackGaEvent("survey_started", { plan, intent });
         void fetch("/api/marketing/lead-capture", {
           method: "POST",
           headers: {
