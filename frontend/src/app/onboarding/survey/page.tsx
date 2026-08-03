@@ -475,10 +475,11 @@ function SurveyContent() {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        // Pre-signup mode: the survey runs before account creation so we can
-        // capture the lead, then hands off to /sign-up on submit.
-        hydrateFromDraft(readSurveyDraft());
-        setIsCheckingSession(false);
+        // Self-serve signup is closed: accounts are created on sales-led
+        // flows (demo with Matt, Stripe payment links, team invites), so the
+        // survey requires a session. The anonymous pre-signup mode below is
+        // kept dormant in case self-serve reopens.
+        router.replace("/sign-in");
         return;
       }
 

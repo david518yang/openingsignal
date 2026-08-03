@@ -246,18 +246,6 @@ export default function PricingCard({
     }
   };
 
-  // Logged-out visitors take the survey first (warm-lead capture happens
-  // there), carrying the plan they picked through to signup and checkout.
-  const guestCheckoutParams = new URLSearchParams({
-    intent: "trial",
-    plan: tier,
-    billingCycle: isAnnual ? "annual" : "monthly",
-  });
-  if (isTeam) {
-    guestCheckoutParams.set("seats", String(seats));
-  }
-  const guestSurveyHref = `/onboarding/survey?${guestCheckoutParams.toString()}`;
-
   return (
     <section
       className={cn(
@@ -516,8 +504,8 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={guestSurveyHref}>
-              Start free month
+            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+              Book a demo
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>
           </Button>

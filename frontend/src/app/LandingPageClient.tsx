@@ -12,7 +12,6 @@ import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   ArrowRight,
-  ArrowUpRight,
   Brain,
   Calendar,
   ClipboardCheck,
@@ -270,26 +269,6 @@ export default function LandingPage() {
     setIsHeroMapReady(true);
   }, []);
 
-  // The survey runs before signup so we capture warm leads even when a
-  // visitor never checks out; signed-in users land on the same page.
-  const startGetStarted = useCallback(
-    (ctaLocation: string) => {
-      trackEvent("CTA Clicked", {
-        cta_text: "Get Started",
-        cta_location: ctaLocation,
-      });
-      if (session?.user?.email) {
-        captureWarmLeadEvent({
-          eventType: "signup.intent",
-          source: ctaLocation,
-          email: session.user.email,
-          intent: "signup",
-        });
-      }
-      router.push("/onboarding/survey");
-    },
-    [router, session],
-  );
   useEffect(() => {
     // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
     // This keeps the auth flow consistent and avoids getting stuck on the landing page.
@@ -468,20 +447,8 @@ export default function LandingPage() {
                   </p>
                   <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
-                      type="button"
-                      onClick={() => startGetStarted("hero")}
-                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
-                    >
-                      Get Started
-                      <ArrowUpRight
-                        size={16}
-                        className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                      />
-                    </Button>
-                    <Button
                       asChild
-                      variant="outline"
-                      className="inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] border border-[#d8d0c3] bg-[#fffdf8] px-3 py-2.5 text-[0.82rem] font-semibold text-[#353c35] shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white lg:w-auto lg:min-w-[9rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
+                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <a
                         href={CALENDLY_DEMO_URL}
@@ -523,20 +490,8 @@ export default function LandingPage() {
             </h2>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Button
-                type="button"
-                onClick={() => startGetStarted("final")}
-                className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
-              >
-                Get Started
-                <ArrowUpRight
-                  size={16}
-                  className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                />
-              </Button>
-              <Button
                 asChild
-                variant="outline"
-                className="inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] border border-[#d8d0c3] bg-[#fbf8f2] px-6 py-3 text-sm font-semibold text-[#353c35] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#c9beaf] hover:bg-white sm:w-auto"
+                className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
               >
                 <a
                   href={CALENDLY_DEMO_URL}
