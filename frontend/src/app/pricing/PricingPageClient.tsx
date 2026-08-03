@@ -4,6 +4,7 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { hasCompletedTrialProfile } from "@/lib/onboarding-routing";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
@@ -187,12 +188,14 @@ function PricingContent() {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) {
+        // Self-serve signup is closed — logged-out visitors book a demo with
+        // Matt instead (accounts are created on the sales-led flows).
         trackEvent("Checkout Failed", {
           plan_tier: tier,
           billing_cycle: isAnnual ? "annual" : "monthly",
           error: "unauthenticated",
         });
-        router.push(`/onboarding/survey?${checkoutParams.toString()}`);
+        window.open(CALENDLY_DEMO_URL, "_blank", "noopener,noreferrer");
         setLoading(false);
         return;
       }
