@@ -149,20 +149,6 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Unlock RestaurantMap as soon as the subscription is active; only fill
-      // the column when NULL so the original grant timestamp is preserved.
-      if (confirmed) {
-        const { error: mapAccessError } = await supabase
-          .from("profiles")
-          .update({ map_access_granted_at: new Date().toISOString() })
-          .eq("user_id", user.id)
-          .is("map_access_granted_at", null);
-
-        if (mapAccessError) {
-          console.error("Error granting map access:", mapAccessError);
-        }
-      }
-
       console.log(`Successfully processed checkout for user ${user.id} confirmed=${confirmed}`);
     }
 

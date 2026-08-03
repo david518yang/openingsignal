@@ -136,16 +136,9 @@ function CheckoutSuccessContent() {
           You&apos;re all set
         </h1>
         <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#60675c]">
-          We&apos;ll get back to you with your first newsletter in the next few
-          days.
+          We&apos;ll get back to you with your first newsletter and access to
+          RestaurantMap in the next few days.
         </p>
-        <button
-          type="button"
-          onClick={() => router.push("/restaurantmap")}
-          className="mt-8 inline-flex h-11 items-center justify-center rounded-[0.9rem] bg-[#10B981] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#0ea371]"
-        >
-          Open RestaurantMap
-        </button>
       </main>
     </div>
   );

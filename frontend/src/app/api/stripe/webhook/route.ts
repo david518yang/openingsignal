@@ -61,24 +61,6 @@ function subscriptionIdFromInvoice(invoice: Stripe.Invoice) {
   return subscription?.id ?? null;
 }
 
-// Unlock RestaurantMap once a subscription is active. Only fills the column
-// when it is still NULL so the original grant timestamp is preserved.
-async function grantMapAccess(
-  column: "user_id" | "stripe_customer_id",
-  value: string
-) {
-  const supabaseServer = createServiceRoleClient();
-  const { error } = await supabaseServer
-    .from("profiles")
-    .update({ map_access_granted_at: new Date().toISOString() })
-    .eq(column, value)
-    .is("map_access_granted_at", null);
-
-  if (error) {
-    console.error("Webhook: Error granting map access:", error);
-  }
-}
-
 async function updateProfileByCustomerId(
   customerId: string,
   updates: Record<string, unknown>
@@ -322,10 +304,6 @@ export async function POST(req: NextRequest) {
             console.log(`Webhook: Updated existing profile to tier=${tier} for ${userId}`);
           }
 
-          if (isActiveSubscription) {
-            await grantMapAccess("user_id", userId);
-          }
-
           // Track Subscription Created server-side
           if (mixpanelServer) {
             mixpanelServer.track("Subscription Created", {
@@ -391,10 +369,6 @@ export async function POST(req: NextRequest) {
             subscription_status: subscriptionStatus,
             trial_end_at: trialEndAt,
           });
-
-          if (isActiveSubscription) {
-            await grantMapAccess("stripe_customer_id", customerId);
-          }
 
           if (mixpanelServer) {
             const { data: profile } = await supabaseServer
@@ -484,10 +458,6 @@ export async function POST(req: NextRequest) {
             stripe_subscription_id: sub.id,
             trial_end_at: trialEndAt,
           });
-
-          if (isActiveSubscription) {
-            await grantMapAccess("stripe_customer_id", customerId);
-          }
 
           // Track Subscription Updated server-side
           if (mixpanelServer && event.type === "customer.subscription.updated") {

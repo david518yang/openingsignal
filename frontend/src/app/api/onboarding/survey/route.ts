@@ -5,7 +5,6 @@ import {
 } from "@/lib/supabase-server";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { resolveZipLimit } from "@/lib/zip-limits";
-import { hasCurrentPlanAccess } from "@/lib/plan-access";
 
 interface SurveyData {
   full_name?: string;
@@ -248,12 +247,11 @@ export async function POST(req: NextRequest) {
       surveyResponses.lead_priorities = leadPriorities;
     }
 
-    // Unlock RestaurantMap for anyone who already has paid access (direct
-    // checkout, subscribers who paid before finishing the survey, team members).
-    if (
-      existingProfile?.unlimited_zipcodes === true ||
-      hasCurrentPlanAccess(existingProfile)
-    ) {
+    // Direct-checkout (payment link) customers get instant map access; every
+    // other subscriber stays gated on /welcome until the team sends their
+    // first newsletter — the admin panel's newsletter sender flips
+    // map_access_granted_at at that point (quality control on their territory).
+    if (existingProfile?.unlimited_zipcodes === true) {
       updateData.map_access_granted_at = new Date().toISOString();
     }
 

@@ -1,7 +1,9 @@
--- Map access is now granted automatically when a subscription becomes active
--- (Stripe webhook / confirm-checkout-session) or when a paid-access user
--- completes the onboarding survey. Backfill the paid profiles that were stuck
--- gated on /welcome because nothing ever set map_access_granted_at for them.
+-- One-time backfill: unstick paid profiles that were gated on /welcome from
+-- before the newsletter-driven unlock existed. Going forward, map access is
+-- deliberately gated — the admin panel's newsletter sender flips
+-- map_access_granted_at when a subscriber's first newsletter goes out
+-- (quality control on their territory first). Direct-checkout payment-link
+-- customers (unlimited_zipcodes) remain the only instant-access path.
 --
 -- NOTE: migrations are applied manually against the live DB (project
 -- ophczyptgannnsfpiylm), not via the Supabase CLI. Applied on 2026-08-02.
