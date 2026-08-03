@@ -210,4 +210,34 @@ describe("aliasesForBucket", () => {
       assert.ok(aliasesForBucket(bucket).identifier.includes("record_id"));
     }
   });
+
+  // Chicago Socrata payload fields (4ijn-s7e5 inspections, r5kz-chrr licences).
+  test("health cards headline the DBA and surface the inspection result", () => {
+    const aliases = aliasesForBucket("health_permit");
+    assert.ok(aliases.headline.includes("dba_name"));
+    assert.ok(aliases.status.includes("results"));
+    assert.ok(
+      aliases.status.indexOf("status") < aliases.status.indexOf("results"),
+      "a real status field must outrank the inspection result"
+    );
+  });
+
+  test("business licence cards prefer the DBA over the legal entity", () => {
+    const aliases = aliasesForBucket("business_license");
+    assert.ok(
+      aliases.headline.indexOf("doing_business_as_name") <
+        aliases.headline.indexOf("legal_name")
+    );
+  });
+
+  test("business licence dates read Chicago's issued/application fields", () => {
+    const aliases = aliasesForBucket("business_license");
+    for (const field of ["date_issued", "license_start_date", "application_created_date"]) {
+      assert.ok(aliases.date.includes(field), `missing ${field}`);
+    }
+    assert.ok(
+      aliases.date.indexOf("date_issued") < aliases.date.indexOf("application_created_date"),
+      "issuance must outrank application intake"
+    );
+  });
 });
