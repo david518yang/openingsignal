@@ -185,6 +185,12 @@ const evidenceThemes: Record<string, EvidenceTheme> = {
     iconBg: "#ccfbf1",
     iconColor: "#0f766e",
   },
+  business_entity: {
+    accent: "border-l-teal-400",
+    surface: "border-teal-100 bg-gradient-to-br from-white to-teal-50/35",
+    iconBg: "#ccfbf1",
+    iconColor: "#0f766e",
+  },
   google_maps: {
     accent: "border-l-green-400",
     surface: "border-green-100 bg-gradient-to-br from-white to-green-50/35",
@@ -4372,16 +4378,68 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const evidence = restaurant.evidence as any;
   const cards: EvidenceCard[] = [];
 
-  // --- CA SOS ---
+  // --- Business entity filing (CA SOS / business license / FBN) ---
+  // A lead's entity name can come from several registries: an actual CA SOS
+  // filing, a city business-license record (owner/company on the license),
+  // or an FBN registration. Only label the card "CA SOS Filing" when SOS
+  // evidence actually exists — otherwise build the card from the evidence
+  // that produced the name, so a business-license-sourced entity is not
+  // presented as a Secretary of State filing.
   const evidenceSos = evidence?.ca_sos;
-  const sosFilingDate = evidenceSos?.initial_filing_date;
-  const sosStatus = evidenceSos?.status;
+  const sosFilingDate = firstDisplayValue(
+    evidenceSos?.initial_filing_date,
+    evidenceSos?.filing_date
+  );
+  const sosStatus = firstDisplayValue(evidenceSos?.status);
+  const sosEntityName = firstDisplayValue(evidenceSos?.entity_name);
+  const sosEntityNumber = firstDisplayValue(
+    evidenceSos?.entity_number,
+    evidenceSos?.entity_num,
+    evidenceSos?.record_num
+  );
+  const hasSosRecord = Boolean(
+    sosFilingDate || sosStatus || sosEntityName || sosEntityNumber
+  );
   const entityName =
-    restaurant.business_entity_name ??
-    restaurant.llc_name ??
-    evidenceSos?.entity_name;
+    restaurant.business_entity_name ?? restaurant.llc_name ?? sosEntityName;
 
-  if (sosFilingDate || sosStatus || entityName) {
+  if (hasSosRecord) {
+    const sosEntityType = firstDisplayValue(evidenceSos?.entity_type);
+    const sosStanding = firstDisplayValue(evidenceSos?.standing);
+    const sosDba = firstDisplayValue(evidenceSos?.dba_name);
+    const sosPurpose = firstDisplayValue(
+      evidenceSos?.purpose,
+      restaurant.business_description
+    );
+    const sosLatestSoi = firstDisplayValue(evidenceSos?.latest_soi_date);
+    const sosPrincipalAddress = firstDisplayValue(evidenceSos?.principal_address);
+    const sosFilingAgent = firstDisplayValue(evidenceSos?.filing_agent);
+    // Dedupe by name: SOI parses often repeat the same person per document.
+    const sosPeople = Array.from(
+      asRecordArray(evidenceSos?.people_from_documents)
+        .map((person) => ({
+          name: firstDisplayValue(person.name),
+          role: firstDisplayValue(person.role),
+        }))
+        .filter((person): person is { name: string; role: string | null } =>
+          Boolean(person.name)
+        )
+        .reduce(
+          (byName, person) =>
+            byName.has(person.name.toLowerCase())
+              ? byName
+              : byName.set(person.name.toLowerCase(), person),
+          new Map<string, { name: string; role: string | null }>()
+        )
+        .values()
+    ).slice(0, 3);
+    // "Good"/"Not Good Standing" defeats word-boundary badge matching
+    // ("not good standing" still contains "good standing"), so decide the
+    // tone here and hand StatusBadge an exact match.
+    const standingIsGood = sosStanding
+      ? /^good\b/i.test(sosStanding.trim())
+      : false;
+
     cards.push({
       type: "ca_sos",
       date: sosFilingDate || null,
@@ -4399,6 +4457,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {entityName}
             </p>
           )}
+          {sosDba && sosDba.toLowerCase() !== entityName?.toLowerCase() && (
+            <p className="text-[11px] text-gray-500 mb-1">DBA: {sosDba}</p>
+          )}
           <div className="flex items-center gap-2 flex-wrap text-xs">
             {sosStatus && (
               <StatusBadge
@@ -4407,26 +4468,298 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 warningValues={["suspended", "dissolved"]}
               />
             )}
-            {evidenceSos?.filing_date && evidenceSos.filing_date !== sosFilingDate && (
-              <span className="text-gray-500">
-                Filed: {formatDate(evidenceSos.filing_date)}
+            {sosStanding &&
+              sosStanding.toLowerCase() !== sosStatus?.toLowerCase() && (
+                <StatusBadge
+                  status={sosStanding}
+                  positiveValues={standingIsGood ? [sosStanding] : []}
+                  warningValues={standingIsGood ? [] : [sosStanding]}
+                />
+              )}
+            {sosEntityNumber && (
+              <span className="text-gray-900 font-medium font-mono">
+                {sosEntityNumber}
+              </span>
+            )}
+            {sosEntityType && (
+              <span className="inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700">
+                {sosEntityType}
               </span>
             )}
           </div>
-          {typeof evidenceSos?.principal_address === "string" && evidenceSos.principal_address && (
+          {sosPurpose && (
+            <p className="text-xs text-gray-600 mt-1 line-clamp-2">{sosPurpose}</p>
+          )}
+          {sosPrincipalAddress && (
             <p className="text-[11px] text-gray-500 mt-1">
-              {evidenceSos.principal_address}
+              {sosPrincipalAddress}
             </p>
           )}
-          {typeof evidenceSos?.filing_agent === "string" &&
-            evidenceSos.filing_agent !== "Good" && (
+          {sosPeople.length > 0 && (
+            <p className="text-[11px] text-gray-500 mt-0.5">
+              {sosPeople
+                .map((person) =>
+                  person.role ? `${person.name} (${person.role})` : person.name
+                )
+                .join(" · ")}
+            </p>
+          )}
+          {/* "Good" guards a legacy data bug where standing leaked into filing_agent. */}
+          {sosFilingAgent &&
+            sosFilingAgent !== "Good" &&
+            !sosPeople.some(
+              (person) =>
+                person.name.toLowerCase() === sosFilingAgent.toLowerCase()
+            ) && (
               <p className="text-[11px] text-gray-500 mt-0.5">
-                Filing Agent: {evidenceSos.filing_agent}
+                Filing Agent: {sosFilingAgent}
               </p>
             )}
+          {sosLatestSoi && (
+            <p className="text-[11px] text-gray-500 mt-0.5">
+              Latest Statement of Info: {formatDate(sosLatestSoi)}
+            </p>
+          )}
         </div>
       ),
     });
+  } else if (entityName) {
+    // collectBucketRecords flattens the payload's shape variants (array of
+    // records, single record, portal rows nested under `record`) into plain
+    // records; the lowercase field index then absorbs portal casing
+    // differences (`Business_Name` vs `business_name`).
+    const licenseRecord =
+      collectBucketRecords(evidence?.business_license).find(
+        // A negative probe ("we looked, found nothing") is not a filing.
+        (record) => record.found !== false && record.found !== "false"
+      ) ?? null;
+    const fbnRaw = toRecordValue(evidence?.fbn_filing);
+    const fbnRecord = fbnRaw
+      ? toRecordValue(fbnRaw.la_county_fbn) ?? fbnRaw
+      : null;
+
+    if (licenseRecord) {
+      const laCityData = toRecordValue(licenseRecord.la_city_data) ?? {};
+      const nestedLicense = asRecordArray(licenseRecord.licenses)[0] ?? {};
+      const mergedLicense = { ...laCityData, ...nestedLicense, ...licenseRecord };
+      const licenseFields = lowercaseFieldIndex(mergedLicense);
+      const licenseNumber = lookupAlias(licenseFields, [
+        "license_number",
+        "account_number",
+        "account_num",
+      ]);
+      const licenseType = lookupAlias(licenseFields, [
+        "license_type",
+        "business_type",
+        "naics_description",
+        "naics_code_description",
+        "business_description",
+        "description",
+      ]);
+      const licenseStatus = lookupAlias(licenseFields, [
+        "status",
+        "license_status",
+        "current_license_status",
+      ]);
+      const licenseDate = coerceEvidenceDate(
+        lookupAliasRaw(licenseFields, [
+          "application_date",
+          "issue_date",
+          "business_start_date",
+          "location_start_date",
+          "start_date",
+          "application_submitted_at",
+        ])
+      );
+      const licenseExpiration = coerceEvidenceDate(
+        lookupAliasRaw(licenseFields, [
+          "expiration_date",
+          "current_expire_date",
+          "expiry_date",
+        ])
+      );
+      const licenseBusinessName = lookupAlias(licenseFields, [
+        "business_name",
+        "dba",
+        "dba_name",
+      ]);
+      const ownerFirstName = lookupAlias(licenseFields, [
+        "principal_owner_first_name",
+      ]);
+      const ownerLastName = lookupAlias(licenseFields, [
+        "principal_owner_last_name",
+      ]);
+      const licenseOwner =
+        lookupAlias(licenseFields, [
+          "owner",
+          "owner_name",
+          "company_name",
+          "business_owner",
+          "principal_owner",
+        ]) ??
+        ([ownerFirstName, ownerLastName].filter(Boolean).join(" ") || null);
+      const composedStreet = [
+        lookupAlias(licenseFields, ["location_street_number"]),
+        lookupAlias(licenseFields, ["location_direction"]),
+        lookupAlias(licenseFields, ["location_street_name"]),
+        lookupAlias(licenseFields, ["location_street_type"]),
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const licenseAddress =
+        addressFromRecord(mergedLicense, [
+          "address",
+          "street_address",
+          "business_address",
+        ]) ??
+        (composedStreet
+          ? [
+              composedStreet,
+              lookupAlias(licenseFields, ["location_city", "city"]),
+              lookupAlias(licenseFields, ["location_state", "state"]),
+              lookupAlias(licenseFields, ["location_zip_code", "zip_code", "zip"]),
+            ]
+              .filter(Boolean)
+              .join(", ")
+          : null);
+      const licensePortal = formatPortalLabel(
+        licenseRecord.source_portal ?? laCityData.source_portal
+      );
+
+      cards.push({
+        type: "business_entity",
+        date: licenseDate || null,
+        sortOrder: 0,
+        render: () => (
+          <div key="business-entity-license">
+            <CardHeader
+              icon={Store}
+              title="Business License Filing"
+              date={licenseDate}
+              link={sourceHeaderLink("business_license", licenseRecord)}
+            />
+            <p className="text-sm font-medium text-gray-900 mb-1">
+              {entityName}
+            </p>
+            {licenseBusinessName &&
+              licenseBusinessName.toLowerCase() !== entityName.toLowerCase() && (
+                <p className="text-[11px] text-gray-500 mb-1">
+                  Business name: {licenseBusinessName}
+                </p>
+              )}
+            <div className="flex items-center gap-2 flex-wrap text-xs">
+              {licenseStatus && (
+                <StatusBadge
+                  status={licenseStatus}
+                  positiveValues={["active", "issued", "approved"]}
+                  warningValues={["intake", "pending", "review", "expired"]}
+                />
+              )}
+              {licenseNumber && (
+                <span className="text-gray-900 font-medium font-mono">
+                  {licenseNumber}
+                </span>
+              )}
+              {licenseType && (
+                <span className="inline-flex items-center rounded-full border border-teal-100 bg-teal-50 px-1.5 py-0.5 text-[10px] text-teal-700">
+                  {licenseType}
+                </span>
+              )}
+              {licensePortal && (
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-600">
+                  {licensePortal}
+                </span>
+              )}
+            </div>
+            {licenseOwner &&
+              licenseOwner.toLowerCase() !== entityName.toLowerCase() && (
+                <p className="text-[11px] text-gray-500 mt-1">
+                  Owner: {licenseOwner}
+                </p>
+              )}
+            {licenseAddress && (
+              <p className="text-[11px] text-gray-500 mt-1">{licenseAddress}</p>
+            )}
+            {licenseExpiration && (
+              <p className="text-[11px] text-gray-500 mt-0.5">
+                Expires: {formatDate(licenseExpiration)}
+              </p>
+            )}
+          </div>
+        ),
+      });
+    } else {
+      // No registry record explains the name — render a generic registration
+      // card, borrowing FBN detail when that's what produced it.
+      const fbnBusinessName = fbnRecord
+        ? firstDisplayValue(fbnRecord.business_name)
+        : null;
+      const fbnOwner = fbnRecord
+        ? firstDisplayValue(fbnRecord.registered_owner, fbnRecord.owner_name)
+        : null;
+      const fbnNumber = fbnRecord
+        ? firstDisplayValue(fbnRecord.filing_number, fbnRecord.fbn_number)
+        : null;
+      const fbnStatus = fbnRecord ? firstDisplayValue(fbnRecord.status) : null;
+      const fbnFiledDate = fbnRecord
+        ? firstDisplayValue(fbnRecord.filed_date, fbnRecord.filing_date)
+        : null;
+      const registrationDba =
+        fbnBusinessName ?? firstDisplayValue(restaurant.dba_name);
+      const registrationPurpose = firstDisplayValue(
+        restaurant.business_description
+      );
+
+      cards.push({
+        type: "business_entity",
+        date: fbnFiledDate || null,
+        sortOrder: 0,
+        render: () => (
+          <div key="business-entity-generic">
+            <CardHeader
+              icon={FileText}
+              title="Business Registration"
+              date={fbnFiledDate}
+              link={fbnRecord ? sourceHeaderLink("fbn_filing", fbnRecord) : null}
+            />
+            <p className="text-sm font-medium text-gray-900 mb-1">
+              {entityName}
+            </p>
+            {registrationDba &&
+              registrationDba.toLowerCase() !== entityName.toLowerCase() && (
+                <p className="text-[11px] text-gray-500 mb-1">
+                  DBA: {registrationDba}
+                </p>
+              )}
+            <div className="flex items-center gap-2 flex-wrap text-xs">
+              {fbnStatus && (
+                <StatusBadge
+                  status={fbnStatus}
+                  positiveValues={["active", "filed"]}
+                  warningValues={["expired", "abandoned"]}
+                />
+              )}
+              {fbnNumber && (
+                <span className="text-gray-900 font-medium font-mono">
+                  {fbnNumber}
+                </span>
+              )}
+            </div>
+            {fbnOwner &&
+              fbnOwner.toLowerCase() !== entityName.toLowerCase() && (
+                <p className="text-[11px] text-gray-500 mt-1">
+                  Owner: {fbnOwner}
+                </p>
+              )}
+            {registrationPurpose && (
+              <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                {registrationPurpose}
+              </p>
+            )}
+          </div>
+        ),
+      });
+    }
   }
 
   // --- Press Coverage ---
