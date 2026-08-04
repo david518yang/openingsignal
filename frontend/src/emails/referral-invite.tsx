@@ -14,7 +14,8 @@ import {
 
 interface ReferralInviteProps {
   referrerEmail?: string;
-  referralUrl?: string;
+  /** Where the CTA sends the referred person — the Calendly demo booking page. */
+  demoUrl?: string;
   openPixelUrl?: string;
 }
 
@@ -23,7 +24,7 @@ const CALENDLY_URL =
 
 export default function ReferralInvite({
   referrerEmail = "colleague@company.com",
-  referralUrl = "https://www.openingsignal.com/sign-up?ref=referral",
+  demoUrl = CALENDLY_URL,
   openPixelUrl,
 }: ReferralInviteProps) {
   return (
@@ -45,8 +46,8 @@ export default function ReferralInvite({
           </Text>
 
           <Section style={ctaSection}>
-            <Button href={referralUrl} style={ctaButton}>
-              Sign Up to Try Free for a Month
+            <Button href={demoUrl} style={ctaButton}>
+              Book a demo to claim your first free month
             </Button>
           </Section>
 
@@ -54,10 +55,6 @@ export default function ReferralInvite({
             If you have any questions, feel free to reach out to{" "}
             <Link href="mailto:matt@openingsignal.com" style={link}>
               matt@openingsignal.com
-            </Link>{" "}
-            or book a demo{" "}
-            <Link href={CALENDLY_URL} style={link}>
-              here
             </Link>
             .
           </Text>

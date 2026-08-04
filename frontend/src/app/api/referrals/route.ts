@@ -5,6 +5,7 @@ import { createServerClient, createServiceRoleClient } from "@/lib/supabase-serv
 import { render } from "@react-email/components";
 import { getResendClient } from "@/lib/resend";
 import ReferralInvite from "@/emails/referral-invite";
+import { buildReferralDemoUrl } from "@/lib/demo-links";
 import { normalizeReferralStatus } from "@/lib/referrals";
 
 export const runtime = "nodejs";
@@ -147,10 +148,7 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
-    const appOrigin = origin.includes("localhost")
-      ? origin
-      : "https://www.openingsignal.com";
-    const referralUrl = `${appOrigin}/sign-up?ref=${referralToken}`;
+    const demoUrl = buildReferralDemoUrl(referralToken);
     const openPixelUrl = `${origin}/api/referrals/track?t=${referralToken}`;
     const referrerEmail = (profile.email || user.email || "").toLowerCase();
 
@@ -164,7 +162,7 @@ export async function POST(req: NextRequest) {
         const emailHtml = await render(
           ReferralInvite({
             referrerEmail: referrerEmail || "a colleague",
-            referralUrl,
+            demoUrl,
             openPixelUrl,
           })
         );
@@ -194,7 +192,7 @@ export async function POST(req: NextRequest) {
         ...referral,
         status: normalizeReferralStatus(referral.status) ?? "sent",
       },
-      referral_url: referralUrl,
+      referral_url: demoUrl,
     });
   } catch (error) {
     console.error("Referral creation error:", error);
