@@ -209,8 +209,8 @@ async function main() {
   const emailHtml = await render(
     React.createElement(ReferralInvite, {
       referrerEmail: "matt@openingsignal.com",
-      referralUrl:
-        "https://www.openingsignal.com/sign-up?ref=abcd1234abcd1234",
+      demoUrl:
+        "https://calendly.com/matt-openingsignal/openingsignal-demo-remote?utm_source=referral&utm_medium=email&utm_campaign=referral_invite&utm_content=abcd1234abcd1234",
       openPixelUrl:
         "https://www.openingsignal.com/api/referrals/track?t=abcd1234abcd1234",
     })

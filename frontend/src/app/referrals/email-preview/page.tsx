@@ -1,5 +1,6 @@
 import { render } from "@react-email/components";
 import ReferralInvite from "@/emails/referral-invite";
+import { buildReferralDemoUrl } from "@/lib/demo-links";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export default async function ReferralEmailPreviewPage() {
   const html = await render(
     ReferralInvite({
       referrerEmail: "matt@openingsignal.com",
-      referralUrl: "https://www.openingsignal.com/sign-up?ref=abcd1234abcd1234",
+      demoUrl: buildReferralDemoUrl("abcd1234abcd1234"),
       openPixelUrl: "https://www.openingsignal.com/api/referrals/track?t=abcd1234abcd1234",
     })
   );
