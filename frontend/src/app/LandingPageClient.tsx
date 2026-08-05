@@ -56,18 +56,28 @@ const customerLogos = [
     width: 1200,
   },
   {
-    alt: "SpotOn",
-    className: "h-[18px] sm:h-[26px]",
-    height: 378,
-    src: "/logos/spoton.png",
-    width: 1279,
+    alt: "DoorDash",
+    className: "h-[13px] sm:h-[18px]",
+    height: 225,
+    src: "/logos/doordash.png",
+    width: 1920,
   },
   {
-    alt: "Clover",
-    className: "h-[16px] sm:h-[23px]",
-    height: 625,
-    src: "/logos/clover.png",
-    width: 2560,
+    // Stacked mark + wordmark, so it is sized on the tall side of the strip:
+    // matching the horizontal wordmarks' height would shrink its type to
+    // nothing.
+    alt: "Shamrock Foods",
+    className: "h-[24px] sm:h-[32px]",
+    height: 973,
+    src: "/logos/shamrock.png",
+    width: 1316,
+  },
+  {
+    alt: "Shift4",
+    className: "h-[17px] sm:h-[24px]",
+    height: 87,
+    src: "/logos/shift4.png",
+    width: 407,
   },
   {
     alt: "Square",
@@ -92,9 +102,100 @@ const customerLogos = [
   },
 ];
 
+// Marquee speed. `HOVER_RATE` is a playback-rate multiplier, not a duration:
+// see the effect below for why the two cannot be swapped.
+const LOGO_MARQUEE_DURATION_MS = 22_000;
+const LOGO_MARQUEE_HOVER_RATE = 0.25;
+const LOGO_MARQUEE_RAMP_MS = 420;
+
+/**
+ * Drives the marquee through the Web Animations API instead of a CSS
+ * `animation`, purely so hovering can slow it down smoothly.
+ *
+ * A CSS animation's position is `(elapsed % duration) / duration`, so raising
+ * `animation-duration` on :hover re-divides the *same* elapsed time by a bigger
+ * number and the track teleports backwards mid-scroll. `playbackRate` changes
+ * the rate from wherever the animation currently is, so the strip eases into
+ * slow motion and back with no jump.
+ *
+ * Returns refs for the hover surface and the animated track.
+ */
+function useLogoMarquee() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const track = trackRef.current;
+    if (!container || !track) return;
+
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduceMotion || typeof track.animate !== "function") return;
+
+    const animation = track.animate(
+      [
+        { transform: "translate3d(0, 0, 0)" },
+        { transform: "translate3d(-50%, 0, 0)" },
+      ],
+      {
+        duration: LOGO_MARQUEE_DURATION_MS,
+        easing: "linear",
+        iterations: Infinity,
+      },
+    );
+
+    let frame = 0;
+    let rampStart = 0;
+    let rampFrom = 1;
+    let rampTo = 1;
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - rampStart) / LOGO_MARQUEE_RAMP_MS);
+      // easeOutCubic: most of the speed change lands early, so the strip reads
+      // as "catching itself" rather than gliding to a stop.
+      const eased = 1 - (1 - progress) ** 3;
+      animation.updatePlaybackRate(rampFrom + (rampTo - rampFrom) * eased);
+      frame = progress < 1 ? requestAnimationFrame(step) : 0;
+    };
+
+    const rampTo_ = (target: number) => {
+      if (frame) cancelAnimationFrame(frame);
+      rampFrom = animation.playbackRate;
+      rampTo = target;
+      rampStart = performance.now();
+      frame = requestAnimationFrame(step);
+    };
+
+    const slow = () => rampTo_(LOGO_MARQUEE_HOVER_RATE);
+    const restore = () => rampTo_(1);
+
+    // pointerenter/leave rather than mouseover: no re-fire as the pointer
+    // crosses the gaps between logos, and touch taps do not stick the strip
+    // in slow motion.
+    container.addEventListener("pointerenter", slow);
+    container.addEventListener("pointerleave", restore);
+    container.addEventListener("focusin", slow);
+    container.addEventListener("focusout", restore);
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      container.removeEventListener("pointerenter", slow);
+      container.removeEventListener("pointerleave", restore);
+      container.removeEventListener("focusin", slow);
+      container.removeEventListener("focusout", restore);
+      animation.cancel();
+    };
+  }, []);
+
+  return { containerRef, trackRef };
+}
+
 function CustomerLogoStrip() {
   // Duplicated so the marquee (-50% keyframe) loops seamlessly.
   const carouselLogos = [...customerLogos, ...customerLogos];
+  const { containerRef, trackRef } = useLogoMarquee();
 
   return (
     // Sits inside the hero card now, so it needs its own rule to separate it
@@ -103,11 +204,21 @@ function CustomerLogoStrip() {
       <p className="text-[10px] font-semibold uppercase tracking-normal text-[#756f63] sm:text-[11px]">
         Built for teams selling into restaurants
       </p>
-      <div className="logo-carousel relative w-full overflow-hidden py-1">
-        <div className="logo-carousel-track flex w-max items-center gap-x-6 sm:gap-x-8">
+      <div
+        className="logo-carousel relative w-full overflow-hidden py-1"
+        ref={containerRef}
+      >
+        <div
+          className="logo-carousel-track flex w-max items-center"
+          ref={trackRef}
+        >
           {carouselLogos.map((logo, index) => (
+            // The spacing is a trailing margin, not a flex `gap`: `gap` is only
+            // applied *between* items, so half a gap goes missing at the wrap
+            // point and translating -50% lands slightly off, hitching once per
+            // loop. A uniform right margin makes each half exactly 50%.
             <div
-              className="flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 transition duration-200 hover:opacity-100 sm:min-w-[5.7rem]"
+              className="mr-6 flex min-w-[4.75rem] shrink-0 items-center justify-center opacity-90 transition-opacity duration-200 hover:opacity-100 sm:mr-8 sm:min-w-[5.7rem]"
               key={`${logo.alt}-${index}`}
             >
               <Image
@@ -136,28 +247,11 @@ function CustomerLogoStrip() {
             );
           }
 
+          /* The scroll itself is driven from useLogoMarquee (Web Animations
+             API) so hover can ease the playback rate down without the track
+             jumping. Nothing to declare here but the paint hint. */
           .logo-carousel-track {
-            animation: logoMarquee 22s linear infinite;
-          }
-
-          .logo-carousel:hover .logo-carousel-track {
-            animation-duration: 58s;
-          }
-
-          @keyframes logoMarquee {
-            from {
-              transform: translate3d(0, 0, 0);
-            }
-            to {
-              transform: translate3d(-50%, 0, 0);
-            }
-          }
-
-          @media (prefers-reduced-motion: reduce) {
-            .logo-carousel-track {
-              animation: none;
-              transform: translate3d(0, 0, 0);
-            }
+            will-change: transform;
           }
         `}</style>
       </div>
@@ -246,7 +340,7 @@ function LiveCoverageBanner() {
             </span>{" "}
             <span className="sm:hidden">LA, OC, SD, SF + more</span>
             <span className="hidden sm:inline">
-              LA, OC, SD, SF, SJ, Seattle, NYC
+              LA, OC, SD, SF, SJ, Chicago, NYC
             </span>
           </span>
         </p>
