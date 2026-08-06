@@ -14,6 +14,7 @@ import {
   isOfficialYelpRecord,
   toCleanString,
 } from "@/lib/lead-summary";
+import { getLeadAnalysisFacts } from "@/lib/lead-analysis-facts";
 import { Badge } from "../ui/badge";
 import { Sparkles } from "lucide-react";
 
@@ -161,10 +162,17 @@ function getOpportunityTags(restaurant: Restaurant): SnapshotTag[] {
       const strength = toCleanString(
         asRecord(opportunity).signal_strength
       )?.toLowerCase();
+      // `timing_label` and `reason` are written on 417 of the 422 opportunity
+      // rows on visible prod leads and were being dropped on the floor. The
+      // reason is the part a rep can actually use in a call.
+      const timing = toCleanString(asRecord(opportunity).timing_label);
+      const reason = toCleanString(asRecord(opportunity).reason);
+      const title = [timing, reason].filter(Boolean).join(" — ") || undefined;
       return [
         {
           label,
           tone: strength === "strong" ? "green" : "blue",
+          title,
         },
       ];
     });
@@ -284,6 +292,7 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
       ? titleize(confidenceRaw)
       : null;
   const opportunityTags = getOpportunityTags(restaurant);
+  const analysisFacts = getLeadAnalysisFacts(restaurant);
 
   const tags: SnapshotTag[] = [
     { label: statusLabel, tone: getStatusTone(statusLabel) },
@@ -334,6 +343,24 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
         <div className="text-xs">
           <TruncatedBrief text={summary} />
         </div>
+
+        {analysisFacts.length > 0 && (
+          <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2.5">
+            {analysisFacts.map((fact, index) => (
+              <div key={`${fact.label}-${fact.value}-${index}`} className="min-w-0">
+                <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                  {fact.label}
+                </dt>
+                <dd
+                  className="truncate text-[11px] leading-snug text-slate-700"
+                  title={fact.detail ?? fact.value}
+                >
+                  {fact.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         {opportunityTags.length > 0 && (
           <div className="mt-2 flex items-center gap-1.5 min-w-0">

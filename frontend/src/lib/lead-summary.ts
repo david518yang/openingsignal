@@ -376,10 +376,14 @@ export function buildEvidenceBackedSummary(
   }
 
   if (evidenceSignals.length > 0) {
-    return `${name} is an active OpeningSignal lead${city} with ${evidenceSignals
+    // Describe the lead, not the product. Naming OpeningSignal here told the
+    // reader about our own pipeline instead of about the restaurant, and it
+    // read as boilerplate because every card that reached this branch got the
+    // identical sentence.
+    return `${name} is a ${type.toLowerCase()} lead${city} carrying ${evidenceSignals
       .slice(0, 3)
       .join(", ")
-      .toLowerCase()} evidence. The signal mix is enough to prioritize a closer review rather than treating it as a generic prospect.`;
+      .toLowerCase()} evidence. That signal mix puts it ahead of an unqualified prospect and is enough to justify a closer look.`;
   }
 
   return null;
@@ -415,12 +419,35 @@ function buildNeutralSummary(
 }
 
 /**
+ * A brief carries enough of the analyzer's own account to stand on its own.
+ *
+ * The old rule was a flat 220 characters, which discarded 877 of the 5,106
+ * briefs on display-eligible prod leads (2026-08-05) — including every
+ * deterministic single-filing brief the backend writes, the ones that name the
+ * permit, the record id and the filing date. Those are the most specific
+ * sentences we hold and they were being replaced by generic assembled copy.
+ *
+ * 140 characters or two sentences is where real customer prose starts. Below
+ * it, the stored text is nearly always an internal one-line note rather than a
+ * write-up, and the sanitizer catches most of those on its own.
+ */
+const SUBSTANTIVE_BRIEF_CHARS = 140;
+
+function isSubstantiveBrief(brief: string): boolean {
+  if (brief.length >= SUBSTANTIVE_BRIEF_CHARS) return true;
+  return (brief.match(/[.!?](?:\s|$)/g) ?? []).length >= 2;
+}
+
+/**
  * Precedence for the customer-facing summary:
  *
- *   1. `lead_analysis_json.brief` — only when it is substantial (>= 220 chars)
- *      AND survives the customer-text sanitizer.
- *   2. `buildEvidenceBackedSummary` — positive copy derived from real signals.
- *   3. `buildNeutralSummary` — always non-empty, always claim-free.
+ *   1. `lead_analysis_json.brief` when it survives the customer-text sanitizer
+ *      and is substantive — returned verbatim.
+ *   2. A short-but-clean brief, followed by the evidence-backed sentence when
+ *      one exists. The analyzer's words are never thrown away just for being
+ *      brief; they lead, and the derived copy corroborates.
+ *   3. `buildEvidenceBackedSummary` — positive copy derived from real signals.
+ *   4. `buildNeutralSummary` — always non-empty, always claim-free.
  *
  * `opening_estimate_json.reasoning` is deliberately NOT in this chain. It is
  * internal analyst scratch: it is where the "no positive evidence / assessed as
@@ -436,11 +463,16 @@ export function buildSummary(
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const brief = sanitizeCustomerAnalysisText(leadAnalysis.brief);
 
-  if (brief && brief.length >= 220) {
+  if (brief && isSubstantiveBrief(brief)) {
     return brief;
   }
 
   const evidenceBackedSummary = buildEvidenceBackedSummary(restaurant, evidenceSignals);
+
+  if (brief) {
+    return evidenceBackedSummary ? `${brief} ${evidenceBackedSummary}` : brief;
+  }
+
   if (evidenceBackedSummary) return evidenceBackedSummary;
 
   return buildNeutralSummary(restaurant, evidenceSignals, statusLabel);

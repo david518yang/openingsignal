@@ -28,7 +28,7 @@ function summaryFor(restaurant: Restaurant, statusLabel = "Pre-open"): string {
   return buildSummary(restaurant, getEvidenceSignals(restaurant), statusLabel);
 }
 
-/** Pad to clear the 220-char substantiality gate without changing meaning. */
+/** Pad well past the substantiality floor without changing meaning. */
 function pad(text: string): string {
   let out = text;
   while (out.length < 260) out = `${out} ${text}`;
@@ -172,12 +172,65 @@ describe("buildSummary — precedence", () => {
     assertCustomerSafe(summary);
   });
 
-  test("a short but clean brief is replaced, not rendered", () => {
-    // Below the 220-char substantiality gate: we prefer evidence-grounded copy
-    // over a one-line fragment.
-    const summary = summaryFor(withBrief("Coffee shop opening soon."));
-    assert.notEqual(summary, "Coffee shop opening soon.");
+  test("a short but clean brief still reaches the customer", () => {
+    // Regression: the old 220-char gate discarded 877 of 5,106 briefs on
+    // display-eligible prod leads, including every deterministic single-filing
+    // brief — the ones naming the permit, the record id and the filing date.
+    const brief = "Coffee shop opening soon.";
+    const summary = summaryFor(withBrief(brief));
+    assert.ok(summary.startsWith(brief), `analyzer copy must lead: ${summary}`);
     assertCustomerSafe(summary);
+  });
+
+  test("a short brief is corroborated by, not replaced with, derived copy", () => {
+    const brief = "Health plan check cleared for the kitchen build-out.";
+    const summary = summaryFor(
+      withBrief(brief, {
+        signal_abc_license: true,
+        evidence: {
+          abc_licenses: [
+            { license_number: "987654", status: "PENDING", applied_date: "03-Mar-2026" },
+          ],
+        },
+      } as Partial<Restaurant>)
+    );
+    assert.ok(summary.startsWith(brief));
+    assert.match(summary, /pending California ABC application/);
+  });
+
+  test("a two-sentence brief under 140 chars is substantive on its own", () => {
+    const brief = "Numb is a Sichuan concept on Valencia St. The build-out permit issued in June.";
+    assert.ok(brief.length < 140);
+    assert.equal(summaryFor(withBrief(brief)), brief);
+  });
+});
+
+describe("buildSummary — the product never names itself", () => {
+  // David, 2026-08-05: briefs read "… is an active OpeningSignal lead in …".
+  // A card describes the restaurant; it never describes our pipeline.
+  test("derived copy describes the lead, not OpeningSignal", () => {
+    const summary = summaryFor(
+      lead({
+        signal_building_permit: true,
+        signal_sos: true,
+        evidence: { ca_sos: { entity_number: "C1234567" } },
+      } as Partial<Restaurant>)
+    );
+    assert.ok(!/OpeningSignal/i.test(summary), `product name leaked: ${summary}`);
+    assert.match(summary, /evidence/i);
+  });
+
+  test("no summary path can mention the product", () => {
+    const cases: Restaurant[] = [
+      lead(),
+      lead({ restaurant_type: "cafe" }),
+      lead({ signal_sos: true, evidence: { ca_sos: { entity_number: "C1" } } } as Partial<Restaurant>),
+      withBrief("Short one."),
+      withBrief(pad("A perfectly good write-up about a restaurant.")),
+    ];
+    for (const restaurant of cases) {
+      assert.ok(!/OpeningSignal/i.test(summaryFor(restaurant)));
+    }
   });
 });
 
