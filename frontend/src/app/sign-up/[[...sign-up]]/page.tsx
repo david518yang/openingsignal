@@ -12,21 +12,17 @@ import { SignUpForm } from "@/components/signup-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 import {
   captureSignUpUnlockFromWindow,
-  readStoredReferralRef,
   type SignUpUnlockReason,
 } from "@/lib/signup-access";
-import { isReferralToken } from "@/lib/referrals";
 
 function SignUpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const teamCode = searchParams.get("team");
-  const refToken = searchParams.get("ref");
   const [isChecking, setIsChecking] = useState(true);
   const [unlockReason, setUnlockReason] = useState<SignUpUnlockReason | null | undefined>(
     undefined
   );
-  const [referrerEmail, setReferrerEmail] = useState<string | null>(null);
 
   // Capture unlock before MixpanelProvider's useEffect strips `ref` from the URL.
   useLayoutEffect(() => {
@@ -108,25 +104,6 @@ function SignUpContent() {
 
     checkSession();
 
-    // Validate referral token and show referrer attribution only
-    const storedRef = readStoredReferralRef();
-    const referralForBanner =
-      (isReferralToken(refToken) && refToken) ||
-      (isReferralToken(storedRef) && storedRef);
-
-    if (referralForBanner) {
-      fetch(`/api/referrals/validate?token=${referralForBanner}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.valid && typeof data.referrer_email === "string") {
-            setReferrerEmail(data.referrer_email);
-          } else if (data.valid) {
-            setReferrerEmail("a colleague");
-          }
-        })
-        .catch(() => {});
-    }
-
     // Listen for auth changes
     const supabase = getSupabaseClient();
     if (!supabase) return;
@@ -156,7 +133,7 @@ function SignUpContent() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, [router, teamCode, refToken, unlockReason]);
+  }, [router, teamCode, unlockReason]);
 
   if (isChecking || unlockReason === undefined) {
     return <AuthLoading />;
@@ -164,11 +141,6 @@ function SignUpContent() {
 
   return (
     <AuthShell>
-      {referrerEmail && (
-        <div className="mb-4 rounded-surface border border-slate-200 bg-slate-50 px-4 py-3 text-center text-sm text-slate-700">
-          Referred by {referrerEmail}
-        </div>
-      )}
       <SignUpForm />
     </AuthShell>
   );
