@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useLayoutEffect } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   getPostAuthRedirectResult,
@@ -10,6 +10,12 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
+import {
+  captureSignUpUnlockFromWindow,
+  readStoredReferralRef,
+  type SignUpUnlockReason,
+} from "@/lib/signup-access";
+import { isReferralToken } from "@/lib/referrals";
 
 function SignUpContent() {
   const router = useRouter();
@@ -17,7 +23,15 @@ function SignUpContent() {
   const teamCode = searchParams.get("team");
   const refToken = searchParams.get("ref");
   const [isChecking, setIsChecking] = useState(true);
+  const [unlockReason, setUnlockReason] = useState<SignUpUnlockReason | null | undefined>(
+    undefined
+  );
   const [referrerEmail, setReferrerEmail] = useState<string | null>(null);
+
+  // Capture unlock before MixpanelProvider's useEffect strips `ref` from the URL.
+  useLayoutEffect(() => {
+    setUnlockReason(captureSignUpUnlockFromWindow());
+  }, []);
 
   // Function to attempt to join team
   const attemptJoinTeam = async (accessToken: string) => {
@@ -47,9 +61,15 @@ function SignUpContent() {
   };
 
   useEffect(() => {
+    if (unlockReason === undefined) return;
+
     const checkSession = async () => {
       const supabase = getSupabaseClient();
       if (!supabase) {
+        if (!unlockReason) {
+          router.replace("/sign-in");
+          return;
+        }
         setIsChecking(false);
         return;
       }
@@ -73,11 +93,13 @@ function SignUpContent() {
 
         await handlePostSignupRedirect(profile);
         // Don't set isChecking to false - keep showing loading while redirecting
-      } else if (!teamCode) {
-        // Self-serve signup is closed. Accounts are created on sales-led
-        // flows only: team invites (?team=) render this page, and Stripe
-        // payment links create accounts on /checkout/activate. Everyone else
-        // books a demo from the landing page or signs in.
+      } else if (!unlockReason) {
+        // Self-serve signup is closed. Unlock via:
+        // - ?team= (team invite)
+        // - ?utm_source=demo (Matt's post-demo share link)
+        // - ?ref= (referral token emailed after outreach)
+        // Everyone else books a demo from the landing page or signs in.
+        // Stripe payment links still create accounts on /checkout/activate.
         router.replace("/sign-in");
       } else {
         setIsChecking(false);
@@ -87,8 +109,13 @@ function SignUpContent() {
     checkSession();
 
     // Validate referral token and show referrer attribution only
-    if (refToken && /^[0-9a-f]{16}$/.test(refToken)) {
-      fetch(`/api/referrals/validate?token=${refToken}`)
+    const storedRef = readStoredReferralRef();
+    const referralForBanner =
+      (isReferralToken(refToken) && refToken) ||
+      (isReferralToken(storedRef) && storedRef);
+
+    if (referralForBanner) {
+      fetch(`/api/referrals/validate?token=${referralForBanner}`)
         .then((res) => res.json())
         .then((data) => {
           if (data.valid && typeof data.referrer_email === "string") {
@@ -106,7 +133,7 @@ function SignUpContent() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session) {
         setIsChecking(true);
 
@@ -129,9 +156,9 @@ function SignUpContent() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, [router, teamCode]);
+  }, [router, teamCode, refToken, unlockReason]);
 
-  if (isChecking) {
+  if (isChecking || unlockReason === undefined) {
     return <AuthLoading />;
   }
 

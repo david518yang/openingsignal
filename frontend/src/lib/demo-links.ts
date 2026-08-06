@@ -1,3 +1,6 @@
+import { absoluteUrl } from "./site-metadata";
+import { DEMO_SIGNUP_UTM_SOURCE } from "./signup-access";
+
 export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
 
@@ -12,5 +15,40 @@ export function buildReferralDemoUrl(referralToken: string): string {
   url.searchParams.set("utm_medium", "email");
   url.searchParams.set("utm_campaign", "referral_invite");
   url.searchParams.set("utm_content", referralToken);
+  return url.toString();
+}
+
+/**
+ * Controlled post-demo account creation link for Matt to share after a call.
+ * Not linked from marketing CTAs — public entry stays Calendly.
+ *
+ * Example: https://www.openingsignal.com/sign-up?utm_source=demo&utm_medium=sales&utm_campaign=matt_demo
+ */
+export function buildDemoSignupUrl(options?: {
+  medium?: string;
+  campaign?: string;
+  content?: string;
+}): string {
+  const url = new URL(absoluteUrl("/sign-up"));
+  url.searchParams.set("utm_source", DEMO_SIGNUP_UTM_SOURCE);
+  url.searchParams.set("utm_medium", options?.medium ?? "sales");
+  url.searchParams.set("utm_campaign", options?.campaign ?? "matt_demo");
+  if (options?.content) {
+    url.searchParams.set("utm_content", options.content);
+  }
+  return url.toString();
+}
+
+/**
+ * Optional: email a specific prospect a referral-gated signup after the demo.
+ * Prefer buildDemoSignupUrl for Matt's reusable link; use this when attribution
+ * should tie back to a referral row.
+ */
+export function buildReferralSignupUrl(referralToken: string): string {
+  const url = new URL(absoluteUrl("/sign-up"));
+  url.searchParams.set("ref", referralToken);
+  url.searchParams.set("utm_source", "referral");
+  url.searchParams.set("utm_medium", "email");
+  url.searchParams.set("utm_campaign", "referral_signup");
   return url.toString();
 }
