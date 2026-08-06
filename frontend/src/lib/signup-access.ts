@@ -89,12 +89,3 @@ export function readSignUpUnlock(): string | null {
     return null;
   }
 }
-
-export function readStoredReferralRef(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return localStorage.getItem("os_ref");
-  } catch {
-    return null;
-  }
-}
