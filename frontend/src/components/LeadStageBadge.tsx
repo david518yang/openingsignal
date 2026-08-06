@@ -103,6 +103,17 @@ function isUserFacingBadge(badge: LeadBadge): boolean {
   return true;
 }
 
+/** True when LeadStageBadgeRow would render at least one chip for these
+ *  badges. Gates that decide whether to render a section around the row must
+ *  use this, not `badges.length` — the row filters internal-quality labels,
+ *  stale window badges and primary-kind badges, so a non-empty array can
+ *  still render nothing. */
+export function hasVisibleLeadStageBadges(badges?: LeadBadge[] | null): boolean {
+  if (!badges || badges.length === 0) return false;
+  const visible = badges.filter(isUserFacingBadge);
+  return visible.some((b) => b.kind === 'coverage' || b.kind === 'signal');
+}
+
 /** Render coverage and source-signal chips. Primary timing badges stay out of lead cards. */
 export function LeadStageBadgeRow({
   badges,

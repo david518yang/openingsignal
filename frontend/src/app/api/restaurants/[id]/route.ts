@@ -807,6 +807,12 @@ const URL_CLAIM_PRIORITY = [
   "web_research",
 ];
 
+/** Sources whose bare presence is itself a signal downstream —
+ *  opening-estimate and lead-summary read `evidence.google_maps` to build the
+ *  status pill and the "Google listing" signal, so even a URL-only payload
+ *  must survive. These still claim their URLs; they are never dropped. */
+const URL_CLAIM_NEVER_DROP = new Set(["google_maps"]);
+
 /** Payload keys that hold the record's own link rather than a fact about it. */
 const EVIDENCE_URL_KEYS = [
   "url", "source_url", "article_url", "profile_url", "detail_url", "link",
@@ -842,9 +848,15 @@ function evidenceUrlsOf(payload: unknown): string[] {
       return;
     }
     if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
     for (const key of EVIDENCE_URL_KEYS) {
-      const url = normalizeEvidenceUrl((value as Record<string, unknown>)[key]);
+      const url = normalizeEvidenceUrl(record[key]);
       if (url && urls.indexOf(url) === -1) urls.push(url);
+    }
+    // Links usually live one level down (normalized.cards[], profile blocks),
+    // so claiming must walk nested objects too, not just arrays.
+    for (const child of Object.values(record)) {
+      if (child && typeof child === "object") visit(child);
     }
   };
   visit(payload);
@@ -880,7 +892,11 @@ function dropDuplicateUrlOnlyCards(merged: Record<string, unknown>): void {
     const urls = evidenceUrlsOf(payload);
     if (urls.length === 0) continue;
     const everyUrlAlreadyClaimed = urls.every((url) => claimed.has(url));
-    if (everyUrlAlreadyClaimed && !hasContentBeyondUrl(payload)) {
+    if (
+      everyUrlAlreadyClaimed &&
+      !URL_CLAIM_NEVER_DROP.has(source) &&
+      !hasContentBeyondUrl(payload)
+    ) {
       delete merged[source];
       continue;
     }

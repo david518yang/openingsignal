@@ -12,10 +12,11 @@ import { cn } from "@/lib/utils";
 import { stripRevokedEvidence } from "@/lib/evidence-revocation";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
+import { cleanEstablishmentType } from "@/lib/lead-summary";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { RestaurantEmails } from "../RestaurantEmails";
-import { LeadStageBadgeRow } from "../LeadStageBadge";
+import { LeadStageBadgeRow, hasVisibleLeadStageBadges } from "../LeadStageBadge";
 import { normalizeEmails } from "@/lib/restaurant-contacts";
 import {
   formatDate,
@@ -6645,16 +6646,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // has none of it the card does not render at all.
   const restaurantEmails = normalizeEmails(restaurant.emails);
   const hasBizDesc = Boolean(restaurant.business_description);
-  const hasBadges =
-    Array.isArray(restaurant.display_badges) &&
-    restaurant.display_badges.length > 0;
+  // Gate on what the badge row will actually render, not the raw array —
+  // LeadStageBadgeRow filters internal-quality and stale badges, so a
+  // non-empty display_badges can still render nothing.
+  const hasBadges = hasVisibleLeadStageBadges(restaurant.display_badges);
   // Mirror the lead card: the analyst's establishment label is more specific
-  // than the coarse `restaurant_type` column, so it leads.
+  // than the coarse `restaurant_type` column, so it leads. Both run through
+  // cleanEstablishmentType — the analyzer writes its own uncertainty
+  // ("Unknown - no evidence") into the label field.
   const conceptLabel =
-    firstDisplayValue(restaurant.lead_analysis_json?.establishment_type_label) ??
-    (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
-      ? restaurant.restaurant_type
-      : null);
+    cleanEstablishmentType(restaurant.lead_analysis_json?.establishment_type_label) ??
+    cleanEstablishmentType(restaurant.restaurant_type);
 
   if (restaurantEmails.length > 0 || hasBizDesc || hasBadges || conceptLabel) {
     cards.push({

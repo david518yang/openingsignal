@@ -9,6 +9,7 @@ import {
   LEAD_STATUS_MAP_COLORS,
 } from "../lib/lead-status-style";
 import { hasMappableLocation } from "@/lib/location-quality";
+import { cleanEstablishmentType } from "@/lib/lead-summary";
 import { useMobile } from "../hooks/useMobile";
 import { Button } from "./ui/button";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -1166,9 +1167,11 @@ export function RestaurantMapView({
                               "Restaurant" only repeats what the map is for.
                               Pins carry no analysis, so they fall through. */}
                           {("lead_analysis_json" in r
-                            ? r.lead_analysis_json?.establishment_type_label
+                            ? cleanEstablishmentType(
+                                r.lead_analysis_json?.establishment_type_label
+                              )
                             : null) ||
-                            r.restaurant_type ||
+                            cleanEstablishmentType(r.restaurant_type) ||
                             "Restaurant"}
                         </div>
                       </div>

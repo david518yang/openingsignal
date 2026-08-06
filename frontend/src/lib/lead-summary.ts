@@ -247,7 +247,7 @@ function formatBriefDate(value: unknown): string | null {
  * customer sentence ("a pre-open unknown - no evidence lead in San Jose").
  * Treat those as absent so the caller falls back to a neutral noun.
  */
-function cleanEstablishmentType(value: unknown): string | null {
+export function cleanEstablishmentType(value: unknown): string | null {
   const label = toCleanString(value);
   if (!label) return null;
   if (/\b(unknown|unclear|unidentified|undetermined|n\/?a|tbd|none|not\s+\w+)\b/i.test(label)) {
