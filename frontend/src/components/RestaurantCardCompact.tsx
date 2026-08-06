@@ -385,7 +385,15 @@ export function RestaurantCardCompact({
   const fitTags = (() => {
     const tags: Array<{ label: string }> = [];
     const stageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
-    if (stageLabel) tags.push({ label: stageLabel });
+    // `development_stage: "pre_open"` formats to exactly the pill already
+    // shown on row 1 ("Pre Open") on 82% of leads. A chip that restates the
+    // status is a second chance to read the same fact, not a second fact.
+    if (
+      stageLabel &&
+      stageLabel.toLowerCase() !== statusPill.label.toLowerCase()
+    ) {
+      tags.push({ label: stageLabel });
+    }
     if (restaurant.has_alcohol_license) tags.push({ label: "Alcohol" });
     if (homeBasedBusiness) tags.push({ label: "Home-based" });
     return tags.slice(0, 3).map((tag) => ({

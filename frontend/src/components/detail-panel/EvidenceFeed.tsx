@@ -16,7 +16,7 @@ import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { RestaurantEmails } from "../RestaurantEmails";
 import { LeadStageBadgeRow } from "../LeadStageBadge";
-import { normalizeEmails, formatPhoneProvenance } from "@/lib/restaurant-contacts";
+import { normalizeEmails } from "@/lib/restaurant-contacts";
 import {
   formatDate,
   formatSnakeCaseLabel,
@@ -27,12 +27,17 @@ import {
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import {
+  aliasCandidates,
   aliasesForBucket,
   baseSource,
   bucketForSource,
   coerceEvidenceDate,
+  collectBucketRecords,
   evidenceTrustTier,
   isNonDisplaySource,
+  isPlainRecord,
+  lookupAliasRaw,
+  lowercaseFieldIndex,
   portalLabel,
   BUCKET_LABEL,
   type EvidenceBucket,
@@ -119,6 +124,25 @@ const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
   "glendale_energov",
   "job_postings",
 ]);
+
+/**
+ * Which section a card belongs to — the one place the split is decided.
+ *
+ * A bucketed `nashville_building_permits_issued` is the same kind of record as
+ * the hand-written `building_permits` above, so by rights the two should be
+ * sectioned by their bucket rather than by whether anyone wrote a card for the
+ * portal. They are not, and deliberately so: `RestaurantTimeline` builds its
+ * dots from 22 hand-written evidence keys and has no bucketed lane, so a
+ * bucketed regulatory record appears there NOWHERE. Filtering those cards out
+ * of this feed would not move them to the Timeline — it would delete them from
+ * the panel outright, undoing the fallback renderer that put them on screen.
+ *
+ * So bucketed cards stay in the Evidence feed. Giving the Timeline a bucketed
+ * lane is the prerequisite for making the rule bucket-aware here.
+ */
+function isTimelineEventCard(type: string): boolean {
+  return TIMELINE_EVENT_CARD_TYPES.has(type);
+}
 
 type CanonicalEvidenceSource = Record<string, unknown> | null;
 
@@ -1477,62 +1501,15 @@ const BUCKET_SORT_ORDER: Record<EvidenceBucket, number> = {
   press_media: 3, tenant_directory: 4, social: 5, web_presence: 6, other: 7,
 };
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-/** Case-insensitive field index — portals disagree on casing (`Date_Issued`
- *  vs `date_issued`), so index once per record and probe lowercased. */
-function lowercaseFieldIndex(
-  record: Record<string, unknown>
-): Map<string, unknown> {
-  const index = new Map<string, unknown>();
-  for (const [key, value] of Object.entries(record)) {
-    index.set(key.toLowerCase(), value);
-  }
-  return index;
-}
-
-/** First alias present on the record, as raw value — date coercion needs to
- *  see numbers, so stringification happens at the call site. */
-function lookupAliasRaw(index: Map<string, unknown>, keys: string[]): unknown {
-  for (const key of keys) {
-    const value = index.get(key.toLowerCase());
-    if (value !== null && value !== undefined && value !== "") return value;
-  }
-  return null;
-}
-
+/** First alias whose value can be shown as text. */
 function lookupAlias(index: Map<string, unknown>, keys: string[]): string | null {
   for (const key of keys) {
-    const value = toDisplayValue(index.get(key.toLowerCase()));
-    if (value) return value;
-  }
-  return null;
-}
-
-/** Sub-record arrays a payload may wrap its real rows in. */
-const BUCKET_ROW_KEYS = ["license_rows", "permits", "records", "rows", "items"];
-
-function collectBucketRecords(payload: unknown): Record<string, unknown>[] {
-  if (Array.isArray(payload)) {
-    return payload.filter(isPlainRecord).slice(0, 3);
-  }
-  if (!isPlainRecord(payload)) return [];
-  const merged = isPlainRecord(payload.record)
-    ? { ...payload, ...payload.record }
-    : payload;
-  for (const key of BUCKET_ROW_KEYS) {
-    const rows = merged[key];
-    if (Array.isArray(rows) && rows.some(isPlainRecord)) {
-      const { [key]: _rows, ...parent } = merged;
-      return rows
-        .filter(isPlainRecord)
-        .slice(0, 3)
-        .map((row) => ({ ...parent, ...row }));
+    for (const candidate of aliasCandidates(index, key)) {
+      const value = toDisplayValue(candidate);
+      if (value) return value;
     }
   }
-  return [merged];
+  return null;
 }
 
 function bucketedRecordUrl(source: string, record: Record<string, unknown>): string | null {
@@ -1575,14 +1552,13 @@ function normalizeBucketedRecord(
   const description = lookupAlias(fields, aliases.description);
   const actor = lookupAlias(fields, aliases.actor);
 
-  // Nothing worth a card — a bare `{found: true, freshness_state: "fresh"}`
-  // stub would otherwise render an empty box.
-  if (!headline && !identifier && !date && !description) return null;
-
-  const address = addressFromRecord(record, [
+  const rawAddress = addressFromRecord(record, [
     "address", "site_location", "work_location", "facility_address",
     "street_address", "formatted_address", "resolved_address", "location",
   ]);
+  // A commercial-real-estate listing headlines its own address. Printing it
+  // twice reads as two facts.
+  const address = rawAddress && rawAddress === headline ? null : rawAddress;
 
   const chips = compactRegulatoryChips([
     record.permit_type ? { label: String(record.permit_type), tone: "slate" } : null,
@@ -1592,6 +1568,39 @@ function normalizeBucketedRecord(
     record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
     record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
   ]);
+
+  // Quantities the hand-written LA permit path already shows. A long-tail
+  // portal publishes the same facts under its own field names.
+  const metrics = compactRegulatoryMetrics([
+    (() => {
+      const valuation = formatCurrency(
+        lookupAliasRaw(fields, [
+          "const_cost", "valuation", "project_valuation",
+          "estimated_value", "job_value", "award_amount",
+        ])
+      );
+      return valuation ? { label: "Valuation", value: valuation, tone: "green" as const } : null;
+    })(),
+    (() => {
+      const size = formatNumberLabel(
+        lookupAliasRaw(fields, ["square_footage", "size_sqft", "sqft"]),
+        "sq ft"
+      );
+      return size ? { label: "Size", value: size } : null;
+    })(),
+  ]);
+
+  // Nothing worth a card — a bare `{found: true, freshness_state: "fresh"}`
+  // stub would otherwise render an empty box. This gate matches
+  // `isRegulatoryEvidenceRenderable` field for field; anything narrower
+  // silently discards rows the renderer would have drawn fine, because a
+  // status, an address or a chip is a fact too.
+  if (
+    !headline && !identifier && !date && !description &&
+    !status && !actor && !address && chips.length === 0 && metrics.length === 0
+  ) {
+    return null;
+  }
 
   const url = bucketedRecordUrl(source, record);
 
@@ -1613,6 +1622,7 @@ function normalizeBucketedRecord(
     actorLabel: aliases.actorLabel,
     actor,
     chips,
+    metrics,
     leadName,
     // No URL for this portal? Still name it, so the reader knows the issuer.
     // With a URL the portal name becomes the link; without one it still gets
@@ -1620,6 +1630,18 @@ function normalizeBucketedRecord(
     secondaryMeta: url ? undefined : [portal],
     links: url ? [{ label: portal, url }] : undefined,
   };
+}
+
+/** What the reader actually sees on a ledger row. Two rows that agree on every
+ *  one of these are the same row twice, whatever differs in the raw payload. */
+function renderedRegulatoryFingerprint(item: NormalizedRegulatoryEvidence): string {
+  return JSON.stringify([
+    item.title, item.identifier, item.status, item.date, item.headline,
+    item.description, item.address, item.actor,
+    item.chips?.map((chip) => chip.label) ?? [],
+    item.metrics?.map((metric) => `${metric.label}:${metric.value}`) ?? [],
+    item.links?.map((link) => link.url) ?? [],
+  ]);
 }
 
 /** Push a card for every evidence key with no hand-written branch. */
@@ -1634,8 +1656,16 @@ function pushBucketedCards(
     if (HANDWRITTEN_EVIDENCE_KEYS.has(baseSource(key))) continue;
     if (isNonDisplaySource(key)) continue;
     const bucket = bucketForSource(key);
+    // Portals repeat a row per joined child record — every `license_rows`
+    // payload we sampled from `tn_abc_rlps_licenses` carried the same licence
+    // three times. Keep the first of each rendered shape.
+    const seen = new Set<string>();
     collectBucketRecords(payload).forEach((record, index) => {
       const item = normalizeBucketedRecord(key, record, index, leadName);
+      if (!item) return;
+      const fingerprint = renderedRegulatoryFingerprint(item);
+      if (seen.has(fingerprint)) return;
+      seen.add(fingerprint);
       pushRegulatoryCard(cards, item, BUCKET_SORT_ORDER[bucket]);
     });
   }
@@ -4129,9 +4159,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     evidenceSos?.entity_num,
     evidenceSos?.record_num
   );
-  const hasSosRecord = Boolean(
-    sosFilingDate || sosStatus || sosEntityName || sosEntityNumber
-  );
+  // A failed lookup still writes a `ca_sos` row, and its `status` field carries
+  // the probe's outcome rather than the entity's. 164 of 1,805 prod rows are
+  // failed lookups; 11 of those carried enough fields to draw a filing card,
+  // telling the reader "Active / Good Standing" about a company we never found.
+  const sosLookupFailed =
+    evidenceSos?.success === false ||
+    Boolean(firstDisplayValue(evidenceSos?.error));
+  const hasSosRecord =
+    !sosLookupFailed &&
+    Boolean(sosFilingDate || sosStatus || sosEntityName || sosEntityNumber);
   const entityName =
     restaurant.business_entity_name ?? restaurant.llc_name ?? sosEntityName;
 
@@ -6600,19 +6637,26 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   });
 
-  // --- Restaurant Info (phones, emails, description, tags) ---
+  // --- Restaurant Info (emails, description, concept, badges) ---
+  //
+  // Phones are NOT here: `DetailPanelPhoneNumbers` renders them six lines
+  // above this feed in the same panel, with provenance this card never had.
+  // Everything below is content the panel shows nowhere else, so when a lead
+  // has none of it the card does not render at all.
   const restaurantEmails = normalizeEmails(restaurant.emails);
-  const hasPhones =
-    Array.isArray(restaurant.phone_numbers) &&
-    restaurant.phone_numbers.length > 0;
   const hasBizDesc = Boolean(restaurant.business_description);
   const hasBadges =
     Array.isArray(restaurant.display_badges) &&
     restaurant.display_badges.length > 0;
-  const hasRestType =
-    restaurant.restaurant_type && restaurant.restaurant_type !== "unknown";
+  // Mirror the lead card: the analyst's establishment label is more specific
+  // than the coarse `restaurant_type` column, so it leads.
+  const conceptLabel =
+    firstDisplayValue(restaurant.lead_analysis_json?.establishment_type_label) ??
+    (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
+      ? restaurant.restaurant_type
+      : null);
 
-  if (hasPhones || restaurantEmails.length > 0 || hasBizDesc || hasBadges || hasRestType) {
+  if (restaurantEmails.length > 0 || hasBizDesc || hasBadges || conceptLabel) {
     cards.push({
       type: "restaurant_info",
       date: null,
@@ -6620,58 +6664,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       render: () => (
         <div key="restaurant-info" className="space-y-2">
           <CardHeader icon={Building2} title="Business Details" />
-
-          {hasPhones && (
-            <div className="space-y-1">
-              {(restaurant.phone_numbers as any[]).map(
-                (phone: any, idx: number) => {
-                  const phoneStr =
-                    typeof phone === "string"
-                      ? phone
-                      : typeof phone === "object" && phone?.number
-                        ? String(phone.number)
-                        : "";
-                  if (!phoneStr) return null;
-                  const phoneSource =
-                    phone && typeof phone === "object"
-                      ? formatPhoneProvenance({
-                          number: phoneStr,
-                          source:
-                            typeof phone.source === "string" ? phone.source : null,
-                          notes: typeof phone.notes === "string" ? phone.notes : null,
-                          person_name:
-                            typeof phone.person_name === "string"
-                              ? phone.person_name
-                              : null,
-                        })
-                      : null;
-                  const digits = phoneStr.replace(/\D/g, "");
-                  const display =
-                    digits.length === 10
-                      ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
-                      : digits.length === 11 && digits.startsWith("1")
-                        ? `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`
-                        : phoneStr;
-                  return (
-                    <div key={idx} className="space-y-0.5">
-                      <a
-                        href={`tel:${digits}`}
-                        className="flex items-center gap-1.5 text-xs text-blue-700 hover:underline"
-                      >
-                        <Phone className="w-3 h-3" />
-                        {display}
-                      </a>
-                      {phoneSource && (
-                        <p className="pl-4 text-[10px] text-slate-400">
-                          Source: {phoneSource}
-                        </p>
-                      )}
-                    </div>
-                  );
-                }
-              )}
-            </div>
-          )}
 
           {restaurantEmails.length > 0 && (
             <RestaurantEmails
@@ -6687,9 +6679,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           )}
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            {hasRestType && (
+            {conceptLabel && (
               <Badge variant="outline" className="text-[11px]">
-                {restaurant.restaurant_type}
+                {conceptLabel}
               </Badge>
             )}
             <LeadStageBadgeRow
@@ -7524,7 +7516,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   // — those are rendered on the RestaurantTimeline. The bottom Evidence feed
   // holds content-type sources (news articles, Instagram, web research, Yelp).
   const cards = buildEvidenceFeed(restaurant).filter(
-    (card) => !TIMELINE_EVENT_CARD_TYPES.has(card.type)
+    (card) => !isTimelineEventCard(card.type)
   );
 
   if (cards.length === 0) {

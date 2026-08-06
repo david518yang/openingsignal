@@ -1162,7 +1162,14 @@ export function RestaurantMapView({
                           {r.restaurant_name || r.dba_name || "Unknown"}
                         </div>
                         <div className="text-[9px] text-gray-500 truncate">
-                          {r.restaurant_type || "Restaurant"}
+                          {/* The analyst's label names the concept; the generic
+                              "Restaurant" only repeats what the map is for.
+                              Pins carry no analysis, so they fall through. */}
+                          {("lead_analysis_json" in r
+                            ? r.lead_analysis_json?.establishment_type_label
+                            : null) ||
+                            r.restaurant_type ||
+                            "Restaurant"}
                         </div>
                       </div>
                     ))}

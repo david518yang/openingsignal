@@ -6,8 +6,13 @@ import {
   baseSource,
   coerceEvidenceDate,
   bucketForSource,
+  collectBucketRecords,
+  lookupAliasRaw,
+  lowercaseFieldIndex,
   portalLabel,
   isNonDisplaySource,
+  strippedFieldKey,
+  BUCKET_ROW_KEYS,
   type EvidenceBucket,
 } from "@/components/detail-panel/evidenceSourceBuckets";
 
@@ -119,6 +124,33 @@ describe("isNonDisplaySource", () => {
   test("leaves real public evidence alone", () => {
     assert.equal(isNonDisplaySource("health_plan_check"), false);
     assert.equal(isNonDisplaySource("nashville_building_permits_issued"), false);
+  });
+
+  // Every `scc_*` source in staging on 2026-08-06 — all dated operator runs.
+  test("every dated Santa Clara operator run stays hidden", () => {
+    for (const source of [
+      "scc_territory_triage_20260724",
+      "scc_kill_retraction_20260728",
+      "scc_false_kill_reversal_20260724",
+      "scc_critical_status_fix_20260724",
+      "scc_bucket_correction_20260728",
+      "scc_press_source_restores_20260726",
+      "scc_visible_quality_20260724",
+      "scc_critical_status_fix_r3_20260724",
+    ]) {
+      assert.equal(isNonDisplaySource(source), true, `${source} must stay hidden`);
+    }
+  });
+
+  test("a bare `scc_` prefix no longer hides all of Santa Clara County", () => {
+    assert.equal(isNonDisplaySource("scc_food_plan_check"), false);
+    assert.equal(isNonDisplaySource("scc_building_permits"), false);
+  });
+
+  // 486 staging rows. The probe describes whoever held the address BEFORE this
+  // lead, so rendering it asserts something false about the business.
+  test("the address-predecessor probe is not evidence about this lead", () => {
+    assert.equal(isNonDisplaySource("serper_address_predecessor"), true);
   });
 });
 
@@ -238,6 +270,270 @@ describe("aliasesForBucket", () => {
     assert.ok(
       aliases.date.indexOf("date_issued") < aliases.date.indexOf("application_created_date"),
       "issuance must outrank application intake"
+    );
+  });
+
+  // `planning` publishes record_status on 101 prod rows ("Closed").
+  test("an Accela record_status counts as a status", () => {
+    assert.ok(aliasesForBucket("planning").status.includes("record_status"));
+    assert.ok(aliasesForBucket("building_permit").status.includes("record_status"));
+  });
+
+  // `decision` is the pipeline's own verdict — 751 of 793 prod values are
+  // "keep"/"kill"/"move_forward"/"admit_to_staging". It must never reach a
+  // status chip a customer reads.
+  test("the internal adjudication verdict is not a status", () => {
+    for (const bucket of [
+      "planning", "building_permit", "business_license", "press_media", "other",
+    ] as EvidenceBucket[]) {
+      assert.equal(
+        aliasesForBucket(bucket).status.includes("decision"),
+        false,
+        `${bucket} must not read \`decision\` as a status`
+      );
+    }
+  });
+
+  test("planning leads with the outcome date, not the intake date", () => {
+    const { date } = aliasesForBucket("planning");
+    assert.equal(date[0], "decision_date");
+    for (const field of ["close_date", "open_date", "hearing_date"]) {
+      assert.ok(date.includes(field), `missing ${field}`);
+    }
+    assert.ok(
+      date.indexOf("decision_date") < date.indexOf("application_date"),
+      "the decision must outrank the application"
+    );
+  });
+
+  // Real `planning` payload keys observed on prod.
+  test("planning names the applicant, and a licence names the owner", () => {
+    assert.ok(aliasesForBucket("planning").actor.includes("applicant"));
+    assert.ok(aliasesForBucket("business_license").actor.includes("owner"));
+    assert.ok(aliasesForBucket("business_entity").actor.includes("agent"));
+  });
+
+  // commercial_real_estate buckets to tenant_directory. 293 of 423 prod rows
+  // carry no business name at all — the property is the only headline there is.
+  test("a real-estate listing headlines the property when it has no name", () => {
+    const { headline, date } = aliasesForBucket("tenant_directory");
+    assert.ok(headline.includes("property"));
+    assert.ok(headline.includes("address"));
+    assert.ok(
+      headline.indexOf("business_name") < headline.indexOf("address"),
+      "a real business name must outrank the address"
+    );
+    assert.ok(date.includes("extracted_at"));
+  });
+
+  // The backend authors this line on 3,992 payloads and nothing rendered it.
+  test("the authored opening signal leads every description list", () => {
+    for (const bucket of [
+      "other", "building_permit", "tenant_directory", "press_media", "social",
+      "web_presence",
+    ] as EvidenceBucket[]) {
+      assert.equal(
+        aliasesForBucket(bucket).description[0],
+        "opening_signal",
+        `${bucket} must read opening_signal first`
+      );
+    }
+  });
+});
+
+/**
+ * A verbatim `tn_abc_rlps_licenses` payload from `restaurant_evidence_prod`
+ * (licence LBDWIO-DAV-2615861, collected 2026-05-13). Two things about it broke
+ * rendering: every field is camelCase, and the portal repeats the licence once
+ * per joined child row.
+ */
+const TN_ABC_PAYLOAD = {
+  agency: "Alcohol Licensing",
+  source: "tn_abc_rlps_licenses",
+  source_key: "tn_rlps_license:LBDWIO-DAV-2615861",
+  source_url: "https://rlpsmobile.abc.tn.gov/LicenseSearch/LicenseSearchIndex",
+  jurisdiction: "nashville_davidson",
+  license_rows: [
+    {
+      dba: null,
+      city: "NASHVILLE",
+      state: "TN",
+      county: "DAVIDSON",
+      address: "331 N  54TH AVE",
+      issueDate: "2026-05-13T16:27:49.663",
+      licenseType: "Liquor by the Drink",
+      businessName: "ANTOINETTE'S WINE SOCIAL, LLC",
+      effectiveDate: null,
+      licenseNumber: "LBDWIO-DAV-2615861",
+      licenseStatus: "Active",
+      licenseSubType: "Wine Only",
+      exipirationDate: "2027-05-13T00:00:00",
+    },
+    {
+      dba: null,
+      city: "NASHVILLE",
+      state: "TN",
+      county: "DAVIDSON",
+      address: "331 N  54TH AVE",
+      issueDate: "2026-05-13T16:27:49.663",
+      licenseType: "Liquor by the Drink",
+      businessName: "ANTOINETTE'S WINE SOCIAL, LLC",
+      effectiveDate: null,
+      licenseNumber: "LBDWIO-DAV-2615861",
+      licenseStatus: "Active",
+      licenseSubType: "Wine Only",
+      exipirationDate: "2027-05-13T00:00:00",
+    },
+  ],
+};
+
+describe("strippedFieldKey", () => {
+  test("casing and separators collapse to one key", () => {
+    assert.equal(strippedFieldKey("Date_Issued"), "dateissued");
+    assert.equal(strippedFieldKey("date_issued"), "dateissued");
+    assert.equal(strippedFieldKey("issueDate"), "issuedate");
+    assert.equal(strippedFieldKey("Permit__"), "permit");
+  });
+});
+
+describe("lowercaseFieldIndex", () => {
+  test("a camelCase portal field is reachable by its snake_case alias", () => {
+    const index = lowercaseFieldIndex(TN_ABC_PAYLOAD.license_rows[0]);
+    assert.equal(index.get("businessname"), "ANTOINETTE'S WINE SOCIAL, LLC");
+    assert.equal(index.get("licensenumber"), "LBDWIO-DAV-2615861");
+    assert.equal(index.get("issuedate"), "2026-05-13T16:27:49.663");
+    assert.equal(index.get("licensestatus"), "Active");
+  });
+
+  test("an exact lowercase key still outranks the stripped form", () => {
+    const index = lowercaseFieldIndex({
+      issue_date: "2026-01-02",
+      issueDate: "1999-01-01",
+    });
+    assert.equal(lookupAliasRaw(index, ["issue_date"]), "2026-01-02");
+  });
+});
+
+describe("bucketed alias resolution over a real tn_abc payload", () => {
+  const [record] = collectBucketRecords(TN_ABC_PAYLOAD);
+  const aliases = aliasesForBucket(bucketForSource("tn_abc_rlps_licenses"));
+  const index = lowercaseFieldIndex(record);
+
+  test("the payload's license_rows are unwrapped into records", () => {
+    assert.ok(record, "license_rows must produce a record");
+    // Parent context rides along, so the card can still name the portal.
+    assert.equal(record.jurisdiction, "nashville_davidson");
+  });
+
+  // Before the separator-insensitive index every one of these was null, so the
+  // record failed the renderer's gate and 62 of 88 Nashville licences vanished.
+  test("headline, identifier, status and date all resolve", () => {
+    assert.equal(lookupAliasRaw(index, aliases.headline), "ANTOINETTE'S WINE SOCIAL, LLC");
+    assert.equal(lookupAliasRaw(index, aliases.identifier), "LBDWIO-DAV-2615861");
+    assert.equal(lookupAliasRaw(index, aliases.status), "Active");
+    assert.equal(lookupAliasRaw(index, aliases.date), "2026-05-13T16:27:49.663");
+  });
+
+  test("the resolved date is renderable", () => {
+    const iso = coerceEvidenceDate(lookupAliasRaw(index, aliases.date));
+    assert.ok(iso);
+    assert.equal(Number.isNaN(new Date(iso).getTime()), false);
+  });
+
+  test("the portal's repeated rows render identically, so they can be deduped", () => {
+    const records = collectBucketRecords(TN_ABC_PAYLOAD);
+    assert.equal(records.length, 2);
+    assert.deepEqual(records[0], records[1]);
+  });
+});
+
+describe("BUCKET_ROW_KEYS", () => {
+  test("search results and fetched pages count as rows", () => {
+    assert.ok(BUCKET_ROW_KEYS.includes("results"));
+    assert.ok(BUCKET_ROW_KEYS.includes("pages"));
+  });
+
+  // near_matches are candidates a resolver already rejected as the WRONG
+  // business. Promoting them would render another company's filing on this lead.
+  test("rejected candidate lists are never promoted to rows", () => {
+    for (const key of ["near_matches", "listings", "urls"]) {
+      assert.equal(BUCKET_ROW_KEYS.includes(key), false, `${key} must not be a row key`);
+    }
+    const payload = {
+      business_name: "Real Lead",
+      near_matches: [{ business_name: "Someone Else Entirely" }],
+    };
+    const records = collectBucketRecords(payload);
+    assert.equal(records.length, 1);
+    assert.equal(records[0].business_name, "Real Lead");
+  });
+
+  test("a results array becomes one record per result", () => {
+    const records = collectBucketRecords({
+      source: "some_portal",
+      results: [{ title: "First" }, { title: "Second" }],
+    });
+    assert.equal(records.length, 2);
+    assert.equal(records[0].title, "First");
+    assert.equal(records[0].source, "some_portal");
+  });
+});
+
+describe("commercial_real_estate payloads", () => {
+  // Verbatim prod rows — the second carries no business name at all.
+  test("a titled LoopNet listing keeps its title and dates itself", () => {
+    const [record] = collectBucketRecords({
+      url: "https://www.loopnet.com/Listing/2525-N-Elston-Ave-Chicago-IL/40443809/",
+      title: "2525 N Elston Ave, Chicago, IL 60647 - Office/Retail for ...",
+      snippet: "The Bucktown Office/Retail Property at 2525 N Elston Ave is currently available.",
+      extracted_at: "2026-08-06T18:41:56.942902+00:00",
+      freshness_state: "fresh",
+    });
+    const aliases = aliasesForBucket(bucketForSource("commercial_real_estate"));
+    const index = lowercaseFieldIndex(record);
+    assert.equal(
+      lookupAliasRaw(index, aliases.headline),
+      "2525 N Elston Ave, Chicago, IL 60647 - Office/Retail for ..."
+    );
+    assert.equal(
+      lookupAliasRaw(index, aliases.date),
+      "2026-08-06T18:41:56.942902+00:00"
+    );
+  });
+
+  test("an untitled listing headlines the property instead of nothing", () => {
+    const [record] = collectBucketRecords({
+      property: "5077 N Lincoln Ave, Chicago, IL 60625",
+      snippet: "Retail Property For Sale",
+      _extracted_at: "2026-05-07T21:50:01.330128+00:00",
+    });
+    const aliases = aliasesForBucket(bucketForSource("commercial_real_estate"));
+    const index = lowercaseFieldIndex(record);
+    assert.equal(
+      lookupAliasRaw(index, aliases.headline),
+      "5077 N Lincoln Ave, Chicago, IL 60625"
+    );
+    // `_extracted_at` reaches the `extracted_at` alias via the stripped index.
+    assert.equal(
+      lookupAliasRaw(index, aliases.date),
+      "2026-05-07T21:50:01.330128+00:00"
+    );
+  });
+});
+
+describe("opening_signal", () => {
+  test("the authored summary is what a card describes itself with", () => {
+    const [record] = collectBucketRecords({
+      business_name: "Some Lead",
+      opening_signal:
+        "NYS SLA application received 2026-04-20; status: IntakeComplete; county: Nassau; Restaurant",
+      description: "generic portal boilerplate",
+    });
+    const aliases = aliasesForBucket("alcohol_license");
+    const index = lowercaseFieldIndex(record);
+    assert.equal(
+      lookupAliasRaw(index, aliases.description),
+      "NYS SLA application received 2026-04-20; status: IntakeComplete; county: Nassau; Restaurant"
     );
   });
 });
