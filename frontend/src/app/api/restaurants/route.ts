@@ -83,9 +83,13 @@ function normalizeRestaurantRow(
   // Normalize all array/JSON fields from DB — any of these can be null, a JSON string, or already parsed
   const emails = safeArray(row.emails);
   const phoneNumbers = normalizePhoneNumbers(row.phone_numbers);
+  // `restaurants_prod` has no `evidence` column — evidence lives in
+  // `restaurant_evidence_prod` and is joined only by the detail route. Reading
+  // `row.evidence` here implied the list carried evidence when it was always
+  // undefined. The list contributes `people` alone; evidence-derived contacts
+  // arrive when the detail panel hydrates.
   const people = collectNormalizedPersonContacts({
     people: (row as any)?.people,
-    evidence: row.evidence,
   });
   // Hide internal system/provenance tags from the user-facing API. See
   // src/lib/restaurant-tags.ts for the full hide list.
