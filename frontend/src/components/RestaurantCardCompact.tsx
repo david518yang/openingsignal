@@ -12,7 +12,6 @@ import {
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import { calculateSignalStrength, type SignalSource } from "@/lib/signal-strength";
-import { userFacingTags } from "@/lib/tag-filter";
 import {
   getRestaurantOperationalStatusPill,
 } from "@/lib/opening-estimate";
@@ -22,6 +21,7 @@ import {
 } from "@/lib/lead-status-style";
 import { PipelineStage } from "@/types/pipeline";
 import { PipelineStageBadge } from "./PipelineStageBadge";
+import { LeadStageBadgeRow } from "./LeadStageBadge";
 import { Badge } from "./ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import {
@@ -380,16 +380,14 @@ export function RestaurantCardCompact({
     return [type, truncatedAddress].filter(Boolean).join(" · ");
   })();
 
+  // Curated chips only — from lead_analysis_json and lead columns. Signal
+  // chips come from display_badges via LeadStageBadgeRow.
   const fitTags = (() => {
     const tags: Array<{ label: string }> = [];
     const stageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
     if (stageLabel) tags.push({ label: stageLabel });
     if (restaurant.has_alcohol_license) tags.push({ label: "Alcohol" });
     if (homeBasedBusiness) tags.push({ label: "Home-based" });
-    for (const t of userFacingTags(restaurant.tags)) {
-      if (tags.length >= 3) break;
-      tags.push({ label: t });
-    }
     return tags.slice(0, 3).map((tag) => ({
       ...tag,
       label:
@@ -463,6 +461,13 @@ export function RestaurantCardCompact({
         >
           {metaLine}
         </p>
+
+        {/* Row 2b: computed signal chips (coverage + up to 3 signals) */}
+        <LeadStageBadgeRow
+          badges={restaurant.display_badges}
+          maxSignals={3}
+          className="mt-1.5"
+        />
 
         {/* Row 3: contact — present or honestly absent */}
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">

@@ -15,6 +15,7 @@ import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { RestaurantEmails } from "../RestaurantEmails";
+import { LeadStageBadgeRow } from "../LeadStageBadge";
 import { normalizeEmails, formatPhoneProvenance } from "@/lib/restaurant-contacts";
 import {
   formatDate,
@@ -6605,12 +6606,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     Array.isArray(restaurant.phone_numbers) &&
     restaurant.phone_numbers.length > 0;
   const hasBizDesc = Boolean(restaurant.business_description);
-  const hasTags =
-    Array.isArray(restaurant.tags) && restaurant.tags.length > 0;
+  const hasBadges =
+    Array.isArray(restaurant.display_badges) &&
+    restaurant.display_badges.length > 0;
   const hasRestType =
     restaurant.restaurant_type && restaurant.restaurant_type !== "unknown";
 
-  if (hasPhones || restaurantEmails.length > 0 || hasBizDesc || hasTags || hasRestType) {
+  if (hasPhones || restaurantEmails.length > 0 || hasBizDesc || hasBadges || hasRestType) {
     cards.push({
       type: "restaurant_info",
       date: null,
@@ -6690,22 +6692,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 {restaurant.restaurant_type}
               </Badge>
             )}
-            {restaurant.concept_type &&
-              restaurant.concept_type !== restaurant.restaurant_type && (
-                <Badge variant="outline" className="text-[11px]">
-                  {restaurant.concept_type}
-                </Badge>
-              )}
-            {hasTags &&
-              (restaurant.tags as any[]).filter((t): t is string => typeof t === "string").map((tag, idx) => (
-                <Badge
-                  key={idx}
-                  variant="outline"
-                  className="text-[11px] bg-blue-50 text-blue-700 border-blue-200"
-                >
-                  {tag}
-                </Badge>
-              ))}
+            <LeadStageBadgeRow
+              badges={restaurant.display_badges}
+              maxSignals={3}
+              className="gap-1.5"
+            />
           </div>
         </div>
       ),
