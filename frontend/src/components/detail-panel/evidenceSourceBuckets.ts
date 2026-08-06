@@ -50,11 +50,21 @@ export const NON_DISPLAY_SOURCES: ReadonlySet<string> = new Set([
   // How discovery found the venue, not evidence about the venue.
   "osm_newly_added",
   "scout_v1",
+  // A Serper probe for whoever occupied the address BEFORE this lead. The row
+  // describes a different business, so rendering it as evidence about the lead
+  // asserts something false. 486 rows carry it in staging.
+  "serper_address_predecessor",
 ]);
 
-/** Researcher/operator overlay sources (`*_nathalia_*`, `keep_*`, `gt_vis_*`). */
+/** Researcher/operator overlay sources (`*_nathalia_*`, `keep_*`, `gt_vis_*`).
+ *
+ *  The Santa Clara County rule matches the dated operator runs only
+ *  (`scc_territory_triage_20260724`, `scc_kill_retraction_20260728` — all 8
+ *  observed `scc_*` sources end in `_YYYYMMDD`). A bare `^scc_` also hid every
+ *  real Santa Clara County portal we might ever mirror, e.g.
+ *  `scc_food_plan_check`. */
 const OPERATOR_OVERLAY_RE =
-  /_nathalia_|^keep_|^gt_vis_|^tier\d+_agent_|^scc_|^la_\d+zip_|^conejo_|_reapply_|^kiri_/i;
+  /_nathalia_|^keep_|^gt_vis_|^tier\d+_agent_|^scc_[a-z0-9_]+_\d{8}(_|$)|^la_\d+zip_|^conejo_|_reapply_|^kiri_/i;
 
 export function isNonDisplaySource(source: string): boolean {
   const base = baseSource(source);
@@ -175,12 +185,24 @@ const COMMON_DATE_ALIASES = [
   "file_date",
   "filing_date",
   "date_entered",
+  // Accela record lifecycle and hearing outcomes — the only dates several
+  // planning payloads carry (`planning` publishes open_date/close_date on 96
+  // and 85 rows respectively).
+  "decision_date",
+  "hearing_date",
+  "close_date",
+  "open_date",
   "first_published_at",
   "article_published_at",
   "published_at",
   "opening_date",
   "scraped_at",
 ];
+
+/** The backend's authored one-line summary of a row. Leads every description
+ *  list, so a card explains itself in our words before falling back to the
+ *  portal's own prose. */
+const OPENING_SIGNAL = "opening_signal";
 
 const COMMON_NAME_ALIASES = [
   "business_name",
@@ -215,10 +237,13 @@ const BASE_ALIASES: BucketFieldAliases = {
     "sr_number",
     "objectid",
   ],
-  status: ["normalized_status", "status", "official_status", "permit_status", "approval_status", "case_status", "standing", "opening_status", "results"],
+  status: ["normalized_status", "status", "official_status", "permit_status", "license_status", "approval_status", "case_status", "record_status", "standing", "opening_status", "results"],
   date: COMMON_DATE_ALIASES,
-  description: ["description", "summary", "short_notes", "snippet", "purpose", "work_description", "narrative", "item", "comments"],
-  actor: ["owner_name", "applicant_name", "requester", "contact", "business_owner", "contractor", "planner", "decision_maker", "case_manager"],
+  // `opening_signal` is the backend's authored one-line summary of why the row
+  // matters ("NYS SLA application received 2026-04-20; status: IntakeComplete").
+  // It is on 3,992 payloads and rendered nowhere before this, so it leads.
+  description: [OPENING_SIGNAL, "description", "summary", "short_notes", "snippet", "purpose", "work_description", "narrative", "item", "comments"],
+  actor: ["owner_name", "applicant_name", "requester", "contact", "business_owner", "contractor", "applicant", "owner", "agent", "planner", "decision_maker", "case_manager"],
   actorLabel: "Filed by",
 };
 
@@ -231,10 +256,15 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
   },
   alcohol_license: { actorLabel: "Licensee" },
   building_permit: {
-    description: ["purpose", "work_description", "description", "permit_type_description", "summary"],
+    description: [OPENING_SIGNAL, "purpose", "work_description", "description", "permit_type_description", "summary"],
     actorLabel: "Applicant",
   },
-  planning: { actorLabel: "Applicant" },
+  planning: {
+    // A planning record's meaningful date is the outcome — the decision, then
+    // the hearing, then the close of the case. Intake dates are the fallback.
+    date: ["decision_date", "hearing_date", "close_date", "open_date", ...COMMON_DATE_ALIASES],
+    actorLabel: "Applicant",
+  },
   business_license: {
     date: ["issue_date", "date_issued", "license_start_date", "start_date", "applied_date", "application_date", "application_created_date", "source_event_date", "scraped_at"],
     actorLabel: "Owner",
@@ -244,31 +274,140 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     actorLabel: "Awarded to",
   },
   tenant_directory: {
-    headline: ["business_name", "title", "name", "center_name"],
-    description: ["snippet", "summary", "description", "page_title"],
+    // `commercial_real_estate` listings often carry no business name at all —
+    // 293 of 423 prod rows. The property they describe IS the headline, so a
+    // LoopNet row reads "5077 N Lincoln Ave, Chicago, IL" instead of nothing.
+    headline: ["business_name", "title", "name", "center_name", "property", "address"],
+    description: [OPENING_SIGNAL, "snippet", "summary", "description", "page_title"],
+    // Broad-enrichment listings date themselves by when we pulled them.
+    date: [...COMMON_DATE_ALIASES, "extracted_at"],
     actorLabel: "Listed by",
   },
   press_media: {
     headline: ["article_title", "title", "headline", "name"],
     date: ["article_published_at", "published_at", "source_event_date", "fetched_at"],
-    description: ["summary", "snippet", "description", "narrative"],
+    description: [OPENING_SIGNAL, "summary", "snippet", "description", "narrative"],
     actorLabel: "Published by",
   },
   social: {
     headline: ["restaurant_name", "handle", "username", "name"],
     date: ["collected_at", "checked_at", "post_date", "taken_at"],
-    description: ["caption", "summary", "biography", "description"],
+    description: [OPENING_SIGNAL, "caption", "summary", "biography", "description"],
     actorLabel: "Account",
   },
   web_presence: {
     headline: ["title", "name", "restaurant_name"],
-    description: ["snippet", "summary", "description"],
+    description: [OPENING_SIGNAL, "snippet", "summary", "description"],
     actorLabel: "Source",
   },
 };
 
 export function aliasesForBucket(bucket: EvidenceBucket): BucketFieldAliases {
   return { ...BASE_ALIASES, ...(BUCKET_ALIASES[bucket] ?? {}) };
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+ *  Reading a payload
+ *
+ *  Which keys a portal wraps its rows in, and how to find an alias on a
+ *  record, is the same kind of knowledge as the alias lists themselves — so it
+ *  lives here, where it can be tested against real payloads without importing
+ *  the React card that renders them.
+ *  ───────────────────────────────────────────────────────────────────── */
+
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Separator-insensitive alias key — `Date_Issued`, `date_issued` and
+ *  `dateIssued` all collapse to `dateissued`. */
+export function strippedFieldKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+/**
+ * Case- and separator-insensitive field index.
+ *
+ * Portals disagree on casing (`Date_Issued` vs `date_issued`) and on
+ * separators. Tennessee's ABC portal publishes camelCase (`businessName`,
+ * `licenseNumber`, `issueDate`, `licenseStatus`), which lowercasing alone never
+ * matches against a snake_case alias — so every alias missed and 62 of 88
+ * Nashville licences rendered nothing at all.
+ *
+ * Both forms are indexed. The lowercased key is written first and wins, so a
+ * record carrying both `issue_date` and `issueDate` still prefers the exact
+ * alias; the stripped key only fills a gap.
+ */
+export function lowercaseFieldIndex(
+  record: Record<string, unknown>
+): Map<string, unknown> {
+  const index = new Map<string, unknown>();
+  for (const [key, value] of Object.entries(record)) {
+    index.set(key.toLowerCase(), value);
+  }
+  for (const [key, value] of Object.entries(record)) {
+    const stripped = strippedFieldKey(key);
+    if (stripped && !index.has(stripped)) index.set(stripped, value);
+  }
+  return index;
+}
+
+/** Every value an alias could resolve to, exact match first. */
+export function aliasCandidates(
+  index: Map<string, unknown>,
+  key: string
+): unknown[] {
+  const lower = key.toLowerCase();
+  const stripped = strippedFieldKey(key);
+  return stripped && stripped !== lower
+    ? [index.get(lower), index.get(stripped)]
+    : [index.get(lower)];
+}
+
+/** First alias present on the record, as a raw value — date coercion needs to
+ *  see numbers, so stringification happens at the call site. */
+export function lookupAliasRaw(
+  index: Map<string, unknown>,
+  keys: string[]
+): unknown {
+  for (const key of keys) {
+    for (const value of aliasCandidates(index, key)) {
+      if (value !== null && value !== undefined && value !== "") return value;
+    }
+  }
+  return null;
+}
+
+/**
+ * Sub-record arrays a payload may wrap its real rows in.
+ *
+ * `near_matches`, `listings` and `urls` are deliberately absent: near-matches
+ * are candidates a resolver already REJECTED as the wrong business, so
+ * promoting them to rows would render another company's filing on this lead.
+ */
+export const BUCKET_ROW_KEYS = [
+  "license_rows", "permits", "records", "rows", "items", "results", "pages",
+];
+
+export function collectBucketRecords(payload: unknown): Record<string, unknown>[] {
+  if (Array.isArray(payload)) {
+    return payload.filter(isPlainRecord).slice(0, 3);
+  }
+  if (!isPlainRecord(payload)) return [];
+  const merged = isPlainRecord(payload.record)
+    ? { ...payload, ...payload.record }
+    : payload;
+  for (const key of BUCKET_ROW_KEYS) {
+    const rows = merged[key];
+    if (Array.isArray(rows) && rows.some(isPlainRecord)) {
+      const { [key]: _rows, ...parent } = merged;
+      return rows
+        .filter(isPlainRecord)
+        .slice(0, 3)
+        .map((row) => ({ ...parent, ...row }));
+    }
+  }
+  return [merged];
 }
 
 /* ─────────────────────────────────────────────────────────────────────

@@ -793,6 +793,117 @@ function sortEvidenceRowsByCollectedAtDesc(
   });
 }
 
+/**
+ * Cards in the order they earn the right to a URL. A press article about the
+ * opening is a better home for `eater.com/...` than the web-research probe that
+ * also happened to find it.
+ */
+const URL_CLAIM_PRIORITY = [
+  "press_coverage",
+  "media_feed",
+  "instagram_analysis",
+  "google_maps",
+  "web_presence",
+  "web_research",
+];
+
+/** Sources whose bare presence is itself a signal downstream —
+ *  opening-estimate and lead-summary read `evidence.google_maps` to build the
+ *  status pill and the "Google listing" signal, so even a URL-only payload
+ *  must survive. These still claim their URLs; they are never dropped. */
+const URL_CLAIM_NEVER_DROP = new Set(["google_maps"]);
+
+/** Payload keys that hold the record's own link rather than a fact about it. */
+const EVIDENCE_URL_KEYS = [
+  "url", "source_url", "article_url", "profile_url", "detail_url", "link",
+  "website", "website_url", "official_website", "best_website_url",
+  "loopnet_url", "maps_url",
+];
+
+/** Keys that describe the fetch, not the business. A payload carrying only
+ *  these plus a URL says nothing the URL did not already say. */
+const EVIDENCE_PROVENANCE_KEYS = new Set([
+  ...EVIDENCE_URL_KEYS,
+  "collected_at", "scraped_at", "fetched_at", "checked_at", "extracted_at",
+  "_extracted_at", "extracted_via", "_extracted_via", "source", "found",
+  "schema_version", "freshness_state", "query", "result_count",
+]);
+
+/** Compare links by what they point at: scheme, `www.`, trailing slash and
+ *  query/fragment differ between scrapers for the identical page. */
+function normalizeEvidenceUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim().toLowerCase();
+  if (!/^https?:\/\//.test(text)) return null;
+  const withoutQuery = text.split("#")[0].split("?")[0].replace(/\/+$/, "");
+  const bare = withoutQuery.replace(/^https?:\/\//, "").replace(/^www\./, "");
+  return bare || null;
+}
+
+function evidenceUrlsOf(payload: unknown): string[] {
+  const urls: string[] = [];
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) {
+      for (const entry of value) visit(entry);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    for (const key of EVIDENCE_URL_KEYS) {
+      const url = normalizeEvidenceUrl(record[key]);
+      if (url && urls.indexOf(url) === -1) urls.push(url);
+    }
+    // Links usually live one level down (normalized.cards[], profile blocks),
+    // so claiming must walk nested objects too, not just arrays.
+    for (const child of Object.values(record)) {
+      if (child && typeof child === "object") visit(child);
+    }
+  };
+  visit(payload);
+  return urls;
+}
+
+/** True when the payload carries a fact of its own — anything beyond the link
+ *  and the bookkeeping of having fetched it. */
+function hasContentBeyondUrl(payload: unknown): boolean {
+  if (Array.isArray(payload)) return payload.some(hasContentBeyondUrl);
+  if (!payload || typeof payload !== "object") return Boolean(payload);
+  return Object.entries(payload as Record<string, unknown>).some(
+    ([key, value]) => {
+      if (EVIDENCE_PROVENANCE_KEYS.has(key)) return false;
+      if (value === null || value === undefined || value === "") return false;
+      if (Array.isArray(value) && value.length === 0) return false;
+      return true;
+    }
+  );
+}
+
+/**
+ * One URL, one card. 20.3% of leads carry the same link under two or more of
+ * these sources, so the lower-priority card is dropped when the link is the
+ * only thing it had to say. A card holding any field of its own survives —
+ * losing a real fact to tidy a duplicate link is the worse trade.
+ */
+function dropDuplicateUrlOnlyCards(merged: Record<string, unknown>): void {
+  const claimed = new Set<string>();
+  for (const source of URL_CLAIM_PRIORITY) {
+    if (!(source in merged)) continue;
+    const payload = merged[source];
+    const urls = evidenceUrlsOf(payload);
+    if (urls.length === 0) continue;
+    const everyUrlAlreadyClaimed = urls.every((url) => claimed.has(url));
+    if (
+      everyUrlAlreadyClaimed &&
+      !URL_CLAIM_NEVER_DROP.has(source) &&
+      !hasContentBeyondUrl(payload)
+    ) {
+      delete merged[source];
+      continue;
+    }
+    urls.forEach((url) => claimed.add(url));
+  }
+}
+
 function mergeEvidenceRows(
   rows: RestaurantEvidenceRow[]
 ): Record<string, unknown> | null {
@@ -911,6 +1022,8 @@ function mergeEvidenceRows(
 
     merged[source] = payloads.length === 1 ? payloads[0] : payloads;
   });
+
+  dropDuplicateUrlOnlyCards(merged);
 
   return Object.keys(merged).length > 0 ? merged : null;
 }
