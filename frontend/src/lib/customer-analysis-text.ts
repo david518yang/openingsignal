@@ -39,6 +39,23 @@ export function stripLinkTargets(text: string): string {
 }
 
 /**
+ * Social handles are content, not vocabulary.
+ *
+ * The snake_case rule below cannot tell `quality_bucket_reason` from
+ * `@jimmys_famous_burger`, and it was costing us the second kind: 26 of the 41
+ * snake_case hits across visible prod leads on 2026-08-05 were Instagram
+ * handles inside otherwise excellent write-ups ("The Instagram handle
+ * @jimmys_famous_burger is live"), and each one suppressed the whole brief.
+ *
+ * An `@` prefix is the reliable tell — every handle in that sample carried one,
+ * and no leaked column name did. Handles are removed before the scan so the
+ * rule still catches a genuine identifier elsewhere in the same sentence.
+ */
+export function stripSocialHandles(text: string): string {
+  return text.replace(/@[a-z0-9._]+/gi, " ");
+}
+
+/**
  * Copy that reads to a customer as "this business is not real".
  *
  * Every pattern is anchored on an existence/evidence noun rather than a bare
@@ -99,7 +116,11 @@ export const INTERNAL_JARGON_PATTERNS: readonly RegExp[] = [
   /\babsence[-\s]of[-\s]evidence sweep\b/i,
   /\bdeterministic kill guards?\b/i,
   /\((?:[RD]\d{1,3})(?:\s*[,;/]\s*[RD]\d{1,3})*\)/, // "(R22)", "(D1, D2)"
-  /\b(?:rule|guard|gate|check|criterion|policy|per)\s+[RD]\d{1,3}\b/i,
+  // "gate" and "check" used to sit in this list and cost us a real lead:
+  // AN'S GATE D5, an airport-themed gelato shop in the Top Gun House, had its
+  // whole brief suppressed because its own name matched the rule-code shape.
+  // The remaining words only precede a code when we are citing a triage rule.
+  /\b(?:rule|guard|criterion|policy|per)\s+[RD]\d{1,3}\b/i,
   /\bsection\s+\d{1,3}\b/i, // "Section 8"
   /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/i, // any snake_case identifier
   /\b(?:staging|prod)[-_ ]?mirror\b/i,
@@ -114,7 +135,7 @@ export function isNegativeAnalysisText(text: string): boolean {
 }
 
 export function containsInternalJargon(text: string): boolean {
-  const prose = stripLinkTargets(text);
+  const prose = stripSocialHandles(stripLinkTargets(text));
   return INTERNAL_JARGON_PATTERNS.some((pattern) => pattern.test(prose));
 }
 

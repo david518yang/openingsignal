@@ -167,3 +167,54 @@ describe("sanitizeCustomerAnalysisText", () => {
     );
   });
 });
+
+describe("social handles are content, not vocabulary", () => {
+  // 26 of the 41 snake_case hits across visible prod leads on 2026-08-05 were
+  // Instagram handles inside good write-ups, and each suppressed the brief.
+  const withHandle =
+    "Jimmy's Famous Burger is a fast-food burger spot at 1600 W 59th St in Chicago. " +
+    "The Instagram handle @jimmys_famous_burger is live, showing full menus and current hours.";
+
+  test("an @handle no longer suppresses the brief", () => {
+    assert.equal(containsInternalJargon(withHandle), false);
+    assert.equal(sanitizeCustomerAnalysisText(withHandle), withHandle);
+  });
+
+  test("a handle in a link anchor survives too", () => {
+    const text =
+      "Cafecito has 11 reviews and an active [Instagram profile](https://www.instagram.com/cafecito_sd/) " +
+      "(@cafecito_sd), along with a branded menu website and a published opening week.";
+    assert.equal(containsInternalJargon(text), false);
+  });
+
+  test("a real identifier alongside a handle is still caught", () => {
+    assert.equal(
+      containsInternalJargon("@ondam_official is live but quality_bucket_reason says otherwise."),
+      true
+    );
+  });
+
+  test("an email address does not become a loophole", () => {
+    // Stripping @-tokens must not swallow a leaked column name after one.
+    assert.equal(
+      containsInternalJargon("Contact hi@ondam.com — manual_review_source set by the sweep."),
+      true
+    );
+  });
+});
+
+describe("a restaurant's own name is not a rule code", () => {
+  test("AN'S GATE D5 keeps its brief", () => {
+    // Airport-themed gelato shop in the Top Gun House, Oceanside. "gate" and
+    // "check" were in the rule-code alternation and suppressed it outright.
+    const text =
+      "An's Gate D5 is an airport-themed gelato shop in the historic Top Gun House at " +
+      "250 N Pacific St in Oceanside, the fifth location for the San Diego-based gelato brand.";
+    assert.equal(containsInternalJargon(text), false);
+  });
+
+  test("an actual triage citation is still caught", () => {
+    assert.equal(containsInternalJargon("Out of scope per rule D1."), true);
+    assert.equal(containsInternalJargon("Held by guard R22 pending review."), true);
+  });
+});
