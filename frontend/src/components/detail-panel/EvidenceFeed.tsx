@@ -12,12 +12,8 @@ import { cn } from "@/lib/utils";
 import { stripRevokedEvidence } from "@/lib/evidence-revocation";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
-import { cleanEstablishmentType } from "@/lib/lead-summary";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
-import { RestaurantEmails } from "../RestaurantEmails";
-import { LeadStageBadgeRow, hasVisibleLeadStageBadges } from "../LeadStageBadge";
-import { normalizeEmails } from "@/lib/restaurant-contacts";
 import {
   formatDate,
   formatSnakeCaseLabel,
@@ -6638,64 +6634,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   });
 
-  // --- Restaurant Info (emails, description, concept, badges) ---
-  //
-  // Phones are NOT here: `DetailPanelPhoneNumbers` renders them six lines
-  // above this feed in the same panel, with provenance this card never had.
-  // Everything below is content the panel shows nowhere else, so when a lead
-  // has none of it the card does not render at all.
-  const restaurantEmails = normalizeEmails(restaurant.emails);
-  const hasBizDesc = Boolean(restaurant.business_description);
-  // Gate on what the badge row will actually render, not the raw array —
-  // LeadStageBadgeRow filters internal-quality and stale badges, so a
-  // non-empty display_badges can still render nothing.
-  const hasBadges = hasVisibleLeadStageBadges(restaurant.display_badges);
-  // Mirror the lead card: the analyst's establishment label is more specific
-  // than the coarse `restaurant_type` column, so it leads. Both run through
-  // cleanEstablishmentType — the analyzer writes its own uncertainty
-  // ("Unknown - no evidence") into the label field.
-  const conceptLabel =
-    cleanEstablishmentType(restaurant.lead_analysis_json?.establishment_type_label) ??
-    cleanEstablishmentType(restaurant.restaurant_type);
-
-  if (restaurantEmails.length > 0 || hasBizDesc || hasBadges || conceptLabel) {
-    cards.push({
-      type: "restaurant_info",
-      date: null,
-      sortOrder: 99,
-      render: () => (
-        <div key="restaurant-info" className="space-y-2">
-          <CardHeader icon={Building2} title="Business Details" />
-
-          {restaurantEmails.length > 0 && (
-            <RestaurantEmails
-              value={restaurant.emails}
-              className="space-y-1"
-            />
-          )}
-
-          {hasBizDesc && (
-            <p className="text-xs text-gray-700">
-              {restaurant.business_description}
-            </p>
-          )}
-
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {conceptLabel && (
-              <Badge variant="outline" className="text-[11px]">
-                {conceptLabel}
-              </Badge>
-            )}
-            <LeadStageBadgeRow
-              badges={restaurant.display_badges}
-              maxSignals={3}
-              className="gap-1.5"
-            />
-          </div>
-        </div>
-      ),
-    });
-  }
+  // "Business Details" card removed 2026-08-08 (David): lead-row fields are
+  // not evidence, so the feed no longer synthesizes a card from them. Emails
+  // render in DetailPanelEmails beside the phone list; the concept label and
+  // business description render in AiAnalysisSection with the rest of the
+  // analysis-derived fields. The evidence feed renders evidence rows only.
 
   // --- Job Postings ---
   const evidenceJobPostings = asRecordArray(evidence?.job_postings)[0];
