@@ -6309,10 +6309,35 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         toStringValue(igAccount.profile_url) || toStringValue(ig.profile_url);
       const igFollowers = normalizeNumber(igAccount.followers);
       const postCount = normalizeNumber(igAccount.posts_count);
-      const igGrand = igSummary.grand_opening_post;
-      const grandPost = igGrand && typeof igGrand === "object"
-        ? (igGrand as Record<string, unknown>)
+      const igGrandRaw = igSummary.grand_opening_post;
+      let grandPost = igGrandRaw && typeof igGrandRaw === "object"
+        ? (igGrandRaw as Record<string, unknown>)
         : null;
+      // Chain-geo guard (David, 2026-08-08 — The Melt): a brand account posts
+      // openings for MANY locations. If the opening post's caption/summary
+      // names a city and it is not the lead's city, this is another
+      // location's opening — render nothing that frames it as this lead's.
+      let grandPostOtherCity: string | null = null;
+      if (grandPost) {
+        const postText = [grandPost.caption, grandPost.summary, grandPost.title]
+          .map(toStringValue)
+          .filter(Boolean)
+          .join(" ");
+        const leadCity = toStringValue(restaurant.city)?.toLowerCase() ?? "";
+        const cityMention = postText.match(
+          /\b(?:in|at|to)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?),?\s+(?:CA|California)\b/
+        );
+        const mentioned = cityMention?.[1]?.toLowerCase() ?? null;
+        if (
+          mentioned &&
+          leadCity &&
+          mentioned !== leadCity &&
+          !postText.toLowerCase().includes(leadCity)
+        ) {
+          grandPostOtherCity = cityMention![1];
+          grandPost = null;
+        }
+      }
       const grandPostUrl = toStringValue(grandPost?.post_url);
       const profileUrl =
         igProfileUrl ||
@@ -6322,7 +6347,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         toStringValue(grandPost?.posted_at) ||
         toStringValue(grandPost?.date_posted) ||
         null;
-      const openingSummary = toStringValue(igSummary.opening_summary);
+      const openingSummary = grandPostOtherCity
+        ? `Brand account announced an opening in ${grandPostOtherCity} — a different location, not this lead.`
+        : toStringValue(igSummary.opening_summary);
       const earliestVisiblePostDate = toStringValue(igSummary.earliest_visible_post_date);
       const notableDetails = Array.isArray(igSummary.notable_details)
         ? igSummary.notable_details
