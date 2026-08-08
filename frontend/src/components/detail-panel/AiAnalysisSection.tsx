@@ -8,6 +8,7 @@ import {
   asArray,
   asRecord,
   buildSummary,
+  cleanEstablishmentType,
   getEvidenceSignals,
   getStoredName,
   isOfficialGoogleMapsRecord,
@@ -293,9 +294,20 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
       : null;
   const opportunityTags = getOpportunityTags(restaurant);
   const analysisFacts = getLeadAnalysisFacts(restaurant);
+  // Concept label moved here from the evidence feed's removed "Business
+  // Details" card (2026-08-08): the analyst's establishment label is analysis
+  // output, so it belongs in the analysis section. Label preference mirrors
+  // the lead card — analyst label over the coarse restaurant_type column.
+  const conceptLabel = titleize(
+    cleanEstablishmentType(leadAnalysis.establishment_type_label) ??
+      cleanEstablishmentType(restaurant.restaurant_type)
+  );
 
   const tags: SnapshotTag[] = [
     { label: statusLabel, tone: getStatusTone(statusLabel) },
+    ...(conceptLabel
+      ? [{ label: conceptLabel, tone: "gray" } satisfies SnapshotTag]
+      : []),
     ...(identityState.label && !identityState.missing
       ? [
           {
