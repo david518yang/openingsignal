@@ -2018,7 +2018,13 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         }
         onPipelineChange={handlePipelineChange}
         lookupLimitReached={lookupLimitReached}
-        onLookupComplete={(count) => { setLookupCount(count); setShowLookupBanner(true); }}
+        onLookupComplete={(count) => {
+          // A lookup that found nothing does not consume a credit, so the
+          // count comes back unchanged. Surfacing the usage banner then reads
+          // as "you just spent one" when the user spent nothing.
+          if (count > lookupCount) setShowLookupBanner(true);
+          setLookupCount(count);
+        }}
         contactEnrichmentTier={userTier}
       />
 

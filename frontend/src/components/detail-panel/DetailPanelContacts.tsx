@@ -35,7 +35,7 @@ import {
   type ProviderStatus,
   type ProviderIndicator,
 } from "./helpers";
-import { Phone, Mail, Loader2, Users, Check, Minus, ShieldCheck } from "lucide-react";
+import { Phone, Mail, Loader2, Users, Check, Minus, ShieldCheck, SearchX } from "lucide-react";
 
 /* ── Provider progress indicator ── */
 
@@ -495,8 +495,16 @@ export function DetailPanelContacts({
                         {person.name}
                       </span>
                       {noDirectContactFound && (
-                        <span className="flex-shrink-0 rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">
-                          No direct contact
+                        <span
+                          className="flex-shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
+                          title={
+                            lastEnrichedAt
+                              ? `Searched on ${lastEnrichedAt}. No phone or email was published for this person.`
+                              : "Searched. No phone or email was published for this person."
+                          }
+                        >
+                          <SearchX className="h-2.5 w-2.5" />
+                          Searched — none published
                         </span>
                       )}
                     </div>
@@ -620,10 +628,14 @@ export function DetailPanelContacts({
                   </div>
                   )}
 
-                  {/* Enriched but no contact — compact message */}
-                  {noDirectContactFound && lastEnrichedAt && (
-                    <p className="mt-1.5 text-[11px] text-gray-400 italic">
-                      Checked {lastEnrichedAt}
+                  {/* Enriched but no contact. "Checked <date>" on its own read
+                      as a bare fact with no verdict; say what the check
+                      concluded and leave the door open to re-running it. */}
+                  {noDirectContactFound && (
+                    <p className="mt-1.5 text-[11px] text-gray-400">
+                      No phone or email published for this person
+                      {lastEnrichedAt ? ` as of ${lastEnrichedAt}` : ""}.
+                      {" "}Try the business phone below.
                     </p>
                   )}
 
