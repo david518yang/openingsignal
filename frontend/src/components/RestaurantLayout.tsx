@@ -943,6 +943,22 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     return false;
   };
 
+  // "Has Contact" means ANY reachable or researchable contact — a named person
+  // on a filing is a real contact even before we have their number (David,
+  // 2026-08-08: the phone-only filter cut Michael's list from 75 to 31 while
+  // leads with named owners sat excluded).
+  const hasContactInfo = (restaurant: Restaurant): boolean => {
+    if (hasPhoneNumber(restaurant)) return true;
+    if (Array.isArray(restaurant.emails) && restaurant.emails.length > 0) return true;
+    if (Array.isArray(restaurant.people)) {
+      for (const person of restaurant.people) {
+        const name = typeof person?.name === "string" ? person.name.trim() : "";
+        if (name) return true;
+      }
+    }
+    return false;
+  };
+
   // Helper function to check if opening is within next N days
   const isOpeningWithinDays = (restaurant: Restaurant, days: number): boolean => {
     return isRestaurantOpeningWithinDays(restaurant, days);
@@ -1030,6 +1046,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
     // Has phone bonus - can actually contact them
     if (hasPhone) score += 100;
+    // Named person or email without a phone is still a researchable contact.
+    else if (hasContactInfo(restaurant)) score += 40;
 
     return score;
   };
@@ -1113,7 +1131,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
     if (quickFilters.openingSoon && !isOpeningWithinDays(restaurant, 60)) return false;
-    if (quickFilters.hasPhone && !hasPhoneNumber(restaurant)) return false;
+    if (quickFilters.hasPhone && !hasContactInfo(restaurant)) return false;
     if (quickFilters.strongSignal) {
       const signal = calculateSignalStrength(restaurant);
       if (signal.overall !== "ready") return false;

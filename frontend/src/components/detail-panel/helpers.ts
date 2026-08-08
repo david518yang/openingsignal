@@ -31,7 +31,14 @@ export interface Person {
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "N/A";
   try {
-    return new Date(dateStr).toLocaleDateString("en-US", {
+    const parsed = new Date(dateStr);
+    // Epoch/near-epoch means a zero or malformed timestamp upstream, not a
+    // real event date — rendering "Jan 1, 1970" misleads (audit 2026-08-08:
+    // 5 leads showed epoch dates).
+    if (Number.isNaN(parsed.getTime()) || parsed.getFullYear() < 2000) {
+      return "N/A";
+    }
+    return parsed.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",

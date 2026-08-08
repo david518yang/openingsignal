@@ -528,6 +528,13 @@ export function DetailPanelContacts({
                   </div>
                   <div className="text-[11px] text-gray-500 truncate mt-0.5">
                     {normalizePersonRole(mergedPerson).join(", ")}
+                    {typeof (mergedPerson as { contact_role_note?: unknown }).contact_role_note === "string" &&
+                      (mergedPerson as { contact_role_note?: string }).contact_role_note ? (
+                        <span className="block text-[10px] text-gray-400">
+                          {String((mergedPerson as { contact_role_note?: string }).contact_role_note)
+                            .replace(/_/g, " ")}
+                        </span>
+                      ) : null}
                     {mergedPerson.address && ` · ${mergedPerson.address}`}
                   </div>
                   {personSourceUrl && personSourceTitle ? (
