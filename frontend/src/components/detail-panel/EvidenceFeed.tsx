@@ -5055,11 +5055,35 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const gmapsUrl = sourceRecordUrl("google_maps", gmaps);
     const rawGmapsAddress = gmaps.address ?? gmaps.formatted_address;
     const gmapsAddress = typeof rawGmapsAddress === "string" ? rawGmapsAddress : null;
-    const gmapsName = typeof gmaps.name === "string" ? gmaps.name : null;
+    const rawGmapsName = typeof gmaps.name === "string" ? gmaps.name : null;
     const gmapsCategory = typeof gmaps.category === "string" ? gmaps.category : null;
     const gmapsMatchType = typeof gmaps.match_type === "string" ? gmaps.match_type : null;
     const gmapsAddressMatched =
       typeof gmaps.address_matched === "boolean" ? gmaps.address_matched : null;
+
+    // This card renders directly beneath the lead's own name and address, so
+    // repeating either adds a line without adding information. Show them only
+    // when Maps disagrees with the lead — the disagreement is the signal.
+    const loose = (value: string | null | undefined) =>
+      (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const gmapsName =
+      rawGmapsName && loose(rawGmapsName) !== loose(restaurant.restaurant_name)
+        ? rawGmapsName
+        : null;
+    // "United States" appears on every domestic listing and never tells one
+    // apart from another.
+    const trimmedGmapsAddress = gmapsAddress
+      ? gmapsAddress.replace(/,\s*(United States|USA)\.?\s*$/i, "").trim()
+      : null;
+    const leadAddressKey = loose(restaurant.address);
+    const showGmapsAddress = Boolean(
+      trimmedGmapsAddress &&
+        leadAddressKey &&
+        !loose(trimmedGmapsAddress).startsWith(leadAddressKey)
+    );
+    // "Exact" on its own reads as unexplained jargon. It only earns space when
+    // the match is imperfect, where it warns the reader.
+    const showMatchType = Boolean(gmapsMatchType && gmapsAddressMatched === false);
     const closedBizRaw = gmaps.closed_businesses_at_address;
     const closedBusinesses: any[] = Array.isArray(closedBizRaw)
       ? closedBizRaw
@@ -5079,12 +5103,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             title="Google Maps"
             link={gmapsUrl ? { url: gmapsUrl, label: "View on Google Maps" } : null}
           />
+          {/* Only shown when Maps names the place differently than the lead. */}
           {gmapsName && (
-            <p className="mb-1 text-sm font-medium text-gray-900">
+            <p className="mt-1 text-sm font-medium text-gray-900">
               {gmapsName}
+              <span className="ml-1.5 text-[10px] font-normal text-gray-400">
+                per Google
+              </span>
             </p>
           )}
-          <div className="flex items-center gap-2 flex-wrap text-xs">
+
+          {/* Row 1 — what Google knows about the place. */}
+          <div className="mt-2 flex items-center gap-x-2.5 gap-y-1.5 flex-wrap text-xs">
             {typeof gmaps.business_status === "string" && gmaps.business_status && (
               <StatusBadge
                 status={gmaps.business_status}
@@ -5108,44 +5138,46 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 {gmapsCategory}
               </span>
             )}
-            {gmapsMatchType && (
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px]",
-                  gmapsAddressMatched === false
-                    ? "border-amber-200 bg-amber-50 text-amber-700"
-                    : "border-slate-200 bg-slate-50 text-slate-600"
-                )}
-              >
-                {formatSnakeCaseLabel(gmapsMatchType)}
+            {showMatchType && (
+              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">
+                {formatSnakeCaseLabel(gmapsMatchType)} match — address differs
               </span>
             )}
           </div>
-          {gmapsPhone && (
-            <a
-              href={`tel:${String(gmapsPhone).replace(/\D/g, "")}`}
-              className="flex items-center gap-1 text-[11px] text-blue-700 hover:underline mt-1"
-            >
-              <Phone className="w-3 h-3" />
-              {gmapsPhone}
-            </a>
-          )}
-          {gmapsAddress && (
-            <p className="text-[11px] text-gray-500 mt-0.5">{gmapsAddress}</p>
-          )}
-          {gmapsWebsite && (
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <a
-                href={String(gmapsWebsite).startsWith("http") ? gmapsWebsite : `https://${gmapsWebsite}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
-              >
-                <Globe2 className="w-3 h-3" />
-                Website
-                <ExternalLink className="w-2.5 h-2.5 opacity-75" />
-              </a>
+
+          {/* Row 2 — actions, kept together on one line. */}
+          {(gmapsPhone || gmapsWebsite) && (
+            <div className="mt-2 flex items-center gap-x-3 gap-y-1 flex-wrap">
+              {gmapsPhone && (
+                <a
+                  href={`tel:${String(gmapsPhone).replace(/\D/g, "")}`}
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+                >
+                  <Phone className="w-3 h-3" />
+                  {gmapsPhone}
+                </a>
+              )}
+              {gmapsWebsite && (
+                <a
+                  href={String(gmapsWebsite).startsWith("http") ? gmapsWebsite : `https://${gmapsWebsite}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+                >
+                  <Globe2 className="w-3 h-3" />
+                  Website
+                  <ExternalLink className="w-2.5 h-2.5 opacity-75" />
+                </a>
+              )}
             </div>
+          )}
+
+          {/* Only shown when Maps places it somewhere other than the lead. */}
+          {showGmapsAddress && trimmedGmapsAddress && (
+            <p className="mt-2 text-[11px] text-gray-500">
+              <span className="text-gray-400">Listed at </span>
+              {trimmedGmapsAddress}
+            </p>
           )}
           {closedBusinesses.length > 0 && (
             <div className="flex flex-wrap items-center gap-1 mt-1.5">
