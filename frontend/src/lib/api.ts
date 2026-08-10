@@ -188,6 +188,22 @@ export interface Restaurant {
       lookup_at?: string;
       error?: string | null;
     };
+    land_use?: {
+      version: string; // "land_use_v2"
+      resolved_at?: string;
+      verdict: {
+        site_kind: 'commercial' | 'residential' | 'mixed' | 'industrial' | 'other' | 'unknown';
+        confidence: 'high' | 'medium' | 'low';
+        residential_conflict: boolean;
+        basis: string[];
+      };
+      signals?: {
+        structure?: { occ_cls?: string; prim_occ?: string; sqfeet?: number } | null;
+        assessor?: { use_code?: string; use_description?: string; use_kind?: string } | null;
+        parcel_zoning?: { zone_code?: string; zone_description?: string; zone_kind?: string; source?: string } | null;
+        general_plan?: { classification?: string; ucd_description?: string } | null;
+      };
+    };
   };
 
   // Tags
