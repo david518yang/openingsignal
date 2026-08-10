@@ -4147,7 +4147,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const evidenceSos = evidence?.ca_sos;
   const sosFilingDate = firstDisplayValue(
     evidenceSos?.initial_filing_date,
-    evidenceSos?.filing_date
+    evidenceSos?.filing_date,
+    // Backfilled annotation — the filing date recovered from the row's own
+    // documents[] when the top-level fields are empty.
+    evidenceSos?.source_event_date
   );
   const sosStatus = firstDisplayValue(evidenceSos?.status);
   const sosEntityName = firstDisplayValue(evidenceSos?.entity_name);
@@ -5115,7 +5118,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
           {/* Row 1 — what Google knows about the place. */}
           <div className="mt-2 flex items-center gap-x-2.5 gap-y-1.5 flex-wrap text-xs">
-            {typeof gmaps.business_status === "string" && gmaps.business_status && (
+            {/* Serper-sourced rows carry a literal "UNKNOWN" placeholder —
+                that endpoint has no business_status field. A badge saying
+                UNKNOWN tells the reader nothing; skip it. */}
+            {typeof gmaps.business_status === "string" &&
+              gmaps.business_status &&
+              gmaps.business_status.toUpperCase() !== "UNKNOWN" && (
               <StatusBadge
                 status={gmaps.business_status}
                 positiveValues={["operational"]}

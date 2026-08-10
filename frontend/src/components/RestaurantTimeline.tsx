@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
+import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
   FileText,
@@ -976,16 +977,33 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       });
     });
 
-  // Health Inspection - show first inspection chronologically
-  const health = (restaurant.evidence as any)?.health_inspection?.inspections;
-  if (health && Array.isArray(health) && health.length > 0) {
+  // Health Inspection - show first inspection chronologically. SD-county
+  // shaped rows keep their inspections in `inspections_in_window` /
+  // `latest_inspection` with a camelCase `inspectionDate`.
+  const healthEv = (restaurant.evidence as any)?.health_inspection;
+  const healthInspectionDate = (i: any) =>
+    i?.inspection_date || i?.inspectionDate || i?.source_event_date || i?.date;
+  const health = [
+    ...(Array.isArray(healthEv?.inspections) ? healthEv.inspections : []),
+    ...(Array.isArray(healthEv?.inspections_in_window)
+      ? healthEv.inspections_in_window
+      : []),
+    ...(healthEv?.latest_inspection &&
+    typeof healthEv.latest_inspection === "object"
+      ? [healthEv.latest_inspection]
+      : []),
+  ].filter((i: any) => healthInspectionDate(i));
+  if (health.length === 0 && healthEv?.source_event_date) {
+    health.push(healthEv);
+  }
+  if (health.length > 0) {
     const sortedHealth = [...health].sort((a: any, b: any) => {
-      const dateA = new Date(a.inspection_date || a.date || 0).getTime();
-      const dateB = new Date(b.inspection_date || b.date || 0).getTime();
+      const dateA = new Date(healthInspectionDate(a) || 0).getTime();
+      const dateB = new Date(healthInspectionDate(b) || 0).getTime();
       return dateA - dateB;
     });
     const firstInspection = sortedHealth[0];
-    const inspectionDate = firstInspection.inspection_date || firstInspection.date;
+    const inspectionDate = healthInspectionDate(firstInspection);
     const grade = firstInspection.grade || firstInspection.result;
     const rawDesc: string =
       (typeof firstInspection.description === "string" && firstInspection.description.trim()) ||
@@ -1221,16 +1239,25 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       icon: Calendar,
       status: openingTs <= now ? "completed" : "upcoming",
     });
-  } else if (restaurant.location_start_date) {
-    const openingTs = new Date(restaurant.location_start_date).getTime();
-    events.push({
-      id: "opening",
-      label: "Intended Opening",
-      date: formatTimelineDate(restaurant.location_start_date),
-      detail: "From registration",
-      icon: Calendar,
-      status: openingTs <= now ? "completed" : "upcoming",
-    });
+  } else {
+    // Render only registration-shaped dates (date-only / midnight). Legacy
+    // analysis runs wrote pipeline run timestamps into location_start_date;
+    // sanitizeRegistrationDate filters those out.
+    const registrationDate = sanitizeRegistrationDate(
+      restaurant.location_start_date,
+      (restaurant as { opening_detected_at?: string }).opening_detected_at
+    );
+    if (registrationDate) {
+      const openingTs = new Date(registrationDate).getTime();
+      events.push({
+        id: "opening",
+        label: "Intended Opening",
+        date: formatTimelineDate(registrationDate),
+        detail: "From registration",
+        icon: Calendar,
+        status: openingTs <= now ? "completed" : "upcoming",
+      });
+    }
   }
 
   // Sort occurrence events chronologically. Soft-pin undated / "listed"

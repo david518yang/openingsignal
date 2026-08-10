@@ -471,14 +471,36 @@ export function deriveLegacyOpeningEstimate(
   };
 }
 
+/**
+ * `location_start_date` should hold a real-world registration/opening date.
+ * Legacy analysis runs stamped it with the pipeline run time instead —
+ * microsecond timestamps, 1970 epoch zeros, or a copy of
+ * `opening_detected_at`. Those are fabrications: rendering one shows the
+ * customer the date we scraped, presented as a date the business declared.
+ * Registration paperwork only ever yields date-only or midnight values.
+ */
+export function sanitizeRegistrationDate(
+  value: unknown,
+  openingDetectedAt?: unknown
+): string | null {
+  if (typeof value !== "string" || !value) return null;
+  if (value.startsWith("1970-")) return null;
+  if (typeof openingDetectedAt === "string" && value === openingDetectedAt) {
+    return null;
+  }
+  const time = value.match(/T(\d{2}:\d{2}:\d{2})/);
+  if (time && time[1] !== "00:00:00") return null;
+  return value;
+}
+
 export function getRestaurantOpeningDateCandidate(restaurant: unknown): string | null {
   const r = isRecord(restaurant) ? restaurant : {};
 
   const directCandidates = [
     r.estimated_opening_start,
     r.estimated_opening_end,
-    r.location_start_date,
-    r.start_date,
+    sanitizeRegistrationDate(r.location_start_date, r.opening_detected_at),
+    sanitizeRegistrationDate(r.start_date, r.opening_detected_at),
   ];
 
   for (const candidate of directCandidates) {
@@ -573,12 +595,11 @@ export function getRestaurantOpeningWindow(restaurant: unknown): RestaurantOpeni
 
   const directStart = normalizeEstimateDate(r.estimated_opening_start, "start");
   const directEnd = normalizeEstimateDate(r.estimated_opening_end, "end");
-  const fallbackStart =
-    normalizeEstimateDate(r.location_start_date, "start") ??
-    normalizeEstimateDate(r.start_date, "start");
-  const fallbackEnd =
-    normalizeEstimateDate(r.location_start_date, "end") ??
-    normalizeEstimateDate(r.start_date, "end");
+  const registrationDate =
+    sanitizeRegistrationDate(r.location_start_date, r.opening_detected_at) ??
+    sanitizeRegistrationDate(r.start_date, r.opening_detected_at);
+  const fallbackStart = normalizeEstimateDate(registrationDate, "start");
+  const fallbackEnd = normalizeEstimateDate(registrationDate, "end");
 
   const start = directStart ?? derived.estimated_opening_start ?? fallbackStart ?? null;
   const end = directEnd ?? derived.estimated_opening_end ?? fallbackEnd ?? null;
