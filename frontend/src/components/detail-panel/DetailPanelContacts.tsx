@@ -18,6 +18,7 @@ import {
   normalizeEnrichmentSources,
   type UserContactEnrichment,
 } from "@/lib/contact-enrichment-access";
+import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -268,6 +269,40 @@ function hideProviderContact(person: Person): Person {
   };
 }
 
+function isRenderablePhone(value: unknown): boolean {
+  if (typeof value === "string") return Boolean(value.trim());
+  if (value && typeof value === "object") {
+    const number = (value as { number?: unknown }).number;
+    return typeof number === "string" && Boolean(number.trim());
+  }
+  return false;
+}
+
+// Mirrors the two places EvidenceFeed renders a business phone below this
+// section: the Business Details card (restaurant.phone_numbers) and the
+// verified Google Maps card. "Try the business phone below" must only appear
+// when one of those will actually be on the page.
+function restaurantHasBusinessPhone(restaurant: Restaurant): boolean {
+  if (
+    Array.isArray(restaurant.phone_numbers) &&
+    restaurant.phone_numbers.some(isRenderablePhone)
+  ) {
+    return true;
+  }
+  const evidence =
+    restaurant.evidence && typeof restaurant.evidence === "object"
+      ? (restaurant.evidence as Record<string, unknown>)
+      : null;
+  const gmaps =
+    evidence?.google_maps && typeof evidence.google_maps === "object"
+      ? (evidence.google_maps as Record<string, unknown>)
+      : null;
+  if (!gmaps || !hasVerifiedGoogleMapsPlace(gmaps)) return false;
+  return isRenderablePhone(
+    gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone
+  );
+}
+
 function findSavedAccessForPerson(
   person: Person,
   userContactEnrichments: Map<string, UserContactEnrichment>
@@ -305,6 +340,7 @@ export function DetailPanelContacts({
   const [enrichmentResults, setEnrichmentResults] = useState<
     Map<string, ContactEnrichmentResult>
   >(new Map());
+  const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
 
   if (allPeople.length === 0) {
     // Hide the section entirely when there are no contacts — the empty
@@ -630,12 +666,15 @@ export function DetailPanelContacts({
 
                   {/* Enriched but no contact. "Checked <date>" on its own read
                       as a bare fact with no verdict; say what the check
-                      concluded and leave the door open to re-running it. */}
+                      concluded. Only point at the business phone when one is
+                      actually rendered further down the panel. */}
                   {noDirectContactFound && (
                     <p className="mt-1.5 text-[11px] text-gray-400">
                       No phone or email published for this person
                       {lastEnrichedAt ? ` as of ${lastEnrichedAt}` : ""}.
-                      {" "}Try the business phone below.
+                      {hasBusinessPhone
+                        ? " Try the business phone below."
+                        : " This check did not use an enrichment credit."}
                     </p>
                   )}
 
