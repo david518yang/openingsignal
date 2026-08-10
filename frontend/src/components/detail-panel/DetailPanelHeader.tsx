@@ -46,7 +46,47 @@ interface DetailPanelHeaderProps {
 function getZoningMeta(restaurant: Restaurant): {
   label: string;
   tone: string;
+  title?: string;
 } | null {
+  // land_use v2 (unified verdict from building footprint + assessor +
+  // parcel zoning + general plan) wins over the legacy GPLU-only shape.
+  const landUse = restaurant.address_details?.land_use;
+  if (landUse?.verdict && landUse.verdict.site_kind !== "unknown") {
+    const v = landUse.verdict;
+    const sig = landUse.signals ?? {};
+    const parts: string[] = [];
+    if (sig.structure?.occ_cls) parts.push(`Building: ${sig.structure.prim_occ || sig.structure.occ_cls}`);
+    if (sig.assessor?.use_description) parts.push(`Assessor: ${sig.assessor.use_description}`);
+    if (sig.parcel_zoning?.zone_code) parts.push(`Zoned ${sig.parcel_zoning.zone_code}${sig.parcel_zoning.zone_description ? ` (${sig.parcel_zoning.zone_description})` : ""}`);
+    if (sig.general_plan?.ucd_description) parts.push(`Plan: ${sig.general_plan.ucd_description}`);
+    const title = parts.join(" · ") || undefined;
+    if (v.residential_conflict) {
+      return {
+        label: "Residential address — venue TBD",
+        title,
+        tone: "border-amber-200 bg-amber-50 text-amber-700",
+      };
+    }
+    const kindLabel: Record<string, string> = {
+      commercial: "Commercial site",
+      mixed: "Mixed-use site",
+      industrial: "Industrial site",
+      other: "Non-commercial site",
+    };
+    const label = kindLabel[v.site_kind];
+    if (!label) return null;
+    return {
+      label: v.confidence === "low" ? `${label} (unverified)` : label,
+      title,
+      tone:
+        v.site_kind === "commercial"
+          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+          : v.site_kind === "mixed"
+            ? "border-slate-200 bg-slate-50 text-slate-600"
+            : "border-amber-200 bg-amber-50 text-amber-700",
+    };
+  }
+
   const zoning = restaurant.address_details?.zoning;
   if (!zoning || zoning.error) return null;
 
@@ -258,6 +298,7 @@ export function DetailPanelHeader({
           </button>
           {zoningMeta && (
             <span
+              title={zoningMeta.title}
               className={cn(
                 "inline-flex flex-shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-medium leading-none",
                 zoningMeta.tone
