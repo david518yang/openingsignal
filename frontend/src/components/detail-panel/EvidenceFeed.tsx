@@ -27,7 +27,7 @@ import {
   aliasCandidates,
   aliasesForBucket,
   baseSource,
-  bucketForSource,
+  bucketForRecord,
   coerceEvidenceDate,
   collectBucketRecords,
   evidenceTrustTier,
@@ -934,7 +934,9 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
     .filter((chip) => !alreadySaid(chip.label, item.title, headline.text));
   const date = railDate(item.date);
   const ink = recencyInk(item.date);
-  const tier = evidenceTrustTier(item.source);
+  // Trust follows the link the reader will open, not the lane that fetched it —
+  // a permit lane pointing at a delivery app is not a government filing.
+  const tier = evidenceTrustTier(item.source, recordLink?.url);
 
   // The lead's own name repeated back is noise; a trading name only earns a
   // line when it is genuinely new next to the headline and the body.
@@ -1532,7 +1534,10 @@ function normalizeBucketedRecord(
   // A negative probe ("we looked, found nothing") is not customer evidence.
   if (record.found === false || record.found === "false") return null;
 
-  const bucket = bucketForSource(source);
+  // Bucket by the record's own link when the host is one we can name: the lane
+  // name says who fetched the row, the link says what the reader will open.
+  const recordUrl = bucketedRecordUrl(source, record);
+  const bucket = bucketForRecord(source, recordUrl);
   const aliases = aliasesForBucket(bucket);
   const fields = lowercaseFieldIndex(record);
 
@@ -1540,7 +1545,7 @@ function normalizeBucketedRecord(
   // jurisdiction belongs on the portal link, where it tells the reader where
   // the record actually lives.
   const title = BUCKET_LABEL[bucket];
-  const portal = portalLabel(source, record);
+  const portal = portalLabel(source, record, recordUrl);
 
   const headline = lookupAlias(fields, aliases.headline);
   const identifier = lookupAlias(fields, aliases.identifier);
@@ -1652,7 +1657,6 @@ function pushBucketedCards(
     if (key.startsWith("_")) continue;
     if (HANDWRITTEN_EVIDENCE_KEYS.has(baseSource(key))) continue;
     if (isNonDisplaySource(key)) continue;
-    const bucket = bucketForSource(key);
     // Portals repeat a row per joined child record — every `license_rows`
     // payload we sampled from `tn_abc_rlps_licenses` carried the same licence
     // three times. Keep the first of each rendered shape.
@@ -1663,6 +1667,9 @@ function pushBucketedCards(
       const fingerprint = renderedRegulatoryFingerprint(item);
       if (seen.has(fingerprint)) return;
       seen.add(fingerprint);
+      // Sort by the bucket the record actually rendered as. Two records under
+      // one key can differ now that a named link can re-bucket one of them.
+      const bucket = bucketForRecord(key, bucketedRecordUrl(key, record));
       pushRegulatoryCard(cards, item, BUCKET_SORT_ORDER[bucket]);
     });
   }
