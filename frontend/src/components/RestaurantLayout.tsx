@@ -210,8 +210,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     stageRadar: false,         // display_tier === 'radar'   (low coverage)
   });
 
-  // Exclude non-commercial leads by default (residential, manufacturing, non_commercial)
-  const [excludeNonCommercial, setExcludeNonCommercial] = useState(true);
+  // Exclude residential leads by default (mixed-use, industrial, etc. stay visible)
+  const [excludeResidential, setExcludeResidential] = useState(true);
 
   // Filter button configuration with explanations
   const primaryFilters = [
@@ -499,7 +499,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const hasActiveFilters =
     selectedFilters.zip_code.length > 0 ||
     showRecentlyAdded ||
-    excludeNonCommercial ||
+    excludeResidential ||
     hasActiveQuickFilters;
   const hasActiveSort = sortBy !== "lead_priority"; // Default sort doesn't count as "active"
 
@@ -509,7 +509,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     selectedFilters.zip_code.length +
     activeQuickFilterCount +
     (showRecentlyAdded ? 1 : 0) +
-    (excludeNonCommercial ? 1 : 0);
+    (excludeResidential ? 1 : 0);
 
   useEffect(() => {
     let isCancelled = false;
@@ -726,7 +726,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     });
     setSortBy("lead_priority");
     setShowRecentlyAdded(false);
-    setExcludeNonCommercial(false);
+    setExcludeResidential(false);
   };
 
   const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
@@ -1167,13 +1167,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       if (!t || !activeTiers.includes(t)) return false;
     }
 
-    // Exclude non-commercial leads (residential, manufacturing, industrial, agriculture, non_commercial; NULL passes through)
-    if (excludeNonCommercial) {
+    // Exclude residential leads only (mixed_use, industrial, etc. pass through; NULL passes through)
+    if (excludeResidential) {
       const rawClass = (restaurant.address_details?.zoning?.classification || '').toLowerCase();
       const baseClass = rawClass.split(':')[0];
       const isResidential = restaurant.address_details?.zoning?.is_residential === true;
-      const nonCommercial = new Set(['non_commercial', 'manufacturing', 'industrial', 'agriculture']);
-      if (isResidential || nonCommercial.has(baseClass)) return false;
+      if (isResidential || baseClass === 'residential') return false;
     }
 
     return true;
@@ -1318,7 +1317,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {
     setVisibleCardCount(CARDS_PER_BATCH);
-  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded, excludeNonCommercial]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch more from server when we've scrolled through all client-side cards
   useEffect(() => {
@@ -1472,8 +1471,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
             stageRadar: quickFilters.stageRadar,
           }}
           onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
-          excludeNonCommercial={excludeNonCommercial}
-          onExcludeNonCommercialChange={setExcludeNonCommercial}
+          excludeResidential={excludeResidential}
+          onExcludeResidentialChange={setExcludeResidential}
           showMobileFloatingTrigger={false}
           tierCounts={tierCounts}
         />
@@ -1850,8 +1849,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         stageRadar: quickFilters.stageRadar,
                       }}
                       onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
-                      excludeNonCommercial={excludeNonCommercial}
-                      onExcludeNonCommercialChange={setExcludeNonCommercial}
+                      excludeResidential={excludeResidential}
+                      onExcludeResidentialChange={setExcludeResidential}
                       tierCounts={tierCounts}
                     />
                   </PopoverContent>
