@@ -111,10 +111,15 @@ async function handlePinsRequest(zipCode: string[], token: string) {
   // Forward the user's JWT so the request runs as `authenticated` against
   // RLS — without it, restaurants_prod returns zero rows.
   const supabaseServer = createServerClient(token);
-  // Try ordering by common columns, fall back as needed
+  // Try ordering by common columns, fall back as needed.
+  // Same ordering as the list route, and for the same reason (2026-08-11):
+  // `location_start_date` is NULL on 85% of pre-opens, and leading with it
+  // pushes them all behind the dated rows. Pins cap at 10,000 against ~6,150
+  // eligible leads so nothing is dropped today, but the moment that cap binds
+  // it would drop the pre-opens first — the leads the product exists to surface.
   const orderCandidates = [
-    "location_start_date",
     "created_at",
+    "location_start_date",
     "updated_at",
     "start_date",
     "id",
