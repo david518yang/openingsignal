@@ -116,6 +116,98 @@ export function bucketForSource(source: string): EvidenceBucket {
   return "other";
 }
 
+/* ─────────────────────────────────────────────────────────────────────
+ *  Platforms recognised by hostname
+ *
+ *  The bucket above is read off the scraper's NAME, which says which lane
+ *  fetched the row — not what the row turned out to be. When a lane's payload
+ *  links somewhere else, the card describes the lane and links to the other
+ *  thing.
+ *
+ *  David 2026-08-11: Dojo Sushi (Encino) showed a card titled "Leasing
+ *  Directory / Encino Courtyard / Commercial Real Estate Leasing Directory"
+ *  whose link was `yelp.com/biz/encino-courtyard-encino`. The lane really is
+ *  `commercial_real_estate`; the page it found is a Yelp listing. A reader
+ *  clicking a leasing directory and landing on Yelp has been told something
+ *  untrue about where the fact came from.
+ *
+ *  So a link to a platform we can NAME wins over the lane name: the host is
+ *  first-hand evidence of what the reader is about to open. Unknown hosts fall
+ *  through and the lane keeps deciding, which leaves every government portal,
+ *  news outlet and first-party website exactly as it was.
+ *  ───────────────────────────────────────────────────────────────────── */
+
+export type EvidencePlatform = { readonly label: string; readonly bucket: EvidenceBucket };
+
+const PLATFORM_BY_HOST: ReadonlyArray<readonly [RegExp, EvidencePlatform]> = [
+  [/(^|\.)yelp\.com$/, { label: "Yelp", bucket: "web_presence" }],
+  [/(^|\.)instagram\.com$/, { label: "Instagram", bucket: "social" }],
+  [/(^|\.)tiktok\.com$/, { label: "TikTok", bucket: "social" }],
+  [/(^|\.)(facebook\.com|fb\.watch|fb\.me)$/, { label: "Facebook", bucket: "social" }],
+  [/(^|\.)linkedin\.com$/, { label: "LinkedIn", bucket: "social" }],
+  [/(^|\.)nextdoor\.com$/, { label: "Nextdoor", bucket: "social" }],
+  // Maps and listing aggregators. Google's own is `google_maps` in most lanes,
+  // but a payload can carry any of these.
+  [/(^|\.)google\.(com|co\.[a-z]{2}|[a-z]{2})$/, { label: "Google Maps", bucket: "web_presence" }],
+  [/(^|\.)(goo\.gl|g\.page)$/, { label: "Google Maps", bucket: "web_presence" }],
+  [/(^|\.)maps\.apple\.com$/, { label: "Apple Maps", bucket: "web_presence" }],
+  [/(^|\.)mapquest\.com$/, { label: "MapQuest", bucket: "web_presence" }],
+  [/(^|\.)waze\.com$/, { label: "Waze", bucket: "web_presence" }],
+  [/(^|\.)foursquare\.com$/, { label: "Foursquare", bucket: "web_presence" }],
+  [/(^|\.)tripadvisor\.[a-z.]+$/, { label: "Tripadvisor", bucket: "web_presence" }],
+  // Ordering and delivery.
+  [/(^|\.)doordash\.com$/, { label: "DoorDash", bucket: "web_presence" }],
+  [/(^|\.)ubereats\.com$/, { label: "Uber Eats", bucket: "web_presence" }],
+  [/(^|\.)grubhub\.com$/, { label: "Grubhub", bucket: "web_presence" }],
+  [/(^|\.)postmates\.com$/, { label: "Postmates", bucket: "web_presence" }],
+  [/(^|\.)seamless\.com$/, { label: "Seamless", bucket: "web_presence" }],
+  [/(^|\.)toasttab\.com$/, { label: "Toast Ordering", bucket: "web_presence" }],
+  [/(^|\.)opentable\.com$/, { label: "OpenTable", bucket: "web_presence" }],
+  [/(^|\.)resy\.com$/, { label: "Resy", bucket: "web_presence" }],
+  // Business registries that republish filings — named, so a reader is not told
+  // a directory scrape is the Secretary of State.
+  [/(^|\.)bizapedia\.com$/, { label: "Bizapedia", bucket: "web_presence" }],
+  [/(^|\.)opencorporates\.com$/, { label: "OpenCorporates", bucket: "web_presence" }],
+  [/(^|\.)bbb\.org$/, { label: "Better Business Bureau", bucket: "web_presence" }],
+  // Genuine commercial-real-estate marketplaces KEEP the leasing bucket — the
+  // point is accuracy, not demoting every aggregator.
+  [/(^|\.)loopnet\.com$/, { label: "LoopNet", bucket: "tenant_directory" }],
+  [/(^|\.)crexi\.com$/, { label: "Crexi", bucket: "tenant_directory" }],
+  [/(^|\.)cityfeet\.com$/, { label: "CityFeet", bucket: "tenant_directory" }],
+  [/(^|\.)costar\.com$/, { label: "CoStar", bucket: "tenant_directory" }],
+];
+
+/** Hostname of a URL, lowercased, `www.`/`m.` stripped. Empty when unparseable. */
+export function hostOfUrl(url: unknown): string {
+  const raw = String(url ?? "").trim();
+  if (!raw) return "";
+  const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(raw);
+  const authority = match ? match[1] : raw.split(/[/?#]/)[0];
+  let host = authority.split("@").pop()!.split(":")[0].toLowerCase();
+  while (host.startsWith("www.") || host.startsWith("m.")) {
+    host = host.slice(host.indexOf(".") + 1);
+  }
+  return host;
+}
+
+/** The platform a URL points at, when we can name it. */
+export function platformForUrl(url: unknown): EvidencePlatform | null {
+  const host = hostOfUrl(url);
+  if (!host) return null;
+  for (const [pattern, platform] of PLATFORM_BY_HOST) {
+    if (pattern.test(host)) return platform;
+  }
+  return null;
+}
+
+/**
+ * What a record IS, preferring its own link over the lane that fetched it.
+ * Falls back to `bucketForSource` for every host we cannot name.
+ */
+export function bucketForRecord(source: string, url?: unknown): EvidenceBucket {
+  return platformForUrl(url)?.bucket ?? bucketForSource(source);
+}
+
 /**
  * How much a source can be leaned on, mirroring the four tiers in
  * `agent/evidence_trust.py` collapsed to the three the ledger rail can
@@ -497,8 +589,15 @@ function titleCaseToken(token: string): string {
  */
 export function portalLabel(
   source: string,
-  record?: Record<string, unknown> | null
+  record?: Record<string, unknown> | null,
+  url?: unknown
 ): string {
+  // A named platform IS the answer to "where does this record live". Deriving a
+  // place name from the lane instead produced "Commercial Real Estate Leasing
+  // Directory" over a link to yelp.com (David 2026-08-11, Dojo Sushi).
+  const platform = platformForUrl(url);
+  if (platform) return platform.label;
+
   const bucket = bucketForSource(source);
   const explicit = explicitAgency(record);
   if (explicit) return withDepartment(explicit, bucket);
