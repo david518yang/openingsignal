@@ -312,3 +312,35 @@ describe("establishment type sanitisation", () => {
     assert.match(summary, /gelato shop/i);
   });
 });
+
+/**
+ * The ABC signal must survive every way an agency numbers a pending
+ * application. It previously required `license_number` or `file_number`, so a
+ * NY SLA row — numbered `application_id` and never granted a licence number —
+ * carried no ABC signal at all.
+ */
+describe("getEvidenceSignals — alcohol applications by every agency's numbering", () => {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ["granted CA ABC licence", { license_number: "660123", status: "ACTIVE" }],
+    [
+      "pending CA ABC application",
+      { file_number: "00674164", lic_or_app: "APP", type_status: "PEND" },
+    ],
+    [
+      "pending NY SLA application",
+      { application_id: "NA-0240-26-113718", status: "IntakeComplete" },
+    ],
+  ];
+
+  for (const [label, license] of cases) {
+    test(`${label} raises the ABC signal`, () => {
+      const signals = getEvidenceSignals(
+        lead({ evidence: { abc_licenses: [license] } } as Partial<Restaurant>)
+      );
+      assert.ok(
+        signals.includes("ABC"),
+        `expected an ABC signal for the ${label}, got ${JSON.stringify(signals)}`
+      );
+    });
+  }
+});
