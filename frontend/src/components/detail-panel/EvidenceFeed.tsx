@@ -934,7 +934,9 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
     .filter((chip) => !alreadySaid(chip.label, item.title, headline.text));
   const date = railDate(item.date);
   const ink = recencyInk(item.date);
-  const tier = evidenceTrustTier(item.source);
+  // Trust follows the link the reader will open, not the lane that fetched it —
+  // a permit lane pointing at a delivery app is not a government filing.
+  const tier = evidenceTrustTier(item.source, recordLink?.url);
 
   // The lead's own name repeated back is noise; a trading name only earns a
   // line when it is genuinely new next to the headline and the body.

@@ -235,8 +235,16 @@ const BUCKET_TRUST: Record<EvidenceBucket, EvidenceTrustTier> = {
   other: "derived",
 };
 
-export function evidenceTrustTier(source: string): EvidenceTrustTier {
-  return BUCKET_TRUST[bucketForSource(source)];
+/**
+ * `url` is the link the reader will actually click. Pass it whenever it is to
+ * hand: trust follows the bucket, so without it a lane name alone can award the
+ * government-filing tier to a page that is nothing of the kind. Measured on
+ * customer-visible prod leads 2026-08-11: `sd_deh_permit` rows linking to Uber
+ * Eats, Grubhub and DoorDash (12), `building_permits` and `health_inspection`
+ * rows linking to Yelp (8) — every one of them badged "official".
+ */
+export function evidenceTrustTier(source: string, url?: unknown): EvidenceTrustTier {
+  return BUCKET_TRUST[bucketForRecord(source, url)];
 }
 
 /* ─────────────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   bucketForRecord,
   bucketForSource,
+  evidenceTrustTier,
   hostOfUrl,
   platformForUrl,
   portalLabel,
@@ -118,6 +119,43 @@ describe("bucketForRecord", () => {
   test("no URL falls back to the lane", () => {
     assert.equal(bucketForRecord("commercial_real_estate"), "tenant_directory");
     assert.equal(bucketForRecord("abc_licenses", null), "alcohol_license");
+  });
+});
+
+describe("trust tier follows the link, not the lane", () => {
+  /**
+   * Measured on customer-visible prod leads 2026-08-11: 12 `sd_deh_permit` rows
+   * linked to Uber Eats / Grubhub / DoorDash and 8 `building_permits` /
+   * `health_inspection` rows linked to Yelp — every one badged "official",
+   * the government-filing tier.
+   */
+  test("a permit lane pointing at a delivery app is not a government filing", () => {
+    assert.equal(evidenceTrustTier("sd_deh_permit"), "official");
+    assert.equal(
+      evidenceTrustTier("sd_deh_permit", "https://www.ubereats.com/store/x"),
+      "derived"
+    );
+    assert.equal(
+      evidenceTrustTier("building_permits", "https://www.yelp.com/biz/x"),
+      "derived"
+    );
+  });
+
+  test("a real permit portal keeps the official tier", () => {
+    assert.equal(
+      evidenceTrustTier("sd_deh_permit", "https://www.sandiegocounty.gov/deh/x"),
+      "official"
+    );
+    assert.equal(evidenceTrustTier("building_permits", null), "official");
+    assert.equal(evidenceTrustTier("la_county_dph_food_plan_check"), "official");
+  });
+
+  test("press linking to a social post drops from corroborated to derived", () => {
+    assert.equal(evidenceTrustTier("press_coverage"), "corroborated");
+    assert.equal(
+      evidenceTrustTier("press_coverage", "https://www.instagram.com/p/DZID9bolKsB/"),
+      "derived"
+    );
   });
 });
 
