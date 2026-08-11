@@ -8,6 +8,7 @@
 
 import type { Restaurant } from "@/lib/api";
 import { sanitizeCustomerAnalysisText, toCleanText } from "@/lib/customer-analysis-text";
+import { evidenceRecordIdentifier } from "@/lib/evidence-identifiers";
 
 export function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -205,7 +206,10 @@ function getAbcLicenses(restaurant: Restaurant): Record<string, unknown>[] {
   const evidence = asRecord(restaurant.evidence);
   return recordArray(evidence.abc_licenses, "licenses")
     .concat(recordArray(restaurant.alcohol_license_details))
-    .filter((license) => Boolean(license.license_number || license.file_number));
+    // Same identifier family the cards use — `file_number` was already read
+    // here, but NY SLA numbers its applications `application_id`, so those
+    // rows were excluded from the ABC signal.
+    .filter((license) => Boolean(evidenceRecordIdentifier(license)));
 }
 
 function getPendingAbcLicense(restaurant: Restaurant): Record<string, unknown> | null {

@@ -23,6 +23,13 @@ import {
   matchesStatusWord,
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
+import { ScrapedDetails } from "./ScrapedDetails";
+import {
+  alcoholRecordIdentifier,
+  evidenceRecordIdentifier,
+  isGrantedLicenseRecord,
+  isPendingApplicationRecord,
+} from "@/lib/evidence-identifiers";
 import {
   aliasCandidates,
   aliasesForBucket,
@@ -87,6 +94,11 @@ interface EvidenceCard {
   date: string | null; // ISO or parseable date for sorting
   sortOrder: number; // secondary sort for same date
   render: () => React.ReactNode;
+  /** The `evidence` key this card was built from. Set it and the bucketed
+   *  fallback stands down for that key, because a card already speaks for it.
+   *  Leave it unset and the key falls through — the safe direction, since a
+   *  duplicate bucketed card is recoverable and a silent drop is not. */
+  evidenceKey?: string;
 }
 
 
@@ -1100,6 +1112,26 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
             ))}
           </div>
         )}
+
+        {/* One hook, every regulatory card: the hand-written permit/licence/
+            plan-check branches and all 1,700 bucketed portal keys render
+            through here, so the rest of the scraped record is always one
+            click away. */}
+        <ScrapedDetails
+          record={item.record}
+          shownValues={[
+            item.identifier,
+            item.status,
+            item.date,
+            item.headline,
+            item.description,
+            item.summary,
+            item.address,
+            item.actor,
+            ...(item.chips?.map((chip) => chip.label) ?? []),
+            ...(item.metrics?.map((metric) => metric.value) ?? []),
+          ]}
+        />
       </div>
     </div>
   );
@@ -1450,6 +1482,7 @@ function pushRegulatoryCard(
     type: item.type,
     date: item.date,
     sortOrder,
+    evidenceKey: item.source,
     render: () => <RegulatoryEvidenceCard item={item} />,
   });
 }
@@ -1464,18 +1497,61 @@ function pushRegulatoryCard(
  *  day it lands instead of the day someone writes a card for it.
  *  ───────────────────────────────────────────────────────────────────── */
 
-/** Evidence keys with a hand-written card above. Kept in one place so the
- *  fallback pass can skip exactly what is already rendered. */
-const HANDWRITTEN_EVIDENCE_KEYS: ReadonlySet<string> = new Set([
-  "abc_licenses", "building_permits", "burbank_econdev", "business_license",
-  "ca_sos", "ceqa_cup", "cub_entitlement", "fbn_filing", "glendale_decision_letter",
-  "google_maps", "gov_decision_letter", "gov_record", "health_inspection",
-  "instagram", "instagram_analysis", "instagram_community_feed", "job_postings",
-  "la_city_planning_case", "la_city_planning_hearing", "manual_audit",
-  "media_feed", "opening_analysis", "plan_check", "planning_entitlement",
-  "press_coverage", "pv_blogs", "sb_county_official", "sd_city_dev_permit",
-  "sd_county_deh_aca", "sd_deh_permit", "web_presence", "web_research",
-  "website", "yelp_listing",
+/**
+ * Which evidence keys the hand-written branches above actually drew a card for
+ * — measured on this lead's payload, not declared in advance.
+ *
+ * This used to be a static list of keys that *have* a hand-written branch, and
+ * the fallback skipped every one of them. That reads "a card exists" as "a card
+ * rendered", and the two part company the moment a scraper changes shape: the
+ * hand-written branch matches nothing, the fallback stands down because the key
+ * is on the list, and the lead shows an empty Evidence panel while its evidence
+ * sits in the table. That is exactly how a pending Type 47 application at
+ * 743 5th Ave rendered as "No evidence available yet".
+ *
+ * Deciding at runtime removes the failure mode: a branch that renders keeps its
+ * hand-written card, and a branch that renders nothing falls through to the
+ * bucketed card. Silence now requires the payload to hold no facts at all.
+ */
+/** Hand-written card types that are named differently from the evidence key
+ *  they read. Anything absent here falls through to the key of the same name,
+ *  and anything matching neither is treated as "did not render" — the safe
+ *  default, since the cost is one extra bucketed card. */
+const CARD_TYPE_EVIDENCE_KEY: Readonly<Record<string, string>> = {
+  abc_license: "abc_licenses",
+  building_permit: "building_permits",
+  business_entity: "ca_sos",
+  la_city_planning_hearing: "la_city_planning_case",
+  glendale_decision_letter: "gov_decision_letter",
+  gov_record: "gov_decision_letter",
+};
+
+function evidenceKeyOfCard(card: EvidenceCard): string | null {
+  if (card.evidenceKey) return baseSource(card.evidenceKey);
+  const mapped = CARD_TYPE_EVIDENCE_KEY[card.type];
+  if (mapped) return mapped;
+  if (card.type.startsWith("bucket:")) return null;
+  return card.type;
+}
+
+function evidenceKeysWithRenderedCards(cards: EvidenceCard[]): Set<string> {
+  const rendered = new Set<string>();
+  for (const card of cards) {
+    const key = evidenceKeyOfCard(card);
+    if (key) rendered.add(key);
+  }
+  return rendered;
+}
+
+/** Card types whose hand-written branch owns its evidence key outright: the
+ *  card is a considered editorial view of the payload (a lead brief, an
+ *  Instagram roll-up), and a bucketed field dump beside it would be noise
+ *  rather than recovered evidence. */
+const EDITORIAL_EVIDENCE_KEYS: ReadonlySet<string> = new Set([
+  "opening_analysis",
+  "manual_audit",
+  "instagram_analysis",
+  "instagram_community_feed",
 ]);
 
 const BUCKET_ICONS: Record<EvidenceBucket, React.ComponentType<{ className?: string }>> = {
@@ -1646,16 +1722,21 @@ function renderedRegulatoryFingerprint(item: NormalizedRegulatoryEvidence): stri
   ]);
 }
 
-/** Push a card for every evidence key with no hand-written branch. */
+/** Push a card for every evidence key that has not already rendered one. */
 function pushBucketedCards(
   cards: EvidenceCard[],
   evidence: Record<string, unknown> | null | undefined,
   leadName?: string | null
 ) {
   if (!isPlainRecord(evidence)) return;
+  const alreadyRendered = evidenceKeysWithRenderedCards(cards);
   for (const [key, payload] of Object.entries(evidence)) {
     if (key.startsWith("_")) continue;
-    if (HANDWRITTEN_EVIDENCE_KEYS.has(baseSource(key))) continue;
+    const base = baseSource(key);
+    // A hand-written card that drew something speaks for its key. One that drew
+    // nothing does not, whatever the source list says.
+    if (alreadyRendered.has(base)) continue;
+    if (EDITORIAL_EVIDENCE_KEYS.has(base)) continue;
     if (isNonDisplaySource(key)) continue;
     // Portals repeat a row per joined child record — every `license_rows`
     // payload we sampled from `tn_abc_rlps_licenses` carried the same licence
@@ -4752,9 +4833,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     : Array.isArray(restaurant.alcohol_license_details)
       ? restaurant.alcohol_license_details
       : [];
-  // Filter out top-level "not_found" objects that leak through when no licenses exist
+  // Keep any row the agency actually returned. A row is dropped only when the
+  // probe found nothing — never for lacking a *license* number, because the
+  // pending application that has not been granted one yet is the earliest and
+  // most valuable pre-open signal we hold.
   const abcLicenses = abcRawArray.filter(
-    (lic: any) => lic && lic.license_number && lic.status !== "not_found"
+    (lic: any) =>
+      lic &&
+      typeof lic === "object" &&
+      Boolean(alcoholRecordIdentifier(lic)) &&
+      String(lic.status ?? lic.license_status ?? "").toLowerCase() !==
+        "not_found" &&
+      lic.found !== false
   );
   // Extract contextual note from the raw evidence (e.g., "All licenses are PRIOR TENANTS")
   const abcNote: string | null = (() => {
@@ -4784,22 +4874,29 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
-    const licenseNum = lic.license_number || lic.license_no || lic.number;
-    const licenseType = lic.type || lic.license_type || lic.license_type_description;
+    const recordNum = alcoholRecordIdentifier(lic);
+    const isGranted = isGrantedLicenseRecord(lic);
+    // Prefer the label a human can read. NY SLA writes `type: "1"` and
+    // `class: "340"` — its own internal codes — next to `description:
+    // "Restaurant"`, so the codes must not win the label.
+    const licenseType =
+      lic.license_type_label ||
+      lic.license_type ||
+      lic.license_type_description ||
+      lic.description ||
+      lic.type ||
+      lic.class;
     const licenseStatus = lic.status || lic.license_status;
-    const statusToken = String(
-      licenseStatus || lic.type_status || lic.lic_or_app || ""
-    ).toLowerCase();
-    const isPending =
-      statusToken.includes("pending") ||
-      String(lic.type_status || "").toUpperCase() === "PEND" ||
-      String(lic.lic_or_app || "").toUpperCase() === "APP";
+    const isPending = isPendingApplicationRecord(lic);
     const applicationDate = firstDateValue(
       lic.applied_date,
       lic.application_date,
       lic.filed_date,
       lic.file_date,
-      lic.filing_date
+      lic.filing_date,
+      // NY SLA and the shared public-records helper date the submission here.
+      lic.received_date,
+      lic.source_event_date
     );
     const applicationStatusDate = firstDateValue(
       lic.application_status_date,
@@ -4814,9 +4911,27 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const bestDate = isPending
       ? applicationDate || applicationStatusDate || issueDate
       : issueDate || applicationDate || applicationStatusDate;
-    const primaryOwner = lic.primary_owner;
+    const primaryOwner =
+      lic.primary_owner || lic.primary_name || lic.legalname || lic.licensee;
     const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
-    const cardTitle = isPending ? "ABC Application" : "ABC License";
+    // The agency that issued it, so "Alcohol Application" is not read as CA ABC
+    // when the row came from the NY State Liquor Authority.
+    const agency = firstStringValue(
+      lic.agency,
+      lic.source_portal === "ny_state_sla_pending_licenses"
+        ? "NY State Liquor Authority"
+        : null,
+      lic.state_name && lic.state_name !== "California"
+        ? `${lic.state_name} Alcohol Authority`
+        : null
+    );
+    const cardTitle = isPending
+      ? isGranted
+        ? "Alcohol License (pending action)"
+        : "Alcohol License Application"
+      : "Alcohol License";
+    // A pending application has no licence number, so say which number this is.
+    const recordNumLabel = isGranted ? "License" : "Application";
 
     cards.push({
       type: "abc_license",
@@ -4831,37 +4946,68 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             link={sourceHeaderLink("abc_licenses", lic)}
           />
           <div className="flex items-center gap-2 flex-wrap text-xs">
-            {licenseNum && (
+            {recordNum && (
               <span className="text-gray-900 font-medium font-mono">
-                {licenseNum}
+                <span className="text-gray-400 font-sans mr-1">
+                  {recordNumLabel}
+                </span>
+                {recordNum}
               </span>
             )}
             {licenseType && (
-              <span className="text-gray-600">Type {licenseType}</span>
+              <span className="text-gray-600">
+                {/^\d+$/.test(String(licenseType))
+                  ? `Type ${licenseType}`
+                  : String(licenseType)}
+              </span>
             )}
-            {licenseStatus && (
+            {licenseStatus ? (
               <StatusBadge
                 status={licenseStatus}
                 positiveValues={["active"]}
-                warningValues={["pending"]}
+                warningValues={["pending", "intakecomplete", "submitted"]}
               />
+            ) : (
+              isPending && (
+                <StatusBadge
+                  status="Pending"
+                  positiveValues={["active"]}
+                  warningValues={["pending"]}
+                />
+              )
             )}
           </div>
-          {primaryOwner && (
+          {(primaryOwner || agency) && (
             <p className="text-[11px] text-gray-500 mt-1">
-              Owner: {primaryOwner}
+              {primaryOwner && <>Applicant: {primaryOwner}</>}
+              {primaryOwner && agency && <span className="mx-1">·</span>}
+              {agency}
             </p>
           )}
           {(applicationDate || applicationStatusDate || issueDate || expirationDate) && (
             <div className="mt-1 grid gap-0.5 text-[11px] text-gray-500">
               {applicationDate && <p>Applied / filed: {formatDate(applicationDate)}</p>}
               {applicationStatusDate && (
-                <p>ABC status date: {formatDate(applicationStatusDate)}</p>
+                <p>Status date: {formatDate(applicationStatusDate)}</p>
               )}
               {issueDate && <p>Issued: {formatDate(issueDate)}</p>}
               {expirationDate && <p>Expires: {formatDate(expirationDate)}</p>}
             </div>
           )}
+          <ScrapedDetails
+            record={lic}
+            shownValues={[
+              recordNum,
+              licenseType ? String(licenseType) : null,
+              licenseStatus ? String(licenseStatus) : null,
+              primaryOwner ? String(primaryOwner) : null,
+              agency,
+              applicationDate,
+              applicationStatusDate,
+              issueDate,
+              expirationDate,
+            ]}
+          />
         </div>
       ),
     });

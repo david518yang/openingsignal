@@ -13,6 +13,7 @@ import {
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
+import { unwrapRecordEnvelope } from "@/lib/evidence-envelope";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
@@ -125,6 +126,37 @@ const HIDDEN_EVIDENCE_SOURCES = new Set([
   "manual_context",
   "google_maps_reverify_attempt",
 ]);
+
+/**
+ * Internal triage probes that are stored under a customer-facing source name.
+ *
+ * `thin_web_enrich_v2` writes its raw Serper response under `web_research`,
+ * alongside a `classification` block holding a keep/kill verdict — 423 prod
+ * rows, 117 of them kills. The searches it runs are name-only, so the hits are
+ * routinely about something else entirely: the probe on Lovestory (743 5th Ave,
+ * San Diego) returned a concert listing for the musician Isabella Lovestory and
+ * killed the lead on the AC Hotel that occupies the address.
+ *
+ * That is an internal negative probe. It is legitimate triage input and it is
+ * not customer evidence, so it is dropped here rather than rendered — the panel
+ * shows what a rep can check, not what the pipeline thought while deciding.
+ */
+function isInternalProbePayload(payload: unknown): boolean {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return false;
+  }
+  const record = payload as Record<string, unknown>;
+  const method = typeof record._method === "string" ? record._method : "";
+  if (method.startsWith("thin_web_enrich")) return true;
+  // A bare keep/kill verdict with no researched fact attached is a decision
+  // about the lead, not evidence for it.
+  const classification = record.classification;
+  const decision =
+    classification && typeof classification === "object"
+      ? (classification as Record<string, unknown>).decision
+      : null;
+  return decision === "kill" || decision === "keep";
+}
 
 function isHiddenEvidenceSource(source: string): boolean {
   if (HIDDEN_EVIDENCE_SOURCES.has(source)) return true;
@@ -917,9 +949,13 @@ function mergeEvidenceRows(
     if (!source) continue;
     if (isHiddenEvidenceSource(source)) continue;
 
-    const parsedRaw = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+    const rawPayload = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
     // Backstop: never merge a soft-revoked evidence row (raw_data.revoked_at).
-    if (isRevokedEvidencePayload(parsedRaw)) continue;
+    if (isRevokedEvidencePayload(rawPayload)) continue;
+    // A triage probe stored under a customer-facing source name is still a
+    // triage probe. Judge the payload, not the label on it.
+    if (isInternalProbePayload(rawPayload)) continue;
+    const parsedRaw = unwrapRecordEnvelope(rawPayload);
     const parsed =
       parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
         ? {

@@ -2,6 +2,10 @@
 
 import { cn } from "@/lib/utils";
 import { Restaurant } from "@/lib/api";
+import {
+  evidenceRecordIdentifier,
+  isPendingApplicationRecord,
+} from "@/lib/evidence-identifiers";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
@@ -615,18 +619,24 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // ABC License / pending application. ABC evidence may arrive as either a
   // flattened array from the route handler or the raw { licenses: [...] } blob.
   const abc = (restaurant.evidence as any)?.abc_licenses ?? restaurant.alcohol_license_details;
+  // Keep the dot for a record the agency returned, whatever it numbered it.
+  // A pending application carries `file_number` (CA ABC) or `application_id`
+  // (NY SLA) and no licence number at all — requiring one dropped the dot for
+  // the earliest signal on the lead. Shares its identifier rule with the
+  // Evidence card so the two surfaces cannot disagree about what exists.
   const abcTimelineLicenses = recordArray(abc, "licenses").filter((license) => {
     const status = normalizedToken(license.status ?? license.license_status);
-    return Boolean(license.license_number) && status !== "not_found";
+    return (
+      Boolean(evidenceRecordIdentifier(license)) &&
+      status !== "not_found" &&
+      license.found !== false
+    );
   });
   if (abcTimelineLicenses.length > 0) {
     const license = abcTimelineLicenses[0];
     const licenseStatus = String(license.status ?? license.license_status ?? "");
     const licenseStatusToken = normalizedToken(licenseStatus);
-    const isPending =
-      licenseStatusToken.includes("pending") ||
-      normalizedToken(license.type_status) === "pend" ||
-      normalizedToken(license.lic_or_app) === "app";
+    const isPending = isPendingApplicationRecord(license);
     const isActive = licenseStatusToken.includes("active");
     const applicationDate = firstDateValue(
       license.source_event_date,
@@ -634,7 +644,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       license.application_date,
       license.filed_date,
       license.file_date,
-      license.filing_date
+      license.filing_date,
+      license.received_date
     );
     const applicationStatusDate = firstDateValue(
       license.application_status_date,
@@ -648,12 +659,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     const licenseDate = isPending
       ? applicationDate ?? applicationStatusDate ?? issuedDate
       : issuedDate ?? applicationDate ?? applicationStatusDate;
+    const licenseTypeRaw =
+      license.license_type_label ?? license.license_type ?? license.description;
     const licenseType =
-      typeof license.license_type === "string"
-        ? license.license_type.replace(/^(\d+)\s*-\s*/, "Type $1 ")
+      typeof licenseTypeRaw === "string"
+        ? licenseTypeRaw.replace(/^(\d+)\s*-\s*/, "Type $1 ")
         : null;
+    const recordNumber = evidenceRecordIdentifier(license);
     const detailParts = [
-      license.license_number ? `#${license.license_number}` : null,
+      recordNumber ? `#${recordNumber}` : null,
       licenseType,
       licenseStatus ? `Status: ${licenseStatus}` : null,
     ].filter(Boolean);
@@ -663,8 +677,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         id: "alcohol",
         label: isPending
           ? applicationDate
-            ? "ABC Application Pending"
-            : "ABC Pending Status"
+            ? "Alcohol Application Filed"
+            : "Alcohol Application Pending"
           : "Alcohol License",
         date: formatTimelineDate(licenseDate),
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
@@ -677,9 +691,20 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         id: "alcohol",
         label: "Alcohol License",
         date: "Active",
-        detail: license.license_number ? `#${license.license_number}` : undefined,
+        detail: recordNumber ? `#${recordNumber}` : undefined,
         icon: Wine,
         status: "completed",
+      });
+    } else if (isPending) {
+      // A pending application with no date at all is still the strongest thing
+      // we know about the lead. Undated is not the same as untrue.
+      events.push({
+        id: "alcohol",
+        label: "Alcohol Application Pending",
+        date: "Filed",
+        detail: detailParts.length ? detailParts.join(" · ") : undefined,
+        icon: Wine,
+        status: "pending",
       });
     }
   }
