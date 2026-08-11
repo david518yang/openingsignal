@@ -228,9 +228,19 @@ async function runRestaurantsQueryWithFallback(opts: {
 }) {
   // Use wildcard select to be resilient to schema differences.
   // The normalization function will handle missing fields with defaults.
+  //
+  // 2026-08-11: `location_start_date` must NOT lead this list. It is NULL on
+  // 2,777 of 6,150 customer-visible leads, and `nullsFirst: false` sends every
+  // one of them behind every dated lead. The split is not random — a pre-open
+  // has no start date by definition, so 85% of pre-opens (2,212 of 2,593) sank
+  // behind 16% of newly-operational. The highest-value leads in the product
+  // were exactly the ones the sort buried, onto last pages a rep never reaches.
+  // Kenny's territory listed 6 dated leads and then 32 undated ones; 'Xl Bar'
+  // (pre-open, ABC Type 48 pending) ranked 38 of 38 and read as missing.
+  // `created_at` exists on every row, so no lead can sink for lacking a field.
   const orderCandidates = [
-    "location_start_date",
     "created_at",
+    "location_start_date",
     "updated_at",
     "start_date",
     "id",
