@@ -6,7 +6,10 @@ import {
   isGrantedLicenseRecord,
   isPendingApplicationRecord,
 } from "@/lib/evidence-identifiers";
-import { unwrapRecordEnvelope } from "@/lib/evidence-envelope";
+import {
+  unwrapEvidenceEnvelopes,
+  unwrapRecordEnvelope,
+} from "@/lib/evidence-envelope";
 
 /**
  * Every payload below is a real shape read out of `restaurant_evidence_prod`,
@@ -148,5 +151,78 @@ describe("unwrapRecordEnvelope", () => {
     assert.equal(unwrapRecordEnvelope(null), null);
     assert.equal(unwrapRecordEnvelope("text"), "text");
     assert.equal(unwrapRecordEnvelope(7), 7);
+  });
+});
+
+/**
+ * Envelope coverage. Measured across all 30,477 prod evidence rows: five keys
+ * carry facts nothing in the frontend reads, and three more carry facts that
+ * deliberately stay put. These cases pin both halves of that decision.
+ */
+describe("unwrapEvidenceEnvelopes — every envelope found in prod", () => {
+  it("hoists the web-recon block but leaves the model's prose behind", () => {
+    const flat = unwrapEvidenceEnvelopes({
+      maps_found: true,
+      web_results_count: 10,
+      recon: {
+        rating: 4.4,
+        review_count: 49,
+        has_website: "https://www.alvaradosgrill.com",
+        business_status: "opening_soon",
+        reasoning: "Multiple strong signals: active Yelp listing with hours…",
+        confidence: 0.95,
+      },
+    }) as Record<string, unknown>;
+
+    assert.equal(flat.rating, 4.4);
+    assert.equal(flat.has_website, "https://www.alvaradosgrill.com");
+    assert.equal(flat.business_status, "opening_soon");
+    // Internal analysis never rides up with the facts.
+    assert.equal("reasoning" in flat, false);
+    assert.equal("confidence" in flat, false);
+    assert.equal("recon" in flat, false);
+  });
+
+  it("hoists a website scrape", () => {
+    const flat = unwrapEvidenceEnvelopes({
+      website_scrape: {
+        url: "https://www.foxpizzamarin.com/",
+        title: "Home | Fox Pizza",
+        emails: ["thefoxmarin@gmail.com"],
+        platforms: ["toast", "wix"],
+      },
+    }) as Record<string, unknown>;
+    assert.equal(flat.title, "Home | Fox Pizza");
+    assert.deepEqual(flat.platforms, ["toast", "wix"]);
+  });
+
+  it("leaves our own lead row where it is", () => {
+    // `lead_context` is the query we asked with, not corroboration of it.
+    const payload = {
+      lead_context: {
+        restaurant_name: "BANH CUON THANH TRI BOLSA",
+        address: "9550 Bolsa Ave 115C",
+        operational_status: "newly_operational",
+      },
+    };
+    assert.deepEqual(unwrapEvidenceEnvelopes(payload), payload);
+  });
+
+  it("leaves an ungated match candidate where it is", () => {
+    // A name-search Maps hit has not passed the geo gate; hoisting it would
+    // launder a possible wrong-address match into evidence.
+    const payload = { google_maps_match: { title: "Billion Burger", rating: 4.5 } };
+    assert.deepEqual(unwrapEvidenceEnvelopes(payload), payload);
+    const serper = { serper_place: { title: "Somewhere", address: "1 Main St" } };
+    assert.deepEqual(unwrapEvidenceEnvelopes(serper), serper);
+  });
+
+  it("flattens two envelopes in one payload", () => {
+    const flat = unwrapEvidenceEnvelopes({
+      recon: { rating: 4.1 },
+      website_scrape: { title: "Fox Pizza" },
+    }) as Record<string, unknown>;
+    assert.equal(flat.rating, 4.1);
+    assert.equal(flat.title, "Fox Pizza");
   });
 });

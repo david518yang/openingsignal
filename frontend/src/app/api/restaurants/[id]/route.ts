@@ -13,7 +13,7 @@ import {
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
-import { unwrapRecordEnvelope } from "@/lib/evidence-envelope";
+import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
@@ -955,7 +955,7 @@ function mergeEvidenceRows(
     // A triage probe stored under a customer-facing source name is still a
     // triage probe. Judge the payload, not the label on it.
     if (isInternalProbePayload(rawPayload)) continue;
-    const parsedRaw = unwrapRecordEnvelope(rawPayload);
+    const parsedRaw = unwrapEvidenceEnvelopes(rawPayload);
     const parsed =
       parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
         ? {
