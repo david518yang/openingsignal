@@ -86,6 +86,57 @@ footer { margin-top:3.5rem; padding-top:1.25rem; border-top:1px solid var(--rule
 footer a { color:var(--prussian); }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
 .id em { font-family:var(--sans); font-style:normal; font-weight:400; color:var(--ink-4); margin-right:.3rem; }
+.panelwrap { display:grid; grid-template-columns:27rem minmax(0,1fr); gap:2.5rem; margin-top:2.25rem; align-items:start; }
+.panel { width:27rem; border:1px solid var(--rule); border-radius:14px; background:var(--panel); box-shadow:0 1px 2px rgba(19,26,34,.05),0 18px 40px -28px rgba(19,26,34,.5); overflow:hidden; position:sticky; top:1.5rem; }
+.panelhead { display:flex; align-items:center; justify-content:space-between; padding:.7rem 1rem; border-bottom:1px solid var(--rule); background:var(--inset); }
+.ph-t { font-size:.8125rem; font-weight:600; }
+.ph-n { font-family:var(--mono); font-size:.625rem; color:var(--ink-4); }
+.feed { padding:.75rem 1rem 1rem; display:flex; flex-direction:column; }
+.notes { display:flex; flex-direction:column; gap:.9rem; padding-top:.25rem; }
+.note h3 { font-family:var(--serif); font-weight:400; font-size:1rem; margin:0 0 .1rem; }
+.note p { margin:0 0 .2rem; font-size:.8125rem; color:var(--ink-3); }
+.nstat { font-family:var(--mono); font-size:.625rem; color:var(--ink-4); }
+.nstat b { color:var(--ink-2); }
+.nstat code { background:var(--prussian-lt); color:var(--prussian); padding:.05rem .3rem; border-radius:3px; }
+@media (max-width:1100px){ .panelwrap{ grid-template-columns:1fr; } .panel{ width:100%; position:static; } }
+
+/* ── The card, as it renders inside the 416px panel ─────────────────────── */
+.row { display:grid; grid-template-columns:1.375rem minmax(0,1fr); gap:0 .625rem; padding-bottom:.625rem; }
+.row:last-child { padding-bottom:0; }
+.tile-col { position:relative; }
+.tile { display:flex; height:1.375rem; width:1.375rem; align-items:center; justify-content:center; border-radius:5px; background:var(--panel); color:var(--ink-4); box-shadow:inset 0 0 0 1px var(--rule-2); }
+.row.official .tile { background:var(--inset); color:var(--ink-2); box-shadow:inset 0 0 0 1px var(--rule); }
+.tile .ci { width:11px; height:11px; }
+.conn { position:absolute; left:50%; top:1.5rem; bottom:-.625rem; width:1px; transform:translateX(-50%); background:var(--rule); }
+.row:last-child .conn { display:none; }
+.body { min-width:0; }
+.l1 { display:flex; align-items:baseline; gap:.5rem; }
+.l1 h4 { flex:1; min-width:0; margin:0; font-size:12.5px; font-weight:500; line-height:1.35; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.l1 time { flex:none; font-size:10px; font-weight:500; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-4); font-variant-numeric:tabular-nums; }
+.subj { margin:0; font-size:12px; line-height:1.35; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.l3 { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .375rem; margin-top:.25rem; }
+.ref { display:inline-flex; align-items:baseline; gap:.25rem; max-width:100%; border-radius:4px; background:var(--inset); padding:1px .375rem; box-shadow:inset 0 0 0 1px var(--rule); }
+.ref i { flex:none; font-style:normal; font-size:9.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-4); }
+.ref b { font-family:var(--mono); font-weight:400; font-size:10.5px; line-height:1.5; color:var(--ink-2); font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pill { display:inline-flex; align-items:center; gap:.25rem; border-radius:999px; padding:1px .375rem; font-size:10px; font-weight:500; line-height:1.5; }
+.pd { width:4px; height:4px; border-radius:50%; flex:none; }
+.p-warn { background:var(--warn-bg); color:var(--warn); } .p-warn .pd { background:var(--warn); }
+.p-ok { background:var(--ok-bg); color:var(--ok); } .p-ok .pd { background:var(--ok); }
+.p-neutral { background:var(--neutral-bg); color:var(--ink-3); } .p-neutral .pd { background:var(--ink-4); }
+.qual { font-size:10.5px; line-height:1.5; color:var(--ink-4); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+.row .desc { margin:.2rem 0 0; font-size:11px; line-height:1.45; color:var(--ink-2); }
+.meta { display:flex; flex-wrap:wrap; align-items:center; gap:.1rem .625rem; margin-top:.25rem; font-size:10.5px; line-height:1.55; color:var(--ink-3); }
+.m { display:inline-flex; align-items:center; gap:.25rem; min-width:0; max-width:100%; }
+.m > :not(.mi) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mi { width:10px; height:10px; flex:none; color:var(--rule-2); }
+.meta .portal { color:var(--ink-4); }
+.row .sd { margin-top:.25rem; border:0; padding:0; }
+.row .sd summary { font-size:10px; font-weight:400; color:var(--ink-4); gap:.125rem; }
+.row .sd summary:hover { color:var(--ink-2); }
+.row .sd .chev { width:10px; height:10px; }
+.row .sd dl { margin-top:.25rem; grid-template-columns:minmax(0,7rem) minmax(0,1fr); gap:3px .5rem; padding:.375rem .5rem; background:var(--inset); border:0; box-shadow:inset 0 0 0 1px var(--rule); }
+.row .sd dt, .row .sd dd { font-size:10px; line-height:1.5; }
+.row .desc { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 </style>
 <div class="wrap">
 <header class="mast">
@@ -99,597 +150,410 @@ footer a { color:var(--prussian); }
     <span><i class="sw der"></i>derived source</span>
   </div>
 </header>
-<div class="grid"><section class="spec">
-  <div class="sh">
-    <div><h2>CA ABC — the reported lead</h2><p class="sub">Lovestory, 743 5th Ave. Flat export, numbered file_number.</p></div>
-    <div class="stats">
-      <span><b>12</b> fields scraped</span>
-      <span><b>7</b> beyond the card</span>
-      <code>abc_licenses</code>
+<div class="panelwrap">
+  <div class="panel">
+    <div class="panelhead"><span class="ph-t">Evidence</span><span class="ph-n">16 sources</span></div>
+    <div class="feed"><article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8M7 10h10M12 15v7M7 2h10l-1 8a4 4 0 0 1-8 0Z"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Alcohol License Application</h4>
+      
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8M7 10h10M12 15v7M7 2h10l-1 8a4 4 0 0 1-8 0Z"/></svg>
-    <span class="ct">Alcohol License Application</span>
-    <span class="tier tier-official">official</span>
-    
-  </header>
-  <p class="hl">LOVESTORY</p>
-  <div class="crow">
-    <span class="id"><em>Application</em>00674164</span>
-    
-    
-  </div>
-  
-  <div class="meta">
-    
-    
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(7)</span></summary>
-    <dl><dt>Lic or app</dt><dd>APP</dd><dt>Premise zip</dt><dd>92101</dd><dt>Type status</dt><dd>PEND</dd><dt>Premise city</dt><dd>SAN DIEGO</dd><dt>Primary name</dt><dd>SAN DIEGO BEVERAGE MANAGEMENT LLC</dd><dt>Premise address</dt><dd>743 5TH AVE</dd><dt>License type label</dt><dd>On-Sale General restaurant (Type 47)</dd></dl>
-    
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>NY State Liquor Authority</h2><p class="sub">record envelope. Numbered application_id.</p></div>
-    <div class="stats">
-      <span><b>24</b> fields scraped</span>
-      <span><b>11</b> beyond the card</span>
-      <code>abc_licenses</code>
+    <p class="subj">LOVESTORY</p>
+    <div class="l3">
+      <span class="ref"><i>Application</i><b>00674164</b></span>
+      
+      
     </div>
+    
+    
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>7 more fields</summary>
+      <dl><dt>Lic or app</dt><dd>APP</dd><dt>Premise zip</dt><dd>92101</dd><dt>Type status</dt><dd>PEND</dd><dt>Premise city</dt><dd>SAN DIEGO</dd><dt>Primary name</dt><dd>SAN DIEGO BEVERAGE MANAGEMENT LLC</dd><dt>Premise address</dt><dd>743 5TH AVE</dd><dt>License type label</dt><dd>On-Sale General restaurant (Type 47)</dd></dl>
+    </details>
   </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8M7 10h10M12 15v7M7 2h10l-1 8a4 4 0 0 1-8 0Z"/></svg>
-    <span class="ct">Alcohol License Application</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">Mar 16, 2026</time>
-  </header>
-  <p class="hl">Patisserie Vanessa</p>
-  <div class="crow">
-    <span class="id"><em>Application</em>NA-0267-26-105959</span>
-    
-    <span class="badge b-warn">Under Review</span>
-  </div>
-  <p class="desc">NYS SLA application received 2026-03-16; status: Under Review; Food &amp; Beverage Business</p>
-  <div class="meta">
-    
-    
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(11)</span></summary>
-    <dl><dt>Licenses</dt><dd>Status: pending · Address: 1340 Lexington Ave · Filed date: Mar 16, 2026 · Source note: NYS SLA application received 2026-03-16; status: Under Review; Food &amp; Beverage Business · License type…</dd><dt>Source event date</dt><dd>Mar 16, 2026</dd><dt>Source event date type</dt><dd>submission</dd><dt>City</dt><dd>New York</dd><dt>Type</dt><dd>1</dd><dt>Class</dt><dd>267</dd><dt>Zip code</dt><dd>10128</dd><dt>Legalname</dt><dd>SHIRA LLC</dd><dt>Description</dt><dd>Food &amp; Beverage Business</dd><dt>Application id</dt><dd>NA-0267-26-105959</dd><dt>Actual address of premises</dt><dd>1340 Lexington Ave</dd></dl>
-    
-  </details>
 </article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Web presence — recon envelope</h2><p class="sub">NEW: hoisted from recon.</p></div>
-    <div class="stats">
-      <span><b>9</b> fields scraped</span>
-      <span><b>8</b> beyond the card</span>
-      <code>web_presence</code>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8M7 10h10M12 15v7M7 2h10l-1 8a4 4 0 0 1-8 0Z"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Alcohol License Application</h4>
+      <time>Mar 16, 2026</time>
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/></svg>
-    <span class="ct">Web Presence</span>
-    <span class="tier tier-derived">derived</span>
-    
-  </header>
-  <p class="hl">HOME | Lokl Cafe</p>
-  <div class="crow">
-    
-    
-    
-  </div>
-  <p class="desc">LOKL Café was created with one simple belief that great coffee can build trust, inspire connection, and slow the world down for a moment.
-More than a café, LOKL is a philosophy of living with intention. Every detail, from the direct trade coffee sourced from farmers in Colombia, El Salvador, Panama, Ethiopia, and Costa Rica, to the carefully designed spaces in Morristown and beyond, reflects a commitment to authenticity and craftsmanship.
-At the heart of LOKL is the pursuit of real coffee, honest, clean, and expressive of its origin. Every cup is hand crafted with precision, celebrating the work of farmers who dedicate their lives to growing remarkable coffee. Our drinks and food are simple yet exceptional, made with ingredients that speak for themselves.
-LOKL is built on trust, craft, and heart. Quality is not a luxury but an act of respect. Respect for the farmer, for the craft, and for the guest who sits down to enjoy it.
-Through our initiative Analog Life, we invite people to rediscover the beauty of slowing down. To write by hand, to shoot on film, to savor the moment, and to reconnect with what feels real. Pens, notebooks, and cameras rest naturally beside espresso cups and ideas waiting to be written.
-LOKL Café is both a destination and a point of departure. A place where community grows one conversation at a time, where design and purpose meet, and where everything we create reminds us that life tastes better when it is shared slowly.
-​
-​
-​
-Follow us on Instagram
-Load More
-Contact
-Morristown
-Mon – Thu  6:30 AM – 7:00 PM
-Fri            6:30 AM - 8:00 PM
-Sat           7:00 AM - 8:00 PM
-Sun            7:00 AM – 7:00 PM
-SoHo
-Mon – Sun  7:00 AM – 7:00 PM
-​
-917.261.4131
-973.500.3634
-Visit Us
-SoHo
-38 Grand Street
-New York City, NY 10013
-Morristown
-80 South Street
-Morristown, NJ 07960
-Have a comment or question?
-Let us know, and we’ll get back to you as soon as possible.
-BOOK AN EVENT
-BOOK A CATERING</p>
-  <div class="meta">
-    
-    
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(8)</span></summary>
-    <dl><dt>Per query</dt><dd>Q: &quot;LOKL Cafe&quot; New York restaurant · Kind: general · Provider: serper · Result count: 5, Q: &quot;LOKL Cafe&quot; New York official website menu · Kind: website · Provider: serper · Result count: 4</dd><dt>Search metadata</dt><dd>Queries: &quot;LOKL Cafe&quot; New York restaurant, &quot;LOKL Cafe&quot; New York official website menu · Provider: serper · Providers: serper · Timestamp: Jun 25, 2026</dd><dt>Best website url</dt><dd><a href="https://www.myloklcafe.com/">myloklcafe.com/</a></dd><dt>Social urls found</dt><dd>https://www.instagram.com/myloklcafe/?hl=en</dd><dt>Website candidates</dt><dd>Url: https://www.myloklcafe.com/ · Title: HOME | Lokl Cafe · From query: general</dd><dt>Instagram candidates</dt><dd>Url: https://www.instagram.com/myloklcafe/?hl=en · Handle: myloklcafe · Confidence: high · From query: general</dd><dt>Rejected instagram candidates</dt><dd>Url: https://www.instagram.com/myloklcafe/?hl=en · Handle: myloklcafe · Reason: not_first_party_or_name_match · From query: general</dd><dt>From query</dt><dd>general</dd></dl>
-    
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Building permit</h2><p class="sub">Valuation, work description, applicant.</p></div>
-    <div class="stats">
-      <span><b>25</b> fields scraped</span>
-      <span><b>9</b> beyond the card</span>
-      <code>building_permits</code>
+    <p class="subj">Patisserie Vanessa</p>
+    <div class="l3">
+      <span class="ref"><i>Application</i><b>NA-0267-26-105959</b></span>
+      <span class="pill p-warn"><i class="pd"></i>Under Review</span>
+      
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20M4 20V8l8-5 8 5v12M9 20v-6h6v6"/></svg>
-    <span class="ct">Building Permit</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">Jun 16, 2026</time>
-  </header>
-  <p class="hl">RAD Coffee</p>
-  <div class="crow">
-    <span class="id">B2026-004427</span>
-    <span class="chip">Commercial and Industrial Building</span>
-    <span class="badge b-ok">Incomplete</span>
-  </div>
-  <p class="desc">***HEALTH DEPT APPROVAL REQ; COFO APP REQ*** INT. &amp; EXT. T.I. FOR (N) WALK-UP COFFEE KIOSK—KITCHEN ONLY, NO SEATING OR RESTROOM PROVIDED. ***RAD COFFEE***</p>
-  <div class="meta">
+    <p class="desc">NYS SLA application received 2026-03-16; status: Under Review; Food &amp; Beverage Business</p>
     
-    <span>18582 Beach Blvd 1C, Huntington Beach CA 92648</span>
-    
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>11 more fields</summary>
+      <dl><dt>Licenses</dt><dd>Status: pending · Address: 1340 Lexington Ave · Filed date: Mar 16, 2026 · Source note: NYS SLA application re…</dd><dt>Source event date</dt><dd>Mar 16, 2026</dd><dt>Source event date type</dt><dd>submission</dd><dt>City</dt><dd>New York</dd><dt>Type</dt><dd>1</dd><dt>Class</dt><dd>267</dd><dt>Zip code</dt><dd>10128</dd><dt>Legalname</dt><dd>SHIRA LLC</dd><dt>Description</dt><dd>Food &amp; Beverage Business</dd><dt>Application id</dt><dd>NA-0267-26-105959</dd><dt>Actual address of premises</dt><dd>1340 Lexington Ave</dd></dl>
+    </details>
   </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(9)</span></summary>
-    <dl><dt>Agency</dt><dd>City of Huntington Beach Building Division</dd><dt>Module</dt><dd>Building</dd><dt>Portal</dt><dd>huntington_beach_accela_building</dd><dt>Detail href</dt><dd>/CitizenAccess/Cap/CapDetail.aspx?Module=Building&amp;TabName=Building&amp;capID1=26BLD&amp;capID2=00000&amp;capID3=04667&amp;agencyCode=COHB&amp;IsToShowInspection=</dd><dt>Signal date</dt><dd>06/16/2026</dd><dt>Source event date</dt><dd>Jun 16, 2026</dd><dt>Relevance confidence</dt><dd>high</dd><dt>Source event date type</dt><dd>application</dd><dt>Facility address matches lead</dt><dd>Yes</dd></dl>
-    
-  </details>
 </article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Food plan check</h2><p class="sub">The build-out signal a rep wants earliest.</p></div>
-    <div class="stats">
-      <span><b>23</b> fields scraped</span>
-      <span><b>9</b> beyond the card</span>
-      <code>health_plan_check</code>
+<article class="row">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Web Presence</h4>
+      
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v3H9zM5 6h14v15H5zM9 12h6M9 16h4"/></svg>
-    <span class="ct">Food Plan Check</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">May 26, 2026</time>
-  </header>
-  <p class="hl">E-INDIAN EATERY</p>
-  <div class="crow">
-    <span class="id">SR0883562</span>
-    
-    
-  </div>
-  <p class="desc">food-facility plan check received 2026-01-15; plan approved 2026-05-26</p>
-  <div class="meta">
-    <span>Submitted by GUERRERO, JULIO</span>
-    <span>291 W MCKINLEY AV., SUNNYVALE, CA</span>
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(9)</span></summary>
-    <dl><dt>Source event date</dt><dd>Jan 15, 2026</dd><dt>Source event date type</dt><dd>submission</dd><dt>City</dt><dd>SUNNYVALE</dd><dt>Due date</dt><dd>May 26, 2026</dd><dt>Employee name</dt><dd>GLENCIJOY DAVID</dd><dt>Date revision requested</dt><dd>Feb 17, 2026</dd><dt>Date revision submitted</dt><dd>Mar 13, 2026</dd><dt>Date revision requested 2</dt><dd>Mar 27, 2026</dd><dt>Date revision submitted 2</dt><dd>May 11, 2026</dd></dl>
-    
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Health inspection</h2><p class="sub">Facility, score, inspection date.</p></div>
-    <div class="stats">
-      <span><b>16</b> fields scraped</span>
-      <span><b>5</b> beyond the card</span>
-      <code>health_inspection</code>
+    <p class="subj">HOME | Lokl Cafe</p>
+    <div class="l3">
+      
+      
+      
     </div>
+    <p class="desc">LOKL Café was created with one simple belief that great coffee can build trust, inspire connection, and slow the world d…</p>
+    
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>8 more fields</summary>
+      <dl><dt>Per query</dt><dd>Q: &quot;LOKL Cafe&quot; New York restaurant · Kind: general · Provider: serper · Result count: 5, Q: &quot;LOKL Cafe&quot; New Yo…</dd><dt>Search metadata</dt><dd>Queries: &quot;LOKL Cafe&quot; New York restaurant, &quot;LOKL Cafe&quot; New York official website menu · Provider: serper · Prov…</dd><dt>Best website url</dt><dd><a href="https://www.myloklcafe.com/">myloklcafe.com/</a></dd><dt>Social urls found</dt><dd>https://www.instagram.com/myloklcafe/?hl=en</dd><dt>Website candidates</dt><dd>Url: https://www.myloklcafe.com/ · Title: HOME | Lokl Cafe · From query: general</dd><dt>Instagram candidates</dt><dd>Url: https://www.instagram.com/myloklcafe/?hl=en · Handle: myloklcafe · Confidence: high · From query: general</dd><dt>Rejected instagram candidates</dt><dd>Url: https://www.instagram.com/myloklcafe/?hl=en · Handle: myloklcafe · Reason: not_first_party_or_name_match …</dd><dt>From query</dt><dd>general</dd></dl>
+    </details>
   </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11Z"/></svg>
-    <span class="ct">Health Permit</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">Dec 9, 2025</time>
-  </header>
-  
-  <div class="crow">
-    
-    
-    <span class="badge b-neutral">Closure</span>
-  </div>
-  <p class="desc">San Francisco health inspection on 2025-12-09</p>
-  <div class="meta">
-    
-    
-    <span class="portal">SF Health Inspections Health Department</span>
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(5)</span></summary>
-    <dl><dt>Count</dt><dd>1</dd><dt>Latest inspection</dt><dd>Dba: RAMEN HIROSHI · Data as of: Dec 10, 2025 · Permit type: H25 - RESTAURANT 1,000 - 2,000 SQFT · Permit number: 111358 · Inspection date: Dec 9, 2025 · Violation count: 8</dd><dt>Name matches lead</dt><dd>Yes</dd><dt>Source event date</dt><dd>Dec 9, 2025</dd><dt>Source event date type</dt><dd>inspection</dd></dl>
-    
-  </details>
 </article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>SD County DEH permit</h2><p class="sub">County health permit.</p></div>
-    <div class="stats">
-      <span><b>20</b> fields scraped</span>
-      <span><b>10</b> beyond the card</span>
-      <code>sd_deh_permit</code>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20M4 20V8l8-5 8 5v12M9 20v-6h6v6"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Building Permit</h4>
+      <time>Jun 16, 2026</time>
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11Z"/></svg>
-    <span class="ct">Health Permit</span>
-    <span class="tier tier-official">official</span>
-    
-  </header>
-  <p class="hl">TACO TIME CANTINA</p>
-  <div class="crow">
-    <span class="id">DEH2025-FFPP-020245</span>
-    <span class="chip">FFPP</span>
-    <span class="badge b-ok">Issued</span>
-  </div>
-  
-  <div class="meta">
-    <span>Filed by TACO ELEVATED INC</span>
-    <span>7556 FAY AVE, SUITE# A/B</span>
-    <span class="portal">Https://deh.sandiegocounty.gov/ Health Department</span>
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(10)</span></summary>
-    <dl><dt>City</dt><dd>La Jolla</dd><dt>Gate url</dt><dd><a href="https://tacotimecantina.com/">tacotimecantina.com/</a></dd><dt>Zip code</dt><dd>92037</dd><dt>Gate reason</dt><dd>This is a local, independent restaurant concept in La Jolla, not a national franchise or institutional kitchen.</dd><dt>Ingested at</dt><dd>Apr 20, 2026</dd><dt>Gate verdict</dt><dd>KEEP</dd><dt>Gate concept type</dt><dd>independent</dd><dt>Freshness audit run</dt><dd>evidence_freshness_2026-04-22</dd><dt>Freshness tagged at</dt><dd>Apr 22, 2026</dd><dt>Gate online evidence found</dt><dd>Yes</dd></dl>
-    
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Planning entitlement</h2><p class="sub">Case number, hearing, decision.</p></div>
-    <div class="stats">
-      <span><b>25</b> fields scraped</span>
-      <span><b>4</b> beyond the card</span>
-      <code>planning</code>
+    <p class="subj">RAD Coffee</p>
+    <div class="l3">
+      <span class="ref"><b>B2026-004427</b></span>
+      <span class="pill p-warn"><i class="pd"></i>Incomplete</span>
+      <span class="qual">Commercial and Industrial Building</span>
     </div>
+    <p class="desc">***HEALTH DEPT APPROVAL REQ; COFO APP REQ*** INT. &amp; EXT. T.I. FOR (N) WALK-UP COFFEE KIOSK—KITCHEN ONLY, NO SEATING OR R…</p>
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>18582 Beach Blvd 1C, Huntington Beach CA 92648</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>9 more fields</summary>
+      <dl><dt>Agency</dt><dd>City of Huntington Beach Building Division</dd><dt>Module</dt><dd>Building</dd><dt>Portal</dt><dd>huntington_beach_accela_building</dd><dt>Detail href</dt><dd>/CitizenAccess/Cap/CapDetail.aspx?Module=Building&amp;TabName=Building&amp;capID1=26BLD&amp;capID2=00000&amp;capID3=04667&amp;agen…</dd><dt>Signal date</dt><dd>06/16/2026</dd><dt>Source event date</dt><dd>Jun 16, 2026</dd><dt>Relevance confidence</dt><dd>high</dd><dt>Source event date type</dt><dd>application</dd><dt>Facility address matches lead</dt><dd>Yes</dd></dl>
+    </details>
   </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5M4 21h16M7 12h10"/></svg>
-    <span class="ct">Planning &amp; Entitlement</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">Aug 4, 2026</time>
-  </header>
-  <p class="hl">SAN PABLO DELI</p>
-  <div class="crow">
-    <span class="id">ZCBL2026-0348</span>
-    <span class="chip">Zoning Certificate Business License</span>
-    <span class="badge b-ok">Approved</span>
-  </div>
-  <p class="desc">Berkeley Accela ZCBL2026-0348: Food service establishment, under 3,000 square feet.</p>
-  <div class="meta">
-    
-    <span>1464 SAN PABLO Ave, BERKELEY CA 94702</span>
-    <span class="portal">Berkeley Accela Planning Records</span>
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(4)</span></summary>
-    <dl><dt>Source event date</dt><dd>Aug 4, 2026</dd><dt>Source event date type</dt><dd>unspecified</dd><dt>Date</dt><dd>08/04/2026</dd><dt>Description</dt><dd>Food service establishment, under 3,000 square feet.</dd></dl>
-    
-  </details>
 </article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Business license</h2><p class="sub">Licence number, status, issue date.</p></div>
-    <div class="stats">
-      <span><b>16</b> fields scraped</span>
-      <span><b>6</b> beyond the card</span>
-      <code>business_license</code>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6v3H9zM5 6h14v15H5zM9 12h6M9 16h4"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Food Plan Check</h4>
+      <time>May 26, 2026</time>
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v12H3zM7 9V5h10v4M9 15h6"/></svg>
-    <span class="ct">Business License</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">Jun 22, 2026</time>
-  </header>
-  <p class="hl">MKD 2026 INC</p>
-  <div class="crow">
-    <span class="id">0003595723-0001-1</span>
-    <span class="chip">Full-service restaurants</span>
-    <span class="badge b-ok">active</span>
-  </div>
-  
-  <div class="meta">
-    <span>Owner MKD 2026 INC</span>
-    <span>2806 E WASHINGTON</span>
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(6)</span></summary>
-    <dl><dt>City</dt><dd>LOS ANGELES</dd><dt>State</dt><dd>CA</dd><dt>Zip code</dt><dd>90023</dd><dt>Naics code</dt><dd>722110</dd><dt>Application date</dt><dd>Jun 22, 2026</dd><dt>Source event date type</dt><dd>application</dd></dl>
-    
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>CA Secretary of State</h2><p class="sub">Entity number, standing, agent.</p></div>
-    <div class="stats">
-      <span><b>14</b> fields scraped</span>
-      <span><b>6</b> beyond the card</span>
-      <code>ca_sos</code>
+    <p class="subj">E-INDIAN EATERY</p>
+    <div class="l3">
+      <span class="ref"><b>SR0883562</b></span>
+      
+      
     </div>
+    <p class="desc">food-facility plan check received 2026-01-15; plan approved 2026-05-26</p>
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>291 W MCKINLEY AV., SUNNYVALE, CA</span><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>GUERRERO, JULIO</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>9 more fields</summary>
+      <dl><dt>Source event date</dt><dd>Jan 15, 2026</dd><dt>Source event date type</dt><dd>submission</dd><dt>City</dt><dd>SUNNYVALE</dd><dt>Due date</dt><dd>May 26, 2026</dd><dt>Employee name</dt><dd>GLENCIJOY DAVID</dd><dt>Date revision requested</dt><dd>Feb 17, 2026</dd><dt>Date revision submitted</dt><dd>Mar 13, 2026</dd><dt>Date revision requested 2</dt><dd>Mar 27, 2026</dd><dt>Date revision submitted 2</dt><dd>May 11, 2026</dd></dl>
+    </details>
   </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM9 7h6M9 11h6M9 15h4"/></svg>
-    <span class="ct">Business Registration</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">Apr 19, 2022</time>
-  </header>
-  
-  <div class="crow">
-    
-    
-    <span class="badge b-ok">Active</span>
-  </div>
-  
-  <div class="meta">
-    <span>Filed by SEMRANPREET KAUR</span>
-    
-    <span class="portal">CA Business Registry</span>
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(6)</span></summary>
-    <dl><dt>Entity name</dt><dd>SANDHU PUNJABI DHABA</dd><dt>Filing date</dt><dd>04/19/2022</dd><dt>Principal address</dt><dd>5917 HAWTHORN TREE LN, BAKERSFIELD, CA 93313</dd><dt>Source event date</dt><dd>Apr 19, 2022</dd><dt>Source event date type</dt><dd>filing</dd><dt>Filing agent backfill at</dt><dd>Jun 24, 2026</dd></dl>
-    
-  </details>
 </article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Fictitious business name</h2><p class="sub">Registrant and filing date.</p></div>
-    <div class="stats">
-      <span><b>8</b> fields scraped</span>
-      <span><b>3</b> beyond the card</span>
-      <code>fbn_filing</code>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11Z"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Health Permit</h4>
+      <time>Dec 9, 2025</time>
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM9 7h6M9 11h6M9 15h4"/></svg>
-    <span class="ct">Business Registration</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">May 18, 2026</time>
-  </header>
-  
-  <div class="crow">
-    <span class="id">2026108809</span>
     
-    <span class="badge b-ok">active</span>
-  </div>
-  
-  <div class="meta">
-    <span>Filed by PACOS SHRIMP TACOS LLC</span>
-    
-    <span class="portal">Filing Business Registry</span>
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(3)</span></summary>
-    <dl><dt>La county fbn</dt><dd>Filed date: May 18, 2026 · Filing type: FBN Statement · Business name: PACOS SHRIMP TACOS LLC · Business type: Limited Liability Company · Filing number: 2026108809 · Registered owner: PACOS…</dd><dt>Source event date</dt><dd>May 18, 2026</dd><dt>Source event date type</dt><dd>filing</dd></dl>
-    
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Press coverage</h2><p class="sub">Article, outlet, opening window.</p></div>
-    <div class="stats">
-      <span><b>10</b> fields scraped</span>
-      <span><b>3</b> beyond the card</span>
-      <code>press_coverage</code>
+    <div class="l3">
+      
+      <span class="pill p-neutral"><i class="pd"></i>Closure</span>
+      
     </div>
+    <p class="desc">San Francisco health inspection on 2025-12-09</p>
+    <div class="meta"><span class="m portal">SF Health Inspections Health Department</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>5 more fields</summary>
+      <dl><dt>Count</dt><dd>1</dd><dt>Latest inspection</dt><dd>Dba: RAMEN HIROSHI · Data as of: Dec 10, 2025 · Permit type: H25 - RESTAURANT 1,000 - 2,000 SQFT · Permit numb…</dd><dt>Name matches lead</dt><dd>Yes</dd><dt>Source event date</dt><dd>Dec 9, 2025</dd><dt>Source event date type</dt><dd>inspection</dd></dl>
+    </details>
   </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg>
-    <span class="ct">Press &amp; Media</span>
-    <span class="tier tier-corroborated">corroborated</span>
-    <time class="cd">Apr 13, 2026</time>
-  </header>
-  <p class="hl">Fathom, A Queer Cocktail Bar From The Team Behind Dorothy Opens in Lakeview</p>
-  <div class="crow">
-    
-    
-    
-  </div>
-  <p class="desc">Fathom, a new queer bar at 1622 W. Belmont Ave. in Lakeview, opening on April 9, 2026.</p>
-  <div class="meta">
-    
-    
-    <span class="portal">Press Coverage</span>
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(3)</span></summary>
-    <dl><dt>Url</dt><dd><a href="https://blockclubchicago.org/2026/04/13/fathom-a-queer-cocktail-bar-from-the-team-behind-dorothy-opens-in-lakeview/">blockclubchicago.org/2026/04/13/fathom-a-queer-cocktail-bar-from-the-team-behind-dorothy-opens-in-lakeview/</a></dd><dt>Date</dt><dd>Apr 13, 2026</dd><dt>Source event date type</dt><dd>unspecified</dd></dl>
-    
-  </details>
 </article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Commercial lease listing</h2><p class="sub">Space, size, broker.</p></div>
-    <div class="stats">
-      <span><b>6</b> fields scraped</span>
-      <span><b>1</b> beyond the card</span>
-      <code>commercial_real_estate</code>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11Z"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Health Permit</h4>
+      
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
-    <span class="ct">Leasing Directory</span>
-    <span class="tier tier-corroborated">corroborated</span>
-    <time class="cd">May 7, 2026</time>
-  </header>
-  <p class="hl">3401 Mission St, San Francisco, CA 94110 - LoopNet</p>
-  <div class="crow">
-    
-    
-    
-  </div>
-  <p class="desc">The Bernal Heights Retail Property at 3401 Mission St, San Francisco, CA 94110 is no longer being advertised on LoopNet.com. Contact the broker for information ...</p>
-  <div class="meta">
-    
-    
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(1)</span></summary>
-    <dl><dt>Url</dt><dd><a href="https://www.loopnet.com/Listing/3401-Mission-St-San-Francisco-CA/25162209/">loopnet.com/Listing/3401-Mission-St-San-Francisco-CA/25162209/</a></dd></dl>
-    
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Job postings</h2><p class="sub">Hiring is a pre-open tell.</p></div>
-    <div class="stats">
-      <span><b>15</b> fields scraped</span>
-      <span><b>10</b> beyond the card</span>
-      <code>job_postings</code>
+    <p class="subj">TACO TIME CANTINA</p>
+    <div class="l3">
+      <span class="ref"><b>DEH2025-FFPP-020245</b></span>
+      <span class="pill p-ok"><i class="pd"></i>Issued</span>
+      <span class="qual">FFPP</span>
     </div>
+    
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>7556 FAY AVE, SUITE# A/B</span><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>TACO ELEVATED INC</span><span class="m portal">Https://deh.sandiegocounty.gov/ Health Department</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>10 more fields</summary>
+      <dl><dt>City</dt><dd>La Jolla</dd><dt>Gate url</dt><dd><a href="https://tacotimecantina.com/">tacotimecantina.com/</a></dd><dt>Zip code</dt><dd>92037</dd><dt>Gate reason</dt><dd>This is a local, independent restaurant concept in La Jolla, not a national franchise or institutional kitchen…</dd><dt>Ingested at</dt><dd>Apr 20, 2026</dd><dt>Gate verdict</dt><dd>KEEP</dd><dt>Gate concept type</dt><dd>independent</dd><dt>Freshness audit run</dt><dd>evidence_freshness_2026-04-22</dd><dt>Freshness tagged at</dt><dd>Apr 22, 2026</dd><dt>Gate online evidence found</dt><dd>Yes</dd></dl>
+    </details>
   </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM15 3v5h5"/></svg>
-    <span class="ct">Public Record</span>
-    <span class="tier tier-derived">derived</span>
-    <time class="cd">Apr 8, 2026</time>
-  </header>
-  
-  <div class="crow">
-    
-    
-    
-  </div>
-  
-  <div class="meta">
-    
-    <span>401 Wilshire Blvd, Santa Monica, CA, 90401</span>
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(10)</span></summary>
-    <dl><dt>Jobs</dt><dd>Title: Assistant General Manager · Posted at: Apr 8, 2026 · Employment type: full_time · Source event date: Apr 8, 2026 · Source event date type: post</dd><dt>Website</dt><dd><a href="http://www.gotts.com">gotts.com</a></dd><dt>Platform</dt><dd>poached</dd><dt>Platforms</dt><dd>Poached: City: Santa Monica · Jobs: 1 items · State: CA · Market: Los Angeles,Santa Monica,Pasadena,Long Beach,Redondo Beach,Malibu,Culver City,Anaheim,West Hollywood,Irvine,Costa Mesa,Newpo…</dd><dt>Date posted</dt><dd>Apr 8, 2026</dd><dt>Entity name</dt><dd>Gott's Roadside</dd><dt>Entity status</dt><dd>opening_soon</dd><dt>Valid through</dt><dd>Jul 7, 2026</dd><dt>Opening signals</dt><dd>regex fallback (no LLM), target_neighborhood=Santa Monica</dd><dt>Source event date type</dt><dd>post</dd></dl>
-    
-  </details>
 </article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>Nashville permits (bucketed)</h2><p class="sub">No hand-written card — rendered by bucket.</p></div>
-    <div class="stats">
-      <span><b>37</b> fields scraped</span>
-      <span><b>26</b> beyond the card</span>
-      <code>nashville_building_permits_issued</code>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5M4 21h16M7 12h10"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Planning &amp; Entitlement</h4>
+      <time>Aug 4, 2026</time>
     </div>
-  </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20M4 20V8l8-5 8 5v12M9 20v-6h6v6"/></svg>
-    <span class="ct">Building Permit</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">May 20, 2026</time>
-  </header>
-  
-  <div class="crow">
-    <span class="id">2026021405</span>
-    
-    
-  </div>
-  <p class="desc">Metro Nashville permit signal: 2026021405 | Retail, Department / Retail Stores | Interior renovations for tortillas la chila, tortilla bakery. Mech, plumbing, and electrical scope for small take out tortilla bakery.</p>
-  <div class="meta">
-    <span>Applicant Tyler Kimbriel</span>
-    
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(26)</span></summary>
-    <dl><dt>Lat</dt><dd>36.261</dd><dt>Lon</dt><dd>-86.712</dd><dt>ZIP</dt><dd>37115</dd><dt>City</dt><dd>MADISON</dd><dt>State</dt><dd>TN</dd><dt>Parcel</dt><dd>04313014200</dd><dt>Per Ty</dt><dd>CACR</dd><dt>Address</dt><dd>207 GALLATIN PIKE S 7</dd><dt>Purpose</dt><dd>Interior renovations for tortillas la chila, tortilla bakery. Mech, plumbing, and electrical scope for small take out tortilla bakery.</dd><dt>IVR Trk</dt><dd>4,854,821</dd><dt>ObjectId</dt><dd>27,794</dd><dt>Per SubTy</dt><dd>CAF20M001</dd><dt>Const Cost</dt><dd>75,000</dd><dt>Date Issued</dt><dd>1,779,253,200,000</dd></dl>
-    <p class="more">+12 more fields</p>
-  </details>
-</article>
-</section>
-<section class="spec">
-  <div class="sh">
-    <div><h2>TN ABC (bucketed)</h2><p class="sub">No hand-written card — rendered by bucket.</p></div>
-    <div class="stats">
-      <span><b>13</b> fields scraped</span>
-      <span><b>11</b> beyond the card</span>
-      <code>tn_abc_rlps_licenses</code>
+    <p class="subj">SAN PABLO DELI</p>
+    <div class="l3">
+      <span class="ref"><b>ZCBL2026-0348</b></span>
+      <span class="pill p-ok"><i class="pd"></i>Approved</span>
+      <span class="qual">Zoning Certificate Business License</span>
     </div>
+    <p class="desc">Berkeley Accela ZCBL2026-0348: Food service establishment, under 3,000 square feet.</p>
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>1464 SAN PABLO Ave, BERKELEY CA 94702</span><span class="m portal">Berkeley Accela Planning Records</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>4 more fields</summary>
+      <dl><dt>Source event date</dt><dd>Aug 4, 2026</dd><dt>Source event date type</dt><dd>unspecified</dd><dt>Date</dt><dd>08/04/2026</dd><dt>Description</dt><dd>Food service establishment, under 3,000 square feet.</dd></dl>
+    </details>
   </div>
-  <article class="card">
-  <header class="ch">
-    <svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8M7 10h10M12 15v7M7 2h10l-1 8a4 4 0 0 1-8 0Z"/></svg>
-    <span class="ct">Alcohol License</span>
-    <span class="tier tier-official">official</span>
-    <time class="cd">Dec 29, 2025</time>
-  </header>
-  <p class="hl">901 GLEAVES LLC</p>
-  <div class="crow">
-    <span class="id">LBDLSR-DAV-2544137</span>
-    
-    <span class="badge b-ok">Active</span>
-  </div>
-  <p class="desc">Active Tennessee ABC Liquor by the Drink / Limited Service license LBDLSR-DAV-2544137 issued 2025-12-29</p>
-  <div class="meta">
-    
-    <span>901   GLEAVES ST</span>
-    
-  </div>
-  <details class="sd" open>
-    <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>All scraped fields <span class="n">(11)</span></summary>
-    <dl><dt>Geocode</dt><dd>Query: 901 Gleaves St, Nashville, TN · Provider: census · Matched address: 901 GLEAVES ST, NASHVILLE, TN, 37203</dd><dt>Jurisdiction</dt><dd>nashville_davidson</dd><dt>Name extraction reason</dt><dd>dba</dd><dt>Dba</dt><dd>Loves Alibi</dd><dt>City</dt><dd>NASHVILLE</dd><dt>State</dt><dd>TN</dd><dt>County</dt><dd>DAVIDSON</dd><dt>IssueDate</dt><dd>Dec 29, 2025</dd><dt>LicenseType</dt><dd>Liquor by the Drink</dd><dt>LicenseSubType</dt><dd>Limited Service</dd><dt>ExipirationDate</dt><dd>Dec 29, 2026</dd></dl>
-    
-  </details>
 </article>
-</section></div>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v12H3zM7 9V5h10v4M9 15h6"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Business License</h4>
+      <time>Jun 22, 2026</time>
+    </div>
+    <p class="subj">MKD 2026 INC</p>
+    <div class="l3">
+      <span class="ref"><b>0003595723-0001-1</b></span>
+      <span class="pill p-ok"><i class="pd"></i>active</span>
+      <span class="qual">Full-service restaurants</span>
+    </div>
+    
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>2806 E WASHINGTON</span><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>MKD 2026 INC</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>6 more fields</summary>
+      <dl><dt>City</dt><dd>LOS ANGELES</dd><dt>State</dt><dd>CA</dd><dt>Zip code</dt><dd>90023</dd><dt>Naics code</dt><dd>722110</dd><dt>Application date</dt><dd>Jun 22, 2026</dd><dt>Source event date type</dt><dd>application</dd></dl>
+    </details>
+  </div>
+</article>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM9 7h6M9 11h6M9 15h4"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Business Registration</h4>
+      <time>Apr 19, 2022</time>
+    </div>
+    
+    <div class="l3">
+      
+      <span class="pill p-ok"><i class="pd"></i>Active</span>
+      
+    </div>
+    
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>SEMRANPREET KAUR</span><span class="m portal">CA Business Registry</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>6 more fields</summary>
+      <dl><dt>Entity name</dt><dd>SANDHU PUNJABI DHABA</dd><dt>Filing date</dt><dd>04/19/2022</dd><dt>Principal address</dt><dd>5917 HAWTHORN TREE LN, BAKERSFIELD, CA 93313</dd><dt>Source event date</dt><dd>Apr 19, 2022</dd><dt>Source event date type</dt><dd>filing</dd><dt>Filing agent backfill at</dt><dd>Jun 24, 2026</dd></dl>
+    </details>
+  </div>
+</article>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5zM9 7h6M9 11h6M9 15h4"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Business Registration</h4>
+      <time>May 18, 2026</time>
+    </div>
+    
+    <div class="l3">
+      <span class="ref"><b>2026108809</b></span>
+      <span class="pill p-ok"><i class="pd"></i>active</span>
+      
+    </div>
+    
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>PACOS SHRIMP TACOS LLC</span><span class="m portal">Filing Business Registry</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>3 more fields</summary>
+      <dl><dt>La county fbn</dt><dd>Filed date: May 18, 2026 · Filing type: FBN Statement · Business name: PACOS SHRIMP TACOS LLC · Business type:…</dd><dt>Source event date</dt><dd>May 18, 2026</dd><dt>Source event date type</dt><dd>filing</dd></dl>
+    </details>
+  </div>
+</article>
+<article class="row">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Press &amp; Media</h4>
+      <time>Apr 13, 2026</time>
+    </div>
+    <p class="subj">Fathom, A Queer Cocktail Bar From The Team Behind Dorothy Opens in Lakeview</p>
+    <div class="l3">
+      
+      
+      
+    </div>
+    <p class="desc">Fathom, a new queer bar at 1622 W. Belmont Ave. in Lakeview, opening on April 9, 2026.</p>
+    <div class="meta"><span class="m portal">Press Coverage</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>3 more fields</summary>
+      <dl><dt>Url</dt><dd><a href="https://blockclubchicago.org/2026/04/13/fathom-a-queer-cocktail-bar-from-the-team-behind-dorothy-opens-in-lakeview/">blockclubchicago.org/2026/04/13/fathom-a-queer-cocktail-bar-from-the-team-behind-dorothy-opens-in-lakeview/</a></dd><dt>Date</dt><dd>Apr 13, 2026</dd><dt>Source event date type</dt><dd>unspecified</dd></dl>
+    </details>
+  </div>
+</article>
+<article class="row">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Leasing Directory</h4>
+      <time>May 7, 2026</time>
+    </div>
+    <p class="subj">3401 Mission St, San Francisco, CA 94110 - LoopNet</p>
+    <div class="l3">
+      
+      
+      
+    </div>
+    <p class="desc">The Bernal Heights Retail Property at 3401 Mission St, San Francisco, CA 94110 is no longer being advertised on LoopNet.…</p>
+    
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>1 more fields</summary>
+      <dl><dt>Url</dt><dd><a href="https://www.loopnet.com/Listing/3401-Mission-St-San-Francisco-CA/25162209/">loopnet.com/Listing/3401-Mission-St-San-Francisco-CA/25162209/</a></dd></dl>
+    </details>
+  </div>
+</article>
+<article class="row">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM15 3v5h5"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Public Record</h4>
+      <time>Apr 8, 2026</time>
+    </div>
+    
+    <div class="l3">
+      
+      
+      
+    </div>
+    
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>401 Wilshire Blvd, Santa Monica, CA, 90401</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>10 more fields</summary>
+      <dl><dt>Jobs</dt><dd>Title: Assistant General Manager · Posted at: Apr 8, 2026 · Employment type: full_time · Source event date: Ap…</dd><dt>Website</dt><dd><a href="http://www.gotts.com">gotts.com</a></dd><dt>Platform</dt><dd>poached</dd><dt>Platforms</dt><dd>Poached: City: Santa Monica · Jobs: 1 items · State: CA · Market: Los Angeles,Santa Monica,Pasadena,Long Beach…</dd><dt>Date posted</dt><dd>Apr 8, 2026</dd><dt>Entity name</dt><dd>Gott's Roadside</dd><dt>Entity status</dt><dd>opening_soon</dd><dt>Valid through</dt><dd>Jul 7, 2026</dd><dt>Opening signals</dt><dd>regex fallback (no LLM), target_neighborhood=Santa Monica</dd><dt>Source event date type</dt><dd>post</dd></dl>
+    </details>
+  </div>
+</article>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20M4 20V8l8-5 8 5v12M9 20v-6h6v6"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Building Permit</h4>
+      <time>May 20, 2026</time>
+    </div>
+    
+    <div class="l3">
+      <span class="ref"><b>2026021405</b></span>
+      
+      
+    </div>
+    <p class="desc">Metro Nashville permit signal: 2026021405 | Retail, Department / Retail Stores | Interior renovations for tortillas la c…</p>
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>Tyler Kimbriel</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>26 more fields</summary>
+      <dl><dt>Lat</dt><dd>36.261</dd><dt>Lon</dt><dd>-86.712</dd><dt>ZIP</dt><dd>37115</dd><dt>City</dt><dd>MADISON</dd><dt>State</dt><dd>TN</dd><dt>Parcel</dt><dd>04313014200</dd><dt>Per Ty</dt><dd>CACR</dd><dt>Address</dt><dd>207 GALLATIN PIKE S 7</dd><dt>Purpose</dt><dd>Interior renovations for tortillas la chila, tortilla bakery. Mech, plumbing, and electrical scope for small t…</dd><dt>IVR Trk</dt><dd>4,854,821</dd><dt>ObjectId</dt><dd>27,794</dd><dt>Per SubTy</dt><dd>CAF20M001</dd></dl>
+    </details>
+  </div>
+</article>
+<article class="row official">
+  <div class="tile-col">
+    <span class="tile"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 22h8M7 10h10M12 15v7M7 2h10l-1 8a4 4 0 0 1-8 0Z"/></svg></span>
+    <span class="conn" aria-hidden></span>
+  </div>
+  <div class="body">
+    <div class="l1">
+      <h4>Alcohol License</h4>
+      <time>Dec 29, 2025</time>
+    </div>
+    <p class="subj">901 GLEAVES LLC</p>
+    <div class="l3">
+      <span class="ref"><b>LBDLSR-DAV-2544137</b></span>
+      <span class="pill p-ok"><i class="pd"></i>Active</span>
+      
+    </div>
+    <p class="desc">Active Tennessee ABC Liquor by the Drink / Limited Service license LBDLSR-DAV-2544137 issued 2025-12-29</p>
+    <div class="meta"><span class="m"><svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>901   GLEAVES ST</span></div>
+    <details class="sd">
+      <summary><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>11 more fields</summary>
+      <dl><dt>Geocode</dt><dd>Query: 901 Gleaves St, Nashville, TN · Provider: census · Matched address: 901 GLEAVES ST, NASHVILLE, TN, 3720…</dd><dt>Jurisdiction</dt><dd>nashville_davidson</dd><dt>Name extraction reason</dt><dd>dba</dd><dt>Dba</dt><dd>Loves Alibi</dd><dt>City</dt><dd>NASHVILLE</dd><dt>State</dt><dd>TN</dd><dt>County</dt><dd>DAVIDSON</dd><dt>IssueDate</dt><dd>Dec 29, 2025</dd><dt>LicenseType</dt><dd>Liquor by the Drink</dd><dt>LicenseSubType</dt><dd>Limited Service</dd><dt>ExipirationDate</dt><dd>Dec 29, 2026</dd></dl>
+    </details>
+  </div>
+</article></div>
+  </div>
+  <div class="notes"><div class="note"><h3>CA ABC — the reported lead</h3><p>Lovestory, 743 5th Ave. Flat export, numbered file_number.</p><span class="nstat"><b>12</b> scraped · <b>7</b> behind the fold · <code>abc_licenses</code></span></div>
+<div class="note"><h3>NY State Liquor Authority</h3><p>record envelope. Numbered application_id.</p><span class="nstat"><b>24</b> scraped · <b>11</b> behind the fold · <code>abc_licenses</code></span></div>
+<div class="note"><h3>Web presence — recon envelope</h3><p>NEW: hoisted from recon.</p><span class="nstat"><b>9</b> scraped · <b>8</b> behind the fold · <code>web_presence</code></span></div>
+<div class="note"><h3>Building permit</h3><p>Valuation, work description, applicant.</p><span class="nstat"><b>25</b> scraped · <b>9</b> behind the fold · <code>building_permits</code></span></div>
+<div class="note"><h3>Food plan check</h3><p>The build-out signal a rep wants earliest.</p><span class="nstat"><b>23</b> scraped · <b>9</b> behind the fold · <code>health_plan_check</code></span></div>
+<div class="note"><h3>Health inspection</h3><p>Facility, score, inspection date.</p><span class="nstat"><b>16</b> scraped · <b>5</b> behind the fold · <code>health_inspection</code></span></div>
+<div class="note"><h3>SD County DEH permit</h3><p>County health permit.</p><span class="nstat"><b>20</b> scraped · <b>10</b> behind the fold · <code>sd_deh_permit</code></span></div>
+<div class="note"><h3>Planning entitlement</h3><p>Case number, hearing, decision.</p><span class="nstat"><b>25</b> scraped · <b>4</b> behind the fold · <code>planning</code></span></div>
+<div class="note"><h3>Business license</h3><p>Licence number, status, issue date.</p><span class="nstat"><b>16</b> scraped · <b>6</b> behind the fold · <code>business_license</code></span></div>
+<div class="note"><h3>CA Secretary of State</h3><p>Entity number, standing, agent.</p><span class="nstat"><b>14</b> scraped · <b>6</b> behind the fold · <code>ca_sos</code></span></div>
+<div class="note"><h3>Fictitious business name</h3><p>Registrant and filing date.</p><span class="nstat"><b>8</b> scraped · <b>3</b> behind the fold · <code>fbn_filing</code></span></div>
+<div class="note"><h3>Press coverage</h3><p>Article, outlet, opening window.</p><span class="nstat"><b>10</b> scraped · <b>3</b> behind the fold · <code>press_coverage</code></span></div>
+<div class="note"><h3>Commercial lease listing</h3><p>Space, size, broker.</p><span class="nstat"><b>6</b> scraped · <b>1</b> behind the fold · <code>commercial_real_estate</code></span></div>
+<div class="note"><h3>Job postings</h3><p>Hiring is a pre-open tell.</p><span class="nstat"><b>15</b> scraped · <b>10</b> behind the fold · <code>job_postings</code></span></div>
+<div class="note"><h3>Nashville permits (bucketed)</h3><p>No hand-written card — rendered by bucket.</p><span class="nstat"><b>37</b> scraped · <b>26</b> behind the fold · <code>nashville_building_permits_issued</code></span></div>
+<div class="note"><h3>TN ABC (bucketed)</h3><p>No hand-written card — rendered by bucket.</p><span class="nstat"><b>13</b> scraped · <b>11</b> behind the fold · <code>tn_abc_rlps_licenses</code></span></div></div>
+</div>
 <footer>Generated from 16 real prod payloads · <a href="https://github.com/david518yang/openingsignal/pull/80">PR #80</a></footer>
 </div>
