@@ -2,7 +2,6 @@
 
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
-import NewsletterCaptureToast from "@/components/landing/NewsletterCaptureToast";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
@@ -505,11 +504,17 @@ export default function LandingPage() {
                   aria-label="Find pre open and newly opened restaurant leads on OpeningSignal"
                   className="w-full max-w-full text-[1.56rem] font-semibold leading-[1.02] tracking-normal text-[#17211c] min-[390px]:text-[1.66rem] min-[430px]:text-[1.76rem] lg:max-w-[66rem] lg:text-[3.48rem] lg:leading-[1.04] xl:text-[3.66rem]"
                 >
-                  <span className="block w-full text-center">
+                  {/* flex + justify-center, not text-center: once the line is
+                      wider than the headline (the widest phrase on a phone),
+                      text-align pins the overflowing box to the left edge, so
+                      scaling it around its own center leaves the result sitting
+                      right of the card's center. A centered flex item overflows
+                      both edges evenly, which keeps the scaled line centered. */}
+                  <span className="flex w-full justify-center">
                     <span
                       data-lead-line
                       ref={heroLeadLineRef}
-                      className="inline-grid min-w-0 grid-cols-[max-content_max-content] items-baseline justify-center gap-x-[0.22em] whitespace-nowrap transition-transform duration-300 ease-out lg:gap-x-[0.24em]"
+                      className="grid shrink-0 grid-cols-[max-content_max-content] items-baseline gap-x-[0.22em] whitespace-nowrap transition-transform duration-300 ease-out lg:gap-x-[0.24em]"
                       style={{
                         transform: `scale(${leadLineScale})`,
                         transformOrigin: "center bottom",
@@ -616,7 +621,6 @@ export default function LandingPage() {
       </main>
 
       <Footer />
-      <NewsletterCaptureToast />
     </div>
   );
 }

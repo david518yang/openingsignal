@@ -6,11 +6,10 @@ export const DEFAULT_SITE_DESCRIPTION =
   "OpeningSignal surfaces pre open restaurant leads for restaurant vendor sales teams.";
 export const DEFAULT_OG_IMAGE = "/favicon-192.png";
 
-// Landable, indexable marketing pages. /pricing is intentionally absent: it
-// still resolves for checkout flows and in-app upgrade links, but is not a
-// public entry point — demo booking is the front door.
+// Landable, indexable marketing pages.
 export const PUBLIC_STATIC_PATHS = [
   "/",
+  "/pricing",
   "/privacy-policy",
   "/industry/point-of-sale",
   "/industry/food-distributors",

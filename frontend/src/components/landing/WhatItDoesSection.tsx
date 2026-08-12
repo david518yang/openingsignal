@@ -39,7 +39,7 @@ const features: Feature[] = [
     Icon: Mail,
     title: "Know which accounts moved this week",
     description:
-      "Every Monday, reps get a territory briefing of new openings, changed timelines, and fresh evidence worth acting on.",
+      "Every week, reps get a territory briefing of new openings, changed timelines, and fresh evidence worth acting on.",
     visual: "newsletter",
   },
 ];
