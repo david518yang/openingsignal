@@ -8,55 +8,37 @@ type AiAgentsCardProps = {
   reducedMotion: boolean;
 };
 
-function AgentPill({
-  href,
-  label,
-  textWidth,
-  width,
+function BrainCircuitIcon({
+  size,
   x,
   y,
 }: {
-  href: string;
-  label: string;
-  textWidth: number;
-  width: number;
+  size: number;
   x: number;
   y: number;
 }) {
-  const iconSize = 16;
-  const gap = 6;
-  const contentWidth = iconSize + gap + textWidth;
-  const contentStartX = x + (width - contentWidth) / 2;
-
   return (
-    <g>
-      <rect
-        fill="var(--ai-pill-bg)"
-        height={28}
-        rx={14}
-        stroke="var(--ai-pill-border)"
-        width={width}
-        x={x}
-        y={y}
-      />
-      <image
-        height={iconSize}
-        href={href}
-        preserveAspectRatio="xMidYMid meet"
-        width={iconSize}
-        x={contentStartX}
-        y={y + 6}
-      />
-      <text
-        fill="var(--ai-pill-text)"
-        fontFamily="var(--font-sans)"
-        fontSize="10"
-        fontWeight="700"
-        x={contentStartX + iconSize + gap}
-        y={y + 18}
-      >
-        {label}
-      </text>
+    <g
+      fill="none"
+      stroke="var(--ai-pill-text)"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      transform={`translate(${x} ${y}) scale(${size / 24})`}
+    >
+      <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+      <path d="M9 13a4.5 4.5 0 0 0 3-4" />
+      <path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" />
+      <path d="M3.477 10.896a4 4 0 0 1 .585-.396" />
+      <path d="M6 18a4 4 0 0 1-1.967-.516" />
+      <path d="M12 13h4" />
+      <path d="M12 18h6a2 2 0 0 1 2 2v1" />
+      <path d="M12 8h8" />
+      <path d="M16 8V5a2 2 0 0 1 2-2" />
+      <circle cx={16} cy={13} r={0.5} />
+      <circle cx={18} cy={3} r={0.5} />
+      <circle cx={20} cy={21} r={0.5} />
+      <circle cx={20} cy={8} r={0.5} />
     </g>
   );
 }
@@ -64,6 +46,7 @@ function AgentPill({
 export function AiAgentsCard({ inView, reducedMotion }: AiAgentsCardProps) {
   const x = AI_AGENTS_CARD.x;
   const y = AI_AGENTS_CARD.y;
+  const iconSize = 22;
 
   return (
     <motion.g
@@ -81,12 +64,17 @@ export function AiAgentsCard({ inView, reducedMotion }: AiAgentsCardProps) {
       <rect
         fill="var(--ai-card-bg)"
         height={AI_AGENTS_CARD.height}
-        rx={24}
+        rx={22}
         stroke="var(--ai-card-border)"
         strokeWidth={1.1}
         width={AI_AGENTS_CARD.width}
         x={x}
         y={y}
+      />
+      <BrainCircuitIcon
+        size={iconSize}
+        x={x + (AI_AGENTS_CARD.width - iconSize) / 2}
+        y={y + 13}
       />
       <text
         fill="var(--node-text)"
@@ -96,27 +84,10 @@ export function AiAgentsCard({ inView, reducedMotion }: AiAgentsCardProps) {
         letterSpacing="0"
         textAnchor="middle"
         x={x + AI_AGENTS_CARD.width / 2}
-        y={y + 28}
+        y={y + 51}
       >
         AI Agent analysis
       </text>
-
-      <AgentPill
-        href="/icons/gemini.svg"
-        label="Gemini"
-        textWidth={33}
-        width={68}
-        x={x + 12}
-        y={y + 42}
-      />
-      <AgentPill
-        href="/icons/claude.svg"
-        label="Claude"
-        textWidth={31}
-        width={68}
-        x={x + 92}
-        y={y + 42}
-      />
     </motion.g>
   );
 }
