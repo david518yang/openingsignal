@@ -25,6 +25,11 @@ import {
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import { ScrapedDetails } from "./ScrapedDetails";
 import {
+  alcoholProgramLabel,
+  compactMoney,
+  evidenceAge,
+} from "@/lib/evidence-phrasing";
+import {
   alcoholRecordIdentifier,
   evidenceRecordIdentifier,
   isGrantedLicenseRecord,
@@ -930,6 +935,59 @@ function recencyInk(value: string | null): number {
   return Math.max(0.45, 1 - ((days - 60) / 670) * 0.55);
 }
 
+/**
+ * Where a record stands, as a dot and a word.
+ *
+ * The state matters more than its spelling — a rep scanning the panel needs
+ * "granted" or "still pending" at a glance, and every agency words those
+ * differently ("ACTIVE", "IntakeComplete", "Under Review"). The dot carries the
+ * meaning; the agency's own word rides beside it so nothing is paraphrased.
+ */
+function StatusPill({ label }: { label: string }) {
+  const token = label.toLowerCase();
+  // Order matters, because agencies build their in-progress words out of their
+  // finished ones. "IntakeComplete" and "Incomplete" both contain "complete",
+  // and neither is a granted record — testing for the finished word first
+  // paints an open application as a done deal, which is the one reading a rep
+  // must never get wrong. So: still-open first, closed-negative second, granted
+  // last.
+  const tone = /incomplete|not complete|pend|submit|receiv|intake|review|applied|in progress/.test(
+    token
+  )
+    ? "amber"
+    : /denied|revoked|expired|withdrawn|cancell?ed|rejected|inactive/.test(token)
+      ? "slate"
+      : /active|issued|approved|complete|final|good standing|granted/.test(token)
+        ? "brand"
+        : "slate";
+
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] font-medium leading-[1.5]",
+        tone === "amber"
+          ? "bg-amber-50 text-amber-700"
+          : tone === "brand"
+            ? "bg-[hsl(var(--brand))]/10 text-[hsl(var(--brand))]"
+            : "bg-slate-100 text-slate-500"
+      )}
+    >
+      <span
+        className={cn(
+          "h-[4px] w-[4px] flex-none rounded-full",
+          tone === "amber"
+            ? "bg-amber-500"
+            : tone === "brand"
+              ? "bg-[hsl(var(--brand))]"
+              : "bg-slate-400"
+        )}
+        aria-hidden
+      />
+      <span className="truncate">{label}</span>
+    </span>
+  );
+}
+
 function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }) {
   const rawChips = item.chips?.filter((chip) => chip.label) ?? [];
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
@@ -965,131 +1023,203 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   const bodyText = body && !alreadySaid(body, subject, item.title) ? body : null;
   const address = item.address ? softenPortalCaps(item.address) : null;
 
+  // The panel is 416px of content (`md:max-w-md` less its padding), so the old
+  // layout spent 69px — a sixth of the row — on a date gutter and a rail that
+  // were blank whenever the record carried no date, which is most of them. The
+  // gutter is now an icon tile: same left anchor, never empty, and it says what
+  // kind of record this is before a word is read. The date moves inline, where
+  // it costs nothing when absent.
+  const BucketIcon = item.icon ?? FileText;
+  const age = evidenceAge(item.date);
+  // What the record says about the venue, ranked by what a rep acts on: how
+  // big the job is, then how big the room is, then what will be served. These
+  // used to render last, in grey, at the size of a footnote.
+  const rec = isPlainRecord(item.record) ? item.record : {};
+  const valueFacts = compactRegulatoryMetrics([
+    {
+      label: "job",
+      value:
+        compactMoney(rec.valuation ?? rec.project_valuation ?? rec.estimated_value ?? rec.job_value) ??
+        "",
+    },
+    {
+      label: "size",
+      value: formatNumberLabel(rec.square_footage ?? rec.sqft ?? rec.area, "sq ft") ?? "",
+    },
+    {
+      label: "seats",
+      value: formatNumberLabel(rec.seats ?? rec.seating ?? rec.occupancy, "seats") ?? "",
+    },
+    {
+      label: "bar",
+      value: alcoholProgramLabel(rec.license_type, rec.license_type_label) ?? "",
+    },
+  ]).concat(metrics.filter((m) => !/valuation|sq ft|square|seats/i.test(m.label)));
   return (
     <div
       key={item.key}
-      className="group grid grid-cols-[3.75rem_9px_minmax(0,1fr)] pb-3 last:pb-0"
+      className="group grid grid-cols-[1.375rem_minmax(0,1fr)] gap-x-2.5 pb-2.5 last:pb-0"
     >
-      {/* Date column — the axis label. Stated once here, never in the row. */}
-      <time
-        dateTime={item.date ?? undefined}
-        title={date?.full}
-        className="whitespace-nowrap pr-2.5 pt-[0.15rem] text-right text-[10px] font-medium uppercase leading-tight tracking-[0.05em] text-slate-500 tabular-nums"
-        style={{ opacity: ink }}
-      >
-        {date?.primary ?? "—"}
-      </time>
-
-      {/* Rail column — mark plus connector, so neither can collide with text. */}
-      <div className="relative" aria-hidden>
-        <span
-          className="absolute left-1/2 top-[0.55rem] bottom-[-0.75rem] w-px -translate-x-1/2 bg-slate-200 group-last:hidden"
-        />
+      {/* Kind column. Filled tile for an official record, outlined for a
+          derived one — the trust tier reads as weight rather than a word. */}
+      <div className="relative" style={{ opacity: ink }}>
         <span
           className={cn(
-            "absolute left-1/2 top-[0.3rem] h-[7px] w-[7px] -translate-x-1/2 rounded-full",
+            "flex h-[1.375rem] w-[1.375rem] items-center justify-center rounded-[5px]",
             tier === "official"
               ? headline.isMilestone
-                ? "bg-[hsl(var(--brand))]"
-                : "bg-slate-600"
-              : tier === "corroborated"
-                ? "border-[1.5px] border-slate-400 bg-white"
-                : "border border-slate-300 bg-white"
+                ? "bg-[hsl(var(--brand))]/12 text-[hsl(var(--brand))] ring-1 ring-inset ring-[hsl(var(--brand))]/25"
+                : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200"
+              : "bg-white text-slate-400 ring-1 ring-inset ring-slate-200"
           )}
-          style={{ opacity: ink }}
+        >
+          <BucketIcon className="h-[11px] w-[11px]" />
+        </span>
+        {/* Connector, so a run of records still reads as one ledger. */}
+        <span
+          className="absolute left-1/2 top-[1.5rem] bottom-[-0.625rem] w-px -translate-x-1/2 bg-slate-150 bg-slate-200 group-last:hidden"
+          aria-hidden
         />
       </div>
 
       {/* Entry */}
-      <div className="min-w-0 pl-2.5">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <div className="min-w-0">
+        {/* Line 1 — what happened, and how long ago.
+            "3w" answers the reader's real question, which is whether this is
+            news; "MAR 16, 2026" makes them do the subtraction first. The exact
+            date stays in the tooltip. A fresh filing keeps full contrast; an
+            old one fades, so age is legible before it is read. */}
+        <div className="flex items-baseline gap-2">
           <h4
             className={cn(
-              "text-[13px] leading-tight text-slate-900",
+              "min-w-0 flex-1 truncate text-[12.5px] leading-[1.35] text-slate-900",
               headline.isMilestone ? "font-semibold" : "font-medium"
             )}
           >
             {headline.text}
           </h4>
-          {headline.residualStatus && (
-            <span className="text-[11px] leading-tight text-slate-500">
-              {headline.residualStatus}
-            </span>
-          )}
-          {/* Kind-of-thing qualifiers ride the headline baseline rather than
-              claiming a row of their own. */}
-          {chips.map((chip) => (
-            <span
-              key={`${item.key}-${chip.label}`}
+          {age && (
+            <time
+              dateTime={item.date ?? undefined}
+              title={`${date?.full ?? item.date} — ${age.long}`}
               className={cn(
-                "max-w-full truncate text-[11px] leading-tight",
-                chip.tone === "green"
-                  ? "text-[hsl(var(--brand))]"
-                  : chip.tone === "amber" || chip.tone === "rose"
-                    ? "text-amber-700"
-                    : "text-slate-500"
+                "flex-none text-[10px] font-medium leading-tight tabular-nums",
+                age.isFresh ? "text-slate-500" : "text-slate-400"
               )}
+              style={{ opacity: ink }}
             >
-              {chip.label}
-            </span>
-          ))}
+              {age.short}
+            </time>
+          )}
         </div>
 
+        {/* Line 2 — who or what the record is about. */}
         {subject && (
-          <p className="mt-0.5 truncate text-[12px] leading-snug text-slate-700">
+          <p className="truncate text-[12px] leading-[1.35] text-slate-600">
             {subject}
           </p>
         )}
-        {bodyText && <ExpandableDescription text={bodyText} />}
 
-        {metrics.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
-            {metrics.map((metric) => (
-              <span key={`${item.key}-${metric.label}`} className="inline-flex items-baseline gap-1">
-                <span className="text-slate-400">{metric.label}</span>
-                <span className="font-medium tabular-nums text-slate-700">{metric.value}</span>
+        {/* Line 3 — the record number, which is also the link to the portal,
+            beside its status. These two answer "is this real, and where is it
+            up to", so they share a line and nothing else joins them. */}
+        {(item.identifier || recordLink || headline.residualStatus || chips.length > 0) && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {item.identifier &&
+              (recordLink ? (
+                <a
+                  href={recordLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={recordLink.label}
+                  className="inline-flex min-w-0 max-w-full items-center gap-0.5 rounded bg-slate-50 px-1.5 py-[1px] font-mono text-[10.5px] leading-[1.5] text-slate-600 ring-1 ring-inset ring-slate-200/70 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <span className="truncate tabular-nums">{item.identifier}</span>
+                  <ExternalLink className="h-2.5 w-2.5 flex-none opacity-0 transition-opacity group-hover:opacity-60" />
+                </a>
+              ) : (
+                <span className="max-w-full truncate rounded bg-slate-50 px-1.5 py-[1px] font-mono text-[10.5px] leading-[1.5] tabular-nums text-slate-600 ring-1 ring-inset ring-slate-200/70">
+                  {item.identifier}
+                </span>
+              ))}
+            {!item.identifier && recordLink && (
+              <a
+                href={recordLink.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-w-0 max-w-full items-center gap-0.5 text-[11px] text-slate-500 underline decoration-slate-300 underline-offset-2 transition-colors hover:text-slate-900"
+              >
+                <span className="truncate">{recordLink.label}</span>
+                <ExternalLink className="h-2.5 w-2.5 flex-none" />
+              </a>
+            )}
+            {headline.residualStatus && (
+              <StatusPill label={headline.residualStatus} />
+            )}
+            {chips.slice(0, 2).map((chip) => (
+              <span
+                key={`${item.key}-${chip.label}`}
+                className={cn(
+                  "max-w-full truncate text-[10.5px] leading-[1.5]",
+                  chip.tone === "green"
+                    ? "text-[hsl(var(--brand))]"
+                    : chip.tone === "amber" || chip.tone === "rose"
+                      ? "text-amber-700"
+                      : "text-slate-400"
+                )}
+              >
+                {chip.label}
               </span>
             ))}
           </div>
         )}
 
-        {/* Provenance line. The record number IS the portal link, so the
-            issuer is named once — in the hover — instead of three times. */}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
-          {item.identifier &&
-            (recordLink ? (
-              <a
-                href={recordLink.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={recordLink.label}
-                className="inline-flex max-w-full items-center gap-0.5 border-b border-dotted border-slate-300 pb-px text-slate-600 transition-colors hover:border-slate-500 hover:text-slate-900"
+        {bodyText && <ExpandableDescription text={bodyText} />}
+
+        {/* What the filing says about the venue. Promoted above the paperwork,
+            because "$450K job, 2,400 sq ft, full bar" is what a rep opens the
+            card for — the record number only proves it. */}
+        {valueFacts.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {valueFacts.slice(0, 3).map((fact) => (
+              <span
+                key={`${item.key}-fact-${fact.label}`}
+                className="inline-flex items-baseline gap-1"
               >
-                <span className="truncate tabular-nums">{item.identifier}</span>
-                <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-70" />
-              </a>
-            ) : (
-              <span className="truncate tabular-nums text-slate-500">{item.identifier}</span>
+                <span className="text-[12px] font-semibold leading-none tabular-nums text-slate-800">
+                  {fact.value}
+                </span>
+                <span className="text-[9.5px] uppercase leading-none tracking-[0.05em] text-slate-400">
+                  {fact.label}
+                </span>
+              </span>
             ))}
-          {!item.identifier && recordLink && (
-            <a
-              href={recordLink.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex max-w-full items-center gap-0.5 border-b border-dotted border-slate-300 pb-px text-slate-600 transition-colors hover:border-slate-500 hover:text-slate-900"
-            >
-              <span className="truncate">{recordLink.label}</span>
-              <ExternalLink className="h-2.5 w-2.5 flex-shrink-0" />
-            </a>
-          )}
-          {item.actor && (
-            <span className="truncate">
-              {item.actorLabel ?? "Contact"} {item.actor}
-            </span>
-          )}
-          {address && <span className="truncate">{address}</span>}
-          {meta.length > 0 && <span className="truncate">{meta.join(" · ")}</span>}
-        </div>
+          </div>
+        )}
+
+        {/* Who to call, and where. The person is the one thing on the card the
+            reader can act on today, so it is set as a chip rather than as the
+            tail of a grey run-on. */}
+        {(item.actor || address || meta.length > 0) && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
+            {item.actor && (
+              <span
+                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                title={`${item.actorLabel ?? "Contact"}: ${item.actor}`}
+              >
+                <User className="h-2.5 w-2.5 flex-none text-slate-400" />
+                <span className="truncate">{item.actor}</span>
+              </span>
+            )}
+            {address && (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <MapPin className="h-2.5 w-2.5 flex-none text-slate-300" />
+                <span className="truncate">{address}</span>
+              </span>
+            )}
+            {meta.length > 0 && <span className="truncate">{meta.join(" · ")}</span>}
+          </div>
+        )}
 
         {missing.length > 0 && (
           <p className="mt-0.5 text-[10px] text-amber-700">
@@ -1098,14 +1228,14 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
         )}
 
         {links.length > 1 && (
-          <div className="mt-1 flex flex-wrap gap-x-3 text-[11px]">
+          <div className="mt-1 flex flex-wrap gap-x-2.5 text-[10.5px]">
             {links.slice(1).map((link) => (
               <a
                 key={`${item.key}-${link.url}`}
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="truncate border-b border-dotted border-slate-300 pb-px text-slate-600 transition-colors hover:border-slate-500 hover:text-slate-900"
+                className="truncate text-slate-500 underline decoration-slate-300 underline-offset-2 transition-colors hover:text-slate-900"
               >
                 {link.label}
               </a>
@@ -4932,6 +5062,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       : "Alcohol License";
     // A pending application has no licence number, so say which number this is.
     const recordNumLabel = isGranted ? "License" : "Application";
+    const alcoholProgram = alcoholProgramLabel(lic.license_type, lic.license_type_label);
 
     cards.push({
       type: "abc_license",
@@ -4945,53 +5076,78 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             date={bestDate}
             link={sourceHeaderLink("abc_licenses", lic)}
           />
-          <div className="flex items-center gap-2 flex-wrap text-xs">
+          {/* Number and state share one line — "is this real, and where is it
+              up to". The number is set as a chip so it reads as a reference
+              rather than as prose. */}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             {recordNum && (
-              <span className="text-gray-900 font-medium font-mono">
-                <span className="text-gray-400 font-sans mr-1">
+              <span className="inline-flex max-w-full items-baseline gap-1 rounded bg-slate-50 px-1.5 py-[1px] ring-1 ring-inset ring-slate-200/70">
+                <span className="flex-none text-[9.5px] uppercase tracking-[0.04em] text-slate-400">
                   {recordNumLabel}
                 </span>
-                {recordNum}
-              </span>
-            )}
-            {licenseType && (
-              <span className="text-gray-600">
-                {/^\d+$/.test(String(licenseType))
-                  ? `Type ${licenseType}`
-                  : String(licenseType)}
+                <span className="truncate font-mono text-[10.5px] leading-[1.5] tabular-nums text-slate-700">
+                  {recordNum}
+                </span>
               </span>
             )}
             {licenseStatus ? (
-              <StatusBadge
-                status={licenseStatus}
-                positiveValues={["active"]}
-                warningValues={["pending", "intakecomplete", "submitted"]}
-              />
+              <StatusPill label={String(licenseStatus)} />
             ) : (
-              isPending && (
-                <StatusBadge
-                  status="Pending"
-                  positiveValues={["active"]}
-                  warningValues={["pending"]}
-                />
-              )
+              isPending && <StatusPill label="Pending" />
             )}
           </div>
-          {(primaryOwner || agency) && (
-            <p className="text-[11px] text-gray-500 mt-1">
-              {primaryOwner && <>Applicant: {primaryOwner}</>}
-              {primaryOwner && agency && <span className="mx-1">·</span>}
-              {agency}
-            </p>
-          )}
-          {(applicationDate || applicationStatusDate || issueDate || expirationDate) && (
-            <div className="mt-1 grid gap-0.5 text-[11px] text-gray-500">
-              {applicationDate && <p>Applied / filed: {formatDate(applicationDate)}</p>}
-              {applicationStatusDate && (
-                <p>Status date: {formatDate(applicationStatusDate)}</p>
+          {/* What the licence means for the room. A rep pitching a full bar and
+              a rep pitching beer and wine are having different conversations,
+              and the agency only ever writes the code — "47". This is a direct
+              reading of the ABC type table, so an unknown code shows the type
+              instead of a guess. */}
+          {(alcoholProgram || licenseType) && (
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="inline-flex items-baseline gap-1">
+                <span className="text-[12px] font-semibold leading-none text-slate-800">
+                  {alcoholProgram ??
+                    (/^\d+$/.test(String(licenseType))
+                      ? `Type ${licenseType}`
+                      : String(licenseType))}
+                </span>
+                <span className="text-[9.5px] uppercase leading-none tracking-[0.05em] text-slate-400">
+                  {alcoholProgram ? "planned" : "licence"}
+                </span>
+              </span>
+              {alcoholProgram && /^\d+$/.test(String(licenseType)) && (
+                <span className="text-[10.5px] leading-none text-slate-400">
+                  Type {licenseType}
+                </span>
               )}
-              {issueDate && <p>Issued: {formatDate(issueDate)}</p>}
-              {expirationDate && <p>Expires: {formatDate(expirationDate)}</p>}
+            </div>
+          )}
+          {/* Who filed it, and when — the applicant is the actionable name on
+              an early filing, so it is a chip rather than the tail of a run-on. */}
+          {(primaryOwner || agency || applicationDate || issueDate || expirationDate) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
+              {primaryOwner && (
+                <span
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                  title={`Applicant: ${primaryOwner}`}
+                >
+                  <User className="h-2.5 w-2.5 flex-none text-slate-400" />
+                  <span className="truncate">{primaryOwner}</span>
+                </span>
+              )}
+              {(applicationDate || issueDate) && (
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="h-2.5 w-2.5 flex-none text-slate-300" />
+                  <span className="tabular-nums">
+                    {issueDate && !isPending
+                      ? `issued ${formatDate(issueDate)}`
+                      : `filed ${formatDate(applicationDate ?? issueDate)}`}
+                  </span>
+                </span>
+              )}
+              {expirationDate && !isPending && (
+                <span className="tabular-nums">expires {formatDate(expirationDate)}</span>
+              )}
+              {agency && <span className="truncate text-slate-400">{agency}</span>}
             </div>
           )}
           <ScrapedDetails

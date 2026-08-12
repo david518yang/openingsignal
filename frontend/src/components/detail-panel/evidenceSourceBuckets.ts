@@ -336,6 +336,15 @@ const BASE_ALIASES: BucketFieldAliases = {
     "approval_id",
     "sr_number",
     "objectid",
+    // A pending application is numbered as an application, because the licence
+    // it is applying for does not exist yet. Without these a bucketed card for
+    // any agency that numbers this way drew no record number at all — NY SLA
+    // writes `application_id` on 879 prod rows. Kept last, so a granted record
+    // still leads with the number the agency actually issued.
+    "application_id",
+    "application_number",
+    "app_number",
+    "filing_number",
   ],
   status: ["normalized_status", "status", "official_status", "permit_status", "license_status", "approval_status", "case_status", "record_status", "standing", "opening_status", "results"],
   date: COMMON_DATE_ALIASES,

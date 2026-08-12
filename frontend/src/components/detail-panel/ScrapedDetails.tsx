@@ -37,28 +37,34 @@ export function ScrapedDetails({
 
   if (rows.length === 0) return null;
 
+  // Closed, this is one 10px line: the cost of offering the whole record is a
+  // single row of the card. The count does the label's work, so the label
+  // shrinks to the count itself and the full wording moves to screen readers.
   return (
-    <details className="group/details mt-1.5">
-      <summary className="flex cursor-pointer list-none items-center gap-1 text-[10px] font-medium text-slate-400 transition-colors hover:text-slate-600 [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="h-3 w-3 shrink-0 transition-transform group-open/details:rotate-90" />
-        <span>
-          {label}
-          <span className="ml-1 tabular-nums text-slate-300">({rows.length})</span>
+    <details className="group/details mt-1">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-0.5 rounded text-[10px] leading-[1.5] text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-300 [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="h-2.5 w-2.5 shrink-0 transition-transform group-open/details:rotate-90" />
+        <span className="tabular-nums">
+          {rows.length} more {rows.length === 1 ? "field" : "fields"}
         </span>
+        <span className="sr-only">{label}</span>
       </summary>
-      <dl className="mt-1.5 grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-md border border-slate-100 bg-slate-50/70 px-2.5 py-2">
+      <dl className="mt-1 grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-2 gap-y-[3px] rounded-md bg-slate-50 px-2 py-1.5 ring-1 ring-inset ring-slate-100">
         {rows.map((row) => (
           <div key={row.key} className="contents">
-            <dt className="truncate text-[10px] leading-relaxed text-slate-400" title={row.label}>
+            <dt
+              className="truncate text-[10px] leading-[1.5] text-slate-400"
+              title={row.label}
+            >
               {row.label}
             </dt>
-            <dd className="min-w-0 break-words text-[10px] leading-relaxed text-slate-700">
+            <dd className="min-w-0 break-words text-[10px] leading-[1.5] text-slate-600">
               {row.url ? (
                 <a
                   href={row.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-700 hover:underline"
+                  className="text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-900"
                 >
                   {row.value.replace(/^https?:\/\/(www\.)?/i, "")}
                 </a>
