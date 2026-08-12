@@ -43,3 +43,16 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 export const supabase = getSupabaseClient();
+
+/**
+ * Forces Google's account chooser on every OAuth start.
+ *
+ * Without it, Google silently reuses whatever account the browser is already
+ * signed into, so anyone on a shared or borrowed Chrome profile lands in the
+ * wrong OpeningSignal account with no visible way to switch. The chooser also
+ * carries an "Use another account" option, which is the only path for someone
+ * whose Google session belongs to a teammate.
+ */
+export const GOOGLE_OAUTH_QUERY_PARAMS = {
+  prompt: "select_account",
+} as const;

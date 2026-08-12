@@ -10,7 +10,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useState } from "react";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  getSupabaseClient,
+  GOOGLE_OAUTH_QUERY_PARAMS,
+} from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -111,6 +114,7 @@ export function LoginForm({
         provider: "google",
         options: {
           ...(redirectTo ? { redirectTo } : {}),
+          queryParams: GOOGLE_OAUTH_QUERY_PARAMS,
         },
       });
       if (error) throw error;
