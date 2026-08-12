@@ -25,6 +25,11 @@ import {
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import { ScrapedDetails } from "./ScrapedDetails";
 import {
+  alcoholProgramLabel,
+  compactMoney,
+  evidenceAge,
+} from "@/lib/evidence-phrasing";
+import {
   alcoholRecordIdentifier,
   evidenceRecordIdentifier,
   isGrantedLicenseRecord,
@@ -1025,6 +1030,31 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // kind of record this is before a word is read. The date moves inline, where
   // it costs nothing when absent.
   const BucketIcon = item.icon ?? FileText;
+  const age = evidenceAge(item.date);
+  // What the record says about the venue, ranked by what a rep acts on: how
+  // big the job is, then how big the room is, then what will be served. These
+  // used to render last, in grey, at the size of a footnote.
+  const rec = isPlainRecord(item.record) ? item.record : {};
+  const valueFacts = compactRegulatoryMetrics([
+    {
+      label: "job",
+      value:
+        compactMoney(rec.valuation ?? rec.project_valuation ?? rec.estimated_value ?? rec.job_value) ??
+        "",
+    },
+    {
+      label: "size",
+      value: formatNumberLabel(rec.square_footage ?? rec.sqft ?? rec.area, "sq ft") ?? "",
+    },
+    {
+      label: "seats",
+      value: formatNumberLabel(rec.seats ?? rec.seating ?? rec.occupancy, "seats") ?? "",
+    },
+    {
+      label: "bar",
+      value: alcoholProgramLabel(rec.license_type, rec.license_type_label) ?? "",
+    },
+  ]).concat(metrics.filter((m) => !/valuation|sq ft|square|seats/i.test(m.label)));
   return (
     <div
       key={item.key}
@@ -1054,9 +1084,11 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
 
       {/* Entry */}
       <div className="min-w-0">
-        {/* Line 1 — what kind of record, and when. The date sits at the end of
-            the title line rather than in a column, so a dateless record simply
-            has a shorter line instead of a hole where a date would go. */}
+        {/* Line 1 — what happened, and how long ago.
+            "3w" answers the reader's real question, which is whether this is
+            news; "MAR 16, 2026" makes them do the subtraction first. The exact
+            date stays in the tooltip. A fresh filing keeps full contrast; an
+            old one fades, so age is legible before it is read. */}
         <div className="flex items-baseline gap-2">
           <h4
             className={cn(
@@ -1066,14 +1098,17 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           >
             {headline.text}
           </h4>
-          {date?.primary && (
+          {age && (
             <time
               dateTime={item.date ?? undefined}
-              title={date.full}
-              className="flex-none text-[10px] font-medium uppercase leading-tight tracking-[0.04em] text-slate-400 tabular-nums"
+              title={`${date?.full ?? item.date} — ${age.long}`}
+              className={cn(
+                "flex-none text-[10px] font-medium leading-tight tabular-nums",
+                age.isFresh ? "text-slate-500" : "text-slate-400"
+              )}
               style={{ opacity: ink }}
             >
-              {date.primary}
+              {age.short}
             </time>
           )}
         </div>
@@ -1141,28 +1176,47 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
 
         {bodyText && <ExpandableDescription text={bodyText} />}
 
-        {/* Facts about the record, each led by its own mark so the label costs
-            10px instead of a word. */}
-        {(item.actor || address || metrics.length > 0 || meta.length > 0) && (
-          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] leading-[1.55] text-slate-500">
+        {/* What the filing says about the venue. Promoted above the paperwork,
+            because "$450K job, 2,400 sq ft, full bar" is what a rep opens the
+            card for — the record number only proves it. */}
+        {valueFacts.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {valueFacts.slice(0, 3).map((fact) => (
+              <span
+                key={`${item.key}-fact-${fact.label}`}
+                className="inline-flex items-baseline gap-1"
+              >
+                <span className="text-[12px] font-semibold leading-none tabular-nums text-slate-800">
+                  {fact.value}
+                </span>
+                <span className="text-[9.5px] uppercase leading-none tracking-[0.05em] text-slate-400">
+                  {fact.label}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Who to call, and where. The person is the one thing on the card the
+            reader can act on today, so it is set as a chip rather than as the
+            tail of a grey run-on. */}
+        {(item.actor || address || meta.length > 0) && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
+            {item.actor && (
+              <span
+                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                title={`${item.actorLabel ?? "Contact"}: ${item.actor}`}
+              >
+                <User className="h-2.5 w-2.5 flex-none text-slate-400" />
+                <span className="truncate">{item.actor}</span>
+              </span>
+            )}
             {address && (
               <span className="inline-flex min-w-0 items-center gap-1">
                 <MapPin className="h-2.5 w-2.5 flex-none text-slate-300" />
                 <span className="truncate">{address}</span>
               </span>
             )}
-            {item.actor && (
-              <span className="inline-flex min-w-0 items-center gap-1" title={item.actorLabel ?? "Contact"}>
-                <User className="h-2.5 w-2.5 flex-none text-slate-300" />
-                <span className="truncate">{item.actor}</span>
-              </span>
-            )}
-            {metrics.slice(0, 2).map((metric) => (
-              <span key={`${item.key}-${metric.label}`} className="inline-flex items-baseline gap-1">
-                <span className="text-slate-400">{metric.label}</span>
-                <span className="font-medium tabular-nums text-slate-600">{metric.value}</span>
-              </span>
-            ))}
             {meta.length > 0 && <span className="truncate">{meta.join(" · ")}</span>}
           </div>
         )}
@@ -5008,6 +5062,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       : "Alcohol License";
     // A pending application has no licence number, so say which number this is.
     const recordNumLabel = isGranted ? "License" : "Application";
+    const alcoholProgram = alcoholProgramLabel(lic.license_type, lic.license_type_label);
 
     cards.push({
       type: "abc_license",
@@ -5040,20 +5095,42 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             ) : (
               isPending && <StatusPill label="Pending" />
             )}
-            {licenseType && (
-              <span className="max-w-full truncate text-[10.5px] leading-[1.5] text-slate-400">
-                {/^\d+$/.test(String(licenseType))
-                  ? `Type ${licenseType}`
-                  : String(licenseType)}
-              </span>
-            )}
           </div>
-          {/* One meta line, each fact led by its own mark instead of a word. */}
+          {/* What the licence means for the room. A rep pitching a full bar and
+              a rep pitching beer and wine are having different conversations,
+              and the agency only ever writes the code — "47". This is a direct
+              reading of the ABC type table, so an unknown code shows the type
+              instead of a guess. */}
+          {(alcoholProgram || licenseType) && (
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="inline-flex items-baseline gap-1">
+                <span className="text-[12px] font-semibold leading-none text-slate-800">
+                  {alcoholProgram ??
+                    (/^\d+$/.test(String(licenseType))
+                      ? `Type ${licenseType}`
+                      : String(licenseType))}
+                </span>
+                <span className="text-[9.5px] uppercase leading-none tracking-[0.05em] text-slate-400">
+                  {alcoholProgram ? "planned" : "licence"}
+                </span>
+              </span>
+              {alcoholProgram && /^\d+$/.test(String(licenseType)) && (
+                <span className="text-[10.5px] leading-none text-slate-400">
+                  Type {licenseType}
+                </span>
+              )}
+            </div>
+          )}
+          {/* Who filed it, and when — the applicant is the actionable name on
+              an early filing, so it is a chip rather than the tail of a run-on. */}
           {(primaryOwner || agency || applicationDate || issueDate || expirationDate) && (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] leading-[1.55] text-slate-500">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
               {primaryOwner && (
-                <span className="inline-flex min-w-0 items-center gap-1" title="Applicant">
-                  <User className="h-2.5 w-2.5 flex-none text-slate-300" />
+                <span
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                  title={`Applicant: ${primaryOwner}`}
+                >
+                  <User className="h-2.5 w-2.5 flex-none text-slate-400" />
                   <span className="truncate">{primaryOwner}</span>
                 </span>
               )}
