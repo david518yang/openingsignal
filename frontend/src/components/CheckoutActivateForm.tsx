@@ -12,7 +12,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useEffect, useState } from "react";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  getSupabaseClient,
+  GOOGLE_OAUTH_QUERY_PARAMS,
+} from "@/lib/supabase-client";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -169,6 +172,7 @@ export function CheckoutActivateForm({
         provider: "google",
         options: {
           ...(redirectTo ? { redirectTo } : {}),
+          queryParams: GOOGLE_OAUTH_QUERY_PARAMS,
         },
       });
 
