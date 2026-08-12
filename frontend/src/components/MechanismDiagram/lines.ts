@@ -9,9 +9,9 @@ export const RESOLVER_NODE = {
 
 export const AI_AGENTS_CARD = {
   x: 547,
-  y: 184,
+  y: 192,
   width: 172,
-  height: 80,
+  height: 64,
 };
 
 export const LEAD_CARD = {

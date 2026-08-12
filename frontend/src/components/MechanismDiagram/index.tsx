@@ -7,12 +7,12 @@ import {
   ArrowRight,
   BadgeCheck,
   Brain,
+  BrainCircuit,
   CalendarClock,
   ClipboardCheck,
   MapPin,
   Radar,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -259,39 +259,15 @@ function CompactMechanismDiagram({
           }}
         >
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#2f3f34]" />
+            <BrainCircuit className="h-4 w-4 text-[#2f3f34]" />
             <p className="text-sm font-semibold text-[#243026]">
               AI agent analysis
             </p>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-[#667267]">
-            AI summarizes the evidence, flags weak matches, and turns noisy
-            source data into a short outreach-ready brief.
+            AI reads the evidence, flags weak matches, and writes a short
+            outreach brief.
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {[
-              { icon: "/icons/gemini.svg", label: "Gemini" },
-              { icon: "/icons/claude.svg", label: "Claude" },
-            ].map((agent) => (
-              <span
-                key={agent.label}
-                className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold text-[#2f3f34]"
-                style={{
-                  background: "var(--ai-pill-bg)",
-                  borderColor: "var(--ai-pill-border)",
-                }}
-              >
-                <Image
-                  alt=""
-                  aria-hidden="true"
-                  height={16}
-                  src={agent.icon}
-                  width={16}
-                />
-                {agent.label}
-              </span>
-            ))}
-          </div>
         </div>
 
         <div
