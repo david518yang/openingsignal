@@ -94,6 +94,12 @@ export default function Header({
             className="hidden items-center gap-8 lg:flex"
           >
             <IndustriesDropdown />
+            <Link
+              href="/pricing"
+              className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+            >
+              Pricing
+            </Link>
             {session && (
               <Link
                 href="/referrals"
@@ -159,6 +165,13 @@ export default function Header({
             </SheetHeader>
             <div className="flex flex-col gap-4">
               <IndustriesDropdown />
+              <Link
+                href="/pricing"
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Pricing
+              </Link>
               {session ? (
                 <Link
                   href="/referrals"

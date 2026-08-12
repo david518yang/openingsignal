@@ -3,9 +3,6 @@
 import { Suspense, useState, useEffect, useRef } from "react";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { captureWarmLeadEvent } from "@/lib/marketing-capture";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { hasCompletedTrialProfile } from "@/lib/onboarding-routing";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import BillingToggle from "@/components/landing/BillingToggle";
@@ -19,7 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Check, LogOut, Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
@@ -32,7 +29,6 @@ function PricingContent() {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [isAnnual, setIsAnnual] = useState(false);
-  const [teamSeats, setTeamSeats] = useState(5);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const pathname = usePathname();
@@ -46,15 +42,7 @@ function PricingContent() {
       scroll: false,
     });
   };
-  const comparisonSignals = [
-    "Territory size",
-    "Contact credits",
-    "Workflow depth",
-    "Team rollout",
-  ];
   const isAnnualInitialRender = useRef(true);
-  const pageLoadTime = useRef(Date.now());
-  const checkoutIntentStartedRef = useRef(false);
 
   // Pricing Page Viewed — fires after auth resolves
   useEffect(() => {
@@ -78,25 +66,8 @@ function PricingContent() {
     });
   }, [isAnnual]);
 
-  // Checkout Abandoned — beforeunload after 5s on page
-  useEffect(() => {
-    const handler = () => {
-      if (checkoutIntentStartedRef.current) return;
-      if (isPaid) return;
-
-      const timeOnPage = Date.now() - pageLoadTime.current;
-      if (timeOnPage > 5000) {
-        trackEvent("Checkout Abandoned", {
-          time_on_page_ms: timeOnPage,
-          is_authenticated: !!isLoggedIn,
-        });
-      }
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [isLoggedIn, isPaid]);
-
-  // Checkout Canceled — detect ?checkout_canceled=true
+  // Checkout Canceled — detect ?checkout_canceled=true. Still reachable: the
+  // onboarding survey creates Stripe sessions whose cancel URL points here.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("checkout_canceled") === "true") {
@@ -148,170 +119,6 @@ function PricingContent() {
     };
     checkSession();
   }, []);
-
-  const handleCheckout = async (tier: "pro" | "max" | "team") => {
-    checkoutIntentStartedRef.current = true;
-    const checkoutIntent = tier === "team" ? "team" : "trial";
-    const checkoutParams = new URLSearchParams({
-      intent: checkoutIntent,
-      plan: tier,
-      billingCycle: isAnnual ? "annual" : "monthly",
-    });
-
-    if (tier === "team") {
-      checkoutParams.set("seats", String(teamSeats));
-    }
-
-    trackEvent("Checkout Started", {
-      plan_tier: tier,
-      billing_cycle: isAnnual ? "annual" : "monthly",
-      team_seats: tier === "team" ? teamSeats : 1,
-    });
-
-    setLoading(true);
-    setError("");
-
-    try {
-      const supabase = getSupabaseClient();
-      if (!supabase) {
-        setError("Configuration error. Please try again later.");
-        trackEvent("Checkout Failed", {
-          plan_tier: tier,
-          billing_cycle: isAnnual ? "annual" : "monthly",
-          error: "supabase_not_configured",
-        });
-        setLoading(false);
-        return;
-      }
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) {
-        // Self-serve signup is closed — logged-out visitors book a demo with
-        // Matt instead (accounts are created on the sales-led flows).
-        trackEvent("Checkout Failed", {
-          plan_tier: tier,
-          billing_cycle: isAnnual ? "annual" : "monthly",
-          error: "unauthenticated",
-        });
-        window.open(CALENDLY_DEMO_URL, "_blank", "noopener,noreferrer");
-        setLoading(false);
-        return;
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("company_name, industry, zipcodes")
-        .eq("user_id", session.user.id)
-        .maybeSingle();
-
-      if (session.user.email) {
-        captureWarmLeadEvent({
-          eventType: "checkout.intent",
-          source: "pricing",
-          email: session.user.email,
-          companyName:
-            typeof profile?.company_name === "string"
-              ? profile.company_name
-              : null,
-          intent: checkoutIntent,
-          plan: tier,
-          metadata: {
-            billing_cycle: isAnnual ? "annual" : "monthly",
-            has_completed_profile: hasCompletedTrialProfile(profile),
-          },
-        });
-      }
-
-      if (!hasCompletedTrialProfile(profile)) {
-        trackEvent("Checkout Interrupted For Survey", {
-          plan_tier: tier,
-          billing_cycle: isAnnual ? "annual" : "monthly",
-        });
-        router.push(`/onboarding/survey?${checkoutParams.toString()}`);
-        setLoading(false);
-        return;
-      }
-
-      const ref =
-        typeof window !== "undefined"
-          ? localStorage.getItem("os_ref") || undefined
-          : undefined;
-
-      const response = await fetch("/api/stripe/create-checkout-session", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          tier,
-          billingCycle: isAnnual ? "annual" : "monthly",
-          seats: tier === "team" ? teamSeats : undefined,
-          ref,
-        }),
-      });
-
-      const responseData = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        const errorMessage =
-          typeof responseData.error === "string"
-            ? responseData.error
-            : "Failed to create checkout session";
-        setError(errorMessage);
-        trackEvent("Checkout Failed", {
-          plan_tier: tier,
-          billing_cycle: isAnnual ? "annual" : "monthly",
-          error: "checkout_session_create_failed",
-          error_message: errorMessage,
-        });
-        setLoading(false);
-        return;
-      }
-
-      const { url, session_id: sessionId } = responseData as {
-        url?: string;
-        session_id?: string;
-      };
-
-      await trackEvent("Checkout Session Created Client", {
-        plan_tier: tier,
-        billing_cycle: isAnnual ? "annual" : "monthly",
-        checkout_session_id: sessionId,
-      });
-
-      if (url) {
-        // Clear referral token after successful checkout creation
-        localStorage.removeItem("os_ref");
-
-        await trackEvent("Checkout Redirected", {
-          plan_tier: tier,
-          billing_cycle: isAnnual ? "annual" : "monthly",
-          checkout_session_id: sessionId,
-        });
-        window.location.href = url;
-      } else {
-        trackEvent("Checkout Failed", {
-          plan_tier: tier,
-          billing_cycle: isAnnual ? "annual" : "monthly",
-          error: "checkout_session_missing_url",
-          checkout_session_id: sessionId,
-        });
-        setError("Failed to redirect to checkout. Please try again.");
-        setLoading(false);
-      }
-    } catch (err) {
-      setError("An error occurred. Please try again.");
-      trackEvent("Checkout Failed", {
-        plan_tier: tier,
-        billing_cycle: isAnnual ? "annual" : "monthly",
-        error: err instanceof Error ? err.message : "checkout_exception",
-      });
-      setLoading(false);
-    }
-  };
 
   const handleManageSubscription = async () => {
     setLoading(true);
@@ -370,39 +177,13 @@ function PricingContent() {
         <div className="mx-auto max-w-[1180px]">
           {/* Page Header */}
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[0.75rem] font-semibold uppercase tracking-normal text-[#756f63]">
-              OpeningSignal pricing
-            </p>
-            <h1 className="mt-3 text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
+            <h1 className="text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
               Choose by coverage, contacts, and how your team sells.
             </h1>
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#60675c]">
-              Current rates are founding pricing. If public pricing changes,
-              active subscribers keep their current plan price while their
-              subscription stays active.
-            </p>
           </div>
 
           <div className="mt-6 flex justify-center">
             <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
-          </div>
-
-          <div className="mx-auto mt-5 flex max-w-3xl flex-col gap-3 rounded-[1rem] border border-[#ded7ca] bg-[#fffdf8]/82 px-4 py-4 shadow-[0_16px_44px_rgba(36,42,38,0.06)] sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium leading-6 text-[#424a43]">
-              Free first month. Cancel anytime. Upgrade when territory demand
-              grows.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {comparisonSignals.map((signal) => (
-                <span
-                  key={signal}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#e2d9cc] bg-[#fbf8f2] px-2.5 py-1 text-[0.72rem] font-semibold text-[#60675c]"
-                >
-                  <Check className="h-3 w-3 text-[#315748]" />
-                  {signal}
-                </span>
-              ))}
-            </div>
           </div>
 
           {/* Pricing Cards - Grid */}
@@ -411,19 +192,16 @@ function PricingContent() {
               <PricingCard
                 tier="pro"
                 isAnnual={isAnnual}
-                onCheckout={() => handleCheckout("pro")}
                 loading={loading}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
               />
               <PricingCard
                 tier="max"
                 isAnnual={isAnnual}
-                onCheckout={() => handleCheckout("max")}
                 loading={loading}
                 isFeatured={true}
                 featuredLabel="Most coverage"
@@ -431,23 +209,17 @@ function PricingContent() {
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
               />
               <PricingCard
                 tier="team"
                 isAnnual={isAnnual}
-                seats={teamSeats}
-                onSeatsChange={setTeamSeats}
-                onCheckout={() => handleCheckout("team")}
                 loading={loading}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
-                isLoggedIn={isLoggedIn ?? false}
                 onManageSubscription={handleManageSubscription}
-                contactEmail={userEmail}
               />
             </div>
           </div>
