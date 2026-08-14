@@ -40,14 +40,8 @@ import {
   X,
   Settings,
   LogOut,
-  Wine,
-  Sparkles,
   Store,
-  HardHat,
-  FileText,
-  Building2,
   RefreshCw,
-  Gavel,
   Bookmark,
   UserRound,
   DoorOpen,
@@ -67,7 +61,6 @@ import {
   isRestaurantOpeningWithinDays,
   isRestaurantNowOpen,
 } from "@/lib/opening-estimate";
-import { restaurantSignalMatches } from "@/lib/restaurant-signals";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
@@ -87,18 +80,6 @@ type ProfileLike = {
     identity_data?: Record<string, unknown>;
   }>;
 } | null | undefined;
-
-type RestaurantEvidence = {
-  building_permits?: Array<{
-    issue_date?: string;
-    permit_issue_date?: string;
-  }>;
-  ca_sos?: {
-    initial_filing_date?: string;
-    status?: string;
-  };
-  cub_entitlement?: unknown;
-} | null;
 
 function normalizeZipcodes(input: unknown): string[] {
   const raw = Array.isArray(input)
@@ -193,22 +174,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     hasPhone: false,
     recentlyUpdated: false,
     strongSignal: false,
-    newLeads: false,
     saved: false,
-    // Secondary filters (in Filters popover)
     nowOpen: false,
-    recentPermits: false,
-    recentFiling: false,
-    hasAlcoholLicense: false,
-    sosActive: false,
-    zoningFiling: false,
-    // Tier filters (computed display_tier — multi-select OR within tier category)
-    stageUrgent: false,        // display_tier === 'urgent'  (≤30d openings)
-    stageSoon: false,          // display_tier === 'soon'    (1–3 mo)
-    stageInProgress: false,    // display_tier === 'in_progress' (verified pre-open)
-    stageNamePending: false,   // display_tier === 'name_pending'
-    stageEarly: false,         // display_tier === 'early'   (long-range)
-    stageRadar: false,         // display_tier === 'radar'   (low coverage)
   });
 
   // Exclude residential leads by default (mixed-use, industrial, etc. stay visible)
@@ -221,16 +188,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     { key: 'hasPhone' as const, label: 'Has Contact', icon: UserRound, tooltip: 'Has contact info on file' },
     { key: 'recentlyUpdated' as const, label: 'Recently Updated', icon: Clock, tooltip: 'Sort by most recently updated leads' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
-  ];
-
-  const secondaryFilters = [
-    { key: 'newLeads' as const, label: 'New', icon: Sparkles, tooltip: 'Uncontacted restaurants - fresh opportunities' },
-    { key: 'nowOpen' as const, label: 'Now Open', icon: Store, tooltip: 'Already operational per Google Maps' },
-    { key: 'recentPermits' as const, label: 'Recent Permits', icon: HardHat, tooltip: 'Building permit issued in last 90 days' },
-    { key: 'recentFiling' as const, label: 'New Filing', icon: FileText, tooltip: 'Business registered in last 90 days' },
-    { key: 'hasAlcoholLicense' as const, label: 'Alcohol', icon: Wine, tooltip: 'Has an alcohol license' },
-    { key: 'sosActive' as const, label: 'SOS Active', icon: Building2, tooltip: 'Active status with Secretary of State' },
-    { key: 'zoningFiling' as const, label: 'Zoning Filing', icon: Gavel, tooltip: 'Has a CUB/RBPA zoning entitlement filing' },
   ];
 
   // Recently Added Filter State
@@ -247,6 +204,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     useState(false);
   // Store profile zip codes separately so they're always available in filter options
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
+  // Lifetime set of unique ZIPs the user has ever added (profiles.total_zips)
+  const [totalZips, setTotalZips] = useState<string[]>([]);
   const [unlimitedZipcodes, setUnlimitedZipcodes] = useState(false);
   const lastSavedZipcodesRef = useRef<string>("[]");
   const zipcodeSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -359,11 +318,23 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           return;
         }
 
-        const { data: profile, error: profileError } = await supabase
+        let { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("zipcodes, unlimited_zipcodes")
+          .select("zipcodes, unlimited_zipcodes, total_zips")
           .eq("user_id", userId)
           .single();
+
+        // If the total_zips migration hasn't run yet, retry without it so
+        // territory loading keeps working.
+        if (profileError && /column|total_zips/i.test(profileError.message || "")) {
+          const fallback = await supabase
+            .from("profiles")
+            .select("zipcodes, unlimited_zipcodes")
+            .eq("user_id", userId)
+            .single();
+          profile = fallback.data as typeof profile;
+          profileError = fallback.error;
+        }
 
         if (profileError) {
           console.warn(
@@ -378,6 +349,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const zips = normalizeZipcodes(raw);
         lastSavedZipcodesRef.current = JSON.stringify(zips);
         setProfileZipCodes(zips);
+        setTotalZips(
+          normalizeZipcodes(
+            (profile as { total_zips?: unknown } | null)?.total_zips
+          )
+        );
         setUnlimitedZipcodes(
           (profile as { unlimited_zipcodes?: boolean | null } | null)
             ?.unlimited_zipcodes === true
@@ -450,6 +426,17 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
         lastSavedZipcodesRef.current = serialized;
         setProfileZipCodes(normalized);
+
+        // Keep the lifetime unique-ZIP list in sync with the server's union.
+        try {
+          const payload = await response.json();
+          const savedTotalZips = payload?.profile?.total_zips;
+          if (Array.isArray(savedTotalZips)) {
+            setTotalZips(normalizeZipcodes(savedTotalZips));
+          }
+        } catch {
+          // Response body already consumed or invalid — non-fatal.
+        }
       } catch (err) {
         console.warn("[RestaurantMap] Failed to persist profile zipcodes:", err);
       }
@@ -700,7 +687,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       zip_code: prev.zip_code,
     }));
     setQuickFilters({
-      // Primary filters
       notOpenYet: false,
       openingThisWeek: false,
       openingThisMonth: false,
@@ -708,22 +694,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       hasPhone: false,
       recentlyUpdated: false,
       strongSignal: false,
-      newLeads: false,
       saved: false,
-      // Secondary filters
       nowOpen: false,
-      recentPermits: false,
-      recentFiling: false,
-      hasAlcoholLicense: false,
-      sosActive: false,
-      zoningFiling: false,
-      // Stage filters
-      stageUrgent: false,
-      stageSoon: false,
-      stageInProgress: false,
-      stageNamePending: false,
-      stageEarly: false,
-      stageRadar: false,
     });
     setSortBy("lead_priority");
     setShowRecentlyAdded(false);
@@ -965,43 +937,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     return isRestaurantOpeningWithinDays(restaurant, days);
   };
 
-  // Check if restaurant has recent building permits (last 90 days)
-  const hasRecentPermit = (restaurant: Restaurant): boolean => {
-    const permits = (restaurant.evidence as RestaurantEvidence)?.building_permits;
-    if (Array.isArray(permits) && permits.length > 0) {
-      const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-      return permits.some((permit) => {
-        const dateStr = permit.issue_date || permit.permit_issue_date;
-        return dateStr && new Date(dateStr).getTime() > cutoff;
-      });
-    }
-    if (!restaurant.latest_permit_date) return false;
-    const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-    return new Date(restaurant.latest_permit_date).getTime() > cutoff;
-  };
-
-  // Check if restaurant filed with SOS recently (last 90 days)
-  const hasRecentFiling = (restaurant: Restaurant): boolean => {
-    const filingDate = (restaurant.evidence as RestaurantEvidence)?.ca_sos?.initial_filing_date;
-    if (!filingDate) return false;
-    const filing = new Date(filingDate);
-    const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
-    return filing.getTime() > cutoff;
-  };
-
   // Check if restaurant is already operational
   const isNowOpen = (restaurant: Restaurant): boolean => {
     return isRestaurantNowOpen(restaurant);
-  };
-
-  // Check if SOS status is active (from evidence or signal_sos boolean)
-  const isSosActive = (restaurant: Restaurant): boolean => {
-    const evidenceStatus = (restaurant.evidence as RestaurantEvidence)?.ca_sos?.status;
-    if (evidenceStatus) return evidenceStatus.toLowerCase() === 'active';
-    return restaurantSignalMatches(
-      (restaurant as { signal_sos?: unknown }).signal_sos,
-      ["active"]
-    );
   };
 
   // Helper to get days until opening (for lead priority scoring)
@@ -1137,36 +1075,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       const signal = calculateSignalStrength(restaurant);
       if (signal.overall !== "ready") return false;
     }
-    if (quickFilters.newLeads && restaurant.pipeline_stage !== "new") return false;
     if (quickFilters.saved && !restaurant.is_saved) return false;
-
-    // Apply quick filters - Secondary
     if (quickFilters.nowOpen && !isNowOpen(restaurant)) return false;
-    if (quickFilters.recentPermits && !hasRecentPermit(restaurant)) return false;
-    if (quickFilters.recentFiling && !hasRecentFiling(restaurant)) return false;
-    if (quickFilters.hasAlcoholLicense && !restaurant.has_alcohol_license) return false;
-    if (quickFilters.sosActive && !isSosActive(restaurant)) return false;
-    if (quickFilters.zoningFiling) {
-      const hasCub = !!(restaurant.evidence as RestaurantEvidence)?.cub_entitlement;
-      const hasCases = Array.isArray(restaurant.lead_analysis_json?.entitlement_cases)
-        && restaurant.lead_analysis_json.entitlement_cases.length > 0;
-      if (!hasCub && !hasCases) return false;
-    }
-
-    // ── Tier (display_tier) filters: multi-select OR within tier category ──
-    const tierFilters: Array<{ on: boolean; tier: string }> = [
-      { on: quickFilters.stageUrgent,      tier: 'urgent' },
-      { on: quickFilters.stageSoon,        tier: 'soon' },
-      { on: quickFilters.stageInProgress,  tier: 'in_progress' },
-      { on: quickFilters.stageNamePending, tier: 'name_pending' },
-      { on: quickFilters.stageEarly,       tier: 'early' },
-      { on: quickFilters.stageRadar,       tier: 'radar' },
-    ];
-    const activeTiers = tierFilters.filter((t) => t.on).map((t) => t.tier);
-    if (activeTiers.length > 0) {
-      const t = (restaurant as unknown as { display_tier?: string | null }).display_tier;
-      if (!t || !activeTiers.includes(t)) return false;
-    }
 
     // Exclude residential leads only (mixed_use, industrial, etc. pass through; NULL passes through).
     // Shared with the map-pin filter below so the list and the map agree.
@@ -1185,19 +1095,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       });
     }
   }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Compute tier counts (from the loaded restaurants list) so the filter chips
-  // can show how many leads are in each stage bucket (no surprise 0-results).
-  const tierCounts: Record<string, number> = (() => {
-    const counts: Record<string, number> = {};
-    for (const r of restaurants) {
-      const t = (r as unknown as { display_tier?: string | null }).display_tier;
-      if (typeof t === "string" && t) {
-        counts[t] = (counts[t] || 0) + 1;
-      }
-    }
-    return counts;
-  })();
 
   // Sort restaurants based on selected sort option
   const originalOrder = new Map(
@@ -1467,26 +1364,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           userTier={userTier}
           userEmail={userEmail}
           unlimitedZipcodes={unlimitedZipcodes}
-          quickFilters={{
-            newLeads: quickFilters.newLeads,
-            nowOpen: quickFilters.nowOpen,
-            recentPermits: quickFilters.recentPermits,
-            recentFiling: quickFilters.recentFiling,
-            hasAlcoholLicense: quickFilters.hasAlcoholLicense,
-            sosActive: quickFilters.sosActive,
-            zoningFiling: quickFilters.zoningFiling,
-            stageUrgent: quickFilters.stageUrgent,
-            stageSoon: quickFilters.stageSoon,
-            stageInProgress: quickFilters.stageInProgress,
-            stageNamePending: quickFilters.stageNamePending,
-            stageEarly: quickFilters.stageEarly,
-            stageRadar: quickFilters.stageRadar,
-          }}
-          onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
+          totalZips={totalZips}
           excludeResidential={excludeResidential}
           onExcludeResidentialChange={setExcludeResidential}
           showMobileFloatingTrigger={false}
-          tierCounts={tierCounts}
         />
 
         {/* Mobile Quick Filters */}
@@ -1815,10 +1696,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         />
                       </svg>
                       <span style={{ color: "#0B1215" }}>Filters</span>
-                      {(selectedFilters.zip_code.length > 0 || secondaryFilters.some(f => quickFilters[f.key]) || showRecentlyAdded) && (
+                      {(selectedFilters.zip_code.length > 0 || showRecentlyAdded) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
                           {selectedFilters.zip_code.length +
-                            secondaryFilters.filter(f => quickFilters[f.key]).length +
                             (showRecentlyAdded ? 1 : 0)}
                         </span>
                       )}
@@ -1845,25 +1725,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       userTier={userTier}
                       userEmail={userEmail}
                       unlimitedZipcodes={unlimitedZipcodes}
-                      quickFilters={{
-                        newLeads: quickFilters.newLeads,
-                        nowOpen: quickFilters.nowOpen,
-                        recentPermits: quickFilters.recentPermits,
-                        recentFiling: quickFilters.recentFiling,
-                        hasAlcoholLicense: quickFilters.hasAlcoholLicense,
-                        sosActive: quickFilters.sosActive,
-                        zoningFiling: quickFilters.zoningFiling,
-                        stageUrgent: quickFilters.stageUrgent,
-                        stageSoon: quickFilters.stageSoon,
-                        stageInProgress: quickFilters.stageInProgress,
-                        stageNamePending: quickFilters.stageNamePending,
-                        stageEarly: quickFilters.stageEarly,
-                        stageRadar: quickFilters.stageRadar,
-                      }}
-                      onQuickFilterChange={(key, value) => setQuickFilters(prev => ({ ...prev, [key]: value }))}
+                      totalZips={totalZips}
                       excludeResidential={excludeResidential}
                       onExcludeResidentialChange={setExcludeResidential}
-                      tierCounts={tierCounts}
                     />
                   </PopoverContent>
                 </Popover>
