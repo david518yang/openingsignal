@@ -16,6 +16,7 @@ import {
   toCleanString,
 } from "@/lib/lead-summary";
 import { getLeadAnalysisFacts } from "@/lib/lead-analysis-facts";
+import { parseInlineLinks } from "@/lib/inline-links";
 import { Badge } from "../ui/badge";
 import { Sparkles } from "lucide-react";
 
@@ -179,12 +180,8 @@ function getOpportunityTags(restaurant: Restaurant): SnapshotTag[] {
     });
 }
 
-// Renders a string that may contain inline markdown links of the form
-// [anchor text](https://...). Anything that doesn't match the link pattern
-// is rendered as plain text. No other markdown is parsed — this is a tight
-// allowlist to keep the surface area small and avoid pulling in a markdown
-// dependency. URLs are validated to start with http(s):// before linking.
-const INLINE_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+// Link parsing lives in lib/inline-links.ts so it can be unit tested — the
+// card renders markdown links and rescues bare URLs, nothing else.
 
 // Renders the brief clamped to 3 lines with a "Read more" toggle when the
 // content actually overflows. Uses scrollHeight vs clientHeight on the
@@ -235,17 +232,7 @@ function TruncatedBrief({ text }: { text: string }) {
 
 function InlineMarkdown({ text }: { text: string }) {
   if (!text) return null;
-  const parts: (string | { anchor: string; href: string })[] = [];
-  let cursor = 0;
-  const regex = new RegExp(INLINE_LINK_RE.source, INLINE_LINK_RE.flags);
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(text)) !== null) {
-    const start = match.index ?? 0;
-    if (start > cursor) parts.push(text.slice(cursor, start));
-    parts.push({ anchor: match[1], href: match[2] });
-    cursor = start + match[0].length;
-  }
-  if (cursor < text.length) parts.push(text.slice(cursor));
+  const parts = parseInlineLinks(text);
 
   return (
     <>
