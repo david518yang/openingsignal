@@ -1,4 +1,5 @@
 import type { RestaurantEmail, RestaurantPhoneNumber } from "@/lib/restaurant-contacts";
+import type { SiteKind } from "@/lib/site-kind";
 
 // The app no longer depends on an external backend base URL.
 // All API calls should target Next.js Route Handlers (same-origin).
@@ -276,6 +277,9 @@ export interface RestaurantsResponse {
 // Lightweight pin data for map markers (no evidence, no heavy fields)
 export interface RestaurantPin {
   id: string | number;
+  /** Reduced server-side from address_details so the map can filter homes
+   *  out without shipping the land_use blob. See lib/site-kind.ts. */
+  site_kind?: SiteKind;
   lat: number | null;
   lon: number | null;
   restaurant_name: string | null;

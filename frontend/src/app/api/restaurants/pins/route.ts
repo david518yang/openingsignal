@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
+import { leadSiteKind } from "@/lib/site-kind";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
@@ -68,6 +69,9 @@ function normalizePinRow(row: any) {
     signal_facebook: row.signal_facebook ?? null,
     signal_yelp: row.signal_yelp ?? null,
     signal_website: row.signal_website ?? null,
+    // One word, not the ~1.5KB land_use blob it is derived from. The map needs
+    // to know whether a pin is a home; it does not need the footprint payload.
+    site_kind: leadSiteKind({ address_details: row.address_details }),
   };
 }
 

@@ -51,6 +51,10 @@ export const RESTAURANT_LIST_SELECT = RESTAURANT_BASE_COLUMNS.join(", ");
 
 export const RESTAURANT_PIN_SELECT = [
   "id",
+  // Reduced to a one-word `site_kind` in the pins route before it leaves the
+  // server — the raw land_use blob is ~1.5KB per lead and must not ship to the
+  // map. Without it the "exclude residential" filter cannot see a pin at all.
+  "address_details",
   "restaurant_name",
   "business_entity_name",
   "address",

@@ -67,6 +67,7 @@ import {
   isRestaurantNowOpen,
 } from "@/lib/opening-estimate";
 import { restaurantSignalMatches } from "@/lib/restaurant-signals";
+import { isResidentialSite } from "@/lib/site-kind";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
@@ -1167,13 +1168,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       if (!t || !activeTiers.includes(t)) return false;
     }
 
-    // Exclude residential leads only (mixed_use, industrial, etc. pass through; NULL passes through)
-    if (excludeResidential) {
-      const rawClass = (restaurant.address_details?.zoning?.classification || '').toLowerCase();
-      const baseClass = rawClass.split(':')[0];
-      const isResidential = restaurant.address_details?.zoning?.is_residential === true;
-      if (isResidential || baseClass === 'residential') return false;
-    }
+    // Exclude residential leads only (mixed_use, industrial, etc. pass through; NULL passes through).
+    // Reads land_use v2 first and legacy zoning second — see lib/site-kind.ts.
+    // Reading zoning alone let 436 leads keep the "Residential address — venue
+    // TBD" badge and survive this filter at the same time, because their only
+    // land-use data was v2.
+    if (excludeResidential && isResidentialSite(restaurant)) return false;
 
     return true;
   });
@@ -1305,14 +1305,21 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     hasActiveQuickFilters ||
     showRecentlyAdded ||
     sortBy === "opening_soonest";
+  // Residential is filtered on the pin's own site_kind, not by intersecting
+  // with the loaded cards: `filteredRestaurants` holds only the pages fetched
+  // so far, so narrowing pins that way would blank most of the map. The pin
+  // carries everything this decision needs.
+  const residentialFiltered = excludeResidential
+    ? pins.filter((p) => p.site_kind !== "residential")
+    : pins;
   const mapPins = hasActiveClientFilters
     ? (() => {
         const filteredIds = new Set(
           filteredRestaurants.map((r) => String(r.id))
         );
-        return pins.filter((p) => filteredIds.has(String(p.id)));
+        return residentialFiltered.filter((p) => filteredIds.has(String(p.id)));
       })()
-    : pins;
+    : residentialFiltered;
 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {
