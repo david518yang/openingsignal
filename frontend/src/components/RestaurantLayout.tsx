@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
+import { isResidentialLead } from "../lib/residential-zoning";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
@@ -67,7 +68,6 @@ import {
   isRestaurantNowOpen,
 } from "@/lib/opening-estimate";
 import { restaurantSignalMatches } from "@/lib/restaurant-signals";
-import { isResidentialSite } from "@/lib/site-kind";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
@@ -1169,11 +1169,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     }
 
     // Exclude residential leads only (mixed_use, industrial, etc. pass through; NULL passes through).
-    // Reads land_use v2 first and legacy zoning second — see lib/site-kind.ts.
-    // Reading zoning alone let 436 leads keep the "Residential address — venue
-    // TBD" badge and survive this filter at the same time, because their only
-    // land-use data was v2.
-    if (excludeResidential && isResidentialSite(restaurant)) return false;
+    // Shared with the map-pin filter below so the list and the map agree.
+    if (excludeResidential && isResidentialLead(restaurant)) return false;
 
     return true;
   });
@@ -1285,8 +1282,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
     return String(a.id).localeCompare(String(b.id));
   });
+  // excludeResidential belongs here too: it is on by default and it removes
+  // cards, so without it the header reported the unfiltered server total while
+  // the list showed fewer.
   const hasClientSideLeadFilters =
-    searchTerm.trim().length > 0 || showRecentlyAdded || hasActiveQuickFilters;
+    searchTerm.trim().length > 0 ||
+    showRecentlyAdded ||
+    hasActiveQuickFilters ||
+    excludeResidential;
   const displayedLeadCount = hasClientSideLeadFilters
     ? sortedRestaurants.length
     : totalRestaurants;
@@ -1299,27 +1302,29 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
 
+  // The residential filter is applied to pins directly, on the pin's own
+  // zoning, rather than by intersecting with the loaded lead list. The list is
+  // paginated and the pins are not, so intersecting would collapse the map to
+  // whatever page is loaded — and this filter is ON BY DEFAULT, so that would
+  // shrink the default map for every user.
+  const zoningFilteredPins = excludeResidential
+    ? pins.filter((pin) => !isResidentialLead(pin))
+    : pins;
+
   // Sync map pins with filtered restaurant list when client-side filters are active
   const hasActiveClientFilters =
     searchTerm ||
     hasActiveQuickFilters ||
     showRecentlyAdded ||
     sortBy === "opening_soonest";
-  // Residential is filtered on the pin's own site_kind, not by intersecting
-  // with the loaded cards: `filteredRestaurants` holds only the pages fetched
-  // so far, so narrowing pins that way would blank most of the map. The pin
-  // carries everything this decision needs.
-  const residentialFiltered = excludeResidential
-    ? pins.filter((p) => p.site_kind !== "residential")
-    : pins;
   const mapPins = hasActiveClientFilters
     ? (() => {
         const filteredIds = new Set(
           filteredRestaurants.map((r) => String(r.id))
         );
-        return residentialFiltered.filter((p) => filteredIds.has(String(p.id)));
+        return zoningFilteredPins.filter((p) => filteredIds.has(String(p.id)));
       })()
-    : residentialFiltered;
+    : zoningFilteredPins;
 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {

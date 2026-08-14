@@ -1,5 +1,4 @@
 import type { RestaurantEmail, RestaurantPhoneNumber } from "@/lib/restaurant-contacts";
-import type { SiteKind } from "@/lib/site-kind";
 
 // The app no longer depends on an external backend base URL.
 // All API calls should target Next.js Route Handlers (same-origin).
@@ -169,6 +168,11 @@ export interface Restaurant {
   // Photos curated by scripts/utils/photo_storage.py (Supabase Storage URLs).
   // Always sorted by is_primary DESC, collected_at DESC at the API layer.
   photos?: LeadPhoto[] | null;
+  // Official Instagram account resolved by the handle-attribution pass.
+  instagram_handle?: string | null;
+  instagram_url?: string | null;
+  instagram_handle_source?: string | null;
+  instagram_handle_verified_at?: string | null;
   sos_search_results?: BusinessSearchResult;
   has_alcohol_license?: boolean;
   building_permit_number?: string;
@@ -277,9 +281,6 @@ export interface RestaurantsResponse {
 // Lightweight pin data for map markers (no evidence, no heavy fields)
 export interface RestaurantPin {
   id: string | number;
-  /** Reduced server-side from address_details so the map can filter homes
-   *  out without shipping the land_use blob. See lib/site-kind.ts. */
-  site_kind?: SiteKind;
   lat: number | null;
   lon: number | null;
   restaurant_name: string | null;
@@ -305,6 +306,15 @@ export interface RestaurantPin {
   signal_facebook?: string | boolean | null;
   signal_yelp?: string | boolean | null;
   signal_website?: string | boolean | null;
+  // Only the zoning block is selected for pins — enough for the residential
+  // filter to judge a pin without shipping the whole address_details payload
+  // for every marker on the map.
+  address_details?: {
+    zoning?: {
+      is_residential?: boolean;
+      classification?: string;
+    } | null;
+  } | null;
 }
 
 export interface RestaurantPinsResponse {

@@ -51,10 +51,6 @@ export const RESTAURANT_LIST_SELECT = RESTAURANT_BASE_COLUMNS.join(", ");
 
 export const RESTAURANT_PIN_SELECT = [
   "id",
-  // Reduced to a one-word `site_kind` in the pins route before it leaves the
-  // server — the raw land_use blob is ~1.5KB per lead and must not ship to the
-  // map. Without it the "exclude residential" filter cannot see a pin at all.
-  "address_details",
   "restaurant_name",
   "business_entity_name",
   "address",
@@ -78,6 +74,10 @@ export const RESTAURANT_PIN_SELECT = [
   "signal_yelp",
   "signal_website",
   "opening_estimate_json",
+  // Needed by the residential filter, which is on by default. Without it a
+  // pin carries no zoning and every residential lead stays on the map even
+  // when the list has correctly hidden it.
+  "address_details",
 ].join(", ");
 
 export const RESTAURANT_DETAIL_SELECT = RESTAURANT_BASE_COLUMNS.join(", ");
