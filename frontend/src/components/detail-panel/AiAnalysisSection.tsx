@@ -149,6 +149,21 @@ function getStatusLabel(restaurant: Restaurant): string {
   return "Lead";
 }
 
+/** Loose comparison key for "did we already say this?" checks. */
+function normalizeToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * True when a value is essentially the lead's own name — the analyzer often
+ * writes "<Brand> franchise" or "<Brand> expansion" into scale_scope_label.
+ */
+function repeatsLeadName(value: string, restaurant: Restaurant): boolean {
+  const name = normalizeToken(getStoredName(restaurant) ?? "");
+  if (!name || name.length < 4) return false;
+  return normalizeToken(value).includes(name);
+}
+
 function getStatusTone(statusLabel: string): Tone {
   const lower = statusLabel.toLowerCase();
   if (lower.includes("pre")) return "amber";
@@ -283,6 +298,7 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   const statusLabel = getStatusLabel(restaurant);
   const identityState = getIdentityState(restaurant);
   const evidenceSignals = getEvidenceSignals(restaurant);
+  const evidenceSignalSet = new Set(evidenceSignals.map(normalizeToken));
   // Always non-empty, never an assertion of non-existence. See lead-summary.ts.
   const summary = buildSummary(restaurant, evidenceSignals, statusLabel);
   const confidenceRaw = toCleanString(openingEstimate.confidence)?.toLowerCase();
@@ -292,9 +308,14 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
     confidenceRaw === "high" || confidenceRaw === "moderate" || confidenceRaw === "medium"
       ? titleize(confidenceRaw)
       : null;
-  const analysisFacts = getLeadAnalysisFacts(restaurant).filter(
-    (fact) => !HIDDEN_FACT_LABELS.has(fact.label)
-  );
+  const analysisFacts = getLeadAnalysisFacts(restaurant)
+    .filter((fact) => !HIDDEN_FACT_LABELS.has(fact.label))
+    // A chip that only says the lead's own name back ("Krispy Krunchy Chicken
+    // franchise") reads as filler directly under the heading that names it.
+    .filter((fact) => !repeatsLeadName(fact.value, restaurant))
+    // Signals already render as tags above; the same word twice in one card,
+    // once as a pill and once as a chip, looks like two findings.
+    .filter((fact) => !evidenceSignalSet.has(normalizeToken(fact.value)));
   const topLinks = getLeadTopLinks(restaurant);
   // Concept label moved here from the evidence feed's removed "Business
   // Details" card (2026-08-08): the analyst's establishment label is analysis
@@ -305,8 +326,11 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
       cleanEstablishmentType(restaurant.restaurant_type)
   );
 
+  // The header pill already carries the status, so repeating it as the first
+  // tag spent the most prominent chip in this card on a word the reader just
+  // passed. Status stays in the header; this row carries what the header does
+  // not say.
   const tags: SnapshotTag[] = [
-    { label: statusLabel, tone: getStatusTone(statusLabel) },
     ...(identityState.label && !identityState.missing
       ? [
           {

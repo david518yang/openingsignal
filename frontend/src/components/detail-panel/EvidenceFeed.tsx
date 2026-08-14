@@ -24,6 +24,7 @@ import {
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
+import { getLeadTopLinks } from "@/lib/lead-links";
 import { ScrapedDetails } from "./ScrapedDetails";
 import {
   alcoholProgramLabel,
@@ -1701,6 +1702,13 @@ const EDITORIAL_EVIDENCE_KEYS: ReadonlySet<string> = new Set([
   "manual_audit",
   "instagram_analysis",
   "instagram_community_feed",
+  // `web_presence` carries `results[]` — raw search hits whose snippets are
+  // scraped page markdown. The generic fallback renders one card per hit, so
+  // whenever the hand-written card draws nothing (no site, no socials, or its
+  // only link already lifted into the analysis card) the panel filled with
+  // "**This article has multiple issues.** Please help **improve it**".
+  // There is no version of that payload worth a generic card.
+  "web_presence",
 ]);
 
 const BUCKET_ICONS: Record<EvidenceBucket, React.ComponentType<{ className?: string }>> = {
@@ -6385,9 +6393,28 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       wpVerifiedSources.length > 0 ||
       wpEmails.length > 0 ||
       wpTechnologies.length > 0;
+    // The analysis card lifts the best pages to the top of the panel, so a
+    // web-presence card whose only content is one of those links renders the
+    // same fact twice, a screen apart.
+    const liftedDomains = new Set(
+      getLeadTopLinks(restaurant).map((link) => link.domain.replace(/^www\./, ""))
+    );
+    const wpWebsiteAlreadyLifted = (() => {
+      if (!wpWebsite) return false;
+      try {
+        const host = new URL(
+          String(wpWebsite).startsWith("http") ? String(wpWebsite) : `https://${wpWebsite}`
+        ).hostname.toLowerCase().replace(/^www\./, "");
+        return liftedDomains.has(host);
+      } catch {
+        return false;
+      }
+    })();
+    const websiteWorthShowing = Boolean(wpWebsite) && !wpWebsiteAlreadyLifted;
     const hasContent =
       hasWebPresenceDetails ||
-      (showWebPresenceBasics && (wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0));
+      (showWebPresenceBasics &&
+        (websiteWorthShowing || hasSocialEntries || wpSocialPlatforms.length > 0));
     const wpWebsiteHref = wpWebsite
       ? String(wpWebsite).startsWith("http")
         ? String(wpWebsite)
@@ -6409,7 +6436,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               title="Web Presence"
               link={wpWebsiteHref ? { url: wpWebsiteHref, label: "Open website" } : null}
             />
-            {showWebPresenceBasics && wpWebsite && (
+            {showWebPresenceBasics && websiteWorthShowing && (
               <p className="truncate text-[11px] font-medium text-emerald-800">
                 {wpWebsiteDisplay}
               </p>

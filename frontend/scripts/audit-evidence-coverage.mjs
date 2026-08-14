@@ -117,6 +117,10 @@ const RENDERED_ELSEWHERE = new Map([
   ["instagram_analysis", "Instagram module"],
   ["instagram_community_feed", "Instagram module + photo hero"],
   ["lead_photos", "photo hero"],
+  // web_presence's useful content — the resolved site and socials — surfaces in
+  // the analysis card's links row. Its `results[]` are raw search hits whose
+  // snippets are scraped page markdown, deliberately never carded.
+  ["web_presence", "analysis links row"],
 ]);
 
 const gaps = [];
