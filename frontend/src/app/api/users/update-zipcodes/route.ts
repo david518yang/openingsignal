@@ -8,12 +8,26 @@ interface ExistingProfileRow {
   team_id: string | null;
   subscription_status: string | null;
   unlimited_zipcodes: boolean | null;
+  total_zips: string[] | null;
 }
 
 interface ProfileUpsertRow {
   user_id: string;
   zipcodes: string[];
+  total_zips?: string[];
   email?: string;
+}
+
+function isMissingColumnError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = String((error as { code?: unknown }).code || "");
+  const message = String((error as { message?: unknown }).message || "");
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    (message.includes("column") && message.includes("does not exist")) ||
+    (message.includes("Could not find") && message.includes("column"))
+  );
 }
 
 function normalizeZipcodes(input: unknown): string[] {
@@ -68,11 +82,27 @@ export async function POST(req: NextRequest) {
     }
 
     // Fetch existing profile to preserve email and enforce the account's ZIP cap.
-    const { data: existingProfile, error: fetchError } = await supabase
+    let { data: existingProfile, error: fetchError } = await supabase
       .from("profiles")
-      .select("email, tier, team_id, subscription_status, unlimited_zipcodes")
+      .select(
+        "email, tier, team_id, subscription_status, unlimited_zipcodes, total_zips"
+      )
       .eq("user_id", user.id)
       .maybeSingle();
+
+    // Deploy-order safety: if the total_zips migration hasn't run yet, fall
+    // back to the legacy shape instead of failing every save.
+    let totalZipsColumnExists = true;
+    if (fetchError && isMissingColumnError(fetchError)) {
+      totalZipsColumnExists = false;
+      const fallback = await supabase
+        .from("profiles")
+        .select("email, tier, team_id, subscription_status, unlimited_zipcodes")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      existingProfile = fallback.data as typeof existingProfile;
+      fetchError = fallback.error;
+    }
 
     if (fetchError && fetchError.code !== "PGRST116") {
       // PGRST116 = row not found, which is fine
@@ -93,9 +123,22 @@ export async function POST(req: NextRequest) {
       unlimitedZipcodes: existing?.unlimited_zipcodes,
     });
 
-    if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {
+    // Lifetime unique ZIP tracking: every unique ZIP the user has ever added
+    // counts toward the tier limit. Editing/removing the active list is free —
+    // only NEW unique ZIPs grow the lifetime set.
+    const priorTotalZips = normalizeZipcodes(existing?.total_zips);
+    const totalZipsSet = new Set(priorTotalZips);
+    for (const zip of zipcodes) totalZipsSet.add(zip);
+    const totalZips = Array.from(totalZipsSet);
+
+    if (Number.isFinite(zipLimit) && totalZips.length > zipLimit) {
       return NextResponse.json(
-        { error: `Your account can save up to ${zipLimit} ZIP codes.` },
+        {
+          error: `Your account can use up to ${zipLimit} unique ZIP codes.`,
+          code: "ZIP_LIMIT_REACHED",
+          totalZipCount: priorTotalZips.length,
+          zipLimit,
+        },
         { status: 400 }
       );
     }
@@ -104,23 +147,40 @@ export async function POST(req: NextRequest) {
       user_id: user.id,
       zipcodes,
     };
+    if (totalZipsColumnExists) {
+      upsertData.total_zips = totalZips;
+    }
 
     // Only include email if we have one (avoid NOT NULL constraint violation)
     if (email) {
       upsertData.email = email;
     }
 
-    const { data, error: upsertError } = await supabase
+    let { data, error: upsertError } = await supabase
       .from("profiles")
       .upsert(upsertData, { onConflict: "user_id" })
       .select("user_id, zipcodes, email")
       .single();
 
+    if (upsertError && isMissingColumnError(upsertError)) {
+      delete upsertData.total_zips;
+      const retry = await supabase
+        .from("profiles")
+        .upsert(upsertData, { onConflict: "user_id" })
+        .select("user_id, zipcodes, email")
+        .single();
+      data = retry.data;
+      upsertError = retry.error;
+    }
+
     if (upsertError) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, profile: data });
+    return NextResponse.json({
+      success: true,
+      profile: data ? { ...data, total_zips: totalZips } : data,
+    });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },

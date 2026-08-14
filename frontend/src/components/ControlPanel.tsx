@@ -1,25 +1,6 @@
 "use client";
-import { useState, useEffect } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowUpRight,
-  ChevronDown,
-  X,
-  Filter,
-  Store,
-  HardHat,
-  FileText,
-  Wine,
-  Building2,
-  Gavel,
-  Sparkles,
-  Rocket,
-  CalendarClock,
-  Hammer,
-  Search,
-  Sprout,
-  Radar,
-} from "lucide-react";
+import { useMemo, useState, useEffect } from "react";
+import { ArrowUpRight, ChevronDown, X, Filter, CalendarClock } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
@@ -33,12 +14,11 @@ import {
   SheetTitle,
 } from "./ui/sheet";
 import { useMobile } from "@/hooks/useMobile";
-import { FilterChip } from "@/components/shared/FilterChip";
 import { cn } from "@/lib/utils";
-import { resolveZipLimit, type ZipLimitTier } from "@/lib/zip-limits";
+import { getSupabaseClient } from "@/lib/supabase-client";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { resolveZipLimit, ZIP_LIMITS, type ZipLimitTier } from "@/lib/zip-limits";
 
-const ZIP_UPGRADE_TRIGGER = 30;
-const ZIP_UPGRADE_MAX = 100;
 const SELECTED_ZIP_GRID_CLASS =
   "grid grid-cols-5 gap-1.5 min-[420px]:grid-cols-6";
 const SELECTED_ZIP_SCROLL_CLASS =
@@ -47,8 +27,6 @@ const SELECTED_ZIP_CHIP_CLASS =
   "grid w-full grid-cols-[1fr_auto_1fr_auto_1fr] items-center rounded-md bg-blue-100 py-1 text-[11px] leading-5 text-blue-700";
 const SELECTED_ZIP_REMOVE_CLASS =
   "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const ZIP_UPGRADE_BUTTON_CLASS =
-  "group h-9 w-full border-amber-300 bg-gradient-to-b from-amber-50 to-amber-100 px-3 text-xs font-semibold text-amber-900 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-400 hover:from-amber-100 hover:to-amber-100 hover:text-amber-950 hover:shadow-md active:translate-y-0 active:shadow-sm";
 
 interface ControlPanelProps {
   isOpen: boolean;
@@ -65,37 +43,12 @@ interface ControlPanelProps {
   userTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
   userEmail?: string | null;
   unlimitedZipcodes?: boolean;
-  // Secondary quick filters
-  quickFilters?: {
-    newLeads: boolean;
-    nowOpen: boolean;
-    recentPermits: boolean;
-    recentFiling: boolean;
-    hasAlcoholLicense: boolean;
-    sosActive: boolean;
-    zoningFiling: boolean;
-    // Tier (display_tier) toggles — each surfaces leads from that bucket only
-    stageUrgent?: boolean;
-    stageSoon?: boolean;
-    stageInProgress?: boolean;
-    stageNamePending?: boolean;
-    stageEarly?: boolean;
-    stageRadar?: boolean;
-  };
-  onQuickFilterChange?: (key: string, value: boolean) => void;
+  /** Lifetime set of unique ZIPs the user has ever added (profiles.total_zips). */
+  totalZips?: string[];
   excludeResidential?: boolean;
   onExcludeResidentialChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
-  // Counts of leads in each tier (helps reps see what's available before clicking)
-  tierCounts?: Partial<
-    Record<
-      "urgent" | "soon" | "in_progress" | "name_pending" | "early" | "radar",
-      number
-    >
-  >;
 }
-
-type SecondaryQuickFilters = NonNullable<ControlPanelProps["quickFilters"]>;
 
 function resolveTierForZipLimit(
   tier: ControlPanelProps["userTier"],
@@ -111,109 +64,13 @@ function resolveTierForZipLimit(
   return null;
 }
 
-const secondaryFilterConfig: Array<{
-  key: keyof SecondaryQuickFilters;
-  label: string;
-  icon: LucideIcon;
-  tooltip: string;
-}> = [
-  {
-    key: "newLeads",
-    label: "New Leads",
-    icon: Sparkles,
-    tooltip: "Uncontacted restaurants - fresh opportunities",
-  },
-  {
-    key: "nowOpen",
-    label: "Now Open",
-    icon: Store,
-    tooltip: "Already operational per Google Maps",
-  },
-  {
-    key: "recentPermits",
-    label: "Recent Permits",
-    icon: HardHat,
-    tooltip: "Building permit issued in last 90 days",
-  },
-  {
-    key: "recentFiling",
-    label: "New Filing",
-    icon: FileText,
-    tooltip: "Business registered in last 90 days",
-  },
-  {
-    key: "hasAlcoholLicense",
-    label: "Alcohol License",
-    icon: Wine,
-    tooltip: "Has an alcohol license",
-  },
-  {
-    key: "sosActive",
-    label: "SOS Active",
-    icon: Building2,
-    tooltip: "Active status with Secretary of State",
-  },
-  {
-    key: "zoningFiling",
-    label: "Zoning Filing",
-    icon: Gavel,
-    tooltip: "Has a CUB/RBPA zoning entitlement filing",
-  },
-];
-
-// Tier-stage filter chips — multi-select OR within stage category. Counts shown.
-const stageFilterConfig: Array<{
-  key: keyof SecondaryQuickFilters;
-  tier: "urgent" | "soon" | "in_progress" | "name_pending" | "early" | "radar";
-  label: string;
-  icon: LucideIcon;
-  tooltip: string;
-}> = [
-  {
-    key: "stageUrgent",
-    tier: "urgent",
-    label: "Opening This Month",
-    icon: Rocket,
-    tooltip: "Imminent opening (≤30 days) — top sales priority",
-  },
-  {
-    key: "stageSoon",
-    tier: "soon",
-    label: "Coming Up (1-3 mo)",
-    icon: CalendarClock,
-    tooltip: "Opening in 1-3 months OR just opened ≤30 days ago",
-  },
-  {
-    key: "stageInProgress",
-    tier: "in_progress",
-    label: "In Progress",
-    icon: Hammer,
-    tooltip: "Pre-open with verified evidence — first-mover sweet spot",
-  },
-  {
-    key: "stageNamePending",
-    tier: "name_pending",
-    label: "Name Pending",
-    icon: Search,
-    tooltip: "Permit/filing confirmed but operator name not yet resolved",
-  },
-  {
-    key: "stageEarly",
-    tier: "early",
-    label: "Early Stage",
-    icon: Sprout,
-    tooltip: "Long-range pre-open / detected leads",
-  },
-  {
-    key: "stageRadar",
-    tier: "radar",
-    label: "Radar / Watch",
-    icon: Radar,
-    tooltip: "Low-coverage leads — kept for monitoring",
-  },
-];
-
-type SecondaryFilterKey = keyof SecondaryQuickFilters;
+function tierDisplayName(tier: ZipLimitTier | null): string {
+  if (tier === "max") return "OpeningSignal Max";
+  if (tier === "pro") return "OpeningSignal Pro";
+  if (tier === "trial") return "your OpeningSignal trial";
+  if (tier === "team") return "OpeningSignal Team";
+  return "your OpeningSignal plan";
+}
 
 function ZipCodeBadge({
   zip,
@@ -234,30 +91,6 @@ function ZipCodeBadge({
         <X className="h-3 w-3" />
       </button>
     </div>
-  );
-}
-
-function ZipUpgradeButton() {
-  return (
-    <Button
-      asChild
-      variant="outline"
-      size="sm"
-      className={ZIP_UPGRADE_BUTTON_CLASS}
-    >
-      <a href="/pricing" className="flex w-full items-center justify-center gap-1.5">
-        <span className="text-[13px] leading-none" aria-hidden="true">
-          🔒
-        </span>
-        <span>Upgrade to Max for {ZIP_UPGRADE_MAX} zips</span>
-        <span
-          className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-200/80 text-amber-900 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-amber-300"
-          aria-hidden="true"
-        >
-          <ArrowUpRight className="h-3.5 w-3.5" />
-        </span>
-      </a>
-    </Button>
   );
 }
 
@@ -283,6 +116,229 @@ function SelectedZipCodeGrid({
   );
 }
 
+/**
+ * Shown when the lifetime unique-ZIP limit is reached.
+ * Pro (and other finite non-Max tiers) upsell Max via Stripe checkout;
+ * Max points at sales via Calendly.
+ */
+function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
+  const [isRedirecting, setIsRedirecting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const isMax = tier === "max";
+  const currentLimit = tier ? ZIP_LIMITS[tier] : ZIP_LIMITS.pro;
+  const additionalOnMax = Number.isFinite(currentLimit)
+    ? ZIP_LIMITS.max - currentLimit
+    : 0;
+
+  const handleUpgradeToMax = async () => {
+    setCheckoutError(null);
+    setIsRedirecting(true);
+    try {
+      const supabase = getSupabaseClient();
+      const session = supabase
+        ? (await supabase.auth.getSession()).data.session
+        : null;
+      const accessToken = session?.access_token;
+      if (!accessToken) {
+        window.location.href = "/pricing";
+        return;
+      }
+
+      const response = await fetch("/api/stripe/create-checkout-session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ tier: "max", billingCycle: "monthly" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data?.url !== "string") {
+        throw new Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to start checkout",
+        );
+      }
+      window.location.href = data.url;
+    } catch (err) {
+      console.error("Max checkout error:", err);
+      setCheckoutError("Could not start checkout. Please try again.");
+      setIsRedirecting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+      <p className="text-xs font-semibold text-amber-900">
+        You&apos;ve reached the limit for {tierDisplayName(tier)}
+      </p>
+      {isMax ? (
+        <>
+          <p className="text-xs text-amber-800">Need more ZIP codes? Talk to sales.</p>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-8 w-full border-amber-300 bg-white text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            <a href={CALENDLY_DEMO_URL} target="_blank" rel="noopener noreferrer">
+              <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
+              Talk to sales
+            </a>
+          </Button>
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-amber-800">
+            Upgrade to Max to unlock {additionalOnMax} more ZIP codes.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleUpgradeToMax}
+            disabled={isRedirecting}
+            className="group h-8 w-full border-amber-300 bg-white text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            {isRedirecting ? "Redirecting…" : "Upgrade to Max"}
+            {!isRedirecting && (
+              <ArrowUpRight className="ml-1 h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            )}
+          </Button>
+          {checkoutError && (
+            <p className="text-[11px] text-red-600">{checkoutError}</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * ZIP entry + selected list, shared by the mobile sheet and desktop popover.
+ *
+ * The tier limit applies to the LIFETIME set of unique ZIPs (totalZips ∪
+ * current selection), not the current selection — removing a ZIP frees the
+ * list but never refunds the lifetime count. Re-adding a ZIP already in the
+ * lifetime set is always allowed.
+ */
+function ZipCodeSection({
+  zipCode,
+  onZipCodeChange,
+  effectiveTier,
+  zipLimit,
+  totalZips,
+}: {
+  zipCode: string[];
+  onZipCodeChange: (values: string[]) => void;
+  effectiveTier: ZipLimitTier | null;
+  zipLimit: number;
+  totalZips: string[];
+}) {
+  const [zipCodePaste, setZipCodePaste] = useState("");
+  const [hitLimitOnAdd, setHitLimitOnAdd] = useState(false);
+
+  const lifetimeSet = useMemo(() => {
+    const set = new Set(totalZips);
+    for (const zip of zipCode) set.add(zip);
+    return set;
+  }, [totalZips, zipCode]);
+
+  const totalUniqueCount = lifetimeSet.size;
+  const hasFiniteLimit = Number.isFinite(zipLimit);
+  const isAtLimit = hasFiniteLimit && totalUniqueCount >= zipLimit;
+
+  const handleAddZipCodes = () => {
+    const pasted = zipCodePaste.match(/(?<!\d)\d{5}(?!\d)/g) || [];
+    if (pasted.length === 0) return;
+
+    // ZIPs already in the lifetime set never count again; only brand-new
+    // ZIPs consume the remaining allowance.
+    const selected = new Set(zipCode);
+    const remaining = hasFiniteLimit
+      ? Math.max(0, zipLimit - totalUniqueCount)
+      : Infinity;
+    let newUniqueUsed = 0;
+    let droppedAtLimit = false;
+
+    for (const zip of pasted) {
+      if (selected.has(zip)) continue;
+      if (lifetimeSet.has(zip)) {
+        selected.add(zip);
+        continue;
+      }
+      if (newUniqueUsed < remaining) {
+        selected.add(zip);
+        newUniqueUsed++;
+      } else {
+        droppedAtLimit = true;
+      }
+    }
+
+    setHitLimitOnAdd(droppedAtLimit);
+    onZipCodeChange(Array.from(selected));
+    setZipCodePaste("");
+  };
+
+  const showLimitNotice = isAtLimit || hitLimitOnAdd;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <Input
+          value={zipCodePaste}
+          onChange={(e) => setZipCodePaste(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              handleAddZipCodes();
+            }
+          }}
+          placeholder="e.g., 90210 90211 90212"
+          className="flex-1 text-sm"
+        />
+        <Button
+          variant="default"
+          size="sm"
+          onClick={handleAddZipCodes}
+          className="h-9 shrink-0 px-4 text-xs"
+        >
+          Add
+        </Button>
+      </div>
+
+      {showLimitNotice && <ZipLimitNotice tier={effectiveTier} />}
+
+      {zipCode.length > 0 && (
+        <div className="space-y-2">
+          <SelectedZipCodeGrid
+            zipCode={zipCode}
+            onZipCodeChange={onZipCodeChange}
+          />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onZipCodeChange([])}
+            className="h-8 w-full text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+          >
+            Clear zip codes
+          </Button>
+        </div>
+      )}
+
+      <p
+        className={cn(
+          "text-[11px]",
+          isAtLimit ? "font-medium text-amber-600" : "text-muted-foreground",
+        )}
+      >
+        {totalUniqueCount} unique ZIP {totalUniqueCount === 1 ? "code" : "codes"}{" "}
+        used{hasFiniteLimit ? ` of ${zipLimit}` : ""}
+      </p>
+    </div>
+  );
+}
+
 export function ControlPanel({
   isOpen,
   onToggle,
@@ -298,19 +354,12 @@ export function ControlPanel({
   userTier,
   userEmail,
   unlimitedZipcodes = false,
-  quickFilters,
-  onQuickFilterChange,
+  totalZips = [],
   excludeResidential = true,
   onExcludeResidentialChange,
   showMobileFloatingTrigger = true,
-  tierCounts = {},
 }: ControlPanelProps) {
-  const [expandedSections, setExpandedSections] = useState<{
-    zipCode: boolean;
-  }>({
-    zipCode: false,
-  });
-  const [zipCodePaste, setZipCodePaste] = useState("");
+  const [isZipSectionExpanded, setIsZipSectionExpanded] = useState(false);
   const { isMobile } = useMobile();
 
   useEffect(() => {
@@ -324,42 +373,12 @@ export function ControlPanel({
     return () => window.removeEventListener("keydown", onEscape);
   }, [isOpen, isMobile, onToggle]);
 
-  const toggleSection = (section: "zipCode") => {
-    setExpandedSections((prev) => ({
-      ...prev,
-      [section]: !prev[section],
-    }));
-  };
-
   const effectiveTier = resolveTierForZipLimit(userTier);
   const zipLimit = resolveZipLimit({
     tier: userTier,
     email: userEmail,
     unlimitedZipcodes,
   });
-  const isAtLimit = zipCode.length >= zipLimit;
-  const showZipUpgradeCta =
-    zipLimit === ZIP_UPGRADE_TRIGGER && zipCode.length >= ZIP_UPGRADE_TRIGGER;
-
-  const handleAddZipCodes = () => {
-    const pasted = zipCodePaste.match(/(?<!\d)\d{5}(?!\d)/g) || [];
-
-    if (pasted.length === 0) return;
-
-    const merged = Array.from(new Set([...zipCode, ...pasted]));
-    // Enforce plan limit - only keep up to the max allowed
-    const newZipCodes = merged.slice(0, zipLimit);
-    onZipCodeChange(newZipCodes);
-
-    setZipCodePaste("");
-  };
-
-  // Count active secondary filters
-  const activeSecondaryCount = quickFilters
-    ? Object.values(quickFilters).filter(Boolean).length
-    : 0;
-  const isSecondaryFilterActive = (key: SecondaryFilterKey): boolean =>
-    Boolean(quickFilters?.[key]);
 
   return (
     <div className="relative">
@@ -429,77 +448,11 @@ export function ControlPanel({
 
           <ScrollArea className="max-h-[calc(80vh-5.25rem)] px-4 py-4">
             <div className="space-y-3">
-              {/* Stage filters — multi-select OR within stage category */}
-              {quickFilters && onQuickFilterChange && (
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-gray-900">
-                    By Stage
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {stageFilterConfig.map(
-                      ({ key, tier, label, icon: Icon, tooltip }) => {
-                        const count = tierCounts[tier] ?? 0;
-                        return (
-                          <FilterChip
-                            key={key}
-                            label={count > 0 ? `${label} (${count})` : label}
-                            icon={Icon}
-                            active={isSecondaryFilterActive(key)}
-                            onClick={() =>
-                              onQuickFilterChange(
-                                key,
-                                !isSecondaryFilterActive(key),
-                              )
-                            }
-                            title={
-                              count === 0
-                                ? `${tooltip} — no leads in this stage`
-                                : tooltip
-                            }
-                            disabled={count === 0}
-                            className="text-sm"
-                          />
-                        );
-                      },
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Secondary Quick Filters */}
-              {quickFilters && onQuickFilterChange && (
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold text-gray-900">
-                    Additional Filters
-                  </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {secondaryFilterConfig.map(
-                      ({ key, label, icon: Icon, tooltip }) => (
-                        <FilterChip
-                          key={key}
-                          label={label}
-                          icon={Icon}
-                          active={isSecondaryFilterActive(key)}
-                          onClick={() =>
-                            onQuickFilterChange(
-                              key,
-                              !isSecondaryFilterActive(key),
-                            )
-                          }
-                          title={tooltip}
-                          className="text-sm"
-                        />
-                      ),
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Zip Code Filter Section */}
               <div className="overflow-hidden rounded-lg border border-border">
                 <button
                   type="button"
-                  onClick={() => toggleSection("zipCode")}
+                  onClick={() => setIsZipSectionExpanded((prev) => !prev)}
                   className="flex w-full items-center justify-between bg-muted/50 p-3 transition-colors hover:bg-muted"
                 >
                   <div className="flex items-center gap-2">
@@ -517,90 +470,19 @@ export function ControlPanel({
                   </div>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${
-                      expandedSections.zipCode ? "rotate-180" : ""
+                      isZipSectionExpanded ? "rotate-180" : ""
                     }`}
                   />
                 </button>
-                {expandedSections.zipCode && (
-                  <div className="space-y-3 border-t border-border p-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-medium text-muted-foreground">
-                          Enter zip codes
-                        </label>
-                        {zipLimit !== Infinity && (
-                          <span
-                            className={cn(
-                              "text-xs",
-                              isAtLimit
-                                ? "font-medium text-amber-600"
-                                : "text-muted-foreground",
-                            )}
-                          >
-                            {zipCode.length}/{zipLimit}
-                          </span>
-                        )}
-                      </div>
-                      {showZipUpgradeCta ? (
-                        <ZipUpgradeButton />
-                      ) : (
-                        <>
-                          <Input
-                            value={zipCodePaste}
-                            onChange={(e) => setZipCodePaste(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                handleAddZipCodes();
-                              }
-                            }}
-                            placeholder={
-                              isAtLimit
-                                ? `${effectiveTier} plan limit reached`
-                                : "e.g., 90210 90211 90212"
-                            }
-                            disabled={isAtLimit}
-                            className="text-sm"
-                          />
-                          <div className="flex gap-2">
-                            <Button
-                              variant="default"
-                              size="sm"
-                              onClick={handleAddZipCodes}
-                              disabled={isAtLimit}
-                              className="flex-1 text-xs"
-                            >
-                              Add
-                            </Button>
-                          </div>
-                          {isAtLimit && (
-                            <p className="text-xs text-amber-600">
-                              Upgrade your plan for more zip codes.
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-
-                    {zipCode.length > 0 && (
-                      <div className="space-y-2">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          Selected zip codes:
-                        </p>
-                        <SelectedZipCodeGrid
-                          zipCode={zipCode}
-                          onZipCodeChange={onZipCodeChange}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onZipCodeChange([])}
-                          className="h-8 w-full text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
-                        >
-                          Clear zip codes
-                        </Button>
-                      </div>
-                    )}
+                {isZipSectionExpanded && (
+                  <div className="border-t border-border p-3">
+                    <ZipCodeSection
+                      zipCode={zipCode}
+                      onZipCodeChange={onZipCodeChange}
+                      effectiveTier={effectiveTier}
+                      zipLimit={zipLimit}
+                      totalZips={totalZips}
+                    />
                   </div>
                 )}
               </div>
@@ -660,158 +542,26 @@ export function ControlPanel({
       {isOpen && !isMobile && (
         <div className="bg-white">
           <div className="space-y-4">
-            {/* Stage filters — top of the list, multi-select OR within stage */}
-            {quickFilters && onQuickFilterChange && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-gray-900">
-                  By Stage
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {stageFilterConfig.map(
-                    ({ key, tier, label, icon: Icon, tooltip }) => {
-                      const count = tierCounts[tier] ?? 0;
-                      return (
-                        <FilterChip
-                          key={key}
-                          label={count > 0 ? `${label} (${count})` : label}
-                          icon={Icon}
-                          active={isSecondaryFilterActive(key)}
-                          onClick={() =>
-                            onQuickFilterChange(
-                              key,
-                              !isSecondaryFilterActive(key),
-                            )
-                          }
-                          title={tooltip}
-                          className={
-                            count === 0 ? "text-xs opacity-60" : "text-xs"
-                          }
-                        />
-                      );
-                    },
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Secondary Quick Filters */}
-            {quickFilters && onQuickFilterChange && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-gray-900">
-                  Additional Filters
-                  {activeSecondaryCount > 0 && (
-                    <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 text-xs text-blue-700">
-                      {activeSecondaryCount} active
-                    </span>
-                  )}
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {secondaryFilterConfig.map(
-                    ({ key, label, icon: Icon, tooltip }) => (
-                      <FilterChip
-                        key={key}
-                        label={label}
-                        icon={Icon}
-                        active={isSecondaryFilterActive(key)}
-                        onClick={() =>
-                          onQuickFilterChange(
-                            key,
-                            !isSecondaryFilterActive(key),
-                          )
-                        }
-                        title={tooltip}
-                        className="text-xs"
-                      />
-                    ),
-                  )}
-                </div>
-              </div>
-            )}
-
             {/* Zip Code Filter Section */}
-            <div className="space-y-2 border-t border-border pt-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-foreground">
-                  Zip codes
-                  {zipCode.length > 0 && (
-                    <Badge
-                      variant="secondary"
-                      className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary hover:bg-primary/10"
-                    >
-                      {zipCode.length} selected
-                    </Badge>
-                  )}
-                </h3>
-                {zipLimit !== Infinity && (
-                  <span
-                    className={cn(
-                      "text-xs",
-                      isAtLimit
-                        ? "font-medium text-amber-600"
-                        : "text-muted-foreground",
-                    )}
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                Zip codes
+                {zipCode.length > 0 && (
+                  <Badge
+                    variant="secondary"
+                    className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary hover:bg-primary/10"
                   >
-                    {zipCode.length}/{zipLimit}
-                  </span>
+                    {zipCode.length} selected
+                  </Badge>
                 )}
-              </div>
-
-              <div className="space-y-2">
-                {showZipUpgradeCta ? (
-                  <ZipUpgradeButton />
-                ) : (
-                  <>
-                    <Input
-                      value={zipCodePaste}
-                      onChange={(e) => setZipCodePaste(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddZipCodes();
-                        }
-                      }}
-                      placeholder={
-                        isAtLimit
-                          ? `${effectiveTier} plan limit reached`
-                          : "e.g., 90210 90211 90212"
-                      }
-                      disabled={isAtLimit}
-                      className="text-sm"
-                    />
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={handleAddZipCodes}
-                      disabled={isAtLimit}
-                      className="w-full text-xs"
-                    >
-                      Add Zip Code(s)
-                    </Button>
-                    {isAtLimit && (
-                      <p className="text-xs text-amber-600">
-                        Upgrade your plan for more zip codes.
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {zipCode.length > 0 && (
-                <div className="space-y-2">
-                  <SelectedZipCodeGrid
-                    zipCode={zipCode}
-                    onZipCodeChange={onZipCodeChange}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onZipCodeChange([])}
-                    className="h-8 w-full text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
-                  >
-                    Clear zip codes
-                  </Button>
-                </div>
-              )}
+              </h3>
+              <ZipCodeSection
+                zipCode={zipCode}
+                onZipCodeChange={onZipCodeChange}
+                effectiveTier={effectiveTier}
+                zipLimit={zipLimit}
+                totalZips={totalZips}
+              />
             </div>
 
             {/* Exclude Residential Filter */}

@@ -405,12 +405,24 @@ function mergeSavedAccess(person: Person, savedAccess?: UserContactEnrichment): 
   };
 }
 
+// Markers that mean a contact's phone/email came from a paid provider lookup
+// (possibly performed by ANOTHER user and cached on the restaurant record).
+// Those must never render for free — the current user unlocks them with an
+// enrichment credit, which then loads the cached value instead of re-querying
+// SearchBug/PDL.
+const PROVIDER_SOURCE_MARKERS = new Set([
+  "pdl",
+  "searchbug",
+  "trestle_verified",
+  "provider_lookup",
+  "peopledatalabs",
+]);
+
 function hasProviderEnrichment(person: Person): boolean {
   if (person.retrieved_at) return true;
-  return Boolean(
-    person.sources?.some((source) =>
-      ["pdl", "searchbug", "trestle_verified"].includes(String(source).toLowerCase())
-    )
+  const markers = [...(person.sources ?? []), ...(person.contact_sources ?? [])];
+  return markers.some((source) =>
+    PROVIDER_SOURCE_MARKERS.has(String(source).toLowerCase())
   );
 }
 
