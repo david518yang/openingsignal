@@ -5,7 +5,6 @@ import { Restaurant } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getRestaurantOpeningPill } from "@/lib/opening-estimate";
 import {
-  asArray,
   asRecord,
   buildSummary,
   cleanEstablishmentType,
@@ -15,10 +14,19 @@ import {
   isOfficialYelpRecord,
   toCleanString,
 } from "@/lib/lead-summary";
-import { getLeadAnalysisFacts } from "@/lib/lead-analysis-facts";
+import { getLeadAnalysisFacts, type LeadAnalysisFact } from "@/lib/lead-analysis-facts";
 import { parseInlineLinks } from "@/lib/inline-links";
+import { getLeadTopLinks } from "@/lib/lead-links";
 import { Badge } from "../ui/badge";
-import { Sparkles } from "lucide-react";
+import {
+  Flag,
+  Globe,
+  Hammer,
+  Layers,
+  UserRound,
+  Wine,
+  type LucideIcon,
+} from "lucide-react";
 
 interface AiAnalysisSectionProps {
   restaurant: Restaurant;
@@ -151,33 +159,38 @@ function getStatusTone(statusLabel: string): Tone {
   return "gray";
 }
 
-function getOpportunityTags(restaurant: Restaurant): SnapshotTag[] {
-  const opportunities = asArray(asRecord(restaurant.industry_opportunities_json).opportunities);
-  return opportunities
-    .slice(0, 8)
-    .flatMap((opportunity): SnapshotTag[] => {
-      const label =
-        toCleanString(asRecord(opportunity).industry_label) ||
-        titleize(toCleanString(asRecord(opportunity).industry)) ||
-        null;
-      if (!label) return [];
-      const strength = toCleanString(
-        asRecord(opportunity).signal_strength
-      )?.toLowerCase();
-      // `timing_label` and `reason` are written on 417 of the 422 opportunity
-      // rows on visible prod leads and were being dropped on the floor. The
-      // reason is the part a rep can actually use in a call.
-      const timing = toCleanString(asRecord(opportunity).timing_label);
-      const reason = toCleanString(asRecord(opportunity).reason);
-      const title = [timing, reason].filter(Boolean).join(" — ") || undefined;
-      return [
-        {
-          label,
-          tone: strength === "strong" ? "green" : "blue",
-          title,
-        },
-      ];
-    });
+/**
+ * Facts render as one wrapping chip row rather than a labelled grid: the
+ * analyzer writes values that already read as sentences ("Small chain
+ * expansion", "Veteran"), so the label was mostly repeating the value with an
+ * icon's worth of information.
+ */
+const FACT_ICONS: Record<string, LucideIcon> = {
+  Alcohol: Wine,
+  Operator: UserRound,
+  Scale: Layers,
+  Investment: Hammer,
+  Signal: Flag,
+};
+
+/**
+ * `Previously` (prior_location_use) is dropped: it is set on 28% of visible
+ * leads and never changes what a rep does next. `Format` is dropped from the
+ * row because the section header already names the concept.
+ */
+const HIDDEN_FACT_LABELS = new Set(["Previously", "Format"]);
+
+function factIcon(label: string): LucideIcon {
+  if (FACT_ICONS[label]) return FACT_ICONS[label];
+  if (label.endsWith("case")) return Flag;
+  return Flag;
+}
+
+function factChipLabel(fact: LeadAnalysisFact): string {
+  // "Investment: Significant" reads better as a build-out phrase.
+  if (fact.label === "Investment") return `${fact.value} build-out`;
+  if (fact.label === "Operator") return `${fact.value} operator`;
+  return fact.value;
 }
 
 // Link parsing lives in lib/inline-links.ts so it can be unit tested — the
@@ -279,8 +292,10 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
     confidenceRaw === "high" || confidenceRaw === "moderate" || confidenceRaw === "medium"
       ? titleize(confidenceRaw)
       : null;
-  const opportunityTags = getOpportunityTags(restaurant);
-  const analysisFacts = getLeadAnalysisFacts(restaurant);
+  const analysisFacts = getLeadAnalysisFacts(restaurant).filter(
+    (fact) => !HIDDEN_FACT_LABELS.has(fact.label)
+  );
+  const topLinks = getLeadTopLinks(restaurant);
   // Concept label moved here from the evidence feed's removed "Business
   // Details" card (2026-08-08): the analyst's establishment label is analysis
   // output, so it belongs in the analysis section. Label preference mirrors
@@ -292,9 +307,6 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
 
   const tags: SnapshotTag[] = [
     { label: statusLabel, tone: getStatusTone(statusLabel) },
-    ...(conceptLabel
-      ? [{ label: conceptLabel, tone: "gray" } satisfies SnapshotTag]
-      : []),
     ...(identityState.label && !identityState.missing
       ? [
           {
@@ -313,12 +325,16 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
 
   return (
     <div className="px-3 md:px-4">
-      <section className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="mb-2 flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-slate-500" />
+      <section className="rounded-lg border border-slate-200 bg-white p-3">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
           <span className="text-xs font-semibold text-slate-800">
             AI Analysis
           </span>
+          {conceptLabel && (
+            <span className="truncate text-[11px] text-slate-400">
+              {conceptLabel}
+            </span>
+          )}
         </div>
 
         {tags.length > 0 && (
@@ -344,45 +360,48 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
         </div>
 
         {analysisFacts.length > 0 && (
-          <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2.5">
-            {analysisFacts.map((fact, index) => (
-              <div key={`${fact.label}-${fact.value}-${index}`} className="min-w-0">
-                <dt className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                  {fact.label}
-                </dt>
-                <dd
-                  className="truncate text-[11px] leading-snug text-slate-700"
-                  title={fact.detail ?? fact.value}
+          <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5">
+            {analysisFacts.map((fact, index) => {
+              const Icon = factIcon(fact.label);
+              return (
+                <span
+                  key={`${fact.label}-${fact.value}-${index}`}
+                  title={fact.detail ?? `${fact.label}: ${fact.value}`}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1 text-[11px] font-medium text-slate-700"
                 >
-                  {fact.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
+                  <Icon className="h-3 w-3 flex-shrink-0 text-slate-400" />
+                  <span className="truncate">{factChipLabel(fact)}</span>
+                </span>
+              );
+            })}
+          </div>
         )}
 
-        {opportunityTags.length > 0 && (
-          <div className="mt-2 flex items-center gap-1.5 min-w-0">
-            <span className="flex-shrink-0 whitespace-nowrap text-[11px] font-semibold text-slate-500">
-              Industry opportunities:
-            </span>
-            <div
-              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-md border border-slate-200 bg-slate-50/40 px-1.5 py-1"
-              style={{ scrollbarWidth: "thin" }}
-            >
-              {opportunityTags.map((tag, index) => (
-                <Badge
-                  key={`${tag.label}-${index}`}
-                  variant="outline"
-                  className={cn(
-                    "h-auto flex-shrink-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight whitespace-nowrap",
-                    TAG_CLASS[tag.tone]
-                  )}
-                >
-                  {tag.label}
-                </Badge>
-              ))}
-            </div>
+        {topLinks.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+            <Globe className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
+            {topLinks.map((link) => (
+              <a
+                key={link.url}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={link.detail ? `${link.label} — ${link.detail}` : link.url}
+                className="inline-flex max-w-[170px] items-center gap-1.5 rounded-md border border-blue-100 bg-white px-2 py-1 text-[11px] text-blue-700 transition-colors hover:border-blue-200 hover:bg-blue-50"
+              >
+                {link.icon ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={link.icon}
+                    alt=""
+                    className="h-3 w-3 flex-shrink-0 rounded-[3px] object-contain"
+                  />
+                ) : (
+                  <Globe className="h-3 w-3 flex-shrink-0 text-blue-300" />
+                )}
+                <span className="truncate">{link.label}</span>
+              </a>
+            ))}
           </div>
         )}
       </section>

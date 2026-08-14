@@ -19,6 +19,14 @@ import {
   type UserContactEnrichment,
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
+import {
+  formatPhoneProvenance,
+  normalizeEmails,
+  normalizePhoneNumbers,
+  type RestaurantEmail,
+  type RestaurantPhoneNumber,
+} from "@/lib/restaurant-contacts";
+import { iconForDomain } from "@/lib/lead-links";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -31,7 +39,6 @@ import {
   normalizePersonRole,
   getInitials,
   getAvatarColor,
-  getConfidenceClasses,
   getConfidenceLabel,
   type ProviderStatus,
   type ProviderIndicator,
@@ -206,6 +213,160 @@ function ContactProviderProgress({
   return <ProviderProgressRow providers={providers} visible={visible} />;
 }
 
+/**
+ * A phone or email that no named person owns. These used to live in their own
+ * "Phone Numbers" and "Emails" sections below Contacts, which meant a rep
+ * scanning for a way to reach the business had to read three section headers
+ * to find two lines. They render here as contact rows with the value where a
+ * name would sit.
+ */
+interface BusinessLine {
+  key: string;
+  value: string;
+  href: string;
+  kind: "phone" | "email";
+  sourceLabel: string | null;
+  sourceUrl: string | null;
+}
+
+function normalizedPersonNames(people: Person[]): Set<string> {
+  const names = new Set<string>();
+  for (const person of people) {
+    const key = normalizeEnrichmentName(person.name);
+    if (key) names.add(key);
+  }
+  return names;
+}
+
+function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  return trimmed;
+}
+
+/** Pull the first URL out of a free-text note, e.g. "agentic_contact_search: https://…". */
+function urlFromText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(/https?:\/\/[^\s)"']+/i);
+  return match ? match[0] : null;
+}
+
+/**
+ * Source labels are stored as pipeline identifiers (`agentic_contact_search`,
+ * `google_maps:generic`). Render them as words — a rep should not have to read
+ * a scraper's variable name to know where a number came from.
+ */
+function humanizeSourceLabel(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) return null;
+  const cleaned = text
+    .split(":")[0]
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return null;
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function getBusinessLines(
+  restaurant: Restaurant,
+  people: Person[]
+): BusinessLine[] {
+  const ownedNames = normalizedPersonNames(people);
+  const lines: BusinessLine[] = [];
+  const seen = new Set<string>();
+
+  const phones: RestaurantPhoneNumber[] = normalizePhoneNumbers(
+    restaurant.phone_numbers
+  );
+  for (const phone of phones) {
+    // A number already shown against a person is not repeated here.
+    const owner = normalizeEnrichmentName(phone.person_name ?? "");
+    if (owner && ownedNames.has(owner)) continue;
+    const display = formatPhoneForDisplay(phone.number) || phone.number;
+    const href = formatPhoneForTel(phone.number);
+    if (!display || !href || seen.has(display)) continue;
+    seen.add(display);
+    lines.push({
+      key: `phone-${display}`,
+      value: display,
+      href: `tel:${href}`,
+      kind: "phone",
+      sourceLabel: humanizeSourceLabel(formatPhoneProvenance(phone)),
+      sourceUrl: safeHttpUrl(phone.source_url) ?? urlFromText(phone.notes),
+    });
+  }
+
+  const emails: RestaurantEmail[] = normalizeEmails(restaurant.emails);
+  for (const email of emails) {
+    const address = email.address?.trim();
+    if (!address || seen.has(address)) continue;
+    const owner = normalizeEnrichmentName(email.person_name ?? "");
+    if (owner && ownedNames.has(owner)) continue;
+    seen.add(address);
+    lines.push({
+      key: `email-${address}`,
+      value: address,
+      href: `mailto:${address}`,
+      kind: "email",
+      sourceLabel: humanizeSourceLabel(email.source_title || email.notes),
+      sourceUrl: safeHttpUrl(email.source_url) ?? urlFromText(email.notes),
+    });
+  }
+
+  return lines;
+}
+
+function BusinessLineRow({ line }: { line: BusinessLine }) {
+  const host = line.sourceUrl
+    ? (() => {
+        try {
+          return new URL(line.sourceUrl).hostname.replace(/^www\./, "");
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+  const icon = host ? iconForDomain(host) : null;
+
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
+      <a
+        href={line.href}
+        className={cn(
+          "block truncate text-xs text-blue-600 hover:underline",
+          line.kind === "phone" && "tabular-nums"
+        )}
+      >
+        {line.value}
+      </a>
+      {(line.sourceLabel || host) && (
+        <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[10.5px] text-gray-400">
+          <span aria-hidden>↳</span>
+          {icon ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={icon} alt="" className="h-3 w-3 flex-shrink-0 rounded-[2px] object-contain" />
+          ) : null}
+          {line.sourceUrl ? (
+            <a
+              href={line.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="truncate underline decoration-gray-300 underline-offset-2 hover:text-gray-600"
+            >
+              {line.sourceLabel ?? host}
+            </a>
+          ) : (
+            <span className="truncate">{line.sourceLabel}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface DetailPanelContactsProps {
   restaurant: Restaurant;
   allPeople: Person[];
@@ -341,9 +502,10 @@ export function DetailPanelContacts({
     Map<string, ContactEnrichmentResult>
   >(new Map());
   const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
+  const businessLines = getBusinessLines(restaurant, allPeople);
 
-  if (allPeople.length === 0) {
-    // Hide the section entirely when there are no contacts — the empty
+  if (allPeople.length === 0 && businessLines.length === 0) {
+    // Hide the section entirely when there is nothing to reach — the empty
     // state was reading as a failure to users on every pre-open lead.
     return null;
   }
@@ -452,9 +614,9 @@ export function DetailPanelContacts({
 
   return (
     <div className="px-3 md:px-4">
-      <h3 className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-2">
-        <Users className="w-3.5 h-3.5" />
-        Contacts ({allPeople.length})
+      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+        <Users className="h-3.5 w-3.5" />
+        Contacts ({allPeople.length + businessLines.length})
       </h3>
 
       <div className="space-y-1.5">
@@ -493,12 +655,6 @@ export function DetailPanelContacts({
           const hasConfidenceValue =
             confidencePercent !== null &&
             (confidencePercent > 0 || hasDirectContact);
-          const personSourceUrl =
-            typeof mergedPerson.source_url === "string" &&
-            /^https?:\/\//i.test(mergedPerson.source_url)
-              ? mergedPerson.source_url
-              : null;
-          const personSourceTitle = mergedPerson.source_title?.trim() || null;
           const statusText = isLoading
             ? "Finding contact details..."
             : hasDirectContact
@@ -516,7 +672,7 @@ export function DetailPanelContacts({
                 {/* Avatar */}
                 <div
                   className={cn(
-                    "mt-0.5 h-8 w-8 flex-shrink-0 rounded-full text-xs font-semibold text-white flex items-center justify-center",
+                    "mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white",
                     getAvatarColor(person.name)
                   )}
                 >
@@ -527,7 +683,7 @@ export function DetailPanelContacts({
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate text-xs font-medium text-gray-900">
+                      <span className="truncate text-xs text-gray-900">
                         {person.name}
                       </span>
                       {noDirectContactFound && (
@@ -548,7 +704,7 @@ export function DetailPanelContacts({
                       <button
                         onClick={() => handleContactEnrichment(idx, personKey)}
                         disabled={isLoading || !!lookupLimitReached}
-                        className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-all hover:from-blue-100 hover:to-indigo-100 disabled:opacity-50"
+                        className="flex-shrink-0 inline-flex items-center gap-1.5 rounded-md border border-blue-100 bg-white px-2.5 py-1 text-[11px] font-medium text-blue-700 transition-colors hover:border-blue-200 hover:bg-blue-50 disabled:opacity-50"
                         title={
                           contactEnrichmentTier === "free" ||
                           !contactEnrichmentTier
@@ -570,98 +726,56 @@ export function DetailPanelContacts({
                       </button>
                     )}
                   </div>
-                  <div className="text-[11px] text-gray-500 truncate mt-0.5">
+                  {/* Role only. The stored `address` is the officer's home or
+                      mailing address from a state filing — personal data that a
+                      rep never acts on, and the role note is a pipeline
+                      classification, so both stay out of the card. */}
+                  <div className="mt-0.5 truncate text-[11px] text-gray-500">
                     {normalizePersonRole(mergedPerson).join(", ")}
-                    {typeof (mergedPerson as { contact_role_note?: unknown }).contact_role_note === "string" &&
-                      (mergedPerson as { contact_role_note?: string }).contact_role_note ? (
-                        <span className="block text-[10px] text-gray-400">
-                          {String((mergedPerson as { contact_role_note?: string }).contact_role_note)
-                            .replace(/_/g, " ")}
-                        </span>
-                      ) : null}
-                    {mergedPerson.address && ` · ${mergedPerson.address}`}
                   </div>
-                  {personSourceUrl && personSourceTitle ? (
-                    <a
-                      href={personSourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-0.5 block truncate text-[11px] text-blue-600 hover:underline"
-                      title={`Open source page: ${personSourceUrl}`}
-                    >
-                      {personSourceTitle}
-                    </a>
-                  ) : null}
 
                   {/* Contact grid — only when loading or actual contact found */}
                   {(isLoading || hasDirectContact) && (
-                  <div className="mt-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5">
-                    <div className="grid grid-cols-[70px_1fr] gap-x-2 gap-y-1 text-[11px]">
-                      {(isLoading || phoneDisplay) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
+                      {isLoading ? (
                         <>
-                          <span className="text-gray-500">Phone</span>
-                          <div className="min-w-0">
-                            {isLoading ? (
-                              <div className="h-3.5 w-32 animate-pulse rounded bg-gray-200" />
-                            ) : phoneDisplay && phoneHref ? (
-                              <a
-                                href={`tel:${phoneHref}`}
-                                className="font-medium text-blue-700 hover:underline"
-                                title={`Call ${phoneDisplay}`}
-                              >
-                                {phoneDisplay}
-                              </a>
-                            ) : null}
-                          </div>
+                          <div className="h-3.5 w-32 animate-pulse rounded bg-gray-200" />
+                          <div className="h-3.5 w-40 animate-pulse rounded bg-gray-200" />
                         </>
-                      )}
-
-                      {(isLoading || primaryEmail) && (
+                      ) : (
                         <>
-                          <span className="text-gray-500">Email</span>
-                          <div className="min-w-0">
-                            {isLoading ? (
-                              <div className="h-3.5 w-40 animate-pulse rounded bg-gray-200" />
-                            ) : primaryEmail ? (
-                              <a
-                                href={`mailto:${primaryEmail}`}
-                                className="truncate text-blue-700 hover:underline"
-                              >
-                                {primaryEmail}
-                              </a>
-                            ) : null}
-                          </div>
-                        </>
-                      )}
-
-                      {(isLoading || hasConfidenceValue) && (
-                        <>
-                          <span className="text-gray-500">Confidence</span>
-                          <div className="min-w-0 flex items-center gap-1.5">
-                            {isLoading ? (
-                              <div className="h-3.5 w-24 animate-pulse rounded bg-gray-200" />
-                            ) : (
-                              <>
-                                <span
-                                  className={cn(
-                                    "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium",
-                                    isVerified
-                                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                      : getConfidenceClasses(confidence || 0)
-                                  )}
-                                >
-                                  {isVerified && (
-                                    <ShieldCheck className="h-2.5 w-2.5 mr-0.5" />
-                                  )}
-                                  {`${confidencePercent}% ${confidenceLabel}`}
-                                </span>
-                              </>
-                            )}
-                          </div>
+                          {phoneDisplay && phoneHref && (
+                            <a
+                              href={`tel:${phoneHref}`}
+                              className="tabular-nums text-blue-600 hover:underline"
+                              title={`Call ${phoneDisplay}`}
+                            >
+                              {phoneDisplay}
+                            </a>
+                          )}
+                          {primaryEmail && (
+                            <a
+                              href={`mailto:${primaryEmail}`}
+                              className="min-w-0 truncate text-blue-600 hover:underline"
+                            >
+                              {primaryEmail}
+                            </a>
+                          )}
+                          {hasConfidenceValue && (
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-0.5 text-[10.5px] font-medium",
+                                isVerified ? "text-emerald-700" : "text-gray-500"
+                              )}
+                              title={`${confidencePercent}% ${confidenceLabel}`}
+                            >
+                              {isVerified && <ShieldCheck className="h-2.5 w-2.5" />}
+                              {`${confidencePercent}%`}
+                            </span>
+                          )}
                         </>
                       )}
                     </div>
-                  </div>
                   )}
 
                   {/* Enriched but no contact. "Checked <date>" on its own read
@@ -706,10 +820,14 @@ export function DetailPanelContacts({
           );
         })}
         {allPeople.length > 6 && (
-          <p className="text-[11px] text-gray-400 text-center">
+          <p className="text-center text-[11px] text-gray-400">
             +{allPeople.length - 6} more
           </p>
         )}
+
+        {businessLines.map((line) => (
+          <BusinessLineRow key={line.key} line={line} />
+        ))}
       </div>
     </div>
   );

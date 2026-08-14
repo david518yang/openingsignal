@@ -1,0 +1,162 @@
+/**
+ * The handful of links a rep would actually click, lifted out of evidence and
+ * rendered next to the analysis brief instead of at the bottom of the feed.
+ *
+ * Two sources feed this: `web_research.results[]` (ranked pages the research
+ * pass kept) and `web_presence.best_website_url` (the official site the
+ * attribution gate resolved). Everything is deduped by domain, and anything the
+ * panel already renders elsewhere — the Instagram account in its own module,
+ * the Google Maps link in the header — is dropped so the row never repeats a
+ * link that is already on screen.
+ */
+
+import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
+
+export interface LeadLink {
+  url: string;
+  /** Short label: page title when it is meaningful, else the bare domain. */
+  label: string;
+  domain: string;
+  /** Path under /public for a recognizable brand, else null. */
+  icon: string | null;
+  /** Longer text for the title attribute. */
+  detail?: string;
+}
+
+/** Brands with a bundled mark. Keyed by the domain fragment to match. */
+const BRAND_ICONS: Array<[string, string]> = [
+  ["instagram.com", "/icons/Instagram_icon.png"],
+  ["facebook.com", "/icons/facebook.png"],
+  ["yelp.com", "/icons/yelp_icon.svg"],
+  ["whatnow.com", "/icons/whatnow.png"],
+  ["eater.com", "/icons/eater.svg"],
+  ["theinfatuation.com", "/icons/infatuation.png"],
+  ["doordash.com", "/icons/doordash.png"],
+  ["ubereats.com", "/icons/ubereats.png"],
+  ["grubhub.com", "/icons/grubhub.png"],
+  ["tripadvisor.com", "/icons/tripadvisor.png"],
+  ["loopnet.com", "/logos/loopnet.png"],
+  ["cbre.com", "/logos/cbre.png"],
+  ["costar.com", "/logos/costar.webp"],
+  ["showcase.com", "/logos/costar.webp"],
+];
+
+/** Titles the research pass writes when it had nothing better to say. */
+const GENERIC_TITLES = new Set([
+  "web page",
+  "website",
+  "brand website",
+  "official website",
+  "home",
+  "homepage",
+  "untitled",
+]);
+
+/** Rendered by their own components, so never repeated in the links row. */
+const HANDLED_ELSEWHERE = [
+  "instagram.com",
+  "google.com/maps",
+  "maps.google.com",
+  "goo.gl/maps",
+];
+
+function normalizeUrl(value: unknown): string | null {
+  const text = toCleanString(value);
+  if (!text) return null;
+  try {
+    const parsed = new URL(text);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+export function iconForDomain(domain: string): string | null {
+  const match = BRAND_ICONS.find(([fragment]) => domain.includes(fragment));
+  return match ? match[1] : null;
+}
+
+function labelFor(url: string, title: string | null): string {
+  const domain = domainOf(url);
+  if (!title) return domain;
+  const normalized = title.trim().toLowerCase();
+  if (GENERIC_TITLES.has(normalized)) return domain;
+  // A title that is just the domain adds nothing over showing the domain.
+  if (normalized.replace(/\s+/g, "") === domain.replace(/\./g, "")) return domain;
+  return title.trim();
+}
+
+function isHandledElsewhere(url: string): boolean {
+  const lower = url.toLowerCase();
+  return HANDLED_ELSEWHERE.some((fragment) => lower.includes(fragment));
+}
+
+/**
+ * Top links for a lead, best first, capped so the row stays one or two lines.
+ */
+export function getLeadTopLinks(
+  restaurant: { evidence?: unknown },
+  limit = 4
+): LeadLink[] {
+  const evidence = asRecord(restaurant.evidence);
+  const candidates: Array<{ url: string; title: string | null; score: number; detail?: string }> = [];
+
+  for (const [source, payload] of Object.entries(evidence)) {
+    const base = source.split(":")[0];
+    const record = asRecord(payload);
+
+    if (base === "web_research") {
+      for (const entry of asArray(record.results)) {
+        const item = asRecord(entry);
+        const url = normalizeUrl(item.url);
+        if (!url) continue;
+        const relevance = Number(item.relevance_score);
+        candidates.push({
+          url,
+          title: toCleanString(item.title),
+          score: Number.isFinite(relevance) ? relevance : 0.5,
+          detail: toCleanString(item.snippet) ?? undefined,
+        });
+      }
+    }
+
+    if (base === "web_presence") {
+      const official =
+        normalizeUrl(record.best_website_url) ??
+        normalizeUrl(record.official_website) ??
+        normalizeUrl(record.website_url);
+      if (official) {
+        // The resolved official site outranks anything the search pass kept.
+        candidates.push({ url: official, title: null, score: 1 });
+      }
+    }
+  }
+
+  const seen = new Set<string>();
+  const links: LeadLink[] = [];
+  for (const candidate of candidates.sort((a, b) => b.score - a.score)) {
+    if (isHandledElsewhere(candidate.url)) continue;
+    const domain = domainOf(candidate.url);
+    if (seen.has(domain)) continue;
+    seen.add(domain);
+    links.push({
+      url: candidate.url,
+      label: labelFor(candidate.url, candidate.title),
+      domain,
+      icon: iconForDomain(domain),
+      detail: candidate.detail,
+    });
+    if (links.length >= limit) break;
+  }
+
+  return links;
+}
