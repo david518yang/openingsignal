@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState, useEffect } from "react";
-import { ArrowUpRight, ChevronDown, X, Filter, CalendarClock } from "lucide-react";
+import { ChevronDown, X, Filter, Plus } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
@@ -168,47 +168,42 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
     }
   };
 
+  const inlineLinkClass =
+    "font-semibold text-amber-900 underline decoration-amber-400 underline-offset-2 transition-colors hover:text-amber-950 hover:decoration-amber-600 disabled:opacity-60";
+
   return (
-    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-      <p className="text-xs font-semibold text-amber-900">
-        You&apos;ve reached the limit for {tierDisplayName(tier)}
-      </p>
-      {isMax ? (
-        <>
-          <p className="text-xs text-amber-800">Need more ZIP codes? Talk to sales.</p>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="h-8 w-full border-amber-300 bg-white text-xs font-semibold text-amber-900 hover:bg-amber-100"
-          >
-            <a href={CALENDLY_DEMO_URL} target="_blank" rel="noopener noreferrer">
-              <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
+    <div className="space-y-1">
+      <p className="text-[11px] leading-relaxed text-amber-700">
+        You&apos;ve reached the limit for {tierDisplayName(tier)}.{" "}
+        {isMax ? (
+          <>
+            Need more ZIPs?{" "}
+            <a
+              href={CALENDLY_DEMO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={inlineLinkClass}
+            >
               Talk to sales
             </a>
-          </Button>
-        </>
-      ) : (
-        <>
-          <p className="text-xs text-amber-800">
-            Upgrade to Max to unlock {additionalOnMax} more ZIP codes.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleUpgradeToMax}
-            disabled={isRedirecting}
-            className="group h-8 w-full border-amber-300 bg-white text-xs font-semibold text-amber-900 hover:bg-amber-100"
-          >
-            {isRedirecting ? "Redirecting…" : "Upgrade to Max"}
-            {!isRedirecting && (
-              <ArrowUpRight className="ml-1 h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            )}
-          </Button>
-          {checkoutError && (
-            <p className="text-[11px] text-red-600">{checkoutError}</p>
-          )}
-        </>
+            .
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={handleUpgradeToMax}
+              disabled={isRedirecting}
+              className={inlineLinkClass}
+            >
+              {isRedirecting ? "Redirecting…" : "Upgrade to Max"}
+            </button>{" "}
+            to unlock {additionalOnMax} more ZIP codes.
+          </>
+        )}
+      </p>
+      {checkoutError && (
+        <p className="text-[11px] text-red-600">{checkoutError}</p>
       )}
     </div>
   );
@@ -301,8 +296,9 @@ function ZipCodeSection({
           variant="default"
           size="sm"
           onClick={handleAddZipCodes}
-          className="h-9 shrink-0 px-4 text-xs"
+          className="h-9 shrink-0 px-3.5 text-xs"
         >
+          <Plus className="mr-1 h-3.5 w-3.5" />
           Add
         </Button>
       </div>
@@ -326,15 +322,38 @@ function ZipCodeSection({
         </div>
       )}
 
-      <p
-        className={cn(
-          "text-[11px]",
-          isAtLimit ? "font-medium text-amber-600" : "text-muted-foreground",
+      <div className="flex items-center gap-2.5">
+        {hasFiniteLimit && (
+          <div
+            className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={zipLimit}
+            aria-valuenow={totalUniqueCount}
+            aria-label="Unique ZIP codes used"
+          >
+            <div
+              className={cn(
+                "h-full rounded-full transition-all duration-300",
+                isAtLimit ? "bg-amber-500" : "bg-blue-600",
+              )}
+              style={{
+                width: `${Math.min(100, (totalUniqueCount / zipLimit) * 100)}%`,
+              }}
+            />
+          </div>
         )}
-      >
-        {totalUniqueCount} unique ZIP {totalUniqueCount === 1 ? "code" : "codes"}{" "}
-        used{hasFiniteLimit ? ` of ${zipLimit}` : ""}
-      </p>
+        <p
+          className={cn(
+            "shrink-0 text-[11px] tabular-nums",
+            isAtLimit ? "font-medium text-amber-600" : "text-muted-foreground",
+          )}
+        >
+          {hasFiniteLimit
+            ? `${totalUniqueCount}/${zipLimit} unique ZIPs used`
+            : `${totalUniqueCount} unique ZIPs used`}
+        </p>
+      </div>
     </div>
   );
 }
