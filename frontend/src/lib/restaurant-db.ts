@@ -74,6 +74,10 @@ export const RESTAURANT_PIN_SELECT = [
   "signal_yelp",
   "signal_website",
   "opening_estimate_json",
+  // Needed by the residential filter, which is on by default. Without it a
+  // pin carries no zoning and every residential lead stays on the map even
+  // when the list has correctly hidden it.
+  "address_details",
 ].join(", ");
 
 export const RESTAURANT_DETAIL_SELECT = RESTAURANT_BASE_COLUMNS.join(", ");
