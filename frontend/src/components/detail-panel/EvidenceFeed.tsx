@@ -6218,7 +6218,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       : typeof webPresence.email === "string"
         ? [webPresence.email]
         : [];
-    const wpSearchQuality = webPresence.search_quality_score ?? webPresence.searchQualityScore;
     const KNOWN_SOCIAL_PLATFORMS = new Set([
       "instagram", "facebook", "twitter", "x", "tiktok", "yelp",
       "linkedin", "youtube", "pinterest", "snapchat", "threads",
@@ -6237,8 +6236,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const hasWebPresenceDetails =
       wpVerifiedSources.length > 0 ||
       wpEmails.length > 0 ||
-      wpTechnologies.length > 0 ||
-      wpSearchQuality != null;
+      wpTechnologies.length > 0;
     const hasContent =
       hasWebPresenceDetails ||
       (showWebPresenceBasics && (wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0));
@@ -6420,11 +6418,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 </div>
               );
             })()}
-            {wpSearchQuality != null && (
-              <p className="text-[10px] text-gray-400">
-                Search quality: {typeof wpSearchQuality === "number" ? `${Math.round(wpSearchQuality * (wpSearchQuality <= 1 ? 100 : 1))}%` : wpSearchQuality}
-              </p>
-            )}
           </div>
         ),
       });
@@ -7872,9 +7865,11 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
               <div
                 key={idx}
                 className={cn(
-                  "overflow-hidden rounded-lg border border-l-4 p-3 shadow-sm transition-colors",
-                  theme.accent,
-                  theme.surface
+                  // One hairline border on every card. The per-source left
+                  // accent bar and tinted surface made a feed of eight records
+                  // read as eight unrelated widgets; the source is already
+                  // named and iconed in each card's own header.
+                  "overflow-hidden rounded-lg border border-gray-200 bg-white p-3 transition-colors"
                 )}
                 style={
                   {

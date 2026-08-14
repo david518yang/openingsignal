@@ -229,21 +229,16 @@ export function DetailPanelHeader({
         !hasPhotoHero && "pt-3 pb-1 pr-10 md:pr-10"
       )}
     >
-      {/* Row 1: Name + Updated + Opening Estimate */}
-      <div className="mb-1 flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <h2 className="min-w-0 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]">
-            {displayName}
-          </h2>
-          {restaurant.updated_at && (
-            <span className="whitespace-nowrap text-[10px] font-medium leading-none text-gray-400">
-              Updated {formatDate(restaurant.updated_at)}
-            </span>
-          )}
-        </div>
-        {openingEstimateDisplay && (
-          <span className="mt-0.5 flex-shrink-0 whitespace-nowrap rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-medium leading-none text-gray-600">
-            Est. {openingEstimateDisplay}
+      {/* Row 1: Name left, last-updated right. The opening estimate moved into
+          the status pill below so the window reads next to the stage that
+          produced it instead of as a second, competing pill up here. */}
+      <div className="mb-1 flex items-baseline justify-between gap-3">
+        <h2 className="min-w-0 flex-1 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]">
+          {displayName}
+        </h2>
+        {restaurant.updated_at && (
+          <span className="flex-shrink-0 whitespace-nowrap text-right text-[10px] font-medium leading-none text-gray-400">
+            Updated {formatDate(restaurant.updated_at)}
           </span>
         )}
       </div>
@@ -336,12 +331,20 @@ export function DetailPanelHeader({
               <TooltipTrigger asChild>
                 <div
                   className={cn(
-                    "inline-flex flex-shrink-0 cursor-default items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                    "inline-flex min-w-0 cursor-default items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
                     OPENING_PILL_STYLES[openingPill.status]
                   )}
                 >
-                  <OpeningPillIcon className="h-2.5 w-2.5" />
-                  <span>{openingPill.label}</span>
+                  <OpeningPillIcon className="h-3 w-3 flex-shrink-0" />
+                  <span className="truncate">
+                    {openingPill.label}
+                    {openingEstimateDisplay && (
+                      <span className="font-normal opacity-80">
+                        {" · "}
+                        {openingEstimateDisplay}
+                      </span>
+                    )}
+                  </span>
                 </div>
               </TooltipTrigger>
               {openingPill.tooltip && (
@@ -364,10 +367,10 @@ export function DetailPanelHeader({
             aria-label={isSaved ? "Unsave location" : "Save location"}
             aria-pressed={isSaved}
             className={cn(
-              "inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] font-semibold transition-all duration-200",
+              "inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-all duration-200",
               isSaved
-                ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
-                : "bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100",
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50",
               (!onToggleSaved || isSavePending) &&
                 "cursor-not-allowed opacity-70",
               "active:scale-95"
