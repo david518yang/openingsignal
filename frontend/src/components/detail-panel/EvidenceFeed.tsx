@@ -24,6 +24,7 @@ import {
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
+import { getLeadTopLinks } from "@/lib/lead-links";
 import { ScrapedDetails } from "./ScrapedDetails";
 import {
   alcoholProgramLabel,
@@ -1701,6 +1702,13 @@ const EDITORIAL_EVIDENCE_KEYS: ReadonlySet<string> = new Set([
   "manual_audit",
   "instagram_analysis",
   "instagram_community_feed",
+  // `web_presence` carries `results[]` — raw search hits whose snippets are
+  // scraped page markdown. The generic fallback renders one card per hit, so
+  // whenever the hand-written card draws nothing (no site, no socials, or its
+  // only link already lifted into the analysis card) the panel filled with
+  // "**This article has multiple issues.** Please help **improve it**".
+  // There is no version of that payload worth a generic card.
+  "web_presence",
 ]);
 
 const BUCKET_ICONS: Record<EvidenceBucket, React.ComponentType<{ className?: string }>> = {
@@ -4719,9 +4727,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         : null;
       const registrationDba =
         fbnBusinessName ?? firstDisplayValue(restaurant.dba_name);
-      const registrationPurpose = firstDisplayValue(
-        restaurant.business_description
-      );
+      // `business_description` is written by whichever source resolved the
+      // entity. On SOS-sourced leads it is the filing purpose; on permit-
+      // sourced leads it is the permit's scope of work, which read as though
+      // the registry had said it. Only show it when a registry record is what
+      // produced this card.
+      const registrationPurpose = fbnRecord
+        ? firstDisplayValue(restaurant.business_description)
+        : null;
 
       cards.push({
         type: "business_entity",
@@ -4729,10 +4742,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         sortOrder: 0,
         render: () => (
           <div key="business-entity-generic">
+            {/* Only an actual county FBN record earns the registry seal and
+                the "Registration" wording. Without one this card is just the
+                entity name the pipeline resolved, so it says that instead of
+                implying a filing nobody fetched. */}
             <CardHeader
-              iconSrc="/icons/california-sos-seal.png"
-              iconAlt="California Secretary of State"
-              title="Business Registration"
+              icon={fbnRecord ? undefined : Building2}
+              iconSrc={fbnRecord ? "/icons/california-sos-seal.png" : undefined}
+              iconAlt={fbnRecord ? "County registry filing" : undefined}
+              title={fbnRecord ? "Business Registration" : "Registered Entity"}
               date={fbnFiledDate}
               link={fbnRecord ? sourceHeaderLink("fbn_filing", fbnRecord) : null}
             />
@@ -6137,14 +6155,124 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     }
   }
 
+  // --- Delivery Menu ---
+  // A live ordering menu on a pre-open lead is one of the strongest "opening
+  // is imminent" signals we hold, and it carried no card at all: the payload
+  // is `{found, menu_live, pages:[{url, platform, menu_live}]}`, which the
+  // generic fallback could not title.
+  const deliveryMenu = toRecordValue(evidence?.delivery_menu);
+  if (deliveryMenu) {
+    const menuPages = asRecordArray(deliveryMenu.pages).filter((page) =>
+      typeof page.url === "string" && page.url.trim()
+    );
+    const candidateUrls = Array.isArray(deliveryMenu.candidate_urls)
+      ? deliveryMenu.candidate_urls.filter(
+          (value: unknown): value is string => typeof value === "string"
+        )
+      : [];
+    const livePage = menuPages.find((page) => page.menu_live === true);
+    const menuUrl =
+      (livePage?.url as string | undefined) ??
+      (menuPages[0]?.url as string | undefined) ??
+      candidateUrls[0] ??
+      null;
+    const menuLive = deliveryMenu.menu_live === true || Boolean(livePage);
+    const platform =
+      toStringValue(livePage?.platform) ??
+      toStringValue(menuPages[0]?.platform) ??
+      (menuUrl ? domainFromUrl(menuUrl) : null);
+    const checkedAt = normalizeEvidenceDate(deliveryMenu.checked_at);
+
+    if (menuUrl) {
+      const menuBrand = brandForUrl(menuUrl);
+      cards.push({
+        type: "delivery_menu",
+        date: checkedAt,
+        sortOrder: 4,
+        render: () => (
+          <div key="delivery-menu">
+            <CardHeader
+              icon={menuBrand ? undefined : Globe2}
+              iconSrc={menuBrand?.iconSrc}
+              iconAlt={menuBrand?.label ?? ""}
+              title={menuBrand?.label ?? formatPortalLabel(platform) ?? "Delivery menu"}
+              date={checkedAt}
+              link={{ url: menuUrl, label: "Open menu" }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge
+                status={menuLive ? "Menu live" : "Menu not live yet"}
+                positiveValues={["menu live"]}
+              />
+              {menuPages.length > 1 && (
+                <span className="text-[11px] text-slate-500">
+                  {menuPages.length} ordering pages
+                </span>
+              )}
+            </div>
+          </div>
+        ),
+      });
+    }
+  }
+
   // --- Web Presence ---
   const webPresence = evidence?.web_presence;
   if (webPresence) {
-    const wpWebsiteRaw = webPresence.official_website?.url ?? webPresence.website_url ?? webPresence.website;
+    // The attribution pass writes its resolved pick to `best_website_url`;
+    // earlier revisions wrote `official_website.url` / `website_url` /
+    // `website`. Reading only the older spellings left the card empty on
+    // ~2,100 rows, and an empty hand-written card hands the key to the generic
+    // fallback, which rendered each raw search hit — scraped page markdown and
+    // all — as its own "Web presence" card.
+    // `has_website` reads like a boolean but the recon pipeline writes the
+    // resolved URL into it, so it is the website on ~2,100 rows where every
+    // other spelling is absent.
+    const wpHasWebsite =
+      typeof webPresence.has_website === "string" ? webPresence.has_website : null;
+    const wpWebsiteRaw =
+      webPresence.official_website?.url ??
+      webPresence.website_url ??
+      webPresence.website ??
+      webPresence.best_website_url ??
+      wpHasWebsite;
     const wpWebsite = typeof wpWebsiteRaw === "string" && wpWebsiteRaw.includes(".") ? wpWebsiteRaw : null;
-    const wpSocialMediaRaw = webPresence.social_media && typeof webPresence.social_media === "object"
-      ? webPresence.social_media
-      : null;
+    // `social_urls_found` (a flat URL list) is the newer shape; `social_media`
+    // (a keyed map) is the older one. Normalize the list into the map the card
+    // already knows how to render.
+    const wpSocialFromUrls = (() => {
+      // Two shapes reach us as flat URL lists: `social_urls_found` (newer) and
+      // `social_media` when the recon pass wrote an array rather than the
+      // keyed map the card was built for.
+      const rawUrlLists = [webPresence.social_urls_found, webPresence.social_media];
+      const urls = rawUrlLists
+        .filter((value: unknown): value is unknown[] => Array.isArray(value))
+        .flat()
+        .filter((value: unknown): value is string => typeof value === "string");
+      if (urls.length === 0) return null;
+      const map: Record<string, { url: string }> = {};
+      for (const url of urls) {
+        const platform = /instagram\.com/i.test(url)
+          ? "instagram"
+          : /facebook\.com/i.test(url)
+            ? "facebook"
+            : /tiktok\.com/i.test(url)
+              ? "tiktok"
+              : /(?:twitter|x)\.com/i.test(url)
+                ? "twitter"
+                : /yelp\.com/i.test(url)
+                  ? "yelp"
+                  : null;
+        if (platform && !map[platform]) map[platform] = { url };
+      }
+      return Object.keys(map).length > 0 ? map : null;
+    })();
+    const wpSocialMediaRaw =
+      webPresence.social_media &&
+      typeof webPresence.social_media === "object" &&
+      !Array.isArray(webPresence.social_media)
+        ? webPresence.social_media
+        : wpSocialFromUrls;
     // Extract social accounts from either flat {instagram: {url}} or nested claude_analysis.accounts_found
     const wpSocialMedia: Record<string, { url?: string; handle?: string }> | null = (() => {
       if (!wpSocialMediaRaw) return null;
@@ -6265,9 +6393,28 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       wpVerifiedSources.length > 0 ||
       wpEmails.length > 0 ||
       wpTechnologies.length > 0;
+    // The analysis card lifts the best pages to the top of the panel, so a
+    // web-presence card whose only content is one of those links renders the
+    // same fact twice, a screen apart.
+    const liftedDomains = new Set(
+      getLeadTopLinks(restaurant).map((link) => link.domain.replace(/^www\./, ""))
+    );
+    const wpWebsiteAlreadyLifted = (() => {
+      if (!wpWebsite) return false;
+      try {
+        const host = new URL(
+          String(wpWebsite).startsWith("http") ? String(wpWebsite) : `https://${wpWebsite}`
+        ).hostname.toLowerCase().replace(/^www\./, "");
+        return liftedDomains.has(host);
+      } catch {
+        return false;
+      }
+    })();
+    const websiteWorthShowing = Boolean(wpWebsite) && !wpWebsiteAlreadyLifted;
     const hasContent =
       hasWebPresenceDetails ||
-      (showWebPresenceBasics && (wpWebsite || hasSocialEntries || wpSocialPlatforms.length > 0));
+      (showWebPresenceBasics &&
+        (websiteWorthShowing || hasSocialEntries || wpSocialPlatforms.length > 0));
     const wpWebsiteHref = wpWebsite
       ? String(wpWebsite).startsWith("http")
         ? String(wpWebsite)
@@ -6289,7 +6436,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               title="Web Presence"
               link={wpWebsiteHref ? { url: wpWebsiteHref, label: "Open website" } : null}
             />
-            {showWebPresenceBasics && wpWebsite && (
+            {showWebPresenceBasics && websiteWorthShowing && (
               <p className="truncate text-[11px] font-medium text-emerald-800">
                 {wpWebsiteDisplay}
               </p>

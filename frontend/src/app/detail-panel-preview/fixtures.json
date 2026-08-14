@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-14T05:39:23.073Z",
+  "generatedAt": "2026-08-14T23:15:03.295Z",
   "table": "restaurants_prod",
   "fixtures": [
     {
@@ -31,8 +31,14 @@
         ],
         "people": [
           {
-            "name": "Michael Campbell",
+            "name": "MICHAEL DAVID CAMPBELL",
             "role": "chef/operator",
+            "roles": [
+              "chef/operator",
+              "PRESIDENT/SECRETARY",
+              "VICE PRESIDENT/TREASURER",
+              "STOCKHOLDER"
+            ],
             "source": "agentic_contact_search_v1",
             "address": "24161 DELPHI STREET MISSION VIEJO, CA 92691",
             "source_url": "https://whatnow.com/orange-county/restaurants/pacific-pearl-cafe-preparing-to-open-new-location/",
@@ -41,6 +47,9 @@
           {
             "name": "Gaetano Piccolo",
             "role": "chef/owner",
+            "roles": [
+              "chef/owner"
+            ],
             "source": "media_feed:whatnow_oc_restaurants_wp_search",
             "source_url": "https://whatnow.com/orange-county/restaurants/pacific-pearl-cafe-preparing-to-open-new-location/#modified-2026-06-25",
             "source_title": "Pacific Pearl Cafe Preparing to Open New Location"
@@ -48,6 +57,9 @@
           {
             "name": "John Paul Piccolo",
             "role": "chef/owner",
+            "roles": [
+              "chef/owner"
+            ],
             "source": "media_feed:whatnow_oc_restaurants_wp_search",
             "source_url": "https://whatnow.com/orange-county/restaurants/pacific-pearl-cafe-preparing-to-open-new-location/#modified-2026-06-25",
             "source_title": "Pacific Pearl Cafe Preparing to Open New Location"
@@ -55,6 +67,9 @@
           {
             "name": "Erin Piccolo",
             "role": "chef/owner",
+            "roles": [
+              "chef/owner"
+            ],
             "source": "media_feed:whatnow_oc_restaurants_wp_search",
             "source_url": "https://whatnow.com/orange-county/restaurants/pacific-pearl-cafe-preparing-to-open-new-location/#modified-2026-06-25",
             "source_title": "Pacific Pearl Cafe Preparing to Open New Location"
@@ -62,6 +77,9 @@
           {
             "name": "Erica Piccolo",
             "role": "chef/owner",
+            "roles": [
+              "chef/owner"
+            ],
             "source": "media_feed:whatnow_oc_restaurants_wp_search",
             "source_url": "https://whatnow.com/orange-county/restaurants/pacific-pearl-cafe-preparing-to-open-new-location/#modified-2026-06-25",
             "source_title": "Pacific Pearl Cafe Preparing to Open New Location"
@@ -69,6 +87,9 @@
           {
             "name": "Olga Coelho Piccolo",
             "role": "chef/owner",
+            "roles": [
+              "chef/owner"
+            ],
             "source": "media_feed:whatnow_oc_restaurants_wp_search",
             "source_url": "https://whatnow.com/orange-county/restaurants/pacific-pearl-cafe-preparing-to-open-new-location/#modified-2026-06-25",
             "source_title": "Pacific Pearl Cafe Preparing to Open New Location"
@@ -76,6 +97,9 @@
           {
             "name": "Dominic Cianfarini",
             "role": "chef/owner",
+            "roles": [
+              "chef/owner"
+            ],
             "source": "media_feed:whatnow_oc_restaurants_wp_search",
             "source_url": "https://whatnow.com/orange-county/restaurants/pacific-pearl-cafe-preparing-to-open-new-location/#modified-2026-06-25",
             "source_title": "Pacific Pearl Cafe Preparing to Open New Location"
@@ -86,7 +110,7 @@
         "operational_status": "pre_open",
         "business_description": null,
         "created_at": "2026-06-10T17:30:01.957447+00:00",
-        "updated_at": "2026-08-11T06:47:59.60077+00:00",
+        "updated_at": "2026-08-14T16:09:31.514318+00:00",
         "opening_detected_at": null,
         "location_start_date": null,
         "address_details": {
@@ -212,7 +236,7 @@
         "signal_facebook": false,
         "signal_yelp": false,
         "signal_website": false,
-        "signals_updated_at": "2026-08-13T15:18:39.143909+00:00",
+        "signals_updated_at": "2026-08-14T16:09:30.866323+00:00",
         "instagram_handle": "pacificpearlcafe",
         "instagram_url": "https://instagram.com/pacificpearlcafe",
         "instagram_handle_source": "instagram_analysis_brightdata",
@@ -1386,6 +1410,79 @@
             "freshness_state": "fresh",
             "google_review_count": 0
           },
+          "abc_licenses": {
+            "count": 1,
+            "found": true,
+            "agency": "Alcohol Licensing",
+            "status": "success",
+            "input_id": "abc_daily_export_csv:00679921:app:pend:47:92612",
+            "licenses": [
+              {
+                "owners": [
+                  {
+                    "name": "MICHAEL DAVID CAMPBELL",
+                    "roles": [
+                      "PRESIDENT/SECRETARY",
+                      "VICE PRESIDENT/TREASURER",
+                      "STOCKHOLDER"
+                    ]
+                  }
+                ],
+                "status": "PENDING",
+                "issue_date": null,
+                "key_people": [
+                  {
+                    "name": "MICHAEL DAVID CAMPBELL",
+                    "roles": [
+                      "PRESIDENT/SECRETARY",
+                      "VICE PRESIDENT/TREASURER",
+                      "STOCKHOLDER"
+                    ]
+                  }
+                ],
+                "lic_or_app": "APP",
+                "file_number": "00679921",
+                "report_date": "2026-08-14",
+                "type_status": "PEND",
+                "license_code": "47",
+                "license_type": "47 - On-Sale General restaurant (Type 47)",
+                "business_name": "PACIFIC PEARL CAFE",
+                "primary_owner": "MC4 HOSPITALITY INC",
+                "_abc_relevance": {
+                  "keep": true,
+                  "reason": "operator_name_match",
+                  "confidence": "high",
+                  "name_score": 1,
+                  "matched_fields": [
+                    "restaurant_name:business_name"
+                  ],
+                  "normalized_status": "PENDING"
+                },
+                "license_number": "679921",
+                "license_status": "PENDING",
+                "expiration_date": null,
+                "premises_address": "19800 MACARTHUR BLVD STE C10, IRVINE, CA, 92612",
+                "original_issue_date": null,
+                "abc_export_report_date": "2026-08-14"
+              }
+            ],
+            "key_people": [
+              {
+                "name": "MICHAEL DAVID CAMPBELL",
+                "roles": [
+                  "PRESIDENT/SECRETARY",
+                  "VICE PRESIDENT/TREASURER",
+                  "STOCKHOLDER"
+                ]
+              }
+            ],
+            "source_key": "abc_daily_export_csv:00679921:app:pend:47:92612",
+            "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+            "report_date": "2026-08-14",
+            "source_portal": "abc_daily_export_csv",
+            "discovered_via": "abc_daily_export_csv",
+            "abc_export_report_date": "2026-08-14"
+          },
           "abc_licenses:dupmerge_bf1cb7d6": {
             "count": 1,
             "found": true,
@@ -1445,50 +1542,6 @@
               "2 years ago"
             ],
             "oldest_review_months": 36
-          },
-          "abc_licenses": {
-            "count": 1,
-            "found": true,
-            "agency": "Alcohol Licensing",
-            "status": "success",
-            "input_id": "abc_daily_export_csv:00679921:app:pend:47:92612",
-            "licenses": [
-              {
-                "status": "PENDING",
-                "issue_date": null,
-                "lic_or_app": "APP",
-                "file_number": "00679921",
-                "report_date": "2026-08-13",
-                "type_status": "PEND",
-                "license_code": "47",
-                "license_type": "47 - On-Sale General restaurant (Type 47)",
-                "business_name": "PACIFIC PEARL CAFE",
-                "primary_owner": "MC4 HOSPITALITY INC",
-                "_abc_relevance": {
-                  "keep": true,
-                  "reason": "operator_name_match",
-                  "confidence": "high",
-                  "name_score": 1,
-                  "matched_fields": [
-                    "restaurant_name:business_name"
-                  ],
-                  "normalized_status": "PENDING"
-                },
-                "license_number": "679921",
-                "license_status": "PENDING",
-                "expiration_date": null,
-                "premises_address": "19800 MACARTHUR BLVD STE C10, IRVINE, CA, 92612",
-                "original_issue_date": null,
-                "abc_export_report_date": "2026-08-13"
-              }
-            ],
-            "key_people": [],
-            "source_key": "abc_daily_export_csv:00679921:app:pend:47:92612",
-            "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
-            "report_date": "2026-08-13",
-            "source_portal": "abc_daily_export_csv",
-            "discovered_via": "abc_daily_export_csv",
-            "abc_export_report_date": "2026-08-13"
           }
         },
         "photos": [
@@ -1752,7 +1805,9 @@
           "source_intake_admitted",
           "source_intake:media_press",
           "pipeline:media_feed_whatnow_san_diego",
-          "address_watchlist"
+          "address_watchlist",
+          "maps:same_address_different_business",
+          "needs_human:maps_name_mismatch"
         ],
         "opening_estimate_json": {
           "reasoning": "No operating evidence available; lead is pre-opening based on media article and website 'Coming Soon'.",
@@ -1826,7 +1881,7 @@
         "analysis_generated_at": "2026-08-10T07:13:58.572016+00:00",
         "signal_sos": null,
         "signal_business_license": null,
-        "signal_health_inspection": "passed",
+        "signal_health_inspection": null,
         "signal_abc_license": null,
         "signal_building_permit": null,
         "signal_grand_opening": false,
@@ -2154,37 +2209,16 @@
             "place_id": null,
             "longitude": -117.0225763,
             "match_type": "name_match",
-            "data_source": "serper",
+            "data_source": "serper_maps",
+            "price_level": null,
             "phone_number": null,
-            "fallback_match": false,
             "address_matched": true,
-            "business_status": "UNKNOWN",
+            "business_status": null,
             "google_maps_url": "https://www.google.com/maps/?cid=2988581152427157245",
-            "resolved_address": null,
             "user_rating_count": null,
-            "relevance_decision": {
-              "reason": "Google Maps listing matches lead name/address",
-              "source": "google_maps",
-              "relation": "same_business",
-              "age_reason": null,
-              "age_signal": false,
-              "address_match": true,
-              "evidence_name": "Sizzle Shack Burger- La mesa Coming Soon",
-              "should_persist": true,
-              "evidence_status": "UNKNOWN",
-              "name_similarity": 0.92,
-              "evidence_address": "6062 Lake Murray Blvd, La Mesa, CA 91942",
-              "evidence_verdict": null,
-              "same_street_number": true
-            },
-            "is_permanently_closed": false,
-            "name_match_confidence": 0.92,
-            "is_multi_tenant_location": false,
-            "closed_business_at_address": null,
-            "closed_businesses_at_address": null,
-            "name_match_different_address": null,
-            "previous_business_at_address": null,
-            "resolved_from_imprecise_address": false
+            "address_match_kind": "match",
+            "name_match_confidence": 0.7058823529411765,
+            "is_multi_tenant_location": false
           },
           "instagram_analysis": {
             "found": true,
@@ -3593,6 +3627,348 @@
       "photoCount": 0
     },
     {
+      "key": "709e4502",
+      "label": "Flat building-permit payload, no SOS row",
+      "note": "The permit arrives as a single object rather than a {permits:[…]} array, and business_description holds the permit text.",
+      "restaurant": {
+        "id": "709e4502-2392-4632-a407-0071c8347f85",
+        "restaurant_name": "KRISPY KRUNCHY CHICKEN",
+        "business_entity_name": "KRISPY KRUNCHY CHICKEN LLC",
+        "address": "11209 Main St",
+        "city": "Lamont",
+        "state": "CA",
+        "zip_code": "93241",
+        "phone_numbers": [
+          {
+            "notes": "website",
+            "digits": "8002906097",
+            "number": "(800) 290-6097",
+            "source": "web_presence",
+            "source_url": "https://www.krispykrunchy.com/",
+            "source_type": "official_website",
+            "corroborating_sources": [
+              "analysis_contact_v1:web_presence"
+            ]
+          }
+        ],
+        "emails": null,
+        "people": [],
+        "restaurant_type": "prepared_food",
+        "vertical": null,
+        "operational_status": "pre_open",
+        "business_description": "TENANT IMPROVEMENT TO EX LAMONT GAS AND LIQUOR TO ADD KRISPY KRUNCHY CHICKEN® (INSTALL GREASE TRAP UNDER SINK & COMMERCIAL HOOD TYPE \"1\")",
+        "created_at": "2026-07-16T21:05:03.669016+00:00",
+        "updated_at": "2026-08-13T06:43:57.02917+00:00",
+        "opening_detected_at": null,
+        "location_start_date": null,
+        "address_details": {
+          "zoning": {
+            "source": "ca_gplu",
+            "jurisdiction": "KER",
+            "classification": "commercial",
+            "is_residential": false,
+            "ucd_description": "Low density commercial"
+          }
+        },
+        "tags": [
+          "casual",
+          "permitted",
+          "pipeline:kern_county_building",
+          "address_watchlist"
+        ],
+        "opening_estimate_json": {
+          "reasoning": "DoorDash and UberEats listings are active, and Yelp mentions the location, indicating current operation. No health inspection, ABC license, or business license on file, consistent with a very recent opening. No exact opening date available.",
+          "confidence": "low",
+          "lead_status": "active",
+          "already_open": false,
+          "risk_factors": [
+            "Limited public presence beyond delivery platforms",
+            "No health inspection on file yet"
+          ],
+          "primary_basis": "routine-inspection",
+          "quality_bucket": "address_watchlist",
+          "review_resolution": {
+            "model": "deepseek-v4-pro",
+            "verdict": "pre_open_signal",
+            "reasoning": "Kern County building permit (K202602566, filed Apr 2026) shows tenant improvement to add Krispy Krunchy Chicken inside 11209 Main St, with commercial hood & grease trap. Status: In Review. Not yet open.",
+            "confidence": "high",
+            "fingerprint": "e4d76439b6b4",
+            "generated_at": "2026-08-04T06:11:25.427313+00:00",
+            "review_flags": [
+              "lead_status_review",
+              "legacy_contradiction_needs_human"
+            ],
+            "prior_lead_status": "review",
+            "cleared_review_tags": 2
+          },
+          "estimate_range_end": null,
+          "lead_status_reason": "Active DoorDash/UberEats listings and Yelp mention confirm the location is operational. No evidence of long-term operation; appears to be a recent opening.",
+          "estimate_range_start": null,
+          "manual_review_reason": "kill_blocked_fresh_official_signal",
+          "quality_bucket_reason": "project/license/permit signal exists but tenant identity or opening window is weak",
+          "contradiction_resolution": {
+            "model": "deterministic",
+            "verdict": "keep",
+            "reasoning": "contradictions_no_longer_detected: prior needs_human hold cleared deterministically",
+            "confidence": "high",
+            "fingerprint": "97d170e1550e",
+            "generated_at": "2026-08-11T10:13:29.697815+00:00",
+            "prior_verdict": "needs_human",
+            "contradictions": []
+          },
+          "manual_lead_audit_visibility_hold_at": "2026-07-31T17:29:38.952941+00:00",
+          "manual_lead_audit_visibility_hold_source": "dq_filing_overweight_holds_20260731"
+        },
+        "lead_analysis_json": {
+          "brief": "New business filing on record for KRISPY KRUNCHY CHICKEN at 11209 Main St, Lamont. No opening date is on record yet.",
+          "brief_mode": "early_signal_template",
+          "scale_scope": "national_chain",
+          "web_presence": "Active on DoorDash and UberEats; mentioned on Yelp",
+          "notable_flags": [],
+          "alcohol_detail": null,
+          "quality_bucket": "address_watchlist",
+          "alcohol_program": "none",
+          "investment_level": "modest",
+          "development_stage": "pre_open",
+          "entitlement_cases": [],
+          "scale_scope_label": "Krispy Krunchy Chicken franchise",
+          "establishment_type": "prepared_food",
+          "prior_location_use": "Gas station",
+          "operator_experience": "unknown",
+          "quality_bucket_reason": "project/license/permit signal exists but tenant identity or opening window is weak",
+          "establishment_type_label": "Fried chicken counter inside gas station",
+          "evidence_substance_score": 0
+        },
+        "industry_opportunities_json": null,
+        "analysis_generated_at": "2026-08-08T18:38:09.790174+00:00",
+        "signal_sos": null,
+        "signal_business_license": null,
+        "signal_health_inspection": null,
+        "signal_abc_license": null,
+        "signal_building_permit": null,
+        "signal_grand_opening": false,
+        "signal_web_presence": false,
+        "signal_instagram": false,
+        "signal_facebook": false,
+        "signal_yelp": false,
+        "signal_website": false,
+        "signals_updated_at": "2026-07-16T22:41:34.91846+00:00",
+        "instagram_handle": "krispykrunchychicken",
+        "instagram_url": "https://instagram.com/krispykrunchychicken",
+        "instagram_handle_source": "instagram_handle_resolver",
+        "instagram_handle_verified_at": "2026-08-11T23:57:03.258349+00:00",
+        "display_badges": [
+          {
+            "key": "pre_open",
+            "icon": "Hammer",
+            "kind": "primary",
+            "tone": "blue",
+            "label": "In Progress"
+          },
+          {
+            "key": "coverage_moderate",
+            "icon": "ShieldHalf",
+            "kind": "coverage",
+            "tone": "amber",
+            "label": "Partial"
+          }
+        ],
+        "display_tier": "soon",
+        "lead_status": "active",
+        "latitude": 35.253210133932,
+        "longitude": -118.914338934798,
+        "evidence": {
+          "building_permits": {
+            "agency": "Kern County Building Inspection",
+            "portal": "kern_county_building",
+            "status": "In Review",
+            "confidence": "high",
+            "detail_url": "https://aca-prod.accela.com/KERNCO/Cap/CapDetail.aspx?Module=Building&TabName=Building&capID1=26CAP&capID2=00000&capID3=0041F&agencyCode=KERNCO&IsToShowInspection=",
+            "owner_name": "",
+            "record_type": "Commercial Alteration",
+            "short_notes": "",
+            "project_name": null,
+            "record_number": "K202602566",
+            "applicant_name": "",
+            "permit_address": "11209 MAIN ST, LAMONT CA",
+            "keyword_matches": [
+              "GREASE TRAP",
+              "HOOD"
+            ],
+            "application_date": "2026-04-14",
+            "related_contacts": [],
+            "source_event_date": "2026-04-14",
+            "project_description": "TENANT IMPROVEMENT TO EX LAMONT GAS AND LIQUOR TO ADD KRISPY KRUNCHY CHICKEN® (INSTALL GREASE TRAP UNDER SINK & COMMERCIAL HOOD TYPE \"1\")",
+            "use_code_description": "",
+            "licensed_professional": "",
+            "classification_reasons": [
+              "strong kw: GREASE TRAP, HOOD"
+            ],
+            "source_event_date_type": "application",
+            "source_event_date_field": "application_date",
+            "permit_address_matches_lead": true,
+            "source_event_date_is_explicit": true
+          },
+          "web_presence": {
+            "found": true,
+            "results": [
+              {
+                "url": "https://en.wikipedia.org/wiki/Krispy_Krunchy_Chicken",
+                "title": "Krispy Krunchy Chicken - Wikipedia",
+                "snippet": "**This article has multiple issues.** Please help **improve it** or discuss these issues on the **talk page** . _( Learn how and when to remove these messages )_\n\n| |This article **contains promotional content** . Please help [improve it](https://en.wikipedia.org/w/index.php?title=Krispy_Krunchy_Chicken&action=edit) by removing promotional language and inappropriate external links , and by adding encyclopedic text written from a neutral point of view . See our advice if the article is about you ",
+                "from_query": "general"
+              },
+              {
+                "url": "https://www.businesswire.com/news/home/20250127484927/en/Krispy-Krunchy-Chicken-Finishes-2024-with-Over-600-Openings",
+                "title": "Krispy Krunchy Chicken® Finishes 2024 with Over 600 Openings",
+                "snippet": "\\-\n\n# **Krispy Krunchy Chicken** ® **Finishes 2024 with Over 600 Openings**\n\nShare\n\n* * *\n\n_Looks forward to a 2025 spearheaded by continued growth and innovation_\n\nATLANTA--( [BUSINESS WIRE](https://www.businesswire.com) )-- [Krispy Krunchy Chicken ®](https://cts.businesswire.com/ct/CT?id=smartlink&url=https%3A%2F%2Fwww.krispykrunchy.com%2F&esheet=54188818&newsitemid=20250127484927&lan=en-US&anchor=Krispy+Krunchy+Chicken%26%23174%3B&index=1&md5=4e51aaf9ef59fe4463a0305887b7abaa) , one of the fas",
+                "from_query": "general"
+              },
+              {
+                "url": "https://www.provisioneronline.com/articles/116170-krispy-krunchy-chicken-opens-481-new-units-in-2023",
+                "title": "Krispy Krunchy Chicken opens 481 new units in 2023 | The National Provisioner",
+                "snippet": "Meat and Poultry Industry News Chicken\n\n# Krispy Krunchy Chicken opens 481 new units in 2023\n\n## The concept is nearly 3,000 locations strong.\n\nBy Industry News\n\nKrispy Krunchy Chicken\n\nKrispy Krunchy Chicken\n\n_Photo credit: Krispy Krunchy Chicken_\n\nJanuary 3, 2024\n\nAs one of the fastest-growing foodservice solutions in the industry, [Krispy Krunchy Chicken](https://www.krispykrunchy.com/) has tapped into a new momentum with record-breaking success in 2023. The concept is nearly 3,000 locations ",
+                "from_query": "website"
+              },
+              {
+                "url": "https://cspdailynews.com/foodservice/most-store-openings-ever-2024-krispy-krunchy-chicken-605",
+                "title": "Krispy Krunchy Chicken Opened More Than 600 Locations in 2024",
+                "snippet": "Facebook\nTwitter\nLinkedIn Krispy Krunchy Chicken Photograph courtesy of Krispy Krunchy Chicken Krispy Krunchy Chicken set a record in 2024 for its most store openings in a year, at 605. This eclipses the Alexandria, Louisiana-based branded chicken provider’s previous record of 481 set in 2023, and it is now in more than 3,200 retail locations. “We’ve grown on the solid foundation of prioritizing the profitability of our operators through a cohesive brand strategy, strong foundational partnership",
+                "from_query": "website"
+              }
+            ],
+            "per_query": [
+              {
+                "q": "KRISPY KRUNCHY CHICKEN Lamont",
+                "kind": "general",
+                "provider": "parallel_primary",
+                "result_count": 3,
+                "fallback_from": null,
+                "primary_provider_error": null
+              },
+              {
+                "q": "KRISPY KRUNCHY CHICKEN 11209 Main St",
+                "kind": "website",
+                "provider": "parallel_primary",
+                "result_count": 3,
+                "fallback_from": null,
+                "primary_provider_error": null
+              }
+            ],
+            "website_scrape": {
+              "url": "https://www.krispykrunchy.com/",
+              "title": null,
+              "emails": [],
+              "phones": [
+                "(800) 290-6097"
+              ],
+              "platforms": [
+                "doordash",
+                "grubhub",
+                "ubereats",
+                "wordpress"
+              ],
+              "description": null,
+              "twitter_handles": [
+                "krispykrunchy"
+              ],
+              "facebook_handles": [
+                "Krispy.Krunchy.Foods.LLC",
+                "KrispyKrunchyFoods"
+              ],
+              "instagram_handles": [
+                "krispykrunchychicken"
+              ]
+            },
+            "search_metadata": {
+              "queries": [
+                "KRISPY KRUNCHY CHICKEN Lamont",
+                "KRISPY KRUNCHY CHICKEN 11209 Main St"
+              ],
+              "provider": "parallel_primary",
+              "providers": [
+                "parallel_primary"
+              ],
+              "timestamp": "2026-08-13T06:09:48.863844+00:00"
+            },
+            "best_website_url": "https://www.krispykrunchy.com/",
+            "social_urls_found": [],
+            "best_instagram_url": "https://www.instagram.com/krispykrunchychicken/",
+            "website_candidates": [
+              {
+                "url": "https://www.krispykrunchy.com/",
+                "title": "Krispy Krunchy Chicken | Fresh Fried Chicken Near You",
+                "from_query": "general",
+                "gate_method": "entity_match"
+              }
+            ],
+            "instagram_candidates": [
+              {
+                "url": "https://www.instagram.com/krispykrunchychicken/",
+                "handle": "krispykrunchychicken",
+                "confidence": "high",
+                "from_query": "first_party_website",
+                "verification": "first_party_website"
+              }
+            ],
+            "best_instagram_handle": "krispykrunchychicken",
+            "rejected_website_candidates": [
+              {
+                "gate": "web_attribution_gate_v1",
+                "candidate": {
+                  "url": "https://locations.krispykrunchy.com/ca/oroville/2030-3rd-street",
+                  "title": "Fried Chicken in Oroville, CA | Krispy Krunchy Chicken® USA Mini Mart",
+                  "source": "web_intel_website"
+                },
+                "rejected_at": "2026-08-13T06:09:51.186526+00:00",
+                "gate_details": {
+                  "lead_address": "11209 main",
+                  "stated_addresses": [
+                    "2030 3rd",
+                    "2030 3rd"
+                  ]
+                },
+                "rejected_reason": "different_location_same_brand"
+              }
+            ]
+          },
+          "zoning": {
+            "lat": 35.253210133932,
+            "lon": -118.914338934798,
+            "error": null,
+            "source": "ca_gplu",
+            "jurisdiction": "KER",
+            "classification": "commercial",
+            "is_residential": false,
+            "freshness_state": "fresh",
+            "ucd_description": "Low density commercial"
+          },
+          "google_maps": {
+            "near_matches": [
+              {
+                "title": "Lamont Gas & Liquor Fastrip",
+                "address": "11209 Main St, Lamont, CA 93241",
+                "category": null
+              }
+            ],
+            "freshness_state": "fresh",
+            "maps_search_url": "https://www.google.com/maps/search/?api=1&query=11209+MAIN+ST%2C+Lamont%2C+CA",
+            "different_businesses_at_address": [
+              {
+                "name": "Lamont Gas & Liquor Fastrip",
+                "address": "11209 Main St, Lamont, CA 93241",
+                "category": null
+              }
+            ]
+          }
+        },
+        "photos": [],
+        "pipeline_stage": "new"
+      },
+      "evidenceSourceCount": 4,
+      "photoCount": 0
+    },
+    {
       "key": "d0a31ded",
       "label": "Duplicated web presence — raw scraped payload",
       "note": "Five web_presence rows whose raw_data is search-pipeline internals.",
@@ -3722,7 +4098,7 @@
         "analysis_generated_at": "2026-07-01T19:18:48.799474+00:00",
         "signal_sos": null,
         "signal_business_license": null,
-        "signal_health_inspection": "passed",
+        "signal_health_inspection": null,
         "signal_abc_license": null,
         "signal_building_permit": null,
         "signal_grand_opening": false,
