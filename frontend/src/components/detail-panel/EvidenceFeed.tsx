@@ -23,6 +23,7 @@ import {
   matchesStatusWord,
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
+import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { ScrapedDetails } from "./ScrapedDetails";
 import {
   alcoholProgramLabel,
@@ -1030,6 +1031,14 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // kind of record this is before a word is read. The date moves inline, where
   // it costs nothing when absent.
   const BucketIcon = item.icon ?? FileText;
+  // A recognizable mark identifies the issuing body faster than a generic
+  // bucket glyph — the portal is the whole reason the record is credible.
+  const resolvedBrand = brandForSource(
+    item.source,
+    item.links?.find((link) => link.url)?.url ?? bucketedRecordUrl(item.source, item.record)
+  );
+  // Wide lockups are unreadable in a 20px tile; those keep the bucket glyph.
+  const brand = isSquareBrand(resolvedBrand) ? resolvedBrand : null;
   const age = evidenceAge(item.date);
   // What the record says about the venue, ranked by what a rep acts on: how
   // big the job is, then how big the room is, then what will be served. These
@@ -1073,7 +1082,17 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
               : "bg-white text-slate-400 ring-1 ring-inset ring-slate-200"
           )}
         >
-          <BucketIcon className="h-[11px] w-[11px]" />
+          {brand ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={brand.iconSrc}
+              alt={brand.label}
+              title={brand.label}
+              className="h-[13px] w-[13px] object-contain"
+            />
+          ) : (
+            <BucketIcon className="h-[11px] w-[11px]" />
+          )}
         </span>
         {/* Connector, so a run of records still reads as one ledger. */}
         <span
@@ -3994,7 +4013,13 @@ function SocialPostHeader({
 }) {
   const theme = SOCIAL_POST_KIND_THEME[kind];
   const Icon = theme.icon;
-  const iconSrc = kind === "instagram" ? "/icons/Instagram_icon.png" : undefined;
+  // Press and RSS cards carry the publication's own mark when we ship one —
+  // "WhatNow" with its tile reads as a source; a generic RSS glyph does not.
+  const urlBrand = kind === "instagram" ? null : brandForUrl(actionUrl);
+  const brand = isSquareBrand(urlBrand) ? urlBrand : null;
+  const iconSrc =
+    kind === "instagram" ? "/icons/Instagram_icon.png" : brand?.iconSrc ?? undefined;
+  const iconAlt = kind === "instagram" ? "Instagram" : brand?.label ?? "";
   const defaultActionLabel =
     kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
   const meta = [source, date ? formatDate(date) : null].filter(Boolean);
@@ -4011,7 +4036,7 @@ function SocialPostHeader({
         <HeaderIconLink
           icon={Icon}
           iconSrc={iconSrc}
-          iconAlt={kind === "instagram" ? "Instagram" : ""}
+          iconAlt={iconAlt}
           link={headerLink}
           className={cn(
             "relative mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md ring-1",
@@ -4434,7 +4459,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       render: () => (
         <div key="ca_sos">
           <CardHeader
-            icon={FileText}
+            iconSrc="/icons/california-sos-seal.png"
+            iconAlt="California Secretary of State"
             title="CA SOS Filing"
             date={sosFilingDate}
             link={sourceHeaderLink("ca_sos", evidenceSos)}
@@ -4704,7 +4730,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         render: () => (
           <div key="business-entity-generic">
             <CardHeader
-              icon={FileText}
+              iconSrc="/icons/california-sos-seal.png"
+              iconAlt="California Secretary of State"
               title="Business Registration"
               date={fbnFiledDate}
               link={fbnRecord ? sourceHeaderLink("fbn_filing", fbnRecord) : null}
@@ -5071,7 +5098,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       render: () => (
         <div key={`abc-${idx}`}>
           <CardHeader
-            icon={Wine}
+            iconSrc="/icons/caabc.png"
+            iconAlt="California ABC"
             title={cardTitle}
             date={bestDate}
             link={sourceHeaderLink("abc_licenses", lic)}

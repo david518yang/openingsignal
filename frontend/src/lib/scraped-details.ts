@@ -43,6 +43,54 @@ const INTERNAL_KEYS = new Set([
   "geometry",
   "georeference",
   "embedding",
+  // Search-and-attribution plumbing. The web passes record every query they
+  // ran, every candidate they weighed and every candidate they threw away;
+  // none of it is a fact about the business. `per_query` alone is set on 2,357
+  // web_presence rows, and expanding one printed the scraper's own worklog.
+  "per_query",
+  "search_metadata",
+  "search_queries",
+  "queries",
+  "query",
+  "from_query",
+  "result_count",
+  "web_results_count",
+  "search_quality_score",
+  "relevance_filtered",
+  "relevance_dropped",
+  "relevance_score",
+  "website_candidates",
+  "rejected_website_candidates",
+  "instagram_candidates",
+  "rejected_instagram_candidates",
+  "candidates",
+  "recon",
+  "deep_search",
+  "classified",
+  "page_contents_lens",
+  "freshness_audit_run",
+  "freshness_tagged_at",
+  "stale_reason",
+  "maps_found",
+  "provider",
+  "providers",
+  "llm_model",
+  "parser",
+  "match_type",
+  "fallback_match",
+  "relevance_decision",
+  "_abc_relevance",
+  // Page dumps. These hold the scraped article body or the site's own
+  // navigation markdown — "[](https://…) 95 ° 0 Saved * Home" — which is
+  // markup, not prose, and never belongs on a card.
+  "markdown_excerpt",
+  "page_contents",
+  "page_text",
+  "text",
+  "body",
+  "content",
+  "snippet",
+  "excerpt",
 ]);
 
 /** Keys whose value is machine plumbing even when the name looks meaningful. */
@@ -54,6 +102,13 @@ function isInternalKey(key: string): boolean {
   if (key.endsWith("_date_field")) return true;
   if (key.endsWith("_inferred_from")) return true;
   if (key.endsWith("_basis")) return true;
+  // `best_instagram_url`, `best_website_url` and friends are the resolved
+  // outputs of the attribution pass — already rendered as links by the card
+  // or the Instagram module, so a repeat here is noise.
+  if (key.startsWith("best_")) return true;
+  if (key.startsWith("rejected_")) return true;
+  if (key.endsWith("_candidates")) return true;
+  if (key.endsWith("_confidence")) return true;
   return false;
 }
 
