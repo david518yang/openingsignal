@@ -301,6 +301,15 @@ export interface RestaurantPin {
   signal_facebook?: string | boolean | null;
   signal_yelp?: string | boolean | null;
   signal_website?: string | boolean | null;
+  // Only the zoning block is selected for pins — enough for the residential
+  // filter to judge a pin without shipping the whole address_details payload
+  // for every marker on the map.
+  address_details?: {
+    zoning?: {
+      is_residential?: boolean;
+      classification?: string;
+    } | null;
+  } | null;
 }
 
 export interface RestaurantPinsResponse {
