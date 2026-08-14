@@ -54,6 +54,11 @@ const LEADS = [
     note: "Contacts empty state, and a pre-open status with no announced date.",
   },
   {
+    id: "709e4502-2392-4632-a407-0071c8347f85",
+    label: "Flat building-permit payload, no SOS row",
+    note: "The permit arrives as a single object rather than a {permits:[…]} array, and business_description holds the permit text.",
+  },
+  {
     id: "d0a31ded-e54e-47fe-bd26-5af383e2a20c",
     label: "Duplicated web presence — raw scraped payload",
     note: "Five web_presence rows whose raw_data is search-pipeline internals.",

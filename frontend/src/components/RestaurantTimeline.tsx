@@ -32,6 +32,8 @@ interface TimelineEvent {
   label: string;
   date: string;
   detail?: string;
+  /** The record's own sentence — permit scope of work, filing purpose. */
+  note?: string;
   icon: React.ComponentType<{ className?: string }>;
   // completed/recent = done · upcoming = dated future occurrence · pending =
   // real in-progress evidence (e.g. ABC application pending).
@@ -579,25 +581,48 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
       const permitTs = new Date(permitDate).getTime();
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
-      const permitType = String(p.permit_type || p.permittypemapped || "Permit");
-      const permitNumber = String(p.permit_number || p.permit_no || p.permitnum || "");
-      const status = String(p.status || p.statuscurrent || "");
-      const contractor = String(p.contractor || p.companyname || "");
-      const useDesc = String(p.use_desc || p.proposed_use || "");
+      // Accela portals (Kern, and every other `aca-prod.accela.com` tenant)
+      // name the same fields `record_type` / `record_number` / `detail_url`,
+      // and carry the only human sentence in `project_description`. Reading
+      // just the `permit_*` spellings left those rows as a bare "Permit ·
+      // In Review" dot with no number, no agency and no link.
+      const permitType = String(
+        p.permit_type || p.permittypemapped || p.record_type || p.type || "Permit"
+      );
+      const permitNumber = String(
+        p.permit_number || p.permit_no || p.permitnum || p.record_number || ""
+      );
+      const status = String(p.status || p.statuscurrent || p.permit_status || "");
+      const contractor = String(
+        p.contractor || p.companyname || p.licensed_professional || p.applicant_name || ""
+      );
+      const useDesc = String(p.use_desc || p.proposed_use || p.use_code_description || "");
+      const description = String(p.project_description || p.description || p.work_description || "");
+      const agency = String(p.agency || "");
       const detailParts = [
         permitNumber && `#${permitNumber}`,
         status,
         useDesc.startsWith("Restaurant") ? "Restaurant (A-2)" : useDesc || null,
         contractor || null,
+        agency || null,
       ].filter(Boolean);
       events.push({
         id: `permit_${permitNumber || i}`,
         label: permitType.length > 32 ? permitType.slice(0, 30) + "…" : permitType,
         date: formatTimelineDate(permitDate),
         detail: detailParts.join(" · ") || undefined,
+        // The scope of work is the part a rep reads out loud on a call.
+        note: description || undefined,
         icon: HardHat,
         status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
-        href: typeof p.portal_url === "string" ? p.portal_url : (typeof p.url === "string" ? p.url : undefined),
+        href:
+          typeof p.portal_url === "string"
+            ? p.portal_url
+            : typeof p.url === "string"
+              ? p.url
+              : typeof p.detail_url === "string"
+                ? p.detail_url
+                : undefined,
       });
     });
   } else if (restaurant.latest_permit_date) {
@@ -1392,6 +1417,11 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                     {event.detail && (
                       <p className={cn("text-xs mt-0.5 line-clamp-2", colors.detailText)}>
                         {event.detail}
+                      </p>
+                    )}
+                    {event.note && (
+                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500">
+                        {event.note}
                       </p>
                     )}
                   </div>
