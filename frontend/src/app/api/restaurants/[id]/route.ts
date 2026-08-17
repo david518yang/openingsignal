@@ -21,6 +21,7 @@ import {
   isRevokedEvidencePayload,
   stripRevokedEvidence,
 } from "@/lib/evidence-revocation";
+import { isEmptyNegativeProbePayload } from "@/lib/evidence-probe";
 
 interface RestaurantEvidenceRow {
   id: string;
@@ -955,6 +956,9 @@ function mergeEvidenceRows(
     // A triage probe stored under a customer-facing source name is still a
     // triage probe. Judge the payload, not the label on it.
     if (isInternalProbePayload(rawPayload)) continue;
+    // A probe that ran and found nothing is counted but never rendered, which
+    // is why a card claimed nine sources and drew three.
+    if (isEmptyNegativeProbePayload(rawPayload)) continue;
     const parsedRaw = unwrapEvidenceEnvelopes(rawPayload);
     const parsed =
       parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
