@@ -253,8 +253,15 @@ export function evidenceTrustTier(source: string, url?: unknown): EvidenceTrustT
  *  Portal payloads disagree on field names for the same fact: Nashville's
  *  ArcGIS layers use `Date_Issued`/`Permit__`, Accela exports use
  *  `application_date`/`record_number`, Santa Clara nests everything under
- *  `record`. Lookups are case-insensitive and also probe `record.*`, so one
- *  alias list covers all three.
+ *  `business` and `latest_inspection`. Lookups are case-insensitive, and
+ *  `collectBucketRecords` unwraps the object envelopes in
+ *  `BUCKET_OBJECT_ENVELOPE_KEYS` before the index is built, so one alias list
+ *  covers all three.
+ *
+ *  (This comment used to claim lookups "also probe `record.*`". They never
+ *  did — `lowercaseFieldIndex` walks one level of `Object.entries`. The
+ *  unwrapping now happens upstream in `collectBucketRecords`, which is what
+ *  makes the claim true.)
  *  ───────────────────────────────────────────────────────────────────── */
 
 export interface BucketFieldAliases {
@@ -265,6 +272,8 @@ export interface BucketFieldAliases {
   description: string[];
   actor: string[];
   actorLabel: string;
+  /** The venue's own number as the AGENCY recorded it. */
+  phone: string[];
 }
 
 const COMMON_DATE_ALIASES = [
@@ -346,7 +355,9 @@ const BASE_ALIASES: BucketFieldAliases = {
     "app_number",
     "filing_number",
   ],
-  status: ["normalized_status", "status", "official_status", "permit_status", "license_status", "approval_status", "case_status", "record_status", "standing", "opening_status", "results"],
+  // `result` singular is Santa Clara County's inspection outcome column; only
+  // the plural was listed, so every SCC inspection rendered without its result.
+  status: ["normalized_status", "status", "official_status", "permit_status", "license_status", "approval_status", "case_status", "record_status", "standing", "opening_status", "results", "result", "inspection_result", "action_status"],
   date: COMMON_DATE_ALIASES,
   // `opening_signal` is the backend's authored one-line summary of why the row
   // matters ("NYS SLA application received 2026-04-20; status: IntakeComplete").
@@ -354,6 +365,18 @@ const BASE_ALIASES: BucketFieldAliases = {
   description: [OPENING_SIGNAL, "description", "summary", "short_notes", "snippet", "purpose", "work_description", "narrative", "item", "comments"],
   actor: ["owner_name", "applicant_name", "requester", "contact", "business_owner", "contractor", "applicant", "owner", "agent", "planner", "decision_maker", "case_manager"],
   actorLabel: "Filed by",
+  // 239 health_inspection rows carry a phone and none of it reached a card:
+  // there was no phone alias anywhere in the bucketed path, and on most of
+  // those payloads the number sits inside the `business` envelope.
+  //
+  // `permit_owner` is San Diego County's Socrata column and is NOT a mistake
+  // here — that dataset puts the OWNER NAME in `permit_owner_full` and the
+  // PHONE in `permit_owner`. Verified against
+  // data.sandiegocounty.gov/resource/c5ez-ufrd.json on 2026-08-17.
+  phone: [
+    "phone_number", "phone", "business_phone", "owner_phone", "contact_phone",
+    "telephone", "phone_no", "primary_phone", "permit_owner",
+  ],
 };
 
 const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>>> = {
@@ -496,16 +519,65 @@ export function lookupAliasRaw(
  */
 export const BUCKET_ROW_KEYS = [
   "license_rows", "permits", "records", "rows", "items", "results", "pages",
+  // `licenses` is how the ABC payload names its rows — 1,435 prod rows carry
+  // it, and only `license_rows` was listed, so every one of them rendered as
+  // the envelope rather than the licence.
+  "licenses",
+  // A health portal's inspection list. The most recent visit is the fact a
+  // reader wants, and it lives here on the SF myhealthdepartment payloads.
+  "permit_history", "inspections",
 ];
+
+/**
+ * Single-record OBJECT envelopes, as opposed to the arrays above.
+ *
+ * `record` was handled alone. It is not the only one: measured across 33,025
+ * customer-visible prod rows on 2026-08-17,
+ *
+ *     record              1,538 rows      handled before this
+ *     account             1,201           instagram profile block
+ *     latest_inspection     214           health inspection — the visit itself
+ *     business               47           health inspection — the venue
+ *     listing / profile /
+ *       places / details       ~5
+ *
+ * Santa Clara County is the shape that shows why it matters. Its payload puts
+ * NOTHING a card reads at the top level — the venue name, address and phone sit
+ * in `business`, and the date, type and result sit in `latest_inspection`. The
+ * card drew one line of `opening_signal` and a link, which is what David saw:
+ * present in the timeline, no detail.
+ *
+ * Ordered least- to most-specific so the record of the EVENT wins over the
+ * record of the VENUE when both carry a key (`business_id`, `source_event_date`).
+ */
+export const BUCKET_OBJECT_ENVELOPE_KEYS = [
+  "business", "facility", "account", "profile", "listing", "details",
+  "record", "filing", "application", "permit", "inspection",
+  "latest_inspection", "latest",
+];
+
+/** Merge every recognised object envelope into the parent, child winning. */
+function mergeObjectEnvelopes(
+  payload: Record<string, unknown>
+): Record<string, unknown> {
+  let merged = payload;
+  for (const key of BUCKET_OBJECT_ENVELOPE_KEYS) {
+    const nested = merged[key];
+    if (!isPlainRecord(nested)) continue;
+    // The envelope key itself is dropped: it has been unwrapped, and leaving it
+    // lets an alias resolve to the container object and render "[object Object]".
+    const { [key]: _unwrapped, ...rest } = merged;
+    merged = { ...rest, ...nested };
+  }
+  return merged;
+}
 
 export function collectBucketRecords(payload: unknown): Record<string, unknown>[] {
   if (Array.isArray(payload)) {
     return payload.filter(isPlainRecord).slice(0, 3);
   }
   if (!isPlainRecord(payload)) return [];
-  const merged = isPlainRecord(payload.record)
-    ? { ...payload, ...payload.record }
-    : payload;
+  const merged = mergeObjectEnvelopes(payload);
   for (const key of BUCKET_ROW_KEYS) {
     const rows = merged[key];
     if (Array.isArray(rows) && rows.some(isPlainRecord)) {
