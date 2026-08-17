@@ -14,6 +14,7 @@ import {
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
+import { flattenObjectArrayField } from "@/lib/evidence-flatten";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
@@ -975,43 +976,6 @@ function mergeEvidenceRows(
   if (grouped.size === 0) return null;
 
   const merged: Record<string, unknown> = {};
-  const flattenObjectArrayField = (
-    payloads: unknown[],
-    field: string,
-    parentMetaKeys: string[] = []
-  ): unknown[] => {
-    const out: unknown[] = [];
-    const extractField = (item: unknown) => {
-      if (Array.isArray(item)) {
-        for (const el of item) extractField(el);
-        return;
-      }
-      if (!item || typeof item !== "object") return;
-      const record = item as Record<string, unknown>;
-      const parentMeta = Object.fromEntries(
-        parentMetaKeys
-          .filter((key) => record[key] !== undefined && record[key] !== null)
-          .map((key) => [key, record[key]])
-      );
-      const value = record[field];
-      if (Array.isArray(value)) {
-        out.push(
-          ...value.map((entry) =>
-            entry && typeof entry === "object" && !Array.isArray(entry)
-              ? { ...parentMeta, ...(entry as Record<string, unknown>) }
-              : entry
-          )
-        );
-      } else {
-        // No nested field found — treat the object itself as a record
-        out.push(item);
-      }
-    };
-    for (const payload of payloads) {
-      extractField(payload);
-    }
-    return out;
-  };
 
   grouped.forEach((payloads, source) => {
     if (payloads.length === 0) return;
@@ -1030,7 +994,16 @@ function mergeEvidenceRows(
     }
 
     if (source === "building_permits") {
-      merged[source] = flattenObjectArrayField(payloads, "permits");
+      // The parent payload carries the portal attribution
+      // (`source_portal`, `source_url`) and the human-readable
+      // `opening_signal`; without these keys the flatten dropped them
+      // before the card ever saw them.
+      merged[source] = flattenObjectArrayField(payloads, "permits", [
+        "collected_at",
+        "source_portal",
+        "source_url",
+        "opening_signal",
+      ]);
       return;
     }
 

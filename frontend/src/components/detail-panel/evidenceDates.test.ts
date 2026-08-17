@@ -1,0 +1,102 @@
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  abcLicenseDates,
+  firstDateValue,
+  normalizeEvidenceDate,
+} from "@/components/detail-panel/evidenceDates";
+
+/**
+ * Real prod payload shape, sampled 2026-08-17 from restaurant_evidence_prod
+ * (source=abc_licenses). 663 rendered ABC records carried ONLY the hoisted
+ * report_date / abc_export_report_date — 52.4% of rendered ABC cards were
+ * undated because the bestDate chain never read those fields.
+ */
+const PENDING_REPORT_ONLY_LICENSE = {
+  status: "PENDING",
+  issue_date: null,
+  lic_or_app: "APP",
+  file_number: "00660071",
+  type_status: "PEND",
+  license_code: "41",
+  license_type: "41 - On-Sale Beer & Wine restaurant (Type 41)",
+  business_name: "FOOT LONG PIZZA",
+  primary_owner: "TNJ WORLD FOODS LLC",
+  // Hoisted onto the licence by the API route's abc_licenses flatten.
+  report_date: "2026-08-17",
+};
+
+describe("abcLicenseDates", () => {
+  test("report_date dates an otherwise undated licence, labeled 'reported'", () => {
+    const dates = abcLicenseDates(PENDING_REPORT_ONLY_LICENSE, true);
+    assert.equal(dates.bestDate, "2026-08-17");
+    // The verifier flagged silent relabeling: a report/export date is an
+    // observation date, so it must never render as issued or filed.
+    assert.equal(dates.dateLabel, "reported");
+    assert.equal(dates.labeledDate, "2026-08-17");
+    assert.equal(dates.issueDate, null);
+    assert.equal(dates.applicationDate, null);
+  });
+
+  test("abc_export_report_date works as the same last-resort fallback", () => {
+    const dates = abcLicenseDates(
+      { status: "PENDING", abc_export_report_date: "2026-08-10" },
+      true
+    );
+    assert.equal(dates.bestDate, "2026-08-10");
+    assert.equal(dates.dateLabel, "reported");
+  });
+
+  test("report_date NEVER outranks a real licence date", () => {
+    const issued = abcLicenseDates(
+      { status: "ACTIVE", issue_date: "12-May-2026", report_date: "2026-08-17" },
+      false
+    );
+    assert.equal(issued.bestDate, "2026-05-12");
+    assert.equal(issued.dateLabel, "issued");
+    assert.equal(issued.labeledDate, "2026-05-12");
+
+    const filed = abcLicenseDates(
+      { status: "PENDING", applied_date: "2026-07-01", report_date: "2026-08-17" },
+      true
+    );
+    assert.equal(filed.bestDate, "2026-07-01");
+    assert.equal(filed.dateLabel, "filed");
+    assert.equal(filed.labeledDate, "2026-07-01");
+  });
+
+  test("granted licence keeps issued label; pending with issue_date stays filed", () => {
+    const granted = abcLicenseDates({ issue_date: "2026-03-04" }, false);
+    assert.equal(granted.dateLabel, "issued");
+    // Pending action on a granted licence: existing behavior labels the
+    // issue date as the filing anchor rather than claiming issuance.
+    const pendingWithIssue = abcLicenseDates({ issue_date: "2026-03-04" }, true);
+    assert.equal(pendingWithIssue.dateLabel, "filed");
+    assert.equal(pendingWithIssue.labeledDate, "2026-03-04");
+  });
+
+  test("fully undated licence yields no date and no label", () => {
+    const dates = abcLicenseDates({ status: "PENDING" }, true);
+    assert.equal(dates.bestDate, null);
+    assert.equal(dates.dateLabel, null);
+    assert.equal(dates.labeledDate, null);
+  });
+});
+
+describe("date normalization (moved from EvidenceFeed)", () => {
+  test("ABC's DD-MMM-YYYY form normalizes to ISO", () => {
+    assert.equal(normalizeEvidenceDate("3-JUN-2026"), "2026-06-03");
+    assert.equal(normalizeEvidenceDate("17-SEPT-2025"), "2025-09-17");
+  });
+
+  test("garbage and empty values are rejected", () => {
+    assert.equal(normalizeEvidenceDate("not a date"), null);
+    assert.equal(normalizeEvidenceDate(""), null);
+    assert.equal(normalizeEvidenceDate(null), null);
+  });
+
+  test("firstDateValue returns the first parseable value", () => {
+    assert.equal(firstDateValue(null, "nope", "2026-08-01", "2026-01-01"), "2026-08-01");
+  });
+});
