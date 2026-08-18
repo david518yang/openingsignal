@@ -47,6 +47,9 @@ interface ControlPanelProps {
   totalZips?: string[];
   excludeResidential?: boolean;
   onExcludeResidentialChange?: (value: boolean) => void;
+  /** Admin-only: map reads the retail vertical tables instead of restaurants. */
+  retailMode?: boolean;
+  onRetailModeChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
 }
 
@@ -376,10 +379,14 @@ export function ControlPanel({
   totalZips = [],
   excludeResidential = true,
   onExcludeResidentialChange,
+  retailMode = false,
+  onRetailModeChange,
   showMobileFloatingTrigger = true,
 }: ControlPanelProps) {
   const [isZipSectionExpanded, setIsZipSectionExpanded] = useState(false);
   const { isMobile } = useMobile();
+  const isAdminUser =
+    typeof userTier === "string" && userTier.trim().toLowerCase() === "admin";
 
   useEffect(() => {
     if (!isOpen || !isMobile) return;
@@ -526,6 +533,34 @@ export function ControlPanel({
                 </label>
               </div>
 
+              {/* Retail Vertical Toggle (admin-only) - Mobile */}
+              {isAdminUser && (
+                <div className="overflow-hidden rounded-lg border border-amber-300">
+                  <label className="flex w-full cursor-pointer items-center gap-3 bg-amber-50 p-3 transition-colors hover:bg-amber-100">
+                    <Checkbox
+                      checked={retailMode}
+                      onCheckedChange={(checked) =>
+                        onRetailModeChange?.(checked === true)
+                      }
+                    />
+                    <div className="flex-1">
+                      <span className="text-sm font-semibold text-foreground">
+                        Retail Leads
+                        <Badge
+                          variant="secondary"
+                          className="ml-2 rounded-md bg-amber-200 px-1.5 py-0 text-[10px] text-amber-900 hover:bg-amber-200"
+                        >
+                          Admin
+                        </Badge>
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        Show the retail vertical (all coverage, ZIP filter ignored)
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              )}
+
               {/* Recently Added Filter Section - Mobile */}
               {recentlyAddedCount > 0 && mostRecentDate && (
                 <div className="overflow-hidden rounded-lg border border-border">
@@ -603,6 +638,35 @@ export function ControlPanel({
                 </div>
               </label>
             </div>
+
+            {/* Retail Vertical Toggle (admin-only) */}
+            {isAdminUser && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <Checkbox
+                    checked={retailMode}
+                    onCheckedChange={(checked) =>
+                      onRetailModeChange?.(checked === true)
+                    }
+                    className="mt-0.5"
+                  />
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Retail Leads
+                      <Badge
+                        variant="secondary"
+                        className="ml-2 rounded-md bg-amber-200 px-1.5 py-0 text-[10px] text-amber-900 hover:bg-amber-200"
+                      >
+                        Admin
+                      </Badge>
+                    </h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Show the retail vertical (all coverage, ZIP filter ignored)
+                    </p>
+                  </div>
+                </label>
+              </div>
+            )}
 
             {/* Recently Added Filter Section */}
             {recentlyAddedCount > 0 && mostRecentDate && (

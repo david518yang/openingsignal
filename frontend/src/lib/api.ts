@@ -352,6 +352,8 @@ export class RestaurantAPI {
     zip_code?: string[];
     page?: number;
     per_page?: number;
+    /** "retail" switches to the admin-only retail tables. */
+    vertical?: string;
   }, accessToken?: string): Promise<RestaurantsResponse> {
     const url = `${this.baseUrl}/api/restaurants`;
     console.log("Fetching restaurants from:", url, "with params:", params);
@@ -396,6 +398,8 @@ export class RestaurantAPI {
 
   async getRestaurantPins(params?: {
     zip_code?: string[];
+    /** "retail" switches to the admin-only retail tables. */
+    vertical?: string;
   }, accessToken?: string): Promise<RestaurantPinsResponse> {
     const url = `${this.baseUrl}/api/restaurants/pins`;
     console.log("Fetching restaurant pins from:", url, "with params:", params);
@@ -455,14 +459,16 @@ export class RestaurantAPI {
 
   async getRestaurant(
     id: string | number,
-    accessToken?: string
+    accessToken?: string,
+    vertical?: string
   ): Promise<RestaurantDetailResponse> {
     const headers: HeadersInit = {};
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
     }
 
-    const response = await fetch(`${this.baseUrl}/api/restaurants/${id}`, {
+    const query = vertical ? `?vertical=${encodeURIComponent(vertical)}` : "";
+    const response = await fetch(`${this.baseUrl}/api/restaurants/${id}${query}`, {
       headers,
     });
     if (!response.ok) {

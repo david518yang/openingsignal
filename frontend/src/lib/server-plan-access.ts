@@ -18,6 +18,8 @@ export type RestaurantMapAccessSuccess = {
   token: string;
   supabase: ServerSupabaseClient;
   user: User;
+  /** Normalized profile tier ("admin", "pro", ...) — null when unknown. */
+  tier: string | null;
 };
 
 export type RestaurantMapAccessFailure = {
@@ -118,5 +120,6 @@ export async function requireRestaurantMapAccess(
     token,
     supabase,
     user,
+    tier: normalizePlanValue(profile?.tier),
   };
 }

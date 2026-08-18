@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_LIST_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
@@ -225,7 +225,14 @@ async function runRestaurantsQueryWithFallback(opts: {
   alcoholStatus: string[];
   zipCode: string[];
   token: string;
+  vertical?: string | null;
 }) {
+  // Admin-only retail mode reads the dedicated retail prod table. It has no
+  // RLS policy for `authenticated` (only the food table got one), so the
+  // service-role client is required — safe because handleRestaurantsRequest
+  // already verified tier === "admin" before setting vertical.
+  const isRetail = opts.vertical === "retail";
+  const tableName = isRetail ? "retail_leads_prod" : "restaurants_prod";
   // Use wildcard select to be resilient to schema differences.
   // The normalization function will handle missing fields with defaults.
   //
@@ -250,10 +257,14 @@ async function runRestaurantsQueryWithFallback(opts: {
     // Forward the user's JWT so the request runs as `authenticated` against
     // RLS — without a token we'd hit Postgres as `anon` and the new
     // restaurants_prod policy would return zero rows.
-    const supabaseServer = createServerClient(opts.token);
+    const supabaseServer = isRetail
+      ? createServiceRoleClient()
+      : createServerClient(opts.token);
     let query = supabaseServer
-      .from("restaurants_prod")
-      .select(RESTAURANT_LIST_SELECT, { count: "exact" })
+      .from(tableName)
+      // Retail selects * — the cloned table lacks a couple of food-only
+      // columns and the normalizer tolerates extras.
+      .select(isRetail ? "*" : RESTAURANT_LIST_SELECT, { count: "exact" })
       .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
@@ -311,6 +322,7 @@ export async function GET(request: NextRequest) {
     const conceptType = getMulti(searchParams, "concept_type");
     const alcoholStatus = getMulti(searchParams, "alcohol_status");
     const zipCode = getMulti(searchParams, "zip_code");
+    const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
 
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const perPage = Math.min(
@@ -325,7 +337,8 @@ export async function GET(request: NextRequest) {
       confidence,
       conceptType,
       alcoholStatus,
-      zipCode
+      zipCode,
+      vertical
     );
   } catch (e) {
     return NextResponse.json(
@@ -343,6 +356,7 @@ export async function POST(request: NextRequest) {
     const conceptType = Array.isArray(body.concept_type) ? body.concept_type : (body.concept_type ? [body.concept_type] : []);
     const alcoholStatus = Array.isArray(body.alcohol_status) ? body.alcohol_status : (body.alcohol_status ? [body.alcohol_status] : []);
     const zipCode = Array.isArray(body.zip_code) ? body.zip_code : (body.zip_code ? [body.zip_code] : []);
+    const vertical = typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
 
     const page = Math.max(1, parseInt(body.page || "1", 10));
     const perPage = Math.min(
@@ -357,7 +371,8 @@ export async function POST(request: NextRequest) {
       confidence,
       conceptType,
       alcoholStatus,
-      zipCode
+      zipCode,
+      vertical
     );
   } catch (e) {
     return NextResponse.json(
@@ -374,13 +389,22 @@ async function handleRestaurantsRequest(
   confidence: string[],
   conceptType: string[],
   alcoholStatus: string[],
-  zipCode: string[]
+  zipCode: string[],
+  vertical?: string | null
 ) {
   const from = (page - 1) * perPage;
   const to = from + perPage - 1;
 
   const access = await requireRestaurantMapAccess(request);
   if (!access.ok) return access.response;
+
+  // Retail is an admin-only preview surface for now.
+  if (vertical === "retail" && access.tier !== "admin") {
+    return NextResponse.json(
+      { error: "Retail leads are admin-only" },
+      { status: 403 }
+    );
+  }
 
   const token = access.token;
 
@@ -393,6 +417,7 @@ async function handleRestaurantsRequest(
       alcoholStatus,
       zipCode,
       token,
+      vertical,
     });
   if (error) {
     return NextResponse.json(

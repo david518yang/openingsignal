@@ -181,6 +181,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Exclude residential leads by default (mixed-use, industrial, etc. stay visible)
   const [excludeResidential, setExcludeResidential] = useState(true);
 
+  // Admin-only: read from the retail vertical tables instead of restaurants.
+  // Server routes re-verify tier === "admin"; this state only drives the UI.
+  const [retailMode, setRetailMode] = useState(false);
+
   // Filter button configuration with explanations
   const primaryFilters = [
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
@@ -511,7 +515,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       setRestaurants([]);
       setTotalRestaurants(0);
 
-      if (selectedFilters.zip_code.length === 0) {
+      // Retail mode is a whole-coverage admin preview: fetch everything and
+      // ignore the rep zip scoping (retail coverage is sparse; a 5-zip filter
+      // would blank the map).
+      if (selectedFilters.zip_code.length === 0 && !retailMode) {
         if (!hasLoadedInitialZipOptions) {
           setFilterOptions({ zip_code_options: profileZipCodes });
           setHasLoadedInitialZipOptions(true);
@@ -524,16 +531,17 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const supabase = getSupabaseClient();
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
-        const zipFilters = selectedFilters.zip_code;
+        const zipFilters = retailMode ? [] : selectedFilters.zip_code;
+        const vertical = retailMode ? "retail" : undefined;
 
         // Phase 1: Fetch lightweight pins for ALL restaurants (fast — no evidence)
         // and first page of detailed cards in parallel. Both endpoints need
         // the user's JWT now that restaurants_prod is RLS-locked to
         // `authenticated`.
         const [pinsData, cardsData] = await Promise.all([
-          api.getRestaurantPins({ zip_code: zipFilters }, accessToken),
+          api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken),
           api.getRestaurants(
-            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters },
+            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical },
             accessToken
           ),
         ]);
@@ -570,7 +578,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved]);
+  }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved, retailMode]);
 
   // Deep-link: auto-select restaurant from ?id= query param
   useEffect(() => {
@@ -598,7 +606,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           : null;
         const accessToken = session?.access_token;
 
-        const hydrated = await api.getRestaurant(deepLinkId, accessToken);
+        const hydrated = await api.getRestaurant(
+          deepLinkId,
+          accessToken,
+          retailMode ? "retail" : undefined
+        );
         const restaurant: Restaurant = {
           ...hydrated,
           id: deepLinkId,
@@ -714,7 +726,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         ? (await supabase.auth.getSession()).data.session
         : null;
       const accessToken = session?.access_token;
-      const hydrated = await api.getRestaurant(restaurant.id, accessToken);
+      const hydrated = await api.getRestaurant(
+        restaurant.id,
+        accessToken,
+        retailMode ? "retail" : undefined
+      );
       if (detailHydrationRequestRef.current !== requestId) return;
 
       setDetailPanelRestaurant((prev) => {
@@ -1367,6 +1383,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           totalZips={totalZips}
           excludeResidential={excludeResidential}
           onExcludeResidentialChange={setExcludeResidential}
+          retailMode={retailMode}
+          onRetailModeChange={setRetailMode}
           showMobileFloatingTrigger={false}
         />
 
@@ -1728,6 +1746,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       totalZips={totalZips}
                       excludeResidential={excludeResidential}
                       onExcludeResidentialChange={setExcludeResidential}
+                      retailMode={retailMode}
+                      onRetailModeChange={setRetailMode}
                     />
                   </PopoverContent>
                 </Popover>
