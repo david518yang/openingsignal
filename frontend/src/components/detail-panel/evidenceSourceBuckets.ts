@@ -694,17 +694,42 @@ export function portalLabel(
   const raw = (source || "").trim().toLowerCase();
   const [base, variant] = [raw.split(":")[0], raw.split(":").slice(1).join(":")];
 
-  // `media_feed:whatnow_nashville` — the variant IS the outlet name.
-  if (variant) return humanize(variant);
+  // `media_feed:whatnow_nashville` — the variant IS the outlet name. But a
+  // one-off repair run stamps its own name in the same slot
+  // (`scc_operator_20260726`, `v9_overlay`, `user_overlay_2026_04_27`), and
+  // that names OUR batch, not a publisher. Rendering it put "Press
+  // Coverage:scc Operator 20260726" on a paying customer's card. An internal
+  // variant falls through to the base source instead.
+  if (variant && !isInternalVariant(variant)) return humanize(variant);
 
   const place = base
     .split(/[_\s-]+/)
-    .filter((token) => token && !DEPARTMENT_TOKENS.has(token))
+    .filter(
+      (token) =>
+        token && !DEPARTMENT_TOKENS.has(token) && !ACQUISITION_TOKENS.has(token)
+    )
     .map(titleCaseToken)
     .join(" ")
     .trim();
 
   return withDepartment(place, bucket);
+}
+
+/** A run tag, not a publisher.
+ *
+ *  Overlay and repair-batch suffixes are how we version our own writes:
+ *  `v9_overlay`, `david_v1_overlay`, `scc_operator_20260726`,
+ *  `user_overlay_2026_04_27`, `restored_context_2026_05_27`. Each carries a
+ *  version marker or a stamped date, which an outlet name never does. */
+function isInternalVariant(variant: string): boolean {
+  return (
+    /overlay/.test(variant) ||
+    /\d{8}/.test(variant) ||
+    /\d{4}[_-]\d{2}[_-]\d{2}/.test(variant) ||
+    /(^|_)(v\d+|restored|manual|correction|warning|fix|sweep|triage|enrich)(_|$)/.test(
+      variant
+    )
+  );
 }
 
 /** "Sacramento" + plan_check -> "Sacramento Food Plan Check". A place that
