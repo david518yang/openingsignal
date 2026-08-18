@@ -48,20 +48,28 @@ export function firstDateValue(...values: unknown[]): string | null {
   return null;
 }
 
-/** How the ABC card must phrase its date. `reported` is an observation
- *  date — the day the agency's report/export carried the row — never the
- *  day anything was issued or filed. */
-export type AbcDateLabel = "issued" | "filed" | "reported";
+/** How the ABC card must phrase its date.
+ *
+ *  `issued` and `filed` are the licence's own milestones. `pending since` /
+ *  `status` render ABC's "Status Date" — the day the licence entered its
+ *  current state, which for a pending application is when it was filed.
+ *
+ *  There is deliberately no label for the bulk export's `report_date`: that is
+ *  the day WE pulled the CSV, and rendering it as a licence date made an April
+ *  filing read as this morning's news. A licence we cannot date renders
+ *  undated. */
+export type AbcDateLabel = "issued" | "filed" | "pending since" | "status";
 
 export interface AbcLicenseDates {
   applicationDate: string | null;
   applicationStatusDate: string | null;
   issueDate: string | null;
   expirationDate: string | null;
-  /** Observation date: when the ABC report/export carried this row. */
+  /** Provenance only: the day the ABC bulk export carried this row, i.e. the
+   *  day we pulled it. Never the licence's own date, and never `bestDate`. */
   reportDate: string | null;
-  /** Date the card sorts and headers by. Report dates come LAST — they only
-   *  win when the licence carries no issue/filing/status date at all. */
+  /** Date the card sorts and headers by, drawn only from the licence's own
+   *  milestones: issue, filing, status. Null when we have none of them. */
   bestDate: string | null;
   /** Verb for the body date line, or null when there is nothing to date. */
   dateLabel: AbcDateLabel | null;
@@ -94,32 +102,45 @@ export function abcLicenseDates(
     lic.original_issue_date
   );
   const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
-  // The API hoists the payload-level `report_date` / `abc_export_report_date`
-  // onto each licence. It dates the *report*, not the licence, so it is the
-  // last resort — but 663 rendered licences carry no other date at all, and
-  // an undated card sorts to the bottom of the feed.
-  const reportDate = firstDateValue(
-    lic.report_date,
-    lic.abc_export_report_date
-  );
+  // `report_date` / `abc_export_report_date` is the day ABC published the bulk
+  // CSV — the morning we pulled it. It is not a licence date and was never a
+  // safe last resort: it made a licence pending since April read as filed this
+  // morning, which inverts the only judgement a rep makes off this card, namely
+  // how far along the licence is. Seapot (file 00678235) was PENDING from
+  // 09-APR-2026 and rendered 2026-08-17.
+  //
+  // The real date is ABC's "Status Date", parsed off the single-licence page
+  // into `application_status_date` and read above. It went missing because the
+  // detail merge discarded everything when a pending application published no
+  // owner roster; both that and the backfill are fixed backend-side.
+  //
+  // A licence we genuinely have no date for now renders undated. Undated sorts
+  // to the bottom of the feed, which is the correct place for a record we
+  // cannot date — and far better than a confident wrong one.
+  //
+  // Still surfaced as provenance ("we saw this row in the export of ..."), just
+  // never as the licence's own date.
+  const reportDate = firstDateValue(lic.report_date, lic.abc_export_report_date);
   const bestDate = isPending
-    ? applicationDate || applicationStatusDate || issueDate || reportDate
-    : issueDate || applicationDate || applicationStatusDate || reportDate;
+    ? applicationDate || applicationStatusDate || issueDate
+    : issueDate || applicationDate || applicationStatusDate;
   const dateLabel: AbcDateLabel | null =
     issueDate && !isPending
       ? "issued"
       : applicationDate || issueDate
         ? "filed"
-        : reportDate
-          ? "reported"
+        : applicationStatusDate
+          ? isPending
+            ? "pending since"
+            : "status"
           : null;
   const labeledDate =
     dateLabel === "issued"
       ? issueDate
       : dateLabel === "filed"
         ? (applicationDate ?? issueDate)
-        : dateLabel === "reported"
-          ? reportDate
+        : dateLabel === "pending since" || dateLabel === "status"
+          ? applicationStatusDate
           : null;
   return {
     applicationDate,

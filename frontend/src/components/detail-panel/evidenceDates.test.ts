@@ -28,24 +28,61 @@ const PENDING_REPORT_ONLY_LICENSE = {
 };
 
 describe("abcLicenseDates", () => {
-  test("report_date dates an otherwise undated licence, labeled 'reported'", () => {
+  // These two cases previously asserted that report_date dated the card and
+  // labeled it "reported". David, 2026-08-18: report_date is the day ABC
+  // published the bulk CSV — the morning we pulled it — so a licence pending
+  // since April read as filed this morning, inverting the only judgement the
+  // card supports. Seapot (file 00678235) was PENDING from 09-APR-2026 and
+  // rendered 2026-08-17. The real date is ABC's "Status Date", read off the
+  // single-licence page into `application_status_date`.
+  test("report_date does NOT date a licence — an undated licence stays undated", () => {
     const dates = abcLicenseDates(PENDING_REPORT_ONLY_LICENSE, true);
-    assert.equal(dates.bestDate, "2026-08-17");
-    // The verifier flagged silent relabeling: a report/export date is an
-    // observation date, so it must never render as issued or filed.
-    assert.equal(dates.dateLabel, "reported");
-    assert.equal(dates.labeledDate, "2026-08-17");
-    assert.equal(dates.issueDate, null);
-    assert.equal(dates.applicationDate, null);
+    assert.equal(dates.bestDate, null);
+    assert.equal(dates.dateLabel, null);
+    assert.equal(dates.labeledDate, null);
+    // Still exposed as provenance, just never as the licence's own date.
+    assert.equal(dates.reportDate, "2026-08-17");
   });
 
-  test("abc_export_report_date works as the same last-resort fallback", () => {
+  test("abc_export_report_date does not date a licence either", () => {
     const dates = abcLicenseDates(
       { status: "PENDING", abc_export_report_date: "2026-08-10" },
       true
     );
-    assert.equal(dates.bestDate, "2026-08-10");
-    assert.equal(dates.dateLabel, "reported");
+    assert.equal(dates.bestDate, null);
+    assert.equal(dates.dateLabel, null);
+    assert.equal(dates.reportDate, "2026-08-10");
+  });
+
+  test("a pending licence dates from ABC's Status Date", () => {
+    // The Seapot payload as it reads after the backend detail-merge fix.
+    const dates = abcLicenseDates(
+      {
+        status: "PENDING",
+        business_name: "SEAPOT",
+        file_number: "00678235",
+        application_status_date: "09-APR-2026",
+        report_date: "2026-08-17",
+      },
+      true
+    );
+    assert.equal(dates.bestDate, "2026-04-09");
+    assert.equal(dates.dateLabel, "pending since");
+    assert.equal(dates.labeledDate, "2026-04-09");
+  });
+
+  test("an issued licence still leads with its issue date", () => {
+    const dates = abcLicenseDates(
+      {
+        status: "ACTIVE",
+        issue_date: "12-May-2026",
+        application_status_date: "09-APR-2026",
+        report_date: "2026-08-17",
+      },
+      false
+    );
+    assert.equal(dates.dateLabel, "issued");
+    assert.equal(dates.bestDate, "2026-05-12");
   });
 
   test("report_date NEVER outranks a real licence date", () => {
