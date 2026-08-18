@@ -59,6 +59,15 @@ import {
   type EvidenceTheme,
 } from "./evidenceThemes";
 import {
+  abcLicenseDates,
+  firstDateValue,
+  normalizeEvidenceDate,
+} from "./evidenceDates";
+import {
+  resolvedInstagramProfile,
+  resolvedWebsiteUrl,
+} from "@/lib/web-presence-resolved";
+import {
   extractSocialHandle as extractGuardedSocialHandle,
   socialPlatformForUrl,
   socialUrlKind,
@@ -214,42 +223,6 @@ const toStringValue = (value: unknown): string | null => {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
 };
-
-const ABC_MONTH_ABBR: Record<string, string> = {
-  JAN: "01",
-  FEB: "02",
-  MAR: "03",
-  APR: "04",
-  MAY: "05",
-  JUN: "06",
-  JUL: "07",
-  AUG: "08",
-  SEP: "09",
-  SEPT: "09",
-  OCT: "10",
-  NOV: "11",
-  DEC: "12",
-};
-
-function normalizeEvidenceDate(value: unknown): string | null {
-  const raw = toStringValue(value);
-  if (!raw) return null;
-  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
-  if (abc) {
-    const month = ABC_MONTH_ABBR[abc[2].toUpperCase()];
-    if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
-  }
-  const parsed = new Date(raw);
-  return Number.isFinite(parsed.getTime()) ? raw : null;
-}
-
-function firstDateValue(...values: unknown[]): string | null {
-  for (const value of values) {
-    const normalized = normalizeEvidenceDate(value);
-    if (normalized) return normalized;
-  }
-  return null;
-}
 
 const toRecordValue = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -5063,32 +5036,21 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       lic.class;
     const licenseStatus = lic.status || lic.license_status;
     const isPending = isPendingApplicationRecord(lic);
-    const applicationDate = firstDateValue(
-      lic.applied_date,
-      lic.application_date,
-      lic.filed_date,
-      lic.file_date,
-      lic.filing_date,
-      // NY SLA and the shared public-records helper date the submission here.
-      lic.received_date,
-      lic.source_event_date
-    );
-    const applicationStatusDate = firstDateValue(
-      lic.application_status_date,
-      lic.status_date,
-      lic.decision_date
-    );
-    const issueDate = firstDateValue(
-      lic.issue_date,
-      lic.issued_date,
-      lic.original_issue_date
-    );
-    const bestDate = isPending
-      ? applicationDate || applicationStatusDate || issueDate
-      : issueDate || applicationDate || applicationStatusDate;
+    // Date chain lives in evidenceDates.ts. Report/export dates sit LAST in
+    // the chain and render as "reported <date>" — an observation date must
+    // never wear an issue- or filing-date label.
+    const {
+      applicationDate,
+      applicationStatusDate,
+      issueDate,
+      expirationDate,
+      reportDate,
+      bestDate,
+      dateLabel,
+      labeledDate,
+    } = abcLicenseDates(lic, isPending);
     const primaryOwner =
       lic.primary_owner || lic.primary_name || lic.legalname || lic.licensee;
-    const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
     // The agency that issued it, so "Alcohol Application" is not read as CA ABC
     // when the row came from the NY State Liquor Authority.
     const agency = firstStringValue(
@@ -5169,7 +5131,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           )}
           {/* Who filed it, and when — the applicant is the actionable name on
               an early filing, so it is a chip rather than the tail of a run-on. */}
-          {(primaryOwner || agency || applicationDate || issueDate || expirationDate) && (
+          {(primaryOwner || agency || labeledDate || expirationDate) && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
               {primaryOwner && (
                 <span
@@ -5180,13 +5142,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   <span className="truncate">{primaryOwner}</span>
                 </span>
               )}
-              {(applicationDate || issueDate) && (
+              {dateLabel && labeledDate && (
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="h-2.5 w-2.5 flex-none text-slate-300" />
                   <span className="tabular-nums">
-                    {issueDate && !isPending
-                      ? `issued ${formatDate(issueDate)}`
-                      : `filed ${formatDate(applicationDate ?? issueDate)}`}
+                    {`${dateLabel} ${formatDate(labeledDate)}`}
                   </span>
                 </span>
               )}
@@ -5208,6 +5168,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               applicationStatusDate,
               issueDate,
               expirationDate,
+              reportDate,
             ]}
           />
         </div>
@@ -6235,7 +6196,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       webPresence.website_url ??
       webPresence.website ??
       webPresence.best_website_url ??
-      wpHasWebsite;
+      wpHasWebsite ??
+      // Search-lane fields (`best_website_url` re-checked plus
+      // `website_candidates`) — the card must not stay silent while the
+      // payload holds an already-resolved website.
+      resolvedWebsiteUrl(webPresence);
     const wpWebsite = typeof wpWebsiteRaw === "string" && wpWebsiteRaw.includes(".") ? wpWebsiteRaw : null;
     // `social_urls_found` (a flat URL list) is the newer shape; `social_media`
     // (a keyed map) is the older one. Normalize the list into the map the card
@@ -6361,6 +6326,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       }
       return Object.keys(flat).length > 0 ? flat : null;
     })();
+    // The IG resolver writes its pick to `best_instagram_url` (+ handle) and
+    // the search lane keeps scored `instagram_candidates` /
+    // `social_urls_found`. Hundreds of visible leads held a resolved profile
+    // in these fields while the card rendered nothing, so they backstop the
+    // older `social_media` spellings. An explicit `social_media.instagram`
+    // entry still wins.
+    const wpResolvedInstagram = resolvedInstagramProfile(webPresence);
+    const wpSocial: Record<string, { url?: string; handle?: string }> | null =
+      !wpResolvedInstagram || wpSocialMedia?.instagram
+        ? wpSocialMedia
+        : { ...(wpSocialMedia ?? {}), instagram: wpResolvedInstagram };
     const wpVerifiedSources: any[] = (Array.isArray(webPresence.verified_sources)
       ? webPresence.verified_sources
       : []).filter((src: any) => {
@@ -6384,7 +6360,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           .filter((p: string) => KNOWN_SOCIAL_PLATFORMS.has(p.toLowerCase()))
       : [];
 
-    const hasSocialEntries = wpSocialMedia && Object.keys(wpSocialMedia).length > 0;
+    const hasSocialEntries = wpSocial && Object.keys(wpSocial).length > 0;
     const wpTechnologies = Array.isArray((webPresence as any).technologies)
       ? ((webPresence as any).technologies as unknown[])
       : [];
@@ -6443,7 +6419,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             )}
             {showWebPresenceBasics && hasSocialEntries && (
               <div className="flex flex-wrap gap-1.5">
-                {Object.entries(wpSocialMedia!).map(([platform, data]) => {
+                {Object.entries(wpSocial!).map(([platform, data]) => {
                   const url = data?.url;
                   if (!url) return null;
                   const isInstagram = platform.toLowerCase() === "instagram";
