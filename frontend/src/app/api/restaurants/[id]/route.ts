@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_DETAIL_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
@@ -1192,14 +1192,27 @@ export async function GET(
 ) {
   try {
     const id = params.id;
+    const vertical =
+      new URL(_request.url).searchParams.get("vertical")?.trim().toLowerCase() ||
+      null;
     const access = await requireRestaurantMapAccess(_request);
     if (!access.ok) return access.response;
 
+    // Admin-only retail mode: dedicated retail prod tables via the
+    // service-role client (no `authenticated` RLS policy on them).
+    const isRetail = vertical === "retail";
+    if (isRetail && access.tier !== "admin") {
+      return NextResponse.json(
+        { error: "Retail leads are admin-only" },
+        { status: 403 }
+      );
+    }
+
     // Try exact match on id; if your `id` is numeric in Supabase, it still works as text.
-    const supabaseServer = access.supabase;
+    const supabaseServer = isRetail ? createServiceRoleClient() : access.supabase;
     const { data, error } = await supabaseServer
-      .from("restaurants_prod")
-      .select(RESTAURANT_DETAIL_SELECT)
+      .from(isRetail ? "retail_leads_prod" : "restaurants_prod")
+      .select(isRetail ? "*" : RESTAURANT_DETAIL_SELECT)
       .eq("id", id)
       .eq("display_eligible", true)
       .maybeSingle();
@@ -1213,7 +1226,7 @@ export async function GET(
 
     let mergedEvidence: Record<string, unknown> | null = null;
     const { data: evidenceRows, error: evidenceError } = await supabaseServer
-      .from("restaurant_evidence_prod")
+      .from(isRetail ? "retail_evidence_prod" : "restaurant_evidence_prod")
       .select("id, restaurant_id, source, raw_data, collected_at")
       .eq("restaurant_id", id)
       // Exclude soft-revoked evidence (hide-don't-delete: the backend stamps

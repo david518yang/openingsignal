@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
@@ -75,10 +75,14 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const zipCode = getMulti(searchParams, "zip_code");
+    const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
+    if (vertical === "retail" && access.tier !== "admin") {
+      return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
+    }
 
-    return handlePinsRequest(zipCode, access.token);
+    return handlePinsRequest(zipCode, access.token, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -93,11 +97,15 @@ export async function POST(request: NextRequest) {
     const zipCode = Array.isArray(body.zip_code)
       ? body.zip_code
       : (body.zip_code ? [body.zip_code] : []);
+    const vertical = typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
 
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
+    if (vertical === "retail" && access.tier !== "admin") {
+      return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
+    }
 
-    return handlePinsRequest(zipCode, access.token);
+    return handlePinsRequest(zipCode, access.token, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -106,11 +114,22 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function handlePinsRequest(zipCode: string[], token: string) {
+async function handlePinsRequest(
+  zipCode: string[],
+  token: string,
+  vertical?: string | null
+) {
+  // Admin-only retail mode: dedicated retail prod table, service-role client
+  // (retail_leads_prod has no `authenticated` RLS policy; the admin gate ran
+  // in the route handlers above).
+  const isRetail = vertical === "retail";
+  const tableName = isRetail ? "retail_leads_prod" : "restaurants_prod";
   // Fetch ALL restaurants with minimal columns, no pagination limit.
   // Forward the user's JWT so the request runs as `authenticated` against
   // RLS — without it, restaurants_prod returns zero rows.
-  const supabaseServer = createServerClient(token);
+  const supabaseServer = isRetail
+    ? createServiceRoleClient()
+    : createServerClient(token);
   // Try ordering by common columns, fall back as needed.
   // Same ordering as the list route, and for the same reason (2026-08-11):
   // `location_start_date` is NULL on 85% of pre-opens, and leading with it
@@ -128,8 +147,8 @@ async function handlePinsRequest(zipCode: string[], token: string) {
   let result: any = null;
   for (const orderBy of orderCandidates) {
     let query = supabaseServer
-      .from("restaurants_prod")
-      .select(RESTAURANT_PIN_SELECT, { count: "exact" })
+      .from(tableName)
+      .select(isRetail ? "*" : RESTAURANT_PIN_SELECT, { count: "exact" })
       .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       .order("id", { ascending: false })
