@@ -1,28 +1,19 @@
 "use client";
 
 import mixpanel from "mixpanel-browser";
+import { fanOutAnalytics } from "@/lib/analytics";
+import {
+  ATTRIBUTION_KEYS,
+  type AttributionProps,
+} from "@/lib/analytics-core";
 
 const MIXPANEL_TOKEN = process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 
 let isInitialized = false;
 
 const ATTRIBUTION_STORAGE_KEY = "os_attribution";
-const ATTRIBUTION_KEYS = [
-  "ref",
-  "utm_source",
-  "utm_medium",
-  "utm_campaign",
-  "utm_content",
-  "utm_term",
-  "gclid",
-  "gbraid",
-  "wbraid",
-] as const;
 
-export type AttributionProps = Partial<Record<(typeof ATTRIBUTION_KEYS)[number], string>> & {
-  landing_page?: string;
-  landing_url?: string;
-};
+export type { AttributionProps };
 
 export function initMixpanel() {
   if (isInitialized) return;
@@ -118,9 +109,11 @@ export function trackEvent(
   name: string,
   props?: Record<string, unknown>
 ): Promise<void> {
+  const merged = { ...getAttributionProperties(), ...props };
+  fanOutAnalytics(name, merged);
   if (!isInitialized) return Promise.resolve();
   return new Promise((resolve) => {
-    mixpanel.track(name, props, { send_immediately: true }, () => resolve());
+    mixpanel.track(name, merged, { send_immediately: true }, () => resolve());
   });
 }
 

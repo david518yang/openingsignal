@@ -14,13 +14,14 @@ import {
   SITE_NAME,
   SITE_URL,
 } from "@/lib/site-metadata";
+import { GA4_MEASUREMENT_ID } from "@/lib/analytics-core";
 import "./globals.css";
 
 const siteDescription = DEFAULT_SITE_DESCRIPTION;
 const faviconSvg = "/icon.svg";
 const faviconPng = "/favicon-192.png";
 const appleTouchIcon = "/apple-touch-icon.png";
-const googleAnalyticsId = "G-CY3FVLJFQ6";
+const googleAnalyticsId = GA4_MEASUREMENT_ID;
 const googleAnalyticsScript = `
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
