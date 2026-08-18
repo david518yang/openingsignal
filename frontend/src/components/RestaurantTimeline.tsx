@@ -9,6 +9,11 @@ import {
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
+import { evidenceAge } from "@/lib/evidence-phrasing";
+import {
+  collectBucketedTimelineEvents,
+  type BucketedTimelineEvent,
+} from "@/components/detail-panel/evidenceTimeline";
 import {
   FileText,
   HardHat,
@@ -31,6 +36,8 @@ interface TimelineEvent {
   id: string;
   label: string;
   date: string;
+  /** Original parseable date, when we have one — used for relative age. */
+  isoDate?: string;
   detail?: string;
   /** The record's own sentence — permit scope of work, filing purpose. */
   note?: string;
@@ -223,6 +230,55 @@ function isOfficialGoogleMapsRolloutEvidence(
   }
 
   return !hasMisleadingRolloutVerdict(record);
+}
+
+const BUCKET_TIMELINE_ICONS: Record<BucketedTimelineEvent["bucket"], TimelineEvent["icon"]> = {
+  plan_check: ClipboardCheck,
+  alcohol_license: Wine,
+  health_permit: HeartPulse,
+  building_permit: HardHat,
+  planning: Gavel,
+  business_license: Store,
+  business_entity: FileText,
+  economic_program: Building2,
+  tenant_directory: MapPin,
+  press_media: Newspaper,
+  social: Instagram,
+  web_presence: MapPin,
+  other: ScrollText,
+};
+
+function bucketedEventStatus(
+  event: BucketedTimelineEvent,
+  now: number
+): TimelineEvent["status"] {
+  const token = `${event.status ?? ""} ${event.label}`.toLowerCase();
+  if (/\b(pend|submit|receiv|intake|review|applied|in progress)\b/.test(token)) {
+    return "pending";
+  }
+  const ts = new Date(event.date).getTime();
+  if (!Number.isFinite(ts)) return "completed";
+  if (ts > now) return "upcoming";
+  if (now - ts < 90 * 24 * 60 * 60 * 1000) return "recent";
+  return "completed";
+}
+
+function toTimelineEvent(event: BucketedTimelineEvent, now: number): TimelineEvent {
+  return {
+    id: event.id,
+    label: event.label,
+    date: formatTimelineDate(event.date),
+    isoDate: event.date,
+    detail: event.identifier
+      ? event.status
+        ? `${event.identifier} · ${event.status}`
+        : event.identifier
+      : event.status ?? undefined,
+    note: event.note ?? undefined,
+    icon: BUCKET_TIMELINE_ICONS[event.bucket] ?? ScrollText,
+    status: bucketedEventStatus(event, now),
+    href: event.href,
+  };
 }
 
 function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
@@ -1310,6 +1366,13 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
+  // Long-tail official filings the hand-written extractors above do not own.
+  // Same bucket + alias path the evidence cards use, so a Nashville trade
+  // permit or a TABC Accela row is a rail event the day it lands.
+  for (const event of collectBucketedTimelineEvents(evidence)) {
+    events.push(toTimelineEvent(event, now));
+  }
+
   // Sort occurrence events chronologically. Soft-pin undated / "listed"
   // operational rows to the end so they don't scramble dated history.
   events.sort((a, b) => {
@@ -1319,14 +1382,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     try {
       const dateA = a.date.includes("operational") || a.date === "Listed"
         ? Infinity
-        : new Date(a.date).getTime();
+        : new Date(a.isoDate ?? a.date).getTime();
       const dateB = b.date.includes("operational") || b.date === "Listed"
         ? Infinity
-        : new Date(b.date).getTime();
+        : new Date(b.isoDate ?? b.date).getTime();
       if (!Number.isFinite(dateA) && !Number.isFinite(dateB)) return 0;
       if (!Number.isFinite(dateA)) return 1;
       if (!Number.isFinite(dateB)) return -1;
-      return dateA - dateB;
+      return dateB - dateA;
     } catch {
       return 0;
     }
@@ -1339,100 +1402,81 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
   const events = getTimelineEvents(restaurant);
 
   if (events.length === 0) {
-    return (
-      <div className={cn("text-sm text-gray-400 italic py-4 text-center", className)}>
-        No timeline events available yet
-      </div>
-    );
+    return null;
   }
 
   return (
     <div className={cn(className)}>
-      <div className="relative">
-      {/* Timeline connector line — dated occurrence events only */}
-      {events.length > 1 && (
-        <div className="absolute left-4 top-6 bottom-6 w-0.5 bg-gray-200" />
-      )}
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+          Timeline
+        </h3>
+        <span className="text-[10px] tabular-nums text-slate-400">
+          {events.length}
+        </span>
+      </div>
 
-      <div className="space-y-4">
+      <div>
         {events.map((event) => {
           const Icon = event.icon;
-          const statusColors = {
-            completed: {
-              border: "border-emerald-500",
-              icon: "text-emerald-500",
-              text: "text-gray-900",
-              dateText: "text-emerald-600",
-              detailText: "text-gray-500",
-              bg: "bg-white",
-            },
-            recent: {
-              border: "border-blue-500",
-              icon: "text-blue-500",
-              text: "text-gray-900",
-              dateText: "text-blue-600",
-              detailText: "text-gray-500",
-              bg: "bg-white",
-            },
-            upcoming: {
-              border: "border-amber-500",
-              icon: "text-amber-500",
-              text: "text-gray-700",
-              dateText: "text-amber-600",
-              detailText: "text-gray-400",
-              bg: "bg-white",
-            },
-            // Real in-progress evidence (ABC application pending, listed-not-yet-open).
-            pending: {
-              border: "border-amber-500",
-              icon: "text-amber-500",
-              text: "text-gray-900",
-              dateText: "text-amber-600",
-              detailText: "text-gray-500",
-              bg: "bg-amber-50",
-            },
-          };
-          const colors = statusColors[event.status];
+          const age = evidenceAge(event.isoDate ?? event.date);
+          const mark =
+            event.status === "pending" || event.status === "upcoming"
+              ? "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200/80"
+              : event.status === "recent"
+                ? "bg-[hsl(var(--brand))]/12 text-[hsl(var(--brand))] ring-1 ring-inset ring-[hsl(var(--brand))]/25"
+                : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200";
+          const ageLabel = age?.short ?? (event.date && !/^\d/.test(event.date) ? event.date : null);
 
-          const content = (
-            <>
-              {/* Icon circle */}
-              <div
-                className={cn(
-                  "relative z-10 flex items-center justify-center w-8 h-8 rounded-full border-2",
-                  colors.border,
-                  colors.bg
-                )}
-              >
-                <Icon className={cn("w-4 h-4", colors.icon)} />
+          const inner = (
+            <div className="grid grid-cols-[1.375rem_minmax(0,1fr)] gap-x-2.5">
+              <div className="relative">
+                <span
+                  className={cn(
+                    "flex h-[1.375rem] w-[1.375rem] items-center justify-center rounded-[5px]",
+                    mark
+                  )}
+                >
+                  <Icon className="h-[11px] w-[11px]" />
+                </span>
+                <span
+                  className="absolute left-1/2 top-[1.5rem] bottom-[-0.5rem] w-px -translate-x-1/2 bg-slate-200 group-last:hidden"
+                  aria-hidden
+                />
               </div>
-
-              {/* Content */}
-              <div className="flex-1 pt-0.5 min-w-0">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className={cn("font-medium text-sm", colors.text)}>
-                      {event.label}
-                    </span>
-                    {event.detail && (
-                      <p className={cn("text-xs mt-0.5 line-clamp-2", colors.detailText)}>
-                        {event.detail}
-                      </p>
+              <div className="min-w-0 pb-2.5 group-last:pb-0">
+                <div className="flex items-baseline gap-2">
+                  <p
+                    className={cn(
+                      "min-w-0 flex-1 truncate text-[12.5px] leading-[1.35] text-slate-900",
+                      event.status === "recent" || event.status === "completed"
+                        ? "font-semibold"
+                        : "font-medium"
                     )}
-                    {event.note && (
-                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500">
-                        {event.note}
-                      </p>
-                    )}
-                  </div>
-                  {event.date && (
-                    <span className={cn("text-sm whitespace-nowrap", colors.dateText)}>
-                      {event.date}
-                    </span>
+                  >
+                    {event.label}
+                  </p>
+                  {ageLabel && (
+                    <time
+                      className="flex-none text-[10px] font-medium tabular-nums text-slate-400"
+                      title={event.date}
+                    >
+                      {ageLabel}
+                    </time>
                   )}
                 </div>
+                {event.detail && (
+                  <p className="truncate text-[11px] leading-[1.35] text-slate-500">
+                    {event.detail}
+                  </p>
+                )}
+                {event.note && (
+                  <p className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-slate-500">
+                    {event.note}
+                  </p>
+                )}
               </div>
-            </>
+            </div>
           );
 
           return event.href ? (
@@ -1441,17 +1485,16 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               href={event.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="relative flex items-start gap-4 -mx-1 px-1 rounded-md transition-colors hover:bg-slate-50"
+              className="group block rounded-sm transition-colors hover:bg-slate-50/80"
             >
-              {content}
+              {inner}
             </a>
           ) : (
-            <div key={event.id} className="relative flex items-start gap-4">
-              {content}
+            <div key={event.id} className="group">
+              {inner}
             </div>
           );
         })}
-      </div>
       </div>
     </div>
   );

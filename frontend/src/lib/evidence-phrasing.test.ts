@@ -5,6 +5,7 @@ import {
   alcoholProgramLabel,
   compactMoney,
   evidenceAge,
+  filingHeadline,
 } from "@/lib/evidence-phrasing";
 
 const NOW = new Date("2026-08-11T12:00:00Z").getTime();
@@ -81,5 +82,22 @@ describe("compactMoney", () => {
     assert.equal(compactMoney(-5), null);
     assert.equal(compactMoney("n/a"), null);
     assert.equal(compactMoney(null), null);
+  });
+});
+
+describe("filingHeadline", () => {
+  it("fuses a clean status into the department title", () => {
+    assert.equal(
+      filingHeadline("Building Permit", "ISSUED").text,
+      "Building permit issued"
+    );
+    assert.equal(filingHeadline("Building Permit", "ISSUED").isMilestone, true);
+    assert.equal(filingHeadline("Alcohol License", "Pending").text, "Alcohol license pending");
+  });
+
+  it("keeps a messy agency status as a residual instead of a bad verb", () => {
+    const heading = filingHeadline("Food Plan Check", "EC Online Submission");
+    assert.equal(heading.text, "Food plan check");
+    assert.equal(heading.residualStatus, "EC Online Submission");
   });
 });

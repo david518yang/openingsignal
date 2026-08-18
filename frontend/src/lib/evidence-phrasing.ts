@@ -100,6 +100,68 @@ export function alcoholProgramLabel(
   return CA_ABC_PROGRAM[raw] ?? CA_ABC_PROGRAM[raw.padStart(2, "0")] ?? null;
 }
 
+/** Statuses safe to fuse into a headline verb phrase. Anything else stays a
+ *  separate dim clause, because "Building permit EC Online Submission" is
+ *  worse than two honest fragments. */
+const FILING_VERBS: Record<string, string> = {
+  approved: "approved",
+  issued: "issued",
+  active: "active",
+  complete: "completed",
+  completed: "completed",
+  finaled: "finaled",
+  final: "finaled",
+  pending: "pending",
+  submitted: "submitted",
+  received: "received",
+  filed: "filed",
+  expired: "expired",
+  inactive: "inactive",
+  closed: "closed",
+  withdrawn: "withdrawn",
+  denied: "denied",
+};
+
+/** Verbs that mean the agency said yes — the rep's buy signal. */
+export const MILESTONE_VERBS = new Set([
+  "approved",
+  "issued",
+  "active",
+  "completed",
+  "finaled",
+]);
+
+export function filingVerb(status: string | null | undefined): string | null {
+  const key = (status ?? "").trim().toLowerCase();
+  if (!key) return null;
+  if (FILING_VERBS[key]) return FILING_VERBS[key];
+  const single = key.split(/\s+/);
+  if (single.length === 1 && FILING_VERBS[single[0]]) return FILING_VERBS[single[0]];
+  return null;
+}
+
+export interface FilingHeadline {
+  text: string;
+  verb: string | null;
+  isMilestone: boolean;
+  residualStatus: string | null;
+}
+
+/** "Building Permit" + "ISSUED" -> "Building permit issued". */
+export function filingHeadline(
+  title: string,
+  status: string | null | undefined
+): FilingHeadline {
+  const verb = filingVerb(status);
+  const noun = title.charAt(0).toUpperCase() + title.slice(1).toLowerCase();
+  return {
+    text: verb ? `${noun} ${verb}` : noun,
+    verb,
+    isMilestone: Boolean(verb && MILESTONE_VERBS.has(verb)),
+    residualStatus: verb ? null : (status ?? null),
+  };
+}
+
 /** Money, at the precision a reader can hold: "$1.2M", "$450K". */
 export function compactMoney(value: unknown): string | null {
   const n =

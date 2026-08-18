@@ -25,11 +25,11 @@ import {
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { getLeadTopLinks } from "@/lib/lead-links";
-import { ScrapedDetails } from "./ScrapedDetails";
 import {
   alcoholProgramLabel,
   compactMoney,
   evidenceAge,
+  filingHeadline,
 } from "@/lib/evidence-phrasing";
 import {
   alcoholRecordIdentifier,
@@ -53,6 +53,7 @@ import {
   BUCKET_LABEL,
   type EvidenceBucket,
 } from "./evidenceSourceBuckets";
+import { isOfficialTimelineBucket } from "./evidenceTimeline";
 import {
   FALLBACK_EVIDENCE_THEME,
   getEvidenceTheme,
@@ -98,7 +99,6 @@ import {
   MapPin,
   User,
   Calendar,
-  ChevronDown,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -153,20 +153,20 @@ const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
 /**
  * Which section a card belongs to — the one place the split is decided.
  *
- * A bucketed `nashville_building_permits_issued` is the same kind of record as
- * the hand-written `building_permits` above, so by rights the two should be
- * sectioned by their bucket rather than by whether anyone wrote a card for the
- * portal. They are not, and deliberately so: `RestaurantTimeline` builds its
- * dots from 22 hand-written evidence keys and has no bucketed lane, so a
- * bucketed regulatory record appears there NOWHERE. Filtering those cards out
- * of this feed would not move them to the Timeline — it would delete them from
- * the panel outright, undoing the fallback renderer that put them on screen.
- *
- * So bucketed cards stay in the Evidence feed. Giving the Timeline a bucketed
- * lane is the prerequisite for making the rule bucket-aware here.
+ * Dated official filings from the bucketed lane now have a timeline slot
+ * (`collectBucketedTimelineEvents`). They leave this feed the same way the
+ * hand-written permit keys do. Undated official records stay here.
  */
-function isTimelineEventCard(type: string): boolean {
-  return TIMELINE_EVENT_CARD_TYPES.has(type);
+function isTimelineEventCard(card: EvidenceCard): boolean {
+  if (TIMELINE_EVENT_CARD_TYPES.has(card.type)) return true;
+  // Dated official filings from the bucketed lane now have a timeline slot.
+  // Undated ones stay here — a pending ABC with no applied_date is still a
+  // card a rep needs to see.
+  if (card.type.startsWith("bucket:")) {
+    const bucket = card.type.slice("bucket:".length) as EvidenceBucket;
+    return isOfficialTimelineBucket(bucket) && Boolean(card.date);
+  }
+  return false;
 }
 
 type CanonicalEvidenceSource = Record<string, unknown> | null;
@@ -783,53 +783,6 @@ function regulatoryChipClasses(tone: RegulatoryTone = "neutral"): string {
  *  nothing on the row is said twice.
  *  ───────────────────────────────────────────────────────────────────── */
 
-/** Statuses safe to fuse into a headline verb phrase. Anything else stays a
- *  separate dim clause, because "Building permit EC Online Submission" is
- *  worse than two honest fragments. */
-const FILING_VERBS: Record<string, string> = {
-  approved: "approved",
-  issued: "issued",
-  active: "active",
-  complete: "completed",
-  completed: "completed",
-  finaled: "finaled",
-  final: "finaled",
-  pending: "pending",
-  submitted: "submitted",
-  received: "received",
-  filed: "filed",
-  expired: "expired",
-  inactive: "inactive",
-  closed: "closed",
-  withdrawn: "withdrawn",
-  denied: "denied",
-};
-
-/** Verbs that mean the agency said yes — the rep's buy signal. */
-const MILESTONE_VERBS = new Set(["approved", "issued", "active", "completed", "finaled"]);
-
-function filingVerb(status: string | null | undefined): string | null {
-  const key = (status ?? "").trim().toLowerCase();
-  if (!key) return null;
-  if (FILING_VERBS[key]) return FILING_VERBS[key];
-  const single = key.split(/\s+/);
-  if (single.length === 1 && FILING_VERBS[single[0]]) return FILING_VERBS[single[0]];
-  return null;
-}
-
-/** "Building Permit" + "ISSUED" -> "Building permit issued". */
-function filingHeadline(title: string, status: string | null | undefined) {
-  const verb = filingVerb(status);
-  const noun = title.charAt(0).toUpperCase() + title.slice(1).toLowerCase();
-  return {
-    text: verb ? `${noun} ${verb}` : noun,
-    verb,
-    isMilestone: Boolean(verb && MILESTONE_VERBS.has(verb)),
-    // Only surface the raw status separately when it would not fuse cleanly.
-    residualStatus: verb ? null : (status ?? null),
-  };
-}
-
 /** Portals shout. `537 W HARVARD BL SANTA PAULA CA 93060` is the agency's
  *  storage format, not a thing to render at a customer. Title-case anything
  *  overwhelmingly uppercase, leaving acronyms and unit numbers intact. */
@@ -967,7 +920,6 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   const rawChips = item.chips?.filter((chip) => chip.label) ?? [];
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
   const meta = item.secondaryMeta?.filter(Boolean) ?? [];
-  const missing = item.missingFields?.filter(Boolean) ?? [];
   const links = item.links?.filter((link) => link.url) ?? [];
   const recordLink = links[0] ?? sourceHeaderLink(item.source, item.record);
 
@@ -1041,7 +993,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   return (
     <div
       key={item.key}
-      className="group grid grid-cols-[1.375rem_minmax(0,1fr)] gap-x-2.5 pb-2.5 last:pb-0"
+      className="group grid grid-cols-[1.375rem_minmax(0,1fr)] gap-x-2.5 pb-2 last:pb-0"
     >
       {/* Kind column. Filled tile for an official record, outlined for a
           derived one — the trust tier reads as weight rather than a word. */}
@@ -1167,7 +1119,11 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           </div>
         )}
 
-        {bodyText && <ExpandableDescription text={bodyText} />}
+        {bodyText && (
+          <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-600">
+            {bodyText}
+          </p>
+        )}
 
         {/* What the filing says about the venue. Promoted above the paperwork,
             because "$450K job, 2,400 sq ft, full bar" is what a rep opens the
@@ -1214,12 +1170,6 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           </div>
         )}
 
-        {missing.length > 0 && (
-          <p className="mt-0.5 text-[10px] text-amber-700">
-            Source omits {missing.slice(0, 3).join(", ")}
-          </p>
-        )}
-
         {links.length > 1 && (
           <div className="mt-1 flex flex-wrap gap-x-2.5 text-[10.5px]">
             {links.slice(1).map((link) => (
@@ -1235,26 +1185,6 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
             ))}
           </div>
         )}
-
-        {/* One hook, every regulatory card: the hand-written permit/licence/
-            plan-check branches and all 1,700 bucketed portal keys render
-            through here, so the rest of the scraped record is always one
-            click away. */}
-        <ScrapedDetails
-          record={item.record}
-          shownValues={[
-            item.identifier,
-            item.status,
-            item.date,
-            item.headline,
-            item.description,
-            item.summary,
-            item.address,
-            item.actor,
-            ...(item.chips?.map((chip) => chip.label) ?? []),
-            ...(item.metrics?.map((metric) => metric.value) ?? []),
-          ]}
-        />
       </div>
     </div>
   );
@@ -1408,166 +1338,77 @@ function normalizeHearingEvidence(raw: Record<string, unknown>): {
   };
 }
 
-function HearingMetadataRow({
-  label,
-  value,
-}: {
-  label: string;
-  value?: string | null;
-}) {
-  if (!value) return null;
-  return (
-    <div className="min-w-0">
-      <dt className="text-[10px] uppercase tracking-wide text-slate-400">{label}</dt>
-      <dd className="truncate text-[11px] font-medium text-slate-700">{value}</dd>
-    </div>
-  );
-}
-
 function HearingDocumentSection({
   document,
-  defaultExpanded = true,
 }: {
   document: HearingDocumentView;
-  defaultExpanded?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
   const schedule = formatHearingSchedule(document.hearingDate, document.hearingTime);
   const alcoholLabel = alcoholChipLabel(document.alcoholType);
   const isRelated = document.documentRole === "related_context";
-  const previewLink = document.previewImageUrl;
   const pdfLink = document.hearingDocUrl;
+  const previewLink = document.previewImageUrl;
 
   return (
-    <div className={cn("space-y-2", isRelated && "rounded-md border border-violet-100 bg-violet-50/40 p-2.5")}>
-      {isRelated && (
-        <button
-          type="button"
-          onClick={() => setExpanded((value) => !value)}
-          className="flex w-full items-center justify-between gap-2 text-left"
-        >
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">
-              Related hearing notice
-            </p>
-            <p className="text-xs font-medium text-slate-800">
-              {document.caseNumber ?? "Related case context"}
-            </p>
-          </div>
-          <ChevronDown
-            className={cn(
-              "h-4 w-4 flex-shrink-0 text-violet-600 transition-transform",
-              expanded ? "rotate-180" : ""
-            )}
-          />
-        </button>
-      )}
-
-      {(!isRelated || expanded) && (
-        <>
-          {previewLink && (
-            <a
-              href={pdfLink ?? previewLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block overflow-hidden rounded-md border border-violet-100 bg-white"
-            >
-              <div className="relative aspect-[2/1] w-full bg-slate-100">
-                <Image
-                  src={previewLink}
-                  alt={document.previewImageCaption ?? "Storefront image from LA City Planning hearing notice"}
-                  fill
-                  className="object-cover"
-                  sizes="(max-width: 768px) 100vw, 480px"
-                  unoptimized
-                />
-              </div>
-              {document.previewImageCaption && (
-                <p className="border-t border-violet-50 px-2 py-1 text-[10px] text-slate-500">
-                  {document.previewImageCaption}
-                </p>
-              )}
-            </a>
-          )}
-
-          <div className="flex flex-wrap items-center gap-1.5">
+    <div className={cn("min-w-0", isRelated && "mt-1.5 border-t border-slate-100 pt-1.5")}>
+      <div className="flex items-start gap-2">
+        {previewLink && (
+          <a
+            href={pdfLink ?? previewLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative h-12 w-12 flex-none overflow-hidden rounded bg-slate-100 ring-1 ring-inset ring-slate-200"
+          >
+            <Image
+              src={previewLink}
+              alt=""
+              fill
+              className="object-cover"
+              sizes="48px"
+              unoptimized
+            />
+          </a>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
             {document.caseNumber && (
-              <span className="font-mono text-xs font-semibold text-slate-950">
-                {document.caseNumber}
-              </span>
+              pdfLink ? (
+                <a
+                  href={pdfLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-[11px] font-semibold text-slate-800 underline decoration-slate-200 underline-offset-2 hover:text-slate-950"
+                >
+                  {document.caseNumber}
+                </a>
+              ) : (
+                <span className="font-mono text-[11px] font-semibold text-slate-800">
+                  {document.caseNumber}
+                </span>
+              )
             )}
             {schedule && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[10px] font-medium text-violet-800">
-                <Calendar className="h-3 w-3" />
-                {schedule}
-              </span>
-            )}
-            {document.establishmentType && (
-              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700">
-                {formatSnakeCaseLabel(document.establishmentType)}
-              </span>
+              <span className="text-[10.5px] tabular-nums text-slate-500">{schedule}</span>
             )}
             {alcoholLabel && (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800">
-                {alcoholLabel}
-              </span>
+              <span className="text-[10.5px] text-amber-800">{alcoholLabel}</span>
             )}
-            {document.openingSignalType && (
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
-                {formatSnakeCaseLabel(document.openingSignalType)}
-              </span>
+            {isRelated && (
+              <span className="text-[10px] text-slate-400">related</span>
             )}
           </div>
-
           {document.requestedAction && (
-            <p className="text-[11px] font-medium leading-relaxed text-slate-800">
+            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-600">
               {document.requestedAction}
             </p>
           )}
-
-          {document.snippets.length > 0 && (
-            <div className="space-y-1.5 rounded-md border border-slate-100 bg-white/80 p-2">
-              {document.snippets.slice(0, 4).map((snippet) => (
-                <div key={`${snippet.label}-${snippet.text.slice(0, 24)}`}>
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    {snippet.label}
-                    {snippet.page ? ` · p.${snippet.page}` : ""}
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-slate-700">{snippet.text}</p>
-                </div>
-              ))}
-            </div>
+          {document.applicant && (
+            <p className="mt-0.5 truncate text-[10.5px] text-slate-500">
+              {document.applicant}
+            </p>
           )}
-
-          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <HearingMetadataRow label="Applicant" value={document.applicant} />
-            <HearingMetadataRow label="Representative" value={document.representative} />
-            <HearingMetadataRow label="Project address" value={document.address} />
-            <HearingMetadataRow label="Council district" value={document.councilDistrict} />
-            <HearingMetadataRow label="Community plan" value={document.communityPlan} />
-            <HearingMetadataRow label="Zone" value={document.zone} />
-            <HearingMetadataRow label="Environmental case" value={document.environmentalCase} />
-            {(document.relatedCases?.length ?? 0) > 0 && (
-              <HearingMetadataRow
-                label="Related cases"
-                value={document.relatedCases?.join(", ")}
-              />
-            )}
-          </dl>
-
-          {pdfLink && (
-            <a
-              href={pdfLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-700 hover:text-violet-900"
-            >
-              <ExternalLink className="h-3 w-3" />
-              View hearing notice PDF
-            </a>
-          )}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1585,11 +1426,12 @@ function LaCityPlanningHearingCard({ raw }: { raw: Record<string, unknown> }) {
         date={normalized.date}
         link={link}
       />
-      <HearingDocumentSection document={normalized.primary} defaultExpanded />
+      <HearingDocumentSection document={normalized.primary} />
       {normalized.related.map((document) => (
-        <div key={document.caseNumber ?? document.hearingDocUrl ?? document.requestedAction} className="mt-3">
-          <HearingDocumentSection document={document} defaultExpanded={false} />
-        </div>
+        <HearingDocumentSection
+          key={document.caseNumber ?? document.hearingDocUrl ?? document.requestedAction}
+          document={document}
+        />
       ))}
     </div>
   );
@@ -3691,7 +3533,7 @@ function CardHeader({
   link?: EvidenceHeaderLink | null;
 }) {
   return (
-    <div className="mb-2 flex items-start justify-between gap-2">
+    <div className="mb-1.5 flex items-start justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         <HeaderIconLink
           icon={icon}
@@ -3754,35 +3596,12 @@ function StatusBadge({
 }
 
 function ExpandableCaption({ text, lines = 3 }: { text: string; lines?: 2 | 3 | 4 }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  // Keep Instagram evidence scannable; sales users can expand only when the
-  // post copy is useful enough to inspect.
   const compactText = text.replace(/\s+/g, " ").trim();
-  const displayText = isExpanded ? text.trim() : compactText;
   const lineClampClass = lines === 2 ? "line-clamp-2" : lines === 4 ? "line-clamp-4" : "line-clamp-3";
-  const needsTruncation = compactText.length > lines * 82 || (text.match(/\n/g)?.length ?? 0) >= lines;
-
   return (
-    <div className="space-y-0.5">
-      <p
-        className={cn(
-          "text-[10px] leading-[1.45] text-slate-700 break-words",
-          isExpanded ? "whitespace-pre-wrap" : "whitespace-normal",
-          !isExpanded && needsTruncation ? lineClampClass : null
-        )}
-      >
-        {displayText}
-      </p>
-      {needsTruncation && (
-        <button
-          type="button"
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="text-[10px] font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-pink-700"
-        >
-          {isExpanded ? "Show less" : "Read more"}
-        </button>
-      )}
-    </div>
+    <p className={cn("break-words text-[10px] leading-[1.45] text-slate-700", lineClampClass)}>
+      {compactText}
+    </p>
   );
 }
 
@@ -4337,21 +4156,9 @@ function SocialPostCardRender({
 }
 
 function ExpandableDescription({ text }: { text: string }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const maxChars = 120;
-  const needsTruncation = text.length > maxChars;
-
   return (
-    <p className="text-[11px] text-gray-600 mt-1">
-      {isExpanded ? text : needsTruncation ? text.slice(0, maxChars) : text}
-      {needsTruncation && (
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="text-blue-500 hover:text-blue-600 ml-0.5"
-        >
-          {isExpanded ? " less" : "...more"}
-        </button>
-      )}
+    <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-600">
+      {text}
     </p>
   );
 }
@@ -5158,21 +4965,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {agency && <span className="truncate text-slate-400">{agency}</span>}
             </div>
           )}
-          <ScrapedDetails
-            record={lic}
-            shownValues={[
-              recordNum,
-              licenseType ? String(licenseType) : null,
-              licenseStatus ? String(licenseStatus) : null,
-              primaryOwner ? String(primaryOwner) : null,
-              agency,
-              applicationDate,
-              applicationStatusDate,
-              issueDate,
-              expirationDate,
-              reportDate,
-            ]}
-          />
         </div>
       ),
     });
@@ -7979,63 +7771,45 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 }
 
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  // Filter out timeline-event cards (permits, licenses, inspections, filings)
-  // — those are rendered on the RestaurantTimeline. The bottom Evidence feed
-  // holds content-type sources (news articles, Instagram, web research, Yelp).
+  // Dated regulatory filings render on RestaurantTimeline. This feed is the
+  // remaining content: press, social, listings, and undated official records.
   const cards = buildEvidenceFeed(restaurant).filter(
-    (card) => !isTimelineEventCard(card.type)
+    (card) => !isTimelineEventCard(card)
   );
 
   if (cards.length === 0) {
-    return (
-      <div className="px-3 md:px-4">
-        <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 py-4 text-center text-xs italic text-slate-400">
-          No evidence available yet
-        </p>
-      </div>
-    );
+    return null;
   }
 
   return (
-    <div className="space-y-2.5 px-3 md:px-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-800">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
-            <FileText className="h-3.5 w-3.5" />
-          </span>
-          <span>Evidence</span>
+    <div className="px-3 md:px-4">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+          Evidence
         </h3>
-        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500">
-          {cards.length} {cards.length === 1 ? "source" : "sources"}
+        <span className="text-[10px] tabular-nums text-slate-400">
+          {cards.length}
         </span>
       </div>
 
-      <div className="space-y-2.5">
-        {cards.map((card, idx) => (
-          (() => {
-            const theme = getEvidenceTheme(card.type);
-            return (
-              <div
-                key={idx}
-                className={cn(
-                  // One hairline border on every card. The per-source left
-                  // accent bar and tinted surface made a feed of eight records
-                  // read as eight unrelated widgets; the source is already
-                  // named and iconed in each card's own header.
-                  "overflow-hidden rounded-lg border border-gray-200 bg-white p-3 transition-colors"
-                )}
-                style={
-                  {
-                    "--evidence-icon-bg": theme.iconBg,
-                    "--evidence-icon-color": theme.iconColor,
-                  } as React.CSSProperties
-                }
-              >
-                {card.render()}
-              </div>
-            );
-          })()
-        ))}
+      <div className="divide-y divide-slate-100">
+        {cards.map((card, idx) => {
+          const theme = getEvidenceTheme(card.type);
+          return (
+            <div
+              key={idx}
+              className="py-2.5 first:pt-1"
+              style={
+                {
+                  "--evidence-icon-bg": theme.iconBg,
+                  "--evidence-icon-color": theme.iconColor,
+                } as React.CSSProperties
+              }
+            >
+              {card.render()}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
