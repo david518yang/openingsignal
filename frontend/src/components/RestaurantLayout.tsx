@@ -40,6 +40,7 @@ import {
   X,
   Settings,
   LogOut,
+  Activity,
   Store,
   RefreshCw,
   Bookmark,
@@ -53,6 +54,7 @@ import { getSupabaseClient } from "../lib/supabase-client";
 import { JobProgressIndicator } from "./JobProgressIndicator";
 import { LookupUsageToast } from "./LookupUsageBanner";
 import { trackEvent } from "@/lib/mixpanel";
+import { setLeadTrackingContext } from "@/lib/analytics";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import {
@@ -223,6 +225,50 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const debouncedTrack = useDebouncedTrack(500);
   const prevQuickFiltersRef = useRef(quickFilters);
   const sortByInitialRender = useRef(true);
+  const leadViewStartedAtRef = useRef<{ id: string; at: number } | null>(null);
+
+  const restaurantLabel = (restaurant: {
+    dba_name?: string | null;
+    llc_name?: string | null;
+    restaurant_name?: string | null;
+  }) => restaurant.dba_name || restaurant.llc_name || restaurant.restaurant_name || null;
+
+  const endLeadView = () => {
+    const current = leadViewStartedAtRef.current;
+    if (!current) return;
+    trackEvent("Lead View Ended", {
+      restaurant_id: current.id,
+      dwell_ms: Date.now() - current.at,
+    });
+    leadViewStartedAtRef.current = null;
+    setLeadTrackingContext({});
+  };
+
+  const trackLeadView = (
+    restaurant: Restaurant | RestaurantPin,
+    source: "list" | "map" | "deep_link"
+  ) => {
+    const restaurantId = String(restaurant.id);
+    if (leadViewStartedAtRef.current?.id !== restaurantId) {
+      endLeadView();
+      leadViewStartedAtRef.current = { id: restaurantId, at: Date.now() };
+    }
+    const name = restaurantLabel(restaurant);
+    setLeadTrackingContext({
+      restaurant_id: restaurantId,
+      restaurant_name: name,
+    });
+    trackEvent("Lead Viewed", {
+      restaurant_id: restaurantId,
+      restaurant_name: name,
+      source,
+    });
+  };
+
+  useEffect(() => {
+    return () => endLeadView();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Filter Applied — compare with previous quickFilters
   useEffect(() => {
@@ -592,7 +638,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           (r) => String(r.id) === deepLinkId
         );
         if (existing) {
-          handleRestaurantSelect(existing);
+          handleRestaurantSelect(existing, "deep_link");
           return;
         }
 
@@ -619,6 +665,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         };
 
         setSelectedRestaurant(restaurant);
+        trackLeadView(restaurant, "deep_link");
         openDetailPanel(restaurant);
       } catch (err) {
         // Fail silently — just show normal map
@@ -777,11 +824,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     void hydrateDetailPanelRestaurant(restaurant);
   };
 
-  const handleRestaurantSelect = (restaurant: Restaurant | RestaurantPin) => {
-    trackEvent("Restaurant Card Clicked", {
-      restaurant_name: restaurant.dba_name || restaurant.llc_name,
-      restaurant_id: restaurant.id,
-    });
+  const handleRestaurantSelect = (
+    restaurant: Restaurant | RestaurantPin,
+    source: "list" | "map" | "deep_link" = "list"
+  ) => {
+    trackLeadView(restaurant, source);
 
     // If we already have full detail data for this restaurant, use it;
     // otherwise use the pin data as a stub (detail panel will hydrate).
@@ -845,7 +892,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       return next;
     });
 
-    updateSavedState(restaurant.id, nextSaved, optimisticSavedAt);
+      updateSavedState(restaurant.id, nextSaved, optimisticSavedAt);
+
+    trackEvent(nextSaved ? "Lead Saved" : "Lead Unsaved", {
+      restaurant_id: restaurantId,
+      restaurant_name: restaurantLabel(restaurant),
+    });
 
     try {
       const supabase = getSupabaseClient();
@@ -1426,7 +1478,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
               <RestaurantMap
                 restaurants={mapPins}
                 selectedRestaurant={selectedRestaurant}
-                onRestaurantSelect={handleRestaurantSelect}
+                onRestaurantSelect={(restaurant) =>
+                  handleRestaurantSelect(restaurant, "map")
+                }
                 onRestaurantDeselect={() => setSelectedRestaurant(null)}
               />
 
@@ -1879,7 +1933,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           <RestaurantMap
             restaurants={mapPins}
             selectedRestaurant={selectedRestaurant}
-            onRestaurantSelect={handleRestaurantSelect}
+            onRestaurantSelect={(restaurant) =>
+              handleRestaurantSelect(restaurant, "map")
+            }
             onRestaurantDeselect={() => setSelectedRestaurant(null)}
           />
         </div>
@@ -1890,6 +1946,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         restaurant={detailPanelRestaurant}
         isOpen={isDetailPanelOpen}
         onClose={() => {
+          endLeadView();
           detailHydrationRequestRef.current += 1;
           setIsDetailHydrating(false);
           setDetailHydrationError(null);
@@ -1930,6 +1987,17 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           avatarUrl={userAvatarUrl}
           className={isMobile ? "h-11 w-11" : "h-12 w-12"}
           items={[
+            ...(userTier === "admin"
+              ? [
+                  {
+                    label: "Engagement",
+                    icon: Activity,
+                    onSelect: () => {
+                      router.push("/admin/engagement");
+                    },
+                  },
+                ]
+              : []),
             {
               label: "Settings",
               icon: Settings,

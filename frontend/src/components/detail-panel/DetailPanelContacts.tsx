@@ -11,6 +11,7 @@ import {
   ContactEnrichmentTimeoutError,
 } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { trackEvent } from "@/lib/mixpanel";
 import {
   enrichmentNamesLikelyMatch,
   hasSavedDirectContact,
@@ -580,6 +581,13 @@ export function DetailPanelContacts({
         return next;
       });
       onLookupComplete?.(result.lookupCount ?? 0);
+      trackEvent("Contact Lookup Completed", {
+        restaurant_id: restaurant.id,
+        restaurant_name: restaurant.dba_name || restaurant.llc_name || restaurant.restaurant_name,
+        person_name: person.name,
+        found_direct_contact: Boolean(result.has_direct_contact || result.phone || result.email),
+        lookup_count: result.lookupCount ?? 0,
+      });
       const foundDirectContact = Boolean(result.has_direct_contact || result.phone || result.email);
       if (foundDirectContact) {
         toast.success({
