@@ -230,7 +230,24 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const events: TimelineEvent[] = [];
   const evidence = asRecord(restaurant.evidence);
   const evidenceSos = (restaurant.evidence as any)?.ca_sos;
-  const sosFilingDate = evidenceSos?.initial_filing_date;
+  // `initial_filing_date` is one shape the SOS lane can emit, and not the one it
+  // usually does. A Statement of Information payload dates itself at
+  // `documents[].filed_date`, which `scripts/utils/evidence_dates` already
+  // hoists to the canonical `source_event_date` on write — the same contract
+  // every other source here reads. Requiring the one bespoke field meant a lead
+  // with a perfectly good, explicitly-typed SOS filing date rendered no dot at
+  // all: Seapot carries source_event_date 2026-04-28, type "filing", field
+  // "documents[].filed_date", and no `initial_filing_date` key whatsoever.
+  //
+  // Metadata date types (a deadline, a validity window, an appeal period) are
+  // excluded here for the same reason they are excluded from the planning
+  // block: they are administrative windows, not things that happened.
+  const sosDateType = normalizedToken(evidenceSos?.source_event_date_type);
+  const sosFilingDate =
+    evidenceSos?.initial_filing_date ??
+    (METADATA_DATE_TYPES.has(sosDateType) ? null : evidenceSos?.source_event_date) ??
+    evidenceSos?.filed_date ??
+    evidenceSos?.filing_date;
   const sosStatus = evidenceSos?.status;
 
   // SOS Filing - only if date exists
