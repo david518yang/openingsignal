@@ -1,5 +1,6 @@
 import type { Restaurant } from "@/lib/api";
 import { EvidenceFeed } from "@/components/detail-panel/EvidenceFeed";
+import { RestaurantTimeline } from "@/components/RestaurantTimeline";
 import data from "./examples.json";
 
 type Example = {
@@ -130,7 +131,10 @@ export default function EvidenceGalleryPage({
                 </div>
               </div>
 
-              <div className="py-3">
+              <div className="space-y-4 py-3">
+                <div className="px-3 md:px-4">
+                  <RestaurantTimeline restaurant={example.restaurant} />
+                </div>
                 <EvidenceFeed restaurant={example.restaurant} />
               </div>
             </article>
