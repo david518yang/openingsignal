@@ -12,6 +12,8 @@
  * search/landing page so the user at least lands somewhere useful.
  */
 
+import { portalLabel } from "@/components/detail-panel/evidenceSourceBuckets";
+
 type Json = Record<string, unknown>;
 
 function asString(v: unknown): string | null {
@@ -308,8 +310,20 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
  *  change here, which the per-city `case` arms below could never do.
  *
  *  Those arms stay for rows written before the stamp existed. They are a
- *  backstop, not the path. */
-export function sourceLabel(source: string, record?: Json | null): string {
+ *  backstop, not the path.
+ *
+ *  Only 10% of prod evidence carries the stamp today, so most rows reach the
+ *  bottom of the switch. That default used to hand back the scraper's own slug
+ *  with the underscores swapped for spaces, which is how a paying customer came
+ *  to read "View on serper name web", "View on health plan check" and "View on
+ *  google maps:scc overlay 20260724". `portalLabel` already knows how to name
+ *  the place a record lives — the link URL included — so the default asks it
+ *  instead of inventing a second, worse answer. */
+export function sourceLabel(
+  source: string,
+  record?: Json | null,
+  url?: string | null
+): string {
   const stamped = asString(record?.agency);
   if (stamped) return stamped;
 
@@ -426,6 +440,6 @@ export function sourceLabel(source: string, record?: Json | null): string {
     case "pv_blogs": return "Blog";
     case "web_research": return "Web Search";
     case "web_search": return "Web Search";
-    default: return source.replace(/_/g, " ");
+    default: return portalLabel(source, record as Record<string, unknown> | null, url);
   }
 }

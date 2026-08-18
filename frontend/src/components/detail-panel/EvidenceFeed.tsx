@@ -3664,7 +3664,9 @@ function sourceHeaderLink(
 ): EvidenceHeaderLink | null {
   const url = sourceRecordUrl(source, record ?? null);
   if (!url) return null;
-  const txt = label ?? sourceLabel(source, record);
+  // The link's own host is the best answer to "where does this record live":
+  // a Serper-fetched row pointing at yelp.com is Yelp, not "serper name web".
+  const txt = label ?? sourceLabel(source, record, url);
   return {
     url,
     label: `View on ${txt}`,
