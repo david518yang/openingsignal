@@ -1,6 +1,6 @@
 -- Product engagement events (lead views, outbound clicks, newsletter landings).
--- Written by /api/analytics/events with the service role. The admin map and
--- /admin/engagement read openingsignal_admin_engagement*.
+-- Written by /api/analytics/events with the service role. The admin map
+-- reads openingsignal_admin_engagement*.
 
 CREATE TABLE IF NOT EXISTS public.user_engagement_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -44,7 +44,7 @@ CREATE INDEX IF NOT EXISTS idx_user_engagement_events_campaign_created
 ALTER TABLE public.user_engagement_events ENABLE ROW LEVEL SECURITY;
 
 COMMENT ON TABLE public.user_engagement_events IS
-'Customer product engagement (lead views, link clicks, newsletter UTMs). RLS has no public policies; API routes write with the service role. Admin reads via openingsignal_admin_engagement views.';
+'Customer product engagement (lead views, link clicks, newsletter UTMs). RLS has no public policies; API routes write with the service role. The admin map reads openingsignal_admin_engagement views.';
 
 CREATE OR REPLACE VIEW public.openingsignal_admin_engagement AS
 SELECT

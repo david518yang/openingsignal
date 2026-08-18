@@ -40,7 +40,6 @@ import {
   X,
   Settings,
   LogOut,
-  Activity,
   Store,
   RefreshCw,
   Bookmark,
@@ -1987,17 +1986,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           avatarUrl={userAvatarUrl}
           className={isMobile ? "h-11 w-11" : "h-12 w-12"}
           items={[
-            ...(userTier === "admin"
-              ? [
-                  {
-                    label: "Engagement",
-                    icon: Activity,
-                    onSelect: () => {
-                      router.push("/admin/engagement");
-                    },
-                  },
-                ]
-              : []),
             {
               label: "Settings",
               icon: Settings,
