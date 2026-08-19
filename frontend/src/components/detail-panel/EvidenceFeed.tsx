@@ -927,7 +927,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // Portals store machine tokens (`plan_check`) in the same columns as human
   // labels, and a qualifier the headline already stated is noise.
   const chips = rawChips
-    .map((chip) => ({ ...chip, label: formatSnakeCaseLabel(chip.label) }))
+    .map((chip) => ({ ...chip, label: formatSnakeCaseLabel(chip.label) ?? chip.label }))
     .filter((chip) => !alreadySaid(chip.label, item.title, headline.text));
   const date = railDate(item.date);
   const ink = recencyInk(item.date);
@@ -1612,7 +1612,7 @@ function normalizeBucketedRecord(
 
   const kind = lookupAlias(fields, aliases.kind);
   const chips = compactRegulatoryChips([
-    kind ? { label: formatSnakeCaseLabel(kind), tone: "slate" } : null,
+    kind ? { label: formatSnakeCaseLabel(kind) ?? kind, tone: "slate" } : null,
     record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
     record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
   ]);
