@@ -5,6 +5,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** Strip trailing slashes so `${origin}/path` never becomes `https://host//path`. */
+export function normalizePublicOrigin(url: string | null | undefined): string {
+  return (url ?? "").trim().replace(/\/+$/, "");
+}
+
 /**
  * Public app base URL used for absolute redirects (OAuth/email links, etc).
  *
@@ -31,12 +36,7 @@ export function getPublicAppUrl(): string {
   }
 
   // Server-side fallback only
-  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (envUrl) {
-    return envUrl.replace(/\/+$/, "");
-  }
-
-  return "";
+  return normalizePublicOrigin(process.env.NEXT_PUBLIC_APP_URL);
 }
 
 /**

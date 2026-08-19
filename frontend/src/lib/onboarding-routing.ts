@@ -117,3 +117,29 @@ export function getPostAuthRedirect(
 ): "/onboarding/survey" | "/pricing" | "/welcome" | "/restaurantmap" {
   return getPostAuthRedirectResult(profile).destination;
 }
+
+export function buildCheckoutQuery(input: {
+  intent?: string | null;
+  plan?: string | null;
+  billingCycle?: string | null;
+  seats?: string | null;
+}): string {
+  const params = new URLSearchParams({
+    intent: input.intent || "trial",
+    plan: input.plan || "pro",
+  });
+
+  if (input.billingCycle === "annual") {
+    params.set("billingCycle", input.billingCycle);
+  }
+
+  if (input.seats) {
+    params.set("seats", input.seats);
+  }
+
+  return params.toString();
+}
+
+export function onboardingSurveyHref(query: string): string {
+  return query ? `/onboarding/survey?${query}` : "/onboarding/survey";
+}

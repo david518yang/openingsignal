@@ -4,6 +4,7 @@ import Mixpanel from "mixpanel";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { normalizePublicOrigin } from "@/lib/utils";
 import {
   isClaimableReferralStatus,
   isReferralToken,
@@ -126,9 +127,9 @@ export async function POST(req: NextRequest) {
     // Prefer the configured public app URL (stable in production environments),
     // otherwise fall back to the request origin.
     const origin =
-      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-      req.headers.get("origin") ||
-      req.nextUrl.origin;
+      normalizePublicOrigin(process.env.NEXT_PUBLIC_APP_URL) ||
+      normalizePublicOrigin(req.headers.get("origin")) ||
+      normalizePublicOrigin(req.nextUrl.origin);
 
     const successPath =
       tier === "team" ? "/checkout/success/team" : "/checkout/success";

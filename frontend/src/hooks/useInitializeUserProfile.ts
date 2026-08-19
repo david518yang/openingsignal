@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { isReferralToken } from "@/lib/referrals";
+import { getAttributionProperties } from "@/lib/mixpanel";
 
 /**
  * Hook: Initialize user profile in Supabase after signup
@@ -92,6 +93,8 @@ export async function initializeUserProfile(
       return;
     }
 
+    const attribution = getAttributionProperties();
+
     // Call Next.js Route Handler to initialize profile
     const response = await fetch("/api/users/init-profile", {
       method: "POST",
@@ -102,6 +105,9 @@ export async function initializeUserProfile(
       body: JSON.stringify({
         user_id: userId,
         email: email,
+        utm_source: attribution.utm_source,
+        utm_medium: attribution.utm_medium,
+        utm_campaign: attribution.utm_campaign,
       }),
     });
 

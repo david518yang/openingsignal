@@ -3,7 +3,9 @@
 import { Suspense, useLayoutEffect } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
+  buildCheckoutQuery,
   getPostAuthRedirectResult,
+  onboardingSurveyHref,
   type OnboardingProfileSnapshot,
 } from "@/lib/onboarding-routing";
 import { useEffect, useState } from "react";
@@ -50,10 +52,21 @@ function SignUpContent() {
     }
   };
 
+  const checkoutQuery = buildCheckoutQuery({
+    intent: searchParams.get("intent"),
+    plan: searchParams.get("plan"),
+    billingCycle: searchParams.get("billingCycle"),
+    seats: searchParams.get("seats"),
+  });
+
   // Function to determine redirect after sign-up
   const handlePostSignupRedirect = async (profile: OnboardingProfileSnapshot | null) => {
     const { destination } = getPostAuthRedirectResult(profile);
-    router.replace(destination);
+    router.replace(
+      destination === "/onboarding/survey"
+        ? onboardingSurveyHref(checkoutQuery)
+        : destination
+    );
   };
 
   useEffect(() => {
@@ -85,7 +98,7 @@ function SignUpContent() {
           .from("profiles")
           .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
           .eq("user_id", session.user.id)
-          .single();
+          .maybeSingle();
 
         await handlePostSignupRedirect(profile);
         // Don't set isChecking to false - keep showing loading while redirecting
@@ -124,7 +137,7 @@ function SignUpContent() {
           .from("profiles")
           .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
           .eq("user_id", session.user.id)
-          .single();
+          .maybeSingle();
 
         await handlePostSignupRedirect(profile);
       }
@@ -133,7 +146,7 @@ function SignUpContent() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, [router, teamCode, unlockReason]);
+  }, [checkoutQuery, router, teamCode, unlockReason]);
 
   if (isChecking || unlockReason === undefined) {
     return <AuthLoading />;

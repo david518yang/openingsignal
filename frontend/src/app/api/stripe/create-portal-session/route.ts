@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient } from "@/lib/supabase-server";
+import { normalizePublicOrigin } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -28,9 +29,9 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
     const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-      req.headers.get("origin") ||
-      req.nextUrl.origin;
+      normalizePublicOrigin(process.env.NEXT_PUBLIC_APP_URL) ||
+      normalizePublicOrigin(req.headers.get("origin")) ||
+      normalizePublicOrigin(req.nextUrl.origin);
     const returnUrl =
       (body?.return_url as string | undefined) || `${baseUrl}/settings`;
 

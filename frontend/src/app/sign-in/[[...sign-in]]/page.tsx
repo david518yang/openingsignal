@@ -52,7 +52,7 @@ export default function SignInPage() {
         "tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at, subscription_cancel_at"
       )
       .eq("user_id", session.user.id)
-      .single();
+      .maybeSingle();
 
     const { destination } = getPostAuthRedirectResult(profile);
     router.replace(resolveDestination(destination));

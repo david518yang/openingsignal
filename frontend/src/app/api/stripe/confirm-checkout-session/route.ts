@@ -93,6 +93,7 @@ export async function POST(req: NextRequest) {
         typeof session.subscription === "string" ? session.subscription : null;
       let billingCycle = metadataBilling;
       let subscriptionStatus: string | null = null;
+      let trialEndAt: string | null = null;
 
       if (subscriptionId) {
         try {
@@ -103,6 +104,9 @@ export async function POST(req: NextRequest) {
             billingCycle = "annual";
           } else if (interval === "month") {
             billingCycle = "monthly";
+          }
+          if (subscription.trial_end) {
+            trialEndAt = new Date(subscription.trial_end * 1000).toISOString();
           }
         } catch (err) {
           console.error("Failed to fetch Stripe subscription:", err);
@@ -117,6 +121,7 @@ export async function POST(req: NextRequest) {
         stripe_subscription_id: subscriptionId,
         billing_cycle: confirmed ? billingCycle : null,
         subscription_status: subscriptionStatus,
+        trial_end_at: trialEndAt,
       };
 
       // First, try to update existing profile
