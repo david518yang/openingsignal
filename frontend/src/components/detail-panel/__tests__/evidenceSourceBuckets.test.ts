@@ -81,6 +81,8 @@ const PROD_SOURCE_BUCKETS: ReadonlyArray<[string, EvidenceBucket]> = [
   ["tavily", "web_presence"],
 
   ["public_records", "other"],
+  ["opening_confirmation", "health_permit"],
+  ["sunbiz", "business_entity"],
 ];
 
 describe("bucketForSource", () => {
@@ -432,6 +434,7 @@ describe("bucketed alias resolution over a real tn_abc payload", () => {
     assert.equal(lookupAliasRaw(index, aliases.identifier), "LBDWIO-DAV-2615861");
     assert.equal(lookupAliasRaw(index, aliases.status), "Active");
     assert.equal(lookupAliasRaw(index, aliases.date), "2026-05-13T16:27:49.663");
+    assert.equal(lookupAliasRaw(index, aliases.kind), "Liquor by the Drink");
   });
 
   test("the resolved date is renderable", () => {
@@ -476,6 +479,23 @@ describe("BUCKET_ROW_KEYS", () => {
     assert.equal(records.length, 2);
     assert.equal(records[0].title, "First");
     assert.equal(records[0].source, "some_portal");
+  });
+
+  test("EnerGov plans[] unwraps into filing rows", () => {
+    const records = collectBucketRecords({
+      scraped_at: "2026-08-06T15:30:02Z",
+      plans: [
+        {
+          case_number: "CUP-2026-0024",
+          case_type: "Conditional Use Permit",
+          apply_date: "2026-08-05",
+        },
+      ],
+    });
+    assert.equal(records.length, 1);
+    assert.equal(records[0].case_number, "CUP-2026-0024");
+    assert.equal(records[0].apply_date, "2026-08-05");
+    assert.equal(records[0].plans, undefined);
   });
 });
 
