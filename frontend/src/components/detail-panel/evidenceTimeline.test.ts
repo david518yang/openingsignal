@@ -179,6 +179,17 @@ describe("bucketed timeline events", () => {
     assert.equal(events[0].kind, "Limited Service License");
   });
 
+  it("dates a TABC row from the unqualified `date` field", () => {
+    const events = collectBucketedTimelineEvents({
+      tabc_accela_applications: {
+        "record number": "LBDLSR-DAV-1",
+        date: "06/02/2026",
+      },
+    });
+    assert.equal(events.length, 1);
+    assert.match(events[0].date, /2026-06-02|06\/02\/2026/);
+  });
+
   it("unwraps TN ABC camelCase license_rows", () => {
     const events = collectBucketedTimelineEvents({
       tn_abc_rlps_licenses: {

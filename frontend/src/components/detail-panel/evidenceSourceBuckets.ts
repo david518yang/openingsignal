@@ -314,6 +314,9 @@ const COMMON_DATE_ALIASES = [
   "published_at",
   "opening_date",
   "scraped_at",
+  // Last resort: TABC Accela and a few other Accela tenants name the event
+  // field `date` with no qualifier. Kept last so it cannot outrank issue/file.
+  "date",
 ];
 
 /** The backend's authored one-line summary of a row. Leads every description
