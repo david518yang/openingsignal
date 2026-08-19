@@ -12,7 +12,7 @@
  * of the keys they already read, so the two cannot double-count a filing.
  */
 
-import { filingHeadline } from "@/lib/evidence-phrasing";
+import { compactMoney, filingHeadline } from "@/lib/evidence-phrasing";
 import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 import {
   aliasesForBucket,
@@ -24,6 +24,7 @@ import {
   isPlainRecord,
   lookupAliasRaw,
   lowercaseFieldIndex,
+  portalLabel,
   BUCKET_LABEL,
   type EvidenceBucket,
 } from "@/components/detail-panel/evidenceSourceBuckets";
@@ -106,10 +107,16 @@ export interface BucketedTimelineEvent {
   bucket: EvidenceBucket;
   source: string;
   label: string;
-  /** Parseable date used for sorting and relative age. */
+  /** Parseable date used for sorting. Displayed as a full calendar date. */
   date: string;
   identifier?: string | null;
   status?: string | null;
+  /** Permit / licence / case type as the portal named it. */
+  kind?: string | null;
+  /** Job cost, when the filing carries one. */
+  valuation?: string | null;
+  /** Issuing portal / agency, for the source line. */
+  portal?: string | null;
   note?: string | null;
   href?: string;
 }
@@ -150,6 +157,59 @@ function eventFingerprint(event: BucketedTimelineEvent): string {
   return [event.label, event.identifier ?? "", event.date, event.href ?? ""].join("|");
 }
 
+/** Codes and tokens that are not worth a line on the rail. */
+function humanizeKind(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed || /^unknown$/i.test(trimmed)) return null;
+  // Machine tokens: CACT, BBPERMIT, CAF31A203, plan_check.
+  if (!/[a-z]/.test(trimmed) && !/\s/.test(trimmed) && trimmed.length <= 16) {
+    return null;
+  }
+  if (/_/.test(trimmed) && trimmed === trimmed.toLowerCase()) {
+    return trimmed
+      .split(/[_-]+/)
+      .filter(Boolean)
+      .map((token) => token.charAt(0).toUpperCase() + token.slice(1))
+      .join(" ");
+  }
+  return trimmed;
+}
+
+function formatIdentifier(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+}
+
+/**
+ * The facts a rep reads under a timeline title: record number, what kind of
+ * filing it is, job size, residual status. Portal lives on its own line.
+ */
+export function buildTimelineDetail(parts: {
+  identifier?: string | null;
+  kind?: string | null;
+  valuation?: string | null;
+  status?: string | null;
+}): string | undefined {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of [
+    formatIdentifier(parts.identifier ?? null),
+    humanizeKind(parts.kind ?? null),
+    parts.valuation ?? null,
+    parts.status?.trim() || null,
+  ]) {
+    if (!part) continue;
+    const key = part.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(part);
+  }
+  return out.length ? out.join(" · ") : undefined;
+}
+
 /**
  * Dated official filings from every evidence key the hand-written timeline
  * extractors do not already own.
@@ -184,7 +244,10 @@ export function collectBucketedTimelineEvents(
       const status = lookupDisplay(fields, aliases.status);
       const identifier = lookupDisplay(fields, aliases.identifier);
       const description = lookupDisplay(fields, aliases.description);
+      const kind = humanizeKind(lookupDisplay(fields, aliases.kind));
+      const valuation = compactMoney(lookupAliasRaw(fields, aliases.valuation));
       const headline = filingHeadline(BUCKET_LABEL[bucket], status);
+      const portal = portalLabel(key, record, url);
 
       const event: BucketedTimelineEvent = {
         id: `bucket-${base}-${index}-${identifier ?? date}`,
@@ -194,6 +257,9 @@ export function collectBucketedTimelineEvents(
         date,
         identifier,
         status: headline.residualStatus,
+        kind,
+        valuation,
+        portal: portal && portal !== headline.text ? portal : null,
         note: description && description.length > 8 ? description : null,
         href: url ?? undefined,
       };

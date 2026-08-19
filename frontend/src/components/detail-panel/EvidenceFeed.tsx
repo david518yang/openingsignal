@@ -1610,11 +1610,9 @@ function normalizeBucketedRecord(
   // twice reads as two facts.
   const address = rawAddress && rawAddress === headline ? null : rawAddress;
 
+  const kind = lookupAlias(fields, aliases.kind);
   const chips = compactRegulatoryChips([
-    record.permit_type ? { label: String(record.permit_type), tone: "slate" } : null,
-    record.license_type ? { label: String(record.license_type), tone: "slate" } : null,
-    record.business_type ? { label: String(record.business_type), tone: "slate" } : null,
-    record.record_type ? { label: String(record.record_type), tone: "slate" } : null,
+    kind ? { label: formatSnakeCaseLabel(kind), tone: "slate" } : null,
     record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
     record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
   ]);

@@ -9,11 +9,12 @@ import {
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
-import { evidenceAge } from "@/lib/evidence-phrasing";
 import {
+  buildTimelineDetail,
   collectBucketedTimelineEvents,
   type BucketedTimelineEvent,
 } from "@/components/detail-panel/evidenceTimeline";
+import { getEvidenceTheme } from "@/components/detail-panel/evidenceThemes";
 import {
   FileText,
   HardHat,
@@ -36,12 +37,16 @@ interface TimelineEvent {
   id: string;
   label: string;
   date: string;
-  /** Original parseable date, when we have one — used for relative age. */
+  /** Original parseable date, when we have one — used for sorting. */
   isoDate?: string;
   detail?: string;
   /** The record's own sentence — permit scope of work, filing purpose. */
   note?: string;
+  /** Issuing portal / agency, when it adds something the title does not. */
+  sourceLabel?: string;
   icon: React.ComponentType<{ className?: string }>;
+  /** Evidence source or bucket key, used to colour the icon tile. */
+  themeType?: string;
   // completed/recent = done · upcoming = dated future occurrence · pending =
   // real in-progress evidence (e.g. ABC application pending).
   // Synthetic pipeline placeholders are NOT timeline events.
@@ -269,16 +274,38 @@ function toTimelineEvent(event: BucketedTimelineEvent, now: number): TimelineEve
     label: event.label,
     date: formatTimelineDate(event.date),
     isoDate: event.date,
-    detail: event.identifier
-      ? event.status
-        ? `${event.identifier} · ${event.status}`
-        : event.identifier
-      : event.status ?? undefined,
+    detail: buildTimelineDetail({
+      identifier: event.identifier,
+      kind: event.kind,
+      valuation: event.valuation,
+      status: event.status,
+    }),
     note: event.note ?? undefined,
+    sourceLabel: event.portal ?? undefined,
     icon: BUCKET_TIMELINE_ICONS[event.bucket] ?? ScrollText,
+    themeType: event.source,
     status: bucketedEventStatus(event, now),
     href: event.href,
   };
+}
+
+function themeTypeForIcon(icon: TimelineEvent["icon"]): string {
+  if (icon === Wine) return "abc_license";
+  if (icon === HardHat) return "building_permit";
+  if (icon === HeartPulse) return "health_inspection";
+  if (icon === Gavel) return "la_city_planning_case";
+  if (icon === ClipboardCheck) return "plan_check";
+  if (icon === FileText) return "ca_sos";
+  if (icon === ScrollText) return "fbn_filing";
+  if (icon === Store) return "business_license";
+  if (icon === Calendar) return "opening_analysis";
+  if (icon === Newspaper) return "press_coverage";
+  if (icon === Instagram) return "instagram";
+  if (icon === MapPin) return "google_maps";
+  if (icon === Building2) return "burbank_econdev";
+  if (icon === Briefcase) return "job_postings";
+  if (icon === MessageSquare) return "media_feed";
+  return "other";
 }
 
 function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
@@ -1407,7 +1434,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
 
   return (
     <div className={cn(className)}>
-      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+      <div className="mb-3 flex items-baseline justify-between gap-3">
         <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
           Timeline
         </h3>
@@ -1416,85 +1443,99 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
         </span>
       </div>
 
-      <div>
-        {events.map((event) => {
-          const Icon = event.icon;
-          const age = evidenceAge(event.isoDate ?? event.date);
-          const mark =
-            event.status === "pending" || event.status === "upcoming"
-              ? "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200/80"
-              : event.status === "recent"
-                ? "bg-[hsl(var(--brand))]/12 text-[hsl(var(--brand))] ring-1 ring-inset ring-[hsl(var(--brand))]/25"
-                : "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200";
-          const ageLabel = age?.short ?? (event.date && !/^\d/.test(event.date) ? event.date : null);
+      <div className="relative">
+        {events.length > 1 && (
+          <div
+            className="absolute left-4 top-5 bottom-5 w-px bg-slate-200"
+            aria-hidden
+          />
+        )}
 
-          const inner = (
-            <div className="grid grid-cols-[1.375rem_minmax(0,1fr)] gap-x-2.5">
-              <div className="relative">
-                <span
-                  className={cn(
-                    "flex h-[1.375rem] w-[1.375rem] items-center justify-center rounded-[5px]",
-                    mark
-                  )}
+        <div className="space-y-4">
+          {events.map((event) => {
+            const Icon = event.icon;
+            const theme = getEvidenceTheme(
+              event.themeType ?? themeTypeForIcon(event.icon)
+            );
+            const dateColor =
+              event.status === "pending" || event.status === "upcoming"
+                ? "text-amber-700"
+                : event.status === "recent"
+                  ? "text-blue-700"
+                  : "text-slate-500";
+
+            const inner = (
+              <>
+                <div
+                  className="relative z-10 flex h-8 w-8 flex-none items-center justify-center rounded-lg ring-1 ring-inset ring-black/5"
+                  style={{
+                    backgroundColor: theme.iconBg,
+                    color: theme.iconColor,
+                  }}
                 >
-                  <Icon className="h-[11px] w-[11px]" />
-                </span>
-                <span
-                  className="absolute left-1/2 top-[1.5rem] bottom-[-0.5rem] w-px -translate-x-1/2 bg-slate-200 group-last:hidden"
-                  aria-hidden
-                />
-              </div>
-              <div className="min-w-0 pb-2.5 group-last:pb-0">
-                <div className="flex items-baseline gap-2">
-                  <p
-                    className={cn(
-                      "min-w-0 flex-1 truncate text-[12.5px] leading-[1.35] text-slate-900",
-                      event.status === "recent" || event.status === "completed"
-                        ? "font-semibold"
-                        : "font-medium"
-                    )}
-                  >
-                    {event.label}
-                  </p>
-                  {ageLabel && (
-                    <time
-                      className="flex-none text-[10px] font-medium tabular-nums text-slate-400"
-                      title={event.date}
+                  <Icon className="h-4 w-4" />
+                </div>
+
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <p
+                      className={cn(
+                        "min-w-0 text-sm leading-snug text-slate-900",
+                        event.status === "recent" || event.status === "completed"
+                          ? "font-semibold"
+                          : "font-medium"
+                      )}
                     >
-                      {ageLabel}
-                    </time>
+                      {event.label}
+                    </p>
+                    {event.date && (
+                      <time
+                        className={cn(
+                          "flex-none whitespace-nowrap text-sm tabular-nums",
+                          dateColor
+                        )}
+                        dateTime={event.isoDate}
+                      >
+                        {event.date}
+                      </time>
+                    )}
+                  </div>
+                  {event.detail && (
+                    <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500">
+                      {event.detail}
+                    </p>
+                  )}
+                  {event.note && (
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500">
+                      {event.note}
+                    </p>
+                  )}
+                  {event.sourceLabel && (
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-400">
+                      {event.sourceLabel}
+                    </p>
                   )}
                 </div>
-                {event.detail && (
-                  <p className="truncate text-[11px] leading-[1.35] text-slate-500">
-                    {event.detail}
-                  </p>
-                )}
-                {event.note && (
-                  <p className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-slate-500">
-                    {event.note}
-                  </p>
-                )}
-              </div>
-            </div>
-          );
+              </>
+            );
 
-          return event.href ? (
-            <a
-              key={event.id}
-              href={event.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group block rounded-sm transition-colors hover:bg-slate-50/80"
-            >
-              {inner}
-            </a>
-          ) : (
-            <div key={event.id} className="group">
-              {inner}
-            </div>
-          );
-        })}
+            return event.href ? (
+              <a
+                key={event.id}
+                href={event.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="relative flex items-start gap-3 -mx-1 rounded-md px-1 py-0.5 transition-colors hover:bg-slate-50"
+              >
+                {inner}
+              </a>
+            ) : (
+              <div key={event.id} className="relative flex items-start gap-3">
+                {inner}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

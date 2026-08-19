@@ -81,7 +81,7 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["alcohol_license", /(^|_)abc(_|$)|abc_licen|liquor|tabc|rlps|beer.?(permit|board)|alcohol/],
   [
     "health_permit",
-    /health.?inspection|health.?permit|(^|_)deh(q)?(_|$)|environmental.?health|(^|_)ehd?(_|$)|county.?health|food.?facility/,
+    /health.?inspection|health.?permit|(^|_)deh(q)?(_|$)|environmental.?health|(^|_)ehd?(_|$)|county.?health|food.?facility|opening.?confirm|opening.?inspection/,
   ],
   // Ahead of the permit rule: `planning_sign_permits` is a storefront-signage
   // case the planning desk publishes, not a building permit, and the generic
@@ -96,7 +96,7 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
     /planning|entitlement|ceqa|discretionary|(^|_)cup(_|$)|(^|_)cub(_|$)|land.?use|sign.?permit|hearing|decision_letter|zoning/,
   ],
   ["business_license", /business.?licen|bizlic|(^|_)hdl(_|$)|primeweb|business.?portal|new.?business/],
-  ["business_entity", /(^|_)sos(_|$)|secretary|(^|_)fbn(_|$)|fictitious|business.?(filings|registration)/],
+  ["business_entity", /(^|_)sos(_|$)|secretary|(^|_)fbn(_|$)|fictitious|business.?(filings|registration)|sunbiz|bizprofile/],
   ["economic_program", /grant|econdev|award|storefront/],
   ["tenant_directory", /directory|commercial_real_estate|retail_tenant|leasing|(^|_)locations(_|$)/],
   ["press_media", /media_feed|press|substack|news|blog|whatnow|guru|scene|lifestyles|journal|patch/],
@@ -274,6 +274,10 @@ export interface BucketFieldAliases {
   actorLabel: string;
   /** The venue's own number as the AGENCY recorded it. */
   phone: string[];
+  /** Permit / licence / case type as the portal named it. */
+  kind: string[];
+  /** Job cost / construction valuation. */
+  valuation: string[];
 }
 
 const COMMON_DATE_ALIASES = [
@@ -287,6 +291,7 @@ const COMMON_DATE_ALIASES = [
   "application_date",
   "application_created_date",
   "applied_date",
+  "apply_date",
   "submitted_date",
   "received_date",
   "date_received",
@@ -294,6 +299,9 @@ const COMMON_DATE_ALIASES = [
   "file_date",
   "filing_date",
   "date_entered",
+  "event_date",
+  "new_dba_date",
+  "organization_date",
   // Accela record lifecycle and hearing outcomes — the only dates several
   // planning payloads carry (`planning` publishes open_date/close_date on 96
   // and 85 rows respectively).
@@ -354,6 +362,10 @@ const BASE_ALIASES: BucketFieldAliases = {
     "application_number",
     "app_number",
     "filing_number",
+    "permit_or_license_number",
+    "organization_number",
+    "rlps_id",
+    "rlps id",
   ],
   // `result` singular is Santa Clara County's inspection outcome column; only
   // the plural was listed, so every SCC inspection rendered without its result.
@@ -376,6 +388,38 @@ const BASE_ALIASES: BucketFieldAliases = {
   phone: [
     "phone_number", "phone", "business_phone", "owner_phone", "contact_phone",
     "telephone", "phone_no", "primary_phone", "permit_owner",
+  ],
+  // Human labels first, then codes. Nashville publishes Permit_Type_Description
+  // beside a machine Per_Ty; TABC Accela uses "rlps record type"; TN ABC uses
+  // camelCase licenseType. Stripped-key lookup matches all three spellings.
+  kind: [
+    "permit_subtype_description",
+    "permit_type_description",
+    "permit_type_desc",
+    "rlps_record_type",
+    "rlps record type",
+    "license_type_label",
+    "license_type",
+    "license_sub_type",
+    "business_type",
+    "case_type",
+    "record_type",
+    "record type",
+    "record_subtype",
+    "permit_sub_type",
+    "permit_type",
+    "trade",
+    "workclass",
+    "company_type",
+  ],
+  valuation: [
+    "const_cost",
+    "contract_value",
+    "valuation",
+    "project_valuation",
+    "estimated_value",
+    "job_value",
+    "award_amount",
   ],
 };
 
@@ -526,6 +570,10 @@ export const BUCKET_ROW_KEYS = [
   // A health portal's inspection list. The most recent visit is the fact a
   // reader wants, and it lives here on the SF myhealthdepartment payloads.
   "permit_history", "inspections",
+  // EnerGov / Tyler Self-Service planning cases wrap the filing in `plans`.
+  // Sampled 2026-08-19: `planning` payloads from tustin_energov carry
+  // case_number / apply_date / description only inside that array.
+  "plans",
 ];
 
 /**

@@ -48,6 +48,8 @@ function resolvedFields(source: string, payload: Record<string, unknown>): strin
       description: aliases.description,
       actor: aliases.actor,
       phone: aliases.phone,
+      kind: aliases.kind,
+      valuation: aliases.valuation,
     })) {
       const value = lookupAliasRaw(index, keys as string[]);
       if (value !== undefined && value !== null && String(value).trim() !== "") {
