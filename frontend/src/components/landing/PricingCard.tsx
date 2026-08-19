@@ -25,6 +25,8 @@ interface PricingCardProps {
   currentBillingCycle?: "monthly" | "annual" | null;
   subscriptionStatus?: string | null;
   onManageSubscription?: () => void;
+  /** Logged-in individual checkout: start a 30-day trial instead of Calendly. */
+  onCheckout?: () => void;
 }
 
 type PlanDetail = {
@@ -115,6 +117,7 @@ export default function PricingCard({
   currentBillingCycle,
   subscriptionStatus,
   onManageSubscription,
+  onCheckout,
   isFeatured = false,
 }: PricingCardProps) {
   const tierData = tiers[tier];
@@ -293,6 +296,15 @@ export default function PricingCard({
             className="w-full rounded-[0.7rem] border-[#d8d0c3] bg-white py-2 text-sm font-semibold text-[#353c35] hover:bg-[#fbf8f2]"
           >
             {loading ? "..." : planChangeLabel}
+          </Button>
+        ) : onCheckout ? (
+          <Button
+            type="button"
+            onClick={onCheckout}
+            disabled={loading}
+            className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
+          >
+            {loading ? "..." : `Start ${tierData.name} trial`}
           </Button>
         ) : (
           <Button

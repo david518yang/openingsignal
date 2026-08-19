@@ -10,14 +10,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Loader2,
   MapPin,
-  Search,
 } from "lucide-react";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
@@ -47,9 +46,6 @@ type Option = {
   label: string;
   description?: string;
 };
-
-type CheckoutTier = "pro" | "max" | "team";
-type BillingCycle = "monthly" | "annual";
 
 type StepId =
   | "profile"
@@ -167,21 +163,6 @@ function parseResponseString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function normalizeCheckoutTier(value: string | null): CheckoutTier {
-  if (value === "max" || value === "team") return value;
-  return "pro";
-}
-
-function normalizeBillingCycle(value: string | null): BillingCycle {
-  return value === "annual" ? "annual" : "monthly";
-}
-
-function normalizeSeatCount(value: string | null): number {
-  const parsed = Number.parseInt(value ?? "", 10);
-  if (!Number.isFinite(parsed)) return 5;
-  return Math.max(5, Math.min(99, parsed));
-}
-
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type SurveyAnswers = {
@@ -258,11 +239,6 @@ function OptionGrid({
 
 function SurveyContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const intent = searchParams.get("intent") || "trial";
-  const plan = normalizeCheckoutTier(searchParams.get("plan"));
-  const billingCycle = normalizeBillingCycle(searchParams.get("billingCycle"));
-  const seats = normalizeSeatCount(searchParams.get("seats"));
   const captureStartedRef = useRef(false);
   // Guards the draft auto-submit so re-renders (or dev strict-mode double
   // effects) can't create duplicate survey submissions or checkout sessions.
@@ -324,7 +300,7 @@ function SurveyContent() {
     return true;
   })();
 
-  // Saves the survey to the API and continues to checkout (or the app for
+  // Saves the survey to the API and continues to plan choice (or the app for
   // users who already have access). Used by both the signed-in submit button
   // and the automatic resume after a pre-signup visitor creates an account.
   const submitAnswers = async (
@@ -333,9 +309,6 @@ function SurveyContent() {
     options: {
       hasAccess: boolean;
       directCheckout: boolean;
-      plan: CheckoutTier;
-      billingCycle: BillingCycle;
-      seats: number;
     },
   ) => {
     const response = await fetch("/api/onboarding/survey", {
@@ -351,8 +324,6 @@ function SurveyContent() {
         industry: answers.industries,
         lead_timing: answers.timings,
         zipcodes: answers.zipcodes,
-        intent,
-        plan: options.plan,
         source: options.directCheckout
           ? "direct_checkout_survey"
           : "pre_checkout_survey",
@@ -378,8 +349,6 @@ function SurveyContent() {
       zip_count: answers.zipcodes.length,
       industry_count: answers.industries.length,
       timing_count: answers.timings.length,
-      plan: options.plan,
-      intent,
     });
 
     if (options.hasAccess) {
@@ -387,62 +356,7 @@ function SurveyContent() {
       return;
     }
 
-    const ref =
-      typeof window !== "undefined"
-        ? localStorage.getItem("os_ref") || undefined
-        : undefined;
-
-    const checkoutResponse = await fetch("/api/stripe/create-checkout-session", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${activeSession.access_token}`,
-      },
-      body: JSON.stringify({
-        tier: options.plan,
-        billingCycle: options.billingCycle,
-        seats: options.plan === "team" ? options.seats : undefined,
-        ref,
-      }),
-    });
-
-    const checkoutData = await checkoutResponse.json().catch(() => ({}));
-
-    if (!checkoutResponse.ok) {
-      throw new Error(
-        typeof checkoutData?.error === "string"
-          ? checkoutData.error
-          : "Failed to create checkout session",
-      );
-    }
-
-    const { url, session_id: sessionId } = checkoutData as {
-      url?: string;
-      session_id?: string;
-    };
-
-    await trackEvent("Checkout Session Created Client", {
-      plan_tier: options.plan,
-      billing_cycle: options.billingCycle,
-      checkout_session_id: sessionId,
-      source: "pre_checkout_survey",
-      team_seats: options.plan === "team" ? options.seats : 1,
-    });
-
-    if (!url) {
-      throw new Error("Failed to redirect to checkout. Please try again.");
-    }
-
-    localStorage.removeItem("os_ref");
-
-    await trackEvent("Checkout Redirected", {
-      plan_tier: options.plan,
-      billing_cycle: options.billingCycle,
-      checkout_session_id: sessionId,
-      source: "pre_checkout_survey",
-    });
-
-    window.location.href = url;
+    router.push("/pricing");
   };
 
   useEffect(() => {
@@ -508,13 +422,10 @@ function SurveyContent() {
 
       if (profileComplete) {
         // Never let a leftover pre-signup draft overwrite answers a user
-        // already finished; and if they also have access, the survey has
-        // nothing left to collect — send them onward instead.
+        // already finished. Survey is done — send them to plan choice or the app.
         clearSurveyDraft();
-        if (paidAccess) {
-          router.replace(getPostAuthRedirect(profile));
-          return;
-        }
+        router.replace(getPostAuthRedirect(profile));
+        return;
       }
 
       const userMetadata = parseResponseObject(session.user.user_metadata);
@@ -556,15 +467,13 @@ function SurveyContent() {
             source: "onboarding_survey",
             email: session.user.email,
             page_path: "/onboarding/survey",
-            plan,
-            intent,
           }),
         }).catch(() => {});
       }
 
       // A complete pre-signup draft means the visitor already answered
       // everything before creating this account — submit it for them and
-      // continue straight to checkout instead of replaying the survey.
+      // continue to plan choice instead of replaying the survey.
       if (draft) {
         const draftZips = parseZipCodes(draft.zipCodes ?? "");
         const draftIndustries = parseStringArray(draft.industries);
@@ -594,9 +503,6 @@ function SurveyContent() {
               {
                 hasAccess: hasPaidAccess(profile),
                 directCheckout: profile?.unlimited_zipcodes === true,
-                plan: draft.plan ?? plan,
-                billingCycle: draft.billingCycle ?? billingCycle,
-                seats: draft.seats ?? seats,
               },
             );
           } catch (error) {
@@ -616,7 +522,7 @@ function SurveyContent() {
 
     void loadSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [billingCycle, intent, plan, router, seats]);
+  }, [router]);
 
   const buildDraft = (): SurveyDraft => ({
     email: email.trim(),
@@ -626,10 +532,6 @@ function SurveyContent() {
     zipCodes: zipCodes,
     industries: selectedIndustries,
     timings: selectedTimings,
-    intent,
-    plan,
-    billingCycle,
-    seats: plan === "team" ? seats : undefined,
   });
 
   const handleNext = () => {
@@ -647,8 +549,6 @@ function SurveyContent() {
           source: "pre_signup_survey",
           email: email.trim(),
           name: fullName.trim(),
-          plan,
-          intent,
           metadata: { job_position: jobPosition.trim(), pre_signup: true },
         });
       }
@@ -665,8 +565,6 @@ function SurveyContent() {
     if (!canSubmit) return;
 
     if (!session) {
-      // Warm-lead capture: persist the completed survey locally and record the
-      // lead before the visitor is asked to create an account.
       saveSurveyDraft(buildDraft());
       captureWarmLeadEvent({
         eventType: "trial.survey_completed",
@@ -674,14 +572,11 @@ function SurveyContent() {
         email: email.trim(),
         name: fullName.trim(),
         companyName: companyName.trim(),
-        plan,
-        intent,
         metadata: {
           job_position: jobPosition.trim(),
           zipcodes: parsedZips,
           industry: selectedIndustries,
           lead_timing: selectedTimings,
-          billing_cycle: billingCycle,
           pre_signup: true,
         },
       });
@@ -689,15 +584,8 @@ function SurveyContent() {
         zip_count: parsedZips.length,
         industry_count: selectedIndustries.length,
         timing_count: selectedTimings.length,
-        plan,
-        intent,
       });
-
-      const signupParams = new URLSearchParams({ intent, plan, billingCycle });
-      if (plan === "team") {
-        signupParams.set("seats", String(seats));
-      }
-      router.push(`/sign-up?${signupParams.toString()}`);
+      router.push("/sign-in");
       return;
     }
 
@@ -716,14 +604,11 @@ function SurveyContent() {
         {
           hasAccess: hasActiveAccess,
           directCheckout: isDirectCheckout,
-          plan,
-          billingCycle,
-          seats,
         },
       );
     } catch (error) {
       toast.error({
-        title: "Could not continue to checkout",
+        title: "Could not continue",
         description:
           error instanceof Error ? error.message : "Please try again in a moment.",
       });
@@ -917,7 +802,7 @@ function SurveyContent() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : !session ? (
                   <>
-                    Create my account
+                    Sign in
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : hasActiveAccess ? (
@@ -934,8 +819,8 @@ function SurveyContent() {
                   )
                 ) : (
                   <>
-                    Continue to checkout
-                    <Search className="h-4 w-4" />
+                    Choose a plan
+                    <ArrowRight className="h-4 w-4" />
                   </>
                 )}
               </Button>

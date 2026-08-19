@@ -32,19 +32,6 @@ export default function AuthCallbackClient() {
     const checkoutSessionId = callbackUrl.searchParams.get("session_id");
     const checkoutActivation =
       callbackUrl.searchParams.get("checkout") === "activate";
-    const intent = callbackUrl.searchParams.get("intent") || "trial";
-    const plan = callbackUrl.searchParams.get("plan") || "pro";
-    const checkoutParams = new URLSearchParams({ intent, plan });
-    const billingCycle = callbackUrl.searchParams.get("billingCycle");
-    const seats = callbackUrl.searchParams.get("seats");
-
-    if (billingCycle === "annual") {
-      checkoutParams.set("billingCycle", billingCycle);
-    }
-
-    if (seats) {
-      checkoutParams.set("seats", seats);
-    }
 
     const handleSessionRedirect = async (session: Session) => {
       // Detect new user: on first sign-up, created_at and last_sign_in_at are
@@ -112,11 +99,7 @@ export default function AuthCallbackClient() {
       // Honour deep-link redirect if user is fully onboarded
       const finalDestination =
         nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
-      router.replace(
-        finalDestination === "/onboarding/survey"
-          ? `${finalDestination}?${checkoutParams.toString()}`
-          : finalDestination
-      );
+      router.replace(finalDestination);
     };
 
     const handleCallback = async () => {

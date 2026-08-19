@@ -25,6 +25,7 @@ function PricingContent() {
   const { isPaid, userTier, billingCycle, subscriptionStatus } =
     usePaidStatus();
   const [loading, setLoading] = useState(false);
+  const [checkoutTier, setCheckoutTier] = useState<"pro" | "max" | null>(null);
   const [error, setError] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
@@ -167,6 +168,77 @@ function PricingContent() {
     }
   };
 
+  const handleStartCheckout = async (tier: "pro" | "max") => {
+    setLoading(true);
+    setCheckoutTier(tier);
+    setError("");
+
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        setError("Configuration error. Please try again later.");
+        setLoading(false);
+        setCheckoutTier(null);
+        return;
+      }
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) {
+        setError("Please sign in to start a trial.");
+        setLoading(false);
+        setCheckoutTier(null);
+        return;
+      }
+
+      const ref =
+        typeof window !== "undefined"
+          ? localStorage.getItem("os_ref") || undefined
+          : undefined;
+
+      const response = await fetch("/api/stripe/create-checkout-session", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tier,
+          billingCycle: isAnnual ? "annual" : "monthly",
+          ref,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(
+          typeof data.error === "string"
+            ? data.error
+            : "Failed to start checkout",
+        );
+        setLoading(false);
+        setCheckoutTier(null);
+        return;
+      }
+
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+
+      setError("Failed to start checkout");
+      setLoading(false);
+      setCheckoutTier(null);
+    } catch {
+      setError("An error occurred. Please try again.");
+      setLoading(false);
+      setCheckoutTier(null);
+    }
+  };
+
+  const showIndividualCheckout = isLoggedIn === true && !isPaid;
+
   // Render the static marketing page immediately. Cards default to logged-out
   // CTAs and update in place once auth resolves.
   return (
@@ -188,21 +260,34 @@ function PricingContent() {
 
           {/* Pricing Cards - Grid */}
           <div className="mt-8 overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
-            <div className="grid grid-cols-1 items-stretch md:grid-cols-3">
+            <div
+              className={
+                showIndividualCheckout
+                  ? "grid grid-cols-1 items-stretch md:grid-cols-2"
+                  : "grid grid-cols-1 items-stretch md:grid-cols-3"
+              }
+            >
               <PricingCard
                 tier="pro"
                 isAnnual={isAnnual}
-                loading={loading}
+                loading={loading && checkoutTier === "pro"}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
                 onManageSubscription={handleManageSubscription}
+                onCheckout={
+                  showIndividualCheckout
+                    ? () => {
+                        void handleStartCheckout("pro");
+                      }
+                    : undefined
+                }
               />
               <PricingCard
                 tier="max"
                 isAnnual={isAnnual}
-                loading={loading}
+                loading={loading && checkoutTier === "max"}
                 isFeatured={true}
                 featuredLabel="Most coverage"
                 isPaid={isPaid}
@@ -210,17 +295,26 @@ function PricingContent() {
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
                 onManageSubscription={handleManageSubscription}
+                onCheckout={
+                  showIndividualCheckout
+                    ? () => {
+                        void handleStartCheckout("max");
+                      }
+                    : undefined
+                }
               />
-              <PricingCard
-                tier="team"
-                isAnnual={isAnnual}
-                loading={loading}
-                isPaid={isPaid}
-                userTier={userTier}
-                currentBillingCycle={billingCycle}
-                subscriptionStatus={subscriptionStatus}
-                onManageSubscription={handleManageSubscription}
-              />
+              {showIndividualCheckout ? null : (
+                <PricingCard
+                  tier="team"
+                  isAnnual={isAnnual}
+                  loading={loading}
+                  isPaid={isPaid}
+                  userTier={userTier}
+                  currentBillingCycle={billingCycle}
+                  subscriptionStatus={subscriptionStatus}
+                  onManageSubscription={handleManageSubscription}
+                />
+              )}
             </div>
           </div>
 
