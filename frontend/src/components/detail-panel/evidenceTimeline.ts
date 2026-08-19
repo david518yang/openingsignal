@@ -32,7 +32,7 @@ import {
  *  social, listings, web) stay as evidence cards — they already have
  *  dedicated extractors when they are milestones, and dumping every Yelp
  *  scrape onto the rail would bury the permit that matters. */
-export const TIMELINE_BUCKETS: ReadonlySet<EvidenceBucket> = new Set([
+export const TIMELINE_BUCKETS: ReadonlySet<EvidenceBucket> = new Set<EvidenceBucket>([
   "plan_check",
   "alcohol_license",
   "health_permit",
