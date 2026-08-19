@@ -15,14 +15,13 @@ import {
   GOOGLE_OAUTH_QUERY_PARAMS,
 } from "@/lib/supabase-client";
 import { readSurveyDraft } from "@/lib/survey-draft";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
 import { useTrackOnMount } from "@/hooks/useTrackEvent";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
-import { buildCheckoutQuery, onboardingSurveyHref } from "@/lib/onboarding-routing";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -36,7 +35,6 @@ export function SignUpForm({
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -49,14 +47,7 @@ export function SignUpForm({
       setEmail((current) => current || draftEmail);
     }
   }, []);
-  const hasReferralRef = Boolean(searchParams.get("ref"));
-  const checkoutQuery = buildCheckoutQuery({
-    intent: searchParams.get("intent"),
-    plan: searchParams.get("plan"),
-    billingCycle: searchParams.get("billingCycle"),
-    seats: searchParams.get("seats"),
-  });
-  const onboardingHref = onboardingSurveyHref(checkoutQuery);
+  const onboardingHref = "/onboarding/survey";
 
   useTrackOnMount("Signup Form Viewed");
 
@@ -74,9 +65,7 @@ export function SignUpForm({
       }
 
       const appUrl = getPublicAppUrl();
-      const emailRedirectTo = appUrl
-        ? `${appUrl}/auth/callback?${checkoutQuery}`
-        : undefined;
+      const emailRedirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -141,9 +130,7 @@ export function SignUpForm({
       }
 
       const appUrl = getPublicAppUrl();
-      const redirectTo = appUrl
-        ? `${appUrl}/auth/callback?${checkoutQuery}`
-        : undefined;
+      const redirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -247,14 +234,12 @@ export function SignUpForm({
                   Sign up
                 </Button>
               </div>
-              {!hasReferralRef && (
-                <div className="text-center text-sm">
-                  Already have an account?{" "}
-                  <Link href="/sign-in" className="underline underline-offset-4">
-                    Sign in
-                  </Link>
-                </div>
-              )}
+              <div className="text-center text-sm">
+                Already have an account?{" "}
+                <Link href="/sign-in" className="underline underline-offset-4">
+                  Sign in
+                </Link>
+              </div>
             </div>
           </form>
         </CardContent>

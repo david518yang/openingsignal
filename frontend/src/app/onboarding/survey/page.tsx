@@ -10,31 +10,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Loader2,
   MapPin,
-  Search,
 } from "lucide-react";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import CompanySelect from "@/components/onboarding/CompanySelect";
-import SurveyPlanPicker from "@/components/onboarding/SurveyPlanPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
-import {
-  SELF_SERVE_CHECKOUT_PLANS,
-  parseSelfServePlan,
-  shouldOfferPlanChoice,
-  type BillingCycle,
-  type CheckoutTier,
-  type SelfServeCheckoutTier,
-} from "@/lib/checkout-plans";
 import {
   getPostAuthRedirect,
   hasCompletedTrialProfile,
@@ -62,8 +52,7 @@ type StepId =
   | "company"
   | "territory"
   | "industry"
-  | "timing"
-  | "plan";
+  | "timing";
 
 type Step = {
   id: StepId;
@@ -105,7 +94,7 @@ const TIMING_OPTIONS: Option[] = [
   },
 ];
 
-const BASE_STEPS: Step[] = [
+const STEPS: Step[] = [
   {
     id: "profile",
     eyebrow: "Step 1",
@@ -128,16 +117,10 @@ const BASE_STEPS: Step[] = [
   },
   {
     id: "timing",
-    eyebrow: "Step 5",
+    eyebrow: "Final step",
     title: "When do you want to catch leads?",
   },
 ];
-
-const PLAN_STEP: Step = {
-  id: "plan",
-  eyebrow: "Final step",
-  title: "Which plan do you want to start?",
-};
 
 function parseZipCodes(input: string): string[] {
   const parts = input.match(/(?<!\d)\d{5}(?!\d)/g) ?? [];
@@ -178,33 +161,6 @@ function parseResponseObject(value: unknown): Record<string, unknown> {
 
 function parseResponseString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
-}
-
-function normalizeCheckoutTier(value: string | null): CheckoutTier {
-  if (value === "max" || value === "team") return value;
-  return "pro";
-}
-
-function buildSurveySteps(showPlanStep: boolean): Step[] {
-  if (!showPlanStep) {
-    return BASE_STEPS.map((step, index) =>
-      index === BASE_STEPS.length - 1
-        ? { ...step, eyebrow: "Final step" }
-        : step,
-    );
-  }
-
-  return [...BASE_STEPS, PLAN_STEP];
-}
-
-function normalizeBillingCycle(value: string | null): BillingCycle {
-  return value === "annual" ? "annual" : "monthly";
-}
-
-function normalizeSeatCount(value: string | null): number {
-  const parsed = Number.parseInt(value ?? "", 10);
-  if (!Number.isFinite(parsed)) return 5;
-  return Math.max(5, Math.min(99, parsed));
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -283,15 +239,6 @@ function OptionGrid({
 
 function SurveyContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const intent = searchParams.get("intent") || "trial";
-  const requestedPlan = searchParams.get("plan");
-  const plan = normalizeCheckoutTier(requestedPlan);
-  const billingCycleFromUrl = normalizeBillingCycle(
-    searchParams.get("billingCycle"),
-  );
-  const seats = normalizeSeatCount(searchParams.get("seats"));
-  const checkoutCanceled = searchParams.get("checkout_canceled") === "true";
   const captureStartedRef = useRef(false);
   // Guards the draft auto-submit so re-renders (or dev strict-mode double
   // effects) can't create duplicate survey submissions or checkout sessions.
@@ -311,31 +258,13 @@ function SurveyContent() {
   const [selectedTimings, setSelectedTimings] = useState<string[]>([]);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [isDirectCheckout, setIsDirectCheckout] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<SelfServeCheckoutTier | null>(
-    () => parseSelfServePlan(requestedPlan),
-  );
-  const [selectedBillingCycle, setSelectedBillingCycle] =
-    useState<BillingCycle>(billingCycleFromUrl);
-
-  const showPlanStep = shouldOfferPlanChoice({
-    hasPaidAccess: hasActiveAccess,
-    isDirectCheckout,
-    requestedPlan,
-  });
-  const steps = useMemo(() => buildSurveySteps(showPlanStep), [showPlanStep]);
-  const checkoutPlan: CheckoutTier =
-    requestedPlan === "team" ? "team" : (selectedPlan ?? "pro");
-  const checkoutBillingCycle =
-    requestedPlan === "team" ? billingCycleFromUrl : selectedBillingCycle;
 
   const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
-  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
-  const currentStep = steps[safeStepIndex];
-  const isFirstStep = safeStepIndex === 0;
-  const isLastStep = safeStepIndex === steps.length - 1;
-  const progress = ((safeStepIndex + 1) / steps.length) * 100;
+  const currentStep = STEPS[stepIndex];
+  const isFirstStep = stepIndex === 0;
+  const isLastStep = stepIndex === STEPS.length - 1;
+  const progress = ((stepIndex + 1) / STEPS.length) * 100;
   const isEmailValid = EMAIL_REGEX.test(email.trim());
-  const hasChosenPlan = !showPlanStep || selectedPlan !== null;
   const canSubmit =
     (session ? true : isEmailValid) &&
     fullName.trim().length > 1 &&
@@ -343,8 +272,7 @@ function SurveyContent() {
     companyName.trim().length > 1 &&
     parsedZips.length > 0 &&
     selectedIndustries.length > 0 &&
-    selectedTimings.length > 0 &&
-    hasChosenPlan;
+    selectedTimings.length > 0;
 
   const toggleSelected = (
     setter: Dispatch<SetStateAction<string[]>>,
@@ -369,27 +297,10 @@ function SurveyContent() {
     if (currentStep.id === "territory") return parsedZips.length > 0;
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
     if (currentStep.id === "timing") return selectedTimings.length > 0;
-    if (currentStep.id === "plan") return selectedPlan !== null;
     return true;
   })();
 
-  const persistCheckoutQuery = (
-    nextPlan: SelfServeCheckoutTier,
-    nextCycle: BillingCycle,
-  ) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("intent", intent);
-    params.set("plan", nextPlan);
-    if (nextCycle === "annual") {
-      params.set("billingCycle", "annual");
-    } else {
-      params.delete("billingCycle");
-    }
-    params.delete("checkout_canceled");
-    router.replace(`/onboarding/survey?${params.toString()}`, { scroll: false });
-  };
-
-  // Saves the survey to the API and continues to checkout (or the app for
+  // Saves the survey to the API and continues to plan choice (or the app for
   // users who already have access). Used by both the signed-in submit button
   // and the automatic resume after a pre-signup visitor creates an account.
   const submitAnswers = async (
@@ -398,9 +309,6 @@ function SurveyContent() {
     options: {
       hasAccess: boolean;
       directCheckout: boolean;
-      plan: CheckoutTier;
-      billingCycle: BillingCycle;
-      seats: number;
     },
   ) => {
     const response = await fetch("/api/onboarding/survey", {
@@ -416,8 +324,6 @@ function SurveyContent() {
         industry: answers.industries,
         lead_timing: answers.timings,
         zipcodes: answers.zipcodes,
-        intent,
-        plan: options.plan,
         source: options.directCheckout
           ? "direct_checkout_survey"
           : "pre_checkout_survey",
@@ -443,8 +349,6 @@ function SurveyContent() {
       zip_count: answers.zipcodes.length,
       industry_count: answers.industries.length,
       timing_count: answers.timings.length,
-      plan: options.plan,
-      intent,
     });
 
     if (options.hasAccess) {
@@ -452,62 +356,7 @@ function SurveyContent() {
       return;
     }
 
-    const ref =
-      typeof window !== "undefined"
-        ? localStorage.getItem("os_ref") || undefined
-        : undefined;
-
-    const checkoutResponse = await fetch("/api/stripe/create-checkout-session", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${activeSession.access_token}`,
-      },
-      body: JSON.stringify({
-        tier: options.plan,
-        billingCycle: options.billingCycle,
-        seats: options.plan === "team" ? options.seats : undefined,
-        ref,
-      }),
-    });
-
-    const checkoutData = await checkoutResponse.json().catch(() => ({}));
-
-    if (!checkoutResponse.ok) {
-      throw new Error(
-        typeof checkoutData?.error === "string"
-          ? checkoutData.error
-          : "Failed to create checkout session",
-      );
-    }
-
-    const { url, session_id: sessionId } = checkoutData as {
-      url?: string;
-      session_id?: string;
-    };
-
-    await trackEvent("Checkout Session Created Client", {
-      plan_tier: options.plan,
-      billing_cycle: options.billingCycle,
-      checkout_session_id: sessionId,
-      source: "pre_checkout_survey",
-      team_seats: options.plan === "team" ? options.seats : 1,
-    });
-
-    if (!url) {
-      throw new Error("Failed to redirect to checkout. Please try again.");
-    }
-
-    localStorage.removeItem("os_ref");
-
-    await trackEvent("Checkout Redirected", {
-      plan_tier: options.plan,
-      billing_cycle: options.billingCycle,
-      checkout_session_id: sessionId,
-      source: "pre_checkout_survey",
-    });
-
-    window.location.href = url;
+    router.push("/pricing");
   };
 
   useEffect(() => {
@@ -525,11 +374,6 @@ function SurveyContent() {
       }
       if (draft.timings?.length) {
         setSelectedTimings(parseStringArray(draft.timings));
-      }
-      const draftPlan = parseSelfServePlan(draft.plan);
-      if (draftPlan) setSelectedPlan(draftPlan);
-      if (draft.billingCycle === "annual" || draft.billingCycle === "monthly") {
-        setSelectedBillingCycle(draft.billingCycle);
       }
     };
 
@@ -578,13 +422,10 @@ function SurveyContent() {
 
       if (profileComplete) {
         // Never let a leftover pre-signup draft overwrite answers a user
-        // already finished; and if they also have access, the survey has
-        // nothing left to collect — send them onward instead.
+        // already finished. Survey is done — send them to plan choice or the app.
         clearSurveyDraft();
-        if (paidAccess) {
-          router.replace(getPostAuthRedirect(profile));
-          return;
-        }
+        router.replace(getPostAuthRedirect(profile));
+        return;
       }
 
       const userMetadata = parseResponseObject(session.user.user_metadata);
@@ -626,27 +467,13 @@ function SurveyContent() {
             source: "onboarding_survey",
             email: session.user.email,
             page_path: "/onboarding/survey",
-            plan: requestedPlan ?? plan,
-            intent,
           }),
         }).catch(() => {});
       }
 
-      const offerPlanChoice = shouldOfferPlanChoice({
-        hasPaidAccess: paidAccess,
-        isDirectCheckout: profile?.unlimited_zipcodes === true,
-        requestedPlan,
-      });
-      const visibleSteps = buildSurveySteps(offerPlanChoice);
-
-      if (profileComplete && !paidAccess && offerPlanChoice) {
-        setStepIndex(visibleSteps.length - 1);
-      }
-
       // A complete pre-signup draft means the visitor already answered
       // everything before creating this account — submit it for them and
-      // continue straight to checkout instead of replaying the survey.
-      // If they have not chosen Pro vs Max yet, land on that step instead.
+      // continue to plan choice instead of replaying the survey.
       if (draft) {
         const draftZips = parseZipCodes(draft.zipCodes ?? "");
         const draftIndustries = parseStringArray(draft.industries);
@@ -659,9 +486,7 @@ function SurveyContent() {
           draftIndustries.length > 0 &&
           draftTimings.length > 0;
 
-        if (draftComplete && offerPlanChoice && !draft.chosePlan) {
-          setStepIndex(visibleSteps.length - 1);
-        } else if (draftComplete && !autoResumeRef.current) {
+        if (draftComplete && !autoResumeRef.current) {
           autoResumeRef.current = true;
           setIsResuming(true);
           try {
@@ -678,14 +503,11 @@ function SurveyContent() {
               {
                 hasAccess: hasPaidAccess(profile),
                 directCheckout: profile?.unlimited_zipcodes === true,
-                plan: draft.plan ?? plan,
-                billingCycle: draft.billingCycle ?? billingCycleFromUrl,
-                seats: draft.seats ?? seats,
               },
             );
           } catch (error) {
             setIsResuming(false);
-            setStepIndex(visibleSteps.length - 1);
+            setStepIndex(STEPS.length - 1);
             toast.error({
               title: "Could not finish setup",
               description:
@@ -700,22 +522,7 @@ function SurveyContent() {
 
     void loadSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [billingCycleFromUrl, intent, plan, requestedPlan, router, seats]);
-
-  useEffect(() => {
-    if (!checkoutCanceled) return;
-    trackEvent("Checkout Canceled");
-    if (showPlanStep) {
-      setStepIndex(steps.length - 1);
-    }
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("checkout_canceled");
-    const nextQuery = params.toString();
-    router.replace(
-      nextQuery ? `/onboarding/survey?${nextQuery}` : "/onboarding/survey",
-      { scroll: false },
-    );
-  }, [checkoutCanceled, router, searchParams, showPlanStep, steps.length]);
+  }, [router]);
 
   const buildDraft = (): SurveyDraft => ({
     email: email.trim(),
@@ -725,11 +532,6 @@ function SurveyContent() {
     zipCodes: zipCodes,
     industries: selectedIndustries,
     timings: selectedTimings,
-    intent,
-    plan: checkoutPlan,
-    billingCycle: checkoutBillingCycle,
-    seats: checkoutPlan === "team" ? seats : undefined,
-    chosePlan: showPlanStep ? selectedPlan !== null : undefined,
   });
 
   const handleNext = () => {
@@ -747,13 +549,11 @@ function SurveyContent() {
           source: "pre_signup_survey",
           email: email.trim(),
           name: fullName.trim(),
-          plan: checkoutPlan,
-          intent,
           metadata: { job_position: jobPosition.trim(), pre_signup: true },
         });
       }
     }
-    setStepIndex((value) => Math.min(value + 1, steps.length - 1));
+    setStepIndex((value) => Math.min(value + 1, STEPS.length - 1));
   };
 
   const handleBack = () => {
@@ -765,8 +565,6 @@ function SurveyContent() {
     if (!canSubmit) return;
 
     if (!session) {
-      // Warm-lead capture: persist the completed survey locally and record the
-      // lead before the visitor is asked to create an account.
       saveSurveyDraft(buildDraft());
       captureWarmLeadEvent({
         eventType: "trial.survey_completed",
@@ -774,14 +572,11 @@ function SurveyContent() {
         email: email.trim(),
         name: fullName.trim(),
         companyName: companyName.trim(),
-        plan: checkoutPlan,
-        intent,
         metadata: {
           job_position: jobPosition.trim(),
           zipcodes: parsedZips,
           industry: selectedIndustries,
           lead_timing: selectedTimings,
-          billing_cycle: checkoutBillingCycle,
           pre_signup: true,
         },
       });
@@ -789,19 +584,8 @@ function SurveyContent() {
         zip_count: parsedZips.length,
         industry_count: selectedIndustries.length,
         timing_count: selectedTimings.length,
-        plan: checkoutPlan,
-        intent,
       });
-
-      const signupParams = new URLSearchParams({
-        intent,
-        plan: checkoutPlan,
-        billingCycle: checkoutBillingCycle,
-      });
-      if (checkoutPlan === "team") {
-        signupParams.set("seats", String(seats));
-      }
-      router.push(`/sign-up?${signupParams.toString()}`);
+      router.push("/sign-in");
       return;
     }
 
@@ -820,14 +604,11 @@ function SurveyContent() {
         {
           hasAccess: hasActiveAccess,
           directCheckout: isDirectCheckout,
-          plan: checkoutPlan,
-          billingCycle: checkoutBillingCycle,
-          seats,
         },
       );
     } catch (error) {
       toast.error({
-        title: "Could not continue to checkout",
+        title: "Could not continue",
         description:
           error instanceof Error ? error.message : "Please try again in a moment.",
       });
@@ -950,23 +731,6 @@ function SurveyContent() {
             variant="square"
           />
         );
-      case "plan":
-        return (
-          <SurveyPlanPicker
-            selectedPlan={selectedPlan}
-            billingCycle={selectedBillingCycle}
-            onSelectPlan={(nextPlan) => {
-              setSelectedPlan(nextPlan);
-              persistCheckoutQuery(nextPlan, selectedBillingCycle);
-            }}
-            onBillingCycleChange={(nextCycle) => {
-              setSelectedBillingCycle(nextCycle);
-              if (selectedPlan) {
-                persistCheckoutQuery(selectedPlan, nextCycle);
-              }
-            }}
-          />
-        );
     }
   };
 
@@ -990,14 +754,11 @@ function SurveyContent() {
       <main className="relative flex flex-1 items-center px-4 pb-14 pt-28 sm:px-6 lg:px-10">
         <form
           onSubmit={handleSubmit}
-          className={[
-            "mx-auto w-full rounded-[1.25rem] border border-[#ded7ca] bg-[#fffdf8] p-4 shadow-[0_20px_58px_rgba(36,42,38,0.1)] sm:p-5",
-            currentStep.id === "plan" ? "max-w-[52rem]" : "max-w-[44rem]",
-          ].join(" ")}
+          className="mx-auto w-full max-w-[44rem] rounded-[1.25rem] border border-[#ded7ca] bg-[#fffdf8] p-4 shadow-[0_20px_58px_rgba(36,42,38,0.1)] sm:p-5"
         >
           <div className="flex items-center justify-end">
             <p className="shrink-0 text-xs font-semibold text-[#7a7368]">
-              {safeStepIndex + 1} / {steps.length}
+              {stepIndex + 1} / {STEPS.length}
             </p>
           </div>
 
@@ -1017,14 +778,7 @@ function SurveyContent() {
             </h1>
           </div>
 
-          <div
-            className={[
-              "mx-auto mt-6 w-full",
-              currentStep.id === "plan" ? "max-w-[46rem]" : "max-w-[38rem]",
-            ].join(" ")}
-          >
-            {renderStep()}
-          </div>
+          <div className="mx-auto mt-6 w-full max-w-[38rem]">{renderStep()}</div>
 
           <div className="mt-7 flex flex-col-reverse gap-3 border-t border-[#ece5d8] pt-5 sm:flex-row sm:items-center sm:justify-between">
             <Button
@@ -1048,7 +802,7 @@ function SurveyContent() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : !session ? (
                   <>
-                    Create my account
+                    Sign in
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : hasActiveAccess ? (
@@ -1065,10 +819,8 @@ function SurveyContent() {
                   )
                 ) : (
                   <>
-                    {selectedPlan
-                      ? `Start ${SELF_SERVE_CHECKOUT_PLANS[selectedPlan].name} trial`
-                      : "Continue to checkout"}
-                    <Search className="h-4 w-4" />
+                    Choose a plan
+                    <ArrowRight className="h-4 w-4" />
                   </>
                 )}
               </Button>
