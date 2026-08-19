@@ -17,6 +17,7 @@ export type SurveyDraft = {
   plan?: "pro" | "max" | "team";
   billingCycle?: "monthly" | "annual";
   seats?: number;
+  chosePlan?: boolean;
   savedAt?: number;
 };
 

@@ -133,7 +133,23 @@ export async function POST(req: NextRequest) {
     const successPath =
       tier === "team" ? "/checkout/success/team" : "/checkout/success";
     const successUrl = `${origin}${successPath}?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${origin}/pricing?checkout_canceled=true`;
+    const cancelParams = new URLSearchParams({
+      intent: "trial",
+      checkout_canceled: "true",
+    });
+    if (tier === "pro" || tier === "max" || tier === "team") {
+      cancelParams.set("plan", tier);
+    }
+    if (billingCycle === "annual") {
+      cancelParams.set("billingCycle", "annual");
+    }
+    if (tier === "team") {
+      cancelParams.set("seats", String(seats));
+    }
+    // Self-serve Pro/Max return to the survey plan step so they can switch.
+    // Team stays on pricing because that checkout is not a two-plan picker.
+    const cancelPath = tier === "team" ? "/pricing" : "/onboarding/survey";
+    const cancelUrl = `${origin}${cancelPath}?${cancelParams.toString()}`;
 
     // Find or create Stripe customer, persist to Supabase.
     let stripeCustomerId: string | null = null;

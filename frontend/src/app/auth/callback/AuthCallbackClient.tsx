@@ -33,10 +33,14 @@ export default function AuthCallbackClient() {
     const checkoutActivation =
       callbackUrl.searchParams.get("checkout") === "activate";
     const intent = callbackUrl.searchParams.get("intent") || "trial";
-    const plan = callbackUrl.searchParams.get("plan") || "pro";
-    const checkoutParams = new URLSearchParams({ intent, plan });
+    const plan = callbackUrl.searchParams.get("plan");
+    const checkoutParams = new URLSearchParams({ intent });
     const billingCycle = callbackUrl.searchParams.get("billingCycle");
     const seats = callbackUrl.searchParams.get("seats");
+
+    if (plan === "pro" || plan === "max" || plan === "team") {
+      checkoutParams.set("plan", plan);
+    }
 
     if (billingCycle === "annual") {
       checkoutParams.set("billingCycle", billingCycle);

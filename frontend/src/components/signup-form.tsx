@@ -22,6 +22,7 @@ import { getPublicAppUrl } from "@/lib/utils";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
 import { useTrackOnMount } from "@/hooks/useTrackEvent";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
+import { buildCheckoutQuery, onboardingSurveyHref } from "@/lib/onboarding-routing";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -48,23 +49,14 @@ export function SignUpForm({
       setEmail((current) => current || draftEmail);
     }
   }, []);
-  const intent = searchParams.get("intent") || "trial";
-  const plan = searchParams.get("plan") || "pro";
   const hasReferralRef = Boolean(searchParams.get("ref"));
-  const checkoutParams = new URLSearchParams({ intent, plan });
-  const billingCycle = searchParams.get("billingCycle");
-  const seats = searchParams.get("seats");
-
-  if (billingCycle === "annual") {
-    checkoutParams.set("billingCycle", billingCycle);
-  }
-
-  if (seats) {
-    checkoutParams.set("seats", seats);
-  }
-
-  const checkoutQuery = checkoutParams.toString();
-  const onboardingHref = `/onboarding/survey?${checkoutQuery}`;
+  const checkoutQuery = buildCheckoutQuery({
+    intent: searchParams.get("intent"),
+    plan: searchParams.get("plan"),
+    billingCycle: searchParams.get("billingCycle"),
+    seats: searchParams.get("seats"),
+  });
+  const onboardingHref = onboardingSurveyHref(checkoutQuery);
 
   useTrackOnMount("Signup Form Viewed");
 
