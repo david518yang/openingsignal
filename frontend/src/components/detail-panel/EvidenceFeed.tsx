@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { stripRevokedEvidence } from "@/lib/evidence-revocation";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
+import { dropPrivatePressPayload, isPrivatePressPayload } from "@/lib/private-press";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import {
@@ -1708,6 +1709,7 @@ function pushBucketedCards(
     if (alreadyRendered.has(base)) continue;
     if (EDITORIAL_EVIDENCE_KEYS.has(base)) continue;
     if (isNonDisplaySource(key)) continue;
+    if (isPrivatePressPayload(payload)) continue;
     // Portals repeat a row per joined child record — every `license_rows`
     // payload we sampled from `tn_abc_rlps_licenses` carried the same licence
     // three times. Keep the first of each rendered shape.
@@ -6815,10 +6817,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- Media Feed ---
-  const mediaFeedRaw = evidence?.media_feed;
+  const mediaFeedRaw = dropPrivatePressPayload(evidence?.media_feed);
+  const substackRaw = dropPrivatePressPayload(evidence?.substack);
+  const mediaFeedForCards = mediaFeedRaw ?? substackRaw;
 
   // Prefer the normalized contract written by mcp_server/media_feeds/storage.
-  const mediaFeedNormalized = readNormalizedCards(mediaFeedRaw);
+  const mediaFeedNormalized = readNormalizedCards(mediaFeedForCards);
   if (mediaFeedNormalized.length > 0) {
     mediaFeedNormalized.slice(0, 5).forEach((card, idx) => {
       cards.push({
@@ -6834,7 +6838,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
-  const mediaFeedEntries = mediaFeedNormalized.length > 0 ? [] : normalizeMediaFeedPayload(mediaFeedRaw);
+  const mediaFeedEntries = mediaFeedNormalized.length > 0 ? [] : normalizeMediaFeedPayload(mediaFeedForCards);
   mediaFeedEntries.slice(0, 5).forEach((entry, idx) => {
     const signalConfig = entry.extraction.signalType
       ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[entry.extraction.signalType]

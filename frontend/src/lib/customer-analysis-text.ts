@@ -18,6 +18,8 @@
  * rendered-but-negative brief costs us the customer's trust in the whole feed.
  */
 
+import { stripPrivatePressAttribution } from "@/lib/private-press";
+
 /**
  * Collapse whitespace and reject blank/non-string input.
  */
@@ -147,7 +149,9 @@ export function containsInternalJargon(text: string): boolean {
 export function sanitizeCustomerAnalysisText(value: unknown): string | null {
   const text = toCleanText(value);
   if (!text) return null;
-  if (isNegativeAnalysisText(text)) return null;
-  if (containsInternalJargon(text)) return null;
-  return text;
+  const stripped = stripPrivatePressAttribution(text);
+  if (!stripped) return null;
+  if (isNegativeAnalysisText(stripped)) return null;
+  if (containsInternalJargon(stripped)) return null;
+  return stripped;
 }

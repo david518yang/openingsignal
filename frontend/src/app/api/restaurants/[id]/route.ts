@@ -15,6 +15,7 @@ import {
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
 import { flattenObjectArrayField } from "@/lib/evidence-flatten";
+import { dropPrivatePressPayload, isPrivatePressUrl } from "@/lib/private-press";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
@@ -967,9 +968,11 @@ function mergeEvidenceRows(
           }
         : parsedRaw;
     if (parsed === null) continue;
+    const visible = dropPrivatePressPayload(parsed);
+    if (visible == null) continue;
 
     const existing = grouped.get(source) ?? [];
-    existing.push(parsed);
+    existing.push(visible);
     grouped.set(source, existing);
   }
 
@@ -1250,6 +1253,10 @@ export async function GET(
     const photoRows = enrichLeadPhotoSourceUrls(
       await loadLeadPhotos(supabaseServer, id),
       mergedEvidence
+    ).map((photo) =>
+      isPrivatePressUrl(photo.source_url)
+        ? { ...photo, source_url: null }
+        : photo
     );
 
     const normalized = normalizeRestaurantRow(data, mergedEvidence ?? undefined);

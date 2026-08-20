@@ -160,6 +160,15 @@ describe("sanitizeCustomerAnalysisText", () => {
     );
   });
 
+  test("strips private-press attribution and keeps the rest of the brief", () => {
+    assert.equal(
+      sanitizeCustomerAnalysisText(
+        "Twigm is preparing to open on Orchard Street this fall. NewOpeningsNYC reports a September debut. A building permit is already on file."
+      ),
+      "Twigm is preparing to open on Orchard Street this fall. A building permit is already on file."
+    );
+  });
+
   test("passes clean copy through with whitespace collapsed", () => {
     assert.equal(
       sanitizeCustomerAnalysisText("  A pending ABC   application is on file.  "),

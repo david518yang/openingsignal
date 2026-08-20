@@ -13,6 +13,7 @@
  */
 
 import { portalLabel } from "@/components/detail-panel/evidenceSourceBuckets";
+import { isPrivatePressUrl } from "@/lib/private-press";
 
 type Json = Record<string, unknown>;
 
@@ -166,7 +167,9 @@ export function burbankEconDevUrl(record: Json): string | null {
 
 /** Media feed — article URL. */
 export function mediaFeedUrl(record: Json): string | null {
-  return asString(record.article_url);
+  const url = asString(record.article_url);
+  if (url && isPrivatePressUrl(url)) return null;
+  return url;
 }
 
 /** Instagram. */
@@ -210,7 +213,7 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
     asString(record.url) ??
     asString(record.source_url) ??
     asString(record.source_portal_url);
-  if (stored) return stored;
+  if (stored && !isPrivatePressUrl(stored)) return stored;
 
   // 2) Source-specific dispatch.
   switch (source) {
