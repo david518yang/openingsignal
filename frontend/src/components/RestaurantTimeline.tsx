@@ -8,6 +8,7 @@ import {
 } from "@/lib/evidence-identifiers";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
+import { isPrivatePressPayload } from "@/lib/private-press";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
   buildTimelineDetail,
@@ -992,8 +993,13 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // Stored as a singleton or array; surface up to 3 most recent as
   // chronological press events in addition to press_coverage articles.
   const mediaFeed = (restaurant.evidence as any)?.media_feed;
-  const mediaItems: any[] = Array.isArray(mediaFeed) ? mediaFeed : (mediaFeed ? [mediaFeed] : []);
+  const substackFeed = (restaurant.evidence as any)?.substack;
+  const mediaItems: any[] = [
+    ...(Array.isArray(mediaFeed) ? mediaFeed : mediaFeed ? [mediaFeed] : []),
+    ...(Array.isArray(substackFeed) ? substackFeed : substackFeed ? [substackFeed] : []),
+  ];
   mediaItems
+    .filter((m) => !isPrivatePressPayload(m))
     .filter((m) => m?.source_event_date || m?.article_published_at)
     .sort((a, b) =>
       new Date(b.source_event_date || b.article_published_at).getTime() -

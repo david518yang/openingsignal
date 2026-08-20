@@ -85,3 +85,25 @@ test("ignores non-http urls", () => {
 
   assert.deepEqual(links, []);
 });
+
+test("drops NewOpeningsNYC Substack links from the top-link row", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      web_research: {
+        results: [
+          {
+            url: "https://newopeningsnyc.substack.com/p/august-17-2026",
+            title: "August 17 watchlist",
+            relevance_score: 0.99,
+          },
+          { url: "https://whatnow.com/article", title: "Opening soon", relevance_score: 0.7 },
+        ],
+      },
+    },
+  });
+
+  assert.deepEqual(
+    links.map((link) => link.domain),
+    ["whatnow.com"]
+  );
+});

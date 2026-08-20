@@ -9,6 +9,7 @@
 import type { Restaurant } from "@/lib/api";
 import { sanitizeCustomerAnalysisText, toCleanText } from "@/lib/customer-analysis-text";
 import { evidenceRecordIdentifier } from "@/lib/evidence-identifiers";
+import { isPrivatePressPayload } from "@/lib/private-press";
 
 export function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -181,7 +182,8 @@ export function getEvidenceSignals(restaurant: Restaurant): string[] {
       restaurant.signal_web_presence ||
         restaurant.signal_website ||
         evidence.web_research ||
-        evidence.media_feed
+        (evidence.media_feed && !isPrivatePressPayload(evidence.media_feed)) ||
+        (evidence.substack && !isPrivatePressPayload(evidence.substack))
     )
   );
 
