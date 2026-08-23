@@ -65,6 +65,24 @@ describe("sourceLabel never renders a scraper slug", () => {
     assert.equal(sourceLabel("media_feed:whatnow_nashville", null), "Whatnow Nashville");
   });
 
+  test("a referred-url web_article row names the article host", () => {
+    assert.equal(
+      sourceLabel(
+        "media_feed",
+        {
+          feed_source: "web_article",
+          article_url: "https://do317.com/indianapolis/new-spot/?utm_source=share",
+        },
+        "https://do317.com/indianapolis/new-spot/?utm_source=share"
+      ),
+      "do317.com"
+    );
+    assert.equal(
+      sourceLabel("media_feed", { feed_source: "referred_url", url: "https://www.ibj.com/articles/x" }),
+      "ibj.com"
+    );
+  });
+
   test("an internal run tag falls back to the base source", () => {
     // Rendered "press coverage:scc operator 20260726" before this fix.
     assert.equal(

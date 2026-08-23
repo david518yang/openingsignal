@@ -102,6 +102,11 @@ describe("bucketForSource", () => {
       bucketForSource("media_feed")
     );
   });
+
+  test("referred-url ingest slugs are press, not a public-record leftover", () => {
+    assert.equal(bucketForSource("web_article"), "press_media");
+    assert.equal(bucketForSource("referred_url"), "press_media");
+  });
 });
 
 describe("baseSource", () => {
@@ -193,6 +198,17 @@ describe("portalLabel", () => {
 
   test("a media variant names the outlet", () => {
     assert.equal(portalLabel("media_feed:whatnow_nashville"), "Whatnow Nashville");
+  });
+
+  test("a web_article feed names the article host", () => {
+    assert.equal(
+      portalLabel(
+        "media_feed",
+        { feed_source: "web_article" },
+        "https://do317.com/indianapolis/x"
+      ),
+      "do317.com"
+    );
   });
 
   test("never doubles the department noun", () => {

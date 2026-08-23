@@ -1,3 +1,5 @@
+import { articleHostFromUrl } from "@/lib/article-source";
+
 export type RestaurantEmail = {
   address?: string | null;
   source?: string | null;
@@ -34,6 +36,17 @@ type RawEmail = {
 
 function asString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+/** Pipeline run tags like `web_check_20260823` — not a place a rep can visit. */
+export function isSyntheticWebCheckSource(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+  return normalized === "web_check" || normalized.startsWith("web_check_");
 }
 
 // Some legacy/hard-locked rows store {email, person, label} or {email, type}.
@@ -210,6 +223,11 @@ function provenanceFromUrl(url: string): string | null {
 }
 
 function provenanceFromSource(source: string, notes?: string | null): string | null {
+  if (isSyntheticWebCheckSource(source)) return null;
+
+  const host = articleHostFromUrl(source);
+  if (host) return host;
+
   const normalized = source.trim().toLowerCase();
   const notesLower = (notes || "").trim().toLowerCase();
 
@@ -252,32 +270,82 @@ export function isWebsiteOnlyPhoneNote(notes: string | null | undefined): boolea
   return Boolean(value && WEBSITE_NOTE_RE.test(value));
 }
 
-/** Best-effort human label for where a phone number came from. */
-export function formatPhoneProvenance(phone: RestaurantPhoneNumber): string | null {
-  const sourceTitle = cleanString(phone.source_title);
-  if (sourceTitle) return sourceTitle;
+/**
+ * Customer-facing contact source. Hostnames stay as hostnames; pipeline
+ * tokens like `web_check_20260823` are dropped so a stored URL or a
+ * host-like source (`saltgrass.com`) can win.
+ */
+export function humanizeContactSourceLabel(
+  value: string | null | undefined
+): string | null {
+  const text = value?.trim();
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) return null;
+  if (isSyntheticWebCheckSource(text)) return null;
+  const host = articleHostFromUrl(text);
+  if (host) return host;
+  const cleaned = text
+    .split(":")[0]
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned || isSyntheticWebCheckSource(cleaned)) return null;
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
 
-  const notes = cleanString(phone.notes);
-  const url = cleanString(phone.source_url) || extractUrlFromNotes(notes);
+type ContactProvenanceFields = {
+  source?: string | null;
+  sources?: string[] | null;
+  source_url?: string | null;
+  source_title?: string | null;
+  notes?: string | null;
+};
+
+export function formatContactProvenance(
+  fields: ContactProvenanceFields
+): string | null {
+  const notes = cleanString(fields.notes);
+  const url = cleanString(fields.source_url) || extractUrlFromNotes(notes);
+  const rawSources = fields.sources?.length
+    ? fields.sources
+    : fields.source
+      ? [fields.source]
+      : [];
+
   if (url) {
     const fromUrl = provenanceFromUrl(url);
     if (fromUrl) return fromUrl;
   }
 
-  const rawSources = phone.sources?.length
-    ? phone.sources
-    : phone.source
-      ? [phone.source]
-      : [];
+  for (const source of rawSources) {
+    const host = articleHostFromUrl(source);
+    if (host) return host;
+  }
+
+  const sourceTitle = cleanString(fields.source_title);
+  if (sourceTitle && !isSyntheticWebCheckSource(sourceTitle)) {
+    const titled = humanizeContactSourceLabel(sourceTitle);
+    if (titled) return titled;
+  }
+
   for (const source of rawSources) {
     const label = provenanceFromSource(source, notes);
     if (label) return label;
   }
 
-  if (notes && !GENERIC_NOTE_LABELS.has(notes.toLowerCase())) {
-    return notes;
+  if (
+    notes &&
+    !GENERIC_NOTE_LABELS.has(notes.toLowerCase()) &&
+    !isSyntheticWebCheckSource(notes)
+  ) {
+    return humanizeContactSourceLabel(notes) ?? notes;
   }
   return null;
+}
+
+/** Best-effort human label for where a phone number came from. */
+export function formatPhoneProvenance(phone: RestaurantPhoneNumber): string | null {
+  return formatContactProvenance(phone);
 }
 
 /** @deprecated Prefer formatPhoneProvenance — kept for callers passing source only. */

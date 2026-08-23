@@ -19,6 +19,11 @@
  * matching rule wins, so specific families precede generic ones.
  */
 
+import {
+  articleHostFromUrl,
+  isGenericArticleSourceLabel,
+} from "@/lib/article-source";
+
 export type EvidenceBucket =
   | "plan_check"
   | "alcohol_license"
@@ -99,7 +104,7 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["business_entity", /(^|_)sos(_|$)|secretary|(^|_)fbn(_|$)|fictitious|business.?(filings|registration)|sunbiz|bizprofile/],
   ["economic_program", /grant|econdev|award|storefront/],
   ["tenant_directory", /directory|commercial_real_estate|retail_tenant|leasing|(^|_)locations(_|$)/],
-  ["press_media", /media_feed|press|substack|news|blog|whatnow|guru|scene|lifestyles|journal|patch/],
+  ["press_media", /media_feed|press|substack|news|blog|whatnow|guru|scene|lifestyles|journal|patch|web_article|referred_url/],
   ["social", /instagram|tiktok|facebook|social|apify|brightdata|bio_link/],
   [
     "web_presence",
@@ -750,6 +755,17 @@ export function portalLabel(
   // variant falls through to the base source instead.
   if (variant && !isInternalVariant(variant)) return humanize(variant);
 
+  // Referred-url / generic web-article rows: name the page, not the ingest lane.
+  const host = articleHostFromUrl(url);
+  if (
+    host &&
+    (bucket === "press_media" ||
+      isGenericArticleSourceLabel(base) ||
+      isGenericArticleSourceLabel(source))
+  ) {
+    return host;
+  }
+
   const place = base
     .split(/[_\s-]+/)
     .filter(
@@ -804,6 +820,7 @@ function explicitAgency(record?: Record<string, unknown> | null): string | null 
   for (const key of ["agency", "jurisdiction", "feed_source", "publication", "outlet", "source_portal"]) {
     const value = record[key];
     if (typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "none") {
+      if (isGenericArticleSourceLabel(value)) continue;
       const named = humanize(value.trim(), ACQUISITION_TOKENS);
       if (named) return named;
     }
