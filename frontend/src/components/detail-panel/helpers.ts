@@ -1,3 +1,4 @@
+import { articleHostFromUrl, faviconUrlForHost } from "@/lib/article-source";
 import {
   collectNormalizedPersonContacts,
   normalizePersonContact,
@@ -283,7 +284,7 @@ export function getSourceIconAndDomain(
   url: string
 ): { icon: string | null; domain: string } {
   try {
-    const hostname = new URL(url).hostname.replace("www.", "");
+    const hostname = articleHostFromUrl(url) || new URL(url).hostname.replace("www.", "");
     const iconMap: Record<string, string> = {
       "facebook.com": "/icons/facebook.png",
       "instagram.com": "/icons/Instagram_icon.png",
@@ -299,7 +300,7 @@ export function getSourceIconAndDomain(
       hostname.includes(key.replace(".com", ""))
     );
     return {
-      icon: matchedKey ? iconMap[matchedKey] : null,
+      icon: matchedKey ? iconMap[matchedKey] : faviconUrlForHost(hostname),
       domain: hostname,
     };
   } catch {

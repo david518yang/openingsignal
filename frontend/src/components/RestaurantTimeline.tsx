@@ -9,6 +9,7 @@ import {
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { isPrivatePressPayload } from "@/lib/private-press";
+import { articleSourcePresentation } from "@/lib/article-source";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
   buildTimelineDetail,
@@ -48,6 +49,8 @@ interface TimelineEvent {
   icon: React.ComponentType<{ className?: string }>;
   /** Evidence source or bucket key, used to colour the icon tile. */
   themeType?: string;
+  /** Site favicon for press / media / referred-url rows. */
+  faviconSrc?: string;
   // completed/recent = done · upcoming = dated future occurrence · pending =
   // real in-progress evidence (e.g. ABC application pending).
   // Synthetic pipeline placeholders are NOT timeline events.
@@ -1009,28 +1012,29 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     .forEach((m, idx) => {
       const publishedDate = m.source_event_date || m.article_published_at;
       const ts = new Date(publishedDate).getTime();
-      // Name the outlet in the label (matches sourceLabel's media_feed rule)
-      // instead of a generic "News Mention".
-      const feed =
-        typeof m.feed_source === "string" && m.feed_source.trim()
-          ? m.feed_source
-              .split(/[_\s-]+/)
-              .filter(Boolean)
-              .map((token: string) =>
-                token.length <= 3
-                  ? token.toUpperCase()
-                  : token.charAt(0).toUpperCase() + token.slice(1)
-              )
-              .join(" ")
-          : null;
+      // Name the outlet — or the article host for referred-url / web_article
+      // ingest — instead of a generic "News Mention" / "WEB Article".
+      const articleUrl =
+        (typeof m.article_url === "string" && m.article_url) ||
+        (typeof m.url === "string" && m.url) ||
+        (typeof m.source_url === "string" && m.source_url) ||
+        undefined;
+      const source = articleSourcePresentation({
+        url: articleUrl,
+        feedSource: typeof m.feed_source === "string" ? m.feed_source : undefined,
+        publication: typeof m.publication === "string" ? m.publication : undefined,
+        outlet: typeof m.outlet === "string" ? m.outlet : undefined,
+        fallback: "Press",
+      });
       events.push({
         id: `media-${idx}`,
-        label: feed ?? "Press",
+        label: source.label || "Press",
         date: formatTimelineDate(publishedDate),
         detail: m.article_title ?? undefined,
         icon: Newspaper,
+        faviconSrc: source.faviconSrc ?? undefined,
         status: ts <= now ? "completed" : "upcoming",
-        href: typeof m.article_url === "string" ? m.article_url : undefined,
+        href: source.href ?? undefined,
       });
     });
 
@@ -1055,14 +1059,22 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           (typeof it.title === "string" && it.title) ||
           (typeof it.publisher === "string" && it.publisher) ||
           undefined;
+        const itemUrl = typeof it.url === "string" ? it.url : undefined;
+        const source = articleSourcePresentation({
+          url: itemUrl,
+          publication: typeof it.publisher === "string" ? it.publisher : undefined,
+          feedSource: typeof it.feed_source === "string" ? it.feed_source : undefined,
+          fallback: label,
+        });
         events.push({
           id: `${key}-${idx}`,
-          label,
+          label: source.host ? source.label : label,
           date: formatTimelineDate(it.signal_date),
           detail: itemTitle,
           icon,
+          faviconSrc: source.faviconSrc ?? undefined,
           status: ts <= now ? "completed" : "upcoming",
-          href: typeof it.url === "string" ? it.url : undefined,
+          href: source.href ?? itemUrl,
         });
       });
   }
@@ -1097,13 +1109,19 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           : socialPlatform === "facebook"
             ? "Facebook"
             : "Social";
+      const source = articleSourcePresentation({
+        url: articleUrl,
+        publication,
+        feedSource: typeof article.feed_source === "string" ? article.feed_source : undefined,
+        fallback: "Press",
+      });
       events.push({
         id: `press-${idx}`,
         label: socialPlatform
           ? socialKind === "post" || socialKind === "story"
             ? `${platformName} Post`
             : platformName
-          : "Press Coverage",
+          : source.label || "Press",
         date: formatTimelineDate(publishedDate),
         detail: publication
           ? article.title
@@ -1111,8 +1129,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
             : publication
           : article.title,
         icon: socialPlatform === "instagram" ? Instagram : Newspaper,
+        faviconSrc: socialPlatform ? undefined : source.faviconSrc ?? undefined,
         status: ts <= now ? "completed" : "upcoming",
-        href: articleUrl,
+        href: source.href ?? articleUrl,
       });
     });
 
@@ -1479,7 +1498,18 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                     color: theme.iconColor,
                   }}
                 >
-                  <Icon className="h-4 w-4" />
+                  {event.faviconSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={event.faviconSrc}
+                      alt=""
+                      className="h-4 w-4 object-contain"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <Icon className="h-4 w-4" />
+                  )}
                 </div>
 
                 <div className="min-w-0 flex-1 pt-0.5">

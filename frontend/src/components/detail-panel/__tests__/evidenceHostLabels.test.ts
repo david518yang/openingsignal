@@ -167,4 +167,23 @@ describe("portalLabel keeps its existing behaviour without a platform link", () 
     );
     assert.equal(portalLabel("media_feed:whatnow_nashville"), "Whatnow Nashville");
   });
+
+  test("a referred-url web_article row names the host, not WEB article", () => {
+    assert.equal(
+      portalLabel(
+        "media_feed",
+        { feed_source: "web_article", article_url: "https://do317.com/indianapolis/x" },
+        "https://do317.com/indianapolis/x"
+      ),
+      "do317.com"
+    );
+    assert.equal(
+      portalLabel(
+        "press_coverage",
+        { feed_source: "referred_url" },
+        "https://www.6amcity.com/indianapolis/x?utm_source=share"
+      ),
+      "6amcity.com"
+    );
+  });
 });

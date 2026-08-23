@@ -24,6 +24,14 @@ import {
   matchesStatusWord,
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
+import {
+  articleHostFromUrl,
+  articleSourceLabel,
+  articleSourcePresentation,
+  faviconUrlForArticle,
+  faviconUrlForHost,
+  isGenericArticleSourceLabel,
+} from "@/lib/article-source";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { getLeadTopLinks } from "@/lib/lead-links";
 import {
@@ -424,14 +432,24 @@ const MEDIA_FEED_SIGNAL_TYPE_CONFIG: Record<
   },
 };
 
-function formatMediaFeedSourceLabel(value: string | undefined): string | null {
-  if (!value) return null;
-  const lower = value.trim().toLowerCase();
-  if (!lower) return null;
-  if (MEDIA_FEED_SOURCE_LABELS[lower]) {
-    return MEDIA_FEED_SOURCE_LABELS[lower];
+function formatMediaFeedSourceLabel(
+  value: string | undefined,
+  url?: string | null
+): string | null {
+  if (value) {
+    const lower = value.trim().toLowerCase();
+    if (MEDIA_FEED_SOURCE_LABELS[lower]) {
+      return MEDIA_FEED_SOURCE_LABELS[lower];
+    }
   }
-  return lower
+  const named = articleSourceLabel({
+    url,
+    feedSource: value,
+  });
+  if (named) return named;
+  if (!value || isGenericArticleSourceLabel(value)) return null;
+  return value
+    .trim()
     .split(/[_\s-]+/)
     .filter(Boolean)
     .map((token) =>
@@ -960,12 +978,12 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   const BucketIcon = item.icon ?? FileText;
   // A recognizable mark identifies the issuing body faster than a generic
   // bucket glyph — the portal is the whole reason the record is credible.
-  const resolvedBrand = brandForSource(
-    item.source,
-    item.links?.find((link) => link.url)?.url ?? bucketedRecordUrl(item.source, item.record)
-  );
+  const recordUrl =
+    item.links?.find((link) => link.url)?.url ?? bucketedRecordUrl(item.source, item.record);
+  const resolvedBrand = brandForSource(item.source, recordUrl);
   // Wide lockups are unreadable in a 20px tile; those keep the bucket glyph.
   const brand = isSquareBrand(resolvedBrand) ? resolvedBrand : null;
+  const hostFavicon = !brand ? faviconUrlForArticle(recordUrl) : null;
   const age = evidenceAge(item.date);
   // What the record says about the venue, ranked by what a rep acts on: how
   // big the job is, then how big the room is, then what will be served. These
@@ -1015,6 +1033,14 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
               src={brand.iconSrc}
               alt={brand.label}
               title={brand.label}
+              className="h-[13px] w-[13px] object-contain"
+            />
+          ) : hostFavicon ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={hostFavicon}
+              alt=""
+              title={articleHostFromUrl(recordUrl) || undefined}
               className="h-[13px] w-[13px] object-contain"
             />
           ) : (
@@ -2569,8 +2595,11 @@ function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
     }
   }
 
+  const host = articleHostFromUrl(sample?.url) || group.domain;
   return {
-    label: group.domain,
+    label: host,
+    iconSrc: faviconUrlForHost(host) ?? undefined,
+    iconAlt: host,
     ...SOURCE_BRAND_STYLES.fallback,
   };
 }
@@ -2784,9 +2813,15 @@ function formatWebSourceChipLabel(
   if (
     /\b(news|press|article|publication)\b/i.test(source.sourceType ?? "") ||
     Boolean(source.outlet) ||
+    isGenericArticleSourceLabel(source.sourceType) ||
     ["WhatNow", "Eater", "Infatuation"].includes(brand.label)
   ) {
-    return `${brand.label} article`;
+    const host = url ? articleHostFromUrl(url) : "";
+    const knownBrand = WEB_SOURCE_BRAND_DEFS.some((def) => def.label === brand.label);
+    if (host && !knownBrand) return host;
+    if (host && isGenericArticleSourceLabel(brand.label)) return host;
+    if (knownBrand) return `${brand.label} article`;
+    return host || brand.label;
   }
 
   if (url) {
@@ -3051,7 +3086,7 @@ function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string
     ([candidate]) => domain === candidate || domain.endsWith(`.${candidate}`)
   )?.[1];
   if (thirdPartyLabel) return thirdPartyLabel;
-  if (kind === "press") return `${websiteDisplayLabel(url)} article`;
+  if (kind === "press") return websiteDisplayLabel(url);
   return kind === "official" ? "Official website" : `${websiteDisplayLabel(url)} source`;
 }
 
@@ -3817,14 +3852,27 @@ function SocialPostHeader({
   const Icon = theme.icon;
   // Press and RSS cards carry the publication's own mark when we ship one —
   // "WhatNow" with its tile reads as a source; a generic RSS glyph does not.
+  // Referred-url / web_article rows fall back to the site favicon + hostname.
+  const resolvedSource =
+    kind === "instagram"
+      ? source
+      : articleSourceLabel({
+          url: actionUrl,
+          publication: source,
+          feedSource: source,
+          outlet: source,
+        }) || source;
   const urlBrand = kind === "instagram" ? null : brandForUrl(actionUrl);
   const brand = isSquareBrand(urlBrand) ? urlBrand : null;
+  const hostFavicon = kind === "instagram" ? null : faviconUrlForArticle(actionUrl);
   const iconSrc =
-    kind === "instagram" ? "/icons/Instagram_icon.png" : brand?.iconSrc ?? undefined;
-  const iconAlt = kind === "instagram" ? "Instagram" : brand?.label ?? "";
+    kind === "instagram"
+      ? "/icons/Instagram_icon.png"
+      : brand?.iconSrc ?? hostFavicon ?? undefined;
+  const iconAlt = kind === "instagram" ? "Instagram" : brand?.label ?? resolvedSource ?? "";
   const defaultActionLabel =
     kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
-  const meta = [source, date ? formatDate(date) : null].filter(Boolean);
+  const meta = [resolvedSource, date ? formatDate(date) : null].filter(Boolean);
   const headerLink = actionUrl
     ? {
         url: actionUrl,
@@ -4030,7 +4078,13 @@ function SocialPostCardRender({
   const feedSource = card.source?.feed_source ?? null;
   // Subhead context line under the title.
   const sourceLabel =
-    handle ?? publication ?? feedSource ?? null;
+    handle ||
+    articleSourceLabel({
+      url: card.post_url,
+      publication,
+      feedSource,
+    }) ||
+    null;
 
   const storedPhotos =
     themeKind === "instagram"
@@ -6844,7 +6898,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[entry.extraction.signalType]
       : null;
     const sourceLabel =
-      formatMediaFeedSourceLabel(entry.feedSource) ??
+      formatMediaFeedSourceLabel(entry.feedSource, entry.articleUrl) ??
       (entry.articleUrl ? domainFromUrl(entry.articleUrl) : null) ??
       "Media Feed";
     const feedTypeLabel = entry.feedType
@@ -7427,6 +7481,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           : `https://${url}`
         : null;
       const isInstagramPressPost = key === "instagram_press_post";
+      const article = articleSourcePresentation({
+        url: href,
+        publication: publisher,
+        fallback: title,
+      });
+      const headerTitle = itemTitle || article.label || title;
 
       cards.push({
         type: key,
@@ -7436,15 +7496,21 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           <div key={`${key}-${i}`}>
             <CardHeader
               icon={Icon}
-              iconSrc={isInstagramPressPost ? "/icons/Instagram_icon.png" : undefined}
-              iconAlt={isInstagramPressPost ? "Instagram" : ""}
-              title={itemTitle || title}
+              iconSrc={
+                isInstagramPressPost
+                  ? "/icons/Instagram_icon.png"
+                  : article.faviconSrc ?? undefined
+              }
+              iconAlt={isInstagramPressPost ? "Instagram" : article.label}
+              title={headerTitle}
               date={date}
-              link={href ? { url: href, label: `Open ${itemTitle || title}` } : null}
+              link={href ? { url: href, label: `Open ${headerTitle}` } : null}
             />
-            {publisher && (
+            {publisher &&
+              !isGenericArticleSourceLabel(publisher) &&
+              publisher !== headerTitle && (
               <p className="text-[11px] text-gray-500 mb-1">
-                <span className="font-medium">{publisher}</span>
+                <span className="font-medium">{article.label || publisher}</span>
                 {ceqaId && <span className="ml-1.5 font-mono text-gray-400">#{ceqaId}</span>}
               </p>
             )}
