@@ -20,8 +20,11 @@ import {
   type UserContactEnrichment,
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
+import { articleHostFromUrl, faviconUrlForHost } from "@/lib/article-source";
 import {
+  formatContactProvenance,
   formatPhoneProvenance,
+  humanizeContactSourceLabel,
   normalizeEmails,
   normalizePhoneNumbers,
   type RestaurantEmail,
@@ -256,19 +259,11 @@ function urlFromText(value: unknown): string | null {
 /**
  * Source labels are stored as pipeline identifiers (`agentic_contact_search`,
  * `google_maps:generic`). Render them as words — a rep should not have to read
- * a scraper's variable name to know where a number came from.
+ * a scraper's variable name to know where a number came from. `web_check_*`
+ * tokens are dropped in favor of a hostname.
  */
 function humanizeSourceLabel(value: string | null | undefined): string | null {
-  const text = value?.trim();
-  if (!text) return null;
-  if (/^https?:\/\//i.test(text)) return null;
-  const cleaned = text
-    .split(":")[0]
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!cleaned) return null;
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  return humanizeContactSourceLabel(value);
 }
 
 function getBusinessLines(
@@ -312,7 +307,9 @@ function getBusinessLines(
       value: address,
       href: `mailto:${address}`,
       kind: "email",
-      sourceLabel: humanizeSourceLabel(email.source_title || email.notes),
+      sourceLabel: humanizeSourceLabel(
+        formatContactProvenance(email) ?? email.source_title ?? email.notes
+      ),
       sourceUrl: safeHttpUrl(email.source_url) ?? urlFromText(email.notes),
     });
   }
@@ -321,16 +318,13 @@ function getBusinessLines(
 }
 
 function BusinessLineRow({ line }: { line: BusinessLine }) {
-  const host = line.sourceUrl
-    ? (() => {
-        try {
-          return new URL(line.sourceUrl).hostname.replace(/^www\./, "");
-        } catch {
-          return null;
-        }
-      })()
+  const host =
+    articleHostFromUrl(line.sourceUrl) ||
+    articleHostFromUrl(line.sourceLabel) ||
+    null;
+  const icon = host
+    ? iconForDomain(host) ?? faviconUrlForHost(host)
     : null;
-  const icon = host ? iconForDomain(host) : null;
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
