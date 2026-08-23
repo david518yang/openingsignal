@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import type { LeadAnalysisJson, OpeningEstimateJson, Restaurant } from "@/lib/api";
-import { buildSummary, getEvidenceSignals } from "@/lib/lead-summary";
+import { buildEvidenceBackedSummary, buildSummary, getEvidenceSignals } from "@/lib/lead-summary";
 
 function lead(overrides: Partial<Restaurant> = {}): Restaurant {
   return {
@@ -104,7 +104,7 @@ describe("buildSummary — negative text never reaches the customer", () => {
     });
     const summary = summaryFor(restaurant);
     assertCustomerSafe(summary);
-    assert.match(summary, /pending California ABC application/);
+    assert.match(summary, /pending liquor application/);
   });
 });
 
@@ -128,7 +128,7 @@ describe("buildSummary — opening_estimate_json.reasoning is never customer cop
       }
     );
     const summary = summaryFor(restaurant);
-    assert.match(summary, /public business-license evidence is present/);
+    assert.match(summary, /business license/);
     assertCustomerSafe(summary);
   });
 });
@@ -158,7 +158,7 @@ describe("buildSummary — precedence", () => {
         ],
       },
     });
-    assert.match(summaryFor(restaurant), /pending California ABC application/);
+    assert.match(summaryFor(restaurant), /pending liquor application/);
   });
 
   test("3. falls through to a neutral line when there is nothing else", () => {
@@ -195,7 +195,7 @@ describe("buildSummary — precedence", () => {
       } as Partial<Restaurant>)
     );
     assert.ok(summary.startsWith(brief));
-    assert.match(summary, /pending California ABC application/);
+    assert.match(summary, /pending liquor application/);
   });
 
   test("a two-sentence brief under 140 chars is substantive on its own", () => {
@@ -217,7 +217,7 @@ describe("buildSummary — the product never names itself", () => {
       } as Partial<Restaurant>)
     );
     assert.ok(!/OpeningSignal/i.test(summary), `product name leaked: ${summary}`);
-    assert.match(summary, /evidence/i);
+    assert.match(summary, /Permit and SOS mention it/);
   });
 
   test("no summary path can mention the product", () => {
@@ -231,6 +231,30 @@ describe("buildSummary — the product never names itself", () => {
     for (const restaurant of cases) {
       assert.ok(!/OpeningSignal/i.test(summaryFor(restaurant)));
     }
+  });
+});
+
+describe("buildEvidenceBackedSummary — facts only, no scoring", () => {
+  test("usableSignals fallback does not contain scoring language", () => {
+    const restaurant = lead({
+      restaurant_name: "Smash'd Midwest Burgers",
+      restaurant_type: "burger shop",
+      city: "Beech Grove",
+      signal_building_permit: true,
+      signal_sos: true,
+      evidence: { ca_sos: { entity_number: "C1234567" } },
+    } as Partial<Restaurant>);
+    const summary = buildEvidenceBackedSummary(
+      restaurant,
+      getEvidenceSignals(restaurant)
+    );
+    assert.ok(summary);
+    assert.doesNotMatch(summary, /signal mix/i);
+    assert.doesNotMatch(summary, /unqualified prospect/i);
+    assert.doesNotMatch(summary, /justify a closer look/i);
+    assert.doesNotMatch(summary, /OpeningSignal/i);
+    assert.match(summary, /Smash'd Midwest Burgers is a burger shop in Beech Grove\./);
+    assert.match(summary, /Permit and SOS mention it\./);
   });
 });
 

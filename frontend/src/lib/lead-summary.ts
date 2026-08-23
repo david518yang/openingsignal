@@ -241,10 +241,21 @@ function formatBriefDate(value: unknown): string | null {
   });
 }
 
-/**
- * Positive, evidence-grounded copy assembled from signals we actually hold.
- * Never asserts anything about absence.
- */
+function joinAnd(items: string[]): string {
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
+/** Facts-only second sentence: "{sources} mention {subject}." */
+function mentionSentence(sources: string[], subject: string, also = false): string {
+  if (sources.length === 0) return "";
+  const verb = sources.length === 1 ? "mentions" : "mention";
+  const alsoWord = also ? " also" : "";
+  return ` ${joinAnd(sources)}${alsoWord} ${verb} ${subject}.`;
+}
+
 /**
  * `establishment_type_label` is written by the analyzer and is only sometimes a
  * real concept label. When the analyzer could not classify the venue it writes
@@ -348,11 +359,7 @@ export function buildEvidenceBackedSummary(
     const extraSignals = evidenceSignals
       .filter((signal) => signal !== "ABC")
       .slice(0, 2);
-    const corroboration =
-      extraSignals.length > 0
-        ? ` Additional support comes from ${extraSignals.join(" and ").toLowerCase()}.`
-        : "";
-    return `${name} is a strong pre-open lead${city}: the operator has a pending California ABC application${typeClause}${dateClause}, which is a concrete near-term opening signal. This looks actionable for outreach while licensing is still in process.${corroboration}`;
+    return `${name}${city} has a pending liquor application${typeClause}${dateClause}.${mentionSentence(extraSignals, "it", true)}`;
   }
 
   const planCheck = getMatchingHealthPlanCheck(restaurant, name);
@@ -362,11 +369,7 @@ export function buildEvidenceBackedSummary(
     const extraSignals = evidenceSignals
       .filter((signal) => !/health/i.test(signal))
       .slice(0, 2);
-    const corroboration =
-      extraSignals.length > 0
-        ? ` It is corroborated by ${extraSignals.join(" and ").toLowerCase()} evidence.`
-        : "";
-    return `${name} is a pre-open ${type.toLowerCase()} lead${city} backed by a county health plan check${idClause}${dateClause} — the food-facility review a new kitchen must clear before it can open. A plan check on file means the build-out is committed and equipment decisions are live, so this is a well-timed lead to work.${corroboration}`;
+    return `${name} is a ${type.toLowerCase()}${city} with a county health plan check${idClause}${dateClause}.${mentionSentence(extraSignals, "it", true)}`;
   }
 
   if (Object.keys(businessLicense).length > 0) {
@@ -378,18 +381,19 @@ export function buildEvidenceBackedSummary(
         businessLicense.query_to_date
     );
     const dateClause = bizDate ? ` as of ${bizDate}` : "";
-    return `${name} looks like a useful ${type.toLowerCase()} lead${city}: public business-license evidence is present${dateClause}, giving sales a concrete paper trail to reference. The next best step is to pair this with contact and web evidence before outreach.`;
+    const extraSignals = evidenceSignals
+      .filter((signal) => signal !== "Business license")
+      .slice(0, 2);
+    return `${name} is a ${type.toLowerCase()}${city} with a business license${dateClause}.${mentionSentence(extraSignals, "it", true)}`;
   }
 
   if (evidenceSignals.length > 0) {
-    // Describe the lead, not the product. Naming OpeningSignal here told the
-    // reader about our own pipeline instead of about the restaurant, and it
-    // read as boilerplate because every card that reached this branch got the
-    // identical sentence.
-    return `${name} is a ${type.toLowerCase()} lead${city} carrying ${evidenceSignals
-      .slice(0, 3)
-      .join(", ")
-      .toLowerCase()} evidence. That signal mix puts it ahead of an unqualified prospect and is enough to justify a closer look.`;
+    // Facts only: name, type, city, and the signals we hold. Do not score the
+    // lead or name the product — every card that reaches this branch used to
+    // get the same "signal mix / unqualified prospect" closer.
+    const signals = evidenceSignals.slice(0, 3);
+    const address = toCleanString(restaurant.address);
+    return `${name} is a ${type.toLowerCase()}${city}.${mentionSentence(signals, address ?? "it")}`;
   }
 
   return null;
@@ -413,10 +417,7 @@ function buildNeutralSummary(
       : null) ||
     "food & beverage";
   const city = restaurant.city ? ` in ${restaurant.city}` : "";
-  const evidence =
-    evidenceSignals.length > 0
-      ? ` Backed by ${evidenceSignals.slice(0, 3).join(", ").toLowerCase()}.`
-      : "";
+  const evidence = mentionSentence(evidenceSignals.slice(0, 3), "it");
   const statusPhrase = statusLabel && statusLabel !== "Lead" ? `${statusLabel} ` : "";
 
   return `${statusPhrase}${type.toLowerCase()} lead${city}.${evidence}`
@@ -452,7 +453,7 @@ function isSubstantiveBrief(brief: string): boolean {
  *   2. A short-but-clean brief, followed by the evidence-backed sentence when
  *      one exists. The analyzer's words are never thrown away just for being
  *      brief; they lead, and the derived copy corroborates.
- *   3. `buildEvidenceBackedSummary` — positive copy derived from real signals.
+ *   3. `buildEvidenceBackedSummary` — factual copy derived from real signals.
  *   4. `buildNeutralSummary` — always non-empty, always claim-free.
  *
  * `opening_estimate_json.reasoning` is deliberately NOT in this chain. It is
