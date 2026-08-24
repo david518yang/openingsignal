@@ -53,6 +53,14 @@ describe("evidenceRecordIdentifier", () => {
     assert.equal(isPendingApplicationRecord(record), true);
   });
 
+  it("reads an Indiana ATC permit_code", () => {
+    assert.equal(
+      evidenceRecordIdentifier({ permit_code: "RR2943552" }),
+      "RR2943552"
+    );
+    assert.equal(isGrantedLicenseRecord({ permit_code: "RR2943552" }), false);
+  });
+
   it("reads an Accela portal record id", () => {
     assert.equal(
       evidenceRecordIdentifier({ record_id: "PLAN-2026-00412" }),

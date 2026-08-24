@@ -113,6 +113,17 @@ describe("abcLicenseDates", () => {
     assert.equal(pendingWithIssue.labeledDate, "2026-03-04");
   });
 
+  test("hearing_period dates an Indiana ATC row as a month, not a fake day", () => {
+    const dates = abcLicenseDates(
+      { permit_code: "RR2943552", hearing_period: "2026-04-01" },
+      false
+    );
+    assert.equal(dates.bestDate, "2026-04-01");
+    assert.equal(dates.dateLabel, "hearing");
+    assert.equal(dates.dateGrain, "month");
+    assert.equal(dates.labeledDate, "2026-04-01");
+  });
+
   test("fully undated licence yields no date and no label", () => {
     const dates = abcLicenseDates({ status: "PENDING" }, true);
     assert.equal(dates.bestDate, null);

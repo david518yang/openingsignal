@@ -8,6 +8,8 @@
  * rather than a broken image.
  */
 
+import { isInGovHost, isIndianaAtcRecord } from "@/components/detail-panel/indianaAtc";
+
 export interface EvidenceBrand {
   /** Path under /public. */
   iconSrc: string;
@@ -125,8 +127,11 @@ export function brandForUrl(url: string | null | undefined): EvidenceBrand | nul
 /** Brand for an evidence source key, optionally refined by a record's URL. */
 export function brandForSource(
   source: string | null | undefined,
-  url?: string | null
+  url?: string | null,
+  record?: Record<string, unknown> | null
 ): EvidenceBrand | null {
+  if (url && isInGovHost(url)) return brandForUrl(url);
+  if (record && isIndianaAtcRecord(record, url)) return null;
   const fromUrl = brandForUrl(url);
   if (fromUrl) return fromUrl;
   if (!source) return null;

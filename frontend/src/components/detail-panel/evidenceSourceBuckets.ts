@@ -312,6 +312,7 @@ const COMMON_DATE_ALIASES = [
   // and 85 rows respectively).
   "decision_date",
   "hearing_date",
+  "hearing_period",
   "close_date",
   "open_date",
   "first_published_at",
@@ -351,6 +352,7 @@ const BASE_ALIASES: BucketFieldAliases = {
     "record_number",
     "permit_number",
     "permit__",
+    "permit_code",
     "case_number",
     "file_number",
     "license_number",
