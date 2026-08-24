@@ -13,7 +13,7 @@
  */
 
 import { compactMoney, filingHeadline } from "@/lib/evidence-phrasing";
-import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
+import { resolvedPublicRecordUrl } from "@/components/detail-panel/sourceUrls";
 import {
   aliasesForBucket,
   baseSource,
@@ -144,13 +144,11 @@ function recordUrl(
   source: string,
   record: Record<string, unknown>
 ): string | null {
-  const templated = sourceRecordUrl(source, record);
-  if (templated) return templated;
-  for (const key of URL_KEYS) {
-    const value = displayValue(record[key]);
-    if (value && /^https?:\/\//i.test(value)) return value;
-  }
-  return null;
+  return resolvedPublicRecordUrl(
+    source,
+    record,
+    URL_KEYS.map((key) => record[key])
+  );
 }
 
 function eventFingerprint(event: BucketedTimelineEvent): string {

@@ -22,6 +22,7 @@ const IDENTIFIER_KEYS = [
   "permit_number",
   "permit_no",
   "permit_id",
+  "permit_code",
   // pending applications
   "application_id",
   "application_number",

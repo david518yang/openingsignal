@@ -23,7 +23,7 @@ import {
   getSourceIconAndDomain,
   matchesStatusWord,
 } from "./helpers";
-import { sourceRecordUrl, sourceLabel } from "./sourceUrls";
+import { sourceRecordUrl, sourceLabel, resolvedPublicRecordUrl } from "./sourceUrls";
 import {
   articleHostFromUrl,
   articleSourceLabel,
@@ -73,6 +73,12 @@ import {
   firstDateValue,
   normalizeEvidenceDate,
 } from "./evidenceDates";
+import {
+  formatHearingPeriod,
+  indianaAtcAddress,
+  indianaAtcDispositionLabel,
+  isIndianaAtcRecord,
+} from "./indianaAtc";
 import {
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
@@ -848,6 +854,22 @@ function stripLeadingSubject(body: string, subject: string | null): string {
 /** Month/day for the rail; the year only when it is not the current one. */
 function railDate(value: string | null): { primary: string; full: string } | null {
   if (!value) return null;
+  const monthOnly = value.trim().match(/^(\d{4})-(\d{2})$/);
+  if (monthOnly) {
+    const parsed = new Date(Date.UTC(Number(monthOnly[1]), Number(monthOnly[2]) - 1, 1));
+    return {
+      primary: parsed.toLocaleDateString("en-US", {
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+      full: parsed.toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }),
+    };
+  }
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
   const sameYear = parsed.getUTCFullYear() === new Date().getUTCFullYear();
@@ -980,7 +1002,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // bucket glyph — the portal is the whole reason the record is credible.
   const recordUrl =
     item.links?.find((link) => link.url)?.url ?? bucketedRecordUrl(item.source, item.record);
-  const resolvedBrand = brandForSource(item.source, recordUrl);
+  const resolvedBrand = brandForSource(item.source, recordUrl, item.record);
   // Wide lockups are unreadable in a 20px tile; those keep the bucket glyph.
   const brand = isSquareBrand(resolvedBrand) ? resolvedBrand : null;
   const hostFavicon = !brand ? faviconUrlForArticle(recordUrl) : null;
@@ -1587,24 +1609,22 @@ function lookupAlias(index: Map<string, unknown>, keys: string[]): string | null
 }
 
 function bucketedRecordUrl(source: string, record: Record<string, unknown>): string | null {
-  return (
-    sourceRecordUrl(baseSource(source), record) ??
-    firstDisplayValue(
-      record.detail_url,
-      record.source_url,
-      record.url,
-      record.article_url,
-      record.profile_url,
-      record.link
-    )
-  );
+  return resolvedPublicRecordUrl(baseSource(source), record, [
+    record.detail_url,
+    record.source_url,
+    record.url,
+    record.article_url,
+    record.profile_url,
+    record.link,
+  ]);
 }
 
 function normalizeBucketedRecord(
   source: string,
   record: Record<string, unknown>,
   index: number,
-  leadName?: string | null
+  leadName?: string | null,
+  leadAddress?: string | null
 ): NormalizedRegulatoryEvidence | null {
   // A negative probe ("we looked, found nothing") is not customer evidence.
   if (record.found === false || record.found === "false") return null;
@@ -1625,9 +1645,20 @@ function normalizeBucketedRecord(
   const headline = lookupAlias(fields, aliases.headline);
   const identifier = lookupAlias(fields, aliases.identifier);
   const status = lookupAlias(fields, aliases.status);
-  const date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date));
+  let date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date));
   const description = lookupAlias(fields, aliases.description);
   const actor = lookupAlias(fields, aliases.actor);
+
+  const hearingPeriod =
+    typeof record.hearing_period === "string" ? record.hearing_period.trim() : "";
+  if (
+    date &&
+    hearingPeriod &&
+    date.slice(0, 7) === hearingPeriod.slice(0, 7) &&
+    /^\d{4}-\d{2}-01$/.test(hearingPeriod)
+  ) {
+    date = hearingPeriod.slice(0, 7);
+  }
 
   const rawAddress = addressFromRecord(record, [
     "address", "site_location", "work_location", "facility_address",
@@ -1635,11 +1666,17 @@ function normalizeBucketedRecord(
   ]);
   // A commercial-real-estate listing headlines its own address. Printing it
   // twice reads as two facts.
-  const address = rawAddress && rawAddress === headline ? null : rawAddress;
+  let address = rawAddress && rawAddress === headline ? null : rawAddress;
+  if (!address) address = indianaAtcAddress(record, leadAddress);
 
+  const disposition = indianaAtcDispositionLabel(record.disposition);
   const kind = lookupAlias(fields, aliases.kind);
+  const kindIsDisposition = Boolean(kind && indianaAtcDispositionLabel(kind));
   const chips = compactRegulatoryChips([
-    kind ? { label: formatSnakeCaseLabel(kind) ?? kind, tone: "slate" } : null,
+    disposition ? { label: disposition, tone: disposition === "NEW" ? "green" : "amber" } : null,
+    kind && !kindIsDisposition
+      ? { label: formatSnakeCaseLabel(kind) ?? kind, tone: "slate" }
+      : null,
     record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
     record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
   ]);
@@ -1723,7 +1760,8 @@ function renderedRegulatoryFingerprint(item: NormalizedRegulatoryEvidence): stri
 function pushBucketedCards(
   cards: EvidenceCard[],
   evidence: Record<string, unknown> | null | undefined,
-  leadName?: string | null
+  leadName?: string | null,
+  leadAddress?: string | null
 ) {
   if (!isPlainRecord(evidence)) return;
   const alreadyRendered = evidenceKeysWithRenderedCards(cards);
@@ -1741,7 +1779,7 @@ function pushBucketedCards(
     // three times. Keep the first of each rendered shape.
     const seen = new Set<string>();
     collectBucketRecords(payload).forEach((record, index) => {
-      const item = normalizeBucketedRecord(key, record, index, leadName);
+      const item = normalizeBucketedRecord(key, record, index, leadName, leadAddress);
       if (!item) return;
       const fingerprint = renderedRegulatoryFingerprint(item);
       if (seen.has(fingerprint)) return;
@@ -3556,6 +3594,7 @@ function CardHeader({
   iconAlt = "",
   title,
   date,
+  dateText,
   action,
   link,
 }: {
@@ -3564,6 +3603,7 @@ function CardHeader({
   iconAlt?: string;
   title: string;
   date?: string | null;
+  dateText?: string | null;
   action?: React.ReactNode;
   link?: EvidenceHeaderLink | null;
 }) {
@@ -3583,12 +3623,12 @@ function CardHeader({
           {title}
         </span>
       </div>
-      {(date || action) && (
+      {(dateText || date || action) && (
         <div className="flex flex-shrink-0 items-center gap-1.5">
-          {date && (
+          {(dateText || date) && (
             <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white/75 px-2 py-0.5 text-[10px] font-medium text-slate-500">
               <Calendar className="h-3 w-3" />
-              {formatDate(date)}
+              {dateText ?? formatDate(date)}
             </span>
           )}
           {action}
@@ -4885,39 +4925,44 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
+    const indiana = isIndianaAtcRecord(lic);
     const recordNum = alcoholRecordIdentifier(lic);
     const isGranted = isGrantedLicenseRecord(lic);
     // Prefer the label a human can read. NY SLA writes `type: "1"` and
     // `class: "340"` — its own internal codes — next to `description:
     // "Restaurant"`, so the codes must not win the label.
-    const licenseType =
-      lic.license_type_label ||
-      lic.license_type ||
-      lic.license_type_description ||
-      lic.description ||
-      lic.type ||
-      lic.class;
+    const licenseType = indiana
+      ? null
+      : lic.license_type_label ||
+        lic.license_type ||
+        lic.license_type_description ||
+        lic.description ||
+        lic.type ||
+        lic.class;
     const licenseStatus = lic.status || lic.license_status;
     const isPending = isPendingApplicationRecord(lic);
-    // Date chain lives in evidenceDates.ts. Report/export dates sit LAST in
-    // the chain and render as "reported <date>" — an observation date must
-    // never wear an issue- or filing-date label.
     const {
-      applicationDate,
-      applicationStatusDate,
-      issueDate,
       expirationDate,
-      reportDate,
       bestDate,
       dateLabel,
       labeledDate,
+      dateGrain,
     } = abcLicenseDates(lic, isPending);
     const primaryOwner =
       lic.primary_owner || lic.primary_name || lic.legalname || lic.licensee;
+    const disposition = indiana ? indianaAtcDispositionLabel(lic.disposition) : null;
+    const licenseAddress = indiana
+      ? indianaAtcAddress(lic, restaurant.address)
+      : null;
+    const hearingDisplay =
+      dateGrain === "month"
+        ? formatHearingPeriod(labeledDate ?? bestDate)
+        : null;
     // The agency that issued it, so "Alcohol Application" is not read as CA ABC
     // when the row came from the NY State Liquor Authority.
     const agency = firstStringValue(
       lic.agency,
+      indiana ? "Indiana ATC" : null,
       lic.source_portal === "ny_state_sla_pending_licenses"
         ? "NY State Liquor Authority"
         : null,
@@ -4925,14 +4970,113 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         ? `${lic.state_name} Alcohol Authority`
         : null
     );
-    const cardTitle = isPending
-      ? isGranted
-        ? "Alcohol License (pending action)"
-        : "Alcohol License Application"
-      : "Alcohol License";
-    // A pending application has no licence number, so say which number this is.
-    const recordNumLabel = isGranted ? "License" : "Application";
-    const alcoholProgram = alcoholProgramLabel(lic.license_type, lic.license_type_label);
+    const cardTitle = indiana
+      ? "Alcohol License"
+      : isPending
+        ? isGranted
+          ? "Alcohol License (pending action)"
+          : "Alcohol License Application"
+        : "Alcohol License";
+    const recordNumLabel = indiana ? "Permit" : isGranted ? "License" : "Application";
+    const alcoholProgram = indiana
+      ? null
+      : alcoholProgramLabel(lic.license_type, lic.license_type_label);
+
+    cards.push({
+      type: "abc_license",
+      date: bestDate || null,
+      sortOrder: idx,
+      render: () => (
+        <div key={`abc-${idx}`}>
+          <CardHeader
+            iconSrc={indiana ? undefined : "/icons/caabc.png"}
+            icon={indiana ? Wine : undefined}
+            iconAlt={indiana ? "Indiana ATC" : "California ABC"}
+            title={cardTitle}
+            date={hearingDisplay ? null : bestDate}
+            dateText={hearingDisplay}
+            link={sourceHeaderLink("abc_licenses", lic)}
+          />
+          {/* Number and state share one line — "is this real, and where is it
+              up to". The number is set as a chip so it reads as a reference
+              rather than as prose. */}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {recordNum && (
+              <span className="inline-flex max-w-full items-baseline gap-1 rounded bg-slate-50 px-1.5 py-[1px] ring-1 ring-inset ring-slate-200/70">
+                <span className="flex-none text-[9.5px] uppercase tracking-[0.04em] text-slate-400">
+                  {recordNumLabel}
+                </span>
+                <span className="truncate font-mono text-[10.5px] leading-[1.5] tabular-nums text-slate-700">
+                  {recordNum}
+                </span>
+              </span>
+            )}
+            {disposition && <StatusPill label={disposition} />}
+            {licenseStatus ? (
+              <StatusPill label={String(licenseStatus)} />
+            ) : (
+              !disposition && isPending && <StatusPill label="Pending" />
+            )}
+          </div>
+          {/* What the licence means for the room. A rep pitching a full bar and
+              a rep pitching beer and wine are having different conversations,
+              and the agency only ever writes the code — "47". This is a direct
+              reading of the ABC type table, so an unknown code shows the type
+              instead of a guess. */}
+          {(alcoholProgram || licenseType) && (
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="inline-flex items-baseline gap-1">
+                <span className="text-[12px] font-semibold leading-none text-slate-800">
+                  {alcoholProgram ??
+                    (/^\d+$/.test(String(licenseType))
+                      ? `Type ${licenseType}`
+                      : String(licenseType))}
+                </span>
+                <span className="text-[9.5px] uppercase leading-none tracking-[0.05em] text-slate-400">
+                  {alcoholProgram ? "planned" : "licence"}
+                </span>
+              </span>
+              {alcoholProgram && /^\d+$/.test(String(licenseType)) && (
+                <span className="text-[10.5px] leading-none text-slate-400">
+                  Type {licenseType}
+                </span>
+              )}
+            </div>
+          )}
+          {/* Who filed it, and when — the applicant is the actionable name on
+              an early filing, so it is a chip rather than the tail of a run-on. */}
+          {(primaryOwner || agency || labeledDate || expirationDate || licenseAddress) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
+              {primaryOwner && (
+                <span
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                  title={`Applicant: ${primaryOwner}`}
+                >
+                  <User className="h-2.5 w-2.5 flex-none text-slate-400" />
+                  <span className="truncate">{primaryOwner}</span>
+                </span>
+              )}
+              {dateLabel && labeledDate && (
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="h-2.5 w-2.5 flex-none text-slate-300" />
+                  <span className="tabular-nums">
+                    {dateGrain === "month"
+                      ? `${dateLabel} ${formatHearingPeriod(labeledDate) ?? labeledDate}`
+                      : `${dateLabel} ${formatDate(labeledDate)}`}
+                  </span>
+                </span>
+              )}
+              {expirationDate && !isPending && (
+                <span className="tabular-nums">expires {formatDate(expirationDate)}</span>
+              )}
+              {licenseAddress && <span className="truncate">{licenseAddress}</span>}
+              {agency && <span className="truncate text-slate-400">{agency}</span>}
+            </div>
+          )}
+        </div>
+      ),
+    });
+  });
 
     cards.push({
       type: "abc_license",
@@ -7823,7 +7967,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // Fail open: anything the branches above didn't claim still gets a card,
   // built from its source bucket. Runs last so a hand-written card always
   // wins for the keys it owns.
-  pushBucketedCards(cards, evidence, restaurant.restaurant_name);
+  pushBucketedCards(cards, evidence, restaurant.restaurant_name, restaurant.address);
 
   // Sort: newest first, null dates last
   cards.sort((a, b) => {

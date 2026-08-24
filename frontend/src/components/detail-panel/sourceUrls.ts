@@ -14,6 +14,12 @@
 
 import { portalLabel } from "@/components/detail-panel/evidenceSourceBuckets";
 import {
+  isFakeCaAbcLookupUrl,
+  isIndianaAtcHubUrl,
+  isIndianaAtcRecord,
+  withHubOmit,
+} from "@/components/detail-panel/indianaAtc";
+import {
   articleHostFromUrl,
   articleSourceLabel,
   isGenericArticleSourceLabel,
@@ -30,14 +36,27 @@ function asString(v: unknown): string | null {
  *  Per-source URL templates
  *  ───────────────────────────────────────────────────────────────────── */
 
-/** California ABC — verified live deep-link by license number. */
+/** True when a licence number is not a CA ABC numeric id (e.g. IN `RR2943552`). */
+function isNonCaliforniaAbcNumber(num: string): boolean {
+  return /^RR/i.test(num) || /[A-Za-z]/.test(num);
+}
+
+/** California ABC — verified live deep-link by license number.
+ *  Never template an Indiana (or other non-CA) permit into abc.ca.gov. */
 export function abcLicenseUrl(license: Json): string | null {
+  const stored =
+    asString(license.details_url) ??
+    asString(license.url) ??
+    asString(license.source_url);
+  if (isIndianaAtcRecord(license)) {
+    return withHubOmit(stored, license);
+  }
   const num = asString(license.license_number) ?? asString(license.license_no) ?? asString(license.number);
-  if (!num) return null;
-  // Existing scraper has details_url stored on some rows; prefer it when present.
-  const stored = asString(license.details_url) ?? asString(license.url);
-  if (stored) return stored;
-  return `https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=${encodeURIComponent(num)}`;
+  if (!num) return withHubOmit(stored, license);
+  if (isNonCaliforniaAbcNumber(num)) return withHubOmit(stored, license);
+  if (stored) return withHubOmit(stored, license);
+  const templated = `https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=${encodeURIComponent(num)}`;
+  return isFakeCaAbcLookupUrl(templated) ? null : templated;
 }
 
 /** California Secretary of State — no public per-record deep link. Search
@@ -222,7 +241,13 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
     asString(record.url) ??
     asString(record.source_url) ??
     asString(record.source_portal_url);
-  if (stored && !isPrivatePressUrl(stored)) return stored;
+  if (stored && !isPrivatePressUrl(stored)) {
+    const usable = withHubOmit(stored, record);
+    if (usable) return usable;
+    // Dead ATC hub or a CA ABC lookup with a non-CA number: do not fall
+    // through to a templated abc.ca.gov URL.
+    if (isIndianaAtcHubUrl(stored) || isFakeCaAbcLookupUrl(stored)) return null;
+  }
 
   // 2) Source-specific dispatch.
   switch (source) {
@@ -312,6 +337,28 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   }
 }
 
+/**
+ * Prefer `sourceRecordUrl`, then extra stored keys, then omit dead hubs /
+ * fake CA ABC lookups on whatever resolved. Used by bucketed cards and the
+ * bucketed timeline so they cannot re-introduce a hub `source_url`.
+ */
+export function resolvedPublicRecordUrl(
+  source: string,
+  record: Json | null | undefined,
+  extras: readonly unknown[] = []
+): string | null {
+  if (!record) return null;
+  const primary = sourceRecordUrl(source, record);
+  if (primary) return primary;
+  for (const extra of extras) {
+    const text = asString(extra);
+    if (!text || isPrivatePressUrl(text)) continue;
+    const usable = withHubOmit(text, record);
+    if (usable) return usable;
+  }
+  return null;
+}
+
 /** Human-readable label for the source — for "View on [LABEL] ↗" link text.
  *
  *  The backend stamps `agency` on every evidence row at the write chokepoint
@@ -340,7 +387,16 @@ export function sourceLabel(
   if (stamped) return stamped;
 
   switch (source) {
-    case "abc_licenses": return "California ABC";
+    case "abc_licenses": {
+      if (isIndianaAtcRecord(record ?? null, url)) return "Indiana ATC";
+      const portal = (asString(record?.source_portal) ?? "").toLowerCase();
+      if (portal.includes("ny_state_sla") || portal.includes("nys_sla")) {
+        return "NY State Liquor Authority";
+      }
+      const state = asString(record?.state_name);
+      if (state && state !== "California") return `${state} Alcohol Authority`;
+      return "California ABC";
+    }
     case "ca_sos":
     case "ca_sos_filing": return "CA Secretary of State";
     case "fbn_filing": return "LA County FBN";

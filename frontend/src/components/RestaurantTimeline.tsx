@@ -6,6 +6,13 @@ import {
   evidenceRecordIdentifier,
   isPendingApplicationRecord,
 } from "@/lib/evidence-identifiers";
+import { abcLicenseDates } from "@/components/detail-panel/evidenceDates";
+import {
+  formatHearingPeriod,
+  indianaAtcTimelineDetail,
+  isIndianaAtcRecord,
+} from "@/components/detail-panel/indianaAtc";
+import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { isPrivatePressPayload } from "@/lib/private-press";
@@ -746,77 +753,76 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   });
   if (abcTimelineLicenses.length > 0) {
     const license = abcTimelineLicenses[0];
+    const indiana = isIndianaAtcRecord(license);
     const licenseStatus = String(license.status ?? license.license_status ?? "");
     const licenseStatusToken = normalizedToken(licenseStatus);
     const isPending = isPendingApplicationRecord(license);
     const isActive = licenseStatusToken.includes("active");
-    const applicationDate = firstDateValue(
-      license.source_event_date,
-      license.applied_date,
-      license.application_date,
-      license.filed_date,
-      license.file_date,
-      license.filing_date,
-      license.received_date
-    );
-    const applicationStatusDate = firstDateValue(
-      license.application_status_date,
-      license.status_date
-    );
-    const issuedDate = firstDateValue(
-      license.issue_date,
-      license.issued_date,
-      license.original_issue_date
-    );
-    const licenseDate = isPending
-      ? applicationDate ?? applicationStatusDate ?? issuedDate
-      : issuedDate ?? applicationDate ?? applicationStatusDate;
-    const licenseTypeRaw =
-      license.license_type_label ?? license.license_type ?? license.description;
+    const dates = abcLicenseDates(license, isPending);
+    const licenseDate = dates.bestDate;
+    const licenseTypeRaw = indiana
+      ? null
+      : license.license_type_label ?? license.license_type ?? license.description;
     const licenseType =
       typeof licenseTypeRaw === "string"
         ? licenseTypeRaw.replace(/^(\d+)\s*-\s*/, "Type $1 ")
         : null;
     const recordNumber = evidenceRecordIdentifier(license);
-    const detailParts = [
-      recordNumber ? `#${recordNumber}` : null,
-      licenseType,
-      licenseStatus ? `Status: ${licenseStatus}` : null,
-    ].filter(Boolean);
+    const href = sourceRecordUrl("abc_licenses", license) ?? undefined;
+    const indianaDetail = indiana ? indianaAtcTimelineDetail(license) : undefined;
+    const detailParts = indianaDetail
+      ? [indianaDetail]
+      : [
+          recordNumber ? `#${recordNumber}` : null,
+          licenseType,
+          licenseStatus ? `Status: ${licenseStatus}` : null,
+        ].filter(Boolean);
+    const dateDisplay =
+      dates.dateGrain === "month"
+        ? formatHearingPeriod(dates.hearingPeriod ?? licenseDate) ??
+          (licenseDate ? formatTimelineDate(licenseDate) : "")
+        : licenseDate
+          ? formatTimelineDate(licenseDate)
+          : "";
 
     if (licenseDate) {
       events.push({
         id: "alcohol",
-        label: isPending
-          ? applicationDate
-            ? "Alcohol Application Filed"
-            : "Alcohol Application Pending"
-          : "Alcohol License",
-        date: formatTimelineDate(licenseDate),
+        label: indiana
+          ? "Alcohol License"
+          : isPending
+            ? dates.applicationDate
+              ? "Alcohol Application Filed"
+              : "Alcohol Application Pending"
+            : "Alcohol License",
+        date: dateDisplay,
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
         status: isActive ? "completed" : isPending ? "pending" : "upcoming",
+        href,
       });
     } else if (isActive) {
       // We know the license is active but issue date is missing — still surface it.
       events.push({
         id: "alcohol",
-        label: "Alcohol License",
+        label: indiana ? "Alcohol License" : "Alcohol License",
         date: "Active",
-        detail: recordNumber ? `#${recordNumber}` : undefined,
+        detail: indianaDetail ?? (recordNumber ? `#${recordNumber}` : undefined),
         icon: Wine,
         status: "completed",
+        href,
       });
     } else if (isPending) {
       // A pending application with no date at all is still the strongest thing
       // we know about the lead. Undated is not the same as untrue.
       events.push({
         id: "alcohol",
-        label: "Alcohol Application Pending",
+        label: indiana ? "Alcohol License" : "Alcohol Application Pending",
         date: "Filed",
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
         status: "pending",
+        href,
       });
     }
   }
