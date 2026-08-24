@@ -26,6 +26,7 @@ import {
 import { sourceRecordUrl, sourceLabel, resolvedPublicRecordUrl } from "./sourceUrls";
 import {
   articleHostFromUrl,
+  articlePublicationName,
   articleSourceLabel,
   articleSourcePresentation,
   faviconUrlForArticle,
@@ -230,6 +231,9 @@ interface NormalizedMediaFeedEntry {
   articlePublishedAt?: string;
   fetchedAt?: string;
   llmModel?: string;
+  publication?: string;
+  publisher?: string;
+  outlet?: string;
   extraction: NormalizedMediaFeedExtraction;
 }
 
@@ -440,7 +444,8 @@ const MEDIA_FEED_SIGNAL_TYPE_CONFIG: Record<
 
 function formatMediaFeedSourceLabel(
   value: string | undefined,
-  url?: string | null
+  url?: string | null,
+  namedOutlet?: { publication?: string; publisher?: string; outlet?: string }
 ): string | null {
   if (value) {
     const lower = value.trim().toLowerCase();
@@ -451,6 +456,9 @@ function formatMediaFeedSourceLabel(
   const named = articleSourceLabel({
     url,
     feedSource: value,
+    publication: namedOutlet?.publication,
+    publisher: namedOutlet?.publisher,
+    outlet: namedOutlet?.outlet,
   });
   if (named) return named;
   if (!value || isGenericArticleSourceLabel(value)) return null;
@@ -510,6 +518,9 @@ function normalizeMediaFeedPayload(raw: unknown): NormalizedMediaFeedEntry[] {
         articlePublishedAt: toStringValue(payload.article_published_at) ?? undefined,
         fetchedAt: toStringValue(payload.fetched_at) ?? undefined,
         llmModel: toStringValue(payload.llm_model) ?? undefined,
+        publication: toStringValue(payload.publication) ?? undefined,
+        publisher: toStringValue(payload.publisher) ?? undefined,
+        outlet: toStringValue(payload.outlet) ?? undefined,
         extraction: {
           restaurantName: extraction ? toStringValue(extraction.restaurant_name) ?? undefined : undefined,
           address: extraction ? toStringValue(extraction.address) ?? undefined : undefined,
@@ -3998,6 +4009,7 @@ type SocialPostCardKind =
 type SocialPostCardSource = {
   handle?: string | null;
   publication?: string | null;
+  publisher?: string | null;
   feed_source?: string | null;
   profile_url?: string | null;
   post_url?: string | null;
@@ -4114,7 +4126,10 @@ function SocialPostCardRender({
 }) {
   const themeKind = KIND_TO_THEME[card.kind];
   const handle = card.source?.handle ?? null;
-  const publication = card.source?.publication ?? null;
+  const publication = articlePublicationName(
+    card.source?.publication,
+    card.source?.publisher
+  ) ?? null;
   const feedSource = card.source?.feed_source ?? null;
   // Subhead context line under the title.
   const sourceLabel =
@@ -4122,6 +4137,7 @@ function SocialPostCardRender({
     articleSourceLabel({
       url: card.post_url,
       publication,
+      publisher: card.source?.publisher,
       feedSource,
     }) ||
     null;
@@ -4744,9 +4760,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             {sortedArticles.map((article: any, idx: number) => {
               const url = typeof article.url === "string" ? article.url : null;
               const title = typeof article.title === "string" ? article.title : null;
-              const publication = typeof article.publication === "string"
-                ? article.publication.replace(/\s*\([^)]+\)\s*$/, "")
-                : null;
+              const publication =
+                articlePublicationName(article.publication, article.publisher) ??
+                null;
               const summary = typeof article.concept_summary === "string"
                 ? article.concept_summary
                 : null;
@@ -6952,7 +6968,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[entry.extraction.signalType]
       : null;
     const sourceLabel =
-      formatMediaFeedSourceLabel(entry.feedSource, entry.articleUrl) ??
+      formatMediaFeedSourceLabel(entry.feedSource, entry.articleUrl, {
+        publication: entry.publication,
+        publisher: entry.publisher,
+        outlet: entry.outlet,
+      }) ??
       (entry.articleUrl ? domainFromUrl(entry.articleUrl) : null) ??
       "Media Feed";
     const feedTypeLabel = entry.feedType
@@ -7466,6 +7486,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     url?: unknown;
     title?: unknown;
     summary?: unknown;
+    publication?: unknown;
     publisher?: unknown;
     publisher_host?: unknown;
     publisher_handle?: unknown;
@@ -7537,7 +7558,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       const isInstagramPressPost = key === "instagram_press_post";
       const article = articleSourcePresentation({
         url: href,
-        publication: publisher,
+        publication: toStringValue(item.publication) ?? undefined,
+        publisher,
         fallback: title,
       });
       const headerTitle = itemTitle || article.label || title;

@@ -483,7 +483,9 @@ export function sourceLabel(
         url: articleUrl,
         feedSource: asString(record?.feed_source),
         publication: asString(record?.publication),
+        publisher: asString(record?.publisher),
         outlet: asString(record?.outlet),
+        source: asString(record?.source),
       });
       if (named) return named;
       const host = articleHostFromUrl(articleUrl);
@@ -491,6 +493,7 @@ export function sourceLabel(
       const outlet =
         asString(record?.feed_source) ??
         asString(record?.publication) ??
+        asString(record?.publisher) ??
         asString(record?.outlet);
       if (outlet && !isGenericArticleSourceLabel(outlet)) {
         return outlet

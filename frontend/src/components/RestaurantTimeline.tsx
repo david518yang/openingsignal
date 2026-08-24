@@ -16,7 +16,10 @@ import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { isPrivatePressPayload } from "@/lib/private-press";
-import { articleSourcePresentation } from "@/lib/article-source";
+import {
+  articlePublicationName,
+  articleSourcePresentation,
+} from "@/lib/article-source";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
   buildTimelineDetail,
@@ -1029,6 +1032,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         url: articleUrl,
         feedSource: typeof m.feed_source === "string" ? m.feed_source : undefined,
         publication: typeof m.publication === "string" ? m.publication : undefined,
+        publisher: typeof m.publisher === "string" ? m.publisher : undefined,
         outlet: typeof m.outlet === "string" ? m.outlet : undefined,
         fallback: "Press",
       });
@@ -1068,7 +1072,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         const itemUrl = typeof it.url === "string" ? it.url : undefined;
         const source = articleSourcePresentation({
           url: itemUrl,
-          publication: typeof it.publisher === "string" ? it.publisher : undefined,
+          publication: typeof it.publication === "string" ? it.publication : undefined,
+          publisher: typeof it.publisher === "string" ? it.publisher : undefined,
           feedSource: typeof it.feed_source === "string" ? it.feed_source : undefined,
           fallback: label,
         });
@@ -1097,9 +1102,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     .forEach((article, idx) => {
       const publishedDate = article.source_event_date || article.published_date;
       const ts = new Date(publishedDate).getTime();
-      const publication = article.publication
-        ? String(article.publication).replace(/\s*\([^)]+\)\s*$/, "")
-        : null;
+      const publication =
+        articlePublicationName(article.publication, article.publisher) ?? null;
       // Some press_coverage rows actually point at social URLs — show them
       // as what the reader will find behind the link, not as press. Only
       // post/story paths get the "Post" label; a profile link is just the
@@ -1118,7 +1122,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const source = articleSourcePresentation({
         url: articleUrl,
         publication,
+        publisher: typeof article.publisher === "string" ? article.publisher : undefined,
         feedSource: typeof article.feed_source === "string" ? article.feed_source : undefined,
+        outlet: typeof article.outlet === "string" ? article.outlet : undefined,
         fallback: "Press",
       });
       events.push({

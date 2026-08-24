@@ -186,4 +186,26 @@ describe("portalLabel keeps its existing behaviour without a platform link", () 
       "6amcity.com"
     );
   });
+
+  test("publisher is the press_coverage alias of publication", () => {
+    assert.equal(
+      portalLabel(
+        "press_coverage",
+        { publisher: "WISH-TV" },
+        "https://www.wishtv.com/news/indianapolis/x"
+      ),
+      "WISH-TV"
+    );
+  });
+
+  test("a generic publisher on press_coverage names the host, not Press", () => {
+    assert.equal(
+      portalLabel(
+        "press_coverage",
+        { publisher: "press_coverage" },
+        "https://www.wishtv.com/news/indianapolis/x"
+      ),
+      "wishtv.com"
+    );
+  });
 });
