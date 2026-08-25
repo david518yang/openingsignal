@@ -321,9 +321,7 @@ const COMMON_DATE_ALIASES = [
   "published_at",
   "opening_date",
   "expiration",
-  "expiration_date",
   "renewed",
-  "renewed_date",
   "scraped_at",
 ];
 
@@ -341,8 +339,6 @@ const COMMON_NAME_ALIASES = [
   "doing_business_as_name",
   "dba/business name",
   "legal_entity",
-  "entity",
-  "entity_name",
   "company_name",
   "legal_name",
   "project_name",
@@ -360,7 +356,6 @@ const BASE_ALIASES: BucketFieldAliases = {
     "permit_number",
     "permit__",
     "permit_code",
-    "permit_no",
     "case_number",
     "file_number",
     "license_number",

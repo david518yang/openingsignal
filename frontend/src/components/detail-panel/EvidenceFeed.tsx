@@ -80,7 +80,7 @@ import {
   indianaMyLicenseSearchHref,
   isIndianaAtcRecord,
 } from "./indianaAtc";
-import { officialAbcFields } from "./officialAbc";
+import { officialAbcAddressLine, officialAbcFields } from "./officialAbc";
 import {
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
@@ -4950,7 +4950,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
     const indiana = isIndianaAtcRecord(lic);
     const official = officialAbcFields(lic);
-    const recordNum = alcoholRecordIdentifier(lic) ?? official.licenseNumber;
+    const myLicenseSearch = indianaMyLicenseSearchHref(official.sourceUrl);
+    // Search.aspx is a form, not a record. The visible identifier is
+    // `permit_code` — never a minted Details.aspx GUID.
+    const recordNum = myLicenseSearch
+      ? official.licenseNumber
+      : alcoholRecordIdentifier(lic) ?? official.licenseNumber;
     const isGranted = isGrantedLicenseRecord(lic);
     // Prefer the label a human can read. NY SLA writes `type: "1"` and
     // `class: "340"` — its own internal codes — next to `description:
@@ -4981,25 +4986,22 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       labeledDate,
       dateGrain,
     } = abcLicenseDates(lic, isPending);
-    const entityName = firstStringValue(
-      lic.primary_owner,
-      lic.primary_name,
-      lic.legalname,
-      lic.licensee,
-      official.entity
-    );
+    const entityName =
+      official.entity ??
+      firstStringValue(
+        lic.primary_owner,
+        lic.primary_name,
+        lic.legalname,
+        lic.licensee
+      );
     const dbaName = official.dba;
     const showDba =
       Boolean(dbaName) &&
-      dbaName!.toLowerCase() !== (entityName ?? "").toLowerCase() &&
-      dbaName!.toLowerCase() !== (restaurant.restaurant_name ?? "").toLowerCase();
-    const myLicenseSearch = indianaMyLicenseSearchHref(
-      official.sourceUrl ?? lic.source_url ?? lic.url
-    );
+      dbaName!.toLowerCase() !== (entityName ?? "").toLowerCase();
+    const officialAddress = officialAbcAddressLine(official);
     const disposition = indiana ? indianaAtcDispositionLabel(lic.disposition) : null;
-    const licenseAddress = indiana
-      ? indianaAtcAddress(lic, restaurant.address)
-      : null;
+    const licenseAddress = officialAddress
+      ?? (indiana ? indianaAtcAddress(lic, restaurant.address) : null);
     const hearingDisplay =
       dateGrain === "month"
         ? formatHearingPeriod(labeledDate ?? bestDate)
@@ -5007,6 +5009,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // The agency that issued it, so "Alcohol Application" is not read as CA ABC
     // when the row came from the NY State Liquor Authority.
     const agency = firstStringValue(
+      official.agency,
       lic.agency,
       indiana ? "Indiana ATC" : null,
       lic.source_portal === "ny_state_sla_pending_licenses"
@@ -5120,7 +5123,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             labeledDate ||
             expirationDate ||
             renewedDate ||
-            licenseAddress) && (
+            official.dateThisStatus ||
+            licenseAddress ||
+            official.jurisdiction) && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
               {dateLabel && labeledDate && (
                 <span className="inline-flex items-center gap-1">
@@ -5138,7 +5143,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {renewedDate && (
                 <span className="tabular-nums">renewed {formatDate(renewedDate)}</span>
               )}
+              {official.dateThisStatus &&
+                official.dateThisStatus !== official.renewed && (
+                <span className="tabular-nums">
+                  status {formatDate(official.dateThisStatus)}
+                </span>
+              )}
               {licenseAddress && <span className="truncate">{licenseAddress}</span>}
+              {official.jurisdiction && (
+                <span className="truncate">{official.jurisdiction}</span>
+              )}
               {agency && <span className="truncate text-slate-400">{agency}</span>}
             </div>
           )}
@@ -5154,6 +5168,43 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   <span className="truncate">
                     {person.position ? `${person.name} · ${person.position}` : person.name}
                   </span>
+                </span>
+              ))}
+            </div>
+          )}
+          {official.relatedPermits.length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] leading-[1.5] text-slate-500">
+              {official.relatedPermits.map((permit) => (
+                <span key={permit.permitCode} className="truncate">
+                  <span className="font-mono tabular-nums text-slate-600">
+                    {permit.permitCode}
+                  </span>
+                  {permit.permitType ? ` · ${permit.permitType}` : ""}
+                  {permit.status ? ` · ${permit.status}` : ""}
+                </span>
+              ))}
+            </div>
+          )}
+          {(official.boardHearings.length > 0 || official.escrowYears.length > 0) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] leading-[1.5] text-slate-500">
+              {official.boardHearings.map((hearing, hearingIdx) => (
+                <span key={`hearing-${hearing.eventDate ?? hearingIdx}`}>
+                  {[
+                    hearing.eventDate ? formatDate(hearing.eventDate) : null,
+                    hearing.result,
+                    hearing.description,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              ))}
+              {official.escrowYears.map((escrow) => (
+                <span key={`escrow-${escrow.year ?? escrow.start}`}>
+                  escrow
+                  {escrow.year ? ` ${escrow.year}` : ""}
+                  {escrow.start && escrow.end
+                    ? ` ${escrow.start}–${escrow.end}`
+                    : ""}
                 </span>
               ))}
             </div>

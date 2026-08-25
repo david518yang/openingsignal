@@ -120,11 +120,7 @@ export function abcLicenseDates(
     lic.expiry_date,
     lic.expiration
   );
-  const renewedDate = firstDateValue(
-    lic.renewed,
-    lic.renewed_date,
-    lic.renewal_date
-  );
+  const renewedDate = firstDateValue(lic.renewed);
   const hearingPeriod = firstDateValue(lic.hearing_period);
   // `report_date` / `abc_export_report_date` is the day ABC published the bulk
   // CSV — the morning we pulled it. It is not a licence date and was never a
