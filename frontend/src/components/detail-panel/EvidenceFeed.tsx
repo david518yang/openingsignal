@@ -116,6 +116,8 @@ import {
   MapPin,
   User,
   Calendar,
+  Copy,
+  Check,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -914,6 +916,46 @@ function recencyInk(value: string | null): number {
  * differently ("ACTIVE", "IntakeComplete", "Under Review"). The dot carries the
  * meaning; the agency's own word rides beside it so nothing is paraphrased.
  */
+/** Permit number as copyable text — never a minted Details.aspx GUID. */
+function CopyablePermitChip({
+  code,
+  label,
+}: {
+  code: string;
+  label: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(code);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        } catch {
+          // Clipboard can fail in insecure contexts; the number stays visible.
+        }
+      }}
+      aria-label={copied ? `${code} copied` : `Copy ${label} ${code}`}
+      title={copied ? "Copied" : `Copy ${code}`}
+      className="inline-flex max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] ring-1 ring-inset ring-slate-200/70 transition-colors hover:bg-slate-100"
+    >
+      <span className="flex-none text-[9.5px] uppercase tracking-[0.04em] text-slate-400">
+        {label}
+      </span>
+      <span className="truncate font-mono text-[10.5px] leading-[1.5] tabular-nums text-slate-700">
+        {code}
+      </span>
+      {copied ? (
+        <Check className="h-2.5 w-2.5 flex-none text-emerald-600" aria-hidden />
+      ) : (
+        <Copy className="h-2.5 w-2.5 flex-none text-slate-300" aria-hidden />
+      )}
+    </button>
+  );
+}
+
 function StatusPill({ label }: { label: string }) {
   const token = label.toLowerCase();
   // Order matters, because agencies build their in-progress words out of their
@@ -4989,6 +5031,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const entityName =
       official.entity ??
       firstStringValue(
+        lic.legal_name,
         lic.primary_owner,
         lic.primary_name,
         lic.legalname,
@@ -5047,19 +5090,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             link={sourceHeaderLink("abc_licenses", lic)}
           />
           {/* Number and state share one line — "is this real, and where is it
-              up to". The number is the visible identifier. A generic
-              MyLicense Search.aspx is not a details page, so the number
-              stays unlinked. */}
+              up to". The number is copyable text, not a fake MyLicense deep
+              link. Search.aspx is a form; Details.aspx?result= GUIDs expire. */}
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             {recordNum && (
-              <span className="inline-flex max-w-full items-baseline gap-1 rounded bg-slate-50 px-1.5 py-[1px] ring-1 ring-inset ring-slate-200/70">
-                <span className="flex-none text-[9.5px] uppercase tracking-[0.04em] text-slate-400">
-                  {recordNumLabel}
-                </span>
-                <span className="truncate font-mono text-[10.5px] leading-[1.5] tabular-nums text-slate-700">
-                  {recordNum}
-                </span>
-              </span>
+              <CopyablePermitChip code={recordNum} label={recordNumLabel} />
             )}
             {disposition && <StatusPill label={disposition} />}
             {licenseStatus ? (
@@ -5162,11 +5197,19 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 <span
                   key={`${person.name}-${person.position ?? ""}`}
                   className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-[10.5px] leading-[1.5] text-slate-600 ring-1 ring-inset ring-slate-200/70"
-                  title={person.position ? `${person.position}: ${person.name}` : person.name}
+                  title={[person.name, person.position, person.startDate]
+                    .filter(Boolean)
+                    .join(" · ")}
                 >
                   <User className="h-2.5 w-2.5 flex-none text-slate-400" />
                   <span className="truncate">
-                    {person.position ? `${person.name} · ${person.position}` : person.name}
+                    {[
+                      person.name,
+                      person.position,
+                      person.startDate ? formatDate(person.startDate) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </span>
               ))}

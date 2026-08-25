@@ -129,6 +129,19 @@ const HIDDEN_EVIDENCE_SOURCES = new Set([
   "google_maps_reverify_attempt",
 ]);
 
+/** Live ABC `status` — do not invent Active just because a row exists. */
+function firstAbcLicenseStatus(licenses: unknown[]): string | null {
+  for (const license of licenses) {
+    if (!license || typeof license !== "object" || Array.isArray(license)) continue;
+    const row = license as Record<string, unknown>;
+    for (const key of ["status", "license_status"] as const) {
+      const value = row[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+  }
+  return null;
+}
+
 /**
  * Internal triage probes that are stored under a customer-facing source name.
  *
@@ -1145,9 +1158,9 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
         : abcLicenses,
     alcohol_license_status:
       row.alcohol_license_status ??
-      (abcLicenses.length > 0
-        ? "Active"
-        : formatRestaurantSignalLabel(row.signal_abc_license) ?? "None"),
+      firstAbcLicenseStatus(abcLicenses) ??
+      formatRestaurantSignalLabel(row.signal_abc_license) ??
+      (abcLicenses.length > 0 ? "Active" : "None"),
     latest_permit_date:
       row.latest_permit_date ??
       row.permit_issue_date ??

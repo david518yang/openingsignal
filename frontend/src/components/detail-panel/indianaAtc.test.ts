@@ -136,6 +136,19 @@ describe("Indiana ATC alcohol chip (FM-OS-016)", () => {
     );
   });
 
+  it("does not suppress MyLicense permit_type for Indiana RR######", () => {
+    assert.equal(
+      indianaAtcTimelineDetail({
+        permit_code: "RR3240583",
+        permit_type: "Beer Wine & Liquor - Restaurant (210-1)",
+        status: "Active",
+        address: "7510 Beechwood Centre Road",
+        source_portal: "mylicense.in.gov",
+      }),
+      "#RR3240583 · Beer Wine & Liquor - Restaurant (210-1) · Active · 7510 Beechwood Centre Road"
+    );
+  });
+
   it("uses the restaurant address when evidence has none", () => {
     const row = { permit_code: "RR1", hearing_period: "2026-04-01", source_portal: "indiana_atc" };
     assert.equal(indianaAtcAddress(row, "100 Main St"), "100 Main St");

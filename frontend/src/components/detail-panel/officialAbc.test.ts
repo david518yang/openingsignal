@@ -128,6 +128,7 @@ describe("official/ABC MyLicense fields (FM-IN-055)", () => {
     assert.equal(fields.personnel.length, 5);
     assert.equal(fields.personnel[0]?.name, "KASEY LEONARD");
     assert.equal(fields.personnel[0]?.position, "Manager");
+    assert.equal(fields.personnel[0]?.startDate, "12/15/2025");
     assert.deepEqual(
       fields.relatedPermits.map((permit) => permit.permitCode),
       ["RR3240582", "GR3231874"]

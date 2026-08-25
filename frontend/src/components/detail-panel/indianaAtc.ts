@@ -267,9 +267,18 @@ export function formatHearingPeriod(value: unknown): string | null {
 
 export function indianaAtcTimelineDetail(record: Json | null | undefined): string | undefined {
   if (!record) return undefined;
+  // `permit_type` is a real class on MyLicense ("Beer Wine & Liquor - Restaurant
+  // (210-1)"). Hearing rows reuse the field for disposition words ("New") —
+  // those stay off this line because the disposition chip already says NEW.
+  // Do not drop type just because the number is Indiana RR######.
+  const permitType = asString(record.permit_type);
+  const type =
+    permitType && !indianaAtcDispositionLabel(permitType) ? permitType : null;
   const parts = [
     asString(record.permit_code) ? `#${asString(record.permit_code)}` : null,
+    type,
     indianaAtcDispositionLabel(record.disposition),
+    asString(record.status),
     indianaAtcAddress(record),
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : undefined;
