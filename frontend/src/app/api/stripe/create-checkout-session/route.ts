@@ -12,6 +12,7 @@ import {
   attributeReferralToUser,
   getReferralByToken,
 } from "@/lib/referral-server";
+import { resolveCheckoutEligibility } from "@/lib/checkout-eligibility-server";
 
 export const runtime = "nodejs";
 
@@ -68,6 +69,24 @@ export async function POST(req: NextRequest) {
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
     const ref = typeof body.ref === "string" ? body.ref : undefined;
+    const teamId = typeof body.team === "string" ? body.team : undefined;
+
+    const eligibility = await resolveCheckoutEligibility({
+      userId,
+      userEmail,
+      referralToken: ref,
+      teamId,
+    });
+    if (!eligibility.allowed) {
+      return NextResponse.json(
+        {
+          error: eligibility.error,
+          calendly_url: eligibility.calendlyUrl,
+          reason: eligibility.reason,
+        },
+        { status: 403 }
+      );
+    }
 
     // Attribution-only referral: no referred-user discount, keep normal trial.
     // Link is based on the referral token (not the invite email).

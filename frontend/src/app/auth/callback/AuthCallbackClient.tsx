@@ -34,6 +34,23 @@ export default function AuthCallbackClient() {
       callbackUrl.searchParams.get("checkout") === "activate";
 
     const handleSessionRedirect = async (session: Session) => {
+      try {
+        const guard = await fetch("/api/auth/oauth-guard", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+        const guardData = await guard.json().catch(() => ({}));
+        if (guard.ok === false && guardData?.blocked) {
+          await supabase.auth.signOut({ scope: "local" });
+          router.replace("/sign-in?error=oauth_signup_blocked");
+          return;
+        }
+      } catch (guardError) {
+        console.error("OAuth guard failed:", guardError);
+      }
+
       // Detect new user: on first sign-up, created_at and last_sign_in_at are
       // set simultaneously. On subsequent logins only last_sign_in_at updates.
       const createdAt = new Date(session.user.created_at).getTime();
@@ -109,7 +126,10 @@ export default function AuthCallbackClient() {
 
       if (error || errorDescription) {
         console.error("OAuth error:", { error, errorDescription });
-        router.replace("/sign-in");
+        const blocked =
+          (errorDescription || "").toLowerCase().includes("existing opening signal") ||
+          (errorDescription || "").toLowerCase().includes("signups with");
+        router.replace(blocked ? "/sign-in?error=oauth_signup_blocked" : "/sign-in");
         return;
       }
 

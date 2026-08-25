@@ -1,5 +1,6 @@
 import { absoluteUrl } from "./site-metadata";
 import { DEMO_SIGNUP_UTM_SOURCE } from "./signup-access";
+import { isDemoAccessToken } from "./checkout-eligibility";
 
 export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
@@ -19,21 +20,25 @@ export function buildReferralDemoUrl(referralToken: string): string {
 }
 
 /**
- * Controlled post-demo account creation link for Matt to share after a call.
- * Not linked from marketing CTAs — public entry stays Calendly.
- *
- * Example: https://www.openingsignal.com/sign-up?utm_source=demo&utm_medium=sales&utm_campaign=matt_demo
+ * Controlled post-demo account creation link.
+ * Requires the unguessable token from POST /api/admin/demo-completed.
+ * `utm_source=demo` is attribution only and does not unlock signup.
  */
-export function buildDemoSignupUrl(options?: {
+export function buildDemoSignupUrl(options: {
+  token: string;
   medium?: string;
   campaign?: string;
   content?: string;
 }): string {
+  if (!isDemoAccessToken(options.token)) {
+    throw new Error("A server-issued demo token is required");
+  }
   const url = new URL(absoluteUrl("/sign-up"));
+  url.searchParams.set("demo", options.token);
   url.searchParams.set("utm_source", DEMO_SIGNUP_UTM_SOURCE);
-  url.searchParams.set("utm_medium", options?.medium ?? "sales");
-  url.searchParams.set("utm_campaign", options?.campaign ?? "matt_demo");
-  if (options?.content) {
+  url.searchParams.set("utm_medium", options.medium ?? "sales");
+  url.searchParams.set("utm_campaign", options.campaign ?? "matt_demo");
+  if (options.content) {
     url.searchParams.set("utm_content", options.content);
   }
   return url.toString();

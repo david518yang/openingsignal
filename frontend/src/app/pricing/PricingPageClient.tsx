@@ -20,6 +20,9 @@ import { LogOut, Settings } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { CHECKOUT_REQUIRES_DEMO_MESSAGE } from "@/lib/checkout-eligibility";
+import { isReferralToken } from "@/lib/referrals";
 
 function PricingContent() {
   const { isPaid, userTier, billingCycle, subscriptionStatus } =
@@ -32,6 +35,7 @@ function PricingContent() {
   const [isAnnual, setIsAnnual] = useState(false);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [canStartTrial, setCanStartTrial] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const openSettings = () => {
@@ -116,6 +120,24 @@ function PricingContent() {
       if (session?.user) {
         setUserEmail(session.user.email || null);
         setUserAvatarUrl(resolveAvatarUrl(session.user));
+        const ref =
+          typeof window !== "undefined" ? localStorage.getItem("os_ref") : null;
+        const params = new URLSearchParams();
+        if (isReferralToken(ref)) params.set("ref", ref);
+        try {
+          const eligibility = await fetch(
+            `/api/stripe/checkout-eligibility${params.toString() ? `?${params}` : ""}`,
+            {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            }
+          );
+          const data = await eligibility.json().catch(() => ({}));
+          setCanStartTrial(data?.allowed === true);
+        } catch {
+          setCanStartTrial(false);
+        }
+      } else {
+        setCanStartTrial(false);
       }
     };
     checkSession();
@@ -237,7 +259,10 @@ function PricingContent() {
     }
   };
 
-  const showIndividualCheckout = isLoggedIn === true && !isPaid;
+  const showIndividualCheckout =
+    isLoggedIn === true && !isPaid && canStartTrial;
+  const showDemoInsteadOfCheckout =
+    isLoggedIn === true && !isPaid && !canStartTrial;
 
   // Render the static marketing page immediately. Cards default to logged-out
   // CTAs and update in place once auth resolves.
@@ -317,6 +342,20 @@ function PricingContent() {
               )}
             </div>
           </div>
+
+          {showDemoInsteadOfCheckout && (
+            <p className="mt-4 text-center text-sm text-[#5c645c]">
+              {CHECKOUT_REQUIRES_DEMO_MESSAGE}{" "}
+              <a
+                href={CALENDLY_DEMO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium underline underline-offset-2"
+              >
+                Book a demo
+              </a>
+            </p>
+          )}
 
           {error && (
             <p className="mt-4 text-center text-sm text-red-500">

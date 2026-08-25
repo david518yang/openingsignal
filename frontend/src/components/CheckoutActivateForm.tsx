@@ -221,6 +221,9 @@ export function CheckoutActivateForm({
                   />
                   Continue with Google
                 </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  Google works only if this email already has an Opening Signal account.
+                </p>
               </div>
               <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
                 <span className="relative z-10 bg-white px-2 text-muted-foreground">

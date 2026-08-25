@@ -9,12 +9,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   getSupabaseClient,
   GOOGLE_OAUTH_QUERY_PARAMS,
 } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { OAUTH_SIGNUP_BLOCKED_MESSAGE } from "@/lib/oauth-signup-policy";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -39,6 +40,14 @@ export function LoginForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") === "oauth_signup_blocked") {
+      setError(OAUTH_SIGNUP_BLOCKED_MESSAGE);
+    }
+  }, []);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,6 +163,9 @@ export function LoginForm({
                   />
                   Sign in with Google
                 </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  Google works only if this email already has an Opening Signal account.
+                </p>
               </div>
               <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
                 <span className="relative z-10 bg-card px-2 text-muted-foreground">

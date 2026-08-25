@@ -7,9 +7,13 @@ import {
 } from "./demo-links";
 
 describe("demo / signup link builders", () => {
-  it("builds Matt's reusable demo signup URL with UTM defaults", () => {
-    const url = new URL(buildDemoSignupUrl());
+  it("requires a server-issued demo token and does not unlock from UTM alone", () => {
+    assert.throws(() => buildDemoSignupUrl({ token: "demo" } as never));
+
+    const token = "abcd1234abcd1234abcd1234abcd1234";
+    const url = new URL(buildDemoSignupUrl({ token }));
     assert.equal(url.pathname, "/sign-up");
+    assert.equal(url.searchParams.get("demo"), token);
     assert.equal(url.searchParams.get("utm_source"), "demo");
     assert.equal(url.searchParams.get("utm_medium"), "sales");
     assert.equal(url.searchParams.get("utm_campaign"), "matt_demo");
@@ -18,6 +22,7 @@ describe("demo / signup link builders", () => {
   it("allows overriding medium/campaign/content for variants", () => {
     const url = new URL(
       buildDemoSignupUrl({
+        token: "abcd1234abcd1234abcd1234abcd1234",
         medium: "email",
         campaign: "follow_up",
         content: "acme_foods",

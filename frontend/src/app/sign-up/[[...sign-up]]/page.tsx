@@ -11,9 +11,35 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 import {
-  captureSignUpUnlockFromWindow,
+  captureSignUpTokensFromWindow,
+  rememberSignUpUnlock,
+  type SignUpTokens,
   type SignUpUnlockReason,
 } from "@/lib/signup-access";
+
+async function verifySignUpAccess(
+  tokens: SignUpTokens
+): Promise<SignUpUnlockReason | null> {
+  const params = new URLSearchParams();
+  if (tokens.team) params.set("team", tokens.team);
+  if (tokens.ref) params.set("ref", tokens.ref);
+  if (tokens.demo) params.set("demo", tokens.demo);
+  if (!params.toString()) return null;
+
+  try {
+    const response = await fetch(`/api/signup/access?${params.toString()}`);
+    const data = await response.json().catch(() => ({}));
+    if (
+      data?.allowed === true &&
+      (data.reason === "team" || data.reason === "referral" || data.reason === "demo")
+    ) {
+      return data.reason;
+    }
+  } catch (error) {
+    console.error("Signup access check failed:", error);
+  }
+  return null;
+}
 
 function SignUpContent() {
   const router = useRouter();
@@ -24,9 +50,9 @@ function SignUpContent() {
     undefined
   );
 
-  // Capture unlock before MixpanelProvider's useEffect strips `ref` from the URL.
+  // Capture tokens before MixpanelProvider's useEffect strips `ref` from the URL.
   useLayoutEffect(() => {
-    setUnlockReason(captureSignUpUnlockFromWindow());
+    captureSignUpTokensFromWindow();
   }, []);
 
   // Function to attempt to join team
@@ -57,12 +83,17 @@ function SignUpContent() {
   };
 
   useEffect(() => {
-    if (unlockReason === undefined) return;
-
     const checkSession = async () => {
+      const tokens = captureSignUpTokensFromWindow();
+      const reason = await verifySignUpAccess(tokens);
+      if (reason) {
+        rememberSignUpUnlock(reason);
+      }
+      setUnlockReason(reason);
+
       const supabase = getSupabaseClient();
       if (!supabase) {
-        if (!unlockReason) {
+        if (!reason) {
           router.replace("/sign-in");
           return;
         }
@@ -75,12 +106,10 @@ function SignUpContent() {
       } = await supabase.auth.getSession();
 
       if (session) {
-        // If there's a team code, try to join the team first
         if (teamCode) {
           await attemptJoinTeam(session.access_token);
         }
 
-        // Refresh profile data after potential team join
         const { data: profile } = await supabase
           .from("profiles")
           .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
@@ -88,23 +117,18 @@ function SignUpContent() {
           .single();
 
         await handlePostSignupRedirect(profile);
-        // Don't set isChecking to false - keep showing loading while redirecting
-      } else if (!unlockReason) {
-        // Self-serve signup is closed. Unlock via:
-        // - ?team= (team invite)
-        // - ?utm_source=demo (Matt's post-demo share link)
-        // - ?ref= (referral token emailed after outreach)
-        // Everyone else books a demo from the landing page or signs in.
-        // Stripe payment links still create accounts on /checkout/activate.
+      } else if (!reason) {
+        // Self-serve signup is closed. Unlock only after a server-verified
+        // team UUID, referral token, or admin-issued demo token.
+        // utm_source=demo is not an unlock.
         router.replace("/sign-in");
       } else {
         setIsChecking(false);
       }
     };
 
-    checkSession();
+    void checkSession();
 
-    // Listen for auth changes
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
@@ -114,12 +138,10 @@ function SignUpContent() {
       if (session) {
         setIsChecking(true);
 
-        // If there's a team code, try to join the team
         if (teamCode) {
           await attemptJoinTeam(session.access_token);
         }
 
-        // Refresh profile data
         const { data: profile } = await supabase
           .from("profiles")
           .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
@@ -133,7 +155,7 @@ function SignUpContent() {
     return () => {
       subscription?.unsubscribe();
     };
-  }, [router, teamCode, unlockReason]);
+  }, [router, teamCode]);
 
   if (isChecking || unlockReason === undefined) {
     return <AuthLoading />;

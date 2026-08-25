@@ -3,6 +3,7 @@ import {
   createServerClient,
   createServiceRoleClient,
 } from "@/lib/supabase-server";
+import { applyDemoCompletedToProfile } from "@/lib/checkout-eligibility-server";
 
 function isMissingProfileValue(value: unknown) {
   return typeof value !== "string" || value.trim().length === 0;
@@ -81,10 +82,29 @@ export async function POST(req: NextRequest) {
 
       if (insertError) {
         if (insertError.code === "23505") {
+          try {
+            await applyDemoCompletedToProfile({
+              serviceClient: profileClient,
+              userId,
+              email: profileEmail,
+            });
+          } catch {
+            // Profile exists; demo stamp is best-effort.
+          }
           return NextResponse.json({ success: true });
         }
 
         return NextResponse.json({ error: insertError.message }, { status: 500 });
+      }
+
+      try {
+        await applyDemoCompletedToProfile({
+          serviceClient: profileClient,
+          userId,
+          email: profileEmail,
+        });
+      } catch (demoError) {
+        console.warn("Profile init could not stamp demo_completed:", demoError);
       }
 
       return NextResponse.json({ success: true });
@@ -106,17 +126,25 @@ export async function POST(req: NextRequest) {
       updates.tier = "free";
     }
 
-    if (Object.keys(updates).length === 0) {
-      return NextResponse.json({ success: true });
+    if (Object.keys(updates).length > 0) {
+      const { error: upsertError } = await profileClient
+        .from("profiles")
+        .update(updates)
+        .eq("user_id", userId);
+
+      if (upsertError) {
+        return NextResponse.json({ error: upsertError.message }, { status: 500 });
+      }
     }
 
-    const { error: upsertError } = await profileClient
-      .from("profiles")
-      .update(updates)
-      .eq("user_id", userId);
-
-    if (upsertError) {
-      return NextResponse.json({ error: upsertError.message }, { status: 500 });
+    try {
+      await applyDemoCompletedToProfile({
+        serviceClient: profileClient,
+        userId,
+        email: profileEmail,
+      });
+    } catch (demoError) {
+      console.warn("Profile init could not stamp demo_completed:", demoError);
     }
 
     return NextResponse.json({ success: true });

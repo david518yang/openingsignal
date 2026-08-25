@@ -10,10 +10,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useEffect, useState } from "react";
-import {
-  getSupabaseClient,
-  GOOGLE_OAUTH_QUERY_PARAMS,
-} from "@/lib/supabase-client";
+import { getSupabaseClient } from "@/lib/supabase-client";
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { readSurveyDraft } from "@/lib/survey-draft";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -23,7 +21,6 @@ import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/
 import { useTrackOnMount } from "@/hooks/useTrackEvent";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 
-import Image from "next/image";
 import Link from "next/link";
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -118,41 +115,6 @@ export function SignUpForm({
     }
   };
 
-  const handleGoogleLogin = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const supabase = getSupabaseClient();
-      if (!supabase) {
-        throw new Error(
-          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
-        );
-      }
-
-      const appUrl = getPublicAppUrl();
-      const redirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          ...(redirectTo ? { redirectTo } : {}),
-          queryParams: GOOGLE_OAUTH_QUERY_PARAMS,
-        },
-      });
-      if (error) throw error;
-    } catch (err: unknown) {
-      const errorMessage = getErrorMessage(
-        err,
-        "Failed to sign in with Google"
-      );
-      setError(errorMessage);
-      trackEvent("Signup Failed", {
-        method: "google",
-        error_type: errorMessage || "unknown",
-      });
-      setLoading(false);
-    }
-  };
-
   return (
     <div className={cn("flex flex-col gap-5", className)} {...props}>
       <Card className="border-warm-border bg-warm-raised shadow-raised">
@@ -160,34 +122,13 @@ export function SignUpForm({
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
             Create an account
           </h1>
+          <p className="text-sm text-muted-foreground">
+            Use the email from your invite. Google cannot create a new account.
+          </p>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailSignUp}>
             <div className="grid gap-5">
-              <div className="flex flex-col gap-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full border-warm-border bg-white hover:bg-warm"
-                  onClick={handleGoogleLogin}
-                  disabled={loading}
-                >
-                  <Image
-                    src="/icons/google.webp"
-                    alt="Google"
-                    width={16}
-                    height={16}
-                    className="mr-2 h-4 w-4 object-contain"
-                  />
-                  Sign up with Google
-                </Button>
-              </div>
-              <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
-                <span className="relative z-10 bg-white px-2 text-muted-foreground">
-                  Or continue with
-                </span>
-              </div>
-
               {error && (
                 <Alert variant="destructive">
                   <AlertCircle className="h-4 w-4" />
@@ -239,6 +180,15 @@ export function SignUpForm({
                 <Link href="/sign-in" className="underline underline-offset-4">
                   Sign in
                 </Link>
+                {" · "}
+                <a
+                  href={CALENDLY_DEMO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4"
+                >
+                  Book a demo
+                </a>
               </div>
             </div>
           </form>
