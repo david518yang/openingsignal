@@ -3888,7 +3888,10 @@ function SocialPostHeader({
   actionUrl?: string | null;
   actionLabel?: string;
 }) {
-  const theme = SOCIAL_POST_KIND_THEME[kind];
+  // Runtime payloads can carry kinds this build has never heard of; a missing
+  // theme must degrade to the press styling, not throw `undefined.icon` and
+  // trip the page error boundary.
+  const theme = SOCIAL_POST_KIND_THEME[kind] ?? SOCIAL_POST_KIND_THEME.press;
   const Icon = theme.icon;
   // Press and RSS cards carry the publication's own mark when we ship one —
   // "WhatNow" with its tile reads as a source; a generic RSS glyph does not.
@@ -4057,9 +4060,17 @@ function readNormalizedCards(rawData: unknown): SocialPostCardData[] {
   if (!block || typeof block !== "object") return [];
   const cards = (block as Record<string, unknown>).cards;
   if (!Array.isArray(cards)) return [];
+  // Only accept kinds this build knows how to theme. A card written by a
+  // newer normalizer (or a corrupted row) must not reach SocialPostCardRender,
+  // where an unknown kind resolves to `undefined` in KIND_TO_THEME /
+  // SOCIAL_POST_KIND_THEME and crashes the whole panel on `.icon`. Dropping it
+  // here also lets the legacy per-source render paths take over.
   return cards.filter(
     (c): c is SocialPostCardData =>
-      Boolean(c) && typeof c === "object" && typeof (c as { kind?: unknown }).kind === "string",
+      Boolean(c) &&
+      typeof c === "object" &&
+      typeof (c as { kind?: unknown }).kind === "string" &&
+      (c as { kind: string }).kind in KIND_TO_THEME,
   );
 }
 
@@ -4112,7 +4123,10 @@ function SocialPostCardRender({
   photos?: LeadPhoto[] | null;
   cardIndex?: number;
 }) {
+  // readNormalizedCards filters unknown kinds, but a card that slips through
+  // (e.g. handed in by a future call site) must not crash the panel — skip it.
   const themeKind = KIND_TO_THEME[card.kind];
+  if (!themeKind) return null;
   const handle = card.source?.handle ?? null;
   const publication = card.source?.publication ?? null;
   const feedSource = card.source?.feed_source ?? null;

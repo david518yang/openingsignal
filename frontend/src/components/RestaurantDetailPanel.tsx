@@ -17,7 +17,12 @@ import { DetailPanelInstagram } from "./detail-panel/DetailPanelInstagram";
 import { EvidenceFeed } from "./detail-panel/EvidenceFeed";
 import { LeadPhotoHero } from "./detail-panel/LeadPhotoHero";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { X } from "lucide-react";
 
 interface RestaurantDetailPanelProps {
@@ -56,7 +61,16 @@ export function RestaurantDetailPanel({
     Map<string, UserContactEnrichment>
   >(new Map());
 
-  // Fetch which contacts this user has enriched for this restaurant
+  // Fetch which contacts this user has enriched for this restaurant.
+  //
+  // In production `user_contact_enrichments` is a per-user lookup log: its
+  // only columns are id/user_id/restaurant_id/person_name/created_at. The
+  // contact payload columns (phone, email, verification_grade, ...) were never
+  // migrated, so selecting them 400s on every lead open. Select only what
+  // exists and mirror the server's fallback semantics (see
+  // getPriorContactAccess in api/pdl/enrich): a row means this user already
+  // unlocked that person, so the contact values cached on the restaurant
+  // payload may render for them.
   useEffect(() => {
     setUserContactEnrichments(new Map());
     if (!restaurant) return;
@@ -66,9 +80,7 @@ export function RestaurantDetailPanel({
 
     supabase
       .from("user_contact_enrichments")
-      .select(
-        "person_name, phone, email, phone_type, carrier, carrier_type, sources, confidence, retrieved_at, verification_grade, provider_agreement, has_direct_contact"
-      )
+      .select("person_name, created_at")
       .eq("restaurant_id", String(restaurant.id))
       .then(({ data, error }) => {
         if (cancelled) return;
@@ -79,9 +91,14 @@ export function RestaurantDetailPanel({
         }
 
         const next = new Map<string, UserContactEnrichment>();
-        for (const row of (data || []) as UserContactEnrichment[]) {
+        for (const row of (data || []) as Array<{ person_name: string }>) {
           const key = normalizeEnrichmentName(row.person_name);
-          if (key) next.set(key, row);
+          if (key) {
+            next.set(key, {
+              person_name: row.person_name,
+              has_direct_contact: true,
+            });
+          }
         }
         setUserContactEnrichments(next);
       });
@@ -126,6 +143,21 @@ export function RestaurantDetailPanel({
         onPointerDownOutside={(e) => e.preventDefault()}
         className="left-2 right-2 top-2 bottom-2 flex w-auto max-w-none flex-col overflow-hidden rounded-xl border border-gray-200 bg-white p-0 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl"
       >
+        {/* Radix requires a DialogTitle and Description for screen readers;
+            the visual equivalents live in DetailPanelHeader, so these are
+            visually hidden. Also silences the two console warnings that fired
+            on every lead open. */}
+        <SheetTitle className="sr-only">
+          {restaurant.dba_name ||
+            restaurant.restaurant_name ||
+            restaurant.llc_name ||
+            "Lead details"}
+        </SheetTitle>
+        <SheetDescription className="sr-only">
+          {[restaurant.address, restaurant.city, restaurant.state]
+            .filter(Boolean)
+            .join(", ") || "Lead detail panel"}
+        </SheetDescription>
         <button
           type="button"
           onClick={onClose}

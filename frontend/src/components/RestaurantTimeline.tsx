@@ -1484,9 +1484,11 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
 
         <div className="space-y-4">
           {events.map((event) => {
-            const Icon = event.icon;
+            // Fall back to a generic glyph so an event built without an icon
+            // renders instead of crashing the panel.
+            const Icon = event.icon ?? ScrollText;
             const theme = getEvidenceTheme(
-              event.themeType ?? themeTypeForIcon(event.icon)
+              event.themeType ?? themeTypeForIcon(Icon)
             );
             const dateColor =
               event.status === "pending" || event.status === "upcoming"
@@ -1602,7 +1604,7 @@ export function RestaurantTimelineCompact({
   return (
     <div className={cn("flex items-center gap-1", className)}>
       {events.slice(0, 4).map((event, index) => {
-        const Icon = event.icon;
+        const Icon = event.icon ?? ScrollText;
         const isLast = index === Math.min(events.length, 4) - 1;
 
         return (
