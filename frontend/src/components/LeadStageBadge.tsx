@@ -96,9 +96,14 @@ function isStaleWindowBadgeToken(token: string): boolean {
 }
 
 function isUserFacingBadge(badge: LeadBadge): boolean {
-  const labelToken = normalizeBadgeToken(badge.label);
-  const keyToken = normalizeBadgeToken(badge.key);
-  if (HIDDEN_BADGE_LABELS.has(badge.label)) return false;
+  // display_badges is DB jsonb — a null entry or non-string field must be
+  // dropped, not crash the card list.
+  if (!badge || typeof badge !== "object") return false;
+  const label = typeof badge.label === "string" ? badge.label : "";
+  const key = typeof badge.key === "string" ? badge.key : "";
+  const labelToken = normalizeBadgeToken(label);
+  const keyToken = normalizeBadgeToken(key);
+  if (HIDDEN_BADGE_LABELS.has(label)) return false;
   if (isStaleWindowBadgeToken(labelToken) || isStaleWindowBadgeToken(keyToken)) return false;
   return true;
 }
