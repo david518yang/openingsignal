@@ -17,7 +17,12 @@ import { DetailPanelInstagram } from "./detail-panel/DetailPanelInstagram";
 import { EvidenceFeed } from "./detail-panel/EvidenceFeed";
 import { LeadPhotoHero } from "./detail-panel/LeadPhotoHero";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { X } from "lucide-react";
 
 interface RestaurantDetailPanelProps {
@@ -136,19 +141,23 @@ export function RestaurantDetailPanel({
         // dismiss the panel. The X button is still wired up to onClose.
         onInteractOutside={(e) => e.preventDefault()}
         onPointerDownOutside={(e) => e.preventDefault()}
-        // The panel body carries the description; without this Radix warns on
-        // every open about a missing Description/aria-describedby.
-        aria-describedby={undefined}
         className="left-2 right-2 top-2 bottom-2 flex w-auto max-w-none flex-col overflow-hidden rounded-xl border border-gray-200 bg-white p-0 shadow-2xl md:left-auto md:right-4 md:top-4 md:bottom-4 md:w-full md:max-w-md md:rounded-2xl"
       >
-        {/* Radix requires a DialogTitle for screen readers; the visual title
-            lives in DetailPanelHeader, so this one is visually hidden. */}
+        {/* Radix requires a DialogTitle and Description for screen readers;
+            the visual equivalents live in DetailPanelHeader, so these are
+            visually hidden. Also silences the two console warnings that fired
+            on every lead open. */}
         <SheetTitle className="sr-only">
           {restaurant.dba_name ||
             restaurant.restaurant_name ||
             restaurant.llc_name ||
             "Lead details"}
         </SheetTitle>
+        <SheetDescription className="sr-only">
+          {[restaurant.address, restaurant.city, restaurant.state]
+            .filter(Boolean)
+            .join(", ") || "Lead detail panel"}
+        </SheetDescription>
         <button
           type="button"
           onClick={onClose}

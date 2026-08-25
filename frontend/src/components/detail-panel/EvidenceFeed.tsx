@@ -4123,9 +4123,10 @@ function SocialPostCardRender({
   photos?: LeadPhoto[] | null;
   cardIndex?: number;
 }) {
-  // readNormalizedCards filters unknown kinds, but keep a runtime fallback so
-  // a card that slips through cannot crash the panel.
-  const themeKind = KIND_TO_THEME[card.kind] ?? "press";
+  // readNormalizedCards filters unknown kinds, but a card that slips through
+  // (e.g. handed in by a future call site) must not crash the panel — skip it.
+  const themeKind = KIND_TO_THEME[card.kind];
+  if (!themeKind) return null;
   const handle = card.source?.handle ?? null;
   const publication = card.source?.publication ?? null;
   const feedSource = card.source?.feed_source ?? null;
