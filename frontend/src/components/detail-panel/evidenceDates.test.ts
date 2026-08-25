@@ -130,6 +130,24 @@ describe("abcLicenseDates", () => {
     assert.equal(dates.dateLabel, null);
     assert.equal(dates.labeledDate, null);
   });
+
+  test("Indiana MyLicense issued / expiration / renewed keys date the card", () => {
+    const dates = abcLicenseDates(
+      {
+        status: "Active",
+        issued: "1/23/2024",
+        expiration: "1/23/2027",
+        renewed: "2/10/2026",
+        permit_code: "RR3240583",
+      },
+      false
+    );
+    assert.equal(dates.issueDate, "1/23/2024");
+    assert.equal(dates.expirationDate, "1/23/2027");
+    assert.equal(dates.renewedDate, "2/10/2026");
+    assert.equal(dates.bestDate, "1/23/2024");
+    assert.equal(dates.dateLabel, "issued");
+  });
 });
 
 describe("date normalization (moved from EvidenceFeed)", () => {

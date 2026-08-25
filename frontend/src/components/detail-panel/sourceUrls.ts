@@ -17,6 +17,8 @@ import {
   isFakeCaAbcLookupUrl,
   isIndianaAtcHubUrl,
   isIndianaAtcRecord,
+  isIndianaMyLicenseDetailsUrl,
+  isIndianaMyLicenseSearchUrl,
   withHubOmit,
 } from "@/components/detail-panel/indianaAtc";
 import {
@@ -244,9 +246,17 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   if (stored && !isPrivatePressUrl(stored)) {
     const usable = withHubOmit(stored, record);
     if (usable) return usable;
-    // Dead ATC hub or a CA ABC lookup with a non-CA number: do not fall
-    // through to a templated abc.ca.gov URL.
-    if (isIndianaAtcHubUrl(stored) || isFakeCaAbcLookupUrl(stored)) return null;
+    // Dead ATC hub, generic MyLicense search, expiring Details GUID, or a
+    // CA ABC lookup with a non-CA number: do not fall through to a templated
+    // abc.ca.gov URL or mint Details.aspx?result=.
+    if (
+      isIndianaAtcHubUrl(stored) ||
+      isIndianaMyLicenseSearchUrl(stored) ||
+      isIndianaMyLicenseDetailsUrl(stored) ||
+      isFakeCaAbcLookupUrl(stored)
+    ) {
+      return null;
+    }
   }
 
   // 2) Source-specific dispatch.

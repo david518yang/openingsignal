@@ -44,6 +44,50 @@ function hasCaseOrPermitToken(pathname: string, search: string): boolean {
 }
 
 /**
+ * Generic Indiana MyLicense search — `Search.aspx` is a form, not a permit.
+ * Details.aspx?result=<guid> URLs expire; never reconstruct or reuse them.
+ */
+export function isIndianaMyLicenseSearchUrl(url: string | null | undefined): boolean {
+  const text = asString(url);
+  if (!text) return false;
+  const parsed = parseHttpUrl(text);
+  if (!parsed) return false;
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== "mylicense.in.gov") return false;
+  return /search\.aspx$/i.test(parsed.pathname.replace(/\/+$/, ""));
+}
+
+/** Stored Search.aspx href for a muted "search on MyLicense" affordance. */
+export function indianaMyLicenseSearchHref(
+  url: string | null | undefined
+): string | null {
+  const text = asString(url);
+  return text && isIndianaMyLicenseSearchUrl(text) ? text : null;
+}
+
+/** Stored Details.aspx?result= GUIDs expire. Do not present them as a record. */
+export function isIndianaMyLicenseDetailsUrl(url: string | null | undefined): boolean {
+  const text = asString(url);
+  if (!text) return false;
+  const parsed = parseHttpUrl(text);
+  if (!parsed) return false;
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+  if (host !== "mylicense.in.gov") return false;
+  const path = parsed.pathname.replace(/\/+$/, "");
+  if (!/details\.aspx$/i.test(path)) return false;
+  return parsed.searchParams.has("result");
+}
+
+function isUnusableIndianaLicenseUrl(url: string | null | undefined): boolean {
+  return (
+    isIndianaAtcHubUrl(url) ||
+    isIndianaMyLicenseSearchUrl(url) ||
+    isIndianaMyLicenseDetailsUrl(url) ||
+    isFakeCaAbcLookupUrl(url)
+  );
+}
+
+/**
  * Generic Indiana ATC index pages with no document — the 404 hub the captain
  * hit, plus neighbouring ATC landing pages. Live docket PDFs are not hubs.
  */
@@ -87,10 +131,11 @@ export function isFakeCaAbcLookupUrl(url: string | null | undefined): boolean {
 }
 
 /**
- * Return `url` unless it is empty, a generic Indiana ATC index, or a CA ABC
- * lookup built with a non-CA number. When `source_url` was a hub,
- * `source_dataset` (a PDF twin on good rows) is the only allowed fallback —
- * we do not invent PDFs.
+ * Return `url` unless it is empty, a generic Indiana ATC index, a MyLicense
+ * Search.aspx / expiring Details.aspx GUID, or a CA ABC lookup built with a
+ * non-CA number. When `source_url` was a hub, `source_dataset` (a PDF twin on
+ * good rows) is the only allowed fallback — we do not invent PDFs or mint
+ * Details.aspx?result= GUIDs.
  */
 export function withHubOmit(
   url: string | null | undefined,
@@ -98,14 +143,14 @@ export function withHubOmit(
 ): string | null {
   const trimmed = asString(url);
   if (!trimmed) return null;
-  if (isFakeCaAbcLookupUrl(trimmed)) return null;
-  if (!isIndianaAtcHubUrl(trimmed)) return trimmed;
+  if (isFakeCaAbcLookupUrl(trimmed) || isIndianaMyLicenseDetailsUrl(trimmed)) {
+    return null;
+  }
+  if (!isIndianaAtcHubUrl(trimmed) && !isIndianaMyLicenseSearchUrl(trimmed)) {
+    return trimmed;
+  }
   const dataset = asString(record?.source_dataset);
-  if (
-    dataset &&
-    !isIndianaAtcHubUrl(dataset) &&
-    !isFakeCaAbcLookupUrl(dataset)
-  ) {
+  if (dataset && !isUnusableIndianaLicenseUrl(dataset)) {
     return dataset;
   }
   return null;

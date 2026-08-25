@@ -77,8 +77,10 @@ import {
   formatHearingPeriod,
   indianaAtcAddress,
   indianaAtcDispositionLabel,
+  indianaMyLicenseSearchHref,
   isIndianaAtcRecord,
 } from "./indianaAtc";
+import { officialAbcFields } from "./officialAbc";
 import {
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
@@ -1642,12 +1644,19 @@ function normalizeBucketedRecord(
   const title = BUCKET_LABEL[bucket];
   const portal = portalLabel(source, record, recordUrl);
 
-  const headline = lookupAlias(fields, aliases.headline);
-  const identifier = lookupAlias(fields, aliases.identifier);
-  const status = lookupAlias(fields, aliases.status);
-  let date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date));
+  const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
+  const headline =
+    lookupAlias(fields, aliases.headline) ?? official?.dba ?? official?.entity ?? null;
+  const identifier =
+    lookupAlias(fields, aliases.identifier) ?? official?.licenseNumber ?? null;
+  const status = lookupAlias(fields, aliases.status) ?? official?.status ?? null;
+  let date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date) ?? official?.issued);
   const description = lookupAlias(fields, aliases.description);
-  const actor = lookupAlias(fields, aliases.actor);
+  const actor =
+    lookupAlias(fields, aliases.actor) ??
+    official?.personnel[0]?.name ??
+    official?.entity ??
+    null;
 
   const hearingPeriod =
     typeof record.hearing_period === "string" ? record.hearing_period.trim() : "";
@@ -4940,30 +4949,53 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
     const indiana = isIndianaAtcRecord(lic);
-    const recordNum = alcoholRecordIdentifier(lic);
+    const official = officialAbcFields(lic);
+    const recordNum = alcoholRecordIdentifier(lic) ?? official.licenseNumber;
     const isGranted = isGrantedLicenseRecord(lic);
     // Prefer the label a human can read. NY SLA writes `type: "1"` and
     // `class: "340"` — its own internal codes — next to `description:
     // "Restaurant"`, so the codes must not win the label.
+    // Indiana ATC hearing rows store disposition words on `permit_type`
+    // ("New"); those stay off this line. MyLicense stores the real class
+    // ("Beer Wine & Liquor - Restaurant (210-1)") and that must show.
+    const officialType =
+      official.licenseType && !indianaAtcDispositionLabel(official.licenseType)
+        ? official.licenseType
+        : null;
     const licenseType = indiana
-      ? null
+      ? officialType
       : lic.license_type_label ||
         lic.license_type ||
         lic.license_type_description ||
         lic.description ||
         lic.type ||
-        lic.class;
-    const licenseStatus = lic.status || lic.license_status;
+        lic.class ||
+        officialType;
+    const licenseStatus = lic.status || lic.license_status || official.status;
     const isPending = isPendingApplicationRecord(lic);
     const {
       expirationDate,
+      renewedDate,
       bestDate,
       dateLabel,
       labeledDate,
       dateGrain,
     } = abcLicenseDates(lic, isPending);
-    const primaryOwner =
-      lic.primary_owner || lic.primary_name || lic.legalname || lic.licensee;
+    const entityName = firstStringValue(
+      lic.primary_owner,
+      lic.primary_name,
+      lic.legalname,
+      lic.licensee,
+      official.entity
+    );
+    const dbaName = official.dba;
+    const showDba =
+      Boolean(dbaName) &&
+      dbaName!.toLowerCase() !== (entityName ?? "").toLowerCase() &&
+      dbaName!.toLowerCase() !== (restaurant.restaurant_name ?? "").toLowerCase();
+    const myLicenseSearch = indianaMyLicenseSearchHref(
+      official.sourceUrl ?? lic.source_url ?? lic.url
+    );
     const disposition = indiana ? indianaAtcDispositionLabel(lic.disposition) : null;
     const licenseAddress = indiana
       ? indianaAtcAddress(lic, restaurant.address)
@@ -5012,8 +5044,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             link={sourceHeaderLink("abc_licenses", lic)}
           />
           {/* Number and state share one line — "is this real, and where is it
-              up to". The number is set as a chip so it reads as a reference
-              rather than as prose. */}
+              up to". The number is the visible identifier. A generic
+              MyLicense Search.aspx is not a details page, so the number
+              stays unlinked. */}
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             {recordNum && (
               <span className="inline-flex max-w-full items-baseline gap-1 rounded bg-slate-50 px-1.5 py-[1px] ring-1 ring-inset ring-slate-200/70">
@@ -5031,7 +5064,31 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             ) : (
               !disposition && isPending && <StatusPill label="Pending" />
             )}
+            {myLicenseSearch && (
+              <a
+                href={myLicenseSearch}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10.5px] text-slate-400 underline decoration-slate-200 underline-offset-2 transition-colors hover:text-slate-600"
+              >
+                search on MyLicense
+              </a>
+            )}
           </div>
+          {(entityName || showDba) && (
+            <div className="mt-1 space-y-0.5">
+              {entityName && (
+                <p className="truncate text-[12px] leading-[1.35] text-slate-800">
+                  {entityName}
+                </p>
+              )}
+              {showDba && (
+                <p className="truncate text-[11px] leading-[1.35] text-slate-500">
+                  DBA {dbaName}
+                </p>
+              )}
+            </div>
+          )}
           {/* What the licence means for the room. A rep pitching a full bar and
               a rep pitching beer and wine are having different conversations,
               and the agency only ever writes the code — "47". This is a direct
@@ -5059,17 +5116,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           )}
           {/* Who filed it, and when — the applicant is the actionable name on
               an early filing, so it is a chip rather than the tail of a run-on. */}
-          {(primaryOwner || agency || labeledDate || expirationDate || licenseAddress) && (
+          {(agency ||
+            labeledDate ||
+            expirationDate ||
+            renewedDate ||
+            licenseAddress) && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
-              {primaryOwner && (
-                <span
-                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-slate-600 ring-1 ring-inset ring-slate-200/70"
-                  title={`Applicant: ${primaryOwner}`}
-                >
-                  <User className="h-2.5 w-2.5 flex-none text-slate-400" />
-                  <span className="truncate">{primaryOwner}</span>
-                </span>
-              )}
               {dateLabel && labeledDate && (
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="h-2.5 w-2.5 flex-none text-slate-300" />
@@ -5083,8 +5135,27 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {expirationDate && !isPending && (
                 <span className="tabular-nums">expires {formatDate(expirationDate)}</span>
               )}
+              {renewedDate && (
+                <span className="tabular-nums">renewed {formatDate(renewedDate)}</span>
+              )}
               {licenseAddress && <span className="truncate">{licenseAddress}</span>}
               {agency && <span className="truncate text-slate-400">{agency}</span>}
+            </div>
+          )}
+          {official.personnel.length > 0 && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              {official.personnel.map((person) => (
+                <span
+                  key={`${person.name}-${person.position ?? ""}`}
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-[10.5px] leading-[1.5] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                  title={person.position ? `${person.position}: ${person.name}` : person.name}
+                >
+                  <User className="h-2.5 w-2.5 flex-none text-slate-400" />
+                  <span className="truncate">
+                    {person.position ? `${person.name} · ${person.position}` : person.name}
+                  </span>
+                </span>
+              ))}
             </div>
           )}
         </div>

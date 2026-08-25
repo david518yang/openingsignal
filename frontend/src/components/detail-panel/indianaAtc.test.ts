@@ -6,9 +6,12 @@ import {
   indianaAtcAddress,
   indianaAtcDispositionLabel,
   indianaAtcTimelineDetail,
+  indianaMyLicenseSearchHref,
   isFakeCaAbcLookupUrl,
   isIndianaAtcHubUrl,
   isIndianaAtcRecord,
+  isIndianaMyLicenseDetailsUrl,
+  isIndianaMyLicenseSearchUrl,
   withHubOmit,
 } from "@/components/detail-panel/indianaAtc";
 import {
@@ -136,6 +139,18 @@ describe("Indiana ATC alcohol chip (FM-OS-016)", () => {
   it("uses the restaurant address when evidence has none", () => {
     const row = { permit_code: "RR1", hearing_period: "2026-04-01", source_portal: "indiana_atc" };
     assert.equal(indianaAtcAddress(row, "100 Main St"), "100 Main St");
+  });
+
+  it("omits generic MyLicense Search.aspx and expiring Details GUIDs", () => {
+    const search = "https://mylicense.in.gov/everification/Search.aspx?facility=Y";
+    const details =
+      "https://mylicense.in.gov/everification/Details.aspx?result=2130e38f-adc2-406a-a1ac-f42e3d3e546f";
+    assert.equal(isIndianaMyLicenseSearchUrl(search), true);
+    assert.equal(indianaMyLicenseSearchHref(search), search);
+    assert.equal(isIndianaMyLicenseDetailsUrl(details), true);
+    assert.equal(withHubOmit(search), null);
+    assert.equal(withHubOmit(details), null);
+    assert.equal(isIndianaMyLicenseSearchUrl(FLOWER_CHILD.source_url), false);
   });
 
   it("leaves CA ABC payloads labeled California ABC with a live lookup", () => {
