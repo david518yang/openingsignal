@@ -65,6 +65,8 @@ export interface AbcLicenseDates {
   applicationStatusDate: string | null;
   issueDate: string | null;
   expirationDate: string | null;
+  /** MyLicense `renewed` / `renewed_date`. Separate from issue. */
+  renewedDate: string | null;
   /** Provenance only: the day the ABC bulk export carried this row, i.e. the
    *  day we pulled it. Never the licence's own date, and never `bestDate`. */
   reportDate: string | null;
@@ -109,9 +111,16 @@ export function abcLicenseDates(
   const issueDate = firstDateValue(
     lic.issue_date,
     lic.issued_date,
-    lic.original_issue_date
+    lic.original_issue_date,
+    // Indiana MyLicense stores the US-slash form on `issued`.
+    lic.issued
   );
-  const expirationDate = firstDateValue(lic.expiration_date, lic.expiry_date);
+  const expirationDate = firstDateValue(
+    lic.expiration_date,
+    lic.expiry_date,
+    lic.expiration
+  );
+  const renewedDate = firstDateValue(lic.renewed);
   const hearingPeriod = firstDateValue(lic.hearing_period);
   // `report_date` / `abc_export_report_date` is the day ABC published the bulk
   // CSV — the morning we pulled it. It is not a licence date and was never a
@@ -164,6 +173,7 @@ export function abcLicenseDates(
     applicationStatusDate,
     issueDate,
     expirationDate,
+    renewedDate,
     reportDate,
     bestDate,
     dateLabel,

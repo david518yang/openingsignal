@@ -292,6 +292,7 @@ const COMMON_DATE_ALIASES = [
   "issue_date",
   "issued_date",
   "date_issued",
+  "issued",
   "signal_date",
   "application_date",
   "application_created_date",
@@ -319,6 +320,8 @@ const COMMON_DATE_ALIASES = [
   "article_published_at",
   "published_at",
   "opening_date",
+  "expiration",
+  "renewed",
   "scraped_at",
 ];
 

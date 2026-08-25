@@ -9,6 +9,7 @@ import {
 import { abcLicenseDates } from "@/components/detail-panel/evidenceDates";
 import {
   formatHearingPeriod,
+  indianaAtcDispositionLabel,
   indianaAtcTimelineDetail,
   isIndianaAtcRecord,
 } from "@/components/detail-panel/indianaAtc";
@@ -760,9 +761,17 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     const isActive = licenseStatusToken.includes("active");
     const dates = abcLicenseDates(license, isPending);
     const licenseDate = dates.bestDate;
-    const licenseTypeRaw = indiana
-      ? null
-      : license.license_type_label ?? license.license_type ?? license.description;
+    // MyLicense stores the class on `permit_type`. Do not blank it for
+    // Indiana RR###### — only hearing-row disposition words stay off.
+    const permitType =
+      typeof license.permit_type === "string" ? license.permit_type : null;
+    const officialType =
+      permitType && !indianaAtcDispositionLabel(permitType) ? permitType : null;
+    const licenseTypeRaw =
+      officialType ??
+      license.license_type_label ??
+      license.license_type ??
+      license.description;
     const licenseType =
       typeof licenseTypeRaw === "string"
         ? licenseTypeRaw.replace(/^(\d+)\s*-\s*/, "Type $1 ")
