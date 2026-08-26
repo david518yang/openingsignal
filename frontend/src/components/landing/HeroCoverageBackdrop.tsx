@@ -345,7 +345,7 @@ export function HeroCoverageBackdrop() {
           className="block h-full w-full object-cover"
           decoding="async"
           draggable="false"
-          fetchPriority="low"
+          fetchPriority="high"
           height={HERO_COVERAGE_SCENE.desktop.height}
           loading="eager"
           src={desktopUrl}
