@@ -539,6 +539,7 @@ export function ControlPanel({
                     options={TYPE_FILTER_OPTIONS}
                     selected={conceptType}
                     onChange={(values) => onConceptTypeChange?.(values)}
+                    singleRow
                   />
                   <CategoryPillRow
                     title="Cuisine"
@@ -659,6 +660,7 @@ export function ControlPanel({
                   options={TYPE_FILTER_OPTIONS}
                   selected={conceptType}
                   onChange={(values) => onConceptTypeChange?.(values)}
+                  singleRow
                 />
                 <CategoryPillRow
                   title="Cuisine"

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   applyCategoryFilters,
+  classifyRestaurantService,
   cuisineTagValues,
   matchesCategoryFilters,
   sanitizeConceptTypes,
@@ -11,10 +12,10 @@ import {
 } from "@/lib/lead-category-filters";
 
 describe("sanitizeConceptTypes", () => {
-  it("keeps allowlisted concept buckets", () => {
+  it("keeps the concept pills and drops retail", () => {
     assert.deepEqual(
-      sanitizeConceptTypes(["cafe", "bar_nightlife", "DROP TABLE"]),
-      ["cafe", "bar_nightlife"]
+      sanitizeConceptTypes(["cafe", "bar", "retail", "DROP TABLE"]),
+      ["cafe", "bar"]
     );
   });
 });
@@ -42,22 +43,61 @@ describe("cuisineTagValues", () => {
 describe("toggleCategoryValue", () => {
   it("adds and removes", () => {
     assert.deepEqual(toggleCategoryValue([], "cafe"), ["cafe"]);
-    assert.deepEqual(toggleCategoryValue(["cafe", "bar_nightlife"], "cafe"), [
-      "bar_nightlife",
-    ]);
+    assert.deepEqual(toggleCategoryValue(["cafe", "bar"], "cafe"), ["bar"]);
   });
 });
 
 describe("matchesCategoryFilters", () => {
-  it("treats coffee shops as Cafe, not a cuisine", () => {
+  it("treats coffee shops as Cafe", () => {
     const cafe = {
       restaurant_type: "cafe",
       tags: ["cuisine:coffee"],
     };
     assert.equal(matchesCategoryFilters(cafe, ["cafe"], []), true);
-    assert.equal(matchesCategoryFilters(cafe, ["restaurant_foodservice"], []), false);
-    assert.equal(matchesCategoryFilters(cafe, [], ["mexican"]), false);
-    assert.equal(matchesCategoryFilters({ restaurant_type: "restaurant", tags: ["cuisine:coffee"] }, ["cafe"], []), true);
+    assert.equal(matchesCategoryFilters(cafe, ["qsr"], []), false);
+    assert.equal(matchesCategoryFilters(cafe, ["fsr"], []), false);
+    assert.equal(
+      matchesCategoryFilters(
+        { restaurant_type: "restaurant", tags: ["cuisine:coffee"] },
+        ["cafe"],
+        []
+      ),
+      true
+    );
+  });
+
+  it("splits restaurants into QSR vs FSR from analysis labels", () => {
+    const sitDown = {
+      restaurant_type: "restaurant",
+      lead_analysis_json: { establishment_type_label: "Full service restaurant" },
+    };
+    const fastCasual = {
+      restaurant_type: "restaurant",
+      lead_analysis_json: { establishment_type_label: "limited-service restaurant" },
+    };
+    assert.equal(matchesCategoryFilters(sitDown, ["fsr"], []), true);
+    assert.equal(matchesCategoryFilters(sitDown, ["qsr"], []), false);
+    assert.equal(matchesCategoryFilters(fastCasual, ["qsr"], []), true);
+    assert.equal(matchesCategoryFilters(fastCasual, ["fsr"], []), false);
+    assert.equal(
+      matchesCategoryFilters({ restaurant_type: "restaurant", tags: [] }, ["fsr"], []),
+      true
+    );
+  });
+
+  it("keeps wine bars and clubs off Bar", () => {
+    const wineBar = {
+      restaurant_type: "bar",
+      tags: ["concept:wine_bar"],
+    };
+    const club = {
+      restaurant_type: "bar",
+      lead_analysis_json: { establishment_type_label: "Nightclub" },
+    };
+    assert.equal(matchesCategoryFilters(wineBar, ["wine_bar"], []), true);
+    assert.equal(matchesCategoryFilters(wineBar, ["bar"], []), false);
+    assert.equal(matchesCategoryFilters(club, ["club"], []), true);
+    assert.equal(matchesCategoryFilters(club, ["bar"], []), false);
   });
 
   it("ORs concept types and ORs cuisines, ANDs the two axes", () => {
@@ -65,11 +105,85 @@ describe("matchesCategoryFilters", () => {
       restaurant_type: "restaurant",
       tags: ["cuisine:japanese"],
     };
-    assert.equal(matchesCategoryFilters(lead, ["restaurant_foodservice", "bar_nightlife"], []), true);
-    assert.equal(matchesCategoryFilters(lead, ["bar_nightlife"], []), false);
-    assert.equal(matchesCategoryFilters(lead, ["restaurant_foodservice"], ["japanese", "mexican"]), true);
-    assert.equal(matchesCategoryFilters(lead, ["restaurant_foodservice"], ["mexican"]), false);
+    assert.equal(matchesCategoryFilters(lead, ["fsr", "bar"], []), true);
+    assert.equal(matchesCategoryFilters(lead, ["bar"], []), false);
+    assert.equal(matchesCategoryFilters(lead, ["fsr"], ["japanese", "mexican"]), true);
+    assert.equal(matchesCategoryFilters(lead, ["fsr"], ["mexican"]), false);
     assert.equal(matchesCategoryFilters(lead, [], []), true);
+  });
+});
+
+describe("classifyRestaurantService", () => {
+  it("prefers explicit service language over a dirty type", () => {
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "full_service",
+        lead_analysis_json: { establishment_type_label: "Fast-casual chicken restaurant" },
+      }),
+      "qsr"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "Limited-Service Restaurant (722513)",
+        lead_analysis_json: {
+          establishment_type_label: "Mediterranean Fusion full-service restaurant and lounge",
+        },
+      }),
+      "fsr"
+    );
+  });
+
+  it("uses stored limited/full-service types and format words", () => {
+    assert.equal(
+      classifyRestaurantService({ restaurant_type: "limited_service", tags: [] }),
+      "qsr"
+    );
+    assert.equal(
+      classifyRestaurantService({ restaurant_type: "full_service", tags: [] }),
+      "fsr"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "restaurant",
+        lead_analysis_json: { establishment_type_label: "Taqueria / Crêperie" },
+      }),
+      "qsr"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "restaurant",
+        lead_analysis_json: { establishment_type_label: "Steakhouse" },
+      }),
+      "fsr"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "restaurant",
+        lead_analysis_json: { establishment_type_label: "Fast-casual Korean BBQ bowl chain" },
+      }),
+      "qsr"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "restaurant",
+        lead_analysis_json: { establishment_type_label: "Korean BBQ" },
+      }),
+      "fsr"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "restaurant",
+        lead_analysis_json: { alcohol_program: "full_bar" },
+      }),
+      "fsr"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "cafe",
+        lead_analysis_json: { establishment_type_label: "Coffee Shop" },
+      }),
+      null
+    );
   });
 });
 
@@ -87,9 +201,9 @@ describe("applyCategoryFilters", () => {
       },
     };
 
-    applyCategoryFilters(query, ["cafe", "bar_nightlife"], ["mexican", "korean"]);
+    applyCategoryFilters(query, ["cafe", "bar"], ["mexican", "korean"]);
     assert.deepEqual(calls, [
-      ["in", "restaurant_type", ["cafe", "beverage", "bar"]],
+      ["in", "restaurant_type", ["cafe", "beverage", "cafes", "snack_beverage", "bar"]],
       ["overlaps", "tags", ["cuisine:mexican", "cuisine:korean"]],
     ]);
 

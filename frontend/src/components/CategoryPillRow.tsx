@@ -51,14 +51,16 @@ export function CategoryPillRow({
   selected,
   onChange,
   layout = "menu",
+  singleRow = false,
 }: {
   title: string;
   options: CategoryOption[];
   selected: string[];
   onChange: (next: string[]) => void;
   layout?: "menu" | "rail";
+  singleRow?: boolean;
 }) {
-  const rows = layout === "rail" ? [options] : splitIntoRows(options);
+  const rows = layout === "rail" || singleRow ? [options] : splitIntoRows(options);
 
   return (
     <div className={layout === "rail" ? "space-y-1" : "space-y-1.5"}>

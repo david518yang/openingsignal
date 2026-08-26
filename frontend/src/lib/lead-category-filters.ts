@@ -6,40 +6,15 @@ export type CategoryOption = {
 };
 
 export const TYPE_FILTER_OPTIONS: CategoryOption[] = [
-  {
-    value: "restaurant_foodservice",
-    label: "Restaurant / Foodservice",
-    emoji: "🍽️",
-    hint: "Restaurants, trucks, markets, catering. Cafes are their own pill.",
-  },
-  {
-    value: "cafe",
-    label: "Cafe",
-    emoji: "☕",
-    hint: "Cafes and coffee, tea, or juice shops",
-  },
-  {
-    value: "bar_nightlife",
-    label: "Bar / Nightlife",
-    emoji: "🍸",
-    hint: "Bars and wine bars",
-  },
-  {
-    value: "brewery_taproom",
-    label: "Brewery / Taproom",
-    emoji: "🍺",
-  },
-  {
-    value: "winery_tasting",
-    label: "Winery / Tasting Room",
-    emoji: "🍷",
-  },
-  {
-    value: "retail",
-    label: "Retail",
-    emoji: "🛍️",
-    hint: "Only leads tagged vertical:retail on this list",
-  },
+  { value: "qsr", label: "Quick Service Restaurant", emoji: "🍔" },
+  { value: "fsr", label: "Full Service Restaurant", emoji: "🍽️" },
+  { value: "cafe", label: "Cafe", emoji: "☕" },
+  { value: "bar", label: "Bar", emoji: "🍸" },
+  { value: "club", label: "Club", emoji: "🪩" },
+  { value: "wine_bar", label: "Wine Bar", emoji: "🍷" },
+  { value: "brewery", label: "Brewery", emoji: "🍺" },
+  { value: "food_truck", label: "Food Truck/Cart", emoji: "🚚" },
+  { value: "catering", label: "Catering", emoji: "🥡" },
 ];
 
 export const CUISINE_FILTER_OPTIONS: CategoryOption[] = [
@@ -98,34 +73,70 @@ export const CUISINE_FILTER_OPTIONS: CategoryOption[] = [
 ];
 
 const TYPE_RESTAURANT_TYPES: Record<string, string[]> = {
-  restaurant_foodservice: [
-    "restaurant",
-    "bakery",
-    "food_truck",
-    "dessert",
-    "food_market",
-    "ice_cream",
-    "deli",
-    "catering",
-    "prepared_food",
-    "ghost_kitchen",
-    "butcher",
+  qsr: [
+    "limited_service",
+    "limited-service eating places",
+    "fast casual",
+    "fast_casual",
   ],
-  cafe: ["cafe", "beverage"],
-  bar_nightlife: ["bar"],
-  brewery_taproom: ["brewery"],
-  winery_tasting: ["winery"],
-  retail: [],
+  fsr: [
+    "restaurant",
+    "full_service",
+    "full_service_restaurant",
+    "full-service restaurants",
+    "casual dining",
+    "upscale casual",
+  ],
+  cafe: ["cafe", "beverage", "cafes", "snack_beverage"],
+  bar: ["bar"],
+  club: [],
+  wine_bar: [],
+  brewery: ["brewery"],
+  food_truck: ["food_truck", "mobile_food", "mobile food services"],
+  catering: ["catering"],
 };
 
 const TYPE_TAGS: Record<string, string[]> = {
-  restaurant_foodservice: [],
+  qsr: ["quick_service", "fast_casual", "fast_food"],
+  fsr: ["full_service", "casual_dining"],
   cafe: ["cuisine:coffee", "cuisine:tea", "cuisine:juice"],
-  bar_nightlife: ["concept:wine_bar"],
-  brewery_taproom: [],
-  winery_tasting: ["concept:tasting_room"],
-  retail: ["vertical:retail"],
+  bar: [],
+  club: ["concept:nightclub", "concept:club", "nightclub"],
+  wine_bar: ["concept:wine_bar"],
+  brewery: [],
+  food_truck: [],
+  catering: [],
 };
+
+const QSR_SERVICE = /\b(quick[\s_-]?service|qsr|limited[\s_-]?service|fast[\s_-]?food|fast[\s_-]?casual|counter[\s_-]?service)\b/i;
+const FSR_SERVICE = /\b(full[\s_-]?service|sit[\s_-]?down|fine[\s_-]?dining|table[\s_-]?service|casual[\s_-]?dining|upscale[\s_-]?casual|upscale[\s_-]?dining)\b/i;
+const QSR_FORMAT = /\b(smash\s*burger|taco shop|taqueria|taco stand|hot dog|kiosk|food court|hamburger restaurant|burger joint|burger stand|poke|bowl chain|bowl shop|fry shop|fried chicken|hot chicken|take[\s_-]?out only|take[\s_-]?out restaurant|drive[\s_-]?throu?gh)\b/i;
+const FSR_FORMAT = /\b(steakhouse|omakase|tasting menu|trattoria|brasserie|bistro|shabu|hot\s*pot|korean\s+bbq|k-?bbq|sushi restaurant|izakaya|prix fixe)\b/i;
+const WINE_BAR_LABEL = /\bwine[\s-]?bar\b/i;
+const CLUB_LABEL = /\b(night[\s-]?club|dance[\s-]?club)\b/i;
+const CAFE_LABEL = /\b(coffee shop|coffeehouse|caf[eé]|tea house|tea shop|juice bar|acai|smoothie bar)\b/i;
+const CAFE_FALSE = /\bcafeteria\b/i;
+const FOOD_TRUCK_TYPE = /\b(food[\s_-]?truck|mobile[\s_-]?food)\b/i;
+const FSR_ALCOHOL = new Set(["full_bar", "cocktail_focus", "bourbon_focus"]);
+
+type LeadForCategory = {
+  restaurant_type?: string | null;
+  tags?: string[] | null;
+  lead_analysis_json?: {
+    establishment_type?: string | null;
+    establishment_type_label?: string | null;
+    alcohol_program?: string | null;
+    alcohol_detail?: string | null;
+  } | null;
+};
+
+function normalizeToken(value: unknown): string {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_/]+/g, " ")
+    .replace(/\s+/g, " ");
+}
 
 const CUISINE_TAGS: Record<string, string[]> = {
   mexican: ["cuisine:mexican"],
@@ -200,11 +211,132 @@ function hasAnyTag(tags: string[], wanted: string[]): boolean {
   return wanted.some((tag) => set.has(tag) || set.has(tag.replace(/^cuisine:/, "")));
 }
 
+function analysisText(restaurant: LeadForCategory): string {
+  const analysis = restaurant.lead_analysis_json ?? {};
+  return normalizeToken(
+    [
+      restaurant.restaurant_type,
+      analysis.establishment_type,
+      analysis.establishment_type_label,
+      analysis.alcohol_program,
+      analysis.alcohol_detail,
+    ].join(" ")
+  );
+}
+
+function conceptSignals(restaurant: LeadForCategory) {
+  const tags = Array.isArray(restaurant.tags) ? restaurant.tags : [];
+  const type = normalizeToken(restaurant.restaurant_type);
+  const label = analysisText(restaurant);
+  const analysis = restaurant.lead_analysis_json ?? {};
+  const establishment = normalizeToken(analysis.establishment_type);
+  const isWineBar =
+    type === "wine bar" ||
+    hasAnyTag(tags, TYPE_TAGS.wine_bar) ||
+    WINE_BAR_LABEL.test(label);
+  const isClub =
+    type === "nightclub" ||
+    type === "club" ||
+    hasAnyTag(tags, TYPE_TAGS.club) ||
+    CLUB_LABEL.test(label);
+  const isCafe =
+    type === "cafe" ||
+    type === "cafes" ||
+    type === "beverage" ||
+    type === "snack beverage" ||
+    type.includes("nonalcoholic beverage") ||
+    establishment === "cafe" ||
+    establishment === "coffee shop" ||
+    establishment === "juice bar" ||
+    hasAnyTag(tags, TYPE_TAGS.cafe) ||
+    (CAFE_LABEL.test(label) && !CAFE_FALSE.test(label));
+  const isBar = (type === "bar" || type === "bar lounge") && !isWineBar && !isClub;
+  const isBrewery = type === "brewery" || establishment === "brewery";
+  const isFoodTruck =
+    type === "food truck" ||
+    FOOD_TRUCK_TYPE.test(type) ||
+    establishment === "food truck";
+  const isCatering = type === "catering" || establishment === "catering";
+  return { tags, type, label, isWineBar, isClub, isCafe, isBar, isBrewery, isFoodTruck, isCatering };
+}
+
+export function classifyRestaurantService(
+  restaurant: LeadForCategory
+): "qsr" | "fsr" | null {
+  const { tags, type, label, isWineBar, isClub, isCafe, isBar, isBrewery, isFoodTruck, isCatering } =
+    conceptSignals(restaurant);
+  if (isCafe || isWineBar || isClub || isBar || isBrewery || isFoodTruck || isCatering) {
+    return null;
+  }
+
+  const analysis = restaurant.lead_analysis_json ?? {};
+  const labelOnly = normalizeToken(analysis.establishment_type_label);
+  const explicitQsr =
+    QSR_SERVICE.test(labelOnly) ||
+    QSR_SERVICE.test(type) ||
+    hasAnyTag(tags, TYPE_TAGS.qsr);
+  const explicitFsr =
+    FSR_SERVICE.test(labelOnly) ||
+    FSR_SERVICE.test(type) ||
+    hasAnyTag(tags, TYPE_TAGS.fsr);
+
+  if (explicitQsr && !explicitFsr) return "qsr";
+  if (explicitFsr && !explicitQsr) return "fsr";
+  if (explicitQsr && explicitFsr) {
+    return FSR_SERVICE.test(labelOnly) ? "fsr" : "qsr";
+  }
+
+  const alcohol = normalizeToken(analysis.alcohol_program).replace(/\s+/g, "_");
+  if (FSR_ALCOHOL.has(alcohol) || /\btype\s*47\b/i.test(String(analysis.alcohol_detail || ""))) {
+    return "fsr";
+  }
+
+  if (/\bbowl\b/.test(labelOnly) && /\b(bbq|korean)\b/.test(labelOnly)) return "qsr";
+  if (QSR_FORMAT.test(labelOnly) || QSR_FORMAT.test(label)) return "qsr";
+  if (FSR_FORMAT.test(labelOnly) || FSR_FORMAT.test(label)) return "fsr";
+
+  if (
+    type === "restaurant" ||
+    type === "restaurants" ||
+    type === "eating place" ||
+    type.includes("eating places") ||
+    type === "serv restaurant"
+  ) {
+    return "fsr";
+  }
+  return null;
+}
+
+function matchesConceptPill(restaurant: LeadForCategory, pill: string): boolean {
+  const signals = conceptSignals(restaurant);
+  const service = classifyRestaurantService(restaurant);
+
+  switch (pill) {
+    case "cafe":
+      return signals.isCafe;
+    case "bar":
+      return signals.isBar;
+    case "wine_bar":
+      return signals.isWineBar;
+    case "club":
+      return signals.isClub;
+    case "brewery":
+      return signals.isBrewery;
+    case "food_truck":
+      return signals.isFoodTruck;
+    case "catering":
+      return signals.isCatering;
+    case "qsr":
+      return service === "qsr";
+    case "fsr":
+      return service === "fsr";
+    default:
+      return false;
+  }
+}
+
 export function matchesCategoryFilters(
-  restaurant: {
-    restaurant_type?: string | null;
-    tags?: string[] | null;
-  },
+  restaurant: LeadForCategory,
   conceptType: string[],
   cuisine: string[],
 ): boolean {
@@ -212,11 +344,8 @@ export function matchesCategoryFilters(
   const tags = Array.isArray(restaurant.tags) ? restaurant.tags : [];
   const currentType = String(restaurant.restaurant_type || "").trim().toLowerCase();
 
-  if (types.length) {
-    const typeTokens = new Set(conceptTypeValues(types));
-    const extraTags = conceptTypeTags(types);
-    const matchesType = typeTokens.has(currentType) || hasAnyTag(tags, extraTags);
-    if (!matchesType) return false;
+  if (types.length && !types.some((pill) => matchesConceptPill(restaurant, pill))) {
+    return false;
   }
 
   const wantedCuisine = sanitizeCuisines(cuisine);
