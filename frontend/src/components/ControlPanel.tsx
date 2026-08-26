@@ -17,6 +17,11 @@ import { useMobile } from "@/hooks/useMobile";
 import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { CategoryPillRow } from "@/components/CategoryPillRow";
+import {
+  CUISINE_FILTER_OPTIONS,
+  TYPE_FILTER_OPTIONS,
+} from "@/lib/lead-category-filters";
 import { resolveZipLimit, ZIP_LIMITS, type ZipLimitTier } from "@/lib/zip-limits";
 
 const SELECTED_ZIP_GRID_CLASS =
@@ -47,6 +52,10 @@ interface ControlPanelProps {
   totalZips?: string[];
   excludeResidential?: boolean;
   onExcludeResidentialChange?: (value: boolean) => void;
+  conceptType?: string[];
+  onConceptTypeChange?: (values: string[]) => void;
+  cuisine?: string[];
+  onCuisineChange?: (values: string[]) => void;
   /** Admin-only: map reads the retail vertical tables instead of restaurants. */
   retailMode?: boolean;
   onRetailModeChange?: (value: boolean) => void;
@@ -379,6 +388,10 @@ export function ControlPanel({
   totalZips = [],
   excludeResidential = true,
   onExcludeResidentialChange,
+  conceptType = [],
+  onConceptTypeChange,
+  cuisine = [],
+  onCuisineChange,
   retailMode = false,
   onRetailModeChange,
   showMobileFloatingTrigger = true,
@@ -513,6 +526,23 @@ export function ControlPanel({
                 )}
               </div>
 
+              {!retailMode && (
+                <div className="space-y-3 rounded-lg border border-border p-3">
+                  <CategoryPillRow
+                    title="Type"
+                    options={TYPE_FILTER_OPTIONS}
+                    selected={conceptType}
+                    onChange={(values) => onConceptTypeChange?.(values)}
+                  />
+                  <CategoryPillRow
+                    title="Cuisine"
+                    options={CUISINE_FILTER_OPTIONS}
+                    selected={cuisine}
+                    onChange={(values) => onCuisineChange?.(values)}
+                  />
+                </div>
+              )}
+
               {/* Exclude Residential Filter - Mobile */}
               <div className="overflow-hidden rounded-lg border border-border">
                 <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
@@ -617,6 +647,23 @@ export function ControlPanel({
                 totalZips={totalZips}
               />
             </div>
+
+            {!retailMode && (
+              <div className="space-y-3 border-t border-border pt-3">
+                <CategoryPillRow
+                  title="Type"
+                  options={TYPE_FILTER_OPTIONS}
+                  selected={conceptType}
+                  onChange={(values) => onConceptTypeChange?.(values)}
+                />
+                <CategoryPillRow
+                  title="Cuisine"
+                  options={CUISINE_FILTER_OPTIONS}
+                  selected={cuisine}
+                  onChange={(values) => onCuisineChange?.(values)}
+                />
+              </div>
+            )}
 
             {/* Exclude Residential Filter */}
             <div className="space-y-2 border-t border-border pt-3">

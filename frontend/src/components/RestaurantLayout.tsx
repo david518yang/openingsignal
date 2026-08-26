@@ -142,8 +142,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   const [selectedFilters, setSelectedFilters] = useState<{
     zip_code: string[];
+    concept_type: string[];
+    cuisine: string[];
   }>({
     zip_code: [],
+    concept_type: [],
+    cuisine: [],
   });
   const [filterOptions, setFilterOptions] = useState<{
     zip_code_options: string[];
@@ -535,6 +539,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const hasActiveQuickFilters = Object.values(quickFilters).some(Boolean);
   const hasActiveFilters =
     selectedFilters.zip_code.length > 0 ||
+    selectedFilters.concept_type.length > 0 ||
+    selectedFilters.cuisine.length > 0 ||
     showRecentlyAdded ||
     excludeResidential ||
     hasActiveQuickFilters;
@@ -544,6 +550,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length;
   const activeFilterCount =
     selectedFilters.zip_code.length +
+    selectedFilters.concept_type.length +
+    selectedFilters.cuisine.length +
     activeQuickFilterCount +
     (showRecentlyAdded ? 1 : 0) +
     (excludeResidential ? 1 : 0);
@@ -584,9 +592,24 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         // the user's JWT now that restaurants_prod is RLS-locked to
         // `authenticated`.
         const [pinsData, cardsData] = await Promise.all([
-          api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken),
+          api.getRestaurantPins(
+            {
+              zip_code: zipFilters,
+              concept_type: selectedFilters.concept_type,
+              cuisine: selectedFilters.cuisine,
+              vertical,
+            },
+            accessToken
+          ),
           api.getRestaurants(
-            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical },
+            {
+              page: 1,
+              per_page: LEADS_PER_PAGE,
+              zip_code: zipFilters,
+              concept_type: selectedFilters.concept_type,
+              cuisine: selectedFilters.cuisine,
+              vertical,
+            },
             accessToken
           ),
         ]);
@@ -694,6 +717,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           page: nextServerPage,
           per_page: LEADS_PER_PAGE,
           zip_code: selectedFilters.zip_code,
+          concept_type: selectedFilters.concept_type,
+          cuisine: selectedFilters.cuisine,
         },
         accessToken
       );
@@ -743,6 +768,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const handleClearAllFilters = () => {
     setSelectedFilters((prev) => ({
       zip_code: prev.zip_code,
+      concept_type: [],
+      cuisine: [],
     }));
     setQuickFilters({
       notOpenYet: false,
@@ -1423,6 +1450,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           onZipCodeChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
           }
+          conceptType={selectedFilters.concept_type}
+          onConceptTypeChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, concept_type: values }))
+          }
+          cuisine={selectedFilters.cuisine}
+          onCuisineChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
+          }
           onClearAll={handleClearAllFilters}
           showRecentlyAdded={showRecentlyAdded}
           onRecentlyAddedChange={setShowRecentlyAdded}
@@ -1767,9 +1802,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         />
                       </svg>
                       <span style={{ color: "#0B1215" }}>Filters</span>
-                      {(selectedFilters.zip_code.length > 0 || showRecentlyAdded) && (
+                      {(selectedFilters.zip_code.length > 0 ||
+                        selectedFilters.concept_type.length > 0 ||
+                        selectedFilters.cuisine.length > 0 ||
+                        showRecentlyAdded) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
                           {selectedFilters.zip_code.length +
+                            selectedFilters.concept_type.length +
+                            selectedFilters.cuisine.length +
                             (showRecentlyAdded ? 1 : 0)}
                         </span>
                       )}
@@ -1787,6 +1827,17 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                           ...prev,
                           zip_code: values,
                         }))
+                      }
+                      conceptType={selectedFilters.concept_type}
+                      onConceptTypeChange={(values) =>
+                        setSelectedFilters((prev) => ({
+                          ...prev,
+                          concept_type: values,
+                        }))
+                      }
+                      cuisine={selectedFilters.cuisine}
+                      onCuisineChange={(values) =>
+                        setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
                       }
                       onClearAll={handleClearAllFilters}
                       showRecentlyAdded={showRecentlyAdded}

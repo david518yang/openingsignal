@@ -348,6 +348,7 @@ export class RestaurantAPI {
   async getRestaurants(params?: {
     confidence?: string[];
     concept_type?: string[];
+    cuisine?: string[];
     alcohol_status?: string[];
     zip_code?: string[];
     page?: number;
@@ -398,6 +399,8 @@ export class RestaurantAPI {
 
   async getRestaurantPins(params?: {
     zip_code?: string[];
+    concept_type?: string[];
+    cuisine?: string[];
     /** "retail" switches to the admin-only retail tables. */
     vertical?: string;
   }, accessToken?: string): Promise<RestaurantPinsResponse> {

@@ -62,6 +62,7 @@ export const RESTAURANT_PIN_SELECT = [
   "location_start_date",
   "created_at",
   "operational_status",
+  "restaurant_type",
   "signal_sos",
   "signal_health_inspection",
   "signal_abc_license",
