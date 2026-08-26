@@ -13,33 +13,18 @@ type CoverageMarker = {
   emphasized?: boolean;
 };
 
-type StaticMapImage = {
-  center: readonly [longitude: number, latitude: number];
-  height: number;
-  width: number;
-  zoom: number;
+type CoverageRoad = {
+  id: string;
+  path: string;
+  prominence: "primary" | "secondary";
 };
 
 type HeroCoverageScene = {
-  desktop: StaticMapImage;
-  mobile: StaticMapImage;
   markers: readonly CoverageMarker[];
-  styleId: "streets-v11";
+  roads: readonly CoverageRoad[];
 };
 
 const HERO_COVERAGE_SCENE = {
-  desktop: {
-    center: [-117.72, 33.62],
-    height: 720,
-    width: 1280,
-    zoom: 7.35,
-  },
-  mobile: {
-    center: [-117.75, 33.58],
-    height: 1200,
-    width: 720,
-    zoom: 7.35,
-  },
   markers: [
     {
       id: "ventura",
@@ -259,7 +244,18 @@ const HERO_COVERAGE_SCENE = {
       mobile: { left: "66%", top: "58%" },
     },
   ],
-  styleId: "streets-v11",
+  roads: [
+    { id: "coast", path: "M8 0 C12 18 18 24 16 42 C15 58 28 68 32 100", prominence: "primary" },
+    { id: "i5", path: "M34 0 C38 18 44 32 48 48 C51 64 57 80 61 100", prominence: "primary" },
+    { id: "i15", path: "M72 0 C67 22 70 44 74 61 C78 78 80 89 82 100", prominence: "primary" },
+    { id: "i10", path: "M0 35 C22 33 48 36 100 41", prominence: "primary" },
+    { id: "sr91", path: "M22 48 C40 44 59 46 84 50", prominence: "secondary" },
+    { id: "sr60", path: "M35 28 C54 25 73 29 96 32", prominence: "secondary" },
+    { id: "i8", path: "M42 88 C58 83 76 85 100 89", prominence: "secondary" },
+    { id: "i405", path: "M23 12 C27 31 31 49 40 70", prominence: "secondary" },
+    { id: "sr55", path: "M47 37 C45 51 46 63 50 76", prominence: "secondary" },
+    { id: "sr78", path: "M39 75 C54 73 66 75 78 78", prominence: "secondary" },
+  ],
 } satisfies HeroCoverageScene;
 
 const MARKER_COLORS: Record<CoverageMarkerStatus, string> = {
@@ -267,13 +263,6 @@ const MARKER_COLORS: Record<CoverageMarkerStatus, string> = {
   opening_soon: "#d97706",
   in_planning: "#2563eb",
 };
-
-function buildStaticImageUrl(image: StaticMapImage, token: string) {
-  const [longitude, latitude] = image.center;
-  const camera = `${longitude},${latitude},${image.zoom},0,0`;
-
-  return `https://api.mapbox.com/styles/v1/mapbox/${HERO_COVERAGE_SCENE.styleId}/static/${camera}/${image.width}x${image.height}?access_token=${encodeURIComponent(token)}`;
-}
 
 function CoverageMarkers({
   viewport,
@@ -311,47 +300,48 @@ function CoverageMarkers({
   );
 }
 
-function CoverageFallback() {
+function CoverageMap() {
   return (
     <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
       <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.13)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.13)_1px,transparent_1px)] bg-[size:76px_76px] sm:bg-[size:82px_82px]" />
+      <svg
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full"
+        preserveAspectRatio="none"
+        viewBox="0 0 100 100"
+      >
+        {HERO_COVERAGE_SCENE.roads.map((road) => (
+          <path
+            d={road.path}
+            fill="none"
+            key={road.id}
+            stroke={road.prominence === "primary" ? "#c4d0c4" : "#d4ddd2"}
+            strokeLinecap="round"
+            strokeWidth={road.prominence === "primary" ? 1.15 : 0.72}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+      <div className="absolute left-[24%] top-[30%] text-[10px] font-semibold uppercase tracking-[0.12em] text-[#718077]/70 sm:text-xs">
+        Los Angeles
+      </div>
+      <div className="absolute left-[45%] top-[50%] text-[10px] font-semibold uppercase tracking-[0.12em] text-[#718077]/70 sm:text-xs">
+        Orange County
+      </div>
+      <div className="absolute bottom-[12%] left-[58%] text-[10px] font-semibold uppercase tracking-[0.12em] text-[#718077]/70 sm:text-xs">
+        San Diego
+      </div>
     </div>
   );
 }
 
 export function HeroCoverageBackdrop() {
-  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
-
-  if (!token) {
-    return (
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <CoverageFallback />
-      </div>
-    );
-  }
-
-  const desktopUrl = buildStaticImageUrl(HERO_COVERAGE_SCENE.desktop, token);
-  const mobileUrl = buildStaticImageUrl(HERO_COVERAGE_SCENE.mobile, token);
-
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 select-none"
     >
-      <picture className="block h-full w-full">
-        <source media="(max-width: 639px)" srcSet={mobileUrl} />
-        <img
-          alt=""
-          className="block h-full w-full object-cover"
-          decoding="async"
-          draggable="false"
-          fetchPriority="high"
-          height={HERO_COVERAGE_SCENE.desktop.height}
-          loading="eager"
-          src={desktopUrl}
-          width={HERO_COVERAGE_SCENE.desktop.width}
-        />
-      </picture>
+      <CoverageMap />
       <div className="sm:hidden">
         <CoverageMarkers viewport="mobile" />
       </div>
