@@ -1,11 +1,23 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import SettingsPanel from "./SettingsPanel";
+
+const SettingsPanel = dynamic(() => import("./SettingsPanel"), {
+  loading: () => (
+    <div
+      aria-live="polite"
+      className="flex h-[28rem] w-full max-w-2xl items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 shadow-2xl"
+      role="status"
+    >
+      Loading settings…
+    </div>
+  ),
+});
 
 export default function SettingsModalHost() {
   const pathname = usePathname() || "/";

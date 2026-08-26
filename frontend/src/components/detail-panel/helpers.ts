@@ -287,7 +287,7 @@ export function getSourceIconAndDomain(
     const hostname = articleHostFromUrl(url) || new URL(url).hostname.replace("www.", "");
     const iconMap: Record<string, string> = {
       "facebook.com": "/icons/facebook.png",
-      "instagram.com": "/icons/Instagram_icon.png",
+      "instagram.com": "/icons/Instagram_icon.webp",
       "yelp.com": "/icons/yelp_icon.svg",
       "google.com": "/icons/google.webp",
       "maps.google.com": "/icons/google-maps.png",

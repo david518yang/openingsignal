@@ -41,7 +41,7 @@ const SOURCE_ICON_MAP: Record<string, { src: string; size: number }> = {
   "facebook-official": { src: "/icons/facebook-official.svg", size: 22 },
   "google-maps": { src: "/icons/google-maps.png", size: 17 },
   "google-official": { src: "/icons/google-official.svg", size: 22 },
-  "instagram-official": { src: "/icons/Instagram_icon.png", size: 16 },
+  "instagram-official": { src: "/icons/Instagram_icon.webp", size: 16 },
   "public-health": { src: "/icons/la-county-public-health.png", size: 16 },
   "san-bernardino-dph": { src: "/icons/san-bernardino-dph.svg", size: 22 },
   "san-diego-pds": { src: "/icons/san-diego-pds.png", size: 22 },

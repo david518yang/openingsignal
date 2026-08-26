@@ -2,6 +2,7 @@
 
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
+import { HeroCoverageBackdrop } from "@/components/landing/HeroCoverageBackdrop";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
@@ -19,24 +20,9 @@ import {
   Radio,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
-import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-
-const HeroMap = dynamic(
-  () => import("@/components/landing/HeroMap").then((mod) => mod.HeroMap),
-  {
-    ssr: false,
-    loading: () => null,
-  },
-);
+import { useEffect, useRef, useState } from "react";
 
 // Heights are normalized by visual area so wide wordmarks do not dwarf compact ones.
 const customerLogos = [
@@ -273,6 +259,7 @@ function HeroSignalFlow() {
     <div
       className="mt-3.5 inline-flex max-w-full items-center rounded-full border border-[#e1d8ca] bg-[#fffaf1]/82 px-2.5 py-1.5 text-[#3c463e] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_rgba(36,42,38,0.04)] sm:mt-4 sm:px-3"
       aria-label="Early filings flow into LLM analysis, contact data, and a sales ready lead"
+      role="img"
     >
       {heroSignalFlow.map((item, index) => (
         <div className="flex items-center" key={item.label}>
@@ -350,17 +337,12 @@ function LiveCoverageBanner() {
 
 export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
-  const [shouldLoadHeroMap, setShouldLoadHeroMap] = useState(false);
-  const [isHeroMapReady, setIsHeroMapReady] = useState(false);
   const [leadMaxPhraseWidth, setLeadMaxPhraseWidth] = useState(0);
   const [leadLineScale, setLeadLineScale] = useState(1);
   const heroHeadlineRef = useRef<HTMLHeadingElement | null>(null);
   const heroFindRef = useRef<HTMLSpanElement | null>(null);
   const heroLeadLineRef = useRef<HTMLSpanElement | null>(null);
   const router = useRouter();
-  const handleHeroMapReady = useCallback(() => {
-    setIsHeroMapReady(true);
-  }, []);
 
   useEffect(() => {
     // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
@@ -389,32 +371,6 @@ export default function LandingPage() {
 
     return () => subscription.unsubscribe();
   }, [router]);
-
-  useEffect(() => {
-    const loadHeroMap = () => {
-      startTransition(() => {
-        setShouldLoadHeroMap(true);
-      });
-    };
-
-    const idleWindow = window as Window & {
-      cancelIdleCallback?: (handle: number) => void;
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-    };
-
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      const idleId = idleWindow.requestIdleCallback(loadHeroMap, {
-        timeout: 1200,
-      });
-      return () => idleWindow.cancelIdleCallback?.(idleId);
-    }
-
-    const timeoutId = window.setTimeout(loadHeroMap, 700);
-    return () => window.clearTimeout(timeoutId);
-  }, []);
 
   useEffect(() => {
     const updateLeadLineScale = () => {
@@ -480,22 +436,12 @@ export default function LandingPage() {
               proportions at every width; min-h is only a floor for short
               viewports and max-h stops it running away on ultrawide. */}
           <div className="relative mx-auto aspect-[3/5] min-h-[34rem] w-full max-w-[1240px] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] sm:aspect-square sm:min-h-[34rem] lg:aspect-[16/9] lg:max-h-[48rem] lg:min-h-[32rem] lg:rounded-[2.35rem] lg:shadow-[0_26px_76px_rgba(36,42,38,0.14)]">
-            <div className="absolute inset-0">
-              {!isHeroMapReady ? (
-                <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
-                  <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.13)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.13)_1px,transparent_1px)] bg-[size:76px_76px] sm:bg-[size:82px_82px]" />
-                </div>
-              ) : null}
-              {shouldLoadHeroMap ? (
-                <HeroMap onReady={handleHeroMapReady} variant="background" />
-              ) : null}
-            </div>
+            <HeroCoverageBackdrop />
             <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))]" />
             {/* inset-0 rather than repeated min-heights: the overlay tracks the
                 shell's aspect ratio automatically. The card is nudged up by a
                 share of its own height (not a fixed rem) so the offset stays
-                proportional, leaving the lower band clear for the floating
-                signal card HeroMap pans into view. */}
+                proportional, leaving the lower map band visible. */}
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-3 py-6 sm:px-6 lg:px-8">
               <div className="relative isolate mx-auto flex w-full max-w-[34rem] -translate-y-[9%] flex-col items-center overflow-hidden rounded-[1.45rem] border border-[#e2d8ca]/80 bg-[#fffdf8]/86 px-4 py-5 text-center shadow-[0_18px_46px_rgba(36,42,38,0.11)] backdrop-blur-xl sm:max-w-[44rem] sm:-translate-y-[6%] sm:px-6 sm:py-7 lg:max-w-[68rem] lg:-translate-y-[8%] lg:rounded-[1.8rem] lg:border-[#e2d8ca] lg:bg-[#fffdf8]/92 lg:px-8 lg:py-8 lg:shadow-[0_22px_70px_rgba(36,42,38,0.16)] lg:backdrop-blur-2xl">
                 <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_102%,rgba(16,185,129,0.13),transparent_52%)]" />
@@ -547,7 +493,7 @@ export default function LandingPage() {
                   <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
                       asChild
-                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
+                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#047857] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(4,120,87,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#065f46] hover:shadow-[0_20px_32px_rgba(4,120,87,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <a
                         href={CALENDLY_DEMO_URL}
@@ -590,7 +536,7 @@ export default function LandingPage() {
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Button
                 asChild
-                className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
+                className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#047857] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(4,120,87,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#065f46] sm:w-auto"
               >
                 <a
                   href={CALENDLY_DEMO_URL}

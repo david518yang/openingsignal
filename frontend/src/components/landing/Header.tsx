@@ -116,7 +116,7 @@ export default function Header({
             </Link>
             <Button
               asChild
-              className="h-10 min-w-[8.6rem] rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600 hover:shadow-lg"
+              className="h-10 min-w-[8.6rem] rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-700/25 hover:bg-emerald-800 hover:shadow-lg"
             >
               <a
                 href={CALENDLY_DEMO_URL}
@@ -190,7 +190,7 @@ export default function Header({
               </Link>
               <Button
                 asChild
-                className="h-11 w-full rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600"
+                className="h-11 w-full rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-700/25 hover:bg-emerald-800"
               >
                 <a
                   href={CALENDLY_DEMO_URL}

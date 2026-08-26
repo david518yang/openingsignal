@@ -80,7 +80,7 @@ export default function Footer() {
 
         {/* Copyright */}
         <div className="mt-4 pt-4 sm:mt-8 sm:pt-6 border-t border-slate-100 text-center">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600">
             &copy; {currentYear} OpeningSignal Inc. All rights reserved.
           </p>
         </div>

@@ -72,7 +72,7 @@ export default function FinalCTASection({
                 cta_location: "final",
               });
             }}
-            className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#10B981] px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-emerald-400 animate-glow-pulse"
+            className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#047857] px-6 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#065f46] animate-glow-pulse"
           >
             Book a Demo
             <Calendar

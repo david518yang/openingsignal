@@ -18,7 +18,9 @@
     "audit:contacts": "node scripts/audit-backfill-contacts.mjs",
     "audit:design": "node scripts/design-audit-capture.mjs",
     "capture:referrals": "node --import tsx scripts/capture-referral-screenshots.mjs",
-    "backfill:restaurant-signals": "node scripts/backfill-restaurant-signals.mjs"
+    "backfill:restaurant-signals": "node scripts/backfill-restaurant-signals.mjs",
+    "optimize:images": "node scripts/optimize-public-images.mjs",
+    "compare:lighthouse": "node scripts/compare-lighthouse.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",
