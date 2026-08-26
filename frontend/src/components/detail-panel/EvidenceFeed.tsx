@@ -964,7 +964,7 @@ function StatusPill({ label }: { label: string }) {
   // paints an open application as a done deal, which is the one reading a rep
   // must never get wrong. So: still-open first, closed-negative second, granted
   // last.
-  const tone = /incomplete|not complete|pend|submit|receiv|intake|review|applied|in progress/.test(
+  const tone = /incomplete|not complete|pend|submit|receiv|intake|review|applied|in progress|escrow|transfer/.test(
     token
   )
     ? "amber"
@@ -1690,8 +1690,13 @@ function normalizeBucketedRecord(
   const headline =
     lookupAlias(fields, aliases.headline) ?? official?.dba ?? official?.entity ?? null;
   const identifier =
-    lookupAlias(fields, aliases.identifier) ?? official?.licenseNumber ?? null;
-  const status = lookupAlias(fields, aliases.status) ?? official?.status ?? null;
+    bucket === "alcohol_license"
+      ? official?.licenseNumber ?? null
+      : lookupAlias(fields, aliases.identifier) ?? official?.licenseNumber ?? null;
+  const status =
+    bucket === "alcohol_license"
+      ? official?.status ?? null
+      : lookupAlias(fields, aliases.status) ?? official?.status ?? null;
   let date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date) ?? official?.issued);
   const description = lookupAlias(fields, aliases.description);
   const actor =
@@ -1720,11 +1725,9 @@ function normalizeBucketedRecord(
   let address = rawAddress && rawAddress === headline ? null : rawAddress;
   if (!address) address = indianaAtcAddress(record, leadAddress);
 
-  const disposition = indianaAtcDispositionLabel(record.disposition);
-  const kind = lookupAlias(fields, aliases.kind);
+  const kind = official?.licenseType ?? lookupAlias(fields, aliases.kind);
   const kindIsDisposition = Boolean(kind && indianaAtcDispositionLabel(kind));
   const chips = compactRegulatoryChips([
-    disposition ? { label: disposition, tone: disposition === "NEW" ? "green" : "amber" } : null,
     kind && !kindIsDisposition
       ? { label: formatSnakeCaseLabel(kind) ?? kind, tone: "slate" }
       : null,
@@ -1778,7 +1781,16 @@ function normalizeBucketedRecord(
     identifier,
     status,
     statusPositiveValues: ["approved", "issued", "active", "complete", "final"],
-    statusWarningValues: ["pending", "submitted", "in review", "received", "expired"],
+    statusWarningValues: [
+      "pending",
+      "submitted",
+      "in review",
+      "received",
+      "expired",
+      "in escrow",
+      "transfer",
+      "new application",
+    ],
     headline,
     description,
     address,
@@ -4993,72 +5005,39 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const indiana = isIndianaAtcRecord(lic);
     const official = officialAbcFields(lic);
     const myLicenseSearch = indianaMyLicenseSearchHref(official.sourceUrl);
-    // Search.aspx is a form, not a record. The visible identifier is
-    // `permit_code` — never a minted Details.aspx GUID.
-    const recordNum = myLicenseSearch
-      ? official.licenseNumber
-      : alcoholRecordIdentifier(lic) ?? official.licenseNumber;
+    // license # is permit_code | license_number | file_number — never a GUID.
+    const recordNum = official.licenseNumber;
     const isGranted = isGrantedLicenseRecord(lic);
-    // Prefer the label a human can read. NY SLA writes `type: "1"` and
-    // `class: "340"` — its own internal codes — next to `description:
-    // "Restaurant"`, so the codes must not win the label.
-    // Indiana ATC hearing rows store disposition words on `permit_type`
-    // ("New"); those stay off this line. MyLicense stores the real class
-    // ("Beer Wine & Liquor - Restaurant (210-1)") and that must show.
-    const officialType =
-      official.licenseType && !indianaAtcDispositionLabel(official.licenseType)
-        ? official.licenseType
-        : null;
-    const licenseType = indiana
-      ? officialType
-      : lic.license_type_label ||
-        lic.license_type ||
-        lic.license_type_description ||
-        lic.description ||
-        lic.type ||
-        lic.class ||
-        officialType;
-    const licenseStatus = lic.status || lic.license_status || official.status;
-    const isPending = isPendingApplicationRecord(lic);
+    const licenseType = official.licenseType;
+    const licenseStatus = official.status;
+    const isPending =
+      licenseStatus === "Pending" || isPendingApplicationRecord(lic);
     const {
-      expirationDate,
-      renewedDate,
       bestDate,
       dateLabel,
       labeledDate,
       dateGrain,
     } = abcLicenseDates(lic, isPending);
-    const entityName =
-      official.entity ??
-      firstStringValue(
-        lic.legal_name,
-        lic.primary_owner,
-        lic.primary_name,
-        lic.legalname,
-        lic.licensee
-      );
+    const entityName = official.entity;
     const dbaName = official.dba;
     const showDba =
       Boolean(dbaName) &&
       dbaName!.toLowerCase() !== (entityName ?? "").toLowerCase();
     const officialAddress = officialAbcAddressLine(official);
-    const disposition = indiana ? indianaAtcDispositionLabel(lic.disposition) : null;
     const licenseAddress = officialAddress
       ?? (indiana ? indianaAtcAddress(lic, restaurant.address) : null);
     const hearingDisplay =
       dateGrain === "month"
         ? formatHearingPeriod(labeledDate ?? bestDate)
         : null;
-    // The agency that issued it, so "Alcohol Application" is not read as CA ABC
-    // when the row came from the NY State Liquor Authority.
+    // Agency/jurisdiction from the row. Never stamp Indiana as California ABC.
     const agency = firstStringValue(
       official.agency,
-      lic.agency,
-      indiana ? "Indiana ATC" : null,
-      lic.source_portal === "ny_state_sla_pending_licenses"
+      indiana ? sourceLabel("abc_licenses", lic) : null,
+      !indiana && lic.source_portal === "ny_state_sla_pending_licenses"
         ? "NY State Liquor Authority"
         : null,
-      lic.state_name && lic.state_name !== "California"
+      !indiana && lic.state_name && lic.state_name !== "California"
         ? `${lic.state_name} Alcohol Authority`
         : null
     );
@@ -5069,10 +5048,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           ? "Alcohol License (pending action)"
           : "Alcohol License Application"
         : "Alcohol License";
-    const recordNumLabel = indiana ? "Permit" : isGranted ? "License" : "Application";
     const alcoholProgram = indiana
       ? null
-      : alcoholProgramLabel(lic.license_type, lic.license_type_label);
+      : alcoholProgramLabel(licenseType, lic.license_type_label);
 
     cards.push({
       type: "abc_license",
@@ -5083,7 +5061,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           <CardHeader
             iconSrc={indiana ? undefined : "/icons/caabc.png"}
             icon={indiana ? Wine : undefined}
-            iconAlt={indiana ? "Indiana ATC" : "California ABC"}
+            iconAlt={indiana ? (official.agency ?? "Indiana ATC") : "California ABC"}
             title={cardTitle}
             date={hearingDisplay ? null : bestDate}
             dateText={hearingDisplay}
@@ -5094,13 +5072,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               link. Search.aspx is a form; Details.aspx?result= GUIDs expire. */}
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             {recordNum && (
-              <CopyablePermitChip code={recordNum} label={recordNumLabel} />
+              <CopyablePermitChip code={recordNum} label="license #" />
             )}
-            {disposition && <StatusPill label={disposition} />}
             {licenseStatus ? (
               <StatusPill label={String(licenseStatus)} />
             ) : (
-              !disposition && isPending && <StatusPill label="Pending" />
+              isPending && <StatusPill label="Pending" />
             )}
             {myLicenseSearch && (
               <a
@@ -5155,14 +5132,23 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           {/* Who filed it, and when — the applicant is the actionable name on
               an early filing, so it is a chip rather than the tail of a run-on. */}
           {(agency ||
+            official.issued ||
             labeledDate ||
-            expirationDate ||
-            renewedDate ||
+            official.expiration ||
+            official.renewed ||
             official.dateThisStatus ||
             licenseAddress ||
             official.jurisdiction) && (
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
-              {dateLabel && labeledDate && (
+              {official.issued && (
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="h-2.5 w-2.5 flex-none text-slate-300" />
+                  <span className="tabular-nums">
+                    issued {formatDate(official.issued)}
+                  </span>
+                </span>
+              )}
+              {!official.issued && dateLabel && labeledDate && (
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="h-2.5 w-2.5 flex-none text-slate-300" />
                   <span className="tabular-nums">
@@ -5172,11 +5158,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   </span>
                 </span>
               )}
-              {expirationDate && !isPending && (
-                <span className="tabular-nums">expires {formatDate(expirationDate)}</span>
+              {official.expiration && !isPending && (
+                <span className="tabular-nums">
+                  expiration {formatDate(official.expiration)}
+                </span>
               )}
-              {renewedDate && (
-                <span className="tabular-nums">renewed {formatDate(renewedDate)}</span>
+              {official.renewed && (
+                <span className="tabular-nums">
+                  renewed {formatDate(official.renewed)}
+                </span>
               )}
               {official.dateThisStatus &&
                 official.dateThisStatus !== official.renewed && (
