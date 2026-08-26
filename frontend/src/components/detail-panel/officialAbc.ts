@@ -1,10 +1,12 @@
 /**
- * Official / ABC field mapping for live MyLicense `abc_licenses` rows.
+ * Official / ABC field mapping for live MyLicense `abc_licenses` rows,
+ * plus the shared alcohol-chip aliases (CA ABC, IN ATC PDF).
  *
- * Mapped keys are the ones on restaurant_evidence_prod 2130e38f
- * (Ale Emporium / AEAvon, LLC). Do not invent aliases. Do not mint
+ * Display keys for Ale Emporium (2130e38f) still win first. Do not mint
  * Details.aspx?result= GUIDs. `source_url` is generic Search.aspx.
  */
+
+import { alcoholChipFields } from "@/components/detail-panel/alcoholChip";
 
 export interface OfficialAbcPerson {
   name: string;
@@ -68,23 +70,6 @@ function field(record: Json | null | undefined, key: string): string | null {
   return record ? asString(record[key]) : null;
 }
 
-function parsePersonnel(value: unknown): OfficialAbcPerson[] {
-  if (!Array.isArray(value)) return [];
-  const people: OfficialAbcPerson[] = [];
-  for (const entry of value) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-    const row = entry as Json;
-    const name = asString(row.name);
-    if (!name) continue;
-    people.push({
-      name,
-      position: asString(row.position),
-      startDate: asString(row.start_date),
-    });
-  }
-  return people;
-}
-
 function parseRelatedPermits(
   value: unknown,
   primaryCode: string | null
@@ -137,22 +122,22 @@ function parseEscrowYears(value: unknown): OfficialAbcEscrowYear[] {
   return years;
 }
 
-/** Map a live official/ABC `raw_data` object. Keys only — no invented aliases. */
+/** Map official/ABC `raw_data`. Chip aliases first-match; Ale Emporium keys win. */
 export function officialAbcFields(
   record: Json | null | undefined
 ): OfficialAbcFields {
-  const licenseNumber = field(record, "permit_code");
+  const chip = alcoholChipFields(record);
   return {
-    entity: field(record, "legal_name"),
-    dba: field(record, "doing_business_as_name"),
-    licenseNumber,
-    licenseType: field(record, "permit_type"),
-    issued: field(record, "issued"),
-    expiration: field(record, "expiration"),
-    renewed: field(record, "renewed"),
-    status: field(record, "status"),
-    personnel: parsePersonnel(record?.personnel),
-    relatedPermits: parseRelatedPermits(record?.permits, licenseNumber),
+    entity: chip.entity,
+    dba: chip.dba,
+    licenseNumber: chip.licenseNumber,
+    licenseType: chip.licenseType,
+    issued: chip.issued,
+    expiration: chip.expiration,
+    renewed: chip.renewed,
+    status: chip.status,
+    personnel: chip.personnel,
+    relatedPermits: parseRelatedPermits(record?.permits, chip.licenseNumber),
     boardHearings: parseHearings(record?.board_hearings),
     escrowYears: parseEscrowYears(record?.escrow_years),
     dateThisStatus: field(record, "date_this_status"),

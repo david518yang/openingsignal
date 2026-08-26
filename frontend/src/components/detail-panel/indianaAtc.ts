@@ -167,9 +167,10 @@ function looksLikeAtcPath(url: string): boolean {
 }
 
 /**
- * Only Indiana ATC rows — CA ABC is the bulk of `abc_licenses` and must keep
- * its California label. A row is Indiana when the portal says so, the URL is
- * an in.gov ATC path, or both permit_code and hearing_period are set.
+ * Only Indiana alcohol rows — CA ABC is the bulk of `abc_licenses` and must
+ * keep its California label. A row is Indiana when the portal, host, state,
+ * or jurisdiction says so, the URL is an in.gov ATC path, or both
+ * permit_code and hearing_period are set.
  */
 export function isIndianaAtcRecord(
   record: Json | null | undefined,
@@ -181,14 +182,26 @@ export function isIndianaAtcRecord(
     asString(record.source) ??
     ""
   ).toLowerCase();
-  if (portal.includes("indiana_atc")) return true;
+  if (portal.includes("indiana_atc") || portal.includes("mylicense")) return true;
 
   const candidate =
     asString(url) ??
     asString(record.source_url) ??
     asString(record.url) ??
     asString(record.source_portal_url);
-  if (candidate && looksLikeAtcPath(candidate)) return true;
+  if (candidate) {
+    const host = hostnameOf(candidate);
+    if (host === "mylicense.in.gov") return true;
+    if (looksLikeAtcPath(candidate)) return true;
+  }
+
+  const state = (asString(record.state) ?? "").toUpperCase();
+  if (state === "IN") return true;
+
+  const jurisdiction = asString(record.jurisdiction) ?? "";
+  if (/\bindiana\b/i.test(jurisdiction) || /,\s*IN\b/.test(jurisdiction)) {
+    return true;
+  }
 
   if (asString(record.permit_code) && asString(record.hearing_period)) return true;
   return looksLikeIndianaPermitCode(record);

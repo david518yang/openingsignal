@@ -220,4 +220,18 @@ describe("official/ABC MyLicense fields (FM-IN-055)", () => {
     assert.equal(lookupAliasRaw(index, aliases.kind), "Beer Wine & Liquor - Restaurant (210-1)");
     assert.equal(lookupAliasRaw(index, aliases.date), "1/23/2024");
   });
+
+  it("still maps Ale Emporium after chip aliases (FM-IN-059)", () => {
+    const fields = officialAbcFields(ALE_EMPORIUM);
+    assert.equal(fields.entity, "AEAvon, LLC");
+    assert.equal(fields.dba, "Ale Emporium Avon");
+    assert.equal(fields.licenseNumber, "RR3240583");
+    assert.equal(fields.licenseType, "Beer Wine & Liquor - Restaurant (210-1)");
+    assert.equal(fields.status, "Active");
+    assert.equal(fields.renewed, "2/10/2026");
+    assert.equal(fields.personnel.length, 5);
+    assert.equal(fields.relatedPermits.length, 2);
+    assert.equal(fields.boardHearings.length, 1);
+    assert.equal(fields.escrowYears.length, 2);
+  });
 });
