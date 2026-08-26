@@ -3,7 +3,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
 import { isResidentialLead } from "../lib/residential-zoning";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
-import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
 import { PipelineStage } from "@/types/pipeline";
 import dynamic from "next/dynamic";
 
@@ -16,6 +15,16 @@ const RestaurantMap = dynamic(
         Loading map…
       </div>
     ),
+  }
+);
+const RestaurantDetailPanel = dynamic(
+  () =>
+    import("./RestaurantDetailPanel").then(
+      (mod) => mod.RestaurantDetailPanel
+    ),
+  {
+    ssr: false,
+    loading: () => null,
   }
 );
 import { motion } from "framer-motion";
@@ -1941,43 +1950,39 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       </div>
 
       {/* Restaurant Detail Panel */}
-      <RestaurantDetailPanel
-        restaurant={detailPanelRestaurant}
-        isOpen={isDetailPanelOpen}
-        onClose={() => {
-          endLeadView();
-          detailHydrationRequestRef.current += 1;
-          setIsDetailHydrating(false);
-          setDetailHydrationError(null);
-          setIsDetailPanelOpen(false);
-        }}
-        isSaved={Boolean(detailPanelRestaurant?.is_saved)}
-        isSavePending={
-          detailPanelRestaurant
-            ? savingRestaurantIds.has(String(detailPanelRestaurant.id))
-            : false
-        }
-        onToggleSaved={handleToggleSaved}
-        isHydrating={isDetailHydrating}
-        hydrationError={detailHydrationError}
-        onRetryHydration={
-          detailPanelRestaurant
-            ? () => {
-                void hydrateDetailPanelRestaurant(detailPanelRestaurant);
-              }
-            : undefined
-        }
-        onPipelineChange={handlePipelineChange}
-        lookupLimitReached={lookupLimitReached}
-        onLookupComplete={(count) => {
-          // A lookup that found nothing does not consume a credit, so the
-          // count comes back unchanged. Surfacing the usage banner then reads
-          // as "you just spent one" when the user spent nothing.
-          if (count > lookupCount) setShowLookupBanner(true);
-          setLookupCount(count);
-        }}
-        contactEnrichmentTier={userTier}
-      />
+      {detailPanelRestaurant ? (
+        <RestaurantDetailPanel
+          restaurant={detailPanelRestaurant}
+          isOpen={isDetailPanelOpen}
+          onClose={() => {
+            endLeadView();
+            detailHydrationRequestRef.current += 1;
+            setIsDetailHydrating(false);
+            setDetailHydrationError(null);
+            setIsDetailPanelOpen(false);
+          }}
+          isSaved={Boolean(detailPanelRestaurant.is_saved)}
+          isSavePending={savingRestaurantIds.has(
+            String(detailPanelRestaurant.id)
+          )}
+          onToggleSaved={handleToggleSaved}
+          isHydrating={isDetailHydrating}
+          hydrationError={detailHydrationError}
+          onRetryHydration={() => {
+            void hydrateDetailPanelRestaurant(detailPanelRestaurant);
+          }}
+          onPipelineChange={handlePipelineChange}
+          lookupLimitReached={lookupLimitReached}
+          onLookupComplete={(count) => {
+            // A lookup that found nothing does not consume a credit, so the
+            // count comes back unchanged. Surfacing the usage banner then reads
+            // as "you just spent one" when the user spent nothing.
+            if (count > lookupCount) setShowLookupBanner(true);
+            setLookupCount(count);
+          }}
+          contactEnrichmentTier={userTier}
+        />
+      ) : null}
 
       {/* User menu (bottom-right) */}
       <div className={`fixed right-4 z-[60] ${isMobile ? "bottom-24" : "bottom-6"}`}>
