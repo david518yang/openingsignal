@@ -14,7 +14,6 @@ import {
   SheetTitle,
 } from "./ui/sheet";
 import { useMobile } from "@/hooks/useMobile";
-import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { CategoryPillRow } from "@/components/CategoryPillRow";
@@ -333,39 +332,6 @@ function ZipCodeSection({
           </Button>
         </div>
       )}
-
-      <div className="flex items-center gap-2.5">
-        {hasFiniteLimit && (
-          <div
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={zipLimit}
-            aria-valuenow={totalUniqueCount}
-            aria-label="Unique ZIP codes used"
-          >
-            <div
-              className={cn(
-                "h-full rounded-full transition-all duration-300",
-                isAtLimit ? "bg-amber-500" : "bg-blue-600",
-              )}
-              style={{
-                width: `${Math.min(100, (totalUniqueCount / zipLimit) * 100)}%`,
-              }}
-            />
-          </div>
-        )}
-        <p
-          className={cn(
-            "shrink-0 text-[11px] tabular-nums",
-            isAtLimit ? "font-medium text-amber-600" : "text-muted-foreground",
-          )}
-        >
-          {hasFiniteLimit
-            ? `${totalUniqueCount}/${zipLimit} unique ZIPs used`
-            : `${totalUniqueCount} unique ZIPs used`}
-        </p>
-      </div>
     </div>
   );
 }
