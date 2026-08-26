@@ -11,52 +11,70 @@ import {
 } from "@/lib/lead-category-filters";
 
 describe("sanitizeConceptTypes", () => {
-  it("keeps allowlisted types and drops junk", () => {
+  it("keeps allowlisted concept buckets", () => {
     assert.deepEqual(
-      sanitizeConceptTypes(["Cafe", "wine_bar", "bar", "DROP TABLE"]),
-      ["cafe", "bar"]
+      sanitizeConceptTypes(["cafe", "bar_nightlife", "DROP TABLE"]),
+      ["cafe", "bar_nightlife"]
     );
   });
 });
 
 describe("sanitizeCuisines", () => {
-  it("accepts bare tokens or cuisine: prefixes", () => {
+  it("keeps cuisine buckets and drops coffee", () => {
     assert.deepEqual(
-      sanitizeCuisines(["Mexican", "cuisine:japanese", "soul-food"]),
+      sanitizeCuisines(["Mexican", "cuisine:japanese", "coffee", "soul-food"]),
       ["mexican", "japanese"]
     );
   });
 });
 
 describe("cuisineTagValues", () => {
-  it("prefixes allowlisted cuisines", () => {
-    assert.deepEqual(cuisineTagValues(["pizza", "bogus"]), ["cuisine:pizza"]);
+  it("expands a bucket to stored tags", () => {
+    assert.deepEqual(cuisineTagValues(["mexican", "bogus"]), ["cuisine:mexican"]);
+    assert.deepEqual(cuisineTagValues(["japanese"]), [
+      "cuisine:japanese",
+      "cuisine:sushi",
+      "cuisine:ramen",
+    ]);
   });
 });
 
 describe("toggleCategoryValue", () => {
   it("adds and removes", () => {
     assert.deepEqual(toggleCategoryValue([], "cafe"), ["cafe"]);
-    assert.deepEqual(toggleCategoryValue(["cafe", "bar"], "cafe"), ["bar"]);
+    assert.deepEqual(toggleCategoryValue(["cafe", "bar_nightlife"], "cafe"), [
+      "bar_nightlife",
+    ]);
   });
 });
 
 describe("matchesCategoryFilters", () => {
-  it("ORs types and ORs cuisine tags, ANDs the two axes", () => {
-    const lead = {
+  it("treats coffee shops as Cafe, not a cuisine", () => {
+    const cafe = {
       restaurant_type: "cafe",
-      tags: ["cuisine:coffee", "cuisine:japanese"],
+      tags: ["cuisine:coffee"],
     };
-    assert.equal(matchesCategoryFilters(lead, ["cafe", "bar"], []), true);
-    assert.equal(matchesCategoryFilters(lead, ["bar"], []), false);
-    assert.equal(matchesCategoryFilters(lead, ["cafe"], ["coffee", "mexican"]), true);
-    assert.equal(matchesCategoryFilters(lead, ["cafe"], ["mexican"]), false);
+    assert.equal(matchesCategoryFilters(cafe, ["cafe"], []), true);
+    assert.equal(matchesCategoryFilters(cafe, ["restaurant_foodservice"], []), false);
+    assert.equal(matchesCategoryFilters(cafe, [], ["mexican"]), false);
+    assert.equal(matchesCategoryFilters({ restaurant_type: "restaurant", tags: ["cuisine:coffee"] }, ["cafe"], []), true);
+  });
+
+  it("ORs concept types and ORs cuisines, ANDs the two axes", () => {
+    const lead = {
+      restaurant_type: "restaurant",
+      tags: ["cuisine:japanese"],
+    };
+    assert.equal(matchesCategoryFilters(lead, ["restaurant_foodservice", "bar_nightlife"], []), true);
+    assert.equal(matchesCategoryFilters(lead, ["bar_nightlife"], []), false);
+    assert.equal(matchesCategoryFilters(lead, ["restaurant_foodservice"], ["japanese", "mexican"]), true);
+    assert.equal(matchesCategoryFilters(lead, ["restaurant_foodservice"], ["mexican"]), false);
     assert.equal(matchesCategoryFilters(lead, [], []), true);
   });
 });
 
 describe("applyCategoryFilters", () => {
-  it("ORs types and ORs cuisine tags, leaving empty axes alone", () => {
+  it("expands buckets for server queries", () => {
     const calls: Array<[string, string, string[]]> = [];
     const query = {
       in(column: string, values: string[]) {
@@ -69,9 +87,9 @@ describe("applyCategoryFilters", () => {
       },
     };
 
-    applyCategoryFilters(query, ["cafe", "bar"], ["mexican", "korean"]);
+    applyCategoryFilters(query, ["cafe", "bar_nightlife"], ["mexican", "korean"]);
     assert.deepEqual(calls, [
-      ["in", "restaurant_type", ["cafe", "bar"]],
+      ["in", "restaurant_type", ["cafe", "beverage", "bar"]],
       ["overlaps", "tags", ["cuisine:mexican", "cuisine:korean"]],
     ]);
 

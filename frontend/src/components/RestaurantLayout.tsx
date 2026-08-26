@@ -65,12 +65,7 @@ import {
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
-import { CategoryPillRow } from "@/components/CategoryPillRow";
-import {
-  CUISINE_FILTER_OPTIONS,
-  TYPE_FILTER_OPTIONS,
-  matchesCategoryFilters,
-} from "@/lib/lead-category-filters";
+import { matchesCategoryFilters } from "@/lib/lead-category-filters";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -775,29 +770,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     setShowRecentlyAdded(false);
     setExcludeResidential(false);
   };
-
-  const categoryRail = (
-    <div className="space-y-2">
-      <CategoryPillRow
-        layout="rail"
-        title="Concept Type"
-        options={TYPE_FILTER_OPTIONS}
-        selected={selectedFilters.concept_type}
-        onChange={(values) =>
-          setSelectedFilters((prev) => ({ ...prev, concept_type: values }))
-        }
-      />
-      <CategoryPillRow
-        layout="rail"
-        title="Cuisine"
-        options={CUISINE_FILTER_OPTIONS}
-        selected={selectedFilters.cuisine}
-        onChange={(values) =>
-          setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
-        }
-      />
-    </div>
-  );
 
   const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
     const requestId = detailHydrationRequestRef.current + 1;
@@ -1527,7 +1499,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
               />
             ) : null}
           </div>
-          {!retailMode && <div className="mt-2">{categoryRail}</div>}
         </div>
 
         {/* Mobile Content */}
@@ -1909,7 +1880,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                   />
                 ) : null}
               </div>
-              {!retailMode && <div className="pt-2">{categoryRail}</div>}
             </div>
           </div>
 

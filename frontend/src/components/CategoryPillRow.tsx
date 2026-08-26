@@ -28,6 +28,7 @@ function CategoryPill({
     <button
       type="button"
       aria-pressed={active}
+      title={option.hint}
       onClick={onClick}
       className={cn(
         "inline-flex w-max shrink-0 items-center gap-1 rounded-full border py-1 pl-1.5 pr-2 text-[11px] font-medium leading-none whitespace-nowrap transition-colors",
