@@ -65,6 +65,12 @@ import {
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
+import { CategoryPillRow } from "@/components/CategoryPillRow";
+import {
+  CUISINE_FILTER_OPTIONS,
+  TYPE_FILTER_OPTIONS,
+  matchesCategoryFilters,
+} from "@/lib/lead-category-filters";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -592,24 +598,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         // the user's JWT now that restaurants_prod is RLS-locked to
         // `authenticated`.
         const [pinsData, cardsData] = await Promise.all([
-          api.getRestaurantPins(
-            {
-              zip_code: zipFilters,
-              concept_type: selectedFilters.concept_type,
-              cuisine: selectedFilters.cuisine,
-              vertical,
-            },
-            accessToken
-          ),
+          api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken),
           api.getRestaurants(
-            {
-              page: 1,
-              per_page: LEADS_PER_PAGE,
-              zip_code: zipFilters,
-              concept_type: selectedFilters.concept_type,
-              cuisine: selectedFilters.cuisine,
-              vertical,
-            },
+            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical },
             accessToken
           ),
         ]);
@@ -646,7 +637,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved, retailMode]);
+  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, retailMode]);
 
   // Deep-link: auto-select restaurant from ?id= query param
   useEffect(() => {
@@ -717,8 +708,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           page: nextServerPage,
           per_page: LEADS_PER_PAGE,
           zip_code: selectedFilters.zip_code,
-          concept_type: selectedFilters.concept_type,
-          cuisine: selectedFilters.cuisine,
         },
         accessToken
       );
@@ -786,6 +775,29 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     setShowRecentlyAdded(false);
     setExcludeResidential(false);
   };
+
+  const categoryRail = (
+    <div className="space-y-2">
+      <CategoryPillRow
+        layout="rail"
+        title="Concept Type"
+        options={TYPE_FILTER_OPTIONS}
+        selected={selectedFilters.concept_type}
+        onChange={(values) =>
+          setSelectedFilters((prev) => ({ ...prev, concept_type: values }))
+        }
+      />
+      <CategoryPillRow
+        layout="rail"
+        title="Cuisine"
+        options={CUISINE_FILTER_OPTIONS}
+        selected={selectedFilters.cuisine}
+        onChange={(values) =>
+          setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
+        }
+      />
+    </div>
+  );
 
   const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
     const requestId = detailHydrationRequestRef.current + 1;
@@ -1145,6 +1157,16 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       if (!matchesSearch) return false;
     }
 
+    if (
+      !matchesCategoryFilters(
+        restaurant,
+        selectedFilters.concept_type,
+        selectedFilters.cuisine
+      )
+    ) {
+      return false;
+    }
+
     // Apply recently added filter
     if (showRecentlyAdded && recentlyAddedIds.size > 0) {
       if (!recentlyAddedIds.has(String(restaurant.id))) return false;
@@ -1276,10 +1298,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // excludeResidential belongs here too: it is on by default and it removes
   // cards, so without it the header reported the unfiltered server total while
   // the list showed fewer.
+  const hasCategoryFilters =
+    selectedFilters.concept_type.length > 0 ||
+    selectedFilters.cuisine.length > 0;
   const hasClientSideLeadFilters =
     searchTerm.trim().length > 0 ||
     showRecentlyAdded ||
     hasActiveQuickFilters ||
+    hasCategoryFilters ||
     excludeResidential;
   const displayedLeadCount = hasClientSideLeadFilters
     ? sortedRestaurants.length
@@ -1306,6 +1332,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const hasActiveClientFilters =
     searchTerm ||
     hasActiveQuickFilters ||
+    hasCategoryFilters ||
     showRecentlyAdded ||
     sortBy === "opening_soonest";
   const mapPins = hasActiveClientFilters
@@ -1500,6 +1527,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
               />
             ) : null}
           </div>
+          {!retailMode && <div className="mt-2">{categoryRail}</div>}
         </div>
 
         {/* Mobile Content */}
@@ -1881,6 +1909,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                   />
                 ) : null}
               </div>
+              {!retailMode && <div className="pt-2">{categoryRail}</div>}
             </div>
           </div>
 

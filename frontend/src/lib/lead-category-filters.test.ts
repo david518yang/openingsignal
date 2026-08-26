@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   applyCategoryFilters,
   cuisineTagValues,
+  matchesCategoryFilters,
   sanitizeConceptTypes,
   sanitizeCuisines,
   toggleCategoryValue,
@@ -37,6 +38,20 @@ describe("toggleCategoryValue", () => {
   it("adds and removes", () => {
     assert.deepEqual(toggleCategoryValue([], "cafe"), ["cafe"]);
     assert.deepEqual(toggleCategoryValue(["cafe", "bar"], "cafe"), ["bar"]);
+  });
+});
+
+describe("matchesCategoryFilters", () => {
+  it("ORs types and ORs cuisine tags, ANDs the two axes", () => {
+    const lead = {
+      restaurant_type: "cafe",
+      tags: ["cuisine:coffee", "cuisine:japanese"],
+    };
+    assert.equal(matchesCategoryFilters(lead, ["cafe", "bar"], []), true);
+    assert.equal(matchesCategoryFilters(lead, ["bar"], []), false);
+    assert.equal(matchesCategoryFilters(lead, ["cafe"], ["coffee", "mexican"]), true);
+    assert.equal(matchesCategoryFilters(lead, ["cafe"], ["mexican"]), false);
+    assert.equal(matchesCategoryFilters(lead, [], []), true);
   });
 });
 

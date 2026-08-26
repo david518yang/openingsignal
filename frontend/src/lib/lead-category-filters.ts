@@ -73,6 +73,32 @@ export function toggleCategoryValue(selected: string[], value: string): string[]
     : [...selected, value];
 }
 
+export function matchesCategoryFilters(
+  restaurant: {
+    restaurant_type?: string | null;
+    tags?: string[] | null;
+  },
+  conceptType: string[],
+  cuisine: string[],
+): boolean {
+  const types = sanitizeConceptTypes(conceptType);
+  if (types.length) {
+    const current = String(restaurant.restaurant_type || "").trim().toLowerCase();
+    if (!types.includes(current)) return false;
+  }
+
+  const wanted = cuisineTagValues(cuisine);
+  if (wanted.length) {
+    const tags = Array.isArray(restaurant.tags) ? restaurant.tags : [];
+    const hasCuisine = wanted.some(
+      (tag) => tags.includes(tag) || tags.includes(tag.slice("cuisine:".length))
+    );
+    if (!hasCuisine) return false;
+  }
+
+  return true;
+}
+
 export function applyCategoryFilters<
   T extends {
     in: (column: string, values: string[]) => T;

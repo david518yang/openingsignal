@@ -49,18 +49,28 @@ export function CategoryPillRow({
   options,
   selected,
   onChange,
+  layout = "menu",
 }: {
   title: string;
   options: CategoryOption[];
   selected: string[];
   onChange: (next: string[]) => void;
+  layout?: "menu" | "rail";
 }) {
-  const [topRow, bottomRow] = splitIntoRows(options);
+  const rows = layout === "rail" ? [options] : splitIntoRows(options);
 
   return (
-    <div className="space-y-1.5">
+    <div className={layout === "rail" ? "space-y-1" : "space-y-1.5"}>
       <div className="flex items-baseline gap-2">
-        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        <h3
+          className={
+            layout === "rail"
+              ? "text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+              : "text-sm font-semibold text-foreground"
+          }
+        >
+          {title}
+        </h3>
         {selected.length > 0 ? (
           <span className="text-[11px] font-medium text-primary">
             {selected.length} selected
@@ -73,7 +83,7 @@ export function CategoryPillRow({
         aria-label={title}
       >
         <div className="flex w-max flex-col gap-1.5">
-          {[topRow, bottomRow].map((row, rowIndex) => (
+          {rows.map((row, rowIndex) => (
             <div key={rowIndex} className="flex gap-1.5">
               {row.map((option) => (
                 <CategoryPill
