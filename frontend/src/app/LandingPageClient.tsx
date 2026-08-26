@@ -2,7 +2,7 @@
 
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
-import { HeroCoverageBackdrop } from "@/components/landing/HeroCoverageBackdrop";
+import { HeroMapPoster } from "@/components/landing/HeroMapPoster";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
@@ -20,9 +20,29 @@ import {
   Radio,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
+const HeroMap = dynamic(
+  () => import("@/components/landing/HeroMap").then((mod) => mod.HeroMap),
+  {
+    ssr: false,
+    loading: () => null,
+  },
+);
+
+type HeroMapLoadState =
+  | { phase: "poster" }
+  | { phase: "loading" }
+  | { phase: "live" };
 
 // Heights are normalized by visual area so wide wordmarks do not dwarf compact ones.
 const customerLogos = [
@@ -337,12 +357,18 @@ function LiveCoverageBanner() {
 
 export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
+  const [heroMapLoadState, setHeroMapLoadState] = useState<HeroMapLoadState>({
+    phase: "poster",
+  });
   const [leadMaxPhraseWidth, setLeadMaxPhraseWidth] = useState(0);
   const [leadLineScale, setLeadLineScale] = useState(1);
   const heroHeadlineRef = useRef<HTMLHeadingElement | null>(null);
   const heroFindRef = useRef<HTMLSpanElement | null>(null);
   const heroLeadLineRef = useRef<HTMLSpanElement | null>(null);
   const router = useRouter();
+  const handleHeroMapReady = useCallback(() => {
+    setHeroMapLoadState({ phase: "live" });
+  }, []);
 
   useEffect(() => {
     // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
@@ -371,6 +397,73 @@ export default function LandingPage() {
 
     return () => subscription.unsubscribe();
   }, [router]);
+
+  useEffect(() => {
+    if (heroMapLoadState.phase !== "poster") return;
+
+    const passiveIntentEvents = [
+      "pointerdown",
+      "touchstart",
+      "wheel",
+      "scroll",
+    ] satisfies Array<keyof WindowEventMap>;
+    const passiveOptions: AddEventListenerOptions = {
+      once: true,
+      passive: true,
+    };
+    const keyOptions: AddEventListenerOptions = { once: true };
+    const idleWindow: Window & {
+      cancelIdleCallback?: (handle: number) => void;
+      requestIdleCallback?: (callback: () => void) => number;
+    } = window;
+    let idleCallbackId: number | null = null;
+    let autoStartTimerId: number | null = null;
+    let hasStarted = false;
+
+    const cleanUp = () => {
+      passiveIntentEvents.forEach((eventName) => {
+        window.removeEventListener(eventName, startHeroMap);
+      });
+      window.removeEventListener("keydown", startHeroMap);
+
+      if (idleCallbackId !== null) {
+        idleWindow.cancelIdleCallback?.(idleCallbackId);
+        idleCallbackId = null;
+      }
+      if (autoStartTimerId !== null) {
+        window.clearTimeout(autoStartTimerId);
+        autoStartTimerId = null;
+      }
+    };
+
+    function startHeroMap() {
+      if (hasStarted) return;
+      hasStarted = true;
+      cleanUp();
+      startTransition(() => {
+        setHeroMapLoadState({ phase: "loading" });
+      });
+    }
+
+    passiveIntentEvents.forEach((eventName) => {
+      window.addEventListener(eventName, startHeroMap, passiveOptions);
+    });
+    window.addEventListener("keydown", startHeroMap, keyOptions);
+
+    if (
+      typeof idleWindow.requestIdleCallback === "function" &&
+      typeof idleWindow.cancelIdleCallback === "function"
+    ) {
+      idleCallbackId = idleWindow.requestIdleCallback(() => {
+        idleCallbackId = null;
+        autoStartTimerId = window.setTimeout(startHeroMap, 10_000);
+      });
+    } else {
+      autoStartTimerId = window.setTimeout(startHeroMap, 10_000);
+    }
+
+    return cleanUp;
+  }, [heroMapLoadState.phase]);
 
   useEffect(() => {
     const updateLeadLineScale = () => {
@@ -436,12 +529,37 @@ export default function LandingPage() {
               proportions at every width; min-h is only a floor for short
               viewports and max-h stops it running away on ultrawide. */}
           <div className="relative mx-auto aspect-[3/5] min-h-[34rem] w-full max-w-[1240px] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] sm:aspect-square sm:min-h-[34rem] lg:aspect-[16/9] lg:max-h-[48rem] lg:min-h-[32rem] lg:rounded-[2.35rem] lg:shadow-[0_26px_76px_rgba(36,42,38,0.14)]">
-            <HeroCoverageBackdrop />
+            <div className="absolute inset-0 isolate">
+              <div
+                className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                  heroMapLoadState.phase === "live"
+                    ? "opacity-0"
+                    : "opacity-100"
+                }`}
+              >
+                <HeroMapPoster />
+              </div>
+              {heroMapLoadState.phase !== "poster" ? (
+                <div
+                  className={`absolute inset-0 z-[1] transition-opacity duration-300 ${
+                    heroMapLoadState.phase === "live"
+                      ? "opacity-100"
+                      : "opacity-0"
+                  }`}
+                >
+                  <HeroMap
+                    onReady={handleHeroMapReady}
+                    variant="background"
+                  />
+                </div>
+              ) : null}
+            </div>
             <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))]" />
             {/* inset-0 rather than repeated min-heights: the overlay tracks the
                 shell's aspect ratio automatically. The card is nudged up by a
                 share of its own height (not a fixed rem) so the offset stays
-                proportional, leaving the lower map band visible. */}
+                proportional, leaving the lower band clear for the floating
+                signal card HeroMap pans into view. */}
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-3 py-6 sm:px-6 lg:px-8">
               <div className="relative isolate mx-auto flex w-full max-w-[34rem] -translate-y-[9%] flex-col items-center overflow-hidden rounded-[1.45rem] border border-[#e2d8ca]/80 bg-[#fffdf8]/86 px-4 py-5 text-center shadow-[0_18px_46px_rgba(36,42,38,0.11)] backdrop-blur-xl sm:max-w-[44rem] sm:-translate-y-[6%] sm:px-6 sm:py-7 lg:max-w-[68rem] lg:-translate-y-[8%] lg:rounded-[1.8rem] lg:border-[#e2d8ca] lg:bg-[#fffdf8]/92 lg:px-8 lg:py-8 lg:shadow-[0_22px_70px_rgba(36,42,38,0.16)] lg:backdrop-blur-2xl">
                 <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_102%,rgba(16,185,129,0.13),transparent_52%)]" />
