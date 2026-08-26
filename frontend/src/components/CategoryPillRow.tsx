@@ -1,10 +1,48 @@
 "use client";
 
-import { FilterChip } from "@/components/shared/FilterChip";
+import { cn } from "@/lib/utils";
 import {
   toggleCategoryValue,
   type CategoryOption,
 } from "@/lib/lead-category-filters";
+
+function splitIntoRows(options: CategoryOption[]): [CategoryOption[], CategoryOption[]] {
+  const top: CategoryOption[] = [];
+  const bottom: CategoryOption[] = [];
+  options.forEach((option, index) => {
+    (index % 2 === 0 ? top : bottom).push(option);
+  });
+  return [top, bottom];
+}
+
+function CategoryPill({
+  option,
+  active,
+  onClick,
+}: {
+  option: CategoryOption;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "inline-flex w-max shrink-0 items-center gap-1 rounded-full border py-1 pl-1.5 pr-2 text-[11px] font-medium leading-none whitespace-nowrap transition-colors",
+        active
+          ? "border-primary/30 bg-primary/10 text-primary"
+          : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+      )}
+    >
+      <span aria-hidden="true" className="text-[13px] leading-none">
+        {option.emoji}
+      </span>
+      <span>{option.label}</span>
+    </button>
+  );
+}
 
 export function CategoryPillRow({
   title,
@@ -17,11 +55,12 @@ export function CategoryPillRow({
   selected: string[];
   onChange: (next: string[]) => void;
 }) {
+  const [topRow, bottomRow] = splitIntoRows(options);
+
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline gap-2">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        <span className="text-[11px] text-muted-foreground">any of these</span>
         {selected.length > 0 ? (
           <span className="text-[11px] font-medium text-primary">
             {selected.length} selected
@@ -29,18 +68,24 @@ export function CategoryPillRow({
         ) : null}
       </div>
       <div
-        className="grid auto-cols-max grid-flow-col grid-rows-2 gap-1.5 overflow-x-auto overflow-y-hidden pb-0.5 [scrollbar-width:thin]"
+        className="overflow-x-auto overflow-y-hidden pb-0.5 [scrollbar-width:thin]"
         role="group"
-        aria-label={`${title}, any selected`}
+        aria-label={title}
       >
-        {options.map((option) => (
-          <FilterChip
-            key={option.value}
-            label={option.label}
-            active={selected.includes(option.value)}
-            onClick={() => onChange(toggleCategoryValue(selected, option.value))}
-          />
-        ))}
+        <div className="flex w-max flex-col gap-1.5">
+          {[topRow, bottomRow].map((row, rowIndex) => (
+            <div key={rowIndex} className="flex gap-1.5">
+              {row.map((option) => (
+                <CategoryPill
+                  key={option.value}
+                  option={option}
+                  active={selected.includes(option.value)}
+                  onClick={() => onChange(toggleCategoryValue(selected, option.value))}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -418,6 +418,14 @@ export function ControlPanel({
     email: userEmail,
     unlimitedZipcodes,
   });
+  const uniqueZipCount = useMemo(() => {
+    const set = new Set(totalZips);
+    for (const zip of zipCode) set.add(zip);
+    return set.size;
+  }, [totalZips, zipCode]);
+  const zipCountLabel = Number.isFinite(zipLimit)
+    ? `${zipCode.length} selected · ${uniqueZipCount}/${zipLimit} unique`
+    : `${zipCode.length} selected · ${uniqueZipCount} unique`;
 
   return (
     <div className="relative">
@@ -494,18 +502,16 @@ export function ControlPanel({
                   onClick={() => setIsZipSectionExpanded((prev) => !prev)}
                   className="flex w-full items-center justify-between bg-muted/50 p-3 transition-colors hover:bg-muted"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-foreground">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 font-semibold text-foreground">
                       Zip codes
                     </span>
-                    {zipCode.length > 0 && (
-                      <Badge
-                        variant="secondary"
-                        className="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary hover:bg-primary/10"
-                      >
-                        {zipCode.length} selected
-                      </Badge>
-                    )}
+                    <Badge
+                      variant="secondary"
+                      className="max-w-[11.5rem] truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] leading-4 text-primary hover:bg-primary/10"
+                    >
+                      {zipCountLabel}
+                    </Badge>
                   </div>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${
@@ -529,7 +535,7 @@ export function ControlPanel({
               {!retailMode && (
                 <div className="space-y-3 rounded-lg border border-border p-3">
                   <CategoryPillRow
-                    title="Type"
+                    title="Concept Type"
                     options={TYPE_FILTER_OPTIONS}
                     selected={conceptType}
                     onChange={(values) => onConceptTypeChange?.(values)}
@@ -628,16 +634,14 @@ export function ControlPanel({
           <div className="space-y-4">
             {/* Zip Code Filter Section */}
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                Zip codes
-                {zipCode.length > 0 && (
-                  <Badge
-                    variant="secondary"
-                    className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary hover:bg-primary/10"
-                  >
-                    {zipCode.length} selected
-                  </Badge>
-                )}
+              <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+                <span className="shrink-0">Zip codes</span>
+                <Badge
+                  variant="secondary"
+                  className="truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-primary hover:bg-primary/10"
+                >
+                  {zipCountLabel}
+                </Badge>
               </h3>
               <ZipCodeSection
                 zipCode={zipCode}
@@ -651,7 +655,7 @@ export function ControlPanel({
             {!retailMode && (
               <div className="space-y-3 border-t border-border pt-3">
                 <CategoryPillRow
-                  title="Type"
+                  title="Concept Type"
                   options={TYPE_FILTER_OPTIONS}
                   selected={conceptType}
                   onChange={(values) => onConceptTypeChange?.(values)}
