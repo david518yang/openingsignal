@@ -289,8 +289,8 @@ function ZipCodeSection({
   const showLimitNotice = isAtLimit || hitLimitOnAdd;
 
   return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
+    <div className="space-y-1.5">
+      <div className="flex gap-1.5">
         <Input
           value={zipCodePaste}
           onChange={(e) => setZipCodePaste(e.target.value)}
@@ -301,36 +301,35 @@ function ZipCodeSection({
             }
           }}
           placeholder="e.g., 90210 90211 90212"
-          className="flex-1 text-sm"
+          className="h-9 flex-1 text-sm"
         />
         <Button
           variant="default"
           size="sm"
           onClick={handleAddZipCodes}
-          className="h-9 shrink-0 px-3.5 text-xs"
+          className="h-9 shrink-0 px-3 text-xs"
         >
           <Plus className="mr-1 h-3.5 w-3.5" />
           Add
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onZipCodeChange([])}
+          disabled={zipCode.length === 0}
+          className="h-9 shrink-0 px-2.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-red-600/40"
+        >
+          Clear
         </Button>
       </div>
 
       {showLimitNotice && <ZipLimitNotice tier={effectiveTier} />}
 
       {zipCode.length > 0 && (
-        <div className="space-y-2">
-          <SelectedZipCodeGrid
-            zipCode={zipCode}
-            onZipCodeChange={onZipCodeChange}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onZipCodeChange([])}
-            className="h-8 w-full text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
-          >
-            Clear zip codes
-          </Button>
-        </div>
+        <SelectedZipCodeGrid
+          zipCode={zipCode}
+          onZipCodeChange={onZipCodeChange}
+        />
       )}
     </div>
   );
@@ -599,7 +598,7 @@ export function ControlPanel({
         <div className="bg-white">
           <div className="space-y-4">
             {/* Zip Code Filter Section */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
                 <span className="shrink-0">Zip codes</span>
                 <Badge
