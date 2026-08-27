@@ -59,6 +59,8 @@ interface ControlPanelProps {
   retailMode?: boolean;
   onRetailModeChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
+  /** sheet = mobile bottom drawer. inline = desktop popover body. */
+  presentation?: "sheet" | "inline";
 }
 
 function resolveTierForZipLimit(
@@ -360,14 +362,16 @@ export function ControlPanel({
   retailMode = false,
   onRetailModeChange,
   showMobileFloatingTrigger = true,
+  presentation,
 }: ControlPanelProps) {
-  const [isZipSectionExpanded, setIsZipSectionExpanded] = useState(false);
+  const [isZipSectionExpanded, setIsZipSectionExpanded] = useState(true);
   const { isMobile } = useMobile();
+  const isSheet = presentation === "sheet" || (presentation == null && isMobile);
   const isAdminUser =
     typeof userTier === "string" && userTier.trim().toLowerCase() === "admin";
 
   useEffect(() => {
-    if (!isOpen || !isMobile) return;
+    if (!isOpen || !isSheet) return;
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onToggle();
@@ -375,7 +379,7 @@ export function ControlPanel({
     };
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
-  }, [isOpen, isMobile, onToggle]);
+  }, [isOpen, isSheet, onToggle]);
 
   const effectiveTier = resolveTierForZipLimit(userTier);
   const zipLimit = resolveZipLimit({
@@ -416,15 +420,17 @@ export function ControlPanel({
 
       {/* Collapsible Control Panel - Mobile */}
       <Sheet
-        open={isOpen && isMobile}
-        onOpenChange={(open) => !open && onToggle()}
+        open={isSheet && isOpen}
+        onOpenChange={(open) => {
+          if (open !== isOpen) onToggle();
+        }}
       >
         <SheetContent
           side="bottom"
           showCloseButton={false}
-          className="max-h-[80vh] rounded-t-2xl border-x-0 border-b-0 px-0 pb-0 pt-0 md:hidden"
+          className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 px-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-0"
         >
-          <SheetHeader className="sticky top-0 z-10 rounded-t-2xl border-b border-gray-200 bg-white px-4 py-4">
+          <SheetHeader className="shrink-0 rounded-t-2xl border-b border-gray-200 bg-white px-4 py-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Filter className="w-5 h-5 text-blue-600" />
@@ -458,8 +464,8 @@ export function ControlPanel({
             </div>
           </SheetHeader>
 
-          <ScrollArea className="max-h-[calc(80vh-5.25rem)] px-4 py-4">
-            <div className="space-y-3">
+          <ScrollArea className="min-h-0 flex-1 px-4 py-3">
+            <div className="space-y-3 pb-4">
               {/* Zip Code Filter Section */}
               <div className="overflow-hidden rounded-lg border border-border">
                 <button
@@ -501,12 +507,14 @@ export function ControlPanel({
                 <div className="space-y-3 rounded-lg border border-border p-3">
                   <CategoryPillRow
                     title="Concept Type"
+                    layout="picker"
                     options={TYPE_FILTER_OPTIONS}
                     selected={conceptType}
                     onChange={(values) => onConceptTypeChange?.(values)}
                   />
                   <CategoryPillRow
                     title="Cuisine"
+                    layout="picker"
                     options={CUISINE_FILTER_OPTIONS}
                     selected={cuisine}
                     onChange={(values) => onCuisineChange?.(values)}
@@ -594,7 +602,7 @@ export function ControlPanel({
       </Sheet>
 
       {/* Desktop Collapsible Control Panel */}
-      {isOpen && !isMobile && (
+      {isOpen && !isSheet && (
         <div className="bg-white">
           <div className="space-y-4">
             {/* Zip Code Filter Section */}

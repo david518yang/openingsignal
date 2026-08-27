@@ -128,7 +128,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Mobile state
   const { isMobile } = useMobile();
   const [showMap, setShowMap] = useState(true); // Show map by default
-  const [showControlPanel, setShowControlPanel] = useState(false); // Unified control panel state
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [showDesktopFilters, setShowDesktopFilters] = useState(false);
   const [isMobileLeadSheetExpanded, setIsMobileLeadSheetExpanded] =
     useState(true);
 
@@ -1408,7 +1409,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
             <Button
               variant={hasActiveFilters ? "default" : "outline"}
               size="sm"
-              onClick={() => setShowControlPanel(true)}
+              onClick={() => setShowMobileFilters(true)}
               title={`${filterOptions.zip_code_options.length} zip codes available`}
               className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
             >
@@ -1441,8 +1442,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
         {/* Control Panel - Unified Sort & Filter */}
         <ControlPanel
-          isOpen={showControlPanel}
-          onToggle={() => setShowControlPanel(!showControlPanel)}
+          presentation="sheet"
+          isOpen={showMobileFilters}
+          onToggle={() => setShowMobileFilters((open) => !open)}
           hasActiveFilters={hasActiveFilters}
           activeFilterCount={activeFilterCount}
           zipCode={selectedFilters.zip_code}
@@ -1777,8 +1779,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
                 {/* Filter Popover */}
                 <Popover
-                  open={showControlPanel}
-                  onOpenChange={setShowControlPanel}
+                  open={showDesktopFilters}
+                  onOpenChange={setShowDesktopFilters}
                 >
                   <PopoverTrigger asChild>
                     <Button
@@ -1814,10 +1816,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       )}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-[calc(100vw-2rem)] max-w-[28rem] p-3 bg-white border-gray-300">
+                  <PopoverContent className="w-[calc(100vw-2rem)] max-w-[28rem] max-h-[min(72vh,40rem)] overflow-y-auto overscroll-contain p-3 bg-white border-gray-300">
                     <ControlPanel
+                      presentation="inline"
                       isOpen={true}
-                      onToggle={() => {}}
+                      onToggle={() => setShowDesktopFilters(false)}
                       hasActiveFilters={hasActiveFilters}
                       activeFilterCount={activeFilterCount}
                       zipCode={selectedFilters.zip_code}
@@ -1851,6 +1854,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       onExcludeResidentialChange={setExcludeResidential}
                       retailMode={retailMode}
                       onRetailModeChange={setRetailMode}
+                      showMobileFloatingTrigger={false}
                     />
                   </PopoverContent>
                 </Popover>

@@ -19,10 +19,12 @@ function CategoryPill({
   option,
   active,
   onClick,
+  size = "menu",
 }: {
   option: CategoryOption;
   active: boolean;
   onClick: () => void;
+  size?: "menu" | "picker";
 }) {
   return (
     <button
@@ -31,7 +33,10 @@ function CategoryPill({
       title={option.hint}
       onClick={onClick}
       className={cn(
-        "inline-flex w-max shrink-0 items-center gap-1 rounded-full border py-1 pl-1.5 pr-2 text-[11px] font-medium leading-none whitespace-nowrap transition-colors",
+        "inline-flex items-center gap-1 rounded-full border font-medium leading-none whitespace-nowrap transition-colors",
+        size === "picker"
+          ? "min-h-9 px-2.5 py-2 text-xs"
+          : "w-max shrink-0 py-1 pl-1.5 pr-2 text-[11px]",
         active
           ? "border-primary/30 bg-primary/10 text-primary"
           : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -57,9 +62,35 @@ export function CategoryPillRow({
   options: CategoryOption[];
   selected: string[];
   onChange: (next: string[]) => void;
-  layout?: "menu" | "rail";
+  layout?: "menu" | "rail" | "picker";
   singleRow?: boolean;
 }) {
+  if (layout === "picker") {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-baseline gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+          {selected.length > 0 ? (
+            <span className="text-[11px] font-medium text-primary">
+              {selected.length} selected
+            </span>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={title}>
+          {options.map((option) => (
+            <CategoryPill
+              key={option.value}
+              option={option}
+              size="picker"
+              active={selected.includes(option.value)}
+              onClick={() => onChange(toggleCategoryValue(selected, option.value))}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   const rows = layout === "rail" || singleRow ? [options] : splitIntoRows(options);
 
   return (
