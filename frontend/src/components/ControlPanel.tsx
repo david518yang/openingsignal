@@ -307,9 +307,9 @@ function ZipCodeSection({
           variant="default"
           size="sm"
           onClick={handleAddZipCodes}
-          className="h-9 shrink-0 px-3 text-xs"
+          className="h-9 shrink-0 gap-1 px-2.5 text-xs [&_svg]:size-3.5"
         >
-          <Plus className="mr-1 h-3.5 w-3.5" />
+          <Plus />
           Add
         </Button>
         <Button
