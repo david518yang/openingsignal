@@ -56,6 +56,7 @@ describe("matchesCategoryFilters", () => {
     assert.equal(matchesCategoryFilters(cafe, ["cafe"], []), true);
     assert.equal(matchesCategoryFilters(cafe, ["qsr"], []), false);
     assert.equal(matchesCategoryFilters(cafe, ["fsr"], []), false);
+    assert.equal(matchesCategoryFilters(cafe, ["restaurant"], []), false);
     assert.equal(
       matchesCategoryFilters(
         { restaurant_type: "restaurant", tags: ["cuisine:coffee"] },
@@ -66,7 +67,7 @@ describe("matchesCategoryFilters", () => {
     );
   });
 
-  it("splits restaurants into QSR vs FSR from analysis labels", () => {
+  it("keeps QSR and FSR for high-confidence matches only", () => {
     const sitDown = {
       restaurant_type: "restaurant",
       lead_analysis_json: { establishment_type_label: "Full service restaurant" },
@@ -75,14 +76,16 @@ describe("matchesCategoryFilters", () => {
       restaurant_type: "restaurant",
       lead_analysis_json: { establishment_type_label: "limited-service restaurant" },
     };
+    const unlabeled = { restaurant_type: "restaurant", tags: [] };
     assert.equal(matchesCategoryFilters(sitDown, ["fsr"], []), true);
+    assert.equal(matchesCategoryFilters(sitDown, ["restaurant"], []), true);
     assert.equal(matchesCategoryFilters(sitDown, ["qsr"], []), false);
     assert.equal(matchesCategoryFilters(fastCasual, ["qsr"], []), true);
+    assert.equal(matchesCategoryFilters(fastCasual, ["restaurant"], []), true);
     assert.equal(matchesCategoryFilters(fastCasual, ["fsr"], []), false);
-    assert.equal(
-      matchesCategoryFilters({ restaurant_type: "restaurant", tags: [] }, ["fsr"], []),
-      true
-    );
+    assert.equal(matchesCategoryFilters(unlabeled, ["restaurant"], []), true);
+    assert.equal(matchesCategoryFilters(unlabeled, ["fsr"], []), false);
+    assert.equal(matchesCategoryFilters(unlabeled, ["qsr"], []), false);
   });
 
   it("keeps wine bars and clubs off Bar", () => {
@@ -105,10 +108,10 @@ describe("matchesCategoryFilters", () => {
       restaurant_type: "restaurant",
       tags: ["cuisine:japanese"],
     };
-    assert.equal(matchesCategoryFilters(lead, ["fsr", "bar"], []), true);
+    assert.equal(matchesCategoryFilters(lead, ["restaurant", "bar"], []), true);
     assert.equal(matchesCategoryFilters(lead, ["bar"], []), false);
-    assert.equal(matchesCategoryFilters(lead, ["fsr"], ["japanese", "mexican"]), true);
-    assert.equal(matchesCategoryFilters(lead, ["fsr"], ["mexican"]), false);
+    assert.equal(matchesCategoryFilters(lead, ["restaurant"], ["japanese", "mexican"]), true);
+    assert.equal(matchesCategoryFilters(lead, ["restaurant"], ["mexican"]), false);
     assert.equal(matchesCategoryFilters(lead, [], []), true);
   });
 });
@@ -175,7 +178,14 @@ describe("classifyRestaurantService", () => {
         restaurant_type: "restaurant",
         lead_analysis_json: { alcohol_program: "full_bar" },
       }),
-      "fsr"
+      "restaurant"
+    );
+    assert.equal(
+      classifyRestaurantService({
+        restaurant_type: "restaurant",
+        lead_analysis_json: { establishment_type_label: "Mexican restaurant" },
+      }),
+      "restaurant"
     );
     assert.equal(
       classifyRestaurantService({

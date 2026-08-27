@@ -6,8 +6,24 @@ export type CategoryOption = {
 };
 
 export const TYPE_FILTER_OPTIONS: CategoryOption[] = [
-  { value: "qsr", label: "Quick Service Restaurant", emoji: "🍔" },
-  { value: "fsr", label: "Full Service Restaurant", emoji: "🍽️" },
+  {
+    value: "restaurant",
+    label: "Restaurant",
+    emoji: "🍽️",
+    hint: "All restaurants, including high-confidence QSR and FSR",
+  },
+  {
+    value: "qsr",
+    label: "Quick Service Restaurant",
+    emoji: "🍔",
+    hint: "Only when analysis or type says limited-service, fast-casual, or fast-food",
+  },
+  {
+    value: "fsr",
+    label: "Full Service Restaurant",
+    emoji: "🍴",
+    hint: "Only when analysis or type says full-service, fine dining, or casual dining",
+  },
   { value: "cafe", label: "Cafe", emoji: "☕" },
   { value: "bar", label: "Bar", emoji: "🍸" },
   { value: "club", label: "Club", emoji: "🪩" },
@@ -73,6 +89,18 @@ export const CUISINE_FILTER_OPTIONS: CategoryOption[] = [
 ];
 
 const TYPE_RESTAURANT_TYPES: Record<string, string[]> = {
+  restaurant: [
+    "restaurant",
+    "limited_service",
+    "limited-service eating places",
+    "fast casual",
+    "fast_casual",
+    "full_service",
+    "full_service_restaurant",
+    "full-service restaurants",
+    "casual dining",
+    "upscale casual",
+  ],
   qsr: [
     "limited_service",
     "limited-service eating places",
@@ -80,7 +108,6 @@ const TYPE_RESTAURANT_TYPES: Record<string, string[]> = {
     "fast_casual",
   ],
   fsr: [
-    "restaurant",
     "full_service",
     "full_service_restaurant",
     "full-service restaurants",
@@ -97,6 +124,7 @@ const TYPE_RESTAURANT_TYPES: Record<string, string[]> = {
 };
 
 const TYPE_TAGS: Record<string, string[]> = {
+  restaurant: [],
   qsr: ["quick_service", "fast_casual", "fast_food"],
   fsr: ["full_service", "casual_dining"],
   cafe: ["cuisine:coffee", "cuisine:tea", "cuisine:juice"],
@@ -117,7 +145,6 @@ const CLUB_LABEL = /\b(night[\s-]?club|dance[\s-]?club)\b/i;
 const CAFE_LABEL = /\b(coffee shop|coffeehouse|caf[eé]|tea house|tea shop|juice bar|acai|smoothie bar)\b/i;
 const CAFE_FALSE = /\bcafeteria\b/i;
 const FOOD_TRUCK_TYPE = /\b(food[\s_-]?truck|mobile[\s_-]?food)\b/i;
-const FSR_ALCOHOL = new Set(["full_bar", "cocktail_focus", "bourbon_focus"]);
 
 type LeadForCategory = {
   restaurant_type?: string | null;
@@ -260,9 +287,20 @@ function conceptSignals(restaurant: LeadForCategory) {
   return { tags, type, label, isWineBar, isClub, isCafe, isBar, isBrewery, isFoodTruck, isCatering };
 }
 
+function isGenericRestaurantType(type: string, establishment: string): boolean {
+  return (
+    type === "restaurant" ||
+    type === "restaurants" ||
+    type === "eating place" ||
+    type.includes("eating places") ||
+    type === "serv restaurant" ||
+    establishment === "restaurant"
+  );
+}
+
 export function classifyRestaurantService(
   restaurant: LeadForCategory
-): "qsr" | "fsr" | null {
+): "qsr" | "fsr" | "restaurant" | null {
   const { tags, type, label, isWineBar, isClub, isCafe, isBar, isBrewery, isFoodTruck, isCatering } =
     conceptSignals(restaurant);
   if (isCafe || isWineBar || isClub || isBar || isBrewery || isFoodTruck || isCatering) {
@@ -271,6 +309,7 @@ export function classifyRestaurantService(
 
   const analysis = restaurant.lead_analysis_json ?? {};
   const labelOnly = normalizeToken(analysis.establishment_type_label);
+  const establishment = normalizeToken(analysis.establishment_type);
   const explicitQsr =
     QSR_SERVICE.test(labelOnly) ||
     QSR_SERVICE.test(type) ||
@@ -286,24 +325,11 @@ export function classifyRestaurantService(
     return FSR_SERVICE.test(labelOnly) ? "fsr" : "qsr";
   }
 
-  const alcohol = normalizeToken(analysis.alcohol_program).replace(/\s+/g, "_");
-  if (FSR_ALCOHOL.has(alcohol) || /\btype\s*47\b/i.test(String(analysis.alcohol_detail || ""))) {
-    return "fsr";
-  }
-
   if (/\bbowl\b/.test(labelOnly) && /\b(bbq|korean)\b/.test(labelOnly)) return "qsr";
   if (QSR_FORMAT.test(labelOnly) || QSR_FORMAT.test(label)) return "qsr";
   if (FSR_FORMAT.test(labelOnly) || FSR_FORMAT.test(label)) return "fsr";
 
-  if (
-    type === "restaurant" ||
-    type === "restaurants" ||
-    type === "eating place" ||
-    type.includes("eating places") ||
-    type === "serv restaurant"
-  ) {
-    return "fsr";
-  }
+  if (isGenericRestaurantType(type, establishment)) return "restaurant";
   return null;
 }
 
@@ -326,6 +352,8 @@ function matchesConceptPill(restaurant: LeadForCategory, pill: string): boolean 
       return signals.isFoodTruck;
     case "catering":
       return signals.isCatering;
+    case "restaurant":
+      return service === "restaurant" || service === "qsr" || service === "fsr";
     case "qsr":
       return service === "qsr";
     case "fsr":
