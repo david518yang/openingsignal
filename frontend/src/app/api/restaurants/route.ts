@@ -10,6 +10,7 @@ import {
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { applyCategoryFilters } from "@/lib/lead-category-filters";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
@@ -222,6 +223,7 @@ async function runRestaurantsQueryWithFallback(opts: {
   to: number;
   confidence: string[];
   conceptType: string[];
+  cuisine: string[];
   alcoholStatus: string[];
   zipCode: string[];
   token: string;
@@ -275,7 +277,7 @@ async function runRestaurantsQueryWithFallback(opts: {
     // Confidence filter disabled - column may not exist in all schemas
     // const confidenceOr = buildConfidenceOr(opts.confidence);
     // if (confidenceOr) query = query.or(confidenceOr);
-    if (opts.conceptType.length) query = query.in("restaurant_type", opts.conceptType);
+    query = applyCategoryFilters(query, opts.conceptType, opts.cuisine);
     if (opts.alcoholStatus.length)
       query = query.in("signal_abc_license", opts.alcoholStatus);
     if (opts.zipCode.length) {
@@ -320,6 +322,7 @@ export async function GET(request: NextRequest) {
 
     const confidence = getMulti(searchParams, "confidence");
     const conceptType = getMulti(searchParams, "concept_type");
+    const cuisine = getMulti(searchParams, "cuisine");
     const alcoholStatus = getMulti(searchParams, "alcohol_status");
     const zipCode = getMulti(searchParams, "zip_code");
     const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
@@ -336,6 +339,7 @@ export async function GET(request: NextRequest) {
       perPage,
       confidence,
       conceptType,
+      cuisine,
       alcoholStatus,
       zipCode,
       vertical
@@ -354,6 +358,7 @@ export async function POST(request: NextRequest) {
 
     const confidence = Array.isArray(body.confidence) ? body.confidence : (body.confidence ? [body.confidence] : []);
     const conceptType = Array.isArray(body.concept_type) ? body.concept_type : (body.concept_type ? [body.concept_type] : []);
+    const cuisine = Array.isArray(body.cuisine) ? body.cuisine : (body.cuisine ? [body.cuisine] : []);
     const alcoholStatus = Array.isArray(body.alcohol_status) ? body.alcohol_status : (body.alcohol_status ? [body.alcohol_status] : []);
     const zipCode = Array.isArray(body.zip_code) ? body.zip_code : (body.zip_code ? [body.zip_code] : []);
     const vertical = typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
@@ -370,6 +375,7 @@ export async function POST(request: NextRequest) {
       perPage,
       confidence,
       conceptType,
+      cuisine,
       alcoholStatus,
       zipCode,
       vertical
@@ -388,6 +394,7 @@ async function handleRestaurantsRequest(
   perPage: number,
   confidence: string[],
   conceptType: string[],
+  cuisine: string[],
   alcoholStatus: string[],
   zipCode: string[],
   vertical?: string | null
@@ -414,6 +421,7 @@ async function handleRestaurantsRequest(
       to,
       confidence,
       conceptType,
+      cuisine,
       alcoholStatus,
       zipCode,
       token,

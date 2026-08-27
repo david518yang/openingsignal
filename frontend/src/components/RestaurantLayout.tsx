@@ -65,6 +65,7 @@ import {
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
+import { matchesCategoryFilters } from "@/lib/lead-category-filters";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -127,7 +128,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Mobile state
   const { isMobile } = useMobile();
   const [showMap, setShowMap] = useState(true); // Show map by default
-  const [showControlPanel, setShowControlPanel] = useState(false); // Unified control panel state
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [showDesktopFilters, setShowDesktopFilters] = useState(false);
   const [isMobileLeadSheetExpanded, setIsMobileLeadSheetExpanded] =
     useState(true);
 
@@ -142,8 +144,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   const [selectedFilters, setSelectedFilters] = useState<{
     zip_code: string[];
+    concept_type: string[];
+    cuisine: string[];
   }>({
     zip_code: [],
+    concept_type: [],
+    cuisine: [],
   });
   const [filterOptions, setFilterOptions] = useState<{
     zip_code_options: string[];
@@ -535,6 +541,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const hasActiveQuickFilters = Object.values(quickFilters).some(Boolean);
   const hasActiveFilters =
     selectedFilters.zip_code.length > 0 ||
+    selectedFilters.concept_type.length > 0 ||
+    selectedFilters.cuisine.length > 0 ||
     showRecentlyAdded ||
     excludeResidential ||
     hasActiveQuickFilters;
@@ -544,6 +552,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length;
   const activeFilterCount =
     selectedFilters.zip_code.length +
+    selectedFilters.concept_type.length +
+    selectedFilters.cuisine.length +
     activeQuickFilterCount +
     (showRecentlyAdded ? 1 : 0) +
     (excludeResidential ? 1 : 0);
@@ -623,7 +633,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters), isInitialZipcodesResolved, retailMode]);
+  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, retailMode]);
 
   // Deep-link: auto-select restaurant from ?id= query param
   useEffect(() => {
@@ -743,6 +753,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const handleClearAllFilters = () => {
     setSelectedFilters((prev) => ({
       zip_code: prev.zip_code,
+      concept_type: [],
+      cuisine: [],
     }));
     setQuickFilters({
       notOpenYet: false,
@@ -1118,6 +1130,16 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       if (!matchesSearch) return false;
     }
 
+    if (
+      !matchesCategoryFilters(
+        restaurant,
+        selectedFilters.concept_type,
+        selectedFilters.cuisine
+      )
+    ) {
+      return false;
+    }
+
     // Apply recently added filter
     if (showRecentlyAdded && recentlyAddedIds.size > 0) {
       if (!recentlyAddedIds.has(String(restaurant.id))) return false;
@@ -1249,10 +1271,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // excludeResidential belongs here too: it is on by default and it removes
   // cards, so without it the header reported the unfiltered server total while
   // the list showed fewer.
+  const hasCategoryFilters =
+    selectedFilters.concept_type.length > 0 ||
+    selectedFilters.cuisine.length > 0;
   const hasClientSideLeadFilters =
     searchTerm.trim().length > 0 ||
     showRecentlyAdded ||
     hasActiveQuickFilters ||
+    hasCategoryFilters ||
     excludeResidential;
   const displayedLeadCount = hasClientSideLeadFilters
     ? sortedRestaurants.length
@@ -1279,6 +1305,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const hasActiveClientFilters =
     searchTerm ||
     hasActiveQuickFilters ||
+    hasCategoryFilters ||
     showRecentlyAdded ||
     sortBy === "opening_soonest";
   const mapPins = hasActiveClientFilters
@@ -1382,7 +1409,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
             <Button
               variant={hasActiveFilters ? "default" : "outline"}
               size="sm"
-              onClick={() => setShowControlPanel(true)}
+              onClick={() => setShowMobileFilters(true)}
               title={`${filterOptions.zip_code_options.length} zip codes available`}
               className="h-8 shrink-0 gap-1.5 px-2.5 text-xs"
             >
@@ -1415,13 +1442,22 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
         {/* Control Panel - Unified Sort & Filter */}
         <ControlPanel
-          isOpen={showControlPanel}
-          onToggle={() => setShowControlPanel(!showControlPanel)}
+          presentation="sheet"
+          isOpen={showMobileFilters}
+          onToggle={() => setShowMobileFilters((open) => !open)}
           hasActiveFilters={hasActiveFilters}
           activeFilterCount={activeFilterCount}
           zipCode={selectedFilters.zip_code}
           onZipCodeChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, zip_code: values }))
+          }
+          conceptType={selectedFilters.concept_type}
+          onConceptTypeChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, concept_type: values }))
+          }
+          cuisine={selectedFilters.cuisine}
+          onCuisineChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
           }
           onClearAll={handleClearAllFilters}
           showRecentlyAdded={showRecentlyAdded}
@@ -1743,8 +1779,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
                 {/* Filter Popover */}
                 <Popover
-                  open={showControlPanel}
-                  onOpenChange={setShowControlPanel}
+                  open={showDesktopFilters}
+                  onOpenChange={setShowDesktopFilters}
                 >
                   <PopoverTrigger asChild>
                     <Button
@@ -1767,18 +1803,24 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         />
                       </svg>
                       <span style={{ color: "#0B1215" }}>Filters</span>
-                      {(selectedFilters.zip_code.length > 0 || showRecentlyAdded) && (
+                      {(selectedFilters.zip_code.length > 0 ||
+                        selectedFilters.concept_type.length > 0 ||
+                        selectedFilters.cuisine.length > 0 ||
+                        showRecentlyAdded) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
                           {selectedFilters.zip_code.length +
+                            selectedFilters.concept_type.length +
+                            selectedFilters.cuisine.length +
                             (showRecentlyAdded ? 1 : 0)}
                         </span>
                       )}
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-[calc(100vw-2rem)] max-w-[28rem] p-3 bg-white border-gray-300">
+                  <PopoverContent className="w-[calc(100vw-2rem)] max-w-[28rem] max-h-[min(72vh,40rem)] overflow-y-auto overscroll-contain p-3 bg-white border-gray-300">
                     <ControlPanel
+                      presentation="inline"
                       isOpen={true}
-                      onToggle={() => {}}
+                      onToggle={() => setShowDesktopFilters(false)}
                       hasActiveFilters={hasActiveFilters}
                       activeFilterCount={activeFilterCount}
                       zipCode={selectedFilters.zip_code}
@@ -1787,6 +1829,17 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                           ...prev,
                           zip_code: values,
                         }))
+                      }
+                      conceptType={selectedFilters.concept_type}
+                      onConceptTypeChange={(values) =>
+                        setSelectedFilters((prev) => ({
+                          ...prev,
+                          concept_type: values,
+                        }))
+                      }
+                      cuisine={selectedFilters.cuisine}
+                      onCuisineChange={(values) =>
+                        setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
                       }
                       onClearAll={handleClearAllFilters}
                       showRecentlyAdded={showRecentlyAdded}
@@ -1801,6 +1854,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       onExcludeResidentialChange={setExcludeResidential}
                       retailMode={retailMode}
                       onRetailModeChange={setRetailMode}
+                      showMobileFloatingTrigger={false}
                     />
                   </PopoverContent>
                 </Popover>

@@ -3,6 +3,7 @@ import { createServerClient, createServiceRoleClient } from "@/lib/supabase-serv
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
+import { applyCategoryFilters } from "@/lib/lead-category-filters";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
@@ -75,6 +76,8 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const zipCode = getMulti(searchParams, "zip_code");
+    const conceptType = getMulti(searchParams, "concept_type");
+    const cuisine = getMulti(searchParams, "cuisine");
     const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
@@ -82,7 +85,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
     }
 
-    return handlePinsRequest(zipCode, access.token, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, access.token, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -97,6 +100,12 @@ export async function POST(request: NextRequest) {
     const zipCode = Array.isArray(body.zip_code)
       ? body.zip_code
       : (body.zip_code ? [body.zip_code] : []);
+    const conceptType = Array.isArray(body.concept_type)
+      ? body.concept_type
+      : (body.concept_type ? [body.concept_type] : []);
+    const cuisine = Array.isArray(body.cuisine)
+      ? body.cuisine
+      : (body.cuisine ? [body.cuisine] : []);
     const vertical = typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
 
     const access = await requireRestaurantMapAccess(request);
@@ -105,7 +114,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
     }
 
-    return handlePinsRequest(zipCode, access.token, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, access.token, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -116,6 +125,8 @@ export async function POST(request: NextRequest) {
 
 async function handlePinsRequest(
   zipCode: string[],
+  conceptType: string[],
+  cuisine: string[],
   token: string,
   vertical?: string | null
 ) {
@@ -154,6 +165,7 @@ async function handlePinsRequest(
       .order("id", { ascending: false })
       .limit(10000);
 
+    query = applyCategoryFilters(query, conceptType, cuisine);
     if (zipCode.length) {
       if (zipCode.length > 20) {
         // If there are many zip codes, only use IN clause to prevent timeout from excessive LIKE clauses

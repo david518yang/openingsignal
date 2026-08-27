@@ -14,9 +14,13 @@ import {
   SheetTitle,
 } from "./ui/sheet";
 import { useMobile } from "@/hooks/useMobile";
-import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { CategoryPillRow } from "@/components/CategoryPillRow";
+import {
+  CUISINE_FILTER_OPTIONS,
+  TYPE_FILTER_OPTIONS,
+} from "@/lib/lead-category-filters";
 import { resolveZipLimit, ZIP_LIMITS, type ZipLimitTier } from "@/lib/zip-limits";
 
 const SELECTED_ZIP_GRID_CLASS =
@@ -47,10 +51,16 @@ interface ControlPanelProps {
   totalZips?: string[];
   excludeResidential?: boolean;
   onExcludeResidentialChange?: (value: boolean) => void;
+  conceptType?: string[];
+  onConceptTypeChange?: (values: string[]) => void;
+  cuisine?: string[];
+  onCuisineChange?: (values: string[]) => void;
   /** Admin-only: map reads the retail vertical tables instead of restaurants. */
   retailMode?: boolean;
   onRetailModeChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
+  /** sheet = mobile bottom drawer. inline = desktop popover body. */
+  presentation?: "sheet" | "inline";
 }
 
 function resolveTierForZipLimit(
@@ -281,8 +291,8 @@ function ZipCodeSection({
   const showLimitNotice = isAtLimit || hitLimitOnAdd;
 
   return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
+    <div className="space-y-1.5">
+      <div className="flex gap-1.5">
         <Input
           value={zipCodePaste}
           onChange={(e) => setZipCodePaste(e.target.value)}
@@ -293,70 +303,36 @@ function ZipCodeSection({
             }
           }}
           placeholder="e.g., 90210 90211 90212"
-          className="flex-1 text-sm"
+          className="h-9 flex-1 text-sm"
         />
         <Button
           variant="default"
           size="sm"
           onClick={handleAddZipCodes}
-          className="h-9 shrink-0 px-3.5 text-xs"
+          className="h-9 shrink-0 gap-1 px-2.5 text-xs [&_svg]:size-3.5"
         >
-          <Plus className="mr-1 h-3.5 w-3.5" />
+          <Plus />
           Add
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onZipCodeChange([])}
+          disabled={zipCode.length === 0}
+          className="h-9 shrink-0 px-2.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700 disabled:text-red-600/40"
+        >
+          Clear
         </Button>
       </div>
 
       {showLimitNotice && <ZipLimitNotice tier={effectiveTier} />}
 
       {zipCode.length > 0 && (
-        <div className="space-y-2">
-          <SelectedZipCodeGrid
-            zipCode={zipCode}
-            onZipCodeChange={onZipCodeChange}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onZipCodeChange([])}
-            className="h-8 w-full text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
-          >
-            Clear zip codes
-          </Button>
-        </div>
+        <SelectedZipCodeGrid
+          zipCode={zipCode}
+          onZipCodeChange={onZipCodeChange}
+        />
       )}
-
-      <div className="flex items-center gap-2.5">
-        {hasFiniteLimit && (
-          <div
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={zipLimit}
-            aria-valuenow={totalUniqueCount}
-            aria-label="Unique ZIP codes used"
-          >
-            <div
-              className={cn(
-                "h-full rounded-full transition-all duration-300",
-                isAtLimit ? "bg-amber-500" : "bg-blue-600",
-              )}
-              style={{
-                width: `${Math.min(100, (totalUniqueCount / zipLimit) * 100)}%`,
-              }}
-            />
-          </div>
-        )}
-        <p
-          className={cn(
-            "shrink-0 text-[11px] tabular-nums",
-            isAtLimit ? "font-medium text-amber-600" : "text-muted-foreground",
-          )}
-        >
-          {hasFiniteLimit
-            ? `${totalUniqueCount}/${zipLimit} unique ZIPs used`
-            : `${totalUniqueCount} unique ZIPs used`}
-        </p>
-      </div>
     </div>
   );
 }
@@ -379,17 +355,23 @@ export function ControlPanel({
   totalZips = [],
   excludeResidential = true,
   onExcludeResidentialChange,
+  conceptType = [],
+  onConceptTypeChange,
+  cuisine = [],
+  onCuisineChange,
   retailMode = false,
   onRetailModeChange,
   showMobileFloatingTrigger = true,
+  presentation,
 }: ControlPanelProps) {
-  const [isZipSectionExpanded, setIsZipSectionExpanded] = useState(false);
+  const [isZipSectionExpanded, setIsZipSectionExpanded] = useState(true);
   const { isMobile } = useMobile();
+  const isSheet = presentation === "sheet" || (presentation == null && isMobile);
   const isAdminUser =
     typeof userTier === "string" && userTier.trim().toLowerCase() === "admin";
 
   useEffect(() => {
-    if (!isOpen || !isMobile) return;
+    if (!isOpen || !isSheet) return;
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onToggle();
@@ -397,7 +379,7 @@ export function ControlPanel({
     };
     window.addEventListener("keydown", onEscape);
     return () => window.removeEventListener("keydown", onEscape);
-  }, [isOpen, isMobile, onToggle]);
+  }, [isOpen, isSheet, onToggle]);
 
   const effectiveTier = resolveTierForZipLimit(userTier);
   const zipLimit = resolveZipLimit({
@@ -405,6 +387,14 @@ export function ControlPanel({
     email: userEmail,
     unlimitedZipcodes,
   });
+  const uniqueZipCount = useMemo(() => {
+    const set = new Set(totalZips);
+    for (const zip of zipCode) set.add(zip);
+    return set.size;
+  }, [totalZips, zipCode]);
+  const zipCountLabel = Number.isFinite(zipLimit)
+    ? `${zipCode.length} selected · ${uniqueZipCount}/${zipLimit} unique`
+    : `${zipCode.length} selected · ${uniqueZipCount} unique`;
 
   return (
     <div className="relative">
@@ -430,15 +420,17 @@ export function ControlPanel({
 
       {/* Collapsible Control Panel - Mobile */}
       <Sheet
-        open={isOpen && isMobile}
-        onOpenChange={(open) => !open && onToggle()}
+        open={isSheet && isOpen}
+        onOpenChange={(open) => {
+          if (open !== isOpen) onToggle();
+        }}
       >
         <SheetContent
           side="bottom"
           showCloseButton={false}
-          className="max-h-[80vh] rounded-t-2xl border-x-0 border-b-0 px-0 pb-0 pt-0 md:hidden"
+          className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 px-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-0"
         >
-          <SheetHeader className="sticky top-0 z-10 rounded-t-2xl border-b border-gray-200 bg-white px-4 py-4">
+          <SheetHeader className="shrink-0 rounded-t-2xl border-b border-gray-200 bg-white px-4 py-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Filter className="w-5 h-5 text-blue-600" />
@@ -472,8 +464,8 @@ export function ControlPanel({
             </div>
           </SheetHeader>
 
-          <ScrollArea className="max-h-[calc(80vh-5.25rem)] px-4 py-4">
-            <div className="space-y-3">
+          <ScrollArea className="min-h-0 flex-1 px-4 py-3">
+            <div className="space-y-3 pb-4">
               {/* Zip Code Filter Section */}
               <div className="overflow-hidden rounded-lg border border-border">
                 <button
@@ -481,18 +473,16 @@ export function ControlPanel({
                   onClick={() => setIsZipSectionExpanded((prev) => !prev)}
                   className="flex w-full items-center justify-between bg-muted/50 p-3 transition-colors hover:bg-muted"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-foreground">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 font-semibold text-foreground">
                       Zip codes
                     </span>
-                    {zipCode.length > 0 && (
-                      <Badge
-                        variant="secondary"
-                        className="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary hover:bg-primary/10"
-                      >
-                        {zipCode.length} selected
-                      </Badge>
-                    )}
+                    <Badge
+                      variant="secondary"
+                      className="max-w-[11.5rem] truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] leading-4 text-primary hover:bg-primary/10"
+                    >
+                      {zipCountLabel}
+                    </Badge>
                   </div>
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${
@@ -512,6 +502,25 @@ export function ControlPanel({
                   </div>
                 )}
               </div>
+
+              {!retailMode && (
+                <div className="space-y-3 rounded-lg border border-border p-3">
+                  <CategoryPillRow
+                    title="Concept Type"
+                    layout="picker"
+                    options={TYPE_FILTER_OPTIONS}
+                    selected={conceptType}
+                    onChange={(values) => onConceptTypeChange?.(values)}
+                  />
+                  <CategoryPillRow
+                    title="Cuisine"
+                    layout="picker"
+                    options={CUISINE_FILTER_OPTIONS}
+                    selected={cuisine}
+                    onChange={(values) => onCuisineChange?.(values)}
+                  />
+                </div>
+              )}
 
               {/* Exclude Residential Filter - Mobile */}
               <div className="overflow-hidden rounded-lg border border-border">
@@ -593,21 +602,19 @@ export function ControlPanel({
       </Sheet>
 
       {/* Desktop Collapsible Control Panel */}
-      {isOpen && !isMobile && (
+      {isOpen && !isSheet && (
         <div className="bg-white">
           <div className="space-y-4">
             {/* Zip Code Filter Section */}
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                Zip codes
-                {zipCode.length > 0 && (
-                  <Badge
-                    variant="secondary"
-                    className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary hover:bg-primary/10"
-                  >
-                    {zipCode.length} selected
-                  </Badge>
-                )}
+            <div className="space-y-1.5">
+              <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
+                <span className="shrink-0">Zip codes</span>
+                <Badge
+                  variant="secondary"
+                  className="truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-primary hover:bg-primary/10"
+                >
+                  {zipCountLabel}
+                </Badge>
               </h3>
               <ZipCodeSection
                 zipCode={zipCode}
@@ -617,6 +624,23 @@ export function ControlPanel({
                 totalZips={totalZips}
               />
             </div>
+
+            {!retailMode && (
+              <div className="space-y-3 border-t border-border pt-3">
+                <CategoryPillRow
+                  title="Concept Type"
+                  options={TYPE_FILTER_OPTIONS}
+                  selected={conceptType}
+                  onChange={(values) => onConceptTypeChange?.(values)}
+                />
+                <CategoryPillRow
+                  title="Cuisine"
+                  options={CUISINE_FILTER_OPTIONS}
+                  selected={cuisine}
+                  onChange={(values) => onCuisineChange?.(values)}
+                />
+              </div>
+            )}
 
             {/* Exclude Residential Filter */}
             <div className="space-y-2 border-t border-border pt-3">
