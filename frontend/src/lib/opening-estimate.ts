@@ -734,6 +734,10 @@ export type RestaurantOpeningPillStatus =
   | "emerging"
   | "unsure"
   | "closed"
+  | "established"
+  | "hold"
+  | "dead"
+  | "not_restaurant"
   | "other";
 
 export interface RestaurantOpeningPill {
@@ -749,6 +753,30 @@ function estimateLeadStatus(restaurant: unknown): string {
   return normalizeToken(record.lead_status);
 }
 
+const LEGACY_ESTIMATE_LEAD_STATUS = new Set(["active", "pre-open-signal"]);
+const TRIAGE_ESTIMATE_LEAD_STATUS = new Set(["hold", "dead", "not-restaurant"]);
+
+/**
+ * Token the customer-map pill should paint.
+ * Lifecycle tokens on opening_estimate_json.lead_status win.
+ * Old analysis tokens (`active`, `pre_open_signal`) paint restaurants.operational_status.
+ * Triage tokens stay triage — they are never remapped through operational_status.
+ */
+export function resolveCustomerMapStatusToken(restaurant: unknown): string {
+  const r = isRecord(restaurant) ? restaurant : {};
+  const leadStatus = estimateLeadStatus(restaurant);
+
+  if (TRIAGE_ESTIMATE_LEAD_STATUS.has(leadStatus)) {
+    return leadStatus;
+  }
+
+  if (LEGACY_ESTIMATE_LEAD_STATUS.has(leadStatus)) {
+    return normalizeToken(r.operational_status);
+  }
+
+  return leadStatus;
+}
+
 export function getRestaurantOperationalStatusPill(restaurant: unknown): RestaurantOpeningPill {
   if (isRestaurantPermanentlyClosed(restaurant)) {
     return {
@@ -758,7 +786,39 @@ export function getRestaurantOperationalStatusPill(restaurant: unknown): Restaur
     };
   }
 
-  const operationalStatus = estimateLeadStatus(restaurant);
+  const operationalStatus = resolveCustomerMapStatusToken(restaurant);
+
+  if (operationalStatus === "hold") {
+    return {
+      status: "hold",
+      label: "Hold",
+      tooltip: "This lead is on hold.",
+    };
+  }
+
+  if (operationalStatus === "dead") {
+    return {
+      status: "dead",
+      label: "Dead",
+      tooltip: "This lead is no longer being pursued.",
+    };
+  }
+
+  if (operationalStatus === "not-restaurant") {
+    return {
+      status: "not_restaurant",
+      label: "Not a Restaurant",
+      tooltip: "This lead is not a restaurant.",
+    };
+  }
+
+  if (operationalStatus === "established") {
+    return {
+      status: "established",
+      label: "Established",
+      tooltip: "This restaurant is an established operation.",
+    };
+  }
 
   if (operationalStatus === "pre-open") {
     return {
@@ -940,5 +1000,9 @@ export const OPENING_PILL_STYLES: Record<RestaurantOpeningPillStatus, string> = 
   emerging: "bg-cyan-50 text-cyan-700 border border-cyan-200",
   unsure: "bg-amber-50 text-amber-700 border border-amber-200",
   closed: "bg-rose-50 text-rose-700 border border-rose-200",
+  established: "bg-indigo-50 text-indigo-700 border border-indigo-200",
+  hold: "bg-amber-50 text-amber-800 border border-amber-200",
+  dead: "bg-rose-50 text-rose-700 border border-rose-200",
+  not_restaurant: "bg-slate-100 text-slate-600 border border-slate-200",
   other: "bg-slate-100 text-slate-700 border border-slate-200",
 };
