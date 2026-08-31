@@ -44,6 +44,9 @@ const PROD_SOURCE_BUCKETS: ReadonlyArray<[string, EvidenceBucket]> = [
   ["nashville_building_permits_issued", "building_permit"],
   ["nashville_building_permit_applications", "building_permit"],
   ["nashville_trade_permits", "building_permit"],
+  ["dekalb_hansen_building_permits", "building_permit"],
+  ["dekalb_hansen_building_fs", "building_permit"],
+  ["atlanta_accela", "building_permit"],
 
   // Planning / entitlement.
   ["chula_vista_planning", "planning"],
@@ -106,6 +109,14 @@ describe("bucketForSource", () => {
   test("referred-url ingest slugs are press, not a public-record leftover", () => {
     assert.equal(bucketForSource("web_article"), "press_media");
     assert.equal(bucketForSource("referred_url"), "press_media");
+  });
+
+  test("Hansen and Accela building portals title as Building Permit", () => {
+    assert.equal(bucketForSource("dekalb_hansen_building_fs"), "building_permit");
+    assert.equal(bucketForSource("dekalb_hansen_building_permits"), "building_permit");
+    assert.equal(bucketForSource("atlanta_accela"), "building_permit");
+    // Alcohol Accela still wins — `tabc` precedes the generic accela token.
+    assert.equal(bucketForSource("tabc_accela_applications"), "alcohol_license");
   });
 });
 
@@ -214,6 +225,18 @@ describe("portalLabel", () => {
   test("never doubles the department noun", () => {
     assert.equal(portalLabel("easyreader_news"), "Easyreader Press");
   });
+
+  test("Hansen feature-service tokens drop from the portal subtitle", () => {
+    assert.equal(
+      portalLabel("dekalb_hansen_building_fs"),
+      "Dekalb Hansen Building Permit"
+    );
+    assert.equal(
+      portalLabel("dekalb_hansen_building_permits"),
+      "Dekalb Hansen Building Permit"
+    );
+    assert.equal(portalLabel("atlanta_accela"), "Atlanta Building Permit");
+  });
 });
 
 describe("coerceEvidenceDate", () => {
@@ -245,6 +268,31 @@ describe("coerceEvidenceDate", () => {
     assert.equal(coerceEvidenceDate(null), null);
     assert.equal(coerceEvidenceDate(""), null);
     assert.equal(coerceEvidenceDate({}), null);
+  });
+});
+
+describe("ArcGIS issuedDateTime aliases", () => {
+  test("issuedDateTime is reachable from issued_date after stripping", () => {
+    const index = lowercaseFieldIndex({ issuedDateTime: 1781009510607 });
+    const aliases = aliasesForBucket("building_permit");
+    assert.equal(lookupAliasRaw(index, aliases.date), 1781009510607);
+    const iso = coerceEvidenceDate(lookupAliasRaw(index, aliases.date));
+    assert.ok(iso);
+    assert.equal(iso.slice(0, 4), "2026");
+  });
+
+  test("a trailing DateTime stem matches the _date alias", () => {
+    const index = lowercaseFieldIndex({ applicationDateTime: 1781009510607 });
+    assert.equal(lookupAliasRaw(index, ["application_date"]), 1781009510607);
+    assert.equal(lookupAliasRaw(index, ["applicationDateTime"]), 1781009510607);
+  });
+
+  test("an explicit issued_date still outranks issuedDateTime", () => {
+    const index = lowercaseFieldIndex({
+      issued_date: "2026-03-01",
+      issuedDateTime: 1781009510607,
+    });
+    assert.equal(lookupAliasRaw(index, ["issued_date"]), "2026-03-01");
   });
 });
 

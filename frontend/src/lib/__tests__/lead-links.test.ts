@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getLeadTopLinks } from "@/lib/lead-links";
+import {
+  firstPartyWebsiteFromMapsRecord,
+  getLeadTopLinks,
+} from "@/lib/lead-links";
 
 test("ranks the resolved official site above kept search results", () => {
   const links = getLeadTopLinks({
@@ -84,6 +87,69 @@ test("ignores non-http urls", () => {
   });
 
   assert.deepEqual(links, []);
+});
+
+test("falls back to a verified Maps first-party website", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      google_maps: {
+        place_id: "ChIJexample",
+        website: "https://first-party.example/",
+      },
+    },
+  });
+
+  assert.equal(links[0].domain, "first-party.example");
+});
+
+test("reads a nested Maps website url", () => {
+  const url = firstPartyWebsiteFromMapsRecord({
+    place_id: "ChIJexample",
+    website: { url: "https://first-party.example/menu" },
+  });
+  assert.equal(url, "https://first-party.example/menu");
+});
+
+test("does not promote Maps directory websites as official", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      google_maps: {
+        place_id: "ChIJexample",
+        website: "https://wanderlog.com/place/somewhere",
+      },
+    },
+  });
+  assert.deepEqual(links, []);
+
+  assert.equal(
+    firstPartyWebsiteFromMapsRecord({
+      place_id: "ChIJexample",
+      website_url: "https://www.loopnet.com/Listing/123",
+    }),
+    null
+  );
+});
+
+test("an unverified Maps row is not a website source", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      google_maps: { found: false, website: "https://first-party.example/" },
+    },
+  });
+  assert.deepEqual(links, []);
+});
+
+test("web_presence official site still outranks the Maps website", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      web_presence: { best_website_url: "https://official.example/" },
+      google_maps: {
+        place_id: "ChIJexample",
+        website: "https://maps-copy.example/",
+      },
+    },
+  });
+  assert.equal(links[0].domain, "official.example");
 });
 
 test("drops NewOpeningsNYC Substack links from the top-link row", () => {

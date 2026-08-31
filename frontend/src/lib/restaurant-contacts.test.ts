@@ -79,6 +79,27 @@ describe("formatPhoneProvenance", () => {
       }),
       "Google Maps"
     );
+    assert.equal(
+      formatPhoneProvenance({
+        number: "404-555-0100",
+        source: "dekalb_hansen_building_fs",
+      }),
+      "DeKalb County Hansen"
+    );
+    assert.equal(
+      formatPhoneProvenance({
+        number: "404-555-0101",
+        source: "dekalb_hansen_building_permits",
+      }),
+      "DeKalb County Hansen"
+    );
+    assert.equal(
+      formatPhoneProvenance({
+        number: "404-555-0102",
+        source: "atlanta_accela",
+      }),
+      "Atlanta Accela"
+    );
   });
 });
 

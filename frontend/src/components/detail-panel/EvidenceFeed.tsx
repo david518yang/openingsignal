@@ -33,7 +33,7 @@ import {
   isGenericArticleSourceLabel,
 } from "@/lib/article-source";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
-import { getLeadTopLinks } from "@/lib/lead-links";
+import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
 import {
   alcoholProgramLabel,
   compactMoney,
@@ -3270,6 +3270,11 @@ function collectOnlineWebsiteLinks(
   addWebsiteLink(links, officialWebsite?.url);
   addWebsiteLink(links, webPresence?.website_url);
   addWebsiteLink(links, webPresence?.website);
+
+  const googleMaps = toRecordValue(evidence.google_maps);
+  if (googleMaps) {
+    addWebsiteLink(links, firstPartyWebsiteFromMapsRecord(googleMaps));
+  }
 
   return Array.from(links.values());
 }

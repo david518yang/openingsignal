@@ -232,7 +232,9 @@ function provenanceFromSource(source: string, notes?: string | null): string | n
   const notesLower = (notes || "").trim().toLowerCase();
 
   if (normalized.startsWith("web_presence")) return "Official website";
-  if (normalized === "google_maps") return "Google Maps";
+  if (normalized.startsWith("google_maps")) return "Google Maps";
+  if (normalized.startsWith("dekalb_hansen")) return "DeKalb County Hansen";
+  if (normalized.startsWith("atlanta_accela")) return "Atlanta Accela";
   if (normalized.startsWith("abc_licenses")) return "ABC license";
   if (normalized.startsWith("business_license")) return "Business license";
   if (normalized.startsWith("health_inspection")) return "Health permit";
