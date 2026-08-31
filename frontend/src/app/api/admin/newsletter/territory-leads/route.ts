@@ -24,6 +24,24 @@ export const dynamic = "force-dynamic";
 const INELIGIBLE_STATUS_SQL =
   "(open,permanently_closed,dead,non_restaurant,not_actionable)";
 
+type RestaurantRow = {
+  id?: unknown;
+  restaurant_name?: unknown;
+  address?: unknown;
+  city?: unknown;
+  state?: unknown;
+  zip_code?: unknown;
+  created_at?: unknown;
+  updated_at?: unknown;
+  signals_updated_at?: unknown;
+  analysis_generated_at?: unknown;
+  operational_status?: unknown;
+  ownership_type?: unknown;
+  opening_estimate_json?: unknown;
+  lead_analysis_json?: unknown;
+  display_eligible?: unknown;
+};
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -252,7 +270,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const restaurantRows = rows ?? [];
+  const restaurantRows = (rows ?? []) as RestaurantRow[];
   const evidenceByRestaurant = await loadEvidenceByRestaurant(
     supabase,
     restaurantRows.map((row) => String(row.id))
@@ -304,24 +322,26 @@ export async function GET(request: NextRequest) {
       ]),
     });
     const operationalStatus = String(row.operational_status ?? "");
+    const restaurantName =
+      typeof row.restaurant_name === "string" ? row.restaurant_name : null;
     const scaleClass = classifyScale({
-      restaurantName: row.restaurant_name,
+      restaurantName,
       scaleScope:
         (leadAnalysis?.scale_scope as string | undefined) ||
-        (row.ownership_type as string | undefined),
+        (typeof row.ownership_type === "string" ? row.ownership_type : undefined),
     });
     const previouslySent = sentIds.has(String(row.id));
     const pick = scoreNewsletterPick({
       operationalStatus,
       previouslySent,
       scaleClass,
-      restaurantName: row.restaurant_name,
+      restaurantName,
       hasOfficialFiling: officialFacts.length > 0,
     });
 
     leads.push({
       id: String(row.id),
-      restaurantName: String(row.restaurant_name ?? "Untitled lead"),
+      restaurantName: restaurantName ?? "Untitled lead",
       address: String(row.address ?? ""),
       city: String(row.city ?? ""),
       state: String(row.state ?? ""),
