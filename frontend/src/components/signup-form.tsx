@@ -170,11 +170,9 @@ export function SignUpForm({
     }
   };
 
-  const subtitle = isMigration
-    ? "Create a new account with email or Google — not the Toast Tab login. We'll move your subscription onto this account shortly."
-    : allowGoogle
-      ? "Create an account with email or Google."
-      : "Use the email from your invite. Google cannot create a new account.";
+  const subtitle = allowGoogle
+    ? "Create an account with email or Google."
+    : "Use the email from your invite. Google cannot create a new account.";
 
   return (
     <div className={cn("flex flex-col gap-5", className)} {...props}>
