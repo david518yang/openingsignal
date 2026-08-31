@@ -45,6 +45,8 @@ function MigrateContent() {
         return;
       }
 
+      if (active) setMode("loading");
+
       await initializeUserProfile(
         session.user.id,
         session.user.email,
@@ -84,8 +86,19 @@ function MigrateContent() {
 
     void load();
 
+    const supabase = getSupabaseClient();
+    const subscription = supabase
+      ? supabase.auth.onAuthStateChange((event, session) => {
+          if (event === "SIGNED_IN" && session) {
+            if (active) setMode("loading");
+            void load();
+          }
+        }).data.subscription
+      : null;
+
     return () => {
       active = false;
+      subscription?.unsubscribe();
     };
   }, [router]);
 

@@ -31,4 +31,12 @@ describe("migrate signup copy", () => {
       }
     }
   });
+
+  it("signs email/password accounts into the transfer step", () => {
+    const signup = readFileSync(join(here, "signup-form.tsx"), "utf8");
+    const migratePage = readFileSync(join(here, "../app/migrate/page.tsx"), "utf8");
+    assert.equal(signup.includes("signInWithPassword"), true);
+    assert.equal(signup.includes('window.location.replace("/migrate")'), true);
+    assert.equal(migratePage.includes("onAuthStateChange"), true);
+  });
 });

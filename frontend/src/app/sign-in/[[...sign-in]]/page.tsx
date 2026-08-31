@@ -2,6 +2,7 @@
 
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { getPostAuthRedirectResult, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
+import { readReusableSignupUnlockFromClient } from "@/lib/signup-access";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -52,7 +53,9 @@ export default function SignInPage() {
       .eq("user_id", session.user.id)
       .single();
 
-    const { destination } = getPostAuthRedirectResult(profile);
+    const { destination } = getPostAuthRedirectResult(profile, {
+      unlockReason: readReusableSignupUnlockFromClient(),
+    });
     router.replace(resolveDestination(destination));
   };
 

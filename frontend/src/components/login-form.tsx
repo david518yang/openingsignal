@@ -19,7 +19,7 @@ import {
   buildAuthCallbackHref,
   OAUTH_SIGNUP_BLOCKED_MESSAGE,
 } from "@/lib/oauth-signup-policy";
-import { readOAuthSignupUnlock } from "@/lib/signup-access";
+import { readOAuthSignupUnlock, readReusableSignupUnlockFromClient } from "@/lib/signup-access";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -92,7 +92,11 @@ export function LoginForm({
           .eq("user_id", session.user.id)
           .single();
 
-        router.push(getPostAuthRedirect(profile));
+        router.push(
+          getPostAuthRedirect(profile, {
+            unlockReason: readReusableSignupUnlockFromClient(),
+          })
+        );
         router.refresh();
       }
     } catch (err: unknown) {
