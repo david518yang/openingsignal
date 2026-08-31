@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
-import { MigrateClaimForm } from "@/components/migrate-claim-form";
+import { MigrationTransferForm } from "@/components/migration-transfer-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
@@ -20,7 +20,7 @@ import {
 
 function MigrateContent() {
   const router = useRouter();
-  const [mode, setMode] = useState<"loading" | "signup" | "holding">("loading");
+  const [mode, setMode] = useState<"loading" | "signup" | "transfer">("loading");
 
   useEffect(() => {
     let active = true;
@@ -70,7 +70,7 @@ function MigrateContent() {
           router.replace(destination);
           return;
         }
-        setMode("holding");
+        setMode("transfer");
         return;
       }
 
@@ -79,7 +79,7 @@ function MigrateContent() {
         router.replace(destination);
         return;
       }
-      setMode("holding");
+      setMode("transfer");
     };
 
     void load();
@@ -103,7 +103,7 @@ function MigrateContent() {
 
   return (
     <AuthShell>
-      <MigrateClaimForm />
+      <MigrationTransferForm />
     </AuthShell>
   );
 }
