@@ -23,20 +23,20 @@ describe("getPostAuthRedirect", () => {
     );
   });
 
-  it("holds unpaid migration accounts on /migrate and skips the survey", () => {
+  it("holds unpaid migration accounts on /poteto-mode and skips the survey", () => {
     assert.equal(
       getPostAuthRedirect({
         subscription_status: "inactive",
         utm_source: "migration",
       }),
-      "/migrate"
+      "/poteto-mode"
     );
     assert.equal(
       getPostAuthRedirect(
         { subscription_status: "inactive" },
         { unlockReason: "migration" }
       ),
-      "/migrate"
+      "/poteto-mode"
     );
   });
 

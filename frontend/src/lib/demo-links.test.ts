@@ -35,10 +35,9 @@ describe("demo / signup link builders", () => {
 
   it("builds the reusable account-migration signup URL", () => {
     const url = new URL(buildMigrationSignupUrl());
-    assert.equal(url.pathname, "/migrate");
-    assert.equal(url.searchParams.get("utm_source"), "migration");
-    assert.equal(url.searchParams.get("utm_campaign"), "account_transfer");
-    assert.equal(ACCOUNT_MIGRATION_SIGNUP_URL, buildMigrationSignupUrl());
+    assert.equal(url.pathname, "/poteto-mode");
+    assert.equal(url.search, "");
+    assert.equal(ACCOUNT_MIGRATION_SIGNUP_URL, "https://www.openingsignal.com/poteto-mode");
   });
 
   it("builds referral Calendly and referral signup URLs", () => {

@@ -58,7 +58,7 @@ function MigrateContent() {
         const destination = getPostAuthRedirectResult(profile, {
           unlockReason: "migration",
         }).destination;
-        if (destination !== "/migrate") {
+        if (destination !== "/poteto-mode") {
           router.replace(destination);
           return;
         }
@@ -67,7 +67,7 @@ function MigrateContent() {
       }
 
       const destination = getPostAuthRedirectResult(profile).destination;
-      if (destination !== "/migrate") {
+      if (destination !== "/poteto-mode") {
         router.replace(destination);
         return;
       }

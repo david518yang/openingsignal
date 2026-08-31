@@ -13,6 +13,7 @@ export const DEMO_SIGNUP_UTM_SOURCE = "demo";
  * Example: /migrate or /sign-up?utm_source=migration
  */
 export const MIGRATION_SIGNUP_UTM_SOURCE = "migration";
+export const ACCOUNT_MIGRATION_PATH = "/poteto-mode";
 
 /** Mixpanel first-touch attribution; used as a fallback after email confirm. */
 const ATTRIBUTION_STORAGE_KEY = "os_attribution";

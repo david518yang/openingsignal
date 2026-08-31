@@ -40,7 +40,7 @@ export function SignUpForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isMigration = variant === "migration";
-  const nextHref = isMigration ? "/migrate" : "/onboarding/survey";
+  const nextHref = isMigration ? "/poteto-mode" : "/onboarding/survey";
 
   // Prefill the email a visitor already gave us in the pre-signup survey.
   useEffect(() => {

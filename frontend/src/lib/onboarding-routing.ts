@@ -3,7 +3,7 @@ import {
   hasCurrentPlanAccess,
   normalizePlanValue,
 } from "@/lib/plan-access";
-import { MIGRATION_SIGNUP_UTM_SOURCE } from "@/lib/signup-access";
+import { MIGRATION_SIGNUP_UTM_SOURCE, ACCOUNT_MIGRATION_PATH } from "@/lib/signup-access";
 
 export interface OnboardingProfileSnapshot {
   tier?: string | null;
@@ -29,7 +29,7 @@ export type OnboardingRedirectResult = {
     | "/onboarding/survey"
     | "/pricing"
     | "/welcome"
-    | "/migrate"
+    | "/poteto-mode"
     | "/restaurantmap";
   reason: OnboardingRedirectReason;
 };
@@ -100,7 +100,7 @@ export function getPostAuthRedirectResult(
   if (migration) {
     if (!hasPaidAccess(profile)) {
       return {
-        destination: "/migrate",
+        destination: ACCOUNT_MIGRATION_PATH,
         reason: "awaiting_subscription_transfer",
       };
     }

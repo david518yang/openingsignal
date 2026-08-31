@@ -7,6 +7,7 @@ const publicRoutes = [
   "/sign-in",
   "/sign-up",
   "/migrate",
+  "/poteto-mode",
   "/auth/callback",
   "/pricing",
   "/test",
