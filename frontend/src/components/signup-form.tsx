@@ -15,6 +15,7 @@ import {
   GOOGLE_OAUTH_QUERY_PARAMS,
 } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { resolveEmailSignupContinuation } from "@/lib/email-signup-continuation";
 import { buildAuthCallbackHref } from "@/lib/oauth-signup-policy";
 import { readOAuthSignupUnlock, rememberSignUpUnlock } from "@/lib/signup-access";
 import { readSurveyDraft } from "@/lib/survey-draft";
@@ -94,36 +95,71 @@ export function SignUpForm({
         },
       });
 
-      if (error) {
-        throw error;
+      const continuation = resolveEmailSignupContinuation({
+        error,
+        data,
+        allowExistingPasswordSignIn: isMigration,
+      });
+
+      let session = data?.session ?? null;
+
+      if (continuation.action === "fail") {
+        throw continuation.error instanceof Error
+          ? continuation.error
+          : error ?? new Error("Failed to sign up");
+      }
+
+      if (continuation.action === "sign-in-existing") {
+        const signedIn = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (signedIn.error || !signedIn.data.session) {
+          throw signedIn.error ?? new Error("Failed to sign in");
+        }
+        session = signedIn.data.session;
       }
 
       // If auto-confirm is enabled, we may already have a session.
       // Create profile and collect pre-checkout context before Stripe.
-      if (data?.session) {
+      if (session) {
         await initializeUserProfile(
-          data.session.user.id,
-          data.session.user.email,
-          data.session.access_token
+          session.user.id,
+          session.user.email,
+          session.access_token
         );
 
         initMixpanel();
-        identifyUser(data.session.user.id, {
-          $email: data.session.user.email,
+        identifyUser(session.user.id, {
+          $email: session.user.email,
         });
         setOnceUserProps({
           signup_date: new Date().toISOString(),
         });
         await trackEvent("Sign Up", {
           method: "email",
-          email: data.session.user.email,
+          email: session.user.email,
         });
+
+        if (isMigration) {
+          // Same-route router.push is a no-op on /migrate, so force a remount
+          // into the transfer step. Auth state on that page also listens.
+          window.location.replace("/migrate");
+          return;
+        }
 
         router.push(onboardingHref);
         return;
       }
 
       // Otherwise, email confirmation is required.
+      if (isMigration) {
+        setError(
+          "Check your email for the confirmation link, then return here to continue."
+        );
+        return;
+      }
+
       alert("Check your email for the confirmation link!");
       router.push("/sign-in");
     } catch (err: unknown) {
