@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const serviceClient = createServiceRoleClient();
     const nowIso = new Date().toISOString();
 
-    const { data: destination, error: destinationError } = await serviceClient
+    const { data: destinationRow, error: destinationError } = await serviceClient
       .from("profiles")
       .select(TOAST_MIGRATION_PROFILE_SELECT)
       .eq("user_id", user.id)
@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const destination = (destinationRow ?? null) as ToastMigrationProfile | null;
     const source = pickToastMigrationSourceProfile(
       (Array.isArray(sourceRows) ? sourceRows : []) as ToastMigrationProfile[],
       user.id
@@ -90,10 +91,10 @@ export async function POST(req: NextRequest) {
       return noMatchResponse();
     }
 
-    const current = {
-      ...(destination ?? {}),
+    const current: ToastMigrationProfile = {
+      ...(destination ?? ({} as ToastMigrationProfile)),
       user_id: destination?.user_id ?? user.id,
-    } as ToastMigrationProfile;
+    };
 
     if (toastTransferAlreadyApplied(current, source)) {
       if (!current.map_access_granted_at) {
