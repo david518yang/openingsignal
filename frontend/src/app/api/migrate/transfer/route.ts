@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import {
   buildToastMigrationProfileUpdates,
-  buildToastMigrationSourceRelease,
   escapeIlikeExact,
   isToastMigrationSourceEmail,
   normalizeToastMigrationEmail,
@@ -133,17 +132,6 @@ export async function POST(req: NextRequest) {
         { error: "Couldn't transfer your subscription. Try again." },
         { status: 500 }
       );
-    }
-
-    if (source.user_id !== user.id) {
-      const { error: releaseError } = await serviceClient
-        .from("profiles")
-        .update(buildToastMigrationSourceRelease(copied))
-        .eq("user_id", source.user_id);
-
-      if (releaseError) {
-        console.warn("Toast transfer could not release the old profile:", releaseError);
-      }
     }
 
     return NextResponse.json({ success: true, redirect: "/restaurantmap" });
