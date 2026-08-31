@@ -367,12 +367,6 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
                   </Link>
                 </Button>
               )}
-
-              {(userTier === "admin" || normalizedDirectTier === "admin") && (
-                <Button asChild variant="outline">
-                  <Link href="/admin/demo">Mark demo complete</Link>
-                </Button>
-              )}
             </div>
 
             {error && (

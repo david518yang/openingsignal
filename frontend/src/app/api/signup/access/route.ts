@@ -7,20 +7,35 @@ import {
   demoTokenExists,
   teamInviteExists,
 } from "@/lib/checkout-eligibility-server";
+import {
+  isDemoSignupUtm,
+  isMigrationSignupParam,
+  isMigrationSignupUtm,
+} from "@/lib/signup-access";
 
 export const runtime = "nodejs";
 
 /**
- * Server-verify signup unlock tokens. Query strings and sessionStorage are
- * not enough — team IDs and referral/demo tokens must exist in the database.
- * utm_source=demo is intentionally ignored.
+ * Server-verify signup unlock. Team IDs and referral tokens must exist in
+ * the database. Matt's reusable demo UTM and the account-migration link are
+ * shareable unlocks and do not require a demo_completions row.
  */
 export async function GET(req: NextRequest) {
   const team = req.nextUrl.searchParams.get("team");
   const ref = req.nextUrl.searchParams.get("ref");
   const demo = req.nextUrl.searchParams.get("demo");
+  const utmSource = req.nextUrl.searchParams.get("utm_source");
+  const migrate = req.nextUrl.searchParams.get("migrate");
 
   try {
+    if (isMigrationSignupUtm(utmSource) || isMigrationSignupParam(migrate)) {
+      return NextResponse.json({ allowed: true, reason: "migration" });
+    }
+
+    if (isDemoSignupUtm(utmSource)) {
+      return NextResponse.json({ allowed: true, reason: "demo" });
+    }
+
     const serviceClient = createServiceRoleClient();
 
     if (team && (await teamInviteExists(serviceClient, team))) {

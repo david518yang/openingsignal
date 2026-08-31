@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { isReferralToken } from "@/lib/referrals";
+import { readReusableSignupUnlockFromClient } from "@/lib/signup-access";
 
 /**
  * Hook: Initialize user profile in Supabase after signup
@@ -102,6 +103,7 @@ export async function initializeUserProfile(
       body: JSON.stringify({
         user_id: userId,
         email: email,
+        signup_unlock: readReusableSignupUnlockFromClient() ?? undefined,
       }),
     });
 

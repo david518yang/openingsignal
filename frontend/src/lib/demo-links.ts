@@ -1,6 +1,8 @@
 import { absoluteUrl } from "./site-metadata";
-import { DEMO_SIGNUP_UTM_SOURCE } from "./signup-access";
-import { isDemoAccessToken } from "./checkout-eligibility";
+import {
+  DEMO_SIGNUP_UTM_SOURCE,
+  MIGRATION_SIGNUP_UTM_SOURCE,
+} from "./signup-access";
 
 export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
@@ -20,29 +22,44 @@ export function buildReferralDemoUrl(referralToken: string): string {
 }
 
 /**
- * Controlled post-demo account creation link.
- * Requires the unguessable token from POST /api/admin/demo-completed.
- * `utm_source=demo` is attribution only and does not unlock signup.
+ * Controlled post-demo account creation link for Matt to share after a call.
+ * One reusable URL for every prospect — no per-user token.
+ *
+ * https://www.openingsignal.com/sign-up?utm_source=demo&utm_medium=sales&utm_campaign=matt_demo
  */
-export function buildDemoSignupUrl(options: {
-  token: string;
+export function buildDemoSignupUrl(options?: {
   medium?: string;
   campaign?: string;
   content?: string;
 }): string {
-  if (!isDemoAccessToken(options.token)) {
-    throw new Error("A server-issued demo token is required");
-  }
   const url = new URL(absoluteUrl("/sign-up"));
-  url.searchParams.set("demo", options.token);
   url.searchParams.set("utm_source", DEMO_SIGNUP_UTM_SOURCE);
-  url.searchParams.set("utm_medium", options.medium ?? "sales");
-  url.searchParams.set("utm_campaign", options.campaign ?? "matt_demo");
-  if (options.content) {
+  url.searchParams.set("utm_medium", options?.medium ?? "sales");
+  url.searchParams.set("utm_campaign", options?.campaign ?? "matt_demo");
+  if (options?.content) {
     url.searchParams.set("utm_content", options.content);
   }
   return url.toString();
 }
+
+/** Matt's reusable post-demo signup link. Send this to every prospect. */
+export const MATT_DEMO_SIGNUP_URL = buildDemoSignupUrl();
+
+/**
+ * Account-migration signup. Skips the survey and holds the user until the
+ * paid subscription is copied onto the new profile.
+ *
+ * https://www.openingsignal.com/migrate
+ */
+export function buildMigrationSignupUrl(): string {
+  const url = new URL(absoluteUrl("/migrate"));
+  url.searchParams.set("utm_source", MIGRATION_SIGNUP_UTM_SOURCE);
+  url.searchParams.set("utm_medium", "email");
+  url.searchParams.set("utm_campaign", "account_transfer");
+  return url.toString();
+}
+
+export const ACCOUNT_MIGRATION_SIGNUP_URL = buildMigrationSignupUrl();
 
 /**
  * Optional: email a specific prospect a referral-gated signup after the demo.

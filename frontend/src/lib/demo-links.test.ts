@@ -1,28 +1,28 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ACCOUNT_MIGRATION_SIGNUP_URL,
+  MATT_DEMO_SIGNUP_URL,
   buildDemoSignupUrl,
+  buildMigrationSignupUrl,
   buildReferralDemoUrl,
   buildReferralSignupUrl,
 } from "./demo-links";
 
 describe("demo / signup link builders", () => {
-  it("requires a server-issued demo token and does not unlock from UTM alone", () => {
-    assert.throws(() => buildDemoSignupUrl({ token: "demo" } as never));
-
-    const token = "abcd1234abcd1234abcd1234abcd1234";
-    const url = new URL(buildDemoSignupUrl({ token }));
+  it("builds Matt's reusable demo signup URL with UTM defaults and no token", () => {
+    const url = new URL(buildDemoSignupUrl());
     assert.equal(url.pathname, "/sign-up");
-    assert.equal(url.searchParams.get("demo"), token);
     assert.equal(url.searchParams.get("utm_source"), "demo");
     assert.equal(url.searchParams.get("utm_medium"), "sales");
     assert.equal(url.searchParams.get("utm_campaign"), "matt_demo");
+    assert.equal(url.searchParams.get("demo"), null);
+    assert.equal(MATT_DEMO_SIGNUP_URL, buildDemoSignupUrl());
   });
 
   it("allows overriding medium/campaign/content for variants", () => {
     const url = new URL(
       buildDemoSignupUrl({
-        token: "abcd1234abcd1234abcd1234abcd1234",
         medium: "email",
         campaign: "follow_up",
         content: "acme_foods",
@@ -31,6 +31,14 @@ describe("demo / signup link builders", () => {
     assert.equal(url.searchParams.get("utm_medium"), "email");
     assert.equal(url.searchParams.get("utm_campaign"), "follow_up");
     assert.equal(url.searchParams.get("utm_content"), "acme_foods");
+  });
+
+  it("builds the reusable account-migration signup URL", () => {
+    const url = new URL(buildMigrationSignupUrl());
+    assert.equal(url.pathname, "/migrate");
+    assert.equal(url.searchParams.get("utm_source"), "migration");
+    assert.equal(url.searchParams.get("utm_campaign"), "account_transfer");
+    assert.equal(ACCOUNT_MIGRATION_SIGNUP_URL, buildMigrationSignupUrl());
   });
 
   it("builds referral Calendly and referral signup URLs", () => {

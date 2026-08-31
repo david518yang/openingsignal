@@ -4,6 +4,7 @@ import { Suspense, useLayoutEffect } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   getPostAuthRedirectResult,
+  ONBOARDING_PROFILE_SELECT,
   type OnboardingProfileSnapshot,
 } from "@/lib/onboarding-routing";
 import { useEffect, useState } from "react";
@@ -12,7 +13,9 @@ import { SignUpForm } from "@/components/signup-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 import {
   captureSignUpTokensFromWindow,
+  captureSignUpUnlockFromWindow,
   rememberSignUpUnlock,
+  resolveSignUpAccess,
   type SignUpTokens,
   type SignUpUnlockReason,
 } from "@/lib/signup-access";
@@ -20,24 +23,44 @@ import {
 async function verifySignUpAccess(
   tokens: SignUpTokens
 ): Promise<SignUpUnlockReason | null> {
+  const clientReason = resolveSignUpAccess({
+    team: tokens.team,
+    utmSource: tokens.utmSource,
+    ref: tokens.ref,
+    demo: tokens.demo,
+    migrate: tokens.migrate,
+  });
+
   const params = new URLSearchParams();
   if (tokens.team) params.set("team", tokens.team);
   if (tokens.ref) params.set("ref", tokens.ref);
   if (tokens.demo) params.set("demo", tokens.demo);
-  if (!params.toString()) return null;
+  if (tokens.utmSource) params.set("utm_source", tokens.utmSource);
+  if (tokens.migrate) params.set("migrate", tokens.migrate);
 
-  try {
-    const response = await fetch(`/api/signup/access?${params.toString()}`);
-    const data = await response.json().catch(() => ({}));
-    if (
-      data?.allowed === true &&
-      (data.reason === "team" || data.reason === "referral" || data.reason === "demo")
-    ) {
-      return data.reason;
+  if (params.toString()) {
+    try {
+      const response = await fetch(`/api/signup/access?${params.toString()}`);
+      const data = await response.json().catch(() => ({}));
+      if (
+        data?.allowed === true &&
+        (data.reason === "team" ||
+          data.reason === "referral" ||
+          data.reason === "demo" ||
+          data.reason === "migration")
+      ) {
+        return data.reason;
+      }
+    } catch (error) {
+      console.error("Signup access check failed:", error);
     }
-  } catch (error) {
-    console.error("Signup access check failed:", error);
   }
+
+  // Shareable demo / migration links do not need a database token.
+  if (clientReason === "demo" || clientReason === "migration") {
+    return clientReason;
+  }
+
   return null;
 }
 
@@ -52,10 +75,9 @@ function SignUpContent() {
 
   // Capture tokens before MixpanelProvider's useEffect strips `ref` from the URL.
   useLayoutEffect(() => {
-    captureSignUpTokensFromWindow();
+    captureSignUpUnlockFromWindow();
   }, []);
 
-  // Function to attempt to join team
   const attemptJoinTeam = async (accessToken: string) => {
     if (!teamCode) return false;
 
@@ -76,9 +98,13 @@ function SignUpContent() {
     }
   };
 
-  // Function to determine redirect after sign-up
-  const handlePostSignupRedirect = async (profile: OnboardingProfileSnapshot | null) => {
-    const { destination } = getPostAuthRedirectResult(profile);
+  const handlePostSignupRedirect = async (
+    profile: OnboardingProfileSnapshot | null,
+    reason: SignUpUnlockReason | null
+  ) => {
+    const { destination } = getPostAuthRedirectResult(profile, {
+      unlockReason: reason,
+    });
     router.replace(destination);
   };
 
@@ -112,15 +138,12 @@ function SignUpContent() {
 
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
+          .select(ONBOARDING_PROFILE_SELECT)
           .eq("user_id", session.user.id)
           .single();
 
-        await handlePostSignupRedirect(profile);
+        await handlePostSignupRedirect(profile, reason);
       } else if (!reason) {
-        // Self-serve signup is closed. Unlock only after a server-verified
-        // team UUID, referral token, or admin-issued demo token.
-        // utm_source=demo is not an unlock.
         router.replace("/sign-in");
       } else {
         setIsChecking(false);
@@ -144,11 +167,12 @@ function SignUpContent() {
 
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
+          .select(ONBOARDING_PROFILE_SELECT)
           .eq("user_id", session.user.id)
           .single();
 
-        await handlePostSignupRedirect(profile);
+        const reason = captureSignUpUnlockFromWindow();
+        await handlePostSignupRedirect(profile, reason);
       }
     });
 
@@ -163,7 +187,9 @@ function SignUpContent() {
 
   return (
     <AuthShell>
-      <SignUpForm />
+      <SignUpForm
+        variant={unlockReason === "migration" ? "migration" : "default"}
+      />
     </AuthShell>
   );
 }

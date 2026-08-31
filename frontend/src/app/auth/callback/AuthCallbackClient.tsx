@@ -6,7 +6,9 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
 import {
   getPostAuthRedirectResult,
+  ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
+import { captureSignUpUnlockFromWindow } from "@/lib/signup-access";
 import type { Session } from "@supabase/supabase-js";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
@@ -108,11 +110,14 @@ export default function AuthCallbackClient() {
       // Query profile for routing.
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
+        .select(ONBOARDING_PROFILE_SELECT)
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      const { destination } = getPostAuthRedirectResult(profile);
+      const unlockReason = captureSignUpUnlockFromWindow();
+      const { destination } = getPostAuthRedirectResult(profile, {
+        unlockReason,
+      });
       // Honour deep-link redirect if user is fully onboarded
       const finalDestination =
         nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
