@@ -326,7 +326,9 @@ export function RestaurantCardCompact({
   const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
   const statusBadgeTooltip = statusPill.tooltip;
   const StatusBadgeIcon =
-    statusPill.status === "operational" || statusPill.status === "confirmed_open"
+    statusPill.status === "operational" ||
+    statusPill.status === "confirmed_open" ||
+    statusPill.status === "established"
       ? CheckCircle2
       : Clock;
   const truncatedAddress = truncateAddress(restaurant.address, restaurant);
@@ -367,6 +369,10 @@ export function RestaurantCardCompact({
     detected: "text-amber-700",
     pre_open: "text-emerald-700",
     newly_operational: "text-sky-700",
+    established: "text-indigo-700",
+    hold: "text-amber-800",
+    dead: "text-rose-700",
+    not_restaurant: "text-slate-600",
     neutral: "text-slate-500",
   }[leadStatusTone];
 
