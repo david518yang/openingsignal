@@ -200,7 +200,11 @@ export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
   // Cookie survives the Google OAuth round-trip for /api/auth/oauth-guard.
   if (reason === "demo" || reason === "migration") {
     try {
-      document.cookie = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=${reason}; Path=/; Max-Age=3600; SameSite=Lax`;
+      const secure =
+        typeof window !== "undefined" && window.location.protocol === "https:"
+          ? "; Secure"
+          : "";
+      document.cookie = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=${reason}; Path=/; Max-Age=3600; SameSite=Lax${secure}`;
     } catch {
       // Ignore cookie failures; query param + sessionStorage still apply.
     }

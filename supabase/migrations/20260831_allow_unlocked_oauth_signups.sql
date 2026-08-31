@@ -26,6 +26,7 @@ revoke execute
 
 drop trigger if exists reject_oauth_user_insert on auth.users;
 
+-- Keep a no-op in case the trigger is reattached from an old migration.
 create or replace function public.reject_oauth_user_insert()
 returns trigger
 language plpgsql
