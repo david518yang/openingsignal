@@ -86,7 +86,7 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["alcohol_license", /(^|_)abc(_|$)|abc_licen|liquor|tabc|rlps|beer.?(permit|board)|alcohol/],
   [
     "health_permit",
-    /health.?inspection|health.?permit|(^|_)deh(q)?(_|$)|environmental.?health|(^|_)ehd?(_|$)|county.?health|food.?facility|opening.?confirm|opening.?inspection/,
+    /health.?inspection|health.?permit|healthspace|(^|_)deh(q)?(_|$)|environmental.?health|(^|_)ehd?(_|$)|county.?health|food.?facility|opening.?confirm|opening.?inspection/,
   ],
   // Ahead of the permit rule: `planning_sign_permits` is a storefront-signage
   // case the planning desk publishes, not a building permit, and the generic
@@ -100,7 +100,10 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
     "planning",
     /planning|entitlement|ceqa|discretionary|(^|_)cup(_|$)|(^|_)cub(_|$)|land.?use|sign.?permit|hearing|decision_letter|zoning/,
   ],
-  ["business_license", /business.?licen|bizlic|(^|_)hdl(_|$)|primeweb|business.?portal|new.?business/],
+  [
+    "business_license",
+    /business.?licen|bizlic|(^|_)hdl(_|$)|primeweb|business.?portal|new.?business|sales.?tax|comptroller|taxpayer/,
+  ],
   ["business_entity", /(^|_)sos(_|$)|secretary|(^|_)fbn(_|$)|fictitious|business.?(filings|registration)|sunbiz|bizprofile/],
   ["economic_program", /grant|econdev|award|storefront/],
   ["tenant_directory", /directory|commercial_real_estate|retail_tenant|leasing|(^|_)locations(_|$)/],
@@ -325,9 +328,15 @@ const COMMON_DATE_ALIASES = [
   "article_published_at",
   "published_at",
   "opening_date",
+  "first_sale_date",
+  "right_to_transact_date",
+  "last_inspection_date",
+  "inspection_date",
+  "first_inspection_date",
+  "latest_inspection_date",
+  "date",
   "expiration",
   "renewed",
-  "scraped_at",
 ];
 
 /** The backend's authored one-line summary of a row. Leads every description
@@ -343,6 +352,10 @@ const COMMON_NAME_ALIASES = [
   "dba_name",
   "doing_business_as_name",
   "dba/business name",
+  "taxpayer_name",
+  "location_name",
+  "outlet_name",
+  "trade_name",
   "legal_entity",
   "company_name",
   "legal_name",
@@ -381,6 +394,11 @@ const BASE_ALIASES: BucketFieldAliases = {
     "organization_number",
     "rlps_id",
     "rlps id",
+    "permit_num",
+    "permitnum",
+    "permit_id",
+    "taxpayer_number",
+    "outlet_number",
   ],
   // `result` singular is Santa Clara County's inspection outcome column; only
   // the plural was listed, so every SCC inspection rendered without its result.
@@ -390,7 +408,7 @@ const BASE_ALIASES: BucketFieldAliases = {
   // matters ("NYS SLA application received 2026-04-20; status: IntakeComplete").
   // It is on 3,992 payloads and rendered nowhere before this, so it leads.
   description: [OPENING_SIGNAL, "description", "summary", "short_notes", "snippet", "purpose", "work_description", "narrative", "item", "comments"],
-  actor: ["owner_name", "applicant_name", "requester", "contact", "business_owner", "contractor", "applicant", "owner", "agent", "planner", "decision_maker", "case_manager"],
+  actor: ["owner_name", "applicant_name", "applname", "requester", "contact", "business_owner", "contractor", "applicant", "owner", "agent", "planner", "decision_maker", "case_manager"],
   actorLabel: "Filed by",
   // 239 health_inspection rows carry a phone and none of it reached a card:
   // there was no phone alias anywhere in the bucketed path, and on most of
@@ -441,11 +459,34 @@ const BASE_ALIASES: BucketFieldAliases = {
 const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>>> = {
   plan_check: {
     // A plan check's meaningful date is approval; submission is the fallback.
-    date: ["date_plan_approved", "approval_date", "source_event_date", "received_date", "date_received", "submitted_date", "application_date", "issue_date", "scraped_at"],
+    date: ["date_plan_approved", "approval_date", "source_event_date", "received_date", "date_received", "submitted_date", "application_date", "issue_date"],
     actor: ["requester", "owner_name", "applicant_name"],
     actorLabel: "Submitted by",
   },
-  alcohol_license: { actorLabel: "Licensee" },
+  alcohol_license: {
+    actorLabel: "Licensee",
+    date: [
+      "issued",
+      "issue_date",
+      "issued_date",
+      "applied_date",
+      "application_date",
+      "source_event_date",
+      "date",
+    ],
+  },
+  health_permit: {
+    date: [
+      "last_inspection_date",
+      "inspection_date",
+      "latest_inspection_date",
+      "first_inspection_date",
+      "source_event_date",
+      "issue_date",
+      "date_issued",
+    ],
+    actorLabel: "Operator",
+  },
   building_permit: {
     description: [OPENING_SIGNAL, "purpose", "work_description", "description", "permit_type_description", "summary"],
     actorLabel: "Applicant",
@@ -457,7 +498,7 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     actorLabel: "Applicant",
   },
   business_license: {
-    date: ["issue_date", "date_issued", "license_start_date", "start_date", "applied_date", "application_date", "application_created_date", "source_event_date", "scraped_at"],
+    date: ["issue_date", "date_issued", "license_start_date", "first_sale_date", "right_to_transact_date", "start_date", "applied_date", "application_date", "application_created_date", "source_event_date"],
     actorLabel: "Owner",
   },
   economic_program: {
@@ -714,6 +755,7 @@ const DEPARTMENT_TOKENS = new Set([
   "planning", "discretionary", "entitlement", "zoning", "issued",
   "applications", "application", "bizlic", "hdl", "primeweb", "energov",
   "accela", "aca", "portal", "directory", "news", "official", "grant", "award",
+  "sales", "tax", "comptroller", "taxpayer", "healthspace",
   "locations", "minutes", "board", "record", "records", "public", "city",
   "dev", "sos", "fbn", "v1", "v2",
 ]);
@@ -727,7 +769,7 @@ const ACQUISITION_TOKENS = new Set([
 
 const ACRONYMS: Record<string, string> = {
   la: "LA", sd: "SD", sf: "SF", oc: "OC", nyc: "NYC", dc: "DC", tn: "TN",
-  ca: "CA", ny: "NY", tx: "TX", fl: "FL", wa: "WA", hdl: "HdL",
+  ca: "CA", ny: "NY", tx: "TX", ga: "GA", fl: "FL", wa: "WA", hdl: "HdL",
   dph: "DPH", deh: "DEH", dehq: "DEHQ", ehd: "EHD", ehs: "EHS", eh: "EH",
   abc: "ABC", tabc: "TABC", ceqa: "CEQA", cup: "CUP", cub: "CUB",
   osm: "OSM", ig: "IG", cre: "CRE", dbs: "DBS", ladbs: "LADBS",

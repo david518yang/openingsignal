@@ -349,10 +349,7 @@ export function buildEvidenceBackedSummary(
       abcLicense.applied_date ??
         abcLicense.application_date ??
         abcLicense.application_status_date ??
-        abcLicense.status_date ??
-        abcLicense.report_date ??
-        abcLicense.abc_export_report_date ??
-        abcLicense.collected_at
+        abcLicense.status_date
     );
     const dateClause = statusDate ? ` dated ${statusDate}` : "";
     const typeClause = licenseType ? ` for a ${licenseType}` : "";

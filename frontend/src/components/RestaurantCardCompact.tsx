@@ -96,6 +96,8 @@ function formatPhoneForDisplay(phone: string | null | undefined): string | null 
 function getNormalizedPeople(restaurant: Restaurant): NormalizedPersonContact[] {
   return collectNormalizedPersonContacts({
     people: restaurant.people,
+    emails: restaurant.emails,
+    phone_numbers: restaurant.phone_numbers,
     evidence: restaurant.evidence,
   });
 }
@@ -320,10 +322,7 @@ export function RestaurantCardCompact({
       : null;
   const displayName = getDisplayName(restaurant);
   const statusPill = getRestaurantOperationalStatusPill(restaurant);
-  const leadStatusTone = getLeadStatusTone(
-    { operational_status: restaurant.operational_status },
-    statusPill.status
-  );
+  const leadStatusTone = getLeadStatusTone(restaurant, statusPill.status);
   const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
   const statusBadgeTooltip = statusPill.tooltip;
   const StatusBadgeIcon =

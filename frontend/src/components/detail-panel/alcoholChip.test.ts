@@ -159,6 +159,24 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
     assert.equal(chip.status, "In Escrow");
   });
 
+  it("TABC Accela: record number, dba/business name, record status, date", () => {
+    const chip = alcoholChipFields({
+      date: "06/12/2026",
+      "record number": "LBDRST-DAV-2600172",
+      "record status": "Active",
+      "rlps record type": "Restaurant License",
+      "dba/business name": "PennePazze",
+      "expiration date": "06/12/2027",
+    });
+    assert.equal(chip.entity, "PennePazze");
+    assert.equal(chip.dba, "PennePazze");
+    assert.equal(chip.licenseNumber, "LBDRST-DAV-2600172");
+    assert.equal(chip.licenseType, "Restaurant License");
+    assert.equal(chip.status, "Active");
+    assert.equal(chip.issued, "06/12/2026");
+    assert.equal(chip.expiration, "06/12/2027");
+  });
+
   it("does not infer Active from issued alone", () => {
     const chip = alcoholChipFields({
       permit_code: "RR1",

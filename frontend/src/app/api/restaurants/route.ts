@@ -91,6 +91,8 @@ function normalizeRestaurantRow(
   // arrive when the detail panel hydrates.
   const people = collectNormalizedPersonContacts({
     people: (row as any)?.people,
+    emails: row.emails,
+    phone_numbers: row.phone_numbers,
   });
   // Hide internal system/provenance tags from the user-facing API. See
   // src/lib/restaurant-tags.ts for the full hide list.

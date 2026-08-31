@@ -526,7 +526,7 @@ export function isRestaurantNowOpen(restaurant: unknown): boolean {
   if (gmapsStatus === "CLOSED_PERMANENTLY") return false;
   if (gmapsStatus === "OPERATIONAL") return true;
 
-  const operationalStatus = normalizeToken(r.operational_status);
+  const operationalStatus = estimateLeadStatus(restaurant);
   if (CLOSED_OPERATIONAL_STATUSES.has(operationalStatus)) return false;
   if (OPEN_OPERATIONAL_STATUSES.has(operationalStatus)) return true;
 
@@ -742,6 +742,13 @@ export interface RestaurantOpeningPill {
   tooltip: string | null;
 }
 
+function estimateLeadStatus(restaurant: unknown): string {
+  const r = isRecord(restaurant) ? restaurant : {};
+  const estimate = parseJsonSafe(r.opening_estimate_json);
+  const record = isRecord(estimate) ? estimate : {};
+  return normalizeToken(record.lead_status);
+}
+
 export function getRestaurantOperationalStatusPill(restaurant: unknown): RestaurantOpeningPill {
   if (isRestaurantPermanentlyClosed(restaurant)) {
     return {
@@ -751,8 +758,7 @@ export function getRestaurantOperationalStatusPill(restaurant: unknown): Restaur
     };
   }
 
-  const r = isRecord(restaurant) ? restaurant : {};
-  const operationalStatus = normalizeToken(r.operational_status);
+  const operationalStatus = estimateLeadStatus(restaurant);
 
   if (operationalStatus === "pre-open") {
     return {
@@ -814,7 +820,7 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
   }
 
   const r = isRecord(restaurant) ? restaurant : {};
-  const operationalStatus = normalizeToken(r.operational_status);
+  const operationalStatus = estimateLeadStatus(restaurant);
 
   if (operationalStatus === "pre-open") {
     const openingWindow = getRestaurantOpeningWindow(restaurant);

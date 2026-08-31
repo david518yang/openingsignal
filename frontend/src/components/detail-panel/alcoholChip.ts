@@ -1,6 +1,7 @@
 /**
- * Canonical alcohol-chip display for CA ABC, Indiana MyLicense, and
- * Indiana ATC PDFs. Read any listed alias; show one field set + status.
+ * Canonical alcohol-chip display for CA ABC, Indiana MyLicense,
+ * Indiana ATC PDFs, and TABC Accela. Read any listed alias (including
+ * Accela space-separated keys); show one field set + status.
  *
  * Display only. Does not write leads, lead_status, or source_url.
  */
@@ -54,6 +55,20 @@ export function isRottingGuid(value: string | null | undefined): boolean {
   return /Details\.aspx\?result=/i.test(text);
 }
 
+function strippedChipKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function chipFieldIndex(record: Json): Map<string, unknown> {
+  const index = new Map<string, unknown>();
+  for (const [key, value] of Object.entries(record)) {
+    index.set(key.toLowerCase(), value);
+    const stripped = strippedChipKey(key);
+    if (stripped && !index.has(stripped)) index.set(stripped, value);
+  }
+  return index;
+}
+
 export function firstChipField(
   record: Json | null | undefined,
   keys: readonly string[]
@@ -61,6 +76,13 @@ export function firstChipField(
   if (!record) return null;
   for (const key of keys) {
     const value = asString(record[key]);
+    if (value) return value;
+  }
+  const index = chipFieldIndex(record);
+  for (const key of keys) {
+    const value =
+      asString(index.get(key.toLowerCase())) ??
+      asString(index.get(strippedChipKey(key)));
     if (value) return value;
   }
   return null;
@@ -100,7 +122,12 @@ export function alcoholChipStatus(
 ): AlcoholChipStatus | string | null {
   if (!record) return null;
   const explicit = normalizeAlcoholStatus(
-    firstChipField(record, ["status", "license_status"])
+    firstChipField(record, [
+      "status",
+      "license_status",
+      "record status",
+      "record_status",
+    ])
   );
   if (explicit) return explicit;
   return normalizeAlcoholStatus(firstChipField(record, ["disposition"]));
@@ -108,8 +135,16 @@ export function alcoholChipStatus(
 
 function licenseNumberFrom(record: Json | null | undefined): string | null {
   if (!record) return null;
-  for (const key of ["permit_code", "license_number", "file_number"] as const) {
-    const value = asString(record[key]);
+  for (const key of [
+    "permit_code",
+    "license_number",
+    "file_number",
+    "record number",
+    "record_number",
+    "rlps id",
+    "rlps_id",
+  ] as const) {
+    const value = firstChipField(record, [key]);
     if (value && !isRottingGuid(value)) return value;
   }
   return null;
@@ -117,8 +152,14 @@ function licenseNumberFrom(record: Json | null | undefined): string | null {
 
 function licenseTypeFrom(record: Json | null | undefined): string | null {
   if (!record) return null;
-  for (const key of ["permit_type", "license_type"] as const) {
-    const value = asString(record[key]);
+  for (const key of [
+    "permit_type",
+    "license_type",
+    "rlps record type",
+    "rlps_record_type",
+    "license_type_label",
+  ] as const) {
+    const value = firstChipField(record, [key]);
     if (!value) continue;
     // Hearing rows reuse type for "New" / "Transfer Pending". That is status.
     if (indianaAtcDispositionLabel(value)) continue;
@@ -144,13 +185,22 @@ function parsePersonnel(value: unknown): AlcoholChipPerson[] {
   return people;
 }
 
-/** One field set for CA ABC, IN MyLicense, and IN ATC PDF chips. */
+/** One field set for CA ABC, IN MyLicense, IN ATC PDF, and TABC Accela chips. */
 export function alcoholChipFields(
   record: Json | null | undefined
 ): AlcoholChipFields {
   return {
-    entity: firstChipField(record, ["legal_name", "primary_owner", "legalname"]),
-    dba: firstChipField(record, ["doing_business_as_name", "dba"]),
+    entity: firstChipField(record, [
+      "legal_name",
+      "primary_owner",
+      "legalname",
+      "dba/business name",
+    ]),
+    dba: firstChipField(record, [
+      "doing_business_as_name",
+      "dba/business name",
+      "dba",
+    ]),
     licenseNumber: licenseNumberFrom(record),
     licenseType: licenseTypeFrom(record),
     status: alcoholChipStatus(record),
@@ -159,8 +209,14 @@ export function alcoholChipFields(
       "issue_date",
       "applied_date",
       "application_date",
+      "date",
     ]),
-    expiration: firstChipField(record, ["expiration", "expiration_date", "exp"]),
+    expiration: firstChipField(record, [
+      "expiration",
+      "expiration_date",
+      "expiration date",
+      "exp",
+    ]),
     renewed: firstChipField(record, ["renewed"]),
     personnel: parsePersonnel(record?.personnel),
   };

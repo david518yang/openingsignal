@@ -86,6 +86,11 @@ const PROD_SOURCE_BUCKETS: ReadonlyArray<[string, EvidenceBucket]> = [
   ["public_records", "other"],
   ["opening_confirmation", "health_permit"],
   ["sunbiz", "business_entity"],
+  ["fulton_healthspace", "health_permit"],
+  ["dekalb_healthspace", "health_permit"],
+  ["tx_sales_tax", "business_license"],
+  ["texas_comptroller_sales_tax", "business_license"],
+  ["ga_sales_tax", "business_license"],
 ];
 
 describe("bucketForSource", () => {
@@ -117,6 +122,12 @@ describe("bucketForSource", () => {
     assert.equal(bucketForSource("atlanta_accela"), "building_permit");
     // Alcohol Accela still wins — `tabc` precedes the generic accela token.
     assert.equal(bucketForSource("tabc_accela_applications"), "alcohol_license");
+  });
+
+  test("HealthSpace and sales-tax portals land on official buckets", () => {
+    assert.equal(bucketForSource("fulton_healthspace"), "health_permit");
+    assert.equal(bucketForSource("tx_sales_tax"), "business_license");
+    assert.equal(bucketForSource("georgia_comptroller"), "business_license");
   });
 });
 
@@ -310,6 +321,20 @@ describe("aliasesForBucket", () => {
   });
 
   // Chicago Socrata payload fields (4ijn-s7e5 inspections, r5kz-chrr licences).
+  test("HealthSpace dates prefer the inspection, not a scrape stamp", () => {
+    const aliases = aliasesForBucket("health_permit");
+    assert.ok(aliases.date.includes("last_inspection_date"));
+    assert.equal(aliases.date.includes("scraped_at"), false);
+    assert.equal(aliases.date.includes("report_date"), false);
+  });
+
+  test("sales-tax dates prefer first sale, not report_date", () => {
+    const aliases = aliasesForBucket("business_license");
+    assert.ok(aliases.date.includes("first_sale_date"));
+    assert.equal(aliases.date.includes("report_date"), false);
+    assert.equal(aliases.date.includes("scraped_at"), false);
+  });
+
   test("health cards headline the DBA and surface the inspection result", () => {
     const aliases = aliasesForBucket("health_permit");
     assert.ok(aliases.headline.includes("dba_name"));

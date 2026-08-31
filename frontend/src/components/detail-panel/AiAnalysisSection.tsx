@@ -133,7 +133,9 @@ function getIdentityState(restaurant: Restaurant): {
 }
 
 function getStatusLabel(restaurant: Restaurant): string {
-  const opStatus = toCleanString(restaurant.operational_status)?.toLowerCase();
+  const opStatus = toCleanString(
+    restaurant.opening_estimate_json?.lead_status
+  )?.toLowerCase();
   if (opStatus === "newly_operational") return "Newly operational";
   if (opStatus === "opening_soon") return "Opening soon";
   if (opStatus === "imminent") return "Imminent";

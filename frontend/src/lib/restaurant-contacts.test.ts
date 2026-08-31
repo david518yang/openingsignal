@@ -100,6 +100,27 @@ describe("formatPhoneProvenance", () => {
       }),
       "Atlanta Accela"
     );
+    assert.equal(
+      formatPhoneProvenance({
+        number: "214-555-0103",
+        source: "tabc_accela_applications",
+      }),
+      "TABC"
+    );
+    assert.equal(
+      formatPhoneProvenance({
+        number: "404-555-0104",
+        source: "fulton_healthspace",
+      }),
+      "HealthSpace"
+    );
+    assert.equal(
+      formatPhoneProvenance({
+        number: "512-555-0105",
+        source: "tx_sales_tax",
+      }),
+      "Sales tax permit"
+    );
   });
 });
 
