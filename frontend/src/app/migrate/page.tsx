@@ -3,8 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
+import { MigrationTransferForm } from "@/components/migration-transfer-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import {
   getPostAuthRedirectResult,
   isAccountMigrationProfile,
@@ -18,7 +20,7 @@ import {
 
 function MigrateContent() {
   const router = useRouter();
-  const [mode, setMode] = useState<"loading" | "signup" | "holding">("loading");
+  const [mode, setMode] = useState<"loading" | "signup" | "transfer">("loading");
 
   useEffect(() => {
     let active = true;
@@ -43,6 +45,12 @@ function MigrateContent() {
         return;
       }
 
+      await initializeUserProfile(
+        session.user.id,
+        session.user.email,
+        session.access_token
+      );
+
       const { data: profile } = await supabase
         .from("profiles")
         .select(ONBOARDING_PROFILE_SELECT)
@@ -62,7 +70,7 @@ function MigrateContent() {
           router.replace(destination);
           return;
         }
-        setMode("holding");
+        setMode("transfer");
         return;
       }
 
@@ -71,7 +79,7 @@ function MigrateContent() {
         router.replace(destination);
         return;
       }
-      setMode("holding");
+      setMode("transfer");
     };
 
     void load();
@@ -94,20 +102,9 @@ function MigrateContent() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9] px-4 py-12 text-[#17211c]">
-      <main className="w-full max-w-xl text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#7b806f]">
-          Account transfer
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
-          You&apos;re in
-        </h1>
-        <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#60675c]">
-          We&apos;ll transfer your paid subscription to this account shortly.
-          You don&apos;t need to finish onboarding or start a new trial.
-        </p>
-      </main>
-    </div>
+    <AuthShell>
+      <MigrationTransferForm />
+    </AuthShell>
   );
 }
 
