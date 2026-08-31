@@ -15,7 +15,11 @@ import {
   GOOGLE_OAUTH_QUERY_PARAMS,
 } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { OAUTH_SIGNUP_BLOCKED_MESSAGE } from "@/lib/oauth-signup-policy";
+import {
+  buildAuthCallbackHref,
+  OAUTH_SIGNUP_BLOCKED_MESSAGE,
+} from "@/lib/oauth-signup-policy";
+import { readOAuthSignupUnlock } from "@/lib/signup-access";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -110,14 +114,14 @@ export function LoginForm({
       }
 
       const appUrl = getPublicAppUrl();
-      const callbackParams = new URLSearchParams();
-      if (checkoutActivation && checkoutSessionId) {
-        callbackParams.set("checkout", "activate");
-        callbackParams.set("session_id", checkoutSessionId);
-      }
-      const callbackQuery = callbackParams.toString();
       const redirectTo = appUrl
-        ? `${appUrl}/auth/callback${callbackQuery ? `?${callbackQuery}` : ""}`
+        ? buildAuthCallbackHref(appUrl, {
+            checkout:
+              checkoutActivation && checkoutSessionId ? "activate" : null,
+            session_id:
+              checkoutActivation && checkoutSessionId ? checkoutSessionId : null,
+            unlock: readOAuthSignupUnlock(),
+          })
         : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",

@@ -188,7 +188,13 @@ function SignUpContent() {
   return (
     <AuthShell>
       <SignUpForm
-        variant={unlockReason === "migration" ? "migration" : "default"}
+        variant={
+          unlockReason === "migration"
+            ? "migration"
+            : unlockReason === "demo"
+              ? "demo"
+              : "default"
+        }
       />
     </AuthShell>
   );

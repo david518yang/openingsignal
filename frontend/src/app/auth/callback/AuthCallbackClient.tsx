@@ -8,7 +8,15 @@ import {
   getPostAuthRedirectResult,
   ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
-import { captureSignUpUnlockFromWindow } from "@/lib/signup-access";
+import {
+  captureSignUpUnlockFromWindow,
+  readOAuthSignupUnlock,
+  rememberSignUpUnlock,
+} from "@/lib/signup-access";
+import {
+  isOAuthSignupProvider,
+  normalizeOAuthSignupUnlock,
+} from "@/lib/oauth-signup-policy";
 import type { Session } from "@supabase/supabase-js";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
@@ -36,30 +44,48 @@ export default function AuthCallbackClient() {
       callbackUrl.searchParams.get("checkout") === "activate";
 
     const handleSessionRedirect = async (session: Session) => {
+      const unlockFromQuery = normalizeOAuthSignupUnlock(
+        callbackUrl.searchParams.get("unlock")
+      );
+      if (unlockFromQuery) {
+        rememberSignUpUnlock(unlockFromQuery);
+      }
+      const unlock = unlockFromQuery ?? readOAuthSignupUnlock();
+
+      const createdAt = new Date(session.user.created_at).getTime();
+      const lastSignIn = new Date(
+        session.user.last_sign_in_at ?? session.user.created_at
+      ).getTime();
+      const isNewUser = Math.abs(lastSignIn - createdAt) < 2000;
+      const isNewOAuth =
+        isNewUser && isOAuthSignupProvider(session.user.app_metadata?.provider);
+
       try {
         const guard = await fetch("/api/auth/oauth-guard", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json",
           },
+          body: JSON.stringify({ unlock }),
         });
         const guardData = await guard.json().catch(() => ({}));
-        if (guard.ok === false && guardData?.blocked) {
+        const blocked =
+          (!guard.ok && Boolean(guardData?.blocked)) ||
+          (!guard.ok && isNewOAuth && !unlock);
+        if (blocked) {
           await supabase.auth.signOut({ scope: "local" });
           router.replace("/sign-in?error=oauth_signup_blocked");
           return;
         }
       } catch (guardError) {
         console.error("OAuth guard failed:", guardError);
+        if (isNewOAuth && !unlock) {
+          await supabase.auth.signOut({ scope: "local" });
+          router.replace("/sign-in?error=oauth_signup_blocked");
+          return;
+        }
       }
-
-      // Detect new user: on first sign-up, created_at and last_sign_in_at are
-      // set simultaneously. On subsequent logins only last_sign_in_at updates.
-      const createdAt = new Date(session.user.created_at).getTime();
-      const lastSignIn = new Date(
-        session.user.last_sign_in_at ?? session.user.created_at
-      ).getTime();
-      const isNewUser = Math.abs(lastSignIn - createdAt) < 2000;
 
       // Ensure Mixpanel is initialized (may race with MixpanelProvider)
       initMixpanel();

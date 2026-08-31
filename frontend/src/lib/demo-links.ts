@@ -1,8 +1,5 @@
 import { absoluteUrl } from "./site-metadata";
-import {
-  DEMO_SIGNUP_UTM_SOURCE,
-  MIGRATION_SIGNUP_UTM_SOURCE,
-} from "./signup-access";
+import { DEMO_SIGNUP_UTM_SOURCE } from "./signup-access";
 
 export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
@@ -46,17 +43,11 @@ export function buildDemoSignupUrl(options?: {
 export const MATT_DEMO_SIGNUP_URL = buildDemoSignupUrl();
 
 /**
- * Account-migration signup. Skips the survey and holds the user until the
- * paid subscription is copied onto the new profile.
- *
+ * Toast account-migration signup. One reusable URL for Matt.
  * https://www.openingsignal.com/migrate
  */
 export function buildMigrationSignupUrl(): string {
-  const url = new URL(absoluteUrl("/migrate"));
-  url.searchParams.set("utm_source", MIGRATION_SIGNUP_UTM_SOURCE);
-  url.searchParams.set("utm_medium", "email");
-  url.searchParams.set("utm_campaign", "account_transfer");
-  return url.toString();
+  return absoluteUrl("/migrate");
 }
 
 export const ACCOUNT_MIGRATION_SIGNUP_URL = buildMigrationSignupUrl();

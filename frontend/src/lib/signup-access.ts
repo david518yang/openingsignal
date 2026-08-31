@@ -1,5 +1,10 @@
 import { isReferralToken } from "./referrals";
 import { isDemoAccessToken, isTeamInviteId } from "./checkout-eligibility";
+import {
+  OAUTH_SIGNUP_UNLOCK_COOKIE,
+  normalizeOAuthSignupUnlock,
+  type OAuthSignupUnlock,
+} from "./oauth-signup-policy";
 
 /**
  * Matt's reusable post-demo share link uses this utm_source to unlock /sign-up.
@@ -191,6 +196,27 @@ export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
   } catch {
     // Ignore quota / private-mode failures; URL params still gate access.
   }
+
+  // Cookie survives the Google OAuth round-trip for /api/auth/oauth-guard.
+  if (reason === "demo" || reason === "migration") {
+    try {
+      const secure =
+        typeof window !== "undefined" && window.location.protocol === "https:"
+          ? "; Secure"
+          : "";
+      document.cookie = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=${reason}; Path=/; Max-Age=3600; SameSite=Lax${secure}`;
+    } catch {
+      // Ignore cookie failures; query param + sessionStorage still apply.
+    }
+  }
+}
+
+/** Demo and /migrate share links may mint a first-time Google account. */
+export function readOAuthSignupUnlock(): OAuthSignupUnlock | null {
+  return (
+    normalizeOAuthSignupUnlock(readSignUpUnlock()) ??
+    normalizeOAuthSignupUnlock(readReusableSignupUnlockFromClient())
+  );
 }
 
 export function readSignUpUnlock(): string | null {
