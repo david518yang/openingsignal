@@ -3,8 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
+import { MigrateClaimForm } from "@/components/migrate-claim-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import {
   getPostAuthRedirectResult,
   isAccountMigrationProfile,
@@ -42,6 +44,12 @@ function MigrateContent() {
         if (active) setMode("signup");
         return;
       }
+
+      await initializeUserProfile(
+        session.user.id,
+        session.user.email,
+        session.access_token
+      );
 
       const { data: profile } = await supabase
         .from("profiles")
@@ -94,20 +102,9 @@ function MigrateContent() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9] px-4 py-12 text-[#17211c]">
-      <main className="w-full max-w-xl text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#7b806f]">
-          Account transfer
-        </p>
-        <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
-          You&apos;re in
-        </h1>
-        <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#60675c]">
-          We&apos;ll transfer your paid subscription to this account shortly.
-          You don&apos;t need to finish onboarding or start a new trial.
-        </p>
-      </main>
-    </div>
+    <AuthShell>
+      <MigrateClaimForm />
+    </AuthShell>
   );
 }
 
