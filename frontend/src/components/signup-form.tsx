@@ -10,8 +10,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useEffect, useState } from "react";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  getSupabaseClient,
+  GOOGLE_OAUTH_QUERY_PARAMS,
+} from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { buildAuthCallbackHref } from "@/lib/oauth-signup-policy";
+import { readOAuthSignupUnlock, rememberSignUpUnlock } from "@/lib/signup-access";
 import { readSurveyDraft } from "@/lib/survey-draft";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
@@ -21,6 +26,7 @@ import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/
 import { useTrackOnMount } from "@/hooks/useTrackEvent";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 
+import Image from "next/image";
 import Link from "next/link";
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -32,7 +38,7 @@ export function SignUpForm({
   variant = "default",
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & {
-  variant?: "default" | "migration";
+  variant?: "default" | "migration" | "demo";
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -40,6 +46,7 @@ export function SignUpForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isMigration = variant === "migration";
+  const allowGoogle = variant === "migration" || variant === "demo";
   const nextHref = isMigration ? "/migrate" : "/onboarding/survey";
 
   // Prefill the email a visitor already gave us in the pre-signup survey.
@@ -52,6 +59,14 @@ export function SignUpForm({
   const onboardingHref = nextHref;
 
   useTrackOnMount("Signup Form Viewed");
+
+  const oauthUnlock = () => {
+    if (variant === "migration" || variant === "demo") {
+      rememberSignUpUnlock(variant);
+      return variant;
+    }
+    return readOAuthSignupUnlock();
+  };
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,7 +82,10 @@ export function SignUpForm({
       }
 
       const appUrl = getPublicAppUrl();
-      const emailRedirectTo = appUrl ? `${appUrl}/auth/callback` : undefined;
+      const unlock = oauthUnlock();
+      const emailRedirectTo = appUrl
+        ? buildAuthCallbackHref(appUrl, { unlock })
+        : undefined;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -120,6 +138,44 @@ export function SignUpForm({
     }
   };
 
+  const handleGoogleSignUp = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        throw new Error(
+          "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
+        );
+      }
+
+      const appUrl = getPublicAppUrl();
+      const unlock = oauthUnlock();
+      const redirectTo = appUrl
+        ? buildAuthCallbackHref(appUrl, { unlock })
+        : undefined;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          ...(redirectTo ? { redirectTo } : {}),
+          queryParams: GOOGLE_OAUTH_QUERY_PARAMS,
+        },
+      });
+      if (error) throw error;
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Failed to sign up with Google"
+      );
+      setLoading(false);
+    }
+  };
+
+  const subtitle = isMigration
+    ? "Create a new account with email or Google — not the Toast Tab login. We'll move your subscription onto this account shortly."
+    : allowGoogle
+      ? "Create an account with email or Google."
+      : "Use the email from your invite. Google cannot create a new account.";
+
   return (
     <div className={cn("flex flex-col gap-5", className)} {...props}>
       <Card className="border-warm-border bg-warm-raised shadow-raised">
@@ -127,15 +183,39 @@ export function SignUpForm({
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
             {isMigration ? "Create your new account" : "Create an account"}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {isMigration
-              ? "Use a new email — not the Toast Tab Google login. We'll move your subscription onto this account shortly."
-              : "Use the email from your invite. Google cannot create a new account."}
-          </p>
+          <p className="text-sm text-muted-foreground">{subtitle}</p>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailSignUp}>
             <div className="grid gap-5">
+              {allowGoogle ? (
+                <>
+                  <div className="flex flex-col gap-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full border-warm-border bg-white hover:bg-warm"
+                      onClick={handleGoogleSignUp}
+                      disabled={loading}
+                    >
+                      <Image
+                        src="/icons/google.webp"
+                        alt="Google"
+                        width={16}
+                        height={16}
+                        className="h-4 w-4 object-contain"
+                      />
+                      Sign up with Google
+                    </Button>
+                  </div>
+                  <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
+                    <span className="relative z-10 bg-card px-2 text-muted-foreground">
+                      Or continue with
+                    </span>
+                  </div>
+                </>
+              ) : null}
+
               {error && (
                 <Alert variant="destructive">
                   <AlertCircle className="h-4 w-4" />

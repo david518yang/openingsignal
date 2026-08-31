@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import {
   decideOAuthUserCreation,
+  normalizeOAuthSignupUnlock,
   OAUTH_SIGNUP_BLOCKED_MESSAGE,
+  OAUTH_SIGNUP_UNLOCK_COOKIE,
 } from "@/lib/oauth-signup-policy";
 import { profileHasExistingPaidAccess } from "@/lib/checkout-eligibility";
 
@@ -17,8 +19,8 @@ function isRecentlyCreated(createdAt: string | undefined): boolean {
 }
 
 /**
- * Defense in depth if the auth.users trigger is not yet applied:
- * a first-time Google/OAuth session is not an existing account — delete it.
+ * Defense in depth: a first-time Google/OAuth session is not an existing
+ * account — delete it unless this request carries a demo or migration unlock.
  */
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
@@ -37,11 +39,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const body = await req.json().catch(() => ({}));
+  const unlock =
+    normalizeOAuthSignupUnlock(
+      body && typeof body === "object"
+        ? (body as { unlock?: unknown }).unlock
+        : null
+    ) ??
+    normalizeOAuthSignupUnlock(
+      req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value
+    );
+
   const provider =
     typeof user.app_metadata?.provider === "string"
       ? user.app_metadata.provider
       : "";
-  const decision = decideOAuthUserCreation(provider);
+  const decision = decideOAuthUserCreation(provider, { unlock });
 
   if (decision.allowed || !isRecentlyCreated(user.created_at)) {
     return NextResponse.json({ blocked: false });
