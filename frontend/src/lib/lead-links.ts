@@ -2,15 +2,17 @@
  * The handful of links a rep would actually click, lifted out of evidence and
  * rendered next to the analysis brief instead of at the bottom of the feed.
  *
- * Two sources feed this: `web_research.results[]` (ranked pages the research
- * pass kept) and `web_presence.best_website_url` (the official site the
- * attribution gate resolved). Everything is deduped by domain, and anything the
+ * Three sources feed this: `web_research.results[]` (ranked pages the research
+ * pass kept), `web_presence.best_website_url` (the official site the
+ * attribution gate resolved), and a verified `google_maps.website` when that
+ * URL is first-party. Everything is deduped by domain, and anything the
  * panel already renders elsewhere — the Instagram account in its own module,
  * the Google Maps link in the header — is dropped so the row never repeats a
  * link that is already on screen.
  */
 
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
+import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { isPrivatePressUrl } from "@/lib/private-press";
 
 export interface LeadLink {
@@ -101,6 +103,58 @@ function isHandledElsewhere(url: string): boolean {
   return HANDLED_ELSEWHERE.some((fragment) => lower.includes(fragment));
 }
 
+/** Listing / directory hosts that must never be promoted as a first-party site. */
+const NON_FIRST_PARTY_HOSTS = [
+  "wanderlog.com",
+  "loopnet.com",
+  "crexi.com",
+  "cityfeet.com",
+  "costar.com",
+  "showcase.com",
+  "yelp.com",
+  "tripadvisor.com",
+  "redfin.com",
+  "zillow.com",
+  "realtor.com",
+  "trulia.com",
+  "homes.com",
+  "google.com",
+  "maps.google.com",
+];
+
+export function isFirstPartyWebsiteUrl(url: string): boolean {
+  const domain = domainOf(url);
+  if (!domain) return false;
+  return !NON_FIRST_PARTY_HOSTS.some(
+    (host) => domain === host || domain.endsWith(`.${host}`)
+  );
+}
+
+/** String URL, or a nested `{ url }` / `{ website }` object. */
+export function websiteUrlFromValue(value: unknown): string | null {
+  const direct = normalizeUrl(value);
+  if (direct) return direct;
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  return (
+    normalizeUrl(record.url) ??
+    normalizeUrl(record.website) ??
+    normalizeUrl(record.website_url) ??
+    normalizeUrl(record.href)
+  );
+}
+
+/** Official site on a verified Maps place, when it is first-party. */
+export function firstPartyWebsiteFromMapsRecord(
+  record: Record<string, unknown>
+): string | null {
+  if (!hasVerifiedGoogleMapsPlace(record)) return null;
+  const website =
+    websiteUrlFromValue(record.website) ?? websiteUrlFromValue(record.website_url);
+  if (!website || !isFirstPartyWebsiteUrl(website)) return null;
+  return website;
+}
+
 /**
  * Top links for a lead, best first, capped so the row stays one or two lines.
  */
@@ -138,6 +192,13 @@ export function getLeadTopLinks(
       if (official) {
         // The resolved official site outranks anything the search pass kept.
         candidates.push({ url: official, title: null, score: 1 });
+      }
+    }
+
+    if (base === "google_maps") {
+      const mapsWebsite = firstPartyWebsiteFromMapsRecord(record);
+      if (mapsWebsite) {
+        candidates.push({ url: mapsWebsite, title: null, score: 0.95 });
       }
     }
   }

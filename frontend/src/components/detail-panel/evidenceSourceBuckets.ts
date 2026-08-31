@@ -94,7 +94,7 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["planning", /sign.?permit|(^|_)planning(_|$)/],
   [
     "building_permit",
-    /building.?permit|trade.?permit|dev.?permit|permits?.?(issued|applications)|energov|dsd_permit|(^|_)permits?(_|$)/,
+    /building.?permit|trade.?permit|dev.?permit|permits?.?(issued|applications)|energov|dsd_permit|(^|_)permits?(_|$)|hansen|accela/,
   ],
   [
     "planning",
@@ -291,10 +291,12 @@ const COMMON_DATE_ALIASES = [
   "date_plan_approved",
   "issue_date",
   "issued_date",
+  "issuedDateTime",
   "date_issued",
   "issued",
   "signal_date",
   "application_date",
+  "applicationDateTime",
   "application_created_date",
   "applied_date",
   "apply_date",
@@ -308,6 +310,9 @@ const COMMON_DATE_ALIASES = [
   "event_date",
   "new_dba_date",
   "organization_date",
+  "addedDateTime",
+  "finalizedDateTime",
+  "cooIssuedDateTime",
   // Accela record lifecycle and hearing outcomes — the only dates several
   // planning payloads carry (`planning` publishes open_date/close_date on 96
   // and 85 rows respectively).
@@ -511,6 +516,18 @@ export function strippedFieldKey(key: string): string {
   return key.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+/** ArcGIS / Accela publish `issuedDateTime`; aliases are `issued_date`.
+ *  A trailing `datetime` or `time` is the same stem as `_date`. */
+function dateEquivalentKey(stripped: string): string | null {
+  if (stripped.endsWith("datetime") && stripped.length > "datetime".length) {
+    return `${stripped.slice(0, -"datetime".length)}date`;
+  }
+  if (stripped.endsWith("time") && stripped.length > "time".length) {
+    return `${stripped.slice(0, -"time".length)}date`;
+  }
+  return null;
+}
+
 /**
  * Case- and separator-insensitive field index.
  *
@@ -534,6 +551,8 @@ export function lowercaseFieldIndex(
   for (const [key, value] of Object.entries(record)) {
     const stripped = strippedFieldKey(key);
     if (stripped && !index.has(stripped)) index.set(stripped, value);
+    const dateKey = dateEquivalentKey(stripped);
+    if (dateKey && !index.has(dateKey)) index.set(dateKey, value);
   }
   return index;
 }
@@ -703,7 +722,7 @@ const DEPARTMENT_TOKENS = new Set([
  *  reading "Cpra LA County DPH" learns nothing from the first word. */
 const ACQUISITION_TOKENS = new Set([
   "cpra", "serper", "firecrawl", "tavily", "apify", "brightdata", "zenrows",
-  "scrape", "scraped", "export", "pdf", "api", "socrata", "arcgis", "v1", "v2",
+  "scrape", "scraped", "export", "pdf", "api", "socrata", "arcgis", "fs", "v1", "v2",
 ]);
 
 const ACRONYMS: Record<string, string> = {
