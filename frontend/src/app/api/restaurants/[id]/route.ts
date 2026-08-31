@@ -1073,6 +1073,8 @@ function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const phoneNumbers = normalizePhoneNumbers(row.phone_numbers);
   const people = collectNormalizedPersonContacts({
     people: row.people,
+    emails: row.emails,
+    phone_numbers: row.phone_numbers,
     evidence,
   });
   // Hide internal system/provenance tags. See src/lib/restaurant-tags.ts.

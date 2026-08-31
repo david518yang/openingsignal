@@ -75,15 +75,20 @@ function normalizeStatus(value: unknown): string {
 
 export function getLeadStatusTone(
   lead:
-    | Pick<Restaurant, "operational_status" | "opening_estimate_json">
-    | Pick<RestaurantPin, "operational_status">,
+    | Pick<Restaurant, "opening_estimate_json">
+    | Pick<RestaurantPin, "opening_estimate_json">
+    | Record<string, unknown>,
   pillStatus?: RestaurantOpeningPillStatus
 ): LeadStatusTone {
-  const operationalStatus = normalizeStatus(lead.operational_status);
-  const estimateStatus = normalizeStatus(
-    "opening_estimate_json" in lead ? lead.opening_estimate_json?.lead_status : null
-  );
-  const status = operationalStatus || estimateStatus;
+  // Customer badges match opening_estimate_json.lead_status only.
+  // Never the generated restaurants.lead_status / operational_status column,
+  // and never lead_analysis_json.lead_status.
+  const estimate =
+    lead && typeof lead === "object" && "opening_estimate_json" in lead
+      ? (lead as { opening_estimate_json?: { lead_status?: unknown } | null })
+          .opening_estimate_json
+      : null;
+  const status = normalizeStatus(estimate?.lead_status);
 
   if (
     status === "newly-operational" ||

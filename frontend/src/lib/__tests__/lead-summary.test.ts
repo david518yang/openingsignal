@@ -368,3 +368,34 @@ describe("getEvidenceSignals — alcohol applications by every agency's numberin
     });
   }
 });
+
+describe("getEvidenceSignals — live TX/GA official sources", () => {
+  test("tx_tabc_license and tx_tabc_pending raise ABC", () => {
+    assert.ok(
+      getEvidenceSignals(
+        lead({ evidence: { tx_tabc_license: { permit_or_license_number: "MB1" } } })
+      ).includes("ABC")
+    );
+    assert.ok(
+      getEvidenceSignals(
+        lead({ evidence: { tx_tabc_pending: { application_id: "APP-1" } } })
+      ).includes("ABC")
+    );
+  });
+
+  test("ga_healthspace_inspections, tx_sales_tax, and GA building portals raise signals", () => {
+    const signals = getEvidenceSignals(
+      lead({
+        evidence: {
+          ga_healthspace_inspections: { permit_number: "F-1" },
+          tx_sales_tax: { taxpayer_number: "3208" },
+          atlanta_accela: { record_number: "BLD-1" },
+          dekalb_hansen_building_fs: { applicationNumber: "B-1" },
+        },
+      })
+    );
+    assert.ok(signals.includes("Health inspection"));
+    assert.ok(signals.includes("Business license"));
+    assert.ok(signals.includes("Permit"));
+  });
+});

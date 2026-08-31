@@ -86,6 +86,12 @@ const PROD_SOURCE_BUCKETS: ReadonlyArray<[string, EvidenceBucket]> = [
   ["public_records", "other"],
   ["opening_confirmation", "health_permit"],
   ["sunbiz", "business_entity"],
+  ["tx_tabc_license", "alcohol_license"],
+  ["tx_tabc_pending", "alcohol_license"],
+  ["tx_sales_tax", "business_license"],
+  ["ga_healthspace_inspections", "health_permit"],
+  ["building_permits", "building_permit"],
+  ["abc_licenses", "alcohol_license"],
 ];
 
 describe("bucketForSource", () => {
@@ -117,6 +123,13 @@ describe("bucketForSource", () => {
     assert.equal(bucketForSource("atlanta_accela"), "building_permit");
     // Alcohol Accela still wins — `tabc` precedes the generic accela token.
     assert.equal(bucketForSource("tabc_accela_applications"), "alcohol_license");
+  });
+
+  test("HealthSpace and sales-tax portals land on official buckets", () => {
+    assert.equal(bucketForSource("ga_healthspace_inspections"), "health_permit");
+    assert.equal(bucketForSource("tx_sales_tax"), "business_license");
+    assert.equal(bucketForSource("tx_tabc_license"), "alcohol_license");
+    assert.equal(bucketForSource("tx_tabc_pending"), "alcohol_license");
   });
 });
 
@@ -236,6 +249,10 @@ describe("portalLabel", () => {
       "Dekalb Hansen Building Permit"
     );
     assert.equal(portalLabel("atlanta_accela"), "Atlanta Building Permit");
+    assert.equal(portalLabel("tx_tabc_license"), "TX Alcohol License");
+    assert.equal(portalLabel("tx_tabc_pending"), "TX Alcohol License");
+    assert.equal(portalLabel("ga_healthspace_inspections"), "GA Health Department");
+    assert.equal(portalLabel("tx_sales_tax"), "TX Business License");
   });
 });
 
@@ -310,6 +327,24 @@ describe("aliasesForBucket", () => {
   });
 
   // Chicago Socrata payload fields (4ijn-s7e5 inspections, r5kz-chrr licences).
+  test("HealthSpace dates prefer issued_date, then the inspection, not a scrape stamp", () => {
+    const aliases = aliasesForBucket("health_permit");
+    assert.ok(aliases.date.includes("issued_date"));
+    assert.ok(aliases.date.includes("last_inspection_date"));
+    assert.ok(aliases.date.indexOf("issued_date") < aliases.date.indexOf("last_inspection_date"));
+    assert.equal(aliases.date.includes("scraped_at"), false);
+    assert.equal(aliases.date.includes("report_date"), false);
+  });
+
+  test("sales-tax dates prefer the permit issue date, not report_date or first sale", () => {
+    const aliases = aliasesForBucket("business_license");
+    assert.ok(aliases.date.includes("outlet_permit_issue_date"));
+    assert.equal(aliases.date.includes("outlet_first_sales_date"), false);
+    assert.equal(aliases.date.includes("first_sale_date"), false);
+    assert.equal(aliases.date.includes("report_date"), false);
+    assert.equal(aliases.date.includes("scraped_at"), false);
+  });
+
   test("health cards headline the DBA and surface the inspection result", () => {
     const aliases = aliasesForBucket("health_permit");
     assert.ok(aliases.headline.includes("dba_name"));

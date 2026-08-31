@@ -15,6 +15,7 @@
 
 const IDENTIFIER_KEYS = [
   // granted records
+  "permit_or_license_number",
   "license_number",
   "license_no",
   "license_num",
@@ -23,6 +24,7 @@ const IDENTIFIER_KEYS = [
   "permit_no",
   "permit_id",
   "permit_code",
+  "license_id",
   // pending applications
   "application_id",
   "application_number",
@@ -63,6 +65,9 @@ function displayableString(value: unknown): string | null {
   return trimmed;
 }
 
+const GUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** The record's own reference number, whatever the agency calls it. */
 export function evidenceRecordIdentifier(
   record: Record<string, unknown> | null | undefined
@@ -70,7 +75,7 @@ export function evidenceRecordIdentifier(
   if (!record || typeof record !== "object") return null;
   for (const key of IDENTIFIER_KEYS) {
     const value = displayableString(record[key]);
-    if (value) return value;
+    if (value && !GUID_RE.test(value)) return value;
   }
   return null;
 }

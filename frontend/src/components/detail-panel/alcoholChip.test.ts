@@ -159,6 +159,51 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
     assert.equal(chip.status, "In Escrow");
   });
 
+  it("tx_tabc_license: permit_or_license_number over license_id GUID; source_event_date", () => {
+    const chip = alcoholChipFields({
+      permit_or_license_number: "MB123456",
+      license_id: "2130e38f-adc2-406a-a1ac-f42e3d3e546f",
+      license_type: "Mixed Beverage Permit",
+      status: "Active",
+      source_event_date: "2026-05-12",
+      report_date: "2026-08-17",
+    });
+    assert.equal(chip.licenseNumber, "MB123456");
+    assert.equal(chip.licenseType, "Mixed Beverage Permit");
+    assert.equal(chip.status, "Active");
+    assert.equal(chip.issued, "2026-05-12");
+  });
+
+  it("tx_tabc_pending: application_id is a licence number when no permit yet", () => {
+    const chip = alcoholChipFields({
+      application_id: "APP-88912",
+      license_type: "Wine and Malt Beverage Retailer's Permit",
+      status: "Pending",
+      source_event_date: "2026-07-02",
+    });
+    assert.equal(chip.licenseNumber, "APP-88912");
+    assert.equal(chip.status, "Pending");
+    assert.equal(chip.issued, "2026-07-02");
+  });
+
+  it("TABC Accela: record number, dba/business name, record status, date", () => {
+    const chip = alcoholChipFields({
+      date: "06/12/2026",
+      "record number": "LBDRST-DAV-2600172",
+      "record status": "Active",
+      "rlps record type": "Restaurant License",
+      "dba/business name": "PennePazze",
+      "expiration date": "06/12/2027",
+    });
+    assert.equal(chip.entity, "PennePazze");
+    assert.equal(chip.dba, "PennePazze");
+    assert.equal(chip.licenseNumber, "LBDRST-DAV-2600172");
+    assert.equal(chip.licenseType, "Restaurant License");
+    assert.equal(chip.status, "Active");
+    assert.equal(chip.issued, "06/12/2026");
+    assert.equal(chip.expiration, "06/12/2027");
+  });
+
   it("does not infer Active from issued alone", () => {
     const chip = alcoholChipFields({
       permit_code: "RR1",

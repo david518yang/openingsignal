@@ -81,6 +81,7 @@ import {
   isIndianaAtcRecord,
 } from "./indianaAtc";
 import { officialAbcAddressLine, officialAbcFields } from "./officialAbc";
+import { officialCardDate, officialFacts } from "./officialFacts";
 import {
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
@@ -1654,6 +1655,7 @@ function lookupAlias(index: Map<string, unknown>, keys: string[]): string | null
 
 function bucketedRecordUrl(source: string, record: Record<string, unknown>): string | null {
   return resolvedPublicRecordUrl(baseSource(source), record, [
+    record.source_record_url,
     record.detail_url,
     record.source_url,
     record.url,
@@ -1687,22 +1689,30 @@ function normalizeBucketedRecord(
   const portal = portalLabel(source, record, recordUrl);
 
   const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
+  const facts = officialFacts(record);
   const headline =
-    lookupAlias(fields, aliases.headline) ?? official?.dba ?? official?.entity ?? null;
+    lookupAlias(fields, aliases.headline) ??
+    official?.dba ??
+    official?.entity ??
+    facts.dba ??
+    facts.entity ??
+    null;
   const identifier =
-    bucket === "alcohol_license"
-      ? official?.licenseNumber ?? null
-      : lookupAlias(fields, aliases.identifier) ?? official?.licenseNumber ?? null;
+    official?.licenseNumber ??
+    facts.identifier ??
+    lookupAlias(fields, aliases.identifier);
   const status =
-    bucket === "alcohol_license"
-      ? official?.status ?? null
-      : lookupAlias(fields, aliases.status) ?? official?.status ?? null;
-  let date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date) ?? official?.issued);
+    official?.status ?? facts.status ?? lookupAlias(fields, aliases.status);
+  let date = coerceEvidenceDate(
+    officialCardDate(record, bucket, official?.issued ?? facts.issued)
+  );
   const description = lookupAlias(fields, aliases.description);
   const actor =
     lookupAlias(fields, aliases.actor) ??
     official?.personnel[0]?.name ??
     official?.entity ??
+    facts.actor ??
+    facts.entity ??
     null;
 
   const hearingPeriod =
@@ -1725,7 +1735,8 @@ function normalizeBucketedRecord(
   let address = rawAddress && rawAddress === headline ? null : rawAddress;
   if (!address) address = indianaAtcAddress(record, leadAddress);
 
-  const kind = official?.licenseType ?? lookupAlias(fields, aliases.kind);
+  const kind =
+    official?.licenseType ?? facts.kind ?? lookupAlias(fields, aliases.kind);
   const kindIsDisposition = Boolean(kind && indianaAtcDispositionLabel(kind));
   const chips = compactRegulatoryChips([
     kind && !kindIsDisposition
@@ -1754,6 +1765,9 @@ function normalizeBucketedRecord(
       );
       return size ? { label: "Size", value: size } : null;
     })(),
+    facts.firstSales
+      ? { label: "First sales", value: formatDate(facts.firstSales) }
+      : null,
   ]);
 
   // Nothing worth a card — a bare `{found: true, freshness_state: "fresh"}`

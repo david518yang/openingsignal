@@ -53,6 +53,22 @@ describe("evidenceRecordIdentifier", () => {
     assert.equal(isPendingApplicationRecord(record), true);
   });
 
+  it("reads live TX/GA permit_or_license_number and skips a license_id GUID", () => {
+    assert.equal(
+      evidenceRecordIdentifier({
+        permit_or_license_number: "MB123456",
+        license_id: "2130e38f-adc2-406a-a1ac-f42e3d3e546f",
+      }),
+      "MB123456"
+    );
+    assert.equal(
+      evidenceRecordIdentifier({
+        license_id: "2130e38f-adc2-406a-a1ac-f42e3d3e546f",
+      }),
+      null
+    );
+  });
+
   it("reads an Indiana ATC permit_code", () => {
     assert.equal(
       evidenceRecordIdentifier({ permit_code: "RR2943552" }),

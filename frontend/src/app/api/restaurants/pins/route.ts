@@ -58,6 +58,7 @@ function normalizePinRow(row: any) {
       row.start_date ?? row.location_start_date ?? null,
     created_at: row.created_at ?? null,
     operational_status: row.operational_status ?? null,
+    opening_estimate_json: row.opening_estimate_json ?? null,
     signal_sos: row.signal_sos ?? null,
     signal_health_inspection: row.signal_health_inspection ?? null,
     signal_abc_license: row.signal_abc_license ?? null,

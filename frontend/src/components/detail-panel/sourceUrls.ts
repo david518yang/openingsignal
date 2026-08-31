@@ -240,6 +240,8 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
 
   // 1) If the record/raw_data carries a self-referential URL field, prefer it.
   const stored =
+    asString(record.source_record_url) ??
+    asString(record.detail_url) ??
     asString(record.url) ??
     asString(record.source_url) ??
     asString(record.source_portal_url);

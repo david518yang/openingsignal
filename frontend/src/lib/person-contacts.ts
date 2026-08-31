@@ -229,10 +229,16 @@ function nameIssue(rawName: string): ContactNormalizationIssue | null {
 }
 
 function readRawName(raw: Record<string, unknown>): string {
+  const firstLast = [raw.first_name, raw.last_name]
+    .map(compactString)
+    .filter(Boolean)
+    .join(" ");
   return (
     compactString(raw.name) ||
     compactString(raw.person_name) ||
-    compactString(raw.full_name)
+    compactString(raw.full_name) ||
+    firstLast ||
+    compactString(raw.contact_name)
   );
 }
 
@@ -420,12 +426,46 @@ export function mergePersonContacts(
 
 export function collectNormalizedPersonContacts(restaurant: {
   people?: unknown;
+  emails?: unknown;
+  phone_numbers?: unknown;
   evidence?: unknown;
 }): NormalizedPersonContact[] {
   const seeds: ContactSeed[] = [];
   for (const raw of safeJsonArray(restaurant.people)) {
     if (raw.is_outreach_contact === false) continue;
     seeds.push({ raw, source: "people" });
+  }
+
+  for (const raw of safeJsonArray(restaurant.emails)) {
+    const personName =
+      compactString(raw.person_name) ||
+      compactString(raw.person) ||
+      compactString(raw.name);
+    if (!personName) continue;
+    seeds.push({
+      raw: {
+        ...raw,
+        name: personName,
+        email: raw.email ?? raw.address ?? raw.email_address,
+      },
+      source: compactString(raw.source) || "emails",
+    });
+  }
+
+  for (const raw of safeJsonArray(restaurant.phone_numbers)) {
+    const personName =
+      compactString(raw.person_name) ||
+      compactString(raw.name) ||
+      compactString(raw.full_name);
+    if (!personName) continue;
+    seeds.push({
+      raw: {
+        ...raw,
+        name: personName,
+        phone: raw.phone ?? raw.phone_number ?? raw.number,
+      },
+      source: compactString(raw.source) || "phone_numbers",
+    });
   }
 
   const evidence = safeJsonRecord(restaurant.evidence);

@@ -139,6 +139,9 @@ export function getEvidenceSignals(restaurant: Restaurant): string[] {
     Boolean(
       restaurant.signal_building_permit ||
         asArray(evidence.building_permits).length > 0 ||
+        Boolean(evidence.atlanta_accela) ||
+        Boolean(evidence.dekalb_hansen_building_fs) ||
+        Boolean(evidence.dekalb_hansen_building_permits) ||
         toCleanString(openingEstimate.primary_basis)?.toLowerCase().includes("permit") ||
         tags.some((tag) => tag.includes("permit"))
     )
@@ -149,6 +152,7 @@ export function getEvidenceSignals(restaurant: Restaurant): string[] {
     Boolean(
       restaurant.signal_health_inspection ||
         evidence.health_inspection ||
+        evidence.ga_healthspace_inspections ||
         evidence.sb_county_official ||
         evidence.sd_county_deh_aca
     )
@@ -167,12 +171,18 @@ export function getEvidenceSignals(restaurant: Restaurant): string[] {
     Boolean(
       restaurant.signal_abc_license ||
         asArray(evidence.abc_licenses).length > 0 ||
+        Boolean(evidence.tx_tabc_license) ||
+        Boolean(evidence.tx_tabc_pending) ||
         asArray(restaurant.alcohol_license_details).length > 0
     )
   );
   add(
     "Business license",
-    Boolean(restaurant.signal_business_license || evidence.business_license)
+    Boolean(
+      restaurant.signal_business_license ||
+        evidence.business_license ||
+        evidence.tx_sales_tax
+    )
   );
   add("Google listing", isOfficialGoogleMapsRecord(asRecord(evidence.google_maps)));
   add("Yelp open match", isOfficialYelpRecord(asRecord(evidence.yelp_listing)));
@@ -349,10 +359,7 @@ export function buildEvidenceBackedSummary(
       abcLicense.applied_date ??
         abcLicense.application_date ??
         abcLicense.application_status_date ??
-        abcLicense.status_date ??
-        abcLicense.report_date ??
-        abcLicense.abc_export_report_date ??
-        abcLicense.collected_at
+        abcLicense.status_date
     );
     const dateClause = statusDate ? ` dated ${statusDate}` : "";
     const typeClause = licenseType ? ` for a ${licenseType}` : "";

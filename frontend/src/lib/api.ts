@@ -295,6 +295,7 @@ export interface RestaurantPin {
   location_start_date: string | null;
   created_at: string | null;
   operational_status: string | null;
+  opening_estimate_json?: OpeningEstimateJson | null;
   signal_sos?: string | boolean | null;
   signal_health_inspection?: string | boolean | null;
   signal_abc_license?: string | boolean | null;
