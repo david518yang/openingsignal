@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildToastMigrationProfileUpdates,
-  buildToastMigrationSourceRelease,
   escapeIlikeExact,
   isToastMigrationSourceEmail,
   normalizeToastMigrationEmail,
@@ -19,6 +18,7 @@ const ALLOWLISTED = [
   "keith.trigg@toasttab.com",
   "bradley.cline@toasttab.com",
   "carly.jimenez@toasttab.com",
+  "david518yang@gmail.com",
 ];
 
 describe("toast migration transfer helpers", () => {
@@ -28,6 +28,7 @@ describe("toast migration transfer helpers", () => {
       "ann.keenan@toasttab.com"
     );
     assert.equal(isToastMigrationSourceEmail("  JAKE.VALERI@TOASTTAB.COM "), true);
+    assert.equal(isToastMigrationSourceEmail("  DAVID518YANG@GMAIL.COM "), true);
     assert.equal(isToastMigrationSourceEmail("not-on-the-list@toasttab.com"), false);
     assert.equal(isToastMigrationSourceEmail("ann.keenan@gmail.com"), false);
     assert.equal(isToastMigrationSourceEmail(""), false);
@@ -115,19 +116,34 @@ describe("toast migration transfer helpers", () => {
     assert.equal(toastTransferGrantsMapAccess(updates), false);
   });
 
-  it("releases Stripe ids from the old profile after a copy", () => {
-    const release = buildToastMigrationSourceRelease({
-      stripe_customer_id: "cus_123",
-      stripe_subscription_id: "sub_123",
-    });
-    assert.deepEqual(release, {
-      subscription_status: "inactive",
-      stripe_customer_id: null,
-      stripe_subscription_id: null,
-    });
+  it("copies Stripe ids onto the new profile without clearing the source", () => {
+    const updates = buildToastMigrationProfileUpdates(
+      {
+        stripe_customer_id: "cus_123",
+        stripe_subscription_id: "sub_123",
+        subscription_status: "active",
+        tier: "max",
+      },
+      "2026-08-31T21:00:00.000Z"
+    );
+    assert.equal(updates.stripe_customer_id, "cus_123");
+    assert.equal(updates.stripe_subscription_id, "sub_123");
+    assert.equal(updates.subscription_status, "active");
   });
 
-  it("treats a second submit as already transferred after Stripe ids move", () => {
+  it("treats a second submit as already transferred when Stripe ids are shared", () => {
+    assert.equal(
+      toastTransferAlreadyApplied(
+        { user_id: "new", stripe_customer_id: "cus_123" },
+        {
+          user_id: "old",
+          stripe_customer_id: "cus_123",
+          stripe_subscription_id: "sub_123",
+          subscription_status: "active",
+        }
+      ),
+      true
+    );
     assert.equal(
       toastTransferAlreadyApplied(
         { user_id: "new", stripe_customer_id: "cus_123" },

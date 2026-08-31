@@ -15,6 +15,7 @@ const TOAST_MIGRATION_SOURCE_EMAILS = new Set([
   "keith.trigg@toasttab.com",
   "bradley.cline@toasttab.com",
   "carly.jimenez@toasttab.com",
+  "david518yang@gmail.com",
 ]);
 
 export const TOAST_MIGRATION_TRANSFER_ERROR =
@@ -131,21 +132,6 @@ export function toastTransferGrantsMapAccess(
   });
 }
 
-export function buildToastMigrationSourceRelease(
-  copied: Record<string, unknown>
-): Record<string, unknown> {
-  const release: Record<string, unknown> = {
-    subscription_status: "inactive",
-  };
-
-  if (copied.stripe_customer_id || copied.stripe_subscription_id) {
-    release.stripe_customer_id = null;
-    release.stripe_subscription_id = null;
-  }
-
-  return release;
-}
-
 export function toastTransferAlreadyApplied(
   current: ToastMigrationProfile | null | undefined,
   source: ToastMigrationProfile
@@ -165,7 +151,7 @@ export function toastTransferAlreadyApplied(
     return true;
   }
 
-  // Source Stripe ids are cleared after a successful copy; the new profile keeps them.
+  // Older transfers cleared source Stripe ids; still treat those as already applied.
   if (
     currentCustomer &&
     !sourceCustomer &&
