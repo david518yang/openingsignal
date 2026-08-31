@@ -360,6 +360,9 @@ const COMMON_NAME_ALIASES = [
   "company_name",
   "legal_name",
   "project_name",
+  "permit name",
+  "applicationName",
+  "application_name",
   "name",
   "title",
   "article_title",
@@ -369,9 +372,11 @@ const COMMON_NAME_ALIASES = [
 const BASE_ALIASES: BucketFieldAliases = {
   headline: COMMON_NAME_ALIASES,
   identifier: [
+    // Live TX/GA official rows stamp this before agency-specific spellings.
+    "permit_or_license_number",
+    "permit_number",
     "record_id",
     "record_number",
-    "permit_number",
     "permit__",
     "permit_code",
     "case_number",
@@ -384,13 +389,12 @@ const BASE_ALIASES: BucketFieldAliases = {
     // A pending application is numbered as an application, because the licence
     // it is applying for does not exist yet. Without these a bucketed card for
     // any agency that numbers this way drew no record number at all — NY SLA
-    // writes `application_id` on 879 prod rows. Kept last, so a granted record
-    // still leads with the number the agency actually issued.
+    // writes `application_id` on 879 prod rows. Kept after granted numbers.
     "application_id",
     "application_number",
     "app_number",
     "filing_number",
-    "permit_or_license_number",
+    "license_id",
     "organization_number",
     "rlps_id",
     "rlps id",
@@ -402,7 +406,7 @@ const BASE_ALIASES: BucketFieldAliases = {
   ],
   // `result` singular is Santa Clara County's inspection outcome column; only
   // the plural was listed, so every SCC inspection rendered without its result.
-  status: ["normalized_status", "status", "official_status", "permit_status", "license_status", "approval_status", "case_status", "record_status", "standing", "opening_status", "results", "result", "inspection_result", "action_status"],
+  status: ["normalized_status", "status", "official_status", "permit_status", "license_status", "approval_status", "case_status", "record_status", "statusDescription", "latest_status", "standing", "opening_status", "results", "result", "inspection_result", "action_status"],
   date: COMMON_DATE_ALIASES,
   // `opening_signal` is the backend's authored one-line summary of why the row
   // matters ("NYS SLA application received 2026-04-20; status: IntakeComplete").
@@ -441,6 +445,8 @@ const BASE_ALIASES: BucketFieldAliases = {
     "record_subtype",
     "permit_sub_type",
     "permit_type",
+    "permit name",
+    "OccupancyTypeDescription",
     "trade",
     "workclass",
     "company_type",
@@ -473,10 +479,12 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
       "application_date",
       "source_event_date",
       "date",
+      "hearing_period",
     ],
   },
   health_permit: {
     date: [
+      "issued_date",
       "last_inspection_date",
       "inspection_date",
       "latest_inspection_date",
@@ -498,7 +506,21 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     actorLabel: "Applicant",
   },
   business_license: {
-    date: ["issue_date", "date_issued", "license_start_date", "first_sale_date", "right_to_transact_date", "start_date", "applied_date", "application_date", "application_created_date", "source_event_date"],
+    // Permit / licence dates only. `outlet_first_sales_date` is a card fact,
+    // not a filing date and not an opening.
+    date: [
+      "outlet_permit_issue_date",
+      "issue_date",
+      "issued_date",
+      "date_issued",
+      "license_start_date",
+      "right_to_transact_date",
+      "start_date",
+      "applied_date",
+      "application_date",
+      "application_created_date",
+      "source_event_date",
+    ],
     actorLabel: "Owner",
   },
   economic_program: {
@@ -757,7 +779,7 @@ const DEPARTMENT_TOKENS = new Set([
   "accela", "aca", "portal", "directory", "news", "official", "grant", "award",
   "sales", "tax", "comptroller", "taxpayer", "healthspace",
   "locations", "minutes", "board", "record", "records", "public", "city",
-  "dev", "sos", "fbn", "v1", "v2",
+  "dev", "sos", "fbn", "v1", "v2", "pending", "inspection", "inspections",
 ]);
 
 /** How WE obtained the record. Never part of the agency's name, and a rep

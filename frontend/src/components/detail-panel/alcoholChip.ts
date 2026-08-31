@@ -136,6 +136,8 @@ export function alcoholChipStatus(
 function licenseNumberFrom(record: Json | null | undefined): string | null {
   if (!record) return null;
   for (const key of [
+    // Live TX TABC (`tx_tabc_license` / `tx_tabc_pending`) before CA/IN spellings.
+    "permit_or_license_number",
     "permit_code",
     "license_number",
     "file_number",
@@ -143,6 +145,8 @@ function licenseNumberFrom(record: Json | null | undefined): string | null {
     "record_number",
     "rlps id",
     "rlps_id",
+    "application_id",
+    "license_id",
   ] as const) {
     const value = firstChipField(record, [key]);
     if (value && !isRottingGuid(value)) return value;
@@ -207,6 +211,10 @@ export function alcoholChipFields(
     issued: firstChipField(record, [
       "issued",
       "issue_date",
+      "issued_date",
+      "issuedDateTime",
+      "outlet_permit_issue_date",
+      "source_event_date",
       "applied_date",
       "application_date",
       "date",

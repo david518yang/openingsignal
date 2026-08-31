@@ -92,6 +92,7 @@ const EDITORIAL_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 const URL_KEYS = [
+  "source_record_url",
   "url",
   "source_url",
   "detail_url",

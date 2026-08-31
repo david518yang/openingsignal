@@ -1655,6 +1655,7 @@ function lookupAlias(index: Map<string, unknown>, keys: string[]): string | null
 
 function bucketedRecordUrl(source: string, record: Record<string, unknown>): string | null {
   return resolvedPublicRecordUrl(baseSource(source), record, [
+    record.source_record_url,
     record.detail_url,
     record.source_url,
     record.url,
@@ -1764,6 +1765,9 @@ function normalizeBucketedRecord(
       );
       return size ? { label: "Size", value: size } : null;
     })(),
+    facts.firstSales
+      ? { label: "First sales", value: formatDate(facts.firstSales) }
+      : null,
   ]);
 
   // Nothing worth a card — a bare `{found: true, freshness_state: "fresh"}`

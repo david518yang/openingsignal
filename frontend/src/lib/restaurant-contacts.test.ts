@@ -110,7 +110,7 @@ describe("formatPhoneProvenance", () => {
     assert.equal(
       formatPhoneProvenance({
         number: "404-555-0104",
-        source: "fulton_healthspace",
+        source: "ga_healthspace_inspections",
       }),
       "HealthSpace"
     );
