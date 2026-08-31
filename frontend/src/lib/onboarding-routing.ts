@@ -3,6 +3,7 @@ import {
   hasCurrentPlanAccess,
   normalizePlanValue,
 } from "@/lib/plan-access";
+import { MIGRATION_SIGNUP_UTM_SOURCE } from "@/lib/signup-access";
 
 export interface OnboardingProfileSnapshot {
   tier?: string | null;
@@ -12,6 +13,7 @@ export interface OnboardingProfileSnapshot {
   subscription_status?: string | null;
   subscription_cancel_at?: string | null;
   map_access_granted_at?: string | null;
+  utm_source?: string | null;
 }
 
 export type OnboardingRedirectReason =
@@ -19,6 +21,7 @@ export type OnboardingRedirectReason =
   | "requires_profile"
   | "requires_onboarding"
   | "awaiting_first_newsletter"
+  | "awaiting_subscription_transfer"
   | "ready";
 
 export type OnboardingRedirectResult = {
@@ -26,11 +29,15 @@ export type OnboardingRedirectResult = {
     | "/onboarding/survey"
     | "/pricing"
     | "/welcome"
+    | "/migrate"
     | "/restaurantmap";
   reason: OnboardingRedirectReason;
 };
 
 export { hasActiveSubscriptionStatus };
+
+export const ONBOARDING_PROFILE_SELECT =
+  "tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at, utm_source";
 
 export function hasPaidAccess(
   profile: OnboardingProfileSnapshot | null | undefined
@@ -44,6 +51,15 @@ export function hasMapAccess(
   if (!profile) return false;
   if (normalizePlanValue(profile.tier) === "admin") return true;
   return Boolean(profile.map_access_granted_at);
+}
+
+export function isAccountMigrationProfile(
+  profile: OnboardingProfileSnapshot | null | undefined
+): boolean {
+  return (
+    typeof profile?.utm_source === "string" &&
+    profile.utm_source.trim().toLowerCase() === MIGRATION_SIGNUP_UTM_SOURCE
+  );
 }
 
 export function hasCompletedSurvey(industry: unknown): boolean {
@@ -75,8 +91,31 @@ export function hasCompletedTrialProfile(
 }
 
 export function getPostAuthRedirectResult(
-  profile: OnboardingProfileSnapshot | null | undefined
+  profile: OnboardingProfileSnapshot | null | undefined,
+  options?: { unlockReason?: string | null }
 ): OnboardingRedirectResult {
+  const migration =
+    options?.unlockReason === "migration" || isAccountMigrationProfile(profile);
+
+  if (migration) {
+    if (!hasPaidAccess(profile)) {
+      return {
+        destination: "/migrate",
+        reason: "awaiting_subscription_transfer",
+      };
+    }
+    if (!hasMapAccess(profile)) {
+      return {
+        destination: "/welcome",
+        reason: "awaiting_first_newsletter",
+      };
+    }
+    return {
+      destination: "/restaurantmap",
+      reason: "ready",
+    };
+  }
+
   if (!hasPaidAccess(profile)) {
     if (!hasCompletedTrialProfile(profile)) {
       return {
@@ -113,7 +152,8 @@ export function getPostAuthRedirectResult(
 }
 
 export function getPostAuthRedirect(
-  profile: OnboardingProfileSnapshot | null | undefined
-): "/onboarding/survey" | "/pricing" | "/welcome" | "/restaurantmap" {
-  return getPostAuthRedirectResult(profile).destination;
+  profile: OnboardingProfileSnapshot | null | undefined,
+  options?: { unlockReason?: string | null }
+): OnboardingRedirectResult["destination"] {
+  return getPostAuthRedirectResult(profile, options).destination;
 }

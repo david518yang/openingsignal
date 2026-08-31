@@ -20,7 +20,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
-import { getPostAuthRedirect } from "@/lib/onboarding-routing";
+import { getPostAuthRedirect, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 
 import Image from "next/image";
@@ -84,7 +84,7 @@ export function LoginForm({
 
         const { data: profile } = await supabase
           .from("profiles")
-          .select("tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at, subscription_cancel_at")
+          .select(ONBOARDING_PROFILE_SELECT)
           .eq("user_id", session.user.id)
           .single();
 

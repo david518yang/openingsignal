@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEMO_SIGNUP_UTM_SOURCE, resolveSignUpAccess } from "./signup-access";
+import {
+  DEMO_SIGNUP_UTM_SOURCE,
+  MIGRATION_SIGNUP_UTM_SOURCE,
+  isDemoSignupUtm,
+  isMigrationSignupParam,
+  isMigrationSignupUtm,
+  resolveSignUpAccess,
+} from "./signup-access";
 
 describe("resolveSignUpAccess", () => {
   it("denies open self-serve with no unlock params", () => {
@@ -10,11 +17,30 @@ describe("resolveSignUpAccess", () => {
     assert.equal(resolveSignUpAccess({ team: "foo" }), null);
   });
 
-  it("does not treat utm_source=demo as unlock", () => {
+  it("allows Matt demo UTM (case-insensitive) and stored demo unlock", () => {
     assert.equal(DEMO_SIGNUP_UTM_SOURCE, "demo");
-    assert.equal(resolveSignUpAccess({ utmSource: "demo" }), null);
-    assert.equal(resolveSignUpAccess({ utmSource: "Demo" }), null);
-    assert.equal(resolveSignUpAccess({ storedUnlock: "demo" }), null);
+    assert.equal(isDemoSignupUtm("demo"), true);
+    assert.equal(isDemoSignupUtm("Demo"), true);
+    assert.equal(isDemoSignupUtm("google"), false);
+    assert.equal(
+      resolveSignUpAccess({ utmSource: DEMO_SIGNUP_UTM_SOURCE }),
+      "demo"
+    );
+    assert.equal(resolveSignUpAccess({ utmSource: "Demo" }), "demo");
+    assert.equal(resolveSignUpAccess({ storedUnlock: "demo" }), "demo");
+  });
+
+  it("allows account-migration UTM, migrate param, and stored unlock", () => {
+    assert.equal(MIGRATION_SIGNUP_UTM_SOURCE, "migration");
+    assert.equal(isMigrationSignupUtm("migration"), true);
+    assert.equal(isMigrationSignupParam("1"), true);
+    assert.equal(isMigrationSignupParam("account"), true);
+    assert.equal(
+      resolveSignUpAccess({ utmSource: MIGRATION_SIGNUP_UTM_SOURCE }),
+      "migration"
+    );
+    assert.equal(resolveSignUpAccess({ migrate: "1" }), "migration");
+    assert.equal(resolveSignUpAccess({ storedUnlock: "migration" }), "migration");
   });
 
   it("allows a real team UUID, not ?team=foo", () => {
@@ -24,7 +50,7 @@ describe("resolveSignUpAccess", () => {
     );
   });
 
-  it("allows an admin-issued demo token, not a marketing UTM", () => {
+  it("allows an optional leftover demo token in addition to the UTM link", () => {
     assert.equal(
       resolveSignUpAccess({ demo: "abcd1234abcd1234abcd1234abcd1234" }),
       "demo"
@@ -44,6 +70,7 @@ describe("resolveSignUpAccess", () => {
       resolveSignUpAccess({
         team: "2f1b0a6e-1c2d-4e5f-8a9b-0c1d2e3f4a5b",
         demo: "abcd1234abcd1234abcd1234abcd1234",
+        utmSource: "demo",
         ref: "abcd1234abcd1234",
       }),
       "team"

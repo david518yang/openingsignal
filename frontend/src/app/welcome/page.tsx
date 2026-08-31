@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useRouter } from "next/navigation";
-import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
+import { getPostAuthRedirectResult, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 function WelcomeContent() {
@@ -30,7 +30,7 @@ function WelcomeContent() {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("tier, team_id, industry, zipcodes, subscription_status, map_access_granted_at, subscription_cancel_at")
+        .select(ONBOARDING_PROFILE_SELECT)
         .eq("user_id", session.user.id)
         .single();
 

@@ -29,13 +29,18 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 export function SignUpForm({
   className,
+  variant = "default",
   ...props
-}: React.ComponentPropsWithoutRef<"div">) {
+}: React.ComponentPropsWithoutRef<"div"> & {
+  variant?: "default" | "migration";
+}) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isMigration = variant === "migration";
+  const nextHref = isMigration ? "/migrate" : "/onboarding/survey";
 
   // Prefill the email a visitor already gave us in the pre-signup survey.
   useEffect(() => {
@@ -44,7 +49,7 @@ export function SignUpForm({
       setEmail((current) => current || draftEmail);
     }
   }, []);
-  const onboardingHref = "/onboarding/survey";
+  const onboardingHref = nextHref;
 
   useTrackOnMount("Signup Form Viewed");
 
@@ -120,10 +125,12 @@ export function SignUpForm({
       <Card className="border-warm-border bg-warm-raised shadow-raised">
         <CardHeader className="space-y-1 px-5 pb-4 pt-5 text-center sm:px-6 sm:pt-6">
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
-            Create an account
+            {isMigration ? "Create your new account" : "Create an account"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Use the email from your invite. Google cannot create a new account.
+            {isMigration
+              ? "Use a new email — not the Toast Tab Google login. We'll move your subscription onto this account shortly."
+              : "Use the email from your invite. Google cannot create a new account."}
           </p>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
@@ -180,15 +187,19 @@ export function SignUpForm({
                 <Link href="/sign-in" className="underline underline-offset-4">
                   Sign in
                 </Link>
-                {" · "}
-                <a
-                  href={CALENDLY_DEMO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-4"
-                >
-                  Book a demo
-                </a>
+                {isMigration ? null : (
+                  <>
+                    {" · "}
+                    <a
+                      href={CALENDLY_DEMO_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-4"
+                    >
+                      Book a demo
+                    </a>
+                  </>
+                )}
               </div>
             </div>
           </form>

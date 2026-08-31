@@ -107,6 +107,24 @@ async function userHasAttributedReferral(
   return referralIsServerInvite(data, userId);
 }
 
+export async function stampDemoCompletedOnProfile(options: {
+  serviceClient: SupabaseClient;
+  userId: string;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  const { error } = await options.serviceClient
+    .from("profiles")
+    .update({
+      demo_completed: true,
+      demo_completed_at: now,
+    })
+    .eq("user_id", options.userId);
+
+  if (error) {
+    console.error("Failed to stamp profile.demo_completed:", error);
+  }
+}
+
 export async function applyDemoCompletedToProfile(options: {
   serviceClient: SupabaseClient;
   userId: string;

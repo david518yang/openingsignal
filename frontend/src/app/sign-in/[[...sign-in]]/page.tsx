@@ -1,7 +1,7 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
+import { getPostAuthRedirectResult, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -48,9 +48,7 @@ export default function SignInPage() {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select(
-        "tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at, subscription_cancel_at"
-      )
+      .select(ONBOARDING_PROFILE_SELECT)
       .eq("user_id", session.user.id)
       .single();
 

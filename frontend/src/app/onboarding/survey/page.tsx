@@ -29,6 +29,7 @@ import {
   getPostAuthRedirect,
   hasCompletedTrialProfile,
   hasPaidAccess,
+  isAccountMigrationProfile,
 } from "@/lib/onboarding-routing";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import {
@@ -403,7 +404,7 @@ function SurveyContent() {
         supabase
           .from("profiles")
           .select(
-            "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes",
+            "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes, utm_source",
           )
           .eq("user_id", session.user.id)
           .maybeSingle(),
@@ -419,6 +420,11 @@ function SurveyContent() {
 
       setHasActiveAccess(paidAccess);
       setIsDirectCheckout(profile?.unlimited_zipcodes === true);
+
+      if (isAccountMigrationProfile(profile)) {
+        router.replace(getPostAuthRedirect(profile));
+        return;
+      }
 
       if (profileComplete) {
         // Never let a leftover pre-signup draft overwrite answers a user

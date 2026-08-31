@@ -22,4 +22,41 @@ describe("getPostAuthRedirect", () => {
       "/onboarding/survey"
     );
   });
+
+  it("holds unpaid migration accounts on /migrate and skips the survey", () => {
+    assert.equal(
+      getPostAuthRedirect({
+        subscription_status: "inactive",
+        utm_source: "migration",
+      }),
+      "/migrate"
+    );
+    assert.equal(
+      getPostAuthRedirect(
+        { subscription_status: "inactive" },
+        { unlockReason: "migration" }
+      ),
+      "/migrate"
+    );
+  });
+
+  it("skips the survey for paid migration accounts", () => {
+    assert.equal(
+      getPostAuthRedirect({
+        tier: "max",
+        subscription_status: "active",
+        utm_source: "migration",
+      }),
+      "/welcome"
+    );
+    assert.equal(
+      getPostAuthRedirect({
+        tier: "max",
+        subscription_status: "active",
+        map_access_granted_at: "2026-08-01T00:00:00Z",
+        utm_source: "migration",
+      }),
+      "/restaurantmap"
+    );
+  });
 });

@@ -3,6 +3,7 @@
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   getPostAuthRedirectResult,
+  ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -85,6 +86,7 @@ export default function RestaurantMapGuard() {
       zipcodes?: unknown;
       subscription_status?: string | null;
       map_access_granted_at?: string | null;
+      utm_source?: string | null;
     } | null;
   };
 
@@ -134,7 +136,7 @@ export default function RestaurantMapGuard() {
           // Get user data from profiles table
           const { data: profile, error } = await supabase
             .from("profiles")
-            .select("tier, team_id, industry, zipcodes, subscription_status, map_access_granted_at, subscription_cancel_at")
+            .select(ONBOARDING_PROFILE_SELECT)
             .eq("user_id", session.user.id)
             .single();
 
@@ -231,6 +233,7 @@ export default function RestaurantMapGuard() {
             zipcodes: payload.new?.zipcodes,
             subscription_status: payload.new?.subscription_status,
             map_access_granted_at: payload.new?.map_access_granted_at,
+            utm_source: payload.new?.utm_source,
           }).destination;
 
           if (redirect !== "/restaurantmap") {

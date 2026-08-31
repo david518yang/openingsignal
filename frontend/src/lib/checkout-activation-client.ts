@@ -1,6 +1,7 @@
 import {
   getPostAuthRedirectResult,
   hasCompletedTrialProfile,
+  isAccountMigrationProfile,
 } from "@/lib/onboarding-routing";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -14,9 +15,14 @@ function buildCheckoutActivationDestination(
     subscription_status?: string | null;
     map_access_granted_at?: string | null;
     unlimited_zipcodes?: boolean | null;
+    utm_source?: string | null;
   } | null,
   tier: string | null | undefined
 ) {
+  if (isAccountMigrationProfile(profile)) {
+    return getPostAuthRedirectResult(profile).destination;
+  }
+
   const isDirectCheckout = profile?.unlimited_zipcodes === true;
 
   if (!hasCompletedTrialProfile(profile)) {
@@ -82,7 +88,7 @@ export async function linkCheckoutAndRedirect(
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at, unlimited_zipcodes"
+      "tier, team_id, zipcodes, industry, subscription_status, map_access_granted_at, unlimited_zipcodes, utm_source"
     )
     .eq("user_id", session.user.id)
     .maybeSingle();

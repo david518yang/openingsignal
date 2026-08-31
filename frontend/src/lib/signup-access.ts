@@ -2,52 +2,83 @@ import { isReferralToken } from "./referrals";
 import { isDemoAccessToken, isTeamInviteId } from "./checkout-eligibility";
 
 /**
- * Attribution-only UTM from older Matt demo links.
- * Never treat this as signup unlock or demo_completed.
+ * Matt's reusable post-demo share link uses this utm_source to unlock /sign-up.
+ * Example: /sign-up?utm_source=demo&utm_medium=sales&utm_campaign=matt_demo
  */
 export const DEMO_SIGNUP_UTM_SOURCE = "demo";
+
+/**
+ * Account-migration share link. Skips the onboarding survey so a paid
+ * subscription can be copied onto the new profile.
+ * Example: /migrate or /sign-up?utm_source=migration
+ */
+export const MIGRATION_SIGNUP_UTM_SOURCE = "migration";
+
+/** Mixpanel first-touch attribution; used as a fallback after email confirm. */
+const ATTRIBUTION_STORAGE_KEY = "os_attribution";
 
 /** sessionStorage key so unlock tokens survive captureSource stripping `ref`. */
 export const SIGNUP_UNLOCK_STORAGE_KEY = "os_signup_unlock";
 export const SIGNUP_TOKENS_STORAGE_KEY = "os_signup_tokens";
 
-export type SignUpUnlockReason = "team" | "demo" | "referral";
+export type SignUpUnlockReason = "team" | "demo" | "referral" | "migration";
 
 export type SignUpTokens = {
   team?: string | null;
   ref?: string | null;
   demo?: string | null;
+  utmSource?: string | null;
+  migrate?: string | null;
 };
 
 function normalized(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
+export function isDemoSignupUtm(value: unknown): boolean {
+  return normalized(value) === DEMO_SIGNUP_UTM_SOURCE;
+}
+
+export function isMigrationSignupUtm(value: unknown): boolean {
+  return normalized(value) === MIGRATION_SIGNUP_UTM_SOURCE;
+}
+
+export function isMigrationSignupParam(value: unknown): boolean {
+  const v = normalized(value);
+  return v === "1" || v === "true" || v === "account" || v === "migration";
+}
+
 /**
  * Format-only client hint. Public self-serve is closed.
  *
- * This is NOT the security gate. `/api/signup/access` and checkout
- * eligibility verify tokens against the database.
+ * Team IDs and referral tokens are still verified by `/api/signup/access`.
+ * Matt's reusable `utm_source=demo` link and the `/migrate` account-transfer
+ * link are shareable unlocks — they are not stored in the database.
  *
  * Unlock candidates:
  * - team invite UUID (`?team=`)
- * - admin-issued demo token (`?demo=` 32-hex) — NOT `utm_source=demo`
+ * - Matt's post-demo link (`?utm_source=demo`)
+ * - account migration (`/migrate`, `?utm_source=migration`, or `?migrate=1`)
  * - referral invite (`?ref=` 16-hex)
+ * - optional leftover admin demo token (`?demo=` 32-hex)
  */
 export function resolveSignUpAccess(input: {
   team?: string | null;
   utmSource?: string | null;
   ref?: string | null;
   demo?: string | null;
+  migrate?: string | null;
   storedUnlock?: string | null;
 }): SignUpUnlockReason | null {
-  void input.utmSource;
-
   if (isTeamInviteId(input.team)) {
     return "team";
   }
 
-  if (isDemoAccessToken(input.demo)) {
+  if (isMigrationSignupUtm(input.utmSource) || isMigrationSignupParam(input.migrate)) {
+    return "migration";
+  }
+
+  if (isDemoSignupUtm(input.utmSource) || isDemoAccessToken(input.demo)) {
     return "demo";
   }
 
@@ -56,8 +87,12 @@ export function resolveSignUpAccess(input: {
   }
 
   const stored = normalized(input.storedUnlock);
-  // Legacy sessionStorage "demo" from utm_source=demo is no longer a gate.
-  if (stored === "team" || stored === "referral") {
+  if (
+    stored === "team" ||
+    stored === "demo" ||
+    stored === "referral" ||
+    stored === "migration"
+  ) {
     return stored;
   }
 
@@ -73,6 +108,8 @@ export function captureSignUpTokensFromWindow(): SignUpTokens {
     team: params.get("team") || stored.team || null,
     ref: params.get("ref") || stored.ref || null,
     demo: params.get("demo") || stored.demo || null,
+    utmSource: params.get("utm_source") || stored.utmSource || null,
+    migrate: params.get("migrate") || stored.migrate || null,
   };
 
   rememberSignUpTokens(tokens);
@@ -89,8 +126,10 @@ export function captureSignUpUnlockFromWindow(): SignUpUnlockReason | null {
   const tokens = captureSignUpTokensFromWindow();
   const reason = resolveSignUpAccess({
     team: tokens.team,
+    utmSource: tokens.utmSource,
     ref: tokens.ref,
     demo: tokens.demo,
+    migrate: tokens.migrate,
     storedUnlock: readSignUpUnlock(),
   });
 
@@ -99,6 +138,50 @@ export function captureSignUpUnlockFromWindow(): SignUpUnlockReason | null {
   }
 
   return reason;
+}
+
+/**
+ * Unlock reason for this browser after the query string may already be gone
+ * (email confirmation, later init-profile calls).
+ */
+export function readReusableSignupUnlockFromClient(): SignUpUnlockReason | null {
+  if (typeof window === "undefined") return null;
+
+  const stored = normalized(readSignUpUnlock());
+  if (stored === "demo" || stored === "migration") {
+    return stored;
+  }
+
+  const tokens = readSignUpTokens();
+  const fromTokens = resolveSignUpAccess(tokens);
+  if (fromTokens === "demo" || fromTokens === "migration") {
+    return fromTokens;
+  }
+
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = resolveSignUpAccess({
+      utmSource: params.get("utm_source"),
+      migrate: params.get("migrate"),
+    });
+    if (fromUrl === "demo" || fromUrl === "migration") {
+      return fromUrl;
+    }
+  } catch {
+    // Ignore malformed URLs.
+  }
+
+  try {
+    const raw = localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
+    if (!raw) return null;
+    const attribution = JSON.parse(raw) as { utm_source?: unknown };
+    if (isMigrationSignupUtm(attribution.utm_source)) return "migration";
+    if (isDemoSignupUtm(attribution.utm_source)) return "demo";
+  } catch {
+    return null;
+  }
+
+  return null;
 }
 
 export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {

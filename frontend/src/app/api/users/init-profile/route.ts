@@ -1,9 +1,67 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   createServerClient,
   createServiceRoleClient,
 } from "@/lib/supabase-server";
-import { applyDemoCompletedToProfile } from "@/lib/checkout-eligibility-server";
+import {
+  applyDemoCompletedToProfile,
+  stampDemoCompletedOnProfile,
+} from "@/lib/checkout-eligibility-server";
+import {
+  MIGRATION_SIGNUP_UTM_SOURCE,
+  type SignUpUnlockReason,
+} from "@/lib/signup-access";
+
+function normalizeSignupUnlock(value: unknown): SignUpUnlockReason | null {
+  if (typeof value !== "string") return null;
+  const unlock = value.trim().toLowerCase();
+  if (
+    unlock === "demo" ||
+    unlock === "migration" ||
+    unlock === "team" ||
+    unlock === "referral"
+  ) {
+    return unlock;
+  }
+  return null;
+}
+
+async function applySignupUnlockToProfile(options: {
+  profileClient: SupabaseClient;
+  userId: string;
+  email: string | null;
+  signupUnlock: SignUpUnlockReason | null;
+}) {
+  if (options.signupUnlock === "demo") {
+    await stampDemoCompletedOnProfile({
+      serviceClient: options.profileClient,
+      userId: options.userId,
+    });
+    return;
+  }
+
+  if (options.signupUnlock === "migration") {
+    const { error } = await options.profileClient
+      .from("profiles")
+      .update({
+        utm_source: MIGRATION_SIGNUP_UTM_SOURCE,
+        utm_medium: "email",
+        utm_campaign: "account_transfer",
+      })
+      .eq("user_id", options.userId);
+    if (error) {
+      console.warn("Profile init could not stamp migration source:", error);
+    }
+    return;
+  }
+
+  await applyDemoCompletedToProfile({
+    serviceClient: options.profileClient,
+    userId: options.userId,
+    email: options.email,
+  });
+}
 
 function isMissingProfileValue(value: unknown) {
   return typeof value !== "string" || value.trim().length === 0;
@@ -36,6 +94,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const userId = body?.user_id as string | undefined;
     const email = body?.email as string | undefined;
+    const signupUnlock = normalizeSignupUnlock(body?.signup_unlock);
 
     if (!userId) {
       return NextResponse.json(
@@ -73,23 +132,35 @@ export async function POST(req: NextRequest) {
     }
 
     if (!existingProfile) {
+      const now = new Date().toISOString();
       const { error: insertError } = await profileClient.from("profiles").insert({
         user_id: userId,
         email: profileEmail,
         tier: "free",
         subscription_status: "inactive",
+        ...(signupUnlock === "demo"
+          ? { demo_completed: true, demo_completed_at: now }
+          : {}),
+        ...(signupUnlock === "migration"
+          ? {
+              utm_source: MIGRATION_SIGNUP_UTM_SOURCE,
+              utm_medium: "email",
+              utm_campaign: "account_transfer",
+            }
+          : {}),
       });
 
       if (insertError) {
         if (insertError.code === "23505") {
           try {
-            await applyDemoCompletedToProfile({
-              serviceClient: profileClient,
+            await applySignupUnlockToProfile({
+              profileClient,
               userId,
               email: profileEmail,
+              signupUnlock,
             });
           } catch {
-            // Profile exists; demo stamp is best-effort.
+            // Profile exists; unlock stamp is best-effort.
           }
           return NextResponse.json({ success: true });
         }
@@ -98,13 +169,14 @@ export async function POST(req: NextRequest) {
       }
 
       try {
-        await applyDemoCompletedToProfile({
-          serviceClient: profileClient,
+        await applySignupUnlockToProfile({
+          profileClient,
           userId,
           email: profileEmail,
+          signupUnlock,
         });
       } catch (demoError) {
-        console.warn("Profile init could not stamp demo_completed:", demoError);
+        console.warn("Profile init could not stamp signup unlock:", demoError);
       }
 
       return NextResponse.json({ success: true });
@@ -138,13 +210,14 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      await applyDemoCompletedToProfile({
-        serviceClient: profileClient,
+      await applySignupUnlockToProfile({
+        profileClient,
         userId,
         email: profileEmail,
+        signupUnlock,
       });
     } catch (demoError) {
-      console.warn("Profile init could not stamp demo_completed:", demoError);
+      console.warn("Profile init could not stamp signup unlock:", demoError);
     }
 
     return NextResponse.json({ success: true });
