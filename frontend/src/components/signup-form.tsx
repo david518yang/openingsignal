@@ -171,7 +171,7 @@ export function SignUpForm({
   };
 
   const subtitle = isMigration
-    ? "Create a new account with email or Google — not the Toast Tab login. We'll move your subscription onto this account shortly."
+    ? null
     : allowGoogle
       ? "Create an account with email or Google."
       : "Use the email from your invite. Google cannot create a new account.";
@@ -183,7 +183,9 @@ export function SignUpForm({
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
             {isMigration ? "Create your new account" : "Create an account"}
           </h1>
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
+          {subtitle ? (
+            <p className="text-sm text-muted-foreground">{subtitle}</p>
+          ) : null}
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailSignUp}>
