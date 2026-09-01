@@ -3,6 +3,7 @@ import {
   collectNormalizedPersonContacts,
   normalizePersonContact,
 } from "@/lib/person-contacts";
+import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
 
 export interface Person {
   name: string;
@@ -102,14 +103,30 @@ export function getPrimaryPhone(person: Person): string | null {
   return null;
 }
 
+function displayPersonRole(role: string): string | null {
+  const trimmed = role.replace(/\s+/g, " ").trim();
+  if (!trimmed) return null;
+  if (isPipelineSourceSlug(trimmed)) return null;
+  if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(trimmed)) return null;
+  return trimmed.replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function normalizePersonRole(person: Person): string[] {
-  if (person.roles && person.roles.length > 0) {
-    return person.roles;
+  const raw = [
+    ...(Array.isArray(person.roles) ? person.roles : []),
+    person.role,
+  ].filter((role): role is string => typeof role === "string");
+  const seen = new Set<string>();
+  const roles: string[] = [];
+  for (const role of raw) {
+    const display = displayPersonRole(role);
+    if (!display) continue;
+    const key = display.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    roles.push(display);
   }
-  if (person.role) {
-    return [person.role];
-  }
-  return ["Contact"];
+  return roles.length ? roles : ["Contact"];
 }
 
 export function getInitials(name: string): string {

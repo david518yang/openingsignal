@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  applyMapsWebsiteToWebPresence,
   firstPartyWebsiteFromMapsRecord,
   getLeadTopLinks,
 } from "@/lib/lead-links";
@@ -137,6 +138,38 @@ test("an unverified Maps row is not a website source", () => {
     },
   });
   assert.deepEqual(links, []);
+});
+
+test("reads official_website when it is a nested { url } object", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      web_presence: { official_website: { url: "https://nested-official.example/" } },
+    },
+  });
+  assert.equal(links[0].domain, "nested-official.example");
+});
+
+test("copies a verified Maps website onto web_presence.official_website", () => {
+  const evidence = applyMapsWebsiteToWebPresence({
+    google_maps: {
+      place_id: "ChIJexample",
+      website: "https://first-party.example/",
+    },
+  });
+  const official = evidence?.web_presence as { official_website?: { url?: string } };
+  assert.equal(official?.official_website?.url, "https://first-party.example/");
+});
+
+test("does not overwrite an existing official website with the Maps copy", () => {
+  const evidence = applyMapsWebsiteToWebPresence({
+    web_presence: { official_website: { url: "https://official.example/" } },
+    google_maps: {
+      place_id: "ChIJexample",
+      website: "https://maps-copy.example/",
+    },
+  });
+  const official = evidence?.web_presence as { official_website?: { url?: string } };
+  assert.equal(official?.official_website?.url, "https://official.example/");
 });
 
 test("web_presence official site still outranks the Maps website", () => {

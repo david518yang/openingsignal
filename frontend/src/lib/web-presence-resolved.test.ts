@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  resolveLeadInstagram,
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
 } from "@/lib/web-presence-resolved";
@@ -116,5 +117,30 @@ describe("resolvedInstagramProfile", () => {
       null
     );
     assert.equal(resolvedInstagramProfile({}), null);
+  });
+});
+
+describe("resolveLeadInstagram", () => {
+  test("uses the restaurants_prod handle column", () => {
+    const profile = resolveLeadInstagram({
+      instagram_handle: "bodegabaratl",
+      instagram_url: "https://www.instagram.com/bodegabaratl/",
+    });
+    assert.deepEqual(profile, {
+      url: "https://www.instagram.com/bodegabaratl/",
+      handle: "@bodegabaratl",
+    });
+  });
+
+  test("falls back to web_presence when the handle column is missing", () => {
+    const profile = resolveLeadInstagram({
+      evidence: {
+        web_presence: {
+          best_instagram_url: "https://www.instagram.com/bodegabaratl/",
+          best_instagram_handle: "bodegabaratl",
+        },
+      },
+    });
+    assert.equal(profile?.handle, "@bodegabaratl");
   });
 });

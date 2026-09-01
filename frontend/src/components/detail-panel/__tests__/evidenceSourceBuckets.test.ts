@@ -7,6 +7,7 @@ import {
   coerceEvidenceDate,
   bucketForSource,
   collectBucketRecords,
+  departmentLabelForSource,
   lookupAliasRaw,
   lowercaseFieldIndex,
   portalLabel,
@@ -249,10 +250,25 @@ describe("portalLabel", () => {
       "Dekalb Hansen Building Permit"
     );
     assert.equal(portalLabel("atlanta_accela"), "Atlanta Building Permit");
-    assert.equal(portalLabel("tx_tabc_license"), "TX Alcohol License");
-    assert.equal(portalLabel("tx_tabc_pending"), "TX Alcohol License");
+    assert.equal(portalLabel("tx_tabc_license"), "TX Liquor License");
+    assert.equal(portalLabel("tx_tabc_pending"), "TX Liquor License");
     assert.equal(portalLabel("ga_healthspace_inspections"), "GA Health Department");
-    assert.equal(portalLabel("tx_sales_tax"), "TX Business License");
+    assert.equal(portalLabel("tx_sales_tax"), "TX Sales Tax");
+  });
+});
+
+describe("departmentLabelForSource", () => {
+  test("Hansen and Accela chip as Building Permit, never Public Record", () => {
+    assert.equal(departmentLabelForSource("dekalb_hansen_building_fs"), "Building Permit");
+    assert.equal(departmentLabelForSource("dekalb_hansen_building_permits"), "Building Permit");
+    assert.equal(departmentLabelForSource("atlanta_accela"), "Building Permit");
+    assert.notEqual(departmentLabelForSource("dekalb_hansen_building_fs"), "Public Record");
+  });
+
+  test("TABC chips as Liquor License and sales tax as Sales Tax", () => {
+    assert.equal(departmentLabelForSource("tx_tabc_license"), "Liquor License");
+    assert.equal(departmentLabelForSource("tx_tabc_pending"), "Liquor License");
+    assert.equal(departmentLabelForSource("tx_sales_tax"), "Sales Tax");
   });
 });
 

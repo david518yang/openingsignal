@@ -47,7 +47,23 @@ const RESTAURANT_BASE_COLUMNS = [
   "display_metadata_at",
 ];
 
-export const RESTAURANT_LIST_SELECT = RESTAURANT_BASE_COLUMNS.join(", ");
+/** Columns the detail panel needs beyond the list card. Instagram lives on
+ *  `restaurants_prod`, not in evidence — omitting `instagram_handle` made
+ *  DetailPanelInstagram return null even when the handle was stored. */
+const RESTAURANT_DETAIL_EXTRA_COLUMNS = [
+  "instagram_handle",
+  "instagram_url",
+  "instagram_handle_source",
+  "instagram_handle_verified_at",
+];
+
+export const RESTAURANT_LIST_COLUMNS = RESTAURANT_BASE_COLUMNS;
+export const RESTAURANT_DETAIL_COLUMNS = [
+  ...RESTAURANT_BASE_COLUMNS,
+  ...RESTAURANT_DETAIL_EXTRA_COLUMNS,
+];
+
+export const RESTAURANT_LIST_SELECT = RESTAURANT_LIST_COLUMNS.join(", ");
 
 export const RESTAURANT_PIN_SELECT = [
   "id",
@@ -81,4 +97,4 @@ export const RESTAURANT_PIN_SELECT = [
   "address_details",
 ].join(", ");
 
-export const RESTAURANT_DETAIL_SELECT = RESTAURANT_BASE_COLUMNS.join(", ");
+export const RESTAURANT_DETAIL_SELECT = RESTAURANT_DETAIL_COLUMNS.join(", ");

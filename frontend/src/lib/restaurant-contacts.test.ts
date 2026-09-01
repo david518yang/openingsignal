@@ -5,6 +5,7 @@ import {
   formatContactProvenance,
   formatPhoneProvenance,
   humanizeContactSourceLabel,
+  isPipelineSourceSlug,
   isSyntheticWebCheckSource,
 } from "@/lib/restaurant-contacts";
 
@@ -35,6 +36,22 @@ describe("humanizeContactSourceLabel", () => {
 
   test("still humanizes ordinary pipeline identifiers", () => {
     assert.equal(humanizeContactSourceLabel("google_maps"), "Google maps");
+  });
+
+  test("does not title-case discovery slugs like atlanta_metro_preopen_sources_v1", () => {
+    assert.equal(isPipelineSourceSlug("atlanta_metro_preopen_sources_v1"), true);
+    assert.equal(humanizeContactSourceLabel("atlanta_metro_preopen_sources_v1"), null);
+    assert.equal(
+      formatContactProvenance({ source: "atlanta_metro_preopen_sources_v1" }),
+      null
+    );
+    assert.equal(
+      formatPhoneProvenance({
+        number: "404-555-0199",
+        source: "atlanta_metro_preopen_sources_v1",
+      }),
+      null
+    );
   });
 });
 

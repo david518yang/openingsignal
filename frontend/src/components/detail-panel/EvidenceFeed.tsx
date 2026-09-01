@@ -59,7 +59,7 @@ import {
   lookupAliasRaw,
   lowercaseFieldIndex,
   portalLabel,
-  BUCKET_LABEL,
+  departmentLabelForSource,
   type EvidenceBucket,
 } from "./evidenceSourceBuckets";
 import { isOfficialTimelineBucket } from "./evidenceTimeline";
@@ -1685,7 +1685,7 @@ function normalizeBucketedRecord(
   // The card is titled by department ("Building Permit"), not by city. The
   // jurisdiction belongs on the portal link, where it tells the reader where
   // the record actually lives.
-  const title = BUCKET_LABEL[bucket];
+  const title = departmentLabelForSource(source);
   const portal = portalLabel(source, record, recordUrl);
 
   const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
@@ -6281,6 +6281,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // other spelling is absent.
     const wpHasWebsite =
       typeof webPresence.has_website === "string" ? webPresence.has_website : null;
+    const mapsWebsite = firstPartyWebsiteFromMapsRecord(
+      toRecordValue(evidence.google_maps) ?? {}
+    );
     const wpWebsiteRaw =
       webPresence.official_website?.url ??
       webPresence.website_url ??
@@ -6290,7 +6293,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       // Search-lane fields (`best_website_url` re-checked plus
       // `website_candidates`) — the card must not stay silent while the
       // payload holds an already-resolved website.
-      resolvedWebsiteUrl(webPresence);
+      resolvedWebsiteUrl(webPresence) ??
+      mapsWebsite;
     const wpWebsite = typeof wpWebsiteRaw === "string" && wpWebsiteRaw.includes(".") ? wpWebsiteRaw : null;
     // `social_urls_found` (a flat URL list) is the newer shape; `social_media`
     // (a keyed map) is the older one. Normalize the list into the map the card

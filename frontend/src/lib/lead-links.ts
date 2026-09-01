@@ -186,9 +186,13 @@ export function getLeadTopLinks(
 
     if (base === "web_presence") {
       const official =
-        normalizeUrl(record.best_website_url) ??
-        normalizeUrl(record.official_website) ??
-        normalizeUrl(record.website_url);
+        websiteUrlFromValue(record.best_website_url) ??
+        websiteUrlFromValue(record.official_website) ??
+        websiteUrlFromValue(record.website_url) ??
+        websiteUrlFromValue(record.website) ??
+        (typeof record.has_website === "string"
+          ? normalizeUrl(record.has_website)
+          : null);
       if (official) {
         // The resolved official site outranks anything the search pass kept.
         candidates.push({ url: official, title: null, score: 1 });
@@ -222,4 +226,37 @@ export function getLeadTopLinks(
   }
 
   return links;
+}
+
+/**
+ * When a verified Maps place has a first-party website and web_presence has
+ * none, copy it onto `official_website` so the web-presence card and top
+ * links read the same field.
+ */
+export function applyMapsWebsiteToWebPresence(
+  evidence: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  if (!evidence) return evidence ?? null;
+  const mapsWebsite = firstPartyWebsiteFromMapsRecord(asRecord(evidence.google_maps));
+  if (!mapsWebsite) return evidence;
+
+  const existing = asRecord(evidence.web_presence);
+  const already =
+    websiteUrlFromValue(existing.best_website_url) ??
+    websiteUrlFromValue(existing.official_website) ??
+    websiteUrlFromValue(existing.website_url) ??
+    websiteUrlFromValue(existing.website) ??
+    (typeof existing.has_website === "string"
+      ? normalizeUrl(existing.has_website)
+      : null);
+  if (already) return evidence;
+
+  return {
+    ...evidence,
+    web_presence: {
+      ...existing,
+      official_website: { url: mapsWebsite, title: "Official Website" },
+      best_website_url: mapsWebsite,
+    },
+  };
 }

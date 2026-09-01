@@ -49,6 +49,25 @@ export function isSyntheticWebCheckSource(value: unknown): boolean {
   return normalized === "web_check" || normalized.startsWith("web_check_");
 }
 
+/**
+ * Discovery / overlay identifiers. Title-casing them produced customer copy
+ * like "Atlanta Metro Preopen Sources V1". Named portals stay mapped; these
+ * slugs are not a place a rep can visit.
+ */
+export function isPipelineSourceSlug(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+  if (!normalized) return false;
+  if (isSyntheticWebCheckSource(normalized)) return true;
+  if (/preopen_sources|_sources_v\d+$/.test(normalized)) return true;
+  if (/(^|_)(pipeline|overlay|enrichment_run)(_|$)/.test(normalized)) return true;
+  return false;
+}
+
 // Some legacy/hard-locked rows store {email, person, label} or {email, type}.
 // Map either to the canonical {address, person_name, notes, source} shape.
 function coerceEmail(raw: unknown): RestaurantEmail | null {
@@ -264,11 +283,14 @@ function provenanceFromSource(source: string, notes?: string | null): string | n
   const withoutPrefix = normalized.includes(":")
     ? normalized.slice(normalized.indexOf(":") + 1)
     : normalized;
-  return withoutPrefix
-    .split("_")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  if (isPipelineSourceSlug(normalized) || isPipelineSourceSlug(withoutPrefix)) {
+    return null;
+  }
+  // Remaining snake_case identifiers are pipeline names, not customer copy.
+  if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(withoutPrefix)) {
+    return null;
+  }
+  return withoutPrefix;
 }
 
 /** True when notes only carry a website URL already reflected in the source label. */
@@ -288,7 +310,7 @@ export function humanizeContactSourceLabel(
   const text = value?.trim();
   if (!text) return null;
   if (/^https?:\/\//i.test(text)) return null;
-  if (isSyntheticWebCheckSource(text)) return null;
+  if (isSyntheticWebCheckSource(text) || isPipelineSourceSlug(text)) return null;
   const host = articleHostFromUrl(text);
   if (host) return host;
   const cleaned = text
@@ -296,7 +318,9 @@ export function humanizeContactSourceLabel(
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!cleaned || isSyntheticWebCheckSource(cleaned)) return null;
+  if (!cleaned || isSyntheticWebCheckSource(cleaned) || isPipelineSourceSlug(cleaned)) {
+    return null;
+  }
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 

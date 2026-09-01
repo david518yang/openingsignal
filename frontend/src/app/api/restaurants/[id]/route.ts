@@ -17,6 +17,7 @@ import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
 import { flattenObjectArrayField } from "@/lib/evidence-flatten";
 import { dropPrivatePressPayload, isPrivatePressUrl } from "@/lib/private-press";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
+import { applyMapsWebsiteToWebPresence } from "@/lib/lead-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import {
@@ -1050,7 +1051,8 @@ function mergeEvidenceRows(
 
   dropDuplicateUrlOnlyCards(merged);
 
-  return Object.keys(merged).length > 0 ? merged : null;
+  if (Object.keys(merged).length === 0) return null;
+  return applyMapsWebsiteToWebPresence(merged);
 }
 
 function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
