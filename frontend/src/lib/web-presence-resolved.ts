@@ -88,3 +88,33 @@ export function resolvedInstagramProfile(
   }
   return null;
 }
+
+/** Official Instagram for the public card: lead columns first, then web_presence. */
+export function resolveLeadInstagram(restaurant: {
+  instagram_handle?: string | null;
+  instagram_url?: string | null;
+  evidence?: unknown;
+}): ResolvedInstagramProfile | null {
+  const handle = restaurant.instagram_handle?.trim().replace(/^@/, "");
+  if (handle) {
+    const storedUrl =
+      typeof restaurant.instagram_url === "string" &&
+      /^https?:\/\//i.test(restaurant.instagram_url)
+        ? restaurant.instagram_url
+        : null;
+    return {
+      url: storedUrl ?? `https://instagram.com/${handle}`,
+      handle: `@${handle}`,
+    };
+  }
+
+  const evidence =
+    restaurant.evidence && typeof restaurant.evidence === "object"
+      ? (restaurant.evidence as Record<string, unknown>)
+      : null;
+  const webPresence =
+    evidence?.web_presence && typeof evidence.web_presence === "object"
+      ? (evidence.web_presence as Record<string, unknown>)
+      : null;
+  return webPresence ? resolvedInstagramProfile(webPresence) : null;
+}

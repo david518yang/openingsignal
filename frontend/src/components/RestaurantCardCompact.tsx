@@ -162,7 +162,14 @@ function getKnownPersonRoles(person: NormalizedPersonContact): string[] {
     const trimmed = role.replace(/\s+/g, " ").trim();
     if (!trimmed) continue;
     const key = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    if (!key || GENERIC_PERSON_ROLE_LABELS.has(key) || seen.has(key)) continue;
+    if (
+      !key ||
+      GENERIC_PERSON_ROLE_LABELS.has(key) ||
+      seen.has(key) ||
+      /^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(trimmed)
+    ) {
+      continue;
+    }
     seen.add(key);
     output.push(trimmed);
   }

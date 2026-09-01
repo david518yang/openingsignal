@@ -1,6 +1,7 @@
 "use client";
 
 import type { LeadPhoto, Restaurant } from "@/lib/api";
+import { resolveLeadInstagram } from "@/lib/web-presence-resolved";
 
 interface DetailPanelInstagramProps {
   restaurant: Restaurant;
@@ -17,14 +18,10 @@ interface DetailPanelInstagramProps {
  * component with the brand's own visual language.
  */
 export function DetailPanelInstagram({ restaurant }: DetailPanelInstagramProps) {
-  const handle = restaurant.instagram_handle?.trim().replace(/^@/, "");
-  if (!handle) return null;
-
-  const profileUrl =
-    typeof restaurant.instagram_url === "string" &&
-    /^https?:\/\//i.test(restaurant.instagram_url)
-      ? restaurant.instagram_url
-      : `https://instagram.com/${handle}`;
+  const account = resolveLeadInstagram(restaurant);
+  if (!account) return null;
+  const handle = account.handle.replace(/^@/, "");
+  const profileUrl = account.url;
 
   const photos = (restaurant.photos ?? []).filter(
     (photo): photo is LeadPhoto =>

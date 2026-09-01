@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
+import {
+  collectNormalizedPersonContacts,
+  isOfficialPersonRole,
+} from "@/lib/person-contacts";
 
 describe("collectNormalizedPersonContacts", () => {
   it("reads first_name + last_name from restaurants.people", () => {
@@ -40,5 +43,28 @@ describe("collectNormalizedPersonContacts", () => {
       phone_numbers: [{ number: "214-555-0100" }],
     });
     assert.equal(people.length, 0);
+  });
+
+  it("keeps people[] rows with labeled official roles", () => {
+    const people = collectNormalizedPersonContacts({
+      people: [
+        { name: "Priya Shah", role: "owner" },
+        { name: "Luis Ortega", roles: ["licensee"] },
+        { name: "Mario", title: "chef" },
+        { name: "Apex Builders LLC", position: "contractor" },
+      ],
+    });
+    const byRole = new Map(
+      people.flatMap((person) =>
+        (person.roles ?? []).map((role) => [role.toLowerCase(), person.name])
+      )
+    );
+    assert.equal(people.length, 4);
+    assert.equal(byRole.get("owner"), "Priya Shah");
+    assert.equal(byRole.get("licensee"), "Luis Ortega");
+    assert.equal(byRole.get("chef"), "Mario");
+    assert.equal(byRole.get("contractor"), "Apex Builders LLC");
+    assert.equal(isOfficialPersonRole("owner"), true);
+    assert.equal(isOfficialPersonRole("atlanta_metro_preopen_sources_v1"), false);
   });
 });

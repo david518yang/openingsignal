@@ -140,6 +140,54 @@ function normalizeSourceList(...values: unknown[]): string[] {
   return output;
 }
 
+const OFFICIAL_PERSON_ROLES = new Set([
+  "owner",
+  "co owner",
+  "coowner",
+  "licensee",
+  "chef",
+  "executive chef",
+  "head chef",
+  "contractor",
+  "general contractor",
+  "applicant",
+  "manager",
+  "general manager",
+  "member",
+  "officer",
+  "president",
+  "director",
+  "partner",
+  "proprietor",
+  "operator",
+]);
+
+function roleKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+export function isOfficialPersonRole(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const key = roleKey(value);
+  if (!key) return false;
+  if (OFFICIAL_PERSON_ROLES.has(key)) return true;
+  return [...OFFICIAL_PERSON_ROLES].some(
+    (role) => key === role || key.endsWith(` ${role}`) || key.startsWith(`${role} `)
+  );
+}
+
+function firstRoleAlias(raw: Record<string, unknown>): string {
+  return (
+    compactString(raw.role) ||
+    compactString(raw.title) ||
+    compactString(raw.position) ||
+    compactString(raw.job_title) ||
+    compactString(raw.person_role) ||
+    compactString(raw.labeled_role) ||
+    compactString(raw.contact_type)
+  );
+}
+
 function normalizeRoles(value: unknown, fallback?: string): string[] | undefined {
   const roles = Array.isArray(value)
     ? value.map(compactString).filter(Boolean)
@@ -272,10 +320,23 @@ export function normalizePersonContact(
     raw.provider,
     inferredSource
   );
-  if (issue) return null;
+  const roles = normalizeRoles(
+    raw.roles,
+    firstRoleAlias(raw) || options.defaultRole
+  );
+  const hasOfficialRole = Boolean(roles?.some(isOfficialPersonRole));
+  // Stored official people (owner, licensee, chef, contractor) must reach
+  // the card even when the name is an LLC or a single given name. Empty
+  // names and emails-as-names still drop.
+  if (issue) {
+    if (!hasOfficialRole) return null;
+    if (issue === "empty_name" || issue === "contains_contact_text") return null;
+  }
 
-  const name = issue ? UNKNOWN_PERSON_NAME : toDisplayName(rawName);
-  const roles = normalizeRoles(raw.roles, compactString(raw.role) || options.defaultRole);
+  const name =
+    issue === "entity_name"
+      ? stripRoleSuffix(rawName).replace(/\s+/g, " ").trim()
+      : toDisplayName(rawName);
   const normalizedAt =
     compactString(raw.contact_normalized_at) ||
     options.normalizedAt ||
@@ -285,7 +346,7 @@ export function normalizePersonContact(
   return {
     name,
     ...(roles ? { roles } : {}),
-    role: compactString(raw.role) || options.defaultRole,
+    role: firstRoleAlias(raw) || options.defaultRole,
     address: compactString(raw.address) || undefined,
     phone,
     email,
@@ -315,7 +376,7 @@ export function normalizePersonContact(
     source_title: compactString(raw.source_title) || null,
     source_type: compactString(raw.source_type) || null,
     verification_status: compactString(raw.verification_status) || null,
-    contact_name_quality: issue ? "unknown_person" : "person",
+    contact_name_quality: issue && !hasOfficialRole ? "unknown_person" : "person",
     raw_name: issue && rawName ? rawName : null,
     normalization_warnings: warnings,
     contact_normalized_at: normalizedAt,

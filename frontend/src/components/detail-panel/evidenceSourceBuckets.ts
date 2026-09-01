@@ -767,6 +767,28 @@ export const BUCKET_LABEL: Record<EvidenceBucket, string> = {
   other: "Public Record",
 };
 
+/**
+ * Card-title chip for a source. Hansen/Accela are Building Permit (never
+ * Public Record). TX TABC is a liquor license. TX sales tax is sales tax.
+ */
+export function departmentLabelForSource(source: string): string {
+  const base = baseSource(source);
+  if (base === "tx_sales_tax") return "Sales Tax";
+  if (base === "tx_tabc_license" || base === "tx_tabc_pending") {
+    return "Liquor License";
+  }
+  return BUCKET_LABEL[bucketForSource(source)];
+}
+
+function departmentSuffixForSource(source: string, bucket: EvidenceBucket): string {
+  const base = baseSource(source);
+  if (base === "tx_sales_tax") return "Sales Tax";
+  if (base === "tx_tabc_license" || base === "tx_tabc_pending") {
+    return "Liquor License";
+  }
+  return BUCKET_DEPARTMENT_SUFFIX[bucket];
+}
+
 /** Tokens that name the department, not the jurisdiction — dropped from the
  *  place name so `san_diego_county_dehq_food_plan_check` reads "San Diego
  *  County" and the bucket supplies "Food Plan Check". */
@@ -830,7 +852,7 @@ export function portalLabel(
 
   const bucket = bucketForSource(source);
   const explicit = explicitAgency(record);
-  if (explicit) return withDepartment(explicit, bucket);
+  if (explicit) return withDepartment(explicit, bucket, source);
 
   const raw = (source || "").trim().toLowerCase();
   const [base, variant] = [raw.split(":")[0], raw.split(":").slice(1).join(":")];
@@ -864,7 +886,7 @@ export function portalLabel(
     .join(" ")
     .trim();
 
-  return withDepartment(place, bucket);
+  return withDepartment(place, bucket, source);
 }
 
 /** A run tag, not a publisher.
@@ -887,8 +909,14 @@ function isInternalVariant(variant: string): boolean {
 /** "Sacramento" + plan_check -> "Sacramento Food Plan Check". A place that
  *  already names the department is returned unchanged, so we never render
  *  "Burbank Planning Planning". */
-function withDepartment(place: string, bucket: EvidenceBucket): string {
-  const suffix = BUCKET_DEPARTMENT_SUFFIX[bucket];
+function withDepartment(
+  place: string,
+  bucket: EvidenceBucket,
+  source?: string
+): string {
+  const suffix = source
+    ? departmentSuffixForSource(source, bucket)
+    : BUCKET_DEPARTMENT_SUFFIX[bucket];
   if (!place) return suffix;
   const lower = place.toLowerCase();
   if (
