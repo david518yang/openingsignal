@@ -1,26 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { rejectMintedOAuthUser } from "@/lib/oauth-guard-server";
 import {
-  decideOAuthUserCreation,
   normalizeOAuthSignupUnlock,
   OAUTH_SIGNUP_BLOCKED_MESSAGE,
   OAUTH_SIGNUP_UNLOCK_COOKIE,
+  shouldRejectMintedOAuthUser,
 } from "@/lib/oauth-signup-policy";
-import { profileHasExistingPaidAccess } from "@/lib/checkout-eligibility";
 
 export const runtime = "nodejs";
 
-const NEW_USER_WINDOW_MS = 15 * 60 * 1000;
-
-function isRecentlyCreated(createdAt: string | undefined): boolean {
-  if (!createdAt) return false;
-  const created = Date.parse(createdAt);
-  return Number.isFinite(created) && Date.now() - created < NEW_USER_WINDOW_MS;
-}
-
 /**
  * Defense in depth: a first-time Google/OAuth session is not an existing
- * account — delete it unless this request carries a demo or migration unlock.
+ * account — delete it (and its orphan profile + signup notify row) unless
+ * this request carries a demo or migration unlock.
+ *
+ * Called from /auth/callback AND from root ProfileInitializer / init-profile
+ * so `/?code=` landings cannot bypass the guard.
  */
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
@@ -50,54 +46,41 @@ export async function POST(req: NextRequest) {
       req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value
     );
 
-  const provider =
-    typeof user.app_metadata?.provider === "string"
-      ? user.app_metadata.provider
-      : "";
-  const decision = decideOAuthUserCreation(provider, { unlock });
-
-  if (decision.allowed || !isRecentlyCreated(user.created_at)) {
-    return NextResponse.json({ blocked: false });
-  }
-
-  const identities = user.identities ?? [];
-  const hasNonOAuthIdentity = identities.some(
-    (identity) => identity.provider === "email" || identity.provider === "phone"
-  );
-  if (hasNonOAuthIdentity) {
-    return NextResponse.json({ blocked: false });
-  }
+  const localReject = shouldRejectMintedOAuthUser({
+    provider: user.app_metadata?.provider,
+    unlock,
+    createdAt: user.created_at,
+    hasNonOAuthIdentity: (user.identities ?? []).some(
+      (identity) => identity.provider === "email" || identity.provider === "phone"
+    ),
+    hasPaidAccess: false,
+  });
 
   try {
     const admin = createServiceRoleClient();
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("tier, subscription_status, subscription_cancel_at, stripe_subscription_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    // Never delete an existing paid/trialing subscriber (e.g. Square Max trial).
-    if (
-      profileHasExistingPaidAccess(profile) ||
-      (typeof profile?.stripe_subscription_id === "string" &&
-        profile.stripe_subscription_id.trim())
-    ) {
+    const result = await rejectMintedOAuthUser({ user, unlock, admin });
+    if (!result.blocked) {
       return NextResponse.json({ blocked: false });
     }
-
-    const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
-    if (deleteError) {
-      console.error("OAuth guard failed to delete minted user:", deleteError);
-    }
+    return NextResponse.json(
+      {
+        blocked: true,
+        error: result.error ?? OAUTH_SIGNUP_BLOCKED_MESSAGE,
+      },
+      { status: 403 }
+    );
   } catch (error) {
     console.error("OAuth guard delete failed:", error);
+    // Existing Google sign-in must not fail if service role is missing.
+    if (!localReject.reject) {
+      return NextResponse.json({ blocked: false });
+    }
+    return NextResponse.json(
+      {
+        blocked: true,
+        error: OAUTH_SIGNUP_BLOCKED_MESSAGE,
+      },
+      { status: 403 }
+    );
   }
-
-  return NextResponse.json(
-    {
-      blocked: true,
-      error: OAUTH_SIGNUP_BLOCKED_MESSAGE,
-    },
-    { status: 403 }
-  );
 }

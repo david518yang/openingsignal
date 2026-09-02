@@ -17,6 +17,10 @@ import {
   isOAuthSignupProvider,
   normalizeOAuthSignupUnlock,
 } from "@/lib/oauth-signup-policy";
+import {
+  guardOAuthSession,
+  OAUTH_SIGNUP_BLOCKED_HREF,
+} from "@/lib/oauth-guard-client";
 import type { Session } from "@supabase/supabase-js";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
@@ -61,28 +65,18 @@ export default function AuthCallbackClient() {
         isNewUser && isOAuthSignupProvider(session.user.app_metadata?.provider);
 
       try {
-        const guard = await fetch("/api/auth/oauth-guard", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ unlock }),
-        });
-        const guardData = await guard.json().catch(() => ({}));
-        const blocked =
-          (!guard.ok && Boolean(guardData?.blocked)) ||
-          (!guard.ok && isNewOAuth && !unlock);
+        const guard = await guardOAuthSession(session, unlock);
+        const blocked = guard.blocked || (guard.failed && isNewOAuth && !unlock);
         if (blocked) {
           await supabase.auth.signOut({ scope: "local" });
-          router.replace("/sign-in?error=oauth_signup_blocked");
+          router.replace(OAUTH_SIGNUP_BLOCKED_HREF);
           return;
         }
       } catch (guardError) {
         console.error("OAuth guard failed:", guardError);
         if (isNewOAuth && !unlock) {
           await supabase.auth.signOut({ scope: "local" });
-          router.replace("/sign-in?error=oauth_signup_blocked");
+          router.replace(OAUTH_SIGNUP_BLOCKED_HREF);
           return;
         }
       }
@@ -160,7 +154,7 @@ export default function AuthCallbackClient() {
         const blocked =
           (errorDescription || "").toLowerCase().includes("existing opening signal") ||
           (errorDescription || "").toLowerCase().includes("signups with");
-        router.replace(blocked ? "/sign-in?error=oauth_signup_blocked" : "/sign-in");
+        router.replace(blocked ? OAUTH_SIGNUP_BLOCKED_HREF : "/sign-in");
         return;
       }
 

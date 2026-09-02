@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { shouldDetectOAuthSessionInUrl } from "@/lib/oauth-signup-policy";
 
 function createSupabaseClientOrNull(): SupabaseClient | null {
   // Client-side env vars must be NEXT_PUBLIC_* to exist in the browser runtime.
@@ -22,7 +23,11 @@ function createSupabaseClientOrNull(): SupabaseClient | null {
   return createClient(supabaseUrl, supabaseKey, {
     auth: {
       flowType: "pkce",
-      detectSessionInUrl: true,
+      // Site URL is `/`, so `/?code=` must not mint a session on the homepage.
+      // Middleware bounces that return to /auth/callback first.
+      detectSessionInUrl:
+        typeof window !== "undefined" &&
+        shouldDetectOAuthSessionInUrl(window.location.pathname),
       persistSession: true,
       autoRefreshToken: true,
     },

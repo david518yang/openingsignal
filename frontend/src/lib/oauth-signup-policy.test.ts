@@ -6,6 +6,9 @@ import {
   isOAuthSignupProvider,
   normalizeOAuthSignupUnlock,
   OAUTH_SIGNUP_BLOCKED_MESSAGE,
+  shouldBounceOAuthReturnToCallback,
+  shouldDetectOAuthSessionInUrl,
+  shouldRejectMintedOAuthUser,
 } from "./oauth-signup-policy";
 
 describe("OAuth cannot mint new users", () => {
@@ -53,6 +56,107 @@ describe("OAuth cannot mint new users", () => {
     assert.equal(
       buildAuthCallbackHref("https://www.openingsignal.com"),
       "https://www.openingsignal.com/auth/callback"
+    );
+  });
+});
+
+describe("OAuth Site URL /?code= must not bypass the callback guard", () => {
+  it("bounces homepage and other pages with ?code= to /auth/callback", () => {
+    assert.equal(
+      shouldBounceOAuthReturnToCallback("/", "code=abc&state=1"),
+      true
+    );
+    assert.equal(
+      shouldBounceOAuthReturnToCallback("/", new URLSearchParams("code=abc")),
+      true
+    );
+    assert.equal(
+      shouldBounceOAuthReturnToCallback("/pricing", "?code=abc"),
+      true
+    );
+    assert.equal(
+      shouldBounceOAuthReturnToCallback("/", "access_token=tok"),
+      true
+    );
+  });
+
+  it("does not bounce /auth/callback or pages without an OAuth return", () => {
+    assert.equal(
+      shouldBounceOAuthReturnToCallback("/auth/callback", "code=abc"),
+      false
+    );
+    assert.equal(
+      shouldBounceOAuthReturnToCallback("/auth/callback/", "?code=abc"),
+      false
+    );
+    assert.equal(shouldBounceOAuthReturnToCallback("/", ""), false);
+    assert.equal(shouldBounceOAuthReturnToCallback("/", "utm_source=demo"), false);
+  });
+
+  it("only detects the session in the URL on /auth/callback", () => {
+    assert.equal(shouldDetectOAuthSessionInUrl("/auth/callback"), true);
+    assert.equal(shouldDetectOAuthSessionInUrl("/auth/callback/"), true);
+    assert.equal(shouldDetectOAuthSessionInUrl("/"), false);
+    assert.equal(shouldDetectOAuthSessionInUrl("/sign-in"), false);
+  });
+});
+
+describe("shouldRejectMintedOAuthUser", () => {
+  const recent = new Date().toISOString();
+  const old = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+  it("rejects a brand-new Google user with no unlock", () => {
+    assert.deepEqual(
+      shouldRejectMintedOAuthUser({
+        provider: "google",
+        createdAt: recent,
+        hasNonOAuthIdentity: false,
+        hasPaidAccess: false,
+      }),
+      { reject: true, error: OAUTH_SIGNUP_BLOCKED_MESSAGE }
+    );
+  });
+
+  it("allows Matt demo / migrate unlock and email identities", () => {
+    assert.equal(
+      shouldRejectMintedOAuthUser({
+        provider: "google",
+        unlock: "demo",
+        createdAt: recent,
+        hasNonOAuthIdentity: false,
+        hasPaidAccess: false,
+      }).reject,
+      false
+    );
+    assert.equal(
+      shouldRejectMintedOAuthUser({
+        provider: "email",
+        createdAt: recent,
+        hasNonOAuthIdentity: true,
+        hasPaidAccess: false,
+      }).reject,
+      false
+    );
+  });
+
+  it("does not delete existing or paid Google users", () => {
+    assert.equal(
+      shouldRejectMintedOAuthUser({
+        provider: "google",
+        createdAt: old,
+        hasNonOAuthIdentity: false,
+        hasPaidAccess: false,
+      }).reject,
+      false
+    );
+    assert.equal(
+      shouldRejectMintedOAuthUser({
+        provider: "google",
+        createdAt: recent,
+        hasNonOAuthIdentity: false,
+        hasPaidAccess: true,
+      }).reject,
+      false
     );
   });
 });

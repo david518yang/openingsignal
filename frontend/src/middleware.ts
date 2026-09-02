@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import {
+  AUTH_CALLBACK_PATH,
+  shouldBounceOAuthReturnToCallback,
+} from "@/lib/oauth-signup-policy";
 
 // Define public routes that don't require authentication
 const publicRoutes = [
@@ -17,6 +21,18 @@ const publicRoutes = [
 
 export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
+
+  // Google/OAuth returns to Site URL `/` as `/?code=…`. Exchange it only
+  // on /auth/callback so ProfileInitializer cannot mint a ghost profile.
+  if (
+    !pathname.startsWith("/api/") &&
+    !pathname.startsWith("/_next/") &&
+    shouldBounceOAuthReturnToCallback(pathname, req.nextUrl.searchParams)
+  ) {
+    const url = req.nextUrl.clone();
+    url.pathname = AUTH_CALLBACK_PATH;
+    return NextResponse.redirect(url);
+  }
 
   // Check if the route is public
   const isPublicRoute = publicRoutes.some(route => {
