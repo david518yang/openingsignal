@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { profileHasExistingPaidAccess } from "@/lib/checkout-eligibility";
 import {
+  OAUTH_REJECT_CLEANUP_TABLES,
   OAUTH_SIGNUP_BLOCKED_MESSAGE,
   shouldRejectMintedOAuthUser,
 } from "@/lib/oauth-signup-policy";
@@ -45,23 +46,11 @@ export async function cleanupRejectedOAuthOrphans(
   admin: SupabaseClient,
   userId: string
 ): Promise<void> {
-  const { error: notifyError } = await admin
-    .from("signup_notification_state")
-    .delete()
-    .eq("user_id", userId);
-  if (notifyError) {
-    console.error(
-      "OAuth guard failed to delete signup_notification_state:",
-      notifyError
-    );
-  }
-
-  const { error: profileError } = await admin
-    .from("profiles")
-    .delete()
-    .eq("user_id", userId);
-  if (profileError) {
-    console.error("OAuth guard failed to delete orphan profile:", profileError);
+  for (const table of OAUTH_REJECT_CLEANUP_TABLES) {
+    const { error } = await admin.from(table).delete().eq("user_id", userId);
+    if (error) {
+      console.error(`OAuth guard failed to delete ${table}:`, error);
+    }
   }
 }
 

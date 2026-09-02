@@ -61,6 +61,8 @@ export function SignUpForm({
 
   useTrackOnMount("Signup Form Viewed");
 
+  // Gated Google: /sign-up (demo variant) or /migrate. Public /sign-up
+  // (variant default) does not show Google and must not grant an unlock.
   const oauthUnlock = () => {
     if (variant === "migration" || variant === "demo") {
       rememberSignUpUnlock(variant);

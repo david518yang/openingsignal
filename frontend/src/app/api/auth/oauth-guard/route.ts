@@ -11,12 +11,16 @@ import {
 export const runtime = "nodejs";
 
 /**
- * Defense in depth: a first-time Google/OAuth session is not an existing
- * account — delete it (and its orphan profile + signup notify row) unless
- * this request carries a demo or migration unlock.
+ * POST /api/auth/oauth-guard
  *
- * Called from /auth/callback AND from root ProfileInitializer / init-profile
- * so `/?code=` landings cannot bypass the guard.
+ * Called from AuthCallbackClient on /auth/callback after Google returns.
+ * /sign-in Google (login-form.tsx) does not grant an unlock; first-timers
+ * without a demo/migration cookie are rejected here. Live abrawer: this
+ * route deleted auth.users but left profiles + signup_notification_state —
+ * cleanup of both is required so the mint cannot stick.
+ *
+ * Also called from root ProfileInitializer / init-profile so `/?code=`
+ * landings cannot bypass the guard.
  */
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization");

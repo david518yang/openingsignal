@@ -5,6 +5,7 @@ import {
   decideOAuthUserCreation,
   isOAuthSignupProvider,
   normalizeOAuthSignupUnlock,
+  OAUTH_REJECT_CLEANUP_TABLES,
   OAUTH_SIGNUP_BLOCKED_MESSAGE,
   shouldBounceOAuthReturnToCallback,
   shouldDetectOAuthSessionInUrl,
@@ -133,6 +134,53 @@ describe("shouldRejectMintedOAuthUser", () => {
         provider: "email",
         createdAt: recent,
         hasNonOAuthIdentity: true,
+        hasPaidAccess: false,
+      }).reject,
+      false
+    );
+  });
+
+  it("/sign-in Google first-timers cannot stick without demo unlock", () => {
+    // login-form.tsx on /sign-in does not call rememberSignUpUnlock.
+    const loginPageUnlock = null;
+    assert.deepEqual(decideOAuthUserCreation("google", { unlock: loginPageUnlock }), {
+      allowed: false,
+      error: OAUTH_SIGNUP_BLOCKED_MESSAGE,
+    });
+    assert.equal(
+      shouldRejectMintedOAuthUser({
+        provider: "google",
+        unlock: loginPageUnlock,
+        createdAt: recent,
+        hasNonOAuthIdentity: false,
+        hasPaidAccess: false,
+      }).reject,
+      true
+    );
+    assert.deepEqual(OAUTH_REJECT_CLEANUP_TABLES, [
+      "signup_notification_state",
+      "profiles",
+    ]);
+  });
+
+  it("/sign-up and /migrate Google may mint only with demo or migration unlock", () => {
+    // signup-form.tsx oauthUnlock() for variant demo | migration
+    assert.equal(
+      shouldRejectMintedOAuthUser({
+        provider: "google",
+        unlock: "demo",
+        createdAt: recent,
+        hasNonOAuthIdentity: false,
+        hasPaidAccess: false,
+      }).reject,
+      false
+    );
+    assert.equal(
+      shouldRejectMintedOAuthUser({
+        provider: "google",
+        unlock: "migration",
+        createdAt: recent,
+        hasNonOAuthIdentity: false,
         hasPaidAccess: false,
       }).reject,
       false

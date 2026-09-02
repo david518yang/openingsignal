@@ -106,6 +106,11 @@ export function LoginForm({
     }
   };
 
+  // /sign-in Google (this form) is existing-account sign-in only.
+  // This page must not call rememberSignUpUnlock. A first-timer without a
+  // leftover Matt demo / /migrate cookie is rejected by the auth.users
+  // INSERT trigger and by POST /api/auth/oauth-guard (orphan profile +
+  // signup_notification_state deleted so the mint cannot stick).
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);

@@ -83,6 +83,12 @@ export function buildAuthCallbackHref(
 
 export const AUTH_CALLBACK_PATH = "/auth/callback";
 
+/** Tables oauth-guard must clear so a rejected /sign-in Google mint cannot stick. */
+export const OAUTH_REJECT_CLEANUP_TABLES = [
+  "signup_notification_state",
+  "profiles",
+] as const;
+
 /** Brand-new OAuth sessions older than this are treated as existing accounts. */
 export const NEW_OAUTH_USER_WINDOW_MS = 15 * 60 * 1000;
 
