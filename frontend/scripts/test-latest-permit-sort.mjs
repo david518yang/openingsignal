@@ -109,7 +109,20 @@ try {
     await waitOrder(leads.map(r=>r.restaurant_name));
     assert.deepEqual(errors, []);
     assert.equal(pinRequests, initialPinRequests, 'Sort toggles must reuse map pins');
-    console.log(`${width}px: pill, dropdown, unordered response, visible filing dates, territory, pin reuse, clear, competing sort, stale response passed`);
+    // Clearing territory also clears pins. Re-selecting the old territory
+    // must fetch them again rather than reuse an invalidated cache marker.
+    await page.getByRole('button', { name: /^Filters/ }).filter({ visible: true }).first().click();
+    await page.getByRole('button', { name: 'Remove 90001', exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll('h3[title]').length === 0);
+    const restoredPins = page.waitForResponse(response => new URL(response.url()).pathname === '/api/restaurants/pins');
+    const zipInput = page.getByPlaceholder('e.g., 90210 90211 90212');
+    await zipInput.fill('90001');
+    await zipInput.press('Enter');
+    await restoredPins;
+    await waitOrder(leads.map(r=>r.restaurant_name));
+    assert.equal(pinRequests, initialPinRequests + 1, 'Restoring a cleared territory must reload pins');
+    assert.deepEqual(errors, []);
+    console.log(`${width}px: pill, dropdown, unordered response, visible filing dates, territory, pin reuse and invalidation, clear, competing sort, stale response passed`);
     await context.close();
   }
 } finally { await browser.close(); }

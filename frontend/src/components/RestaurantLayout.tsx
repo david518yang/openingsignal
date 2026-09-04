@@ -583,7 +583,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       setLoading(true);
       setError(null);
       setVisibleCardCount(CARDS_PER_BATCH);
-      if (refreshPins) setPins([]);
+      if (refreshPins) {
+        // Invalidate when clearing: returning to a previous territory while
+        // its replacement is loading must fetch the now-absent pins again.
+        loadedPinsScope.current = null;
+        setPins([]);
+      }
       setRestaurants([]);
       setTotalRestaurants(0);
 
