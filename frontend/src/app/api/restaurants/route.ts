@@ -230,15 +230,13 @@ async function runRestaurantsQueryWithFallback(opts: {
   zipCode: string[];
   token: string;
   vertical?: string | null;
+  latestFiling: boolean;
 }) {
-  // Admin-only retail mode reads the dedicated retail prod table. It has no
-  // RLS policy for `authenticated` (only the food table got one), so the
-  // service-role client is required — safe because handleRestaurantsRequest
-  // already verified tier === "admin" before setting vertical.
+  // Retail access is checked by handleRestaurantsRequest before using this client.
   const isRetail = opts.vertical === "retail";
-  const tableName = isRetail ? "retail_leads_prod" : "restaurants_prod";
-  // Use wildcard select to be resilient to schema differences.
-  // The normalization function will handle missing fields with defaults.
+  const tableName = isRetail ? "retail_leads_prod"
+    : opts.latestFiling ? "restaurants_with_latest_filing" : "restaurants_prod";
+  // Official filings are ordered across the entire territory before pagination.
   //
   // 2026-08-11: `location_start_date` must NOT lead this list. It is NULL on
   // 2,777 of 6,150 customer-visible leads, and `nullsFirst: false` sends every
@@ -249,13 +247,9 @@ async function runRestaurantsQueryWithFallback(opts: {
   // Kenny's territory listed 6 dated leads and then 32 undated ones; 'Xl Bar'
   // (pre-open, ABC Type 48 pending) ranked 38 of 38 and read as missing.
   // `created_at` exists on every row, so no lead can sink for lacking a field.
-  const orderCandidates = [
-    "created_at",
-    "location_start_date",
-    "updated_at",
-    "start_date",
-    "id",
-  ];
+  const orderCandidates = opts.latestFiling
+    ? ["latest_official_filing_date"]
+    : ["created_at", "location_start_date", "updated_at", "start_date", "id"];
 
   for (const orderBy of orderCandidates) {
     // Forward the user's JWT so the request runs as `authenticated` against
@@ -266,9 +260,12 @@ async function runRestaurantsQueryWithFallback(opts: {
       : createServerClient(opts.token);
     let query = supabaseServer
       .from(tableName)
-      // Retail selects * — the cloned table lacks a couple of food-only
-      // columns and the normalizer tolerates extras.
-      .select(isRetail ? "*" : RESTAURANT_LIST_SELECT, { count: "exact" })
+      .select(
+        isRetail ? "*" : opts.latestFiling
+          ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
+          : RESTAURANT_LIST_SELECT,
+        { count: "exact" }
+      )
       .eq("display_eligible", true)
       .order(orderBy, { ascending: false, nullsFirst: false })
       // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
@@ -344,6 +341,7 @@ export async function GET(request: NextRequest) {
       cuisine,
       alcoholStatus,
       zipCode,
+      searchParams.get("sort_by") === "latest_permit_date",
       vertical
     );
   } catch (e) {
@@ -380,6 +378,7 @@ export async function POST(request: NextRequest) {
       cuisine,
       alcoholStatus,
       zipCode,
+      body.sort_by === "latest_permit_date",
       vertical
     );
   } catch (e) {
@@ -399,6 +398,7 @@ async function handleRestaurantsRequest(
   cuisine: string[],
   alcoholStatus: string[],
   zipCode: string[],
+  latestFiling: boolean,
   vertical?: string | null
 ) {
   const from = (page - 1) * perPage;
@@ -415,6 +415,13 @@ async function handleRestaurantsRequest(
     );
   }
 
+  if (vertical === "retail" && latestFiling) {
+    return NextResponse.json(
+      { error: "Latest permit date sorting is available for restaurant leads" },
+      { status: 400 }
+    );
+  }
+
   const token = access.token;
 
   const { data: restaurants, error, count } =
@@ -428,6 +435,7 @@ async function handleRestaurantsRequest(
       zipCode,
       token,
       vertical,
+      latestFiling,
     });
   if (error) {
     return NextResponse.json(
