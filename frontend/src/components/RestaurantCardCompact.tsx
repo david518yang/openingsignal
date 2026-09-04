@@ -11,6 +11,7 @@ import {
 } from "@/lib/person-contacts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
+import { officialFilingLabel } from "@/lib/official-filing-sort";
 import { calculateSignalStrength, type SignalSource } from "@/lib/signal-strength";
 import {
   getRestaurantOperationalStatusPill,
@@ -42,6 +43,7 @@ import { useState, useMemo, useEffect, type MouseEvent } from "react";
 
 interface RestaurantCardCompactProps {
   restaurant: Restaurant;
+  showFilingDate?: boolean;
   isSelected?: boolean;
   isSaved?: boolean;
   isSavePending?: boolean;
@@ -294,6 +296,7 @@ function SignalIconsCompact({
 
 export function RestaurantCardCompact({
   restaurant,
+  showFilingDate = false,
   isSelected = false,
   isSaved = false,
   isSavePending = false,
@@ -481,6 +484,12 @@ export function RestaurantCardCompact({
         >
           {metaLine}
         </p>
+
+        {showFilingDate && (
+          <p className="mt-1 text-[11px] tabular-nums text-gray-600">
+            {officialFilingLabel(restaurant.latest_official_filing_date)}
+          </p>
+        )}
 
         {/* Row 2b: computed signal chips (coverage + up to 3 signals) */}
         <LeadStageBadgeRow

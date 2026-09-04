@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
+import { compareOfficialFilings } from "@/lib/official-filing-sort";
 import { isResidentialLead } from "../lib/residential-zoning";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { RestaurantDetailPanel } from "./RestaurantDetailPanel";
@@ -180,6 +181,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   const serverSort = !retailMode && sortBy === "latest_permit_date" ? "latest_permit_date" : undefined;
   const requestGeneration = useRef(0);
+  const loadedPinsScope = useRef<string | null>(null);
   useEffect(() => {
     if (retailMode && sortBy === "latest_permit_date") setSortBy("lead_priority");
   }, [retailMode, sortBy]);
@@ -573,13 +575,15 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   useEffect(() => {
     let isCancelled = false;
     requestGeneration.current += 1;
+    const pinsScope = JSON.stringify({ zip: selectedFilters.zip_code, retail: retailMode });
+    const refreshPins = loadedPinsScope.current !== pinsScope;
 
     const fetchData = async () => {
       if (!isInitialZipcodesResolved) return;
       setLoading(true);
       setError(null);
       setVisibleCardCount(CARDS_PER_BATCH);
-      setPins([]);
+      if (refreshPins) setPins([]);
       setRestaurants([]);
       setTotalRestaurants(0);
 
@@ -607,7 +611,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         // the user's JWT now that restaurants_prod is RLS-locked to
         // `authenticated`.
         const [pinsData, cardsData] = await Promise.all([
-          api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken),
+          refreshPins
+            ? api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken)
+            : Promise.resolve(null),
           api.getRestaurants(
             { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical, sort_by: serverSort },
             accessToken
@@ -616,14 +622,17 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
         if (isCancelled) return;
 
-        setPins(pinsData.pins);
-        setTotalRestaurants(pinsData.total);
+        if (pinsData) {
+          setPins(pinsData.pins);
+          loadedPinsScope.current = pinsScope;
+        }
+        setTotalRestaurants(cardsData.total);
         setRestaurants(cardsData.restaurants);
 
         // Set zip code filter options on initial load
         if (!hasLoadedInitialZipOptions) {
           const combinedZipCodes = Array.from(
-            new Set([...pinsData.zip_code_options, ...profileZipCodes])
+            new Set([...(pinsData?.zip_code_options ?? []), ...profileZipCodes])
           ).sort();
           setFilterOptions({ zip_code_options: combinedZipCodes });
           setHasLoadedInitialZipOptions(true);
@@ -1262,9 +1271,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         comparison = getCreatedTimestamp(b) - getCreatedTimestamp(a);
         break;
       case "latest_permit_date":
-        // The API orders the entire territory before pagination. Keep that
-        // order, including its stable ID tie-breaker and undated leads last.
-        comparison = 0;
+        // The API orders the territory before pagination; explicitly enforce
+        // the same order here after responses, merges, or local updates.
+        comparison = compareOfficialFilings(a, b);
         break;
       case "recently_updated":
         comparison = getUpdatedTimestamp(b) - getUpdatedTimestamp(a);
@@ -1600,6 +1609,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                             >
                               <RestaurantCardCompact
                                 restaurant={restaurant}
+                                showFilingDate={sortBy === "latest_permit_date"}
                                 isSaved={Boolean(restaurant.is_saved)}
                                 isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                                 onClick={() => {
@@ -1717,6 +1727,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         >
                           <RestaurantCardCompact
                             restaurant={restaurant}
+                            showFilingDate={sortBy === "latest_permit_date"}
                             isSaved={Boolean(restaurant.is_saved)}
                             isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {
@@ -1991,6 +2002,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         >
                           <RestaurantCardCompact
                             restaurant={restaurant}
+                            showFilingDate={sortBy === "latest_permit_date"}
                             isSaved={Boolean(restaurant.is_saved)}
                             isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {
