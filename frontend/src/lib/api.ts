@@ -159,6 +159,8 @@ export interface Restaurant {
   alcohol_license_status?: string;
   alcohol_license_details?: unknown[];
   latest_permit_date?: string;
+  // MAX of explicit official filing/application/issue dates from evidence.
+  latest_official_filing_date?: string | null;
   latest_permit_type?: string;
   latest_permit_desc?: string;
   full_permit_desc?: string;
@@ -356,6 +358,7 @@ export class RestaurantAPI {
     per_page?: number;
     /** "retail" switches to the admin-only retail tables. */
     vertical?: string;
+    sort_by?: "latest_permit_date";
   }, accessToken?: string): Promise<RestaurantsResponse> {
     const url = `${this.baseUrl}/api/restaurants`;
     console.log("Fetching restaurants from:", url, "with params:", params);

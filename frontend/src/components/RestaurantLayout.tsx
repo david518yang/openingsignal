@@ -46,6 +46,7 @@ import {
   UserRound,
   DoorOpen,
   Clock,
+  FileText,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -159,6 +160,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Track if we've loaded initial zip options (don't overwrite with filtered results)
   const [hasLoadedInitialZipOptions, setHasLoadedInitialZipOptions] = useState(false);
 
+  // Admin-only: read from the retail vertical tables instead of restaurants.
+  // Server routes re-verify tier === "admin"; this state only drives the UI.
+  const [retailMode, setRetailMode] = useState(false);
+
   // Sort state - default to best leads for sales reps
   const [sortBy, setSortBy] = useState<string>("lead_priority");
   const sortOptions = [
@@ -167,8 +172,21 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     { value: "opening_soonest", label: "Opening soonest" },
     { value: "strongest_signal", label: "Strongest signal" },
     { value: "recently_added", label: "Recently added" },
+    { value: "recently_updated", label: "Recently updated" },
+    ...(!retailMode ? [{ value: "latest_permit_date", label: "Latest permit date" }] : []),
     { value: "name_asc", label: "Name A-Z" },
     { value: "name_desc", label: "Name Z-A" },
+  ];
+
+  const serverSort = !retailMode && sortBy === "latest_permit_date" ? "latest_permit_date" : undefined;
+  const requestGeneration = useRef(0);
+  useEffect(() => {
+    if (retailMode && sortBy === "latest_permit_date") setSortBy("lead_priority");
+  }, [retailMode, sortBy]);
+
+  const sortPills = [
+    { value: "recently_updated", label: "Recently Updated", icon: Clock, tooltip: "Sort by most recently updated leads" },
+    ...(!retailMode ? [{ value: "latest_permit_date", label: "Latest permit date", icon: FileText, tooltip: "Newest official filing, application, or permit issue date first" }] : []),
   ];
 
   // Quick Filter State for Sales Reps
@@ -179,7 +197,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     openingThisMonth: false,
     openingSoon: false, // 60 days
     hasPhone: false,
-    recentlyUpdated: false,
     strongSignal: false,
     saved: false,
     nowOpen: false,
@@ -188,16 +205,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Exclude residential leads by default (mixed-use, industrial, etc. stay visible)
   const [excludeResidential, setExcludeResidential] = useState(true);
 
-  // Admin-only: read from the retail vertical tables instead of restaurants.
-  // Server routes re-verify tier === "admin"; this state only drives the UI.
-  const [retailMode, setRetailMode] = useState(false);
-
   // Filter button configuration with explanations
   const primaryFilters = [
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
     { key: 'nowOpen' as const, label: 'Newly Open', icon: DoorOpen, tooltip: 'Newly opened - may still need vendors' },
     { key: 'hasPhone' as const, label: 'Has Contact', icon: UserRound, tooltip: 'Has contact info on file' },
-    { key: 'recentlyUpdated' as const, label: 'Recently Updated', icon: Clock, tooltip: 'Sort by most recently updated leads' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
@@ -560,6 +572,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   useEffect(() => {
     let isCancelled = false;
+    requestGeneration.current += 1;
 
     const fetchData = async () => {
       if (!isInitialZipcodesResolved) return;
@@ -596,7 +609,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const [pinsData, cardsData] = await Promise.all([
           api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken),
           api.getRestaurants(
-            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical },
+            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical, sort_by: serverSort },
             accessToken
           ),
         ]);
@@ -633,7 +646,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, retailMode]);
+  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, retailMode, serverSort]);
 
   // Deep-link: auto-select restaurant from ?id= query param
   useEffect(() => {
@@ -690,6 +703,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     if (loading || isLoadingMore || !hasMoreOnServer) return;
     if (selectedFilters.zip_code.length === 0) return;
 
+    const generation = requestGeneration.current;
     setIsLoadingMore(true);
     setError(null);
 
@@ -704,9 +718,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           page: nextServerPage,
           per_page: LEADS_PER_PAGE,
           zip_code: selectedFilters.zip_code,
+          sort_by: serverSort,
         },
         accessToken
       );
+
+      if (generation !== requestGeneration.current) return;
 
       setRestaurants((prev) => {
         const map = new Map(prev.map((r) => [String(r.id), r]));
@@ -718,7 +735,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       setTotalRestaurants(next.total || totalRestaurants);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
-      setError(`Failed to load more restaurants: ${errorMessage}`);
+      if (generation === requestGeneration.current) {
+        setError(`Failed to load more restaurants: ${errorMessage}`);
+      }
     } finally {
       setIsLoadingMore(false);
     }
@@ -762,7 +781,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       openingThisMonth: false,
       openingSoon: false,
       hasPhone: false,
-      recentlyUpdated: false,
       strongSignal: false,
       saved: false,
       nowOpen: false,
@@ -1243,6 +1261,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       case "recently_added":
         comparison = getCreatedTimestamp(b) - getCreatedTimestamp(a);
         break;
+      case "latest_permit_date":
+        // The API orders the entire territory before pagination. Keep that
+        // order, including its stable ID tie-breaker and undated leads last.
+        comparison = 0;
+        break;
       case "recently_updated":
         comparison = getUpdatedTimestamp(b) - getUpdatedTimestamp(a);
         break;
@@ -1485,12 +1508,21 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                 onClick={() => {
                   const next = !quickFilters[key];
                   setQuickFilters(prev => ({ ...prev, [key]: next }));
-                  if (key === 'recentlyUpdated') setSortBy(next ? 'recently_updated' : 'lead_priority');
                 }}
                 title={tooltip}
               />
             ))}
-            {hasActiveQuickFilters ? (
+            {sortPills.map(({ value, label, icon, tooltip }) => (
+              <FilterChip
+                key={value}
+                label={label}
+                icon={icon}
+                active={sortBy === value}
+                onClick={() => setSortBy(sortBy === value ? "lead_priority" : value)}
+                title={tooltip}
+              />
+            ))}
+            {hasActiveQuickFilters || hasActiveSort ? (
               <FilterChip
                 label="Clear"
                 icon={X}
@@ -1868,12 +1900,21 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                     onClick={() => {
                       const next = !quickFilters[key];
                       setQuickFilters(prev => ({ ...prev, [key]: next }));
-                      if (key === 'recentlyUpdated') setSortBy(next ? 'recently_updated' : 'lead_priority');
                     }}
                     title={tooltip}
                   />
                 ))}
-                {hasActiveQuickFilters ? (
+                {sortPills.map(({ value, label, icon, tooltip }) => (
+                  <FilterChip
+                    key={value}
+                    label={label}
+                    icon={icon}
+                    active={sortBy === value}
+                    onClick={() => setSortBy(sortBy === value ? "lead_priority" : value)}
+                    title={tooltip}
+                  />
+                ))}
+                {hasActiveQuickFilters || hasActiveSort ? (
                   <FilterChip
                     label="Clear"
                     icon={X}
