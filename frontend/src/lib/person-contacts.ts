@@ -171,7 +171,7 @@ export function isOfficialPersonRole(value: unknown): boolean {
   const key = roleKey(value);
   if (!key) return false;
   if (OFFICIAL_PERSON_ROLES.has(key)) return true;
-  return [...OFFICIAL_PERSON_ROLES].some(
+  return Array.from(OFFICIAL_PERSON_ROLES).some(
     (role) => key === role || key.endsWith(` ${role}`) || key.startsWith(`${role} `)
   );
 }
