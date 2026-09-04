@@ -79,6 +79,7 @@ export interface AbcLicenseDates {
   labeledDate: string | null;
   /** ATC local-board hearing month (`hearing_period`), when present. */
   hearingPeriod: string | null;
+  hearingDate: string | null;
   /** `month` when the header date is a period, not a calendar day. */
   dateGrain: "day" | "month";
 }
@@ -93,6 +94,10 @@ export function abcLicenseDates(
   lic: Record<string, unknown>,
   isPending: boolean
 ): AbcLicenseDates {
+  // Typed hearing dates are not application dates. Legacy untyped filing
+  // dates retain their established interpretation until their sources migrate.
+  const eventType = String(lic.source_event_date_type ?? lic.source_event_type ?? lic.event_type ?? "").toLowerCase();
+  const isHearing = eventType.includes("hearing");
   const applicationDate = firstDateValue(
     lic.applied_date,
     lic.application_date,
@@ -101,7 +106,7 @@ export function abcLicenseDates(
     lic.filing_date,
     // NY SLA and the shared public-records helper date the submission here.
     lic.received_date,
-    lic.source_event_date
+    isHearing ? null : lic.source_event_date
   );
   const applicationStatusDate = firstDateValue(
     lic.application_status_date,
@@ -122,6 +127,7 @@ export function abcLicenseDates(
   );
   const renewedDate = firstDateValue(lic.renewed);
   const hearingPeriod = firstDateValue(lic.hearing_period);
+  const hearingDate = firstDateValue(lic.hearing_date, isHearing ? lic.source_event_date : null);
   // `report_date` / `abc_export_report_date` is the day ABC published the bulk
   // CSV — the morning we pulled it. It is not a licence date and was never a
   // safe last resort: it made a licence pending since April read as filed this
@@ -142,8 +148,8 @@ export function abcLicenseDates(
   // never as the licence's own date.
   const reportDate = firstDateValue(lic.report_date, lic.abc_export_report_date);
   const bestDate = isPending
-    ? applicationDate || applicationStatusDate || issueDate || hearingPeriod
-    : issueDate || applicationDate || applicationStatusDate || hearingPeriod;
+    ? applicationDate || applicationStatusDate || issueDate || hearingDate || hearingPeriod
+    : issueDate || applicationDate || applicationStatusDate || hearingDate || hearingPeriod;
   const dateLabel: AbcDateLabel | null =
     issueDate && !isPending
       ? "issued"
@@ -153,7 +159,7 @@ export function abcLicenseDates(
           ? isPending
             ? "pending since"
             : "status"
-          : hearingPeriod
+          : hearingDate || hearingPeriod
             ? "hearing"
             : null;
   const labeledDate =
@@ -164,10 +170,10 @@ export function abcLicenseDates(
         : dateLabel === "pending since" || dateLabel === "status"
           ? applicationStatusDate
           : dateLabel === "hearing"
-            ? hearingPeriod
+            ? hearingDate || hearingPeriod
             : null;
   const dateGrain: "day" | "month" =
-    dateLabel === "hearing" && isMonthGrainDate(hearingPeriod) ? "month" : "day";
+    dateLabel === "hearing" && !hearingDate && isMonthGrainDate(hearingPeriod) ? "month" : "day";
   return {
     applicationDate,
     applicationStatusDate,
@@ -179,6 +185,7 @@ export function abcLicenseDates(
     dateLabel,
     labeledDate,
     hearingPeriod,
+    hearingDate,
     dateGrain,
   };
 }
