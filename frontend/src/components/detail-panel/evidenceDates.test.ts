@@ -28,6 +28,21 @@ const PENDING_REPORT_ONLY_LICENSE = {
 };
 
 describe("abcLicenseDates", () => {
+  test("Indiana schedule calendar day is a hearing, even on the first of a month", () => {
+    const dates = abcLicenseDates({ status: "Pending", hearing_date: "2026-09-01", hearing_period: "2026-09-01" }, true);
+    assert.equal(dates.bestDate, "2026-09-01");
+    assert.equal(dates.dateLabel, "hearing");
+    assert.equal(dates.dateGrain, "day");
+    assert.equal(dates.applicationDate, null);
+  });
+
+  test("a typed hearing event is never mislabeled as a filing", () => {
+    const dates = abcLicenseDates({ source_event_date_type: "scheduled_hearing", source_event_date: "2026-09-15" }, true);
+    assert.equal(dates.dateLabel, "hearing");
+    assert.equal(dates.applicationDate, null);
+    assert.equal(dates.labeledDate, "2026-09-15");
+  });
+
   // These two cases previously asserted that report_date dated the card and
   // labeled it "reported". David, 2026-08-18: report_date is the day ABC
   // published the bulk CSV — the morning we pulled it — so a licence pending

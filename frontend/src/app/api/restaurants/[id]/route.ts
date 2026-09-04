@@ -15,6 +15,7 @@ import {
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
 import { flattenObjectArrayField } from "@/lib/evidence-flatten";
+import { attachEvidenceRecord, EVIDENCE_DETAIL_SELECT, type EvidenceRecordMetadata } from "@/lib/evidence-record";
 import { dropPrivatePressPayload, isPrivatePressUrl } from "@/lib/private-press";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { applyMapsWebsiteToWebPresence } from "@/lib/lead-links";
@@ -25,7 +26,7 @@ import {
   stripRevokedEvidence,
 } from "@/lib/evidence-revocation";
 
-interface RestaurantEvidenceRow {
+interface RestaurantEvidenceRow extends EvidenceRecordMetadata {
   id: string;
   restaurant_id: string;
   source: string | null;
@@ -972,15 +973,7 @@ function mergeEvidenceRows(
     // triage probe. Judge the payload, not the label on it.
     if (isInternalProbePayload(rawPayload)) continue;
     const parsedRaw = unwrapEvidenceEnvelopes(rawPayload);
-    const parsed =
-      parsedRaw && typeof parsedRaw === "object" && !Array.isArray(parsedRaw)
-        ? {
-            ...(parsedRaw as Record<string, unknown>),
-            collected_at:
-              (parsedRaw as Record<string, unknown>).collected_at ??
-              row.collected_at,
-          }
-        : parsedRaw;
+    const parsed = attachEvidenceRecord(parsedRaw, row);
     if (parsed === null) continue;
     const visible = dropPrivatePressPayload(parsed);
     if (visible == null) continue;
@@ -999,6 +992,7 @@ function mergeEvidenceRows(
 
     if (source === "abc_licenses") {
       merged[source] = flattenObjectArrayField(payloads, "licenses", [
+        "_evidence_record",
         "collected_at",
         "report_date",
         "abc_export_report_date",
@@ -1016,6 +1010,7 @@ function mergeEvidenceRows(
       // `opening_signal`; without these keys the flatten dropped them
       // before the card ever saw them.
       merged[source] = flattenObjectArrayField(payloads, "permits", [
+        "_evidence_record",
         "collected_at",
         "source_portal",
         "source_url",
@@ -1247,7 +1242,7 @@ export async function GET(
     let mergedEvidence: Record<string, unknown> | null = null;
     const { data: evidenceRows, error: evidenceError } = await supabaseServer
       .from(isRetail ? "retail_evidence_prod" : "restaurant_evidence_prod")
-      .select("id, restaurant_id, source, raw_data, collected_at")
+      .select(EVIDENCE_DETAIL_SELECT)
       .eq("restaurant_id", id)
       // Exclude soft-revoked evidence (hide-don't-delete: the backend stamps
       // raw_data.revoked_at instead of deleting the row).
