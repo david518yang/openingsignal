@@ -11,7 +11,7 @@ import {
   hasStreetAddress,
 } from "@/lib/location-quality";
 import {
-  getRestaurantOpeningPill,
+  getRestaurantOperationalStatusPill,
   OPENING_PILL_STYLES,
 } from "@/lib/opening-estimate";
 import { PipelineStageBadge } from "../PipelineStageBadge";
@@ -178,10 +178,12 @@ export function DetailPanelHeader({
     return start || end || null;
   })();
 
-  const openingPill = getRestaurantOpeningPill(restaurant);
+  const openingPill = getRestaurantOperationalStatusPill(restaurant);
   const showOpeningPill = !isPermanentlyClosed && openingPill.status !== "other";
   const OpeningPillIcon =
-    openingPill.status === "operational" || openingPill.status === "confirmed_open"
+    openingPill.status === "operational" ||
+    openingPill.status === "confirmed_open" ||
+    openingPill.status === "established"
       ? CheckCircle2
       : Clock;
 

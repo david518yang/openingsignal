@@ -121,10 +121,11 @@ export function getLeadStatusTone(
   pillStatus?: RestaurantOpeningPillStatus
 ): LeadStatusTone {
   // Lifecycle tokens on opening_estimate_json.lead_status still win.
-  // Old analysis tokens (`active`, `pre_open_signal`) paint operational_status.
+  // Pipeline tokens (`active`, `pre_open_signal`) paint operational_status —
+  // backend canonical_lead_status rewrites door-lifecycle values to `active`.
   // Triage (hold / dead / not_restaurant) stays its own pill.
   // Never lead_analysis_json.lead_status. Never operational_status unless
-  // the estimate token is one of the old analysis values.
+  // the estimate token is a pipeline/legacy value.
   const status = resolveCustomerMapStatusToken(lead);
 
   if (status === "hold" || pillStatus === "hold") {
