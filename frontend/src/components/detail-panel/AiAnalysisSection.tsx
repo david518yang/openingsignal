@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Restaurant } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { getRestaurantOpeningPill } from "@/lib/opening-estimate";
+import { getRestaurantOperationalStatusPill } from "@/lib/opening-estimate";
 import {
   asRecord,
   buildSummary,
@@ -133,16 +133,8 @@ function getIdentityState(restaurant: Restaurant): {
 }
 
 function getStatusLabel(restaurant: Restaurant): string {
-  const opStatus = toCleanString(
-    restaurant.opening_estimate_json?.lead_status
-  )?.toLowerCase();
-  if (opStatus === "newly_operational") return "Newly operational";
-  if (opStatus === "opening_soon") return "Opening soon";
-  if (opStatus === "imminent") return "Imminent";
-  if (opStatus === "pre_open") return "Pre-open";
-
-  const openingPill = getRestaurantOpeningPill(restaurant);
-  if (openingPill.status !== "other") return openingPill.label;
+  const pill = getRestaurantOperationalStatusPill(restaurant);
+  if (pill.status !== "other") return pill.label;
 
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const stage = titleize(toCleanString(leadAnalysis.development_stage));

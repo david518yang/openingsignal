@@ -57,10 +57,10 @@ import { setLeadTrackingContext } from "@/lib/analytics";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import {
-  getRestaurantOpeningPill,
   getRestaurantOpeningDateCandidate,
   isRestaurantOpeningWithinDays,
   isRestaurantNowOpen,
+  matchesNotOpenQuickFilter,
 } from "@/lib/opening-estimate";
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
@@ -1148,11 +1148,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     // Apply quick filters - Primary
     if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
     if (quickFilters.notOpenYet) {
-      // "Not Open" shows all pre-operational leads: pre_open, opening_soon,
-      // imminent, detected/emerging, and unsure.
-      const openingStatus = getRestaurantOpeningPill(restaurant).status;
-      const allowedStatuses = new Set(["pre_open", "unsure", "opening_soon", "emerging"]);
-      if (!allowedStatuses.has(openingStatus)) {
+      // Same pill as the list card: pre_open, opening_soon, emerging, unsure.
+      if (!matchesNotOpenQuickFilter(restaurant)) {
         return false;
       }
     }

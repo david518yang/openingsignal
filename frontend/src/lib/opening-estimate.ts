@@ -526,7 +526,7 @@ export function isRestaurantNowOpen(restaurant: unknown): boolean {
   if (gmapsStatus === "CLOSED_PERMANENTLY") return false;
   if (gmapsStatus === "OPERATIONAL") return true;
 
-  const operationalStatus = estimateLeadStatus(restaurant);
+  const operationalStatus = resolveCustomerMapStatusToken(restaurant);
   if (CLOSED_OPERATIONAL_STATUSES.has(operationalStatus)) return false;
   if (OPEN_OPERATIONAL_STATUSES.has(operationalStatus)) return true;
 
@@ -757,10 +757,27 @@ const LEGACY_ESTIMATE_LEAD_STATUS = new Set(["active", "pre-open-signal"]);
 const TRIAGE_ESTIMATE_LEAD_STATUS = new Set(["hold", "dead", "not-restaurant"]);
 
 /**
- * Token the customer-map pill should paint.
- * Lifecycle tokens on opening_estimate_json.lead_status win.
- * Old analysis tokens (`active`, `pre_open_signal`) paint restaurants.operational_status.
- * Triage tokens stay triage — they are never remapped through operational_status.
+ * Token every customer-map surface must paint (card, Not Open / Newly Open
+ * chips, detail header, map pins).
+ *
+ * Two DB vocabularies share a lead and must not be mixed:
+ *
+ *   restaurants.operational_status
+ *     Door lifecycle. CHECK-constrained: unknown / detected / emerging /
+ *     pre_open / imminent / opening_soon / newly_operational / established /
+ *     dead. Writers: analysis, promote, adjudicate_operational_status.
+ *
+ *   opening_estimate_json.lead_status  (also generated column lead_status)
+ *     Pipeline triage: active / review / hold / dead / closed. Backend
+ *     `canonical_lead_status` *rewrites* leaked lifecycle tokens
+ *     (newly_operational, pre_open, …) back to `active` because that field
+ *     answers "should a rep work this lead", not "is the restaurant open".
+ *     Intake quality gates also write `active` for customer-ready rows.
+ *
+ * Lifecycle tokens still present on the JSON key win (some older analysis
+ * writes). Pipeline tokens `active` / `pre_open_signal` paint
+ * operational_status. Triage hold / dead / not_restaurant stay triage.
+ * Never read lead_status raw for a customer badge or filter.
  */
 export function resolveCustomerMapStatusToken(restaurant: unknown): string {
   const r = isRecord(restaurant) ? restaurant : {};
@@ -870,6 +887,23 @@ export function getRestaurantOperationalStatusPill(restaurant: unknown): Restaur
   };
 }
 
+const NOT_OPEN_QUICK_FILTER_STATUSES = new Set<RestaurantOpeningPillStatus>([
+  "pre_open",
+  "unsure",
+  "opening_soon",
+  "emerging",
+]);
+
+/**
+ * Customer-map "Not Open" chip. Uses the same pill as the list card so a
+ * Newly Operational / Operational badge cannot pass this filter.
+ */
+export function matchesNotOpenQuickFilter(restaurant: unknown): boolean {
+  return NOT_OPEN_QUICK_FILTER_STATUSES.has(
+    getRestaurantOperationalStatusPill(restaurant).status
+  );
+}
+
 export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpeningPill {
   if (isRestaurantPermanentlyClosed(restaurant)) {
     return {
@@ -879,8 +913,7 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
     };
   }
 
-  const r = isRecord(restaurant) ? restaurant : {};
-  const operationalStatus = estimateLeadStatus(restaurant);
+  const operationalStatus = resolveCustomerMapStatusToken(restaurant);
 
   if (operationalStatus === "pre-open") {
     const openingWindow = getRestaurantOpeningWindow(restaurant);
@@ -910,6 +943,22 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
       status: "operational",
       label: "Newly Operational",
       tooltip: "This restaurant has recently become operational.",
+    };
+  }
+
+  if (OPEN_OPERATIONAL_STATUSES.has(operationalStatus)) {
+    return {
+      status: "operational",
+      label: "Operational",
+      tooltip: "Restaurant is operational.",
+    };
+  }
+
+  if (operationalStatus === "established") {
+    return {
+      status: "established",
+      label: "Established",
+      tooltip: "This restaurant is an established operation.",
     };
   }
 
