@@ -2,8 +2,16 @@
 
 import { useEffect } from "react";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  guardOAuthSession,
+  OAUTH_SIGNUP_BLOCKED_HREF,
+  postOAuthGuard,
+} from "@/lib/oauth-guard-client";
 import { isReferralToken } from "@/lib/referrals";
-import { readReusableSignupUnlockFromClient } from "@/lib/signup-access";
+import {
+  readOAuthSignupUnlock,
+  readReusableSignupUnlockFromClient,
+} from "@/lib/signup-access";
 
 /**
  * Hook: Initialize user profile in Supabase after signup
@@ -34,8 +42,8 @@ export function useInitializeUserProfile() {
       const userId = session.user.id;
       const email = session.user.email;
 
-      // Initialize profile in background
-      initializeUserProfile(userId, email);
+      // Root `/?code=` landings mint a session here, not on /auth/callback.
+      initializeUserProfile(userId, email, session.access_token);
     };
 
     initializeProfile();
@@ -49,7 +57,11 @@ export function useInitializeUserProfile() {
     } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (event === "SIGNED_IN" && session) {
-          initializeUserProfile(session.user.id, session.user.email);
+          initializeUserProfile(
+            session.user.id,
+            session.user.email,
+            session.access_token
+          );
         }
       }
     );
@@ -93,6 +105,25 @@ export async function initializeUserProfile(
       return;
     }
 
+    const {
+      data: { session: liveSession },
+    } = await supabase.auth.getSession();
+    const sessionForGuard =
+      liveSession && liveSession.access_token === token ? liveSession : null;
+    const guard = sessionForGuard
+      ? await guardOAuthSession(sessionForGuard)
+      : await postOAuthGuard(token, readOAuthSignupUnlock());
+    if (guard.blocked) {
+      await supabase.auth.signOut({ scope: "local" });
+      if (
+        typeof window !== "undefined" &&
+        !window.location.pathname.startsWith("/sign-in")
+      ) {
+        window.location.replace(OAUTH_SIGNUP_BLOCKED_HREF);
+      }
+      return;
+    }
+
     // Call Next.js Route Handler to initialize profile
     const response = await fetch("/api/users/init-profile", {
       method: "POST",
@@ -108,7 +139,23 @@ export async function initializeUserProfile(
     });
 
     if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
       console.error("[Profile Init] Error:", response.status, response.statusText);
+      if (
+        response.status === 403 &&
+        body &&
+        typeof body === "object" &&
+        "blocked" in body &&
+        body.blocked
+      ) {
+        await supabase.auth.signOut({ scope: "local" });
+        if (
+          typeof window !== "undefined" &&
+          !window.location.pathname.startsWith("/sign-in")
+        ) {
+          window.location.replace(OAUTH_SIGNUP_BLOCKED_HREF);
+        }
+      }
       return;
     }
 

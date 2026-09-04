@@ -8,6 +8,13 @@ import {
   applyDemoCompletedToProfile,
   stampDemoCompletedOnProfile,
 } from "@/lib/checkout-eligibility-server";
+import { rejectMintedOAuthUser } from "@/lib/oauth-guard-server";
+import {
+  normalizeOAuthSignupUnlock,
+  OAUTH_SIGNUP_BLOCKED_MESSAGE,
+  OAUTH_SIGNUP_UNLOCK_COOKIE,
+  shouldRejectMintedOAuthUser,
+} from "@/lib/oauth-signup-policy";
 import {
   MIGRATION_SIGNUP_UTM_SOURCE,
   type SignUpUnlockReason,
@@ -95,6 +102,11 @@ export async function POST(req: NextRequest) {
     const userId = body?.user_id as string | undefined;
     const email = body?.email as string | undefined;
     const signupUnlock = normalizeSignupUnlock(body?.signup_unlock);
+    const oauthUnlock =
+      normalizeOAuthSignupUnlock(signupUnlock) ??
+      normalizeOAuthSignupUnlock(
+        req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value
+      );
 
     if (!userId) {
       return NextResponse.json(
@@ -118,6 +130,57 @@ export async function POST(req: NextRequest) {
         "Profile init falling back to user-scoped Supabase client:",
         serviceRoleError
       );
+    }
+
+    // Root `/?code=` landings call this via ProfileInitializer and never
+    // hit /auth/callback. Refuse to mint a free profile for blocked OAuth.
+    const oauthIdentities = user.identities ?? [];
+    const localOAuthReject = shouldRejectMintedOAuthUser({
+      provider: user.app_metadata?.provider,
+      unlock: oauthUnlock,
+      createdAt: user.created_at,
+      hasNonOAuthIdentity: oauthIdentities.some(
+        (identity) =>
+          identity.provider === "email" || identity.provider === "phone"
+      ),
+      hasPaidAccess: false,
+    });
+    try {
+      if (profileClient !== supabase) {
+        const guard = await rejectMintedOAuthUser({
+          user,
+          unlock: oauthUnlock,
+          admin: profileClient,
+        });
+        if (guard.blocked) {
+          return NextResponse.json(
+            {
+              error: guard.error ?? OAUTH_SIGNUP_BLOCKED_MESSAGE,
+              blocked: true,
+            },
+            { status: 403 }
+          );
+        }
+      } else if (localOAuthReject.reject) {
+        return NextResponse.json(
+          {
+            error: localOAuthReject.error ?? OAUTH_SIGNUP_BLOCKED_MESSAGE,
+            blocked: true,
+          },
+          { status: 403 }
+        );
+      }
+    } catch (guardError) {
+      console.error("Profile init OAuth guard failed:", guardError);
+      if (localOAuthReject.reject) {
+        return NextResponse.json(
+          {
+            error: localOAuthReject.error ?? OAUTH_SIGNUP_BLOCKED_MESSAGE,
+            blocked: true,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const profileEmail = email ?? user.email ?? null;

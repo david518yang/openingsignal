@@ -80,3 +80,84 @@ export function buildAuthCallbackHref(
   const query = params.toString();
   return `${appUrl}/auth/callback${query ? `?${query}` : ""}`;
 }
+
+export const AUTH_CALLBACK_PATH = "/auth/callback";
+
+/** Tables oauth-guard must clear so a rejected /sign-in Google mint cannot stick. */
+export const OAUTH_REJECT_CLEANUP_TABLES = [
+  "signup_notification_state",
+  "profiles",
+] as const;
+
+/** Brand-new OAuth sessions older than this are treated as existing accounts. */
+export const NEW_OAUTH_USER_WINDOW_MS = 15 * 60 * 1000;
+
+export function normalizePathname(pathname: string): string {
+  const trimmed = pathname.trim();
+  if (!trimmed || trimmed === "/") return "/";
+  return trimmed.replace(/\/+$/, "") || "/";
+}
+
+export function isAuthCallbackPath(pathname: string): boolean {
+  const path = normalizePathname(pathname);
+  return path === AUTH_CALLBACK_PATH;
+}
+
+/**
+ * Supabase Site URL is `/`, so Google returns `/?code=…` instead of
+ * `/auth/callback`. Only the callback page should exchange that code.
+ */
+export function shouldDetectOAuthSessionInUrl(pathname: string): boolean {
+  return isAuthCallbackPath(pathname);
+}
+
+export function shouldBounceOAuthReturnToCallback(
+  pathname: string,
+  searchParams: Pick<URLSearchParams, "get"> | string
+): boolean {
+  if (isAuthCallbackPath(pathname)) return false;
+  const params =
+    typeof searchParams === "string"
+      ? new URLSearchParams(
+          searchParams.startsWith("?") ? searchParams.slice(1) : searchParams
+        )
+      : searchParams;
+  return Boolean(params.get("code") || params.get("access_token"));
+}
+
+export function isRecentlyCreatedAuthUser(
+  createdAt: string | undefined,
+  now = Date.now(),
+  windowMs = NEW_OAUTH_USER_WINDOW_MS
+): boolean {
+  if (!createdAt) return false;
+  const created = Date.parse(createdAt);
+  return Number.isFinite(created) && now - created < windowMs;
+}
+
+/**
+ * Post-hoc gate used by oauth-guard and init-profile. Existing paid/trialing
+ * Google users and email identities are left alone.
+ */
+export function shouldRejectMintedOAuthUser(input: {
+  provider: unknown;
+  unlock?: unknown;
+  createdAt?: string;
+  now?: number;
+  hasNonOAuthIdentity: boolean;
+  hasPaidAccess: boolean;
+}): { reject: boolean; error?: string } {
+  const decision = decideOAuthUserCreation(input.provider, {
+    unlock: input.unlock,
+  });
+  if (decision.allowed) {
+    return { reject: false };
+  }
+  if (!isRecentlyCreatedAuthUser(input.createdAt, input.now)) {
+    return { reject: false };
+  }
+  if (input.hasNonOAuthIdentity || input.hasPaidAccess) {
+    return { reject: false };
+  }
+  return { reject: true, error: decision.error };
+}
