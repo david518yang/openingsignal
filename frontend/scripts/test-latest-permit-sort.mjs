@@ -24,6 +24,7 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 1000 } });
     await context.addInitScript(({ key, session }) => localStorage.setItem(key, JSON.stringify(session)), { key: `sb-${supabaseHost.split('.')[0]}-auth-token`, session });
     const requests = [];
+    let pinRequests = 0;
     let delayNextSorted = false;
     let releaseSorted;
     await context.route('**/*', async route => {
@@ -42,10 +43,15 @@ try {
           delayNextSorted = false;
           await new Promise(resolve => { releaseSorted = resolve; });
         }
-        const restaurants = params.sort_by === 'latest_permit_date' ? [leads[2],leads[0],leads[1]] : leads;
+        // Deliberately unordered: the browser must apply the selected sort,
+        // including after a merged or out-of-order response.
+        const restaurants = leads;
         return json({ restaurants, total: 3, page: 1, per_page: 1000, total_pages: 1, filters: { zip_code_options: ['90001'] } });
       }
-      if (url.pathname === '/api/restaurants/pins') return json({ pins: [], total: 3, zip_code_options: ['90001'] });
+      if (url.pathname === '/api/restaurants/pins') {
+        pinRequests += 1;
+        return json({ pins: [], total: 3, zip_code_options: ['90001'] });
+      }
       if (url.pathname.startsWith('/api/')) return json({ restaurants: [], ids: [], team: null });
       if (url.hostname === 'api.mapbox.com' && url.pathname.includes('/styles/')) return json({ version: 8, sources: {}, layers: [] });
       if (url.origin !== new URL(baseUrl).origin) return route.abort();
@@ -64,12 +70,16 @@ try {
       assert.deepEqual((await headings()).map(s=>s.trim()), expected);
     };
     await waitOrder(leads.map(r=>r.restaurant_name));
+    const initialPinRequests = pinRequests;
     console.log(`${width}px: initial leads loaded`);
     await pill.click();
     await waitOrder(expected);
     assert.equal(await pill.getAttribute('aria-pressed'), 'true');
     assert.equal(requests.at(-1).sort_by, 'latest_permit_date');
     assert.deepEqual(requests.at(-1).zip_code, ['90001']);
+    assert.equal(pinRequests, initialPinRequests, 'Sorting must not reload unchanged map pins');
+    assert.equal(await page.getByText('Official filing · Sep 2, 2026', { exact: true }).filter({ visible: true }).count(), 1);
+    assert.equal(await page.getByText('No dated official filing', { exact: true }).filter({ visible: true }).count(), 1);
     await page.screenshot({ path: `../artifacts/latest-permit-sort/${width}.png` });
     // Dropdown changes clear the pill, and selecting the option activates it.
     const select = page.getByRole('combobox').first();
@@ -98,7 +108,21 @@ try {
     await page.waitForTimeout(150);
     await waitOrder(leads.map(r=>r.restaurant_name));
     assert.deepEqual(errors, []);
-    console.log(`${width}px: pill, dropdown, order, territory, clear, competing sort, stale response passed`);
+    assert.equal(pinRequests, initialPinRequests, 'Sort toggles must reuse map pins');
+    // Clearing territory also clears pins. Re-selecting the old territory
+    // must fetch them again rather than reuse an invalidated cache marker.
+    await page.getByRole('button', { name: /^Filters/ }).filter({ visible: true }).first().click();
+    await page.getByRole('button', { name: 'Remove 90001', exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll('h3[title]').length === 0);
+    const restoredPins = page.waitForResponse(response => new URL(response.url()).pathname === '/api/restaurants/pins');
+    const zipInput = page.getByPlaceholder('e.g., 90210 90211 90212');
+    await zipInput.fill('90001');
+    await zipInput.press('Enter');
+    await restoredPins;
+    await waitOrder(leads.map(r=>r.restaurant_name));
+    assert.equal(pinRequests, initialPinRequests + 1, 'Restoring a cleared territory must reload pins');
+    assert.deepEqual(errors, []);
+    console.log(`${width}px: pill, dropdown, unordered response, visible filing dates, territory, pin reuse and invalidation, clear, competing sort, stale response passed`);
     await context.close();
   }
 } finally { await browser.close(); }
