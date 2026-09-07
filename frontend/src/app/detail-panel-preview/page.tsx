@@ -75,7 +75,7 @@ function PanelPreview({ fixture }: { fixture: Fixture }) {
             contactEnrichmentTier="pro"
           />
           <DetailPanelInstagram restaurant={restaurant} />
-          <div className="px-3 md:px-4">
+          <div className="px-3.5 md:px-5">
             <RestaurantTimeline restaurant={restaurant} />
           </div>
           <EvidenceFeed restaurant={restaurant} />
