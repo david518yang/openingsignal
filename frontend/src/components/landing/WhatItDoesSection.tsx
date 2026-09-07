@@ -100,9 +100,9 @@ export default function WhatItDoesSection() {
                     <feature.Icon className="h-3.5 w-3.5 text-[#315748]" />
                     {feature.eyebrow}
                   </div>
-                  <h3 className="max-w-lg text-3xl font-semibold leading-[1.06] tracking-normal text-[#17211c] sm:text-4xl lg:text-[2.6rem]">
+                  <h2 className="max-w-lg text-3xl font-semibold leading-[1.06] tracking-normal text-[#17211c] sm:text-4xl lg:text-[2.6rem]">
                     {feature.title}
-                  </h3>
+                  </h2>
                   <p className="mt-5 max-w-md text-base leading-relaxed text-[#62685f] sm:text-lg">
                     {feature.description}
                   </p>

@@ -48,7 +48,7 @@ const imageMap: Record<
     frameSize: 28,
   },
   "instagram-official": {
-    href: "/icons/Instagram_icon.png",
+    href: "/icons/Instagram_icon.webp",
     renderWidth: 21,
     renderHeight: 21,
     frameSize: 24,
@@ -151,7 +151,6 @@ export function SourceNode({
         opacity: inView ? 1 : 0,
         y: inView || reducedMotion ? 0 : 10,
       }}
-      aria-label={node.title}
       initial={false}
       style={{
         filter: "drop-shadow(0 12px 24px var(--node-shadow))",
@@ -193,7 +192,7 @@ export function SourceNode({
                   />
                   <image
                     height={stackImage.renderHeight}
-                    href={stackImage.href}
+                    href={inView ? stackImage.href : undefined}
                     preserveAspectRatio="xMidYMid meet"
                     width={stackImage.renderWidth}
                     x={centerX - stackImage.renderWidth / 2}
@@ -218,7 +217,7 @@ export function SourceNode({
         {!hasIconStack && image ? (
           <image
             height={image.renderHeight}
-            href={image.href}
+            href={inView ? image.href : undefined}
             preserveAspectRatio="xMidYMid meet"
             width={image.renderWidth}
             x={

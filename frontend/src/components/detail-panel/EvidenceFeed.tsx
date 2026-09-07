@@ -2678,7 +2678,7 @@ interface WebSourceBrandDef {
 }
 
 const WEB_SOURCE_BRAND_DEFS: WebSourceBrandDef[] = [
-  { style: "instagram", label: "Instagram", iconSrc: "/icons/Instagram_icon.png", iconAlt: "Instagram", domains: ["instagram.com"], outletTokens: ["instagram"] },
+  { style: "instagram", label: "Instagram", iconSrc: "/icons/Instagram_icon.webp", iconAlt: "Instagram", domains: ["instagram.com"], outletTokens: ["instagram"] },
   { style: "facebook", label: "Facebook", iconSrc: "/icons/facebook-official.svg", iconAlt: "Facebook", domains: ["facebook.com", "fb.com"], outletTokens: ["facebook"] },
   { style: "whatnow", label: "WhatNow", iconSrc: "/icons/whatnow.png", iconAlt: "WhatNow", domains: ["whatnow"], outletTokens: ["whatnow", "what now"] },
   { style: "eater", label: "Eater", iconSrc: "/icons/eater.svg", iconAlt: "Eater", domains: ["eater.com"], outletTokens: ["eater"] },
@@ -4026,7 +4026,7 @@ function SocialPostHeader({
   const hostFavicon = kind === "instagram" ? null : faviconUrlForArticle(actionUrl);
   const iconSrc =
     kind === "instagram"
-      ? "/icons/Instagram_icon.png"
+      ? "/icons/Instagram_icon.webp"
       : brand?.iconSrc ?? hostFavicon ?? undefined;
   const iconAlt = kind === "instagram" ? "Instagram" : brand?.label ?? resolvedSource ?? "";
   const defaultActionLabel =
@@ -7786,7 +7786,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               icon={Icon}
               iconSrc={
                 isInstagramPressPost
-                  ? "/icons/Instagram_icon.png"
+                  ? "/icons/Instagram_icon.webp"
                   : article.faviconSrc ?? undefined
               }
               iconAlt={isInstagramPressPost ? "Instagram" : article.label}

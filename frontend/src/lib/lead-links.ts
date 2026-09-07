@@ -29,7 +29,7 @@ export interface LeadLink {
 
 /** Brands with a bundled mark. Keyed by the domain fragment to match. */
 const BRAND_ICONS: Array<[string, string]> = [
-  ["instagram.com", "/icons/Instagram_icon.png"],
+  ["instagram.com", "/icons/Instagram_icon.webp"],
   ["facebook.com", "/icons/facebook.png"],
   ["yelp.com", "/icons/yelp_icon.svg"],
   ["whatnow.com", "/icons/whatnow.png"],

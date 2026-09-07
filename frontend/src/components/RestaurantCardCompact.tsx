@@ -232,7 +232,7 @@ function SignalIconsCompact({
     healthInspection: { icon: ClipboardCheck },
     buildingPermit: { iconSrc: "/icons/tools-icon.png", amberFilter: true },
     cubEntitlement: { icon: Gavel },
-    instagram: { iconSrc: "/icons/Instagram_icon.png" },
+    instagram: { iconSrc: "/icons/Instagram_icon.webp" },
     yelp: { iconSrc: "/icons/yelp_icon.svg" },
     website: { emoji: "🌐" },
     facebook: { emoji: "f" },

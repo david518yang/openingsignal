@@ -1,7 +1,29 @@
 'use client';
 
-import { type LucideIcon } from 'lucide-react';
-import * as Icons from 'lucide-react';
+import {
+  Building2,
+  CalendarClock,
+  ChefHat,
+  CircleDashed,
+  DoorOpen,
+  GitBranch,
+  Globe,
+  Hammer,
+  HelpCircle,
+  Newspaper,
+  PartyPopper,
+  Repeat,
+  Repeat2,
+  Rocket,
+  Search,
+  ShieldCheck,
+  ShieldHalf,
+  Sparkles,
+  Sprout,
+  Store,
+  Tag,
+  type LucideIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isLifecycleStatusLabel } from '@/lib/lead-status-style';
 
@@ -40,6 +62,29 @@ const KIND_ICON_SIZE: Record<string, string> = {
   signal:   'w-2.5 h-2.5',
 };
 
+const LEAD_BADGE_ICONS: Record<string, LucideIcon> = {
+  Hammer,
+  DoorOpen,
+  ShieldHalf,
+  HelpCircle,
+  ShieldCheck,
+  Sparkles,
+  PartyPopper,
+  Building2,
+  Store,
+  Search,
+  CircleDashed,
+  Globe,
+  Rocket,
+  Repeat2,
+  ChefHat,
+  Repeat,
+  CalendarClock,
+  GitBranch,
+  Newspaper,
+  Sprout,
+};
+
 export function LeadStageBadge({
   badge,
   className,
@@ -47,7 +92,7 @@ export function LeadStageBadge({
   badge: LeadBadge;
   className?: string;
 }) {
-  const Icon = (Icons as unknown as Record<string, LucideIcon>)[badge.icon] || Icons.Tag;
+  const Icon = LEAD_BADGE_ICONS[badge.icon] || Tag;
   const tone = TONE_CLASSES[badge.tone] || TONE_CLASSES.slate;
   const size = KIND_SIZE[badge.kind] || KIND_SIZE.signal;
   const iconSize = KIND_ICON_SIZE[badge.kind] || KIND_ICON_SIZE.signal;

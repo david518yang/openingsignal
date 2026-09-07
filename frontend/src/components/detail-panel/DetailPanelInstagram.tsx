@@ -45,7 +45,7 @@ export function DetailPanelInstagram({ restaurant }: DetailPanelInstagramProps) 
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/icons/Instagram_icon.png"
+            src="/icons/Instagram_icon.webp"
             alt=""
             className="h-5 w-5 flex-shrink-0 rounded-md object-contain"
           />

@@ -38,6 +38,11 @@ const HeroMap = dynamic(
   },
 );
 
+type HeroMapLoadState =
+  | { phase: "idle" }
+  | { phase: "loading" }
+  | { phase: "live" };
+
 // Heights are normalized by visual area so wide wordmarks do not dwarf compact ones.
 const customerLogos = [
   {
@@ -273,6 +278,7 @@ function HeroSignalFlow() {
     <div
       className="mt-3.5 inline-flex max-w-full items-center rounded-full border border-[#e1d8ca] bg-[#fffaf1]/82 px-2.5 py-1.5 text-[#3c463e] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_rgba(36,42,38,0.04)] sm:mt-4 sm:px-3"
       aria-label="Early filings flow into LLM analysis, contact data, and a sales ready lead"
+      role="img"
     >
       {heroSignalFlow.map((item, index) => (
         <div className="flex items-center" key={item.label}>
@@ -350,8 +356,9 @@ function LiveCoverageBanner() {
 
 export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
-  const [shouldLoadHeroMap, setShouldLoadHeroMap] = useState(false);
-  const [isHeroMapReady, setIsHeroMapReady] = useState(false);
+  const [heroMapLoadState, setHeroMapLoadState] = useState<HeroMapLoadState>({
+    phase: "idle",
+  });
   const [leadMaxPhraseWidth, setLeadMaxPhraseWidth] = useState(0);
   const [leadLineScale, setLeadLineScale] = useState(1);
   const heroHeadlineRef = useRef<HTMLHeadingElement | null>(null);
@@ -359,7 +366,7 @@ export default function LandingPage() {
   const heroLeadLineRef = useRef<HTMLSpanElement | null>(null);
   const router = useRouter();
   const handleHeroMapReady = useCallback(() => {
-    setIsHeroMapReady(true);
+    setHeroMapLoadState({ phase: "live" });
   }, []);
 
   useEffect(() => {
@@ -391,30 +398,71 @@ export default function LandingPage() {
   }, [router]);
 
   useEffect(() => {
-    const loadHeroMap = () => {
-      startTransition(() => {
-        setShouldLoadHeroMap(true);
-      });
-    };
+    if (heroMapLoadState.phase !== "idle") return;
 
-    const idleWindow = window as Window & {
+    const passiveIntentEvents = [
+      "pointerdown",
+      "touchstart",
+      "wheel",
+      "scroll",
+    ] satisfies Array<keyof WindowEventMap>;
+    const passiveOptions: AddEventListenerOptions = {
+      once: true,
+      passive: true,
+    };
+    const keyOptions: AddEventListenerOptions = { once: true };
+    const idleWindow: Window & {
       cancelIdleCallback?: (handle: number) => void;
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
+      requestIdleCallback?: (callback: () => void) => number;
+    } = window;
+    let idleCallbackId: number | null = null;
+    let autoStartTimerId: number | null = null;
+    let hasStarted = false;
+
+    const cleanUp = () => {
+      passiveIntentEvents.forEach((eventName) => {
+        window.removeEventListener(eventName, startHeroMap);
+      });
+      window.removeEventListener("keydown", startHeroMap);
+
+      if (idleCallbackId !== null) {
+        idleWindow.cancelIdleCallback?.(idleCallbackId);
+        idleCallbackId = null;
+      }
+      if (autoStartTimerId !== null) {
+        window.clearTimeout(autoStartTimerId);
+        autoStartTimerId = null;
+      }
     };
 
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      const idleId = idleWindow.requestIdleCallback(loadHeroMap, {
-        timeout: 1200,
+    function startHeroMap() {
+      if (hasStarted) return;
+      hasStarted = true;
+      cleanUp();
+      startTransition(() => {
+        setHeroMapLoadState({ phase: "loading" });
       });
-      return () => idleWindow.cancelIdleCallback?.(idleId);
     }
 
-    const timeoutId = window.setTimeout(loadHeroMap, 700);
-    return () => window.clearTimeout(timeoutId);
-  }, []);
+    passiveIntentEvents.forEach((eventName) => {
+      window.addEventListener(eventName, startHeroMap, passiveOptions);
+    });
+    window.addEventListener("keydown", startHeroMap, keyOptions);
+
+    if (
+      typeof idleWindow.requestIdleCallback === "function" &&
+      typeof idleWindow.cancelIdleCallback === "function"
+    ) {
+      idleCallbackId = idleWindow.requestIdleCallback(() => {
+        idleCallbackId = null;
+        autoStartTimerId = window.setTimeout(startHeroMap, 10_000);
+      });
+    } else {
+      autoStartTimerId = window.setTimeout(startHeroMap, 10_000);
+    }
+
+    return cleanUp;
+  }, [heroMapLoadState.phase]);
 
   useEffect(() => {
     const updateLeadLineScale = () => {
@@ -480,14 +528,28 @@ export default function LandingPage() {
               proportions at every width; min-h is only a floor for short
               viewports and max-h stops it running away on ultrawide. */}
           <div className="relative mx-auto aspect-[3/5] min-h-[34rem] w-full max-w-[1240px] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] sm:aspect-square sm:min-h-[34rem] lg:aspect-[16/9] lg:max-h-[48rem] lg:min-h-[32rem] lg:rounded-[2.35rem] lg:shadow-[0_26px_76px_rgba(36,42,38,0.14)]">
-            <div className="absolute inset-0">
-              {!isHeroMapReady ? (
-                <div className="absolute inset-0 bg-[linear-gradient(135deg,#eef3ed,#fbf7f0)]">
-                  <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(120,134,124,0.13)_1px,transparent_1px),linear-gradient(180deg,rgba(120,134,124,0.13)_1px,transparent_1px)] bg-[size:76px_76px] sm:bg-[size:82px_82px]" />
+            <div className="absolute inset-0 isolate">
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 bg-[#eef3ed] transition-opacity duration-500 ${
+                  heroMapLoadState.phase === "live"
+                    ? "opacity-0"
+                    : "opacity-100"
+                }`}
+              />
+              {heroMapLoadState.phase !== "idle" ? (
+                <div
+                  className={`absolute inset-0 z-[1] transition-opacity duration-300 ${
+                    heroMapLoadState.phase === "live"
+                      ? "opacity-100"
+                      : "opacity-0"
+                  }`}
+                >
+                  <HeroMap
+                    onReady={handleHeroMapReady}
+                    variant="background"
+                  />
                 </div>
-              ) : null}
-              {shouldLoadHeroMap ? (
-                <HeroMap onReady={handleHeroMapReady} variant="background" />
               ) : null}
             </div>
             <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(246,241,233,0.12),rgba(246,241,233,0.28)_50%,rgba(246,241,233,0.34))]" />
@@ -547,7 +609,7 @@ export default function LandingPage() {
                   <div className="flex w-full flex-row justify-center gap-2 lg:w-auto lg:gap-3">
                     <Button
                       asChild
-                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#10B981] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] hover:shadow-[0_20px_32px_rgba(16,185,129,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
+                      className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#047857] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(4,120,87,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#065f46] hover:shadow-[0_20px_32px_rgba(4,120,87,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
                       <a
                         href={CALENDLY_DEMO_URL}
@@ -590,7 +652,7 @@ export default function LandingPage() {
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Button
                 asChild
-                className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#10B981] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(16,185,129,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#0ea371] sm:w-auto"
+                className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#047857] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(4,120,87,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#065f46] sm:w-auto"
               >
                 <a
                   href={CALENDLY_DEMO_URL}

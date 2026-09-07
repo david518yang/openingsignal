@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import Script from "next/script";
 import BottomSidebar from "../components/BottomSidebar";
 import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
@@ -104,18 +105,6 @@ export default function RootLayout({
     <html lang="en" translate="no" className="notranslate">
       <head>
         <meta name="google" content="notranslate" />
-        {/* Only ship GA in production so localhost/dev traffic never lands in the property. */}
-        {process.env.NODE_ENV === "production" ? (
-          <>
-            <script
-              async
-              src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
-            />
-            <script
-              dangerouslySetInnerHTML={{ __html: googleAnalyticsScript }}
-            />
-          </>
-        ) : null}
       </head>
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} min-h-screen bg-background font-sans antialiased`}
@@ -138,6 +127,19 @@ export default function RootLayout({
           </TooltipProvider>
         </TransitionProvider>
         <Analytics />
+        {/* Only ship GA in production so localhost/dev traffic never lands in the property. */}
+        {process.env.NODE_ENV === "production" ? (
+          <>
+            <Script
+              id="google-analytics-loader"
+              src={`https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId}`}
+              strategy="lazyOnload"
+            />
+            <Script id="google-analytics-config" strategy="lazyOnload">
+              {googleAnalyticsScript}
+            </Script>
+          </>
+        ) : null}
       </body>
     </html>
   );
