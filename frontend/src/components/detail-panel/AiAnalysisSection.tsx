@@ -342,14 +342,14 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   ].slice(0, 7);
 
   return (
-    <div className="px-3 md:px-4">
-      <section className="rounded-lg border border-slate-200 bg-white p-3">
+    <div className="px-3.5 md:px-5">
+      <section className="rounded-lg border border-slate-200 bg-white p-3.5">
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <span className="text-xs font-semibold text-slate-800">
             AI Analysis
           </span>
           {conceptLabel && (
-            <span className="truncate text-[11px] text-slate-400">
+            <span className="truncate text-[11px] text-slate-400" title={conceptLabel}>
               {conceptLabel}
             </span>
           )}

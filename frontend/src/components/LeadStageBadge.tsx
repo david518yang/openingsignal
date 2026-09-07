@@ -3,6 +3,7 @@
 import { type LucideIcon } from 'lucide-react';
 import * as Icons from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isLifecycleStatusLabel } from '@/lib/lead-status-style';
 
 /**
  * LeadStageBadge — renders a single computed badge from `display_badges`.
@@ -104,6 +105,7 @@ function isUserFacingBadge(badge: LeadBadge): boolean {
   const labelToken = normalizeBadgeToken(label);
   const keyToken = normalizeBadgeToken(key);
   if (HIDDEN_BADGE_LABELS.has(label)) return false;
+  if (isLifecycleStatusLabel(label)) return false;
   if (isStaleWindowBadgeToken(labelToken) || isStaleWindowBadgeToken(keyToken)) return false;
   return true;
 }

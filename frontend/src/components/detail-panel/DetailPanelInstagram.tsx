@@ -31,7 +31,7 @@ export function DetailPanelInstagram({ restaurant }: DetailPanelInstagramProps) 
   const latestCaption = grid.find((photo) => photo.caption?.trim())?.caption?.trim();
 
   return (
-    <div className="px-3 md:px-4">
+    <div className="px-3.5 md:px-5">
       <h3 className="mb-2 text-xs font-semibold text-gray-700">Instagram</h3>
 
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">

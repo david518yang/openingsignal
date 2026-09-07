@@ -36,6 +36,39 @@ export const LEAD_STATUS_LABELS: Record<LeadStatusTone, string> = {
   neutral: "Status Pending",
 };
 
+function normalizeStatusLabel(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+const LIFECYCLE_STATUS_LABELS = new Set([
+  ...Object.values(LEAD_STATUS_LABELS).map(normalizeStatusLabel),
+  "operational",
+  "opening soon",
+  "imminent",
+  "emerging",
+  "unknown",
+  "unsure",
+  "closed",
+  "permanently closed",
+  "confirmed open",
+  "now open",
+  "open",
+]);
+
+/**
+ * True when a chip/badge label is a door-lifecycle or triage status.
+ * List/map cards keep one authoritative status pill; a second "Pre Open"
+ * next to "Newly Operational" is a conflict, not a second fact.
+ */
+export function isLifecycleStatusLabel(value: string | null | undefined): boolean {
+  if (!value) return false;
+  return LIFECYCLE_STATUS_LABELS.has(normalizeStatusLabel(value));
+}
+
 export const LEAD_STATUS_CARD_ACCENTS: Record<
   LeadStatusTone,
   {

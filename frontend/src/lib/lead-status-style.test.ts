@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { getLeadStatusTone } from "@/lib/lead-status-style";
+import { getLeadStatusTone, isLifecycleStatusLabel } from "@/lib/lead-status-style";
 import { getRestaurantOperationalStatusPill } from "@/lib/opening-estimate";
 
 describe("lead status badges (FM-FE-001)", () => {
@@ -148,5 +148,18 @@ describe("lead status badges (FM-FE-002)", () => {
       }),
       "pre_open"
     );
+  });
+});
+
+describe("isLifecycleStatusLabel (FM-FE-UI-002b)", () => {
+  it("treats competing door-status chips as status, not fit tags", () => {
+    assert.equal(isLifecycleStatusLabel("Pre Open"), true);
+    assert.equal(isLifecycleStatusLabel("pre_open"), true);
+    assert.equal(isLifecycleStatusLabel("Newly Operational"), true);
+    assert.equal(isLifecycleStatusLabel("Open"), true);
+    assert.equal(isLifecycleStatusLabel("Hold"), true);
+    assert.equal(isLifecycleStatusLabel("Alcohol"), false);
+    assert.equal(isLifecycleStatusLabel("Home-based"), false);
+    assert.equal(isLifecycleStatusLabel("Fast Casual"), false);
   });
 });

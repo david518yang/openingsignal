@@ -227,15 +227,18 @@ export function DetailPanelHeader({
   return (
     <div
       className={cn(
-        "z-10 border-b border-gray-100 bg-white px-3 md:px-4",
-        !hasPhotoHero && "pt-3 pb-1 pr-10 md:pr-10"
+        "z-10 border-b border-gray-100 bg-white px-3.5 md:px-5",
+        !hasPhotoHero && "pt-3.5 pb-1.5 pr-10 md:pr-10"
       )}
     >
       {/* Row 1: Name left, last-updated right. The opening estimate moved into
           the status pill below so the window reads next to the stage that
           produced it instead of as a second, competing pill up here. */}
-      <div className="mb-1 flex items-baseline justify-between gap-3">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <h2
+          className="min-w-0 flex-1 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]"
+          title={displayName}
+        >
           {displayName}
         </h2>
         {restaurant.updated_at && (
@@ -276,7 +279,10 @@ export function DetailPanelHeader({
             className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-transparent px-1.5 py-1 -mx-1.5 -my-1 text-left transition-colors hover:border-gray-200 hover:bg-gray-50"
           >
             <MapPin className="h-3.5 w-3.5 flex-shrink-0 text-gray-400" />
-            <span className="min-w-0 flex-1 truncate text-xs font-semibold leading-tight text-gray-900">
+            <span
+              className="min-w-0 flex-1 truncate text-xs font-semibold leading-tight text-gray-900"
+              title={restaurant.address}
+            >
               {streetAddress}
               {locationLine && (
                 <span className="ml-1.5 font-normal text-gray-500">

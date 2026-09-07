@@ -205,13 +205,6 @@ function getDisplayName(restaurant: Restaurant): string {
 }
 
 
-function formatSnakeCaseLabel(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const text = value.replace(/_/g, " ").trim();
-  if (!text) return null;
-  return text.replace(/\b\w/g, (m) => m.toUpperCase());
-}
-
 function shortenLabel(value: string | null | undefined, maxLength = 28): string | null {
   if (!value) return null;
   const normalized = value.trim();
@@ -386,31 +379,33 @@ export function RestaurantCardCompact({
     neutral: "text-slate-500",
   }[leadStatusTone];
 
-  const metaLine = (() => {
-    const type =
-      shortenLabel(leadAnalysis?.establishment_type_label, 24) ||
-      (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
-        ? restaurant.restaurant_type
-        : null);
-    return [type, truncatedAddress].filter(Boolean).join(" · ");
-  })();
+  const cuisineLabel =
+    leadAnalysis?.establishment_type_label?.trim() ||
+    (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
+      ? restaurant.restaurant_type
+      : null);
+  const metaLine = [shortenLabel(cuisineLabel, 24), truncatedAddress]
+    .filter(Boolean)
+    .join(" · ");
+  const metaTitle = [
+    cuisineLabel,
+    restaurant.address || (homeBasedBusiness ? "Mobile / Home-Based" : "Address pending"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-  // Curated chips only — from lead_analysis_json and lead columns. Signal
-  // chips come from display_badges via LeadStageBadgeRow.
+  // Curated chips only — from lead columns. Signal chips come from
+  // display_badges via LeadStageBadgeRow. development_stage is a second
+  // status vocabulary and must not sit next to the authoritative pill
+  // (Newly Operational + gray Pre Open).
   const fitTags = (() => {
-    const tags: Array<{ label: string }> = [];
-    const stageLabel = formatSnakeCaseLabel(leadAnalysis?.development_stage);
-    // `development_stage: "pre_open"` formats to exactly the pill already
-    // shown on row 1 ("Pre Open") on 82% of leads. A chip that restates the
-    // status is a second chance to read the same fact, not a second fact.
-    if (
-      stageLabel &&
-      stageLabel.toLowerCase() !== statusPill.label.toLowerCase()
-    ) {
-      tags.push({ label: stageLabel });
+    const tags: Array<{ label: string; title: string }> = [];
+    if (restaurant.has_alcohol_license) {
+      tags.push({ label: "Alcohol", title: "Alcohol" });
     }
-    if (restaurant.has_alcohol_license) tags.push({ label: "Alcohol" });
-    if (homeBasedBusiness) tags.push({ label: "Home-based" });
+    if (homeBasedBusiness) {
+      tags.push({ label: "Home-based", title: "Home-based" });
+    }
     return tags.slice(0, 3).map((tag) => ({
       ...tag,
       label:
@@ -448,9 +443,9 @@ export function RestaurantCardCompact({
         aria-hidden
       />
 
-      <div className="py-2.5 pl-4 pr-3">
+      <div className="py-3 pl-[1.125rem] pr-3.5">
         {/* Row 1: Name + operational status */}
-        <div className="flex items-baseline justify-between gap-2.5">
+        <div className="flex items-baseline justify-between gap-3">
           <h3
             className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-snug text-gray-900"
             title={displayName}
@@ -479,8 +474,8 @@ export function RestaurantCardCompact({
 
         {/* Row 2: type · address */}
         <p
-          className="mt-0.5 truncate text-xs text-gray-500"
-          title={restaurant.address || "Address pending"}
+          className="mt-1 truncate text-xs text-gray-500"
+          title={metaTitle}
         >
           {metaLine}
         </p>
@@ -495,15 +490,18 @@ export function RestaurantCardCompact({
         <LeadStageBadgeRow
           badges={restaurant.display_badges}
           maxSignals={3}
-          className="mt-1.5"
+          className="mt-2"
         />
 
         {/* Row 3: contact — present or honestly absent */}
-        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+        <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {phoneDisplay ? (
             <>
               <Phone className="h-3.5 w-3.5 shrink-0 text-gray-500" />
-              <span className="truncate text-[12.5px] font-medium text-gray-900">
+              <span
+                className="truncate text-[12.5px] font-medium text-gray-900"
+                title={phoneDisplay}
+              >
                 {phoneDisplay}
               </span>
               {phoneConfidence !== null && (
@@ -529,7 +527,10 @@ export function RestaurantCardCompact({
                 {personContact.name}
               </span>
               {personContact.roleText && (
-                <span className="max-w-[40%] shrink truncate text-[10.5px] font-medium text-gray-400">
+                <span
+                  className="max-w-[40%] shrink truncate text-[10.5px] font-medium text-gray-400"
+                  title={personContact.roleText}
+                >
                   {personContact.roleText}
                 </span>
               )}
@@ -537,7 +538,10 @@ export function RestaurantCardCompact({
           ) : fallbackEmail ? (
             <>
               <Mail className="h-3.5 w-3.5 shrink-0 text-gray-500" />
-              <span className="truncate text-[12.5px] font-medium text-gray-900">
+              <span
+                className="truncate text-[12.5px] font-medium text-gray-900"
+                title={fallbackEmail}
+              >
                 {fallbackEmail}
               </span>
             </>
@@ -549,6 +553,7 @@ export function RestaurantCardCompact({
                 <Badge
                   key={idx}
                   variant="outline"
+                  title={tag.title}
                   className="h-[18px] border-gray-200 bg-gray-50 px-1.5 py-0 text-[10px] font-normal text-gray-600"
                 >
                   {tag.label}
@@ -559,7 +564,7 @@ export function RestaurantCardCompact({
         </div>
 
         {/* Footer: evidence summary + workflow actions */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-gray-100 pt-2">
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <SignalIconsCompact signals={signalBreakdown.signals} />
             {presentSignalCount > 0 && (

@@ -8,6 +8,7 @@ import {
   LEAD_STATUS_LABELS,
   LEAD_STATUS_MAP_COLORS,
 } from "../lib/lead-status-style";
+import { getRestaurantOperationalStatusPill } from "../lib/opening-estimate";
 import { hasMappableLocation } from "@/lib/location-quality";
 import { cleanEstablishmentType } from "@/lib/lead-summary";
 import { useMobile } from "../hooks/useMobile";
@@ -112,10 +113,10 @@ function buildMapPopupHtml(props: Record<string, unknown>): string {
           <span class="os-map-popup-status-dot"></span>
           ${escapeHtml(props.statusLabel || "Lead")}
         </span>
-        ${props.restaurantType ? `<span class="os-map-popup-type">${escapeHtml(props.restaurantType)}</span>` : ""}
+        ${props.restaurantType ? `<span class="os-map-popup-type" title="${escapeHtml(props.restaurantType)}">${escapeHtml(props.restaurantType)}</span>` : ""}
       </div>
-      <div class="os-map-popup-name">${escapeHtml(props.name || "Unknown Restaurant")}</div>
-      ${props.address ? `<div class="os-map-popup-address">${escapeHtml(props.address)}</div>` : ""}
+      <div class="os-map-popup-name" title="${escapeHtml(props.name || "Unknown Restaurant")}">${escapeHtml(props.name || "Unknown Restaurant")}</div>
+      ${props.address ? `<div class="os-map-popup-address" title="${escapeHtml(props.address)}">${escapeHtml(props.address)}</div>` : ""}
       ${
         openingDate
           ? `<div class="os-map-popup-meta">${openingDate}</div>`
@@ -254,7 +255,8 @@ export function RestaurantMapView({
     return {
       type: "FeatureCollection" as const,
       features: validRestaurants.map((r) => {
-        const statusTone = getLeadStatusTone(r);
+        const statusPill = getRestaurantOperationalStatusPill(r);
+        const statusTone = getLeadStatusTone(r, statusPill.status);
 
         return {
           type: "Feature" as const,
@@ -264,7 +266,7 @@ export function RestaurantMapView({
             restaurantType: r.restaurant_type || "",
             openingDate: formatOpeningDate(r),
             statusTone,
-            statusLabel: LEAD_STATUS_LABELS[statusTone],
+            statusLabel: statusPill.label,
             statusColor: LEAD_STATUS_MAP_COLORS[statusTone],
             signalSos: hasSignal(r.signal_sos),
             signalPermit: hasSignal(r.signal_building_permit),
@@ -998,12 +1000,18 @@ export function RestaurantMapView({
           line-height: 1.25;
           color: #0f172a;
           margin-bottom: 3px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
         .os-map-popup-address {
           font-size: 11px;
           line-height: 1.35;
           color: #64748b;
           margin-bottom: 8px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
         .os-map-popup-meta {
           display: flex;
@@ -1146,7 +1154,10 @@ export function RestaurantMapView({
           <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-2 relative">
             {/* Address header */}
             {clusterHoverData.restaurants[0]?.address && (
-              <div className="text-xs text-gray-500 mb-1.5 truncate max-w-[320px]">
+              <div
+                className="text-xs text-gray-500 mb-1.5 truncate max-w-[320px]"
+                title={normalizeAddress(clusterHoverData.restaurants[0].address)}
+              >
                 {normalizeAddress(clusterHoverData.restaurants[0].address)}
               </div>
             )}
@@ -1171,10 +1182,24 @@ export function RestaurantMapView({
                           setClusterHoverData(null);
                         }}
                       >
-                        <div className="font-medium text-[11px] truncate text-gray-900">
+                        <div
+                          className="font-medium text-[11px] truncate text-gray-900"
+                          title={r.restaurant_name || r.dba_name || "Unknown"}
+                        >
                           {r.restaurant_name || r.dba_name || "Unknown"}
                         </div>
-                        <div className="text-[9px] text-gray-500 truncate">
+                        <div
+                          className="text-[9px] text-gray-500 truncate"
+                          title={
+                            ("lead_analysis_json" in r
+                              ? cleanEstablishmentType(
+                                  r.lead_analysis_json?.establishment_type_label
+                                )
+                              : null) ||
+                            cleanEstablishmentType(r.restaurant_type) ||
+                            "Restaurant"
+                          }
+                        >
                           {/* The analyst's label names the concept; the generic
                               "Restaurant" only repeats what the map is for.
                               Pins carry no analysis, so they fall through. */}

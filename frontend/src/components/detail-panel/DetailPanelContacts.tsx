@@ -630,7 +630,7 @@ export function DetailPanelContacts({
   };
 
   return (
-    <div className="px-3 md:px-4">
+    <div className="px-3.5 md:px-5">
       <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
         <Users className="h-3.5 w-3.5" />
         Contacts ({allPeople.length + businessLines.length})

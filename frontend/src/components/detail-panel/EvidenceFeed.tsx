@@ -9,6 +9,15 @@ import type {
   Restaurant,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
+
+/** Shared chrome for small evidence chips (status, leftover facts, identifiers). */
+const EVIDENCE_CHIP_SM =
+  "inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none";
+/** Shared chrome for larger source / signal chips. */
+const EVIDENCE_CHIP_LG =
+  "inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors";
+const EVIDENCE_CHIP_ICON_TILE =
+  "inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-white/80 ring-1 ring-black/5";
 import { stripRevokedEvidence } from "@/lib/evidence-revocation";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
@@ -951,7 +960,7 @@ function CopyablePermitChip({
       }}
       aria-label={copied ? `${code} copied` : `Copy ${label} ${code}`}
       title={copied ? "Copied" : `Copy ${code}`}
-      className="inline-flex max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] ring-1 ring-inset ring-slate-200/70 transition-colors hover:bg-slate-100"
+      className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 transition-colors hover:bg-slate-100"
     >
       <span className="flex-none text-[9.5px] uppercase tracking-[0.04em] text-slate-400">
         {label}
@@ -988,13 +997,14 @@ function StatusPill({ label }: { label: string }) {
 
   return (
     <span
+      title={label}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] font-medium leading-[1.5]",
+        EVIDENCE_CHIP_SM,
         tone === "amber"
-          ? "bg-amber-50 text-amber-700"
+          ? "border-amber-200 bg-amber-50 text-amber-700"
           : tone === "brand"
-            ? "bg-[hsl(var(--brand))]/10 text-[hsl(var(--brand))]"
-            : "bg-slate-100 text-slate-500"
+            ? "border-[hsl(var(--brand))]/20 bg-[hsl(var(--brand))]/10 text-[hsl(var(--brand))]"
+            : "border-slate-200 bg-slate-100 text-slate-500"
       )}
     >
       <span
@@ -1145,6 +1155,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
               "min-w-0 flex-1 truncate text-[12.5px] leading-[1.35] text-slate-900",
               headline.isMilestone ? "font-semibold" : "font-medium"
             )}
+            title={headline.text}
           >
             {headline.text}
           </h4>
@@ -1165,7 +1176,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
 
         {/* Line 2 — who or what the record is about. */}
         {subject && (
-          <p className="truncate text-[12px] leading-[1.35] text-slate-600">
+          <p className="truncate text-[12px] leading-[1.35] text-slate-600" title={subject}>
             {subject}
           </p>
         )}
@@ -1182,13 +1193,16 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
                   target="_blank"
                   rel="noopener noreferrer"
                   title={recordLink.label}
-                  className="inline-flex min-w-0 max-w-full items-center gap-0.5 rounded bg-slate-50 px-1.5 py-[1px] font-mono text-[10.5px] leading-[1.5] text-slate-600 ring-1 ring-inset ring-slate-200/70 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  className="inline-flex min-w-0 max-w-full items-center gap-0.5 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                 >
-                  <span className="truncate tabular-nums">{item.identifier}</span>
+                  <span className="truncate tabular-nums" title={item.identifier}>{item.identifier}</span>
                   <ExternalLink className="h-2.5 w-2.5 flex-none opacity-0 transition-opacity group-hover:opacity-60" />
                 </a>
               ) : (
-                <span className="max-w-full truncate rounded bg-slate-50 px-1.5 py-[1px] font-mono text-[10.5px] leading-[1.5] tabular-nums text-slate-600 ring-1 ring-inset ring-slate-200/70">
+                <span
+                  className="max-w-full truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none tabular-nums text-slate-600"
+                  title={item.identifier}
+                >
                   {item.identifier}
                 </span>
               ))}
@@ -1209,13 +1223,15 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
             {chips.slice(0, 2).map((chip) => (
               <span
                 key={`${item.key}-${chip.label}`}
+                title={chip.label}
                 className={cn(
-                  "max-w-full truncate text-[10.5px] leading-[1.5]",
+                  EVIDENCE_CHIP_SM,
+                  "truncate",
                   chip.tone === "green"
-                    ? "text-[hsl(var(--brand))]"
+                    ? "border-[hsl(var(--brand))]/20 bg-[hsl(var(--brand))]/10 text-[hsl(var(--brand))]"
                     : chip.tone === "amber" || chip.tone === "rose"
-                      ? "text-amber-700"
-                      : "text-slate-400"
+                      ? "border-amber-200 bg-amber-50 text-amber-700"
+                      : "border-slate-200 bg-slate-50 text-slate-500"
                 )}
               >
                 {chip.label}
@@ -1258,7 +1274,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] leading-[1.55] text-slate-500">
             {item.actor && (
               <span
-                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-600"
                 title={`${item.actorLabel ?? "Contact"}: ${item.actor}`}
               >
                 <User className="h-2.5 w-2.5 flex-none text-slate-400" />
@@ -2971,12 +2987,12 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
     ? `Open ${chipLabel} in a new tab`
     : `Show ${chipLabel} details`;
   const triggerClassName = cn(
-    "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
+    EVIDENCE_CHIP_LG,
     "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80"
   );
   const triggerContent = (
     <>
-      <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
+      <span className={EVIDENCE_CHIP_ICON_TILE}>
         {brand.iconSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -3354,7 +3370,7 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
       title={link.url}
       aria-label={`Open ${link.label} in a new tab`}
       className={cn(
-        "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors",
+        EVIDENCE_CHIP_LG,
         link.kind === "official" &&
           "border-sky-200 bg-sky-50 text-sky-800 hover:border-sky-300 hover:bg-sky-100/80",
         (link.kind === "community" || link.kind === "press") &&
@@ -3363,7 +3379,7 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
           "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
       )}
     >
-      <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-sm bg-white/80 ring-1 ring-black/5">
+      <span className={EVIDENCE_CHIP_ICON_TILE}>
         {link.iconSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -3718,7 +3734,7 @@ function CardHeader({
           iconClassName="h-3.5 w-3.5"
           imageClassName="h-4 w-4 object-contain"
         />
-        <span className="min-w-0 truncate text-xs font-semibold text-slate-900">
+        <span className="min-w-0 truncate text-xs font-semibold text-slate-900" title={title}>
           {title}
         </span>
       </div>
@@ -3754,8 +3770,9 @@ function StatusBadge({
   const StatusIcon = isPositive ? CheckCircle : isWarning ? AlertTriangle : Eye;
   return (
     <span
+      title={status}
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
+        EVIDENCE_CHIP_SM,
         isPositive
           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
           : isWarning
@@ -5227,7 +5244,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               {official.personnel.map((person) => (
                 <span
                   key={`${person.name}-${person.position ?? ""}`}
-                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-50 px-1.5 py-[1px] text-[10.5px] leading-[1.5] text-slate-600 ring-1 ring-inset ring-slate-200/70"
+                  className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-600"
                   title={[person.name, person.position, person.startDate]
                     .filter(Boolean)
                     .join(" · ")}
@@ -8124,7 +8141,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   }
 
   return (
-    <div className="px-3 md:px-4">
+    <div className="px-3.5 md:px-5">
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
           Evidence

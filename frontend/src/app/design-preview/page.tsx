@@ -19,6 +19,7 @@ const mockLeads = [
     zip_code: "90026",
     restaurant_type: "Japanese Cafe",
     operational_status: "pre-open",
+    opening_estimate_json: { lead_status: "active" },
     estimated_opening_start: "2026-07-01",
     estimated_opening_end: "2026-08-15",
     has_alcohol_license: true,
@@ -85,11 +86,12 @@ const mockLeads = [
   },
   {
     id: "preview-3",
-    restaurant_name: "Lúa Coffee & Wine",
+    restaurant_name: "Lúa Coffee & Wine Bar — Willow Glen Neighborhood",
     address: "2210 Park Ave, San Jose, CA 95126",
     zip_code: "95126",
     restaurant_type: "Cafe",
     operational_status: "newly-operational",
+    opening_estimate_json: { lead_status: "active" },
     estimated_opening_start: "2026-05-01",
     estimated_opening_end: "2026-05-01",
     has_alcohol_license: true,
@@ -98,7 +100,7 @@ const mockLeads = [
       { name: "Daniel Vu", role: "Operator", phone: "4085550144", confidence: 0.64 },
     ],
     lead_analysis_json: {
-      development_stage: "open",
+      development_stage: "pre_open",
       establishment_type_label: "Cafe & Wine Bar",
     },
     display_badges: [
