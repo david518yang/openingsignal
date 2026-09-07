@@ -17,6 +17,10 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  isWhatsOpeningSourceValue,
+  isWhatsOpeningUrl,
+} from "@/lib/whatsopening-source";
 
 const SOURCE_LABELS: Record<string, { label: string; Icon: React.ComponentType<{ className?: string }> }> = {
   instagram_community_feed: { label: "Instagram", Icon: Instagram },
@@ -116,8 +120,10 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
   const active = safe[idx];
   const { label: sourceLabel, Icon: SourceIcon } = sourceMeta(active.source);
   const photoTypeLabel = active.photo_type ? PHOTO_TYPE_LABELS[active.photo_type] : null;
+  const hideWhatsOpeningSource =
+    isWhatsOpeningSourceValue(active.source) || isWhatsOpeningUrl(active.source_url);
 
-  const sourceUrl = safeSourceUrl(active);
+  const sourceUrl = hideWhatsOpeningSource ? null : safeSourceUrl(active);
 
   const sourcePillContent = (
     <>
@@ -136,7 +142,12 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
   };
 
   const modalActive = safe[Math.min(modalIdx, safe.length - 1)];
-  const modalSourceUrl = safeSourceUrl(modalActive);
+  const hideModalWhatsOpeningSource =
+    isWhatsOpeningSourceValue(modalActive?.source) ||
+    isWhatsOpeningUrl(modalActive?.source_url);
+  const modalSourceUrl = hideModalWhatsOpeningSource
+    ? null
+    : safeSourceUrl(modalActive);
 
   return (
     <>
@@ -163,7 +174,7 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
           <Image
             key={active.id}
             src={active.public_url}
-            alt={active.caption || `${sourceLabel} photo`}
+            alt={active.caption || (hideWhatsOpeningSource ? "Lead photo" : `${sourceLabel} photo`)}
             fill
             sizes="(min-width: 768px) 28rem, 100vw"
             className="object-contain"
@@ -177,7 +188,7 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
 
         {/* Top-left source pill — links to origin page when source_url present.
             Sits over the hero button via z-index so the click hits the link, not the modal. */}
-        {sourceUrl ? (
+        {!hideWhatsOpeningSource && (sourceUrl ? (
           <a
             href={sourceUrl}
             target="_blank"
@@ -192,7 +203,7 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
           <div className="absolute left-2.5 top-2.5 z-10 inline-flex max-w-[calc(100%-4rem)] items-center gap-1 rounded-full border border-white/30 bg-black/55 px-2 py-1 text-[10px] font-medium text-white shadow-sm backdrop-blur-md">
             {sourcePillContent}
           </div>
-        )}
+        ))}
 
         {/* Thumbnail gallery overlays the image; fades when not hovered. */}
         {safe.length > 1 && (
@@ -250,7 +261,7 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={modalActive.public_url}
-                  alt={modalActive.caption || `${sourceMeta(modalActive.source).label} photo`}
+                  alt={modalActive.caption || (hideModalWhatsOpeningSource ? "Lead photo" : `${sourceMeta(modalActive.source).label} photo`)}
                   className="absolute inset-0 m-auto max-h-full max-w-full object-contain"
                 />
 

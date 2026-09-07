@@ -184,6 +184,14 @@ describe("isNonDisplaySource", () => {
   test("the address-predecessor probe is not evidence about this lead", () => {
     assert.equal(isNonDisplaySource("serper_address_predecessor"), true);
   });
+
+  test("What’s Opening source slugs stay off the detail-panel surface", () => {
+    assert.equal(isNonDisplaySource("whatsopening"), true);
+    assert.equal(isNonDisplaySource("whats_opening"), true);
+    assert.equal(isNonDisplaySource("media_feed:whatsopening"), true);
+    assert.equal(isNonDisplaySource("whatnow_press"), false);
+    assert.equal(isNonDisplaySource("media_feed:whatnow_nashville"), false);
+  });
 });
 
 describe("portalLabel", () => {

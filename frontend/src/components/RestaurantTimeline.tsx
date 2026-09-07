@@ -18,6 +18,11 @@ import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
 import { isPrivatePressPayload } from "@/lib/private-press";
+import {
+  isWhatsOpeningPayload,
+  isWhatsOpeningSourceValue,
+  isWhatsOpeningUrl,
+} from "@/lib/whatsopening-source";
 import { articleSourcePresentation } from "@/lib/article-source";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
@@ -1018,6 +1023,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   ];
   mediaItems
     .filter((m) => !isPrivatePressPayload(m))
+    .filter((m) => !isWhatsOpeningPayload(m))
     .filter((m) => m?.source_event_date || m?.article_published_at)
     .sort((a, b) =>
       new Date(b.source_event_date || b.article_published_at).getTime() -
@@ -1063,10 +1069,12 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     { key: "ceqanet_pdf", label: "CEQA Document", icon: FileText },
   ];
   for (const { key, label, icon } of overlayPressKeys) {
+    if (isWhatsOpeningSourceValue(key)) continue;
     const raw = (restaurant.evidence as any)?.[key];
     const items: any[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
     items
       .filter((it) => it?.signal_date)
+      .filter((it) => !isWhatsOpeningPayload(it))
       .slice(0, 2)
       .forEach((it, idx) => {
         const ts = new Date(it.signal_date).getTime();
@@ -1102,6 +1110,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     : [];
   pressArticles
     .filter((a) => a?.source_event_date || a?.published_date)
+    .filter((a) => !isWhatsOpeningPayload(a))
     .slice(0, 4)
     .forEach((article, idx) => {
       const publishedDate = article.source_event_date || article.published_date;
@@ -1442,7 +1451,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
 
   // Sort occurrence events chronologically. Soft-pin undated / "listed"
   // operational rows to the end so they don't scramble dated history.
-  events.sort((a, b) => {
+  const visible = events.filter((event) => {
+    if (isWhatsOpeningSourceValue(event.label)) return false;
+    if (isWhatsOpeningSourceValue(event.sourceLabel)) return false;
+    if (isWhatsOpeningSourceValue(event.themeType)) return false;
+    if (isWhatsOpeningUrl(event.href)) return false;
+    return true;
+  });
+
+  visible.sort((a, b) => {
     if (a.id === "operational") return 1;
     if (b.id === "operational") return -1;
 
@@ -1462,7 +1479,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   });
 
-  return events;
+  return visible;
 }
 
 export function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
