@@ -37,13 +37,14 @@ export function formatDate(dateStr: string | null | undefined): string {
     // Epoch/near-epoch means a zero or malformed timestamp upstream, not a
     // real event date — rendering "Jan 1, 1970" misleads (audit 2026-08-08:
     // 5 leads showed epoch dates).
-    if (Number.isNaN(parsed.getTime()) || parsed.getFullYear() < 2000) {
+    if (Number.isNaN(parsed.getTime()) || parsed.getUTCFullYear() < 2000) {
       return "N/A";
     }
     return parsed.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
+      timeZone: "UTC",
     });
   } catch {
     return "N/A";
@@ -56,6 +57,7 @@ export function formatMonthYear(dateStr: string | null | undefined): string | nu
     return new Date(dateStr).toLocaleDateString("en-US", {
       month: "short",
       year: "numeric",
+      timeZone: "UTC",
     });
   } catch {
     return null;
