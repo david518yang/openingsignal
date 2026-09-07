@@ -13,6 +13,7 @@
  */
 
 import { compactMoney, filingHeadline } from "@/lib/evidence-phrasing";
+import { isWhatsOpeningPayload } from "@/lib/whatsopening-source";
 import { resolvedPublicRecordUrl } from "@/components/detail-panel/sourceUrls";
 import {
   aliasesForBucket,
@@ -226,6 +227,7 @@ export function collectBucketedTimelineEvents(
     if (HANDWRITTEN_TIMELINE_KEYS.has(base)) continue;
     if (EDITORIAL_KEYS.has(base)) continue;
     if (isNonDisplaySource(key)) continue;
+    if (isWhatsOpeningPayload(payload)) continue;
 
     collectBucketRecords(payload).forEach((record, index) => {
       if (record.found === false || record.found === "false") return;

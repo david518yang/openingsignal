@@ -23,6 +23,7 @@ import {
   articleHostFromUrl,
   isGenericArticleSourceLabel,
 } from "@/lib/article-source";
+import { isWhatsOpeningSourceValue } from "@/lib/whatsopening-source";
 
 export type EvidenceBucket =
   | "plan_check"
@@ -73,7 +74,12 @@ const OPERATOR_OVERLAY_RE =
 
 export function isNonDisplaySource(source: string): boolean {
   const base = baseSource(source);
-  return NON_DISPLAY_SOURCES.has(base) || OPERATOR_OVERLAY_RE.test(base);
+  if (NON_DISPLAY_SOURCES.has(base) || OPERATOR_OVERLAY_RE.test(base)) {
+    return true;
+  }
+  // What’s Opening is a real third-party row; hide it only on this
+  // detail-panel path (EvidenceFeed + timeline). List cards do not use this.
+  return isWhatsOpeningSourceValue(source);
 }
 
 /** Strip a `:variant` suffix — `media_feed:whatnow_nashville` → `media_feed`. */

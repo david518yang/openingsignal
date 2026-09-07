@@ -14,6 +14,7 @@
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { isPrivatePressUrl } from "@/lib/private-press";
+import { isWhatsOpeningUrl } from "@/lib/whatsopening-source";
 
 export interface LeadLink {
   url: string;
@@ -212,6 +213,7 @@ export function getLeadTopLinks(
   for (const candidate of candidates.sort((a, b) => b.score - a.score)) {
     if (isHandledElsewhere(candidate.url)) continue;
     if (isPrivatePressUrl(candidate.url)) continue;
+    if (isWhatsOpeningUrl(candidate.url)) continue;
     const domain = domainOf(candidate.url);
     if (seen.has(domain)) continue;
     seen.add(domain);

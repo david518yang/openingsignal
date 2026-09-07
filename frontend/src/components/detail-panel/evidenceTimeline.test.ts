@@ -70,6 +70,22 @@ describe("bucketed timeline events", () => {
     assert.equal(events.length, 0);
   });
 
+  it("does not put What’s Opening rows on the filing rail", () => {
+    const events = collectBucketedTimelineEvents({
+      whatsopening: {
+        title: "New cafe",
+        status: "Listed",
+        source_event_date: "2026-07-01",
+      },
+      whats_opening: {
+        permit_number: "WO-1",
+        status: "Filed",
+        issue_date: "2026-07-01",
+      },
+    });
+    assert.equal(events.length, 0);
+  });
+
   it("does not put listings or press on the filing rail", () => {
     const events = collectBucketedTimelineEvents({
       substack: {

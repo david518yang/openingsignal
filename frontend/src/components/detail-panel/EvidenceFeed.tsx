@@ -13,6 +13,12 @@ import { stripRevokedEvidence } from "@/lib/evidence-revocation";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
 import { dropPrivatePressPayload, isPrivatePressPayload } from "@/lib/private-press";
+import {
+  isWhatsOpeningPayload,
+  isWhatsOpeningSourceValue,
+  isWhatsOpeningUrl,
+  rejectWhatsOpeningItems,
+} from "@/lib/whatsopening-source";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import {
@@ -540,7 +546,12 @@ function normalizeMediaFeedPayload(raw: unknown): NormalizedMediaFeedEntry[] {
 
       return hasContent ? normalizedEntry : null;
     })
-    .filter((entry): entry is NormalizedMediaFeedEntry => Boolean(entry));
+    .filter((entry): entry is NormalizedMediaFeedEntry => Boolean(entry))
+    .filter(
+      (entry) =>
+        !isWhatsOpeningSourceValue(entry.feedSource) &&
+        !isWhatsOpeningUrl(entry.articleUrl)
+    );
 }
 
 function domainFromUrl(value: string): string | null {
@@ -1850,6 +1861,7 @@ function pushBucketedCards(
     if (alreadyRendered.has(base)) continue;
     if (EDITORIAL_EVIDENCE_KEYS.has(base)) continue;
     if (isNonDisplaySource(key)) continue;
+    if (isWhatsOpeningPayload(payload)) continue;
     if (isPrivatePressPayload(payload)) continue;
     // Portals repeat a row per joined child record — every `license_rows`
     // payload we sampled from `tn_abc_rlps_licenses` carried the same licence
@@ -3590,7 +3602,12 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
     website: ownWebsite,
     socialMediaPages,
     deliveryApps,
-    sources: [...mappedSources, ...newsArticles],
+    sources: [...mappedSources, ...newsArticles].filter(
+      (source) =>
+        !isWhatsOpeningUrl(source.url) &&
+        !isWhatsOpeningSourceValue(source.outlet) &&
+        !isWhatsOpeningSourceValue(source.sourceType)
+    ),
   };
 }
 
@@ -4152,7 +4169,12 @@ function readNormalizedCards(rawData: unknown): SocialPostCardData[] {
       Boolean(c) &&
       typeof c === "object" &&
       typeof (c as { kind?: unknown }).kind === "string" &&
-      (c as { kind: string }).kind in KIND_TO_THEME,
+      (c as { kind: string }).kind in KIND_TO_THEME &&
+      !isWhatsOpeningPayload({
+        ...(c as SocialPostCardData).source,
+        url: (c as SocialPostCardData).post_url,
+        post_url: (c as SocialPostCardData).post_url,
+      }),
   );
 }
 
@@ -4810,9 +4832,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   const pressCoverageArticles: any[] = pressCoverageNormalized.length > 0
     ? []
-    : Array.isArray(pressCoverage?.articles)
-      ? pressCoverage.articles
-      : [];
+    : rejectWhatsOpeningItems(
+        Array.isArray(pressCoverage?.articles) ? pressCoverage.articles : []
+      );
   if (pressCoverageArticles.length > 0) {
     const sortedArticles = [...pressCoverageArticles].sort((a, b) => {
       const ta = a?.published_date ? new Date(a.published_date).getTime() : 0;
@@ -7698,6 +7720,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const items: PressLike[] = Array.isArray(raw) ? (raw as PressLike[]) : [raw as PressLike];
     items.forEach((item, i) => {
       if (!item || typeof item !== "object") return;
+      if (isWhatsOpeningPayload(item)) return;
       const { icon: Icon, title } = PRESS_META[key];
       const url = toStringValue(item.url);
       const itemTitle = toStringValue(item.title);
@@ -8090,7 +8113,10 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   // Dated regulatory filings render on RestaurantTimeline. This feed is the
   // remaining content: press, social, listings, and undated official records.
   const cards = buildEvidenceFeed(restaurant).filter(
-    (card) => !isTimelineEventCard(card)
+    (card) =>
+      !isTimelineEventCard(card) &&
+      !isWhatsOpeningSourceValue(card.type) &&
+      !isWhatsOpeningSourceValue(card.evidenceKey)
   );
 
   if (cards.length === 0) {

@@ -185,6 +185,28 @@ test("web_presence official site still outranks the Maps website", () => {
   assert.equal(links[0].domain, "official.example");
 });
 
+test("drops What’s Opening links from the detail-panel top-link row", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      web_research: {
+        results: [
+          {
+            url: "https://whatsopening.com/austin/new-spot",
+            title: "What's Opening",
+            relevance_score: 0.99,
+          },
+          { url: "https://whatnow.com/article", title: "Opening soon", relevance_score: 0.7 },
+        ],
+      },
+    },
+  });
+
+  assert.deepEqual(
+    links.map((link) => link.domain),
+    ["whatnow.com"]
+  );
+});
+
 test("drops NewOpeningsNYC Substack links from the top-link row", () => {
   const links = getLeadTopLinks({
     evidence: {
