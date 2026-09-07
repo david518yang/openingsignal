@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { permitTimelineDate, permitTimelineLabel, formatOfficialCalendarDate } from "@/lib/permit-timeline";
 import { Restaurant } from "@/lib/api";
 import {
   evidenceRecordIdentifier,
@@ -80,11 +81,7 @@ function formatTimelineDate(dateStr: string): string {
   try {
     const date = parseTimelineDate(dateStr);
     if (!date) return dateStr;
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
+    return formatOfficialCalendarDate(dateStr);
   } catch {
     return dateStr;
   }
@@ -667,12 +664,12 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : [];
   if (permitArray.length > 0) {
     const sorted = [...permitArray].sort((a, b) => {
-      const da = new Date(String(a.source_event_date || a.issue_date || a.permit_issue_date || a.issued || 0)).getTime();
-      const db = new Date(String(b.source_event_date || b.issue_date || b.permit_issue_date || b.issued || 0)).getTime();
+      const da = new Date(String(permitTimelineDate(a) || 0)).getTime();
+      const db = new Date(String(permitTimelineDate(b) || 0)).getTime();
       return db - da;
     });
     sorted.forEach((p, i) => {
-      const permitDate = String(p.source_event_date || p.issue_date || p.permit_issue_date || p.issued || "");
+      const permitDate = String(permitTimelineDate(p) || "");
       if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
       const permitTs = new Date(permitDate).getTime();
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
@@ -703,7 +700,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       ].filter(Boolean);
       events.push({
         id: `permit_${permitNumber || i}`,
-        label: permitType.length > 32 ? permitType.slice(0, 30) + "…" : permitType,
+        label: permitTimelineLabel(p, permitType.length > 32 ? permitType.slice(0, 30) + "…" : permitType),
+        isoDate: permitDate,
         date: formatTimelineDate(permitDate),
         detail: detailParts.join(" · ") || undefined,
         // The scope of work is the part a rep reads out loud on a call.
@@ -717,7 +715,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
               ? p.url
               : typeof p.detail_url === "string"
                 ? p.detail_url
-                : undefined,
+                : typeof p.source_url === "string"
+                  ? p.source_url
+                  : undefined,
       });
     });
   } else if (restaurant.latest_permit_date) {

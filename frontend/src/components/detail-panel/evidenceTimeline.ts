@@ -245,7 +245,11 @@ export function collectBucketedTimelineEvents(
       const description = lookupDisplay(fields, aliases.description);
       const kind = humanizeKind(lookupDisplay(fields, aliases.kind));
       const valuation = compactMoney(lookupAliasRaw(fields, aliases.valuation));
-      const headline = filingHeadline(BUCKET_LABEL[bucket], status);
+      // The date can be a filing date even when the record is now issued.
+      const dateType = String(record.source_event_date_type ?? record.event_type ?? '').toLowerCase();
+      const datedStatus = /^(filing|application|submitted)$/.test(dateType) ? 'filed'
+        : dateType === 'registration' ? 'registered' : status;
+      const headline = filingHeadline(BUCKET_LABEL[bucket], datedStatus);
       const portal = portalLabel(key, record, url);
 
       const event: BucketedTimelineEvent = {
@@ -255,7 +259,7 @@ export function collectBucketedTimelineEvents(
         label: headline.text,
         date,
         identifier,
-        status: headline.residualStatus,
+        status: datedStatus !== status ? status : headline.residualStatus,
         kind,
         valuation,
         portal: portal && portal !== headline.text ? portal : null,

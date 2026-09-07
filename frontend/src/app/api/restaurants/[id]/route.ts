@@ -1014,6 +1014,7 @@ function mergeEvidenceRows(
         "collected_at",
         "source_portal",
         "source_url",
+        "agency",
         "opening_signal",
       ]);
       return;
