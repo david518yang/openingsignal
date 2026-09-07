@@ -3165,7 +3165,7 @@ function websiteLinkKind(url: string): OnlineEvidenceLink["kind"] {
   const isSocial = /(^|\.)(instagram|facebook|tiktok|x|twitter|linkedin)\.com$/.test(
     normalizedDomain
   );
-  const isPublisher = /(^|\.)(eater|whatnow|theinfatuation)\.com$/.test(
+  const isPublisher = /(^|\.)(eater|whatnow|theinfatuation|expressnews|culturemap|sacurrent|ksat|ajc|chron|houstonchronicle|dallasnews|austinchronicle|roughdraftatlanta|atlantamagazine|businessdebut|decaturish)\.com$/.test(
     normalizedDomain
   );
 
@@ -5531,10 +5531,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               gmaps.business_status &&
               gmaps.business_status.toUpperCase() !== "UNKNOWN" && (
               <StatusBadge
-                status={gmaps.business_status}
-                positiveValues={["operational"]}
+                status={gmaps.business_status.toUpperCase() === "OPERATIONAL" ? "Active Google listing" : gmaps.business_status}
                 warningValues={["closed"]}
               />
+            )}
+            {typeof gmaps.business_status === "string" && gmaps.business_status.toUpperCase() === "OPERATIONAL" && (
+              <span className="text-gray-500">Listing status does not confirm an opening date.</span>
             )}
             {(typeof gmaps.rating === "number" || typeof gmaps.rating === "string") && gmaps.rating && (
               <span className="text-gray-700">

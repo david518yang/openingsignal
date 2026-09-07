@@ -35,12 +35,16 @@ export function stripRevokedEvidence(evidence: unknown): unknown {
   for (const [source, payload] of Object.entries(
     evidence as Record<string, unknown>
   )) {
+    const excluded = (entry: unknown) => isRevokedEvidencePayload(entry) || (
+      source.startsWith("instagram") && entry !== null && typeof entry === "object" &&
+      (entry as Record<string, unknown>).resolver_verdict === false
+    );
     if (Array.isArray(payload)) {
-      const kept = payload.filter((entry) => !isRevokedEvidencePayload(entry));
+      const kept = payload.filter((entry) => !excluded(entry));
       if (kept.length > 0) out[source] = kept;
       continue;
     }
-    if (!isRevokedEvidencePayload(payload)) out[source] = payload;
+    if (!excluded(payload)) out[source] = payload;
   }
   return Object.keys(out).length > 0 ? out : null;
 }

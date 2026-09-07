@@ -34,6 +34,14 @@ function asString(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
+function resolveAgencyPath(url: string): string {
+  // Atlanta Accela stores root-relative record links. Resolve only its
+  // known agency path, never against the customer's OpeningSignal page.
+  return /^\/ATLANTA_GA\/Cap\//i.test(url)
+    ? `https://aca-prod.accela.com${url}`
+    : url;
+}
+
 /* ─────────────────────────────────────────────────────────────────────
  *  Per-source URL templates
  *  ───────────────────────────────────────────────────────────────────── */
@@ -246,7 +254,7 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
     asString(record.source_url) ??
     asString(record.source_portal_url);
   if (stored && !isPrivatePressUrl(stored)) {
-    const usable = withHubOmit(stored, record);
+    const usable = withHubOmit(resolveAgencyPath(stored), record);
     if (usable) return usable;
     // Dead ATC hub, generic MyLicense search, expiring Details GUID, or a
     // CA ABC lookup with a non-CA number: do not fall through to a templated
@@ -365,7 +373,7 @@ export function resolvedPublicRecordUrl(
   for (const extra of extras) {
     const text = asString(extra);
     if (!text || isPrivatePressUrl(text)) continue;
-    const usable = withHubOmit(text, record);
+    const usable = withHubOmit(resolveAgencyPath(text), record);
     if (usable) return usable;
   }
   return null;
