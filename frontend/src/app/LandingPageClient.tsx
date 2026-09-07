@@ -2,7 +2,6 @@
 
 import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
-import { HeroMapPoster } from "@/components/landing/HeroMapPoster";
 import TextPrism from "@/components/landing/TextPrism";
 import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
@@ -40,7 +39,7 @@ const HeroMap = dynamic(
 );
 
 type HeroMapLoadState =
-  | { phase: "poster" }
+  | { phase: "idle" }
   | { phase: "loading" }
   | { phase: "live" };
 
@@ -358,7 +357,7 @@ function LiveCoverageBanner() {
 export default function LandingPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [heroMapLoadState, setHeroMapLoadState] = useState<HeroMapLoadState>({
-    phase: "poster",
+    phase: "idle",
   });
   const [leadMaxPhraseWidth, setLeadMaxPhraseWidth] = useState(0);
   const [leadLineScale, setLeadLineScale] = useState(1);
@@ -399,7 +398,7 @@ export default function LandingPage() {
   }, [router]);
 
   useEffect(() => {
-    if (heroMapLoadState.phase !== "poster") return;
+    if (heroMapLoadState.phase !== "idle") return;
 
     const passiveIntentEvents = [
       "pointerdown",
@@ -531,15 +530,14 @@ export default function LandingPage() {
           <div className="relative mx-auto aspect-[3/5] min-h-[34rem] w-full max-w-[1240px] overflow-hidden rounded-[1.55rem] border border-[#ded7ca] bg-[#eef3ed] shadow-[0_20px_56px_rgba(36,42,38,0.12)] sm:aspect-square sm:min-h-[34rem] lg:aspect-[16/9] lg:max-h-[48rem] lg:min-h-[32rem] lg:rounded-[2.35rem] lg:shadow-[0_26px_76px_rgba(36,42,38,0.14)]">
             <div className="absolute inset-0 isolate">
               <div
-                className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 bg-[#eef3ed] transition-opacity duration-500 ${
                   heroMapLoadState.phase === "live"
                     ? "opacity-0"
                     : "opacity-100"
                 }`}
-              >
-                <HeroMapPoster />
-              </div>
-              {heroMapLoadState.phase !== "poster" ? (
+              />
+              {heroMapLoadState.phase !== "idle" ? (
                 <div
                   className={`absolute inset-0 z-[1] transition-opacity duration-300 ${
                     heroMapLoadState.phase === "live"
