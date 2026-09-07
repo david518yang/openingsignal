@@ -229,6 +229,7 @@ interface BusinessLine {
   value: string;
   href: string;
   kind: "phone" | "email";
+  roleLabel?: string | null;
   sourceLabel: string | null;
   sourceUrl: string | null;
 }
@@ -307,6 +308,7 @@ function getBusinessLines(
       value: address,
       href: `mailto:${address}`,
       kind: "email",
+      roleLabel: email.notes?.trim().toLowerCase() === "property_owner" ? "Property owner" : null,
       sourceLabel: humanizeSourceLabel(
         formatContactProvenance(email) ?? email.source_title ?? email.notes
       ),
@@ -337,6 +339,7 @@ function BusinessLineRow({ line }: { line: BusinessLine }) {
       >
         {line.value}
       </a>
+      {line.roleLabel && <p className="mt-0.5 text-[10.5px] text-gray-500">{line.roleLabel}</p>}
       {(line.sourceLabel || host) && (
         <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[10.5px] text-gray-400">
           <span aria-hidden>↳</span>
