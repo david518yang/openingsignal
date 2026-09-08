@@ -235,16 +235,27 @@ function territoriesForDisplay(area: CoverageArea) {
   });
 }
 
+function areaTruncatesCities(area: CoverageArea) {
+  return area.id.startsWith("ca-");
+}
+
 function previewTerritoriesForArea(area: CoverageArea, expanded: boolean) {
   const territories = territoriesForDisplay(area);
-  if (expanded || territories.length <= PREVIEW_TERRITORY_COUNT) {
+  if (
+    !areaTruncatesCities(area) ||
+    expanded ||
+    territories.length <= PREVIEW_TERRITORY_COUNT
+  ) {
     return territories;
   }
   return territories.slice(0, PREVIEW_TERRITORY_COUNT);
 }
 
 function areaHasOverflowCities(area: CoverageArea) {
-  return territoriesForDisplay(area).length > PREVIEW_TERRITORY_COUNT;
+  return (
+    areaTruncatesCities(area) &&
+    territoriesForDisplay(area).length > PREVIEW_TERRITORY_COUNT
+  );
 }
 
 function areaDescription(area: CoverageArea) {
@@ -481,7 +492,10 @@ export default function CoverageMarketingPage() {
       const previewIndex = territoriesForDisplay(selectedArea).findIndex(
         (candidate) => candidate.id === territoryId,
       );
-      if (previewIndex >= PREVIEW_TERRITORY_COUNT) {
+      if (
+        areaHasOverflowCities(selectedArea) &&
+        previewIndex >= PREVIEW_TERRITORY_COUNT
+      ) {
         setExpandedAreaId(selectedArea.id);
       }
       setCollapsedAreaIds((current) => ({
