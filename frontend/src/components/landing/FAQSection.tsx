@@ -12,7 +12,7 @@ const faqs = [
   {
     question: "What geographies do you cover?",
     answer:
-      "We cover Los Angeles, Orange County, San Diego, San Francisco, San Jose, Seattle, Chicago, and New York City, with ZIP-level coverage available by plan.",
+      "We cover Los Angeles, Orange County, San Diego, the Bay Area, Seattle, Chicago, Atlanta, Texas, and New York City. Open Coverage for the ZIP-level map, including expanding markets.",
   },
   {
     question: "Can I try it before committing?",

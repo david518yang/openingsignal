@@ -95,6 +95,12 @@ export default function Header({
           >
             <IndustriesDropdown />
             <Link
+              href="/coverage"
+              className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
+            >
+              Coverage
+            </Link>
+            <Link
               href="/pricing"
               className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
             >
@@ -165,6 +171,13 @@ export default function Header({
             </SheetHeader>
             <div className="flex flex-col gap-4">
               <IndustriesDropdown />
+              <Link
+                href="/coverage"
+                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                Coverage
+              </Link>
               <Link
                 href="/pricing"
                 className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
