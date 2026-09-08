@@ -345,7 +345,7 @@ function LiveCoverageBanner() {
             </span>{" "}
             <span className="sm:hidden">LA, OC, SD, SF + more</span>
             <span className="hidden sm:inline">
-              LA, OC, SD, SF, SJ, Chicago, Atlanta, NYC
+              LA, OC, SD, SF, SJ, Chicago, Atlanta, Austin, DFW, NYC
             </span>
           </span>
         </p>

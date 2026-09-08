@@ -11,7 +11,8 @@ const PUBLIC_DATA_DIR = "public/data";
 // CA: LA, Orange, Inland Empire, San Diego, Ventura, Santa Barbara, Kern,
 //     San Francisco, Alameda, Santa Clara, Sacramento Valley
 // NY: New York City | WA: King County | TN: Nashville | KY: Louisville | OH: Cincinnati
-// Added later (not shown as scrape departments): San Mateo, Sonoma, Chicago, Atlanta.
+// Added later (not shown as scrape departments): San Mateo, Sonoma, Chicago, Atlanta,
+// Texas metros (Austin, Dallas-Ft Worth, Houston, San Antonio).
 const COUNTY_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/" +
   "TIGERweb/State_County/MapServer/1/query";
@@ -27,6 +28,7 @@ const stateAbbrByFips = {
   "36": "ny",
   "39": "oh",
   "47": "tn",
+  "48": "tx",
   "53": "wa",
 };
 
@@ -571,6 +573,42 @@ const areas = [
     countyFips: ["13121", "13089"],
     territories: places("13", ["Atlanta", "Decatur", "Sandy Springs"]),
   },
+  {
+    name: "Austin Metro",
+    market: "Austin",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
+    countyFips: ["48453", "48491"],
+    territories: places("48", ["Austin", "Round Rock", "Georgetown", "Cedar Park"]),
+  },
+  {
+    name: "Dallas-Ft Worth",
+    market: "Dallas-Fort Worth",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
+    countyFips: ["48113", "48439", "48085"],
+    territories: places("48", ["Dallas", "Fort Worth", "Arlington", "Plano", "Irving"]),
+  },
+  {
+    name: "Houston",
+    market: "Houston",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
+    countyFips: ["48201", "48157"],
+    territories: places("48", ["Houston", "Pasadena", "Sugar Land"]),
+  },
+  {
+    name: "San Antonio",
+    market: "San Antonio",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
+    countyFips: ["48029", "48091"],
+    territories: places("48", ["San Antonio", "New Braunfels"]),
+  },
 ];
 
 function places(state, names) {
@@ -609,6 +647,10 @@ function areaId(area) {
   if (area.name === "Cincinnati") return "oh-hamilton-county";
   if (area.name === "Atlanta") return "ga-fulton-dekalb";
   if (area.name === "Chicago") return "il-cook-county";
+  if (area.name === "Austin Metro") return "tx-travis-williamson";
+  if (area.name === "Dallas-Ft Worth") return "tx-dallas-tarrant";
+  if (area.name === "Houston") return "tx-harris-fort-bend";
+  if (area.name === "San Antonio") return "tx-bexar-comal";
   return `${stateAbbr(area.countyFips[0].slice(0, 2))}-${slugify(area.name)}`;
 }
 
@@ -625,6 +667,10 @@ function boundaryLabelForArea(area) {
   if (area.name === "Cincinnati") return "Hamilton County";
   if (area.name === "Atlanta") return "Fulton / DeKalb";
   if (area.name === "Chicago") return "Cook County";
+  if (area.name === "Austin Metro") return "Travis / Williamson";
+  if (area.name === "Dallas-Ft Worth") return "Dallas / Tarrant / Collin";
+  if (area.name === "Houston") return "Harris / Fort Bend";
+  if (area.name === "San Antonio") return "Bexar / Comal";
   return area.name;
 }
 

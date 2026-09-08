@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-09-08T21:25:01.668Z",
+  "generatedAt": "2026-09-08T21:52:00.363Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -2911,6 +2911,461 @@
       ],
       "geoids": [
         "1368516"
+      ]
+    },
+    "tx-travis-williamson": {
+      "label": "Travis / Williamson",
+      "state": "TX",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -98.172977,
+        30.023451,
+        -97.155219,
+        30.904414
+      ],
+      "mapboxBounds": [
+        [
+          -98.172977,
+          30.023451
+        ],
+        [
+          -97.155219,
+          30.904414
+        ]
+      ],
+      "geoids": [
+        "48453",
+        "48491"
+      ]
+    },
+    "tx-dallas-tarrant": {
+      "label": "Dallas / Tarrant / Collin",
+      "state": "TX",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -97.550582,
+        32.545214,
+        -96.295057,
+        33.405504
+      ],
+      "mapboxBounds": [
+        [
+          -97.550582,
+          32.545214
+        ],
+        [
+          -96.295057,
+          33.405504
+        ]
+      ],
+      "geoids": [
+        "48113",
+        "48439",
+        "48085"
+      ]
+    },
+    "tx-harris-fort-bend": {
+      "label": "Harris / Fort Bend",
+      "state": "TX",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -96.088912,
+        29.26259,
+        -94.908492,
+        30.170606
+      ],
+      "mapboxBounds": [
+        [
+          -96.088912,
+          29.26259
+        ],
+        [
+          -94.908492,
+          30.170606
+        ]
+      ],
+      "geoids": [
+        "48201",
+        "48157"
+      ]
+    },
+    "tx-bexar-comal": {
+      "label": "Bexar / Comal",
+      "state": "TX",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -98.806552,
+        29.114435,
+        -97.999271,
+        30.037994
+      ],
+      "mapboxBounds": [
+        [
+          -98.806552,
+          29.114435
+        ],
+        [
+          -97.999271,
+          30.037994
+        ]
+      ],
+      "geoids": [
+        "48029",
+        "48091"
+      ]
+    },
+    "tx-travis-williamson--austin": {
+      "label": "Austin",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-travis-williamson",
+      "bbox": [
+        -97.938354,
+        30.075576,
+        -97.527586,
+        30.516652
+      ],
+      "mapboxBounds": [
+        [
+          -97.938354,
+          30.075576
+        ],
+        [
+          -97.527586,
+          30.516652
+        ]
+      ],
+      "geoids": [
+        "4805000"
+      ]
+    },
+    "tx-travis-williamson--round-rock": {
+      "label": "Round Rock",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-travis-williamson",
+      "bbox": [
+        -97.764977,
+        30.468179,
+        -97.566174,
+        30.602684
+      ],
+      "mapboxBounds": [
+        [
+          -97.764977,
+          30.468179
+        ],
+        [
+          -97.566174,
+          30.602684
+        ]
+      ],
+      "geoids": [
+        "4863500"
+      ]
+    },
+    "tx-travis-williamson--georgetown": {
+      "label": "Georgetown",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-travis-williamson",
+      "bbox": [
+        -97.832725,
+        30.570766,
+        -97.585174,
+        30.752737
+      ],
+      "mapboxBounds": [
+        [
+          -97.832725,
+          30.570766
+        ],
+        [
+          -97.585174,
+          30.752737
+        ]
+      ],
+      "geoids": [
+        "4829336"
+      ]
+    },
+    "tx-travis-williamson--cedar-park": {
+      "label": "Cedar Park",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-travis-williamson",
+      "bbox": [
+        -97.888637,
+        30.446716,
+        -97.745493,
+        30.557039
+      ],
+      "mapboxBounds": [
+        [
+          -97.888637,
+          30.446716
+        ],
+        [
+          -97.745493,
+          30.557039
+        ]
+      ],
+      "geoids": [
+        "4813552"
+      ]
+    },
+    "tx-dallas-tarrant--dallas": {
+      "label": "Dallas",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-dallas-tarrant",
+      "bbox": [
+        -97.000482,
+        32.613216,
+        -96.46371,
+        33.023792
+      ],
+      "mapboxBounds": [
+        [
+          -97.000482,
+          32.613216
+        ],
+        [
+          -96.46371,
+          33.023792
+        ]
+      ],
+      "geoids": [
+        "4819000"
+      ]
+    },
+    "tx-dallas-tarrant--fort-worth": {
+      "label": "Fort Worth",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-dallas-tarrant",
+      "bbox": [
+        -97.60015,
+        32.550589,
+        -97.03384,
+        33.049164
+      ],
+      "mapboxBounds": [
+        [
+          -97.60015,
+          32.550589
+        ],
+        [
+          -97.03384,
+          33.049164
+        ]
+      ],
+      "geoids": [
+        "4827000"
+      ]
+    },
+    "tx-dallas-tarrant--arlington": {
+      "label": "Arlington",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-dallas-tarrant",
+      "bbox": [
+        -97.233858,
+        32.586889,
+        -97.037193,
+        32.817121
+      ],
+      "mapboxBounds": [
+        [
+          -97.233858,
+          32.586889
+        ],
+        [
+          -97.037193,
+          32.817121
+        ]
+      ],
+      "geoids": [
+        "4804000"
+      ]
+    },
+    "tx-dallas-tarrant--plano": {
+      "label": "Plano",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-dallas-tarrant",
+      "bbox": [
+        -96.860098,
+        32.997253,
+        -96.613027,
+        33.125428
+      ],
+      "mapboxBounds": [
+        [
+          -96.860098,
+          32.997253
+        ],
+        [
+          -96.613027,
+          33.125428
+        ]
+      ],
+      "geoids": [
+        "4858016"
+      ]
+    },
+    "tx-dallas-tarrant--irving": {
+      "label": "Irving",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-dallas-tarrant",
+      "bbox": [
+        -97.034226,
+        32.771902,
+        -96.889453,
+        32.952728
+      ],
+      "mapboxBounds": [
+        [
+          -97.034226,
+          32.771902
+        ],
+        [
+          -96.889453,
+          32.952728
+        ]
+      ],
+      "geoids": [
+        "4837000"
+      ]
+    },
+    "tx-harris-fort-bend--houston": {
+      "label": "Houston",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-harris-fort-bend",
+      "bbox": [
+        -95.909743,
+        29.516282,
+        -95.012637,
+        30.155908
+      ],
+      "mapboxBounds": [
+        [
+          -95.909743,
+          29.516282
+        ],
+        [
+          -95.012637,
+          30.155908
+        ]
+      ],
+      "geoids": [
+        "4835000"
+      ]
+    },
+    "tx-harris-fort-bend--pasadena": {
+      "label": "Pasadena",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-harris-fort-bend",
+      "bbox": [
+        -95.234542,
+        29.557836,
+        -94.982606,
+        29.740242
+      ],
+      "mapboxBounds": [
+        [
+          -95.234542,
+          29.557836
+        ],
+        [
+          -94.982606,
+          29.740242
+        ]
+      ],
+      "geoids": [
+        "4856000"
+      ]
+    },
+    "tx-harris-fort-bend--sugar-land": {
+      "label": "Sugar Land",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-harris-fort-bend",
+      "bbox": [
+        -95.698362,
+        29.512522,
+        -95.580468,
+        29.661986
+      ],
+      "mapboxBounds": [
+        [
+          -95.698362,
+          29.512522
+        ],
+        [
+          -95.580468,
+          29.661986
+        ]
+      ],
+      "geoids": [
+        "4870808"
+      ]
+    },
+    "tx-bexar-comal--san-antonio": {
+      "label": "San Antonio",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-bexar-comal",
+      "bbox": [
+        -98.81345,
+        29.183854,
+        -98.222708,
+        29.731075
+      ],
+      "mapboxBounds": [
+        [
+          -98.81345,
+          29.183854
+        ],
+        [
+          -98.222708,
+          29.731075
+        ]
+      ],
+      "geoids": [
+        "4865000"
+      ]
+    },
+    "tx-bexar-comal--new-braunfels": {
+      "label": "New Braunfels",
+      "state": "TX",
+      "level": "territory",
+      "parentId": "tx-bexar-comal",
+      "bbox": [
+        -98.248114,
+        29.629582,
+        -98.027699,
+        29.777016
+      ],
+      "mapboxBounds": [
+        [
+          -98.248114,
+          29.629582
+        ],
+        [
+          -98.027699,
+          29.777016
+        ]
+      ],
+      "geoids": [
+        "4850820"
       ]
     }
   }

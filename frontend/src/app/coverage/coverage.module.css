@@ -29,26 +29,16 @@
 
 .hero {
   flex: 0 0 auto;
-  padding: 0 0 10px;
+  padding: 0 0 8px;
 }
 
 .hero h1 {
-  max-width: 760px;
   margin: 0;
   color: #16281d;
-  font-size: clamp(30px, 3.25vw, 44px);
+  font-size: clamp(28px, 2.4vw, 36px);
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.02;
-}
-
-.hero p {
-  max-width: 780px;
-  margin: 6px 0 0;
-  color: #7e887e;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.45;
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -194,7 +184,7 @@
   position: relative;
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: minmax(240px, 0.72fr) minmax(520px, 1.28fr);
+  grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
   gap: 10px;
   min-height: 0;
   height: 100%;
@@ -873,11 +863,7 @@
   }
 
   .hero h1 {
-    font-size: 38px;
-  }
-
-  .hero p {
-    white-space: normal;
+    font-size: 32px;
   }
 
   .stateTab {
