@@ -499,6 +499,14 @@
   transform: scale(0.97);
 }
 
+.localeGroupMore[aria-expanded="true"] {
+  transform: rotate(180deg);
+}
+
+.localeGroupMore[aria-expanded="true"]:active {
+  transform: rotate(180deg) scale(0.97);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .localeGroupViewportTruncated .localeGroupMore {
     opacity: 0;
