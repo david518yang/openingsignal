@@ -871,7 +871,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     return merged;
   };
 
-  const applyHydratedRestaurants = (hydrated: Restaurant[]) => {
+  const applyHydratedRestaurants = useCallback((hydrated: Restaurant[]) => {
     if (hydrated.length === 0) return;
     const byId = new Map(
       hydrated.map((restaurant) => [String(restaurant.id), restaurant])
@@ -899,7 +899,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       setIsDetailHydrating(false);
       setDetailHydrationError(null);
     }
-  };
+  }, []);
 
   const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
     const id = String(restaurant.id);
@@ -1001,7 +1001,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         });
       }
     },
-    [retailMode]
+    [applyHydratedRestaurants, retailMode]
   );
 
   const openDetailPanel = (restaurant: Restaurant) => {
