@@ -76,6 +76,7 @@ import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { matchesCategoryFilters } from "@/lib/lead-category-filters";
+import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
 interface RestaurantLayoutProps {
   jobId?: string;
@@ -148,6 +149,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const [detailPanelRestaurant, setDetailPanelRestaurant] = useState<Restaurant | null>(null);
   const [isDetailHydrating, setIsDetailHydrating] = useState(false);
   const [detailHydrationError, setDetailHydrationError] = useState<string | null>(null);
+  const hydratedRestaurantsRef = useRef<Map<string, Restaurant>>(new Map());
+  const hydrateInFlightRef = useRef<Set<string>>(new Set());
+  const hydratePromiseByIdRef = useRef<Map<string, Promise<void>>>(new Map());
+  const detailPanelIdRef = useRef<string | null>(null);
   const [savingRestaurantIds, setSavingRestaurantIds] = useState<Set<string>>(new Set());
   const detailHydrationRequestRef = useRef(0);
   const deepLinkHandledRef = useRef(false);
@@ -816,7 +821,109 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     setExcludeResidential(false);
   };
 
+  const rememberHydratedRestaurant = (restaurant: Restaurant) => {
+    const id = String(restaurant.id);
+    hydratedRestaurantsRef.current.delete(id);
+    hydratedRestaurantsRef.current.set(id, restaurant);
+    while (hydratedRestaurantsRef.current.size > 80) {
+      const oldest = hydratedRestaurantsRef.current.keys().next().value;
+      if (oldest === undefined) break;
+      hydratedRestaurantsRef.current.delete(oldest);
+    }
+  };
+
+  const mergeHydratedRestaurant = (
+    base: Restaurant,
+    hydrated: Restaurant
+  ): Restaurant => ({
+    ...base,
+    ...hydrated,
+    pipeline_stage: hydrated.pipeline_stage ?? base.pipeline_stage,
+    pipeline_stage_updated_at:
+      hydrated.pipeline_stage_updated_at ?? base.pipeline_stage_updated_at,
+    is_saved: hydrated.is_saved ?? base.is_saved,
+    saved_at: hydrated.saved_at ?? base.saved_at,
+  });
+
+  const applyHydratedRestaurant = (
+    restaurant: Restaurant,
+    hydrated: Restaurant
+  ) => {
+    const merged = mergeHydratedRestaurant(restaurant, hydrated);
+    rememberHydratedRestaurant(merged);
+    setRestaurants((prev) =>
+      prev.map((row) =>
+        String(row.id) === String(restaurant.id)
+          ? mergeHydratedRestaurant(row, hydrated)
+          : row
+      )
+    );
+    setDetailPanelRestaurant((prev) =>
+      prev && String(prev.id) === String(restaurant.id)
+        ? mergeHydratedRestaurant(prev, hydrated)
+        : prev
+    );
+    setSelectedRestaurant((prev) =>
+      prev && String(prev.id) === String(restaurant.id)
+        ? mergeHydratedRestaurant(prev, hydrated)
+        : prev
+    );
+    return merged;
+  };
+
+  const applyHydratedRestaurants = (hydrated: Restaurant[]) => {
+    if (hydrated.length === 0) return;
+    const byId = new Map(
+      hydrated.map((restaurant) => [String(restaurant.id), restaurant])
+    );
+    for (const restaurant of hydrated) {
+      rememberHydratedRestaurant(restaurant);
+    }
+    setRestaurants((prev) =>
+      prev.map((row) => {
+        const next = byId.get(String(row.id));
+        return next ? mergeHydratedRestaurant(row, next) : row;
+      })
+    );
+    setDetailPanelRestaurant((prev) => {
+      if (!prev) return prev;
+      const next = byId.get(String(prev.id));
+      return next ? mergeHydratedRestaurant(prev, next) : prev;
+    });
+    setSelectedRestaurant((prev) => {
+      if (!prev) return prev;
+      const next = byId.get(String(prev.id));
+      return next ? mergeHydratedRestaurant(prev, next) : prev;
+    });
+    if (detailPanelIdRef.current && byId.has(detailPanelIdRef.current)) {
+      setIsDetailHydrating(false);
+      setDetailHydrationError(null);
+    }
+  };
+
   const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
+    const id = String(restaurant.id);
+    const cached = hydratedRestaurantsRef.current.get(id);
+    if (cached && restaurantHasHydratedEvidence(cached)) {
+      applyHydratedRestaurant(restaurant, cached);
+      setIsDetailHydrating(false);
+      setDetailHydrationError(null);
+      return;
+    }
+
+    const pending = hydratePromiseByIdRef.current.get(id);
+    if (pending) {
+      await pending;
+      if (detailPanelIdRef.current !== id) return;
+      const ready = hydratedRestaurantsRef.current.get(id);
+      if (ready && restaurantHasHydratedEvidence(ready)) {
+        applyHydratedRestaurant(restaurant, ready);
+        setIsDetailHydrating(false);
+        setDetailHydrationError(null);
+        return;
+      }
+    }
+
     const requestId = detailHydrationRequestRef.current + 1;
     detailHydrationRequestRef.current = requestId;
     setIsDetailHydrating(true);
@@ -835,30 +942,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       );
       if (detailHydrationRequestRef.current !== requestId) return;
 
-      setDetailPanelRestaurant((prev) => {
-        const base =
-          prev && String(prev.id) === String(restaurant.id) ? prev : restaurant;
-        return {
-          ...base,
-          ...hydrated,
-          pipeline_stage: hydrated.pipeline_stage ?? base.pipeline_stage,
-          pipeline_stage_updated_at:
-            hydrated.pipeline_stage_updated_at ?? base.pipeline_stage_updated_at,
-          is_saved: hydrated.is_saved ?? base.is_saved,
-          saved_at: hydrated.saved_at ?? base.saved_at,
-        };
-      });
-
-      setSelectedRestaurant((prev) =>
-        prev && String(prev.id) === String(restaurant.id)
-          ? {
-              ...prev,
-              ...hydrated,
-              is_saved: hydrated.is_saved ?? prev.is_saved,
-              saved_at: hydrated.saved_at ?? prev.saved_at,
-            }
-          : prev
-      );
+      applyHydratedRestaurant(restaurant, hydrated);
     } catch (err) {
       if (detailHydrationRequestRef.current !== requestId) return;
       console.error("Failed to hydrate restaurant details:", err);
@@ -872,10 +956,88 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     }
   };
 
+  const prefetchRestaurantEvidence = useCallback(
+    async (ids: string[]) => {
+      const needed = ids.filter((id) => {
+        const cached = hydratedRestaurantsRef.current.get(id);
+        return (
+          !hydrateInFlightRef.current.has(id) &&
+          !restaurantHasHydratedEvidence(cached)
+        );
+      });
+      if (needed.length === 0) return;
+
+      const batch = needed.slice(0, MAX_RESTAURANT_HYDRATE_IDS);
+      batch.forEach((id) => hydrateInFlightRef.current.add(id));
+
+      let didFetch = false;
+      const work = (async () => {
+        const supabase = getSupabaseClient();
+        const session = supabase
+          ? (await supabase.auth.getSession()).data.session
+          : null;
+        const { restaurants: hydrated } = await api.hydrateRestaurants(
+          batch,
+          session?.access_token,
+          retailMode ? "retail" : undefined
+        );
+        didFetch = true;
+        applyHydratedRestaurants(hydrated);
+      })().catch((err) => {
+        console.warn("Failed to prefetch restaurant evidence:", err);
+      });
+
+      batch.forEach((id) => hydratePromiseByIdRef.current.set(id, work));
+
+      try {
+        await work;
+        if (didFetch && needed.length > batch.length) {
+          await prefetchRestaurantEvidence(needed.slice(MAX_RESTAURANT_HYDRATE_IDS));
+        }
+      } finally {
+        batch.forEach((id) => {
+          hydrateInFlightRef.current.delete(id);
+          hydratePromiseByIdRef.current.delete(id);
+        });
+      }
+    },
+    [retailMode]
+  );
+
   const openDetailPanel = (restaurant: Restaurant) => {
-    setDetailPanelRestaurant(restaurant);
+    const id = String(restaurant.id);
+    const cached = hydratedRestaurantsRef.current.get(id);
+    const initial =
+      cached && restaurantHasHydratedEvidence(cached)
+        ? mergeHydratedRestaurant(restaurant, cached)
+        : restaurant;
+    detailPanelIdRef.current = id;
+    setDetailPanelRestaurant(initial);
     setIsDetailPanelOpen(true);
     setDetailHydrationError(null);
+    if (restaurantHasHydratedEvidence(initial)) {
+      setIsDetailHydrating(false);
+      return;
+    }
+
+    const pending = hydratePromiseByIdRef.current.get(id);
+    if (pending) {
+      setIsDetailHydrating(false);
+      void (async () => {
+        await pending;
+        if (detailPanelIdRef.current !== id) return;
+        const ready = hydratedRestaurantsRef.current.get(id);
+        if (ready && restaurantHasHydratedEvidence(ready)) {
+          applyHydratedRestaurant(restaurant, ready);
+          setIsDetailHydrating(false);
+          setDetailHydrationError(null);
+          return;
+        }
+        await hydrateDetailPanelRestaurant(restaurant);
+      })();
+      return;
+    }
+
     void hydrateDetailPanelRestaurant(restaurant);
   };
 
@@ -1337,6 +1499,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   );
   const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
+  const visibleRestaurantIds = visibleRestaurants.map((restaurant) =>
+    String(restaurant.id)
+  );
+
+  useEffect(() => {
+    if (loading || visibleRestaurantIds.length === 0) return;
+    void prefetchRestaurantEvidence(visibleRestaurantIds);
+  }, [loading, prefetchRestaurantEvidence, visibleRestaurantIds.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The residential filter is applied to pins directly, on the pin's own
   // zoning, rather than by intersecting with the loaded lead list. The list is
@@ -2069,6 +2239,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           onClose={() => {
             endLeadView();
             detailHydrationRequestRef.current += 1;
+            detailPanelIdRef.current = null;
             setIsDetailHydrating(false);
             setDetailHydrationError(null);
             setIsDetailPanelOpen(false);

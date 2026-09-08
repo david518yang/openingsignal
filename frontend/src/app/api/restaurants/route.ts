@@ -86,10 +86,9 @@ function normalizeRestaurantRow(
   const emails = safeArray(row.emails);
   const phoneNumbers = normalizePhoneNumbers(row.phone_numbers);
   // `restaurants_prod` has no `evidence` column — evidence lives in
-  // `restaurant_evidence_prod` and is joined only by the detail route. Reading
-  // `row.evidence` here implied the list carried evidence when it was always
-  // undefined. The list contributes `people` alone; evidence-derived contacts
-  // arrive when the detail panel hydrates.
+  // `restaurant_evidence_prod` and is loaded by the detail/hydrate routes.
+  // The list contributes `people` alone; evidence-derived contacts arrive
+  // when visible cards are prefetched or the detail panel hydrates.
   const people = collectNormalizedPersonContacts({
     people: (row as any)?.people,
     emails: row.emails,
@@ -235,76 +234,62 @@ async function runRestaurantsQueryWithFallback(opts: {
 }) {
   // Retail access is checked by handleRestaurantsRequest before using this client.
   const isRetail = opts.vertical === "retail";
-  const tableName = isRetail ? "retail_leads_prod"
-    : opts.latestFiling ? "restaurants_with_latest_filing" : "restaurants_prod";
-  // Official filings are ordered across the entire territory before pagination.
-  //
-  // 2026-08-11: `location_start_date` must NOT lead this list. It is NULL on
-  // 2,777 of 6,150 customer-visible leads, and `nullsFirst: false` sends every
-  // one of them behind every dated lead. The split is not random — a pre-open
-  // has no start date by definition, so 85% of pre-opens (2,212 of 2,593) sank
-  // behind 16% of newly-operational. The highest-value leads in the product
-  // were exactly the ones the sort buried, onto last pages a rep never reaches.
-  // Kenny's territory listed 6 dated leads and then 32 undated ones; 'Xl Bar'
-  // (pre-open, ABC Type 48 pending) ranked 38 of 38 and read as missing.
-  // `created_at` exists on every row, so no lead can sink for lacking a field.
   const orderCandidates = opts.latestFiling
     ? ["latest_official_filing_date"]
     : ["created_at", "location_start_date", "updated_at", "start_date", "id"];
+  const tablesToTry = isRetail
+    ? ["retail_leads_prod"]
+    : opts.latestFiling
+      ? ["restaurants_prod", "restaurants_with_latest_filing"]
+      : ["restaurants_prod"];
 
-  for (const orderBy of orderCandidates) {
-    // Forward the user's JWT so the request runs as `authenticated` against
-    // RLS — without a token we'd hit Postgres as `anon` and the new
-    // restaurants_prod policy would return zero rows.
-    const supabaseServer = isRetail
-      ? createServiceRoleClient()
-      : createServerClient(opts.token);
-    let query = supabaseServer
-      .from(tableName)
-      .select(
-        isRetail ? "*" : opts.latestFiling
-          ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
-          : RESTAURANT_LIST_SELECT,
-        { count: "exact" }
-      )
-      .eq("display_eligible", true)
-      .order(orderBy, { ascending: false, nullsFirst: false })
-      // Ensure stable pagination: ordering by a non-unique column (e.g. confidence_score)
-      // can cause duplicates/missing rows across pages without a deterministic tie-breaker.
-      .order("id", { ascending: false })
-      .range(opts.from, opts.to);
+  for (const tableName of tablesToTry) {
+    for (const orderBy of orderCandidates) {
+      const supabaseServer = isRetail
+        ? createServiceRoleClient()
+        : createServerClient(opts.token);
+      let query = supabaseServer
+        .from(tableName)
+        .select(
+          isRetail
+            ? "*"
+            : opts.latestFiling
+              ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
+              : RESTAURANT_LIST_SELECT,
+          { count: "exact" }
+        )
+        .eq("display_eligible", true)
+        .order(orderBy, { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false })
+        .range(opts.from, opts.to);
 
-    // Confidence filter disabled - column may not exist in all schemas
-    // const confidenceOr = buildConfidenceOr(opts.confidence);
-    // if (confidenceOr) query = query.or(confidenceOr);
-    query = applyCategoryFilters(query, opts.conceptType, opts.cuisine);
-    if (opts.alcoholStatus.length)
-      query = query.in("signal_abc_license", opts.alcoholStatus);
-    if (opts.zipCode.length) {
-      // Two-part strategy for zip filtering:
-      // 1) .in() for exact matches — fast, uses index on zip_code column
-      // 2) .like() for home-based businesses whose zip_code is comma-separated
-      //    (e.g. "92646,92647,92648,92649"). We use a simple LIKE %zip% pattern
-      //    to catch these rows. The .in() already handles exact matches, so
-      //    any overlap from LIKE is harmless (OR deduplicates).
-      const inClause = `zip_code.in.(${opts.zipCode.join(",")})`;
-      const likeClauses = opts.zipCode.map(
-        z => `zip_code.like.%${z}%`
-      );
-      query = query.or([inClause, ...likeClauses].join(","));
-    }
+      query = applyCategoryFilters(query, opts.conceptType, opts.cuisine);
+      if (opts.alcoholStatus.length)
+        query = query.in("signal_abc_license", opts.alcoholStatus);
+      if (opts.zipCode.length) {
+        const inClause = `zip_code.in.(${opts.zipCode.join(",")})`;
+        const likeClauses = opts.zipCode.map(
+          z => `zip_code.like.%${z}%`
+        );
+        query = query.or([inClause, ...likeClauses].join(","));
+      }
 
-    const result = await query;
-    if (!result.error) {
+      const result = await query;
+      if (!result.error) {
+        return { ...result, order_by: orderBy as string };
+      }
+
+      const msg = result.error.message || "";
+      if (
+        msg.includes(`column ${tableName}.${orderBy} does not exist`) ||
+        msg.includes(`column restaurants.${orderBy} does not exist`) ||
+        msg.includes(`column restaurants_prod.${orderBy} does not exist`) ||
+        msg.includes("latest_official_filing_date does not exist")
+      ) {
+        continue;
+      }
       return { ...result, order_by: orderBy as string };
     }
-
-    // If the column doesn't exist, try the next candidate; otherwise fail fast.
-    const msg = result.error.message || "";
-    if (msg.includes(`column restaurants.${orderBy} does not exist`)) {
-      continue;
-    }
-    return { ...result, order_by: orderBy as string };
   }
 
   // Should never happen; `id` should exist.

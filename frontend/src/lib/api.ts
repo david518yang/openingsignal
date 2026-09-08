@@ -167,6 +167,8 @@ export interface Restaurant {
   lat?: number;
   lon?: number;
   evidence?: unknown;
+  // Set after /api/restaurants/:id or /api/restaurants/hydrate merges evidence.
+  evidence_hydrated?: boolean;
   // Photos curated by scripts/utils/photo_storage.py (Supabase Storage URLs).
   // Always sorted by is_primary DESC, collected_at DESC at the API layer.
   photos?: LeadPhoto[] | null;
@@ -480,6 +482,32 @@ export class RestaurantAPI {
     });
     if (!response.ok) {
       throw new Error(`Failed to fetch restaurant: ${response.statusText}`);
+    }
+    return response.json();
+  }
+
+  async hydrateRestaurants(
+    ids: Array<string | number>,
+    accessToken?: string,
+    vertical?: string
+  ): Promise<{ restaurants: RestaurantDetailResponse[] }> {
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+    };
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+
+    const response = await fetch(`${this.baseUrl}/api/restaurants/hydrate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        ids,
+        ...(vertical ? { vertical } : {}),
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to hydrate restaurants: ${response.statusText}`);
     }
     return response.json();
   }
