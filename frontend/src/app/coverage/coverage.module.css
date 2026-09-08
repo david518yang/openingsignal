@@ -314,11 +314,13 @@
 }
 
 .localeGroupHeaderText strong {
+  overflow: hidden;
   color: #7e887e;
   font-size: 11px;
   font-style: normal;
   font-weight: 850;
   line-height: 1;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

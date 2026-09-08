@@ -45,24 +45,24 @@ const stateGroups: StateGroup[] = [
     label: "California",
     areaNames: [
       "Los Angeles County",
+      "San Francisco County",
       "Orange County",
-      "Inland Empire",
       "San Diego County",
+      "Santa Clara County",
+      "Alameda County",
+      "San Mateo County",
+      "Sacramento Valley",
+      "Inland Empire",
       "Ventura County",
       "Santa Barbara County",
-      "Kern County",
-      "San Francisco County",
-      "San Mateo County",
-      "Alameda County",
-      "Santa Clara County",
       "Sonoma County",
-      "Sacramento Valley",
+      "Kern County",
     ],
   },
   {
     id: "TX",
     label: "Texas",
-    areaNames: ["Austin Metro", "Dallas-Ft Worth", "Houston", "San Antonio"],
+    areaNames: ["Dallas-Ft Worth", "Houston", "San Antonio", "Austin Metro"],
   },
   {
     id: "IL",
@@ -114,22 +114,44 @@ const stateOutlineIcons: Record<string, string> = {
 };
 
 const countyNames: Record<string, string> = {
-  "Inland Empire": "Riverside / San Bernardino",
-  "Sacramento Valley": "Sacramento / Placer / Yolo",
-  Atlanta: "Fulton / DeKalb",
-  "Austin Metro": "Travis / Williamson",
+  "Inland Empire": "Riverside County, San Bernardino County",
+  "Sacramento Valley": "Sacramento County, Placer County, Yolo County",
+  Atlanta: "Fulton County, DeKalb County",
+  "Austin Metro": "Travis County, Williamson County",
   Chicago: "Cook County",
-  "Dallas-Ft Worth": "Dallas / Tarrant / Collin",
-  Houston: "Harris / Fort Bend",
+  "Dallas-Ft Worth": "Dallas County, Tarrant County, Collin County",
+  Houston: "Harris County, Fort Bend County",
   Nashville: "Davidson County",
   Louisville: "Jefferson County",
   Cincinnati: "Hamilton County",
-  "New York City": "NYC borough counties",
-  "San Antonio": "Bexar / Comal",
+  "New York City":
+    "New York County, Kings County, Queens County, Bronx County, Richmond County",
+  "San Antonio": "Bexar County, Comal County",
 };
 
 function displayCountyName(area: CoverageArea) {
   return countyNames[area.name] ?? area.name;
+}
+
+function territoriesForDisplay(area: CoverageArea) {
+  if (!area.id.startsWith("ca-") && !area.id.startsWith("tx-")) {
+    return area.territories;
+  }
+
+  return [...area.territories].sort(
+    (left, right) =>
+      right.zips.length - left.zips.length ||
+      left.name.localeCompare(right.name),
+  );
+}
+
+function areaDescription(area: CoverageArea) {
+  return (
+    countyNames[area.name] ??
+    territoriesForDisplay(area)
+      .map((territory) => territory.name)
+      .join(", ")
+  );
 }
 
 function centerOfBBox(bbox: BBox): Point {
@@ -174,7 +196,7 @@ function areasForState(group: StateGroup) {
 
 const stateMetroLines: Record<string, string> = {
   CA: "LA, SF, OC, SJ, SD, IE, Sac, Ventura, SB, Kern, SM, East Bay, Sonoma",
-  TX: "Austin, Dallas, Houston, San Antonio",
+  TX: "Dallas, Houston, San Antonio, Austin",
   IL: "Chicago",
   NY: "New York City",
   GA: "Atlanta",
@@ -684,6 +706,8 @@ function CoverageAreaGrid({
     node: HTMLButtonElement | null,
   ) => void;
 }) {
+  const description = areaDescription(area);
+
   return (
     <section
       className={`${styles.localeGroup} ${
@@ -701,10 +725,8 @@ function CoverageAreaGrid({
         type="button"
       >
         <span className={styles.localeGroupHeaderText}>
-          <span>{displayCountyName(area)}</span>
-          <strong>
-            {area.zipPoints.length.toLocaleString()} ZIP codes · {area.territories.length} areas
-          </strong>
+          <span title={area.name}>{area.name}</span>
+          <strong title={description}>{description}</strong>
         </span>
         <span className={styles.localeGroupChevron} aria-hidden="true">
           <svg viewBox="0 0 16 16">
@@ -716,7 +738,7 @@ function CoverageAreaGrid({
       <div aria-hidden={isCollapsed} className={styles.localeGroupBody}>
         <div className={styles.localeGroupViewport}>
           <div className={styles.localeGrid}>
-            {area.territories.map((territory) => (
+            {territoriesForDisplay(area).map((territory) => (
               <LocaleCoverageCard
                 activeTerritoryName={activeTerritoryName}
                 area={area}
@@ -772,7 +794,9 @@ function LocaleCoverageCard({
         <span className={styles.cardTitleRow}>
           <span className={styles.areaTitle}>{territory.name}</span>
         </span>
-        <span className={styles.cardRegion}>{regionLabel}</span>
+        <span className={styles.cardRegion} title={regionLabel}>
+          {regionLabel}
+        </span>
         <span className={styles.zipPreview} title={territory.zips.join(" · ")}>
           {zipPreview}
         </span>
