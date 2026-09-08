@@ -60,9 +60,9 @@ const stateGroups: StateGroup[] = [
     ],
   },
   {
-    id: "TX",
-    label: "Texas",
-    areaNames: ["Dallas-Ft Worth", "Houston", "San Antonio", "Austin Metro"],
+    id: "NY",
+    label: "New York",
+    areaNames: ["New York City"],
   },
   {
     id: "IL",
@@ -70,9 +70,9 @@ const stateGroups: StateGroup[] = [
     areaNames: ["Chicago"],
   },
   {
-    id: "NY",
-    label: "New York",
-    areaNames: ["New York City"],
+    id: "TX",
+    label: "Texas",
+    areaNames: ["Dallas-Ft Worth", "Houston", "San Antonio", "Austin Metro"],
   },
   {
     id: "GA",
@@ -90,27 +90,27 @@ const stateGroups: StateGroup[] = [
     areaNames: ["Nashville"],
   },
   {
-    id: "KY",
-    label: "Kentucky",
-    areaNames: ["Louisville"],
-  },
-  {
     id: "OH",
     label: "Ohio",
     areaNames: ["Cincinnati"],
+  },
+  {
+    id: "KY",
+    label: "Kentucky",
+    areaNames: ["Louisville"],
   },
 ];
 
 const stateOutlineIcons: Record<string, string> = {
   CA: "/icons/states/outline-ca.svg",
-  TX: "/icons/states/outline-tx.svg",
-  IL: "/icons/states/outline-il.svg",
   NY: "/icons/states/outline-ny.svg",
+  IL: "/icons/states/outline-il.svg",
+  TX: "/icons/states/outline-tx.svg",
   GA: "/icons/states/outline-ga.svg",
   WA: "/icons/states/outline-wa.svg",
   TN: "/icons/states/outline-tn.svg",
-  KY: "/icons/states/outline-ky.svg",
   OH: "/icons/states/outline-oh.svg",
+  KY: "/icons/states/outline-ky.svg",
 };
 
 const countyNames: Record<string, string> = {
@@ -215,6 +215,10 @@ const citySizeOrder: Record<string, string[]> = {
   Houston: ["Houston", "Pasadena", "Sugar Land"],
   "Austin Metro": ["Austin", "Round Rock", "Cedar Park", "Georgetown"],
   "San Antonio": ["San Antonio", "New Braunfels"],
+  "New York City": ["Brooklyn", "Queens", "Manhattan", "Bronx", "Staten Island"],
+  Chicago: ["Chicago", "Cicero", "Evanston", "Skokie", "Oak Park"],
+  Atlanta: ["Atlanta", "Sandy Springs", "Decatur"],
+  "King County": ["Seattle", "Bellevue", "Renton", "Kirkland", "Redmond"],
 };
 
 const cityCountyNames: Record<string, string> = {
@@ -258,6 +262,8 @@ const cityCountyNames: Record<string, string> = {
   "Rancho Cucamonga": "San Bernardino County",
 };
 
+const PREVIEW_TERRITORY_COUNT = 4;
+
 function territoriesForDisplay(area: CoverageArea) {
   const order = citySizeOrder[area.name];
   if (!order) return area.territories;
@@ -268,6 +274,18 @@ function territoriesForDisplay(area: CoverageArea) {
     const rightRank = rank.get(right.name) ?? Number.MAX_SAFE_INTEGER;
     return leftRank - rightRank || left.name.localeCompare(right.name);
   });
+}
+
+function previewTerritoriesForArea(area: CoverageArea, expanded: boolean) {
+  const territories = territoriesForDisplay(area);
+  if (expanded || territories.length <= PREVIEW_TERRITORY_COUNT) {
+    return territories;
+  }
+  return territories.slice(0, PREVIEW_TERRITORY_COUNT);
+}
+
+function areaHasOverflowCities(area: CoverageArea) {
+  return territoriesForDisplay(area).length > PREVIEW_TERRITORY_COUNT;
 }
 
 function areaDescription(area: CoverageArea) {
@@ -326,15 +344,15 @@ function areasForState(group: StateGroup) {
 }
 
 const stateMetroLines: Record<string, string> = {
-  CA: "LA, SF, OC, SJ, SD, IE, Sac, Ventura, SB, Kern, SM, East Bay, Sonoma",
-  TX: "Dallas, Houston, San Antonio, Austin",
-  IL: "Chicago",
+  CA: "LA, SF, OC, SD, SJ, East Bay, SM, Sac, IE, Ventura, SB, Sonoma, Kern",
   NY: "New York City",
+  IL: "Chicago",
+  TX: "Dallas, Houston, San Antonio, Austin",
   GA: "Atlanta",
   WA: "Seattle",
   TN: "Nashville",
-  KY: "Louisville",
   OH: "Cincinnati",
+  KY: "Louisville",
 };
 
 function metroLine(group: StateGroup) {
@@ -407,6 +425,7 @@ export default function CoverageMarketingPage() {
   const [collapsedAreaIds, setCollapsedAreaIds] = useState<
     Record<string, boolean>
   >({});
+  const [expandedAreaId, setExpandedAreaId] = useState<string | null>(null);
   const territoryCardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const selectedState =
     stateGroups.find((group) => group.id === selectedStateId) ?? stateGroups[0];
@@ -446,6 +465,15 @@ export default function CoverageMarketingPage() {
     setSelectedStateId(group.id);
     setSelectedAreaName(nextArea.name);
     setActiveTerritoryName(null);
+    setExpandedAreaId(null);
+  }
+
+  function toggleAreaCities(area: CoverageArea) {
+    setSelectedAreaName(area.name);
+    if (area.name !== selectedAreaName) {
+      setActiveTerritoryName(null);
+    }
+    setExpandedAreaId((current) => (current === area.id ? null : area.id));
   }
 
   function toggleCoverageArea(area: CoverageArea) {
@@ -468,10 +496,12 @@ export default function CoverageMarketingPage() {
 
   function revealTerritoryCard(territoryId: string) {
     window.requestAnimationFrame(() => {
-      territoryCardRefs.current[territoryId]?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-        inline: "center",
+      window.requestAnimationFrame(() => {
+        territoryCardRefs.current[territoryId]?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+          inline: "center",
+        });
       });
     });
   }
@@ -495,6 +525,12 @@ export default function CoverageMarketingPage() {
 
     focusTerritory(territory);
     if (options.revealCard) {
+      const previewIndex = territoriesForDisplay(selectedArea).findIndex(
+        (candidate) => candidate.id === territoryId,
+      );
+      if (previewIndex >= PREVIEW_TERRITORY_COUNT) {
+        setExpandedAreaId(selectedArea.id);
+      }
       setCollapsedAreaIds((current) => ({
         ...current,
         [selectedArea.id]: false,
@@ -556,6 +592,7 @@ export default function CoverageMarketingPage() {
                 <CoverageAreaGrid
                   activeTerritoryName={activeTerritoryName}
                   area={area}
+                  isCitiesExpanded={expandedAreaId === area.id}
                   isCollapsed={Boolean(collapsedAreaIds[area.id])}
                   key={area.name}
                   onAreaPreview={() => previewCoverageArea(area)}
@@ -564,6 +601,7 @@ export default function CoverageMarketingPage() {
                     focusTerritory(territory);
                   }}
                   onToggleArea={() => toggleCoverageArea(area)}
+                  onToggleCities={() => toggleAreaCities(area)}
                   registerTerritoryCard={(territoryId, node) => {
                     territoryCardRefs.current[territoryId] = node;
                   }}
@@ -827,24 +865,31 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
 function CoverageAreaGrid({
   activeTerritoryName,
   area,
+  isCitiesExpanded,
   isCollapsed,
   onAreaPreview,
   onTerritoryFocus,
   onToggleArea,
+  onToggleCities,
   registerTerritoryCard,
 }: {
   activeTerritoryName: string | null;
   area: CoverageArea;
+  isCitiesExpanded: boolean;
   isCollapsed: boolean;
   onAreaPreview: () => void;
   onTerritoryFocus: (territory: CoverageTerritory) => void;
   onToggleArea: () => void;
+  onToggleCities: () => void;
   registerTerritoryCard: (
     territoryId: string,
     node: HTMLButtonElement | null,
   ) => void;
 }) {
   const description = areaDescription(area);
+  const hasOverflow = areaHasOverflowCities(area);
+  const visibleTerritories = previewTerritoriesForArea(area, isCitiesExpanded);
+  const isTruncated = hasOverflow && !isCitiesExpanded;
 
   return (
     <section
@@ -852,6 +897,8 @@ function CoverageAreaGrid({
         isCollapsed ? styles.localeGroupCollapsed : ""
       }`}
       data-area-group-id={area.id}
+      data-cities-expanded={isCitiesExpanded ? "true" : undefined}
+      data-cities-truncated={isTruncated ? "true" : undefined}
     >
       <button
         aria-expanded={!isCollapsed}
@@ -874,9 +921,13 @@ function CoverageAreaGrid({
       </button>
 
       <div aria-hidden={isCollapsed} className={styles.localeGroupBody}>
-        <div className={styles.localeGroupViewport}>
+        <div
+          className={`${styles.localeGroupViewport} ${
+            isTruncated ? styles.localeGroupViewportTruncated : ""
+          }`}
+        >
           <div className={styles.localeGrid}>
-            {territoriesForDisplay(area).map((territory) => (
+            {visibleTerritories.map((territory) => (
               <LocaleCoverageCard
                 activeTerritoryName={activeTerritoryName}
                 area={area}
@@ -889,6 +940,33 @@ function CoverageAreaGrid({
               />
             ))}
           </div>
+          {hasOverflow ? (
+            <div
+              className={`${styles.localeGroupMoreWrap} ${
+                isCitiesExpanded ? styles.localeGroupMoreWrapExpanded : ""
+              }`}
+            >
+              <button
+                aria-expanded={isCitiesExpanded}
+                aria-label={
+                  isCitiesExpanded ? "Show fewer cities" : "Show more cities"
+                }
+                className={`${styles.localeGroupMore} ${
+                  isCitiesExpanded ? styles.localeGroupMoreExpanded : ""
+                }`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleCities();
+                }}
+                tabIndex={isCollapsed ? -1 : 0}
+                type="button"
+              >
+                <svg aria-hidden="true" viewBox="0 0 16 16">
+                  <path d="m4.25 6.25 3.75 3.75 3.75-3.75" />
+                </svg>
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </section>
@@ -1052,7 +1130,7 @@ function CoverageMap({
         }
 
         map = new mapboxgl.Map({
-          attributionControl: true,
+          attributionControl: false,
           boxZoom: false,
           center: [lon, lat],
           container: mapContainerRef.current,

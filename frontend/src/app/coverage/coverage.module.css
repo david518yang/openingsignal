@@ -203,7 +203,9 @@
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 16px;
+  isolation: isolate;
+  clip-path: inset(0 round 16px);
   background: #e7eee7;
 }
 
@@ -381,9 +383,130 @@
 }
 
 .localeGroupViewport {
+  position: relative;
   min-height: 0;
   overflow: hidden;
   padding: 1px 1px 1px 0;
+}
+
+.localeGroupViewportTruncated .localeGrid {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(100% - 32px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0,
+    #000 calc(100% - 32px),
+    transparent
+  );
+}
+
+.localeGroupViewportTruncated::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 32px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(247, 244, 237, 0),
+    rgba(247, 244, 237, 0.78)
+  );
+}
+
+.localeGroupMoreWrap {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.localeGroupMoreWrapExpanded {
+  position: relative;
+  bottom: auto;
+  margin-top: 8px;
+}
+
+.localeGroupMore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #7e887e;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
+  pointer-events: auto;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 3px 8px rgba(22, 40, 29, 0.1);
+  transition:
+    background 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease,
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.localeGroupMore svg {
+  width: 12px;
+  height: 12px;
+  transform-origin: 50% 50%;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.localeGroupMore path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.localeGroupMoreExpanded svg {
+  transform: rotate(180deg);
+}
+
+.localeGroupMore:hover,
+.localeGroupMore:focus-visible {
+  background: #fff;
+  color: #157a45;
+}
+
+.localeGroupMore:focus-visible {
+  outline: 2px solid #5aa06d;
+  outline-offset: 2px;
+}
+
+.localeGroupMore:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .localeGroupViewportTruncated .localeGroupMore {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .localeGroup:hover .localeGroupMore,
+  .localeGroup:focus-within .localeGroupMore {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .localeGrid {
@@ -841,6 +964,11 @@
   .requestPanel {
     animation: none;
   }
+
+  .localeGroupMore,
+  .localeGroupMore svg {
+    transition: none;
+  }
 }
 
 .mapCanvasWrap :global(.mapboxgl-map),
@@ -851,20 +979,21 @@
   height: 100%;
 }
 
+.mapCanvasWrap :global(.mapboxgl-canvas) {
+  border-radius: 16px;
+}
+
 .mapCanvasWrap :global(.mapboxgl-ctrl-logo),
-.mapCanvasWrap :global(.mapboxgl-ctrl-attrib) {
-  opacity: 0.72;
+.mapCanvasWrap :global(.mapboxgl-ctrl-attrib),
+.mapCanvasWrap :global(.mapboxgl-ctrl-bottom-left),
+.mapCanvasWrap :global(.mapboxgl-ctrl-bottom-right) {
+  display: none;
 }
 
 .mapCanvasWrap :global(.mapboxgl-canvas),
 .mapCanvasWrap :global(.mapboxgl-canvas:active),
 .mapCanvasWrap :global(.mapboxgl-canvas-container.mapboxgl-interactive) {
   cursor: default;
-}
-
-.mapCanvasWrap :global(.mapboxgl-ctrl-bottom-left),
-.mapCanvasWrap :global(.mapboxgl-ctrl-bottom-right) {
-  font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
 }
 
 @media (max-width: 1040px) {
