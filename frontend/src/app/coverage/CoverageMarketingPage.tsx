@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
@@ -32,6 +32,8 @@ type StateGroup = {
 
 type CoverageRequestStatus = "idle" | "submitting" | "sent";
 type CoverageRequestStep = "area" | "email";
+
+const coverageRequestDismissedKey = "coverage-request-dismissed";
 
 const MAPBOX_TOKEN =
   process.env.NEXT_PUBLIC_MAPBOX_TOKEN ||
@@ -170,8 +172,20 @@ function areasForState(group: StateGroup) {
   return group.areaNames.map(areaForName);
 }
 
-function totalZips(areas: CoverageArea[]) {
-  return areas.reduce((sum, area) => sum + area.zipPoints.length, 0);
+const stateMetroLines: Record<string, string> = {
+  CA: "LA, SF, OC, SJ, SD, IE, Sac, Ventura, SB, Kern, SM, East Bay, Sonoma",
+  TX: "Austin, Dallas, Houston, San Antonio",
+  IL: "Chicago",
+  NY: "New York City",
+  GA: "Atlanta",
+  WA: "Seattle",
+  TN: "Nashville",
+  KY: "Louisville",
+  OH: "Cincinnati",
+};
+
+function metroLine(group: StateGroup) {
+  return stateMetroLines[group.id] ?? group.areaNames.join(", ");
 }
 
 function makePointFeatures(area: CoverageArea, activeZips: Set<string>) {
@@ -360,11 +374,12 @@ export default function CoverageMarketingPage() {
           <aside className={styles.controlPanel}>
             <div className={styles.stateTabs} aria-label="State coverage">
               {stateGroups.map((group) => {
-                const areas = areasForState(group);
                 const isSelected = selectedState.id === group.id;
+                const metros = metroLine(group);
 
                 return (
                   <button
+                    aria-label={`${group.label}: ${metros}`}
                     className={`${styles.stateTab} ${
                       isSelected ? styles.stateTabActive : ""
                     }`}
@@ -375,8 +390,8 @@ export default function CoverageMarketingPage() {
                   >
                     <StateOutlineIcon stateId={group.id} />
                     <span className={styles.stateText}>
-                      <span>{group.id}</span>
-                      <strong>{totalZips(areas).toLocaleString()} ZIPs</strong>
+                      <span>{group.label}</span>
+                      <strong title={metros}>{metros}</strong>
                     </span>
                   </button>
                 );
@@ -418,12 +433,33 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
   const [step, setStep] = useState<CoverageRequestStep>("area");
   const [status, setStatus] = useState<CoverageRequestStatus>("idle");
   const [error, setError] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      setDismissed(sessionStorage.getItem(coverageRequestDismissedKey) === "1");
+    } catch {
+      setDismissed(false);
+    } finally {
+      setReady(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (userEmail && !email) {
       setEmail(userEmail);
     }
   }, [email, userEmail]);
+
+  function dismissRequest() {
+    setDismissed(true);
+    try {
+      sessionStorage.setItem(coverageRequestDismissedKey, "1");
+    } catch {
+      // Keep the toast closed for this visit even if storage is blocked.
+    }
+  }
 
   function continueToEmail() {
     if (areaRequest.trim().length < 2) {
@@ -492,6 +528,8 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
     }
   }
 
+  if (!ready || dismissed) return null;
+
   return (
     <section
       className={styles.requestPanel}
@@ -501,18 +539,27 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
       }
       data-status={status}
     >
-      {status !== "sent" ? (
-        <div className={styles.requestCopy}>
-          <h2 id="coverage-request-title">Don&apos;t see your sales area?</h2>
-          <p>Request your cities or ZIPs here.</p>
-        </div>
-      ) : null}
+      <div className={styles.requestHead}>
+        {status === "sent" ? (
+          <div className={styles.requestSuccess} role="status">
+            We&apos;ll get back to you soon!
+          </div>
+        ) : (
+          <h2 className={styles.requestCopy} id="coverage-request-title">
+            Don&apos;t see your sales area? Request your cities or ZIPs
+          </h2>
+        )}
+        <button
+          aria-label="Dismiss coverage request"
+          className={styles.requestDismiss}
+          onClick={dismissRequest}
+          type="button"
+        >
+          <X aria-hidden="true" size={15} strokeWidth={2.4} />
+        </button>
+      </div>
 
-      {status === "sent" ? (
-        <div className={styles.requestSuccess} role="status">
-          We&apos;ll get back to you soon!
-        </div>
-      ) : (
+      {status !== "sent" ? (
         <form
           action="/api/coverage/request"
           className={styles.requestForm}
@@ -522,9 +569,9 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
           {step === "area" ? (
             <>
               <div className={styles.requestField}>
-                <label htmlFor="coverage-request-area">Cities or ZIPs</label>
                 <div className={styles.requestAreaRow}>
                   <input
+                    aria-label="Cities or ZIPs"
                     id="coverage-request-area"
                     name="requestedArea"
                     type="text"
@@ -533,7 +580,6 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
                       setAreaRequest(event.target.value);
                       setError("");
                     }}
-                    placeholder="94107, Phoenix, Austin"
                     maxLength={500}
                     required
                   />
@@ -571,8 +617,8 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
               </div>
 
               <div className={styles.requestField}>
-                <label htmlFor="coverage-request-email">Email</label>
                 <input
+                  aria-label="Email"
                   id="coverage-request-email"
                   name="email"
                   type="email"
@@ -581,7 +627,6 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
                     setEmail(event.target.value);
                     setError("");
                   }}
-                  placeholder="you@company.com"
                   required
                 />
               </div>
