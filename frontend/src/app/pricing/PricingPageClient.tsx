@@ -21,7 +21,10 @@ import { trackEvent } from "@/lib/mixpanel";
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { CHECKOUT_REQUIRES_DEMO_MESSAGE } from "@/lib/checkout-eligibility";
+import {
+  CHECKOUT_REQUIRES_DEMO_MESSAGE,
+  profileIsChurnedCanceledIndividual,
+} from "@/lib/checkout-eligibility";
 import { isReferralToken } from "@/lib/referrals";
 
 function PricingContent() {
@@ -35,7 +38,8 @@ function PricingContent() {
   const [isAnnual, setIsAnnual] = useState(false);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [canStartTrial, setCanStartTrial] = useState(false);
+  const [canCheckout, setCanCheckout] = useState(false);
+  const [offerTrial, setOfferTrial] = useState(true);
   const pathname = usePathname();
   const router = useRouter();
   const openSettings = () => {
@@ -132,12 +136,15 @@ function PricingContent() {
             }
           );
           const data = await eligibility.json().catch(() => ({}));
-          setCanStartTrial(data?.allowed === true);
+          setCanCheckout(data?.allowed === true);
+          setOfferTrial(data?.trialAllowed !== false);
         } catch {
-          setCanStartTrial(false);
+          setCanCheckout(false);
+          setOfferTrial(true);
         }
       } else {
-        setCanStartTrial(false);
+        setCanCheckout(false);
+        setOfferTrial(true);
       }
     };
     checkSession();
@@ -208,7 +215,7 @@ function PricingContent() {
         data: { session },
       } = await supabase.auth.getSession();
       if (!session) {
-        setError("Please sign in to start a trial.");
+        setError("Please sign in to continue to checkout.");
         setLoading(false);
         setCheckoutTier(null);
         return;
@@ -259,10 +266,15 @@ function PricingContent() {
     }
   };
 
+  const churnedBlocksTrial = profileIsChurnedCanceledIndividual({
+    tier: userTier,
+    subscription_status: subscriptionStatus,
+  });
+  const showTrialCheckout = offerTrial && !churnedBlocksTrial;
   const showIndividualCheckout =
-    isLoggedIn === true && !isPaid && canStartTrial;
+    isLoggedIn === true && !isPaid && canCheckout;
   const showDemoInsteadOfCheckout =
-    isLoggedIn === true && !isPaid && !canStartTrial;
+    isLoggedIn === true && !isPaid && !canCheckout;
 
   // Render the static marketing page immediately. Cards default to logged-out
   // CTAs and update in place once auth resolves.
@@ -308,6 +320,7 @@ function PricingContent() {
                       }
                     : undefined
                 }
+                offerTrial={showTrialCheckout}
               />
               <PricingCard
                 tier="max"
@@ -327,6 +340,7 @@ function PricingContent() {
                       }
                     : undefined
                 }
+                offerTrial={showTrialCheckout}
               />
               {showIndividualCheckout ? null : (
                 <PricingCard

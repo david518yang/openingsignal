@@ -38,6 +38,11 @@ export type CheckoutEligibilityFacts = {
   isAdmin: boolean;
   /** Already paid or trialing — including the existing Square Max trial. */
   hasExistingPaidAccess: boolean;
+  /**
+   * Churned Pro/Max (or legacy Basic) with subscription_status=canceled.
+   * They may check out again, but not onto a new trial.
+   */
+  hasReturningCanceledSubscription: boolean;
   /** Persisted profiles.demo_completed or demo_completions row. */
   demoCompleted: boolean;
   /** Server-verified referral token or team membership/invite. */
@@ -49,11 +54,14 @@ export type CheckoutEligibilityDecision = {
   reason:
     | "admin"
     | "existing_subscription"
+    | "returning_subscriber"
     | "demo_completed"
     | "invite"
     | "denied";
   error?: string;
   calendlyUrl?: string;
+  /** Individual Pro/Max checkout includes a 30-day trial when true. */
+  trialAllowed?: boolean;
 };
 
 /**
@@ -69,6 +77,9 @@ export function decideCheckoutAccess(
   if (facts.hasExistingPaidAccess) {
     return { allowed: true, reason: "existing_subscription" };
   }
+  if (facts.hasReturningCanceledSubscription) {
+    return { allowed: true, reason: "returning_subscriber" };
+  }
   if (facts.demoCompleted) {
     return { allowed: true, reason: "demo_completed" };
   }
@@ -81,6 +92,64 @@ export function decideCheckoutAccess(
     error: CHECKOUT_REQUIRES_DEMO_MESSAGE,
     calendlyUrl: CHECKOUT_DENIED_CALENDLY_URL,
   };
+}
+
+export const INDIVIDUAL_CHECKOUT_TRIAL_DAYS = 30;
+
+const CHURNED_INDIVIDUAL_TIERS = new Set(["pro", "max", "basic"]);
+
+export function isCanceledSubscriptionStatus(value: unknown): boolean {
+  const normalized = normalizePlanValue(value);
+  return normalized === "canceled" || normalized === "cancelled";
+}
+
+/**
+ * Churned individual subscriber: last paid tier was Pro/Max (or legacy Basic)
+ * and Stripe status is canceled. These users pay today instead of starting a
+ * new trial.
+ */
+export function profileIsChurnedCanceledIndividual(profile: {
+  tier?: unknown;
+  subscription_status?: unknown;
+} | null | undefined): boolean {
+  if (!profile) return false;
+  if (!isCanceledSubscriptionStatus(profile.subscription_status)) return false;
+  const tier = normalizePlanValue(profile.tier);
+  return Boolean(tier && CHURNED_INDIVIDUAL_TIERS.has(tier));
+}
+
+export function profileHasUsedCheckoutTrial(profile: {
+  trial_end_at?: unknown;
+} | null | undefined): boolean {
+  if (!profile || typeof profile.trial_end_at !== "string") return false;
+  const trialEndAt = profile.trial_end_at.trim();
+  if (!trialEndAt) return false;
+  return Number.isFinite(Date.parse(trialEndAt));
+}
+
+export function shouldOfferIndividualCheckoutTrial(profile: {
+  tier?: unknown;
+  subscription_status?: unknown;
+  trial_end_at?: unknown;
+} | null | undefined): boolean {
+  if (profileIsChurnedCanceledIndividual(profile)) return false;
+  if (isCanceledSubscriptionStatus(profile?.subscription_status)) return false;
+  if (
+    profileHasUsedCheckoutTrial(profile) &&
+    !hasActiveSubscriptionStatus(profile?.subscription_status)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function individualCheckoutTrialPeriodDays(options: {
+  tier: string;
+  trialAllowed: boolean;
+}): number | undefined {
+  if (options.tier === "team") return undefined;
+  if (!options.trialAllowed) return undefined;
+  return INDIVIDUAL_CHECKOUT_TRIAL_DAYS;
 }
 
 export function profileHasExistingPaidAccess(profile: {

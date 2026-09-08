@@ -3,15 +3,19 @@ import { describe, it } from "node:test";
 import {
   CHECKOUT_REQUIRES_DEMO_MESSAGE,
   decideCheckoutAccess,
+  individualCheckoutTrialPeriodDays,
   isDemoAccessToken,
   isTeamInviteId,
   profileHasExistingPaidAccess,
+  profileIsChurnedCanceledIndividual,
   referralIsServerInvite,
+  shouldOfferIndividualCheckoutTrial,
 } from "./checkout-eligibility";
 
 const denied = {
   isAdmin: false,
   hasExistingPaidAccess: false,
+  hasReturningCanceledSubscription: false,
   demoCompleted: false,
   hasServerInvite: false,
 };
@@ -100,6 +104,119 @@ describe("create-checkout-session eligibility", () => {
         "user-1"
       ),
       false
+    );
+  });
+
+  it("allows churned canceled Pro/Max users to check out without a new trial", () => {
+    assert.deepEqual(
+      decideCheckoutAccess({
+        ...denied,
+        hasReturningCanceledSubscription: true,
+      }),
+      { allowed: true, reason: "returning_subscriber" }
+    );
+
+    assert.equal(
+      profileIsChurnedCanceledIndividual({
+        tier: "pro",
+        subscription_status: "canceled",
+      }),
+      true
+    );
+    assert.equal(
+      profileIsChurnedCanceledIndividual({
+        tier: "max",
+        subscription_status: "canceled",
+      }),
+      true
+    );
+    assert.equal(
+      profileIsChurnedCanceledIndividual({
+        tier: "basic",
+        subscription_status: "cancelled",
+      }),
+      true
+    );
+    assert.equal(
+      profileIsChurnedCanceledIndividual({
+        tier: "pro",
+        subscription_status: "active",
+      }),
+      false
+    );
+    assert.equal(
+      profileIsChurnedCanceledIndividual({
+        tier: "free",
+        subscription_status: "canceled",
+      }),
+      false
+    );
+
+    assert.equal(
+      shouldOfferIndividualCheckoutTrial({
+        tier: "pro",
+        subscription_status: "canceled",
+      }),
+      false
+    );
+    assert.equal(
+      shouldOfferIndividualCheckoutTrial({
+        tier: "max",
+        subscription_status: "canceled",
+      }),
+      false
+    );
+    assert.equal(
+      shouldOfferIndividualCheckoutTrial({
+        tier: "free",
+        subscription_status: "canceled",
+      }),
+      false
+    );
+    assert.equal(
+      shouldOfferIndividualCheckoutTrial({
+        tier: "free",
+        subscription_status: "inactive",
+        trial_end_at: "2026-01-01T00:00:00.000Z",
+      }),
+      false
+    );
+    assert.equal(
+      shouldOfferIndividualCheckoutTrial({
+        tier: "pro",
+        subscription_status: "trialing",
+        trial_end_at: "2026-12-01T00:00:00.000Z",
+      }),
+      true
+    );
+    assert.equal(
+      shouldOfferIndividualCheckoutTrial({
+        tier: "free",
+        subscription_status: "inactive",
+      }),
+      true
+    );
+
+    assert.equal(
+      individualCheckoutTrialPeriodDays({
+        tier: "pro",
+        trialAllowed: true,
+      }),
+      30
+    );
+    assert.equal(
+      individualCheckoutTrialPeriodDays({
+        tier: "max",
+        trialAllowed: false,
+      }),
+      undefined
+    );
+    assert.equal(
+      individualCheckoutTrialPeriodDays({
+        tier: "team",
+        trialAllowed: true,
+      }),
+      undefined
     );
   });
 });

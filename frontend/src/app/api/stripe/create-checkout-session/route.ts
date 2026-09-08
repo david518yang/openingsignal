@@ -13,6 +13,7 @@ import {
   getReferralByToken,
 } from "@/lib/referral-server";
 import { resolveCheckoutEligibility } from "@/lib/checkout-eligibility-server";
+import { individualCheckoutTrialPeriodDays } from "@/lib/checkout-eligibility";
 
 export const runtime = "nodejs";
 
@@ -253,18 +254,19 @@ export async function POST(req: NextRequest) {
       metadata: sharedMetadata,
     };
 
-    if (tier === "team") {
-      baseParams.subscription_data = { metadata: sharedMetadata };
-      baseParams.allow_promotion_codes = true;
-    } else {
-      // Referred users onboard with the normal free trial. Referrer reward
-      // is applied later when the referred trial converts to paid.
-      baseParams.subscription_data = {
-        trial_period_days: 30,
-        metadata: sharedMetadata,
-      };
-      baseParams.allow_promotion_codes = true;
-    }
+    const trialPeriodDays = individualCheckoutTrialPeriodDays({
+      tier,
+      trialAllowed: eligibility.trialAllowed !== false,
+    });
+    // New individual checkouts get a 30-day trial. Churned Pro/Max users
+    // (canceled subscription) pay today instead of activating another trial.
+    // Referred users still use the normal trial; referrer reward is applied
+    // later when that trial converts to paid.
+    baseParams.subscription_data = {
+      ...(trialPeriodDays ? { trial_period_days: trialPeriodDays } : {}),
+      metadata: sharedMetadata,
+    };
+    baseParams.allow_promotion_codes = true;
 
     const session = await stripe.checkout.sessions.create(baseParams);
 
