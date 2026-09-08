@@ -58,6 +58,11 @@ const stateGroups: StateGroup[] = [
     ],
   },
   {
+    id: "TX",
+    label: "Texas",
+    areaNames: ["Austin Metro", "Dallas-Ft Worth", "Houston", "San Antonio"],
+  },
+  {
     id: "IL",
     label: "Illinois",
     areaNames: ["Chicago"],
@@ -96,6 +101,7 @@ const stateGroups: StateGroup[] = [
 
 const stateOutlineIcons: Record<string, string> = {
   CA: "/icons/states/outline-ca.svg",
+  TX: "/icons/states/outline-tx.svg",
   IL: "/icons/states/outline-il.svg",
   NY: "/icons/states/outline-ny.svg",
   GA: "/icons/states/outline-ga.svg",
@@ -109,11 +115,15 @@ const countyNames: Record<string, string> = {
   "Inland Empire": "Riverside / San Bernardino",
   "Sacramento Valley": "Sacramento / Placer / Yolo",
   Atlanta: "Fulton / DeKalb",
+  "Austin Metro": "Travis / Williamson",
   Chicago: "Cook County",
+  "Dallas-Ft Worth": "Dallas / Tarrant / Collin",
+  Houston: "Harris / Fort Bend",
   Nashville: "Davidson County",
   Louisville: "Jefferson County",
   Cincinnati: "Hamilton County",
   "New York City": "NYC borough counties",
+  "San Antonio": "Bexar / Comal",
 };
 
 function displayCountyName(area: CoverageArea) {
@@ -794,10 +804,17 @@ function CoverageMap({
       const width = size?.width ?? 0;
       const height = size?.height ?? 0;
       const wasInvalid = lastWidth < 2 || lastHeight < 2;
+      const sizeChanged =
+        Math.abs(width - lastWidth) > 8 || Math.abs(height - lastHeight) > 8;
       lastWidth = width;
       lastHeight = height;
       current.resize();
-      if (wasInvalid && width >= 2 && height >= 2 && pendingFitRef.current) {
+      if (
+        (wasInvalid || sizeChanged) &&
+        width >= 2 &&
+        height >= 2 &&
+        pendingFitRef.current
+      ) {
         const pending = pendingFitRef.current;
         fitCoverageMap(current, pending.bbox, {
           duration: 0,

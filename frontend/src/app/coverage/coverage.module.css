@@ -1,5 +1,5 @@
 .pageShell {
-  min-height: 100svh;
+  height: 100svh;
   background: #fff;
   color: #16281d;
   font-family: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
@@ -8,7 +8,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  min-height: 100svh;
+  height: 100%;
   overflow: hidden;
   padding: 86px 16px 14px;
 }
@@ -198,6 +198,7 @@
   gap: 10px;
   min-height: 0;
   height: 100%;
+  overflow: hidden;
   border-radius: 14px;
   background: #f8faf8;
   padding: 0;
@@ -386,11 +387,8 @@
 
 .localeGroupViewport {
   min-height: 0;
-  max-height: min(420px, calc(100svh - 240px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   padding: 1px 1px 1px 0;
-  scrollbar-gutter: stable;
 }
 
 .localeGrid {
@@ -555,7 +553,7 @@
   bottom: 16px;
   z-index: 60;
   display: grid;
-  gap: 12px;
+  gap: 14px;
   width: min(368px, calc(100vw - 32px));
   border: 1px solid #d7ddd7;
   border-radius: 14px;
@@ -563,7 +561,7 @@
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
     0 12px 32px rgba(22, 40, 29, 0.12);
-  padding: 14px 16px;
+  padding: 16px 18px;
   animation: requestToastIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -829,9 +827,11 @@
 }
 
 @media (max-width: 1040px) {
+  .pageShell,
   .page {
-    overflow: visible;
     height: auto;
+    max-height: none;
+    overflow: visible;
   }
 
   .explorer {
@@ -864,10 +864,6 @@
   .localeStack {
     overflow: visible;
     padding-bottom: 132px;
-  }
-
-  .localeGroupViewport {
-    max-height: none;
   }
 }
 
