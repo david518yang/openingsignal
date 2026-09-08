@@ -212,39 +212,6 @@ function isCoverageMapReady(map: mapboxgl.Map) {
   );
 }
 
-function Icon({ name }: { name: "mail" | "store" }) {
-  const common = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    strokeWidth: 1.75,
-    viewBox: "0 0 24 24",
-    "aria-hidden": true,
-  };
-
-  const paths = {
-    mail: (
-      <>
-        <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
-        <path d="m4.5 7 7.5 6 7.5-6" />
-      </>
-    ),
-    store: (
-      <>
-        <path d="M4 10h16l-1.4-5H5.4L4 10Z" />
-        <path d="M6 10v9h12v-9M9 19v-5h6v5" />
-      </>
-    ),
-  };
-
-  return (
-    <svg className={styles.icon} {...common}>
-      {paths[name]}
-    </svg>
-  );
-}
-
 function StateOutlineIcon({ stateId }: { stateId: string }) {
   const iconPath = stateOutlineIcons[stateId] ?? stateOutlineIcons.CA;
 
@@ -434,12 +401,6 @@ export default function CoverageMarketingPage() {
       </section>
 
         <CoverageRequestForm userEmail={session?.user?.email ?? ""} />
-
-        <section className={styles.footerCta}>
-          <Icon name="mail" />
-          <span>Need a specific county added?</span>
-          <a href="mailto:david@openingsignal.com">Send territory</a>
-        </section>
       </main>
     </div>
   );
@@ -536,7 +497,8 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
     >
       {status !== "sent" ? (
         <div className={styles.requestCopy}>
-          <h2 id="coverage-request-title">Don&apos;t see your area?</h2>
+          <h2 id="coverage-request-title">Don&apos;t see your sales area?</h2>
+          <p>Request your cities or ZIPs here.</p>
         </div>
       ) : null}
 
@@ -756,6 +718,32 @@ function LocaleCoverageCard({
   );
 }
 
+function coverageFitPadding(map: mapboxgl.Map, tight: boolean) {
+  const { width, height } = map.getContainer().getBoundingClientRect();
+  const minSide = Math.min(width, height);
+  if (minSide < 2) return 0;
+  const cap = tight ? 48 : 36;
+  return Math.round(Math.max(16, Math.min(cap, minSide * (tight ? 0.12 : 0.09))));
+}
+
+function fitCoverageMap(
+  map: mapboxgl.Map,
+  bbox: BBox,
+  options: { duration: number; tight?: boolean },
+) {
+  map.resize();
+  const { width, height } = map.getContainer().getBoundingClientRect();
+  if (width < 2 || height < 2) return false;
+
+  map.fitBounds(bbox, {
+    duration: options.duration,
+    easing: (time) => 1 - (1 - time) ** 3,
+    essential: true,
+    padding: coverageFitPadding(map, Boolean(options.tight)),
+  });
+  return true;
+}
+
 function CoverageMap({
   activeTerritoryId,
   activeZips,
@@ -772,8 +760,15 @@ function CoverageMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const hoveredTerritoryIdRef = useRef<string | null>(null);
+  const pendingFitRef = useRef<{
+    bbox: BBox;
+    duration: number;
+    tight: boolean;
+  } | null>(null);
   const onTerritoryClickRef = useRef(onTerritoryClick);
   const onTerritoryHoverRef = useRef(onTerritoryHover);
+  const [mapReadyTick, setMapReadyTick] = useState(0);
+  const [mapUnavailable, setMapUnavailable] = useState(false);
 
   useEffect(() => {
     onTerritoryClickRef.current = onTerritoryClick;
@@ -784,48 +779,94 @@ function CoverageMap({
   }, [onTerritoryHover]);
 
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+    const container = mapContainerRef.current;
+    if (!container) return;
 
-    mapboxgl.accessToken = MAPBOX_TOKEN;
-    const [lon, lat] = centerOfBBox(area.bbox);
-    const map = new mapboxgl.Map({
-      attributionControl: true,
-      boxZoom: false,
-      center: [lon, lat],
-      container: mapContainerRef.current,
-      doubleClickZoom: false,
-      dragPan: false,
-      dragRotate: false,
-      keyboard: false,
-      pitchWithRotate: false,
-      scrollZoom: false,
-      style: "mapbox://styles/mapbox/light-v11",
-      touchPitch: false,
-      touchZoomRotate: false,
-      zoom: 8,
+    let cancelled = false;
+    let map: mapboxgl.Map | null = null;
+    let lastWidth = 0;
+    let lastHeight = 0;
+
+    const observer = new ResizeObserver((entries) => {
+      const current = mapRef.current;
+      if (!current) return;
+      const size = entries[0]?.contentRect;
+      const width = size?.width ?? 0;
+      const height = size?.height ?? 0;
+      const wasInvalid = lastWidth < 2 || lastHeight < 2;
+      lastWidth = width;
+      lastHeight = height;
+      current.resize();
+      if (wasInvalid && width >= 2 && height >= 2 && pendingFitRef.current) {
+        const pending = pendingFitRef.current;
+        fitCoverageMap(current, pending.bbox, {
+          duration: 0,
+          tight: pending.tight,
+        });
+      }
     });
+    observer.observe(container);
 
-    mapRef.current = map;
+    const frame = window.requestAnimationFrame(() => {
+      if (cancelled || !mapContainerRef.current) return;
 
-    map.on("load", () => {
-      hideBaseMapCityLabels(map);
+      mapboxgl.accessToken = MAPBOX_TOKEN;
+      const [lon, lat] = centerOfBBox(area.bbox);
 
-      map.addSource("coverage-boundaries", {
-        type: "geojson",
-        data: "/data/coverage-areas.geojson",
-        promoteId: "id",
-      });
-      map.addSource("territory-boundaries", {
-        type: "geojson",
-        data: "/data/city-areas.geojson",
-        promoteId: "id",
-      });
-      map.addSource("zip-centroids", {
-        type: "geojson",
-        data: makePointFeatures(area, activeZips),
-      });
+      try {
+        if (!mapboxgl.supported()) {
+          setMapUnavailable(true);
+          return;
+        }
 
-      map.addLayer({
+        map = new mapboxgl.Map({
+          attributionControl: true,
+          boxZoom: false,
+          center: [lon, lat],
+          container: mapContainerRef.current,
+          doubleClickZoom: false,
+          dragPan: false,
+          dragRotate: false,
+          failIfMajorPerformanceCaveat: false,
+          keyboard: false,
+          pitchWithRotate: false,
+          scrollZoom: false,
+          style: "mapbox://styles/mapbox/light-v11",
+          touchPitch: false,
+          touchZoomRotate: false,
+          zoom: 8,
+        });
+      } catch {
+        setMapUnavailable(true);
+        return;
+      }
+
+      if (!map) return;
+
+      const created = map;
+      mapRef.current = created;
+      setMapReadyTick((tick) => tick + 1);
+
+      created.on("load", () => {
+        hideBaseMapCityLabels(created);
+        created.resize();
+
+        created.addSource("coverage-boundaries", {
+          type: "geojson",
+          data: "/data/coverage-areas.geojson",
+          promoteId: "id",
+        });
+        created.addSource("territory-boundaries", {
+          type: "geojson",
+          data: "/data/city-areas.geojson",
+          promoteId: "id",
+        });
+        created.addSource("zip-centroids", {
+          type: "geojson",
+          data: makePointFeatures(area, activeZips),
+        });
+
+      created.addLayer({
         id: "coverage-fill",
         type: "fill",
         source: "coverage-boundaries",
@@ -836,7 +877,7 @@ function CoverageMap({
         },
       });
 
-      map.addLayer({
+      created.addLayer({
         id: "coverage-line",
         type: "line",
         source: "coverage-boundaries",
@@ -848,7 +889,7 @@ function CoverageMap({
         },
       });
 
-      map.addLayer({
+      created.addLayer({
         id: "territory-fill",
         type: "fill",
         source: "territory-boundaries",
@@ -864,7 +905,7 @@ function CoverageMap({
         },
       });
 
-      map.addLayer({
+      created.addLayer({
         id: "territory-line",
         type: "line",
         source: "territory-boundaries",
@@ -891,7 +932,7 @@ function CoverageMap({
         },
       });
 
-      map.addLayer({
+      created.addLayer({
         id: "zip-points",
         type: "circle",
         source: "zip-centroids",
@@ -910,7 +951,7 @@ function CoverageMap({
         },
       });
 
-      map.addLayer({
+      created.addLayer({
         id: "territory-label",
         type: "symbol",
         source: "territory-boundaries",
@@ -946,35 +987,45 @@ function CoverageMap({
         },
       });
 
-      map.fitBounds(area.bbox, { padding: 64, duration: 0 });
-    });
+        pendingFitRef.current = {
+          bbox: area.bbox,
+          duration: 0,
+          tight: false,
+        };
+        fitCoverageMap(created, area.bbox, { duration: 0 });
+      });
 
-    map.on("mousemove", "territory-fill", (event) => {
-      const territoryId = event.features?.[0]?.properties?.id;
-      if (typeof territoryId === "string") {
-        map.getCanvas().style.cursor = "pointer";
-        if (hoveredTerritoryIdRef.current !== territoryId) {
-          hoveredTerritoryIdRef.current = territoryId;
-          onTerritoryHoverRef.current(territoryId);
+      created.on("mousemove", "territory-fill", (event) => {
+        const territoryId = event.features?.[0]?.properties?.id;
+        if (typeof territoryId === "string") {
+          created.getCanvas().style.cursor = "pointer";
+          if (hoveredTerritoryIdRef.current !== territoryId) {
+            hoveredTerritoryIdRef.current = territoryId;
+            onTerritoryHoverRef.current(territoryId);
+          }
         }
-      }
-    });
+      });
 
-    map.on("mouseleave", "territory-fill", () => {
-      hoveredTerritoryIdRef.current = null;
-      map.getCanvas().style.cursor = "default";
-    });
+      created.on("mouseleave", "territory-fill", () => {
+        hoveredTerritoryIdRef.current = null;
+        created.getCanvas().style.cursor = "default";
+      });
 
-    map.on("click", "territory-fill", (event) => {
-      const territoryId = event.features?.[0]?.properties?.id;
-      if (typeof territoryId === "string") {
-        onTerritoryClickRef.current(territoryId);
-      }
+      created.on("click", "territory-fill", (event) => {
+        const territoryId = event.features?.[0]?.properties?.id;
+        if (typeof territoryId === "string") {
+          onTerritoryClickRef.current(territoryId);
+        }
+      });
     });
 
     return () => {
-      map.remove();
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      map?.remove();
       mapRef.current = null;
+      container.replaceChildren();
     };
     // The map instance is created once; source data is updated below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1042,11 +1093,15 @@ function CoverageMap({
       ]);
       pointSource?.setData(makePointFeatures(area, activeZips));
       map.stop();
-      map.fitBounds(activeTerritory?.bbox ?? area.bbox, {
+      const nextBounds = activeTerritory?.bbox ?? area.bbox;
+      pendingFitRef.current = {
+        bbox: nextBounds,
         duration: activeTerritory ? 760 : 520,
-        easing: (time) => 1 - (1 - time) ** 3,
-        essential: true,
-        padding: activeTerritory ? 86 : 68,
+        tight: Boolean(activeTerritory),
+      };
+      fitCoverageMap(map, nextBounds, {
+        duration: activeTerritory ? 760 : 520,
+        tight: Boolean(activeTerritory),
       });
     };
 
@@ -1072,7 +1127,11 @@ function CoverageMap({
         map.off("styledata", syncWhenReady);
       };
     }
-  }, [activeTerritoryId, activeZips, area]);
+  }, [activeTerritoryId, activeZips, area, mapReadyTick]);
+
+  if (mapUnavailable) {
+    return <div className={styles.mapFallback}>Map preview unavailable</div>;
+  }
 
   return <div className={styles.mapCanvas} ref={mapContainerRef} />;
 }
