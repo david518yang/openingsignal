@@ -962,7 +962,13 @@ function CoverageAreaGrid({
                 type="button"
               >
                 <svg aria-hidden="true" viewBox="0 0 16 16">
-                  <path d="m4.25 6.25 3.75 3.75 3.75-3.75" />
+                  <path
+                    d={
+                      isCitiesExpanded
+                        ? "m4.25 9.75 3.75-3.75 3.75 3.75"
+                        : "m4.25 6.25 3.75 3.75 3.75-3.75"
+                    }
+                  />
                 </svg>
               </button>
             </div>
