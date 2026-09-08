@@ -21,6 +21,7 @@
 
 import {
   articleHostFromUrl,
+  articleSourceLabel,
   isGenericArticleSourceLabel,
 } from "@/lib/article-source";
 import { isWhatsOpeningSourceValue } from "@/lib/whatsopening-source";
@@ -857,11 +858,33 @@ export function portalLabel(
   if (platform) return platform.label;
 
   const bucket = bucketForSource(source);
-  const explicit = explicitAgency(record);
-  if (explicit) return withDepartment(explicit, bucket, source);
-
   const raw = (source || "").trim().toLowerCase();
   const [base, variant] = [raw.split(":")[0], raw.split(":").slice(1).join(":")];
+
+  // Press / media / referred-url: name the outlet (`publication` or its
+  // `publisher` alias) or the article host — not the ingest lane, and not
+  // "Press" / "Press Coverage" when a real name or hostname exists.
+  if (bucket === "press_media") {
+    const articleUrl =
+      url ??
+      record?.article_url ??
+      record?.source_url ??
+      record?.url;
+    const named = articleSourceLabel({
+      url: articleUrl,
+      publication: record?.publication,
+      publisher: record?.publisher,
+      outlet: record?.outlet,
+      feedSource:
+        record?.feed_source ??
+        (variant && !isInternalVariant(variant) ? variant : undefined),
+      source: record?.source,
+    });
+    if (named) return named;
+  }
+
+  const explicit = explicitAgency(record);
+  if (explicit) return withDepartment(explicit, bucket, source);
 
   // `media_feed:whatnow_nashville` — the variant IS the outlet name. But a
   // one-off repair run stamps its own name in the same slot

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   articleHostFromUrl,
   articleHref,
+  articlePublicationName,
   articleSourceLabel,
   articleSourcePresentation,
   faviconUrlForArticle,
@@ -131,6 +132,46 @@ describe("named outlets stay named", () => {
         publication: "Eater LA",
       }),
       "Eater LA"
+    );
+  });
+
+  test("publisher is the press_coverage alias of publication", () => {
+    assert.equal(
+      articlePublicationName("", "WISH-TV"),
+      "WISH-TV"
+    );
+    assert.equal(
+      articlePublicationName("IBJ (Indianapolis)", "press_coverage"),
+      "IBJ"
+    );
+    assert.equal(articlePublicationName("", "press_coverage"), undefined);
+    assert.equal(
+      articleSourceLabel({
+        url: "https://www.wishtv.com/news/x",
+        publication: "",
+        publisher: "WISH-TV",
+        source: "press_coverage",
+      }),
+      "WISH-TV"
+    );
+  });
+
+  test("a generic publisher falls back to the article host", () => {
+    assert.equal(
+      articleSourceLabel({
+        url: "https://www.wishtv.com/news/x",
+        publisher: "press_coverage",
+        source: "press_coverage",
+      }),
+      "wishtv.com"
+    );
+    assert.equal(
+      articleSourcePresentation({
+        url: "https://www.ibj.com/articles/x",
+        publisher: "press",
+        fallback: "Press",
+      }).label,
+      "ibj.com"
     );
   });
 });
