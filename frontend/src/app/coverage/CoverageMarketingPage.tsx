@@ -221,47 +221,6 @@ const citySizeOrder: Record<string, string[]> = {
   "King County": ["Seattle", "Bellevue", "Renton", "Kirkland", "Redmond"],
 };
 
-const cityCountyNames: Record<string, string> = {
-  Dallas: "Dallas County",
-  "Fort Worth": "Tarrant County",
-  Arlington: "Tarrant County",
-  Plano: "Collin County",
-  Irving: "Dallas County",
-  Houston: "Harris County",
-  Pasadena: "Harris County",
-  "Sugar Land": "Fort Bend County",
-  "San Antonio": "Bexar County",
-  "New Braunfels": "Comal County",
-  Austin: "Travis County",
-  "Round Rock": "Williamson County",
-  Georgetown: "Williamson County",
-  "Cedar Park": "Williamson County",
-  Atlanta: "Fulton County",
-  Decatur: "DeKalb County",
-  "Sandy Springs": "Fulton County",
-  Chicago: "Cook County",
-  Evanston: "Cook County",
-  "Oak Park": "Cook County",
-  Skokie: "Cook County",
-  Cicero: "Cook County",
-  Manhattan: "New York County",
-  Brooklyn: "Kings County",
-  Queens: "Queens County",
-  Bronx: "Bronx County",
-  "Staten Island": "Richmond County",
-  Sacramento: "Sacramento County",
-  "Elk Grove": "Sacramento County",
-  Roseville: "Placer County",
-  Folsom: "Sacramento County",
-  Davis: "Yolo County",
-  Riverside: "Riverside County",
-  Corona: "Riverside County",
-  "Palm Springs": "Riverside County",
-  "San Bernardino": "San Bernardino County",
-  Ontario: "San Bernardino County",
-  "Rancho Cucamonga": "San Bernardino County",
-};
-
 const PREVIEW_TERRITORY_COUNT = 4;
 
 function territoriesForDisplay(area: CoverageArea) {
@@ -295,12 +254,6 @@ function areaDescription(area: CoverageArea) {
       .map((territory) => territory.name)
       .join(", ")
   );
-}
-
-function territoryRegionLabel(area: CoverageArea, territory: CoverageTerritory) {
-  if (/county$/i.test(territory.name)) return territory.name;
-  if (!countyNames[area.name]) return area.name;
-  return cityCountyNames[territory.name] ?? countyNames[area.name];
 }
 
 function centerOfBBox(bbox: BBox): Point {
@@ -935,7 +888,6 @@ function CoverageAreaGrid({
                 isHidden={isCollapsed}
                 key={territory.name}
                 onTerritoryFocus={() => onTerritoryFocus(territory)}
-                regionLabel={territoryRegionLabel(area, territory)}
                 territory={territory}
               />
             ))}
@@ -985,7 +937,6 @@ function LocaleCoverageCard({
   cardRef,
   isHidden,
   onTerritoryFocus,
-  regionLabel,
   territory,
 }: {
   activeTerritoryName: string | null;
@@ -993,7 +944,6 @@ function LocaleCoverageCard({
   cardRef: (node: HTMLButtonElement | null) => void;
   isHidden: boolean;
   onTerritoryFocus: () => void;
-  regionLabel: string;
   territory: CoverageTerritory;
 }) {
   const isActive = activeTerritoryName === territory.name;
@@ -1015,9 +965,6 @@ function LocaleCoverageCard({
       <span className={styles.areaNameButton}>
         <span className={styles.cardTitleRow}>
           <span className={styles.areaTitle}>{territory.name}</span>
-        </span>
-        <span className={styles.cardRegion} title={regionLabel}>
-          {regionLabel}
         </span>
         <span className={styles.zipPreview} title={territory.zips.join(" · ")}>
           {zipPreview}
