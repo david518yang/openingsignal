@@ -509,7 +509,7 @@ export default function CoverageMarketingPage() {
 
       <main className={styles.page}>
         <section className={styles.hero}>
-          <h1>Coverage</h1>
+          <h1>Coverage across major metros and emerging markets</h1>
         </section>
 
       <section className={styles.explorer} aria-label="Coverage explorer">

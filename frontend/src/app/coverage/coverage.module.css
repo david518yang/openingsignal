@@ -33,13 +33,13 @@
 }
 
 .hero h1 {
+  max-width: 760px;
   margin: 0;
   color: #16281d;
-  font-size: clamp(28px, 2.4vw, 36px);
+  font-size: clamp(30px, 3.25vw, 44px);
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1;
-  white-space: nowrap;
+  line-height: 1.02;
 }
 
 .explorer {
