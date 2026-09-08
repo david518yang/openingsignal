@@ -129,20 +129,145 @@ const countyNames: Record<string, string> = {
   "San Antonio": "Bexar County, Comal County",
 };
 
-function displayCountyName(area: CoverageArea) {
-  return countyNames[area.name] ?? area.name;
-}
+const citySizeOrder: Record<string, string[]> = {
+  "Los Angeles County": [
+    "Los Angeles",
+    "Long Beach",
+    "Glendale",
+    "Inglewood",
+    "Pasadena",
+    "Burbank",
+    "Whittier",
+    "Lakewood",
+    "Santa Monica",
+    "Culver City",
+  ],
+  "Orange County": [
+    "Anaheim",
+    "Santa Ana",
+    "Irvine",
+    "Huntington Beach",
+    "Garden Grove",
+    "Fullerton",
+    "Orange",
+    "Costa Mesa",
+    "Newport Beach",
+  ],
+  "San Diego County": [
+    "San Diego",
+    "Chula Vista",
+    "Oceanside",
+    "Carlsbad",
+    "Encinitas",
+    "National City",
+    "La Mesa",
+  ],
+  "Alameda County": [
+    "Oakland",
+    "Fremont",
+    "Hayward",
+    "Berkeley",
+    "San Leandro",
+    "Alameda",
+  ],
+  "Santa Clara County": [
+    "San Jose",
+    "Sunnyvale",
+    "Santa Clara",
+    "Mountain View",
+    "Palo Alto",
+    "Cupertino",
+    "Campbell",
+  ],
+  "San Mateo County": [
+    "Daly City",
+    "San Mateo",
+    "Redwood City",
+    "South San Francisco",
+    "San Bruno",
+  ],
+  "Ventura County": [
+    "Oxnard",
+    "Thousand Oaks",
+    "Simi Valley",
+    "Ventura",
+    "Camarillo",
+  ],
+  "Santa Barbara County": [
+    "Santa Maria",
+    "Santa Barbara",
+    "Lompoc",
+    "Goleta",
+    "Carpinteria",
+  ],
+  "Sonoma County": ["Santa Rosa", "Petaluma", "Rohnert Park", "Sonoma"],
+  "Kern County": ["Bakersfield", "Delano", "Wasco", "Ridgecrest", "Tehachapi"],
+  "Sacramento Valley": ["Sacramento", "Elk Grove", "Roseville", "Folsom", "Davis"],
+  "Inland Empire": [
+    "Riverside",
+    "San Bernardino",
+    "Rancho Cucamonga",
+    "Ontario",
+    "Corona",
+    "Palm Springs",
+  ],
+  "Dallas-Ft Worth": ["Dallas", "Fort Worth", "Arlington", "Plano", "Irving"],
+  Houston: ["Houston", "Pasadena", "Sugar Land"],
+  "Austin Metro": ["Austin", "Round Rock", "Cedar Park", "Georgetown"],
+  "San Antonio": ["San Antonio", "New Braunfels"],
+};
+
+const cityCountyNames: Record<string, string> = {
+  Dallas: "Dallas County",
+  "Fort Worth": "Tarrant County",
+  Arlington: "Tarrant County",
+  Plano: "Collin County",
+  Irving: "Dallas County",
+  Houston: "Harris County",
+  Pasadena: "Harris County",
+  "Sugar Land": "Fort Bend County",
+  "San Antonio": "Bexar County",
+  "New Braunfels": "Comal County",
+  Austin: "Travis County",
+  "Round Rock": "Williamson County",
+  Georgetown: "Williamson County",
+  "Cedar Park": "Williamson County",
+  Atlanta: "Fulton County",
+  Decatur: "DeKalb County",
+  "Sandy Springs": "Fulton County",
+  Chicago: "Cook County",
+  Evanston: "Cook County",
+  "Oak Park": "Cook County",
+  Skokie: "Cook County",
+  Cicero: "Cook County",
+  Manhattan: "New York County",
+  Brooklyn: "Kings County",
+  Queens: "Queens County",
+  Bronx: "Bronx County",
+  "Staten Island": "Richmond County",
+  Sacramento: "Sacramento County",
+  "Elk Grove": "Sacramento County",
+  Roseville: "Placer County",
+  Folsom: "Sacramento County",
+  Davis: "Yolo County",
+  Riverside: "Riverside County",
+  Corona: "Riverside County",
+  "Palm Springs": "Riverside County",
+  "San Bernardino": "San Bernardino County",
+  Ontario: "San Bernardino County",
+  "Rancho Cucamonga": "San Bernardino County",
+};
 
 function territoriesForDisplay(area: CoverageArea) {
-  if (!area.id.startsWith("ca-") && !area.id.startsWith("tx-")) {
-    return area.territories;
-  }
+  const order = citySizeOrder[area.name];
+  if (!order) return area.territories;
 
-  return [...area.territories].sort(
-    (left, right) =>
-      right.zips.length - left.zips.length ||
-      left.name.localeCompare(right.name),
-  );
+  const rank = new Map(order.map((name, index) => [name, index]));
+  return [...area.territories].sort((left, right) => {
+    const leftRank = rank.get(left.name) ?? Number.MAX_SAFE_INTEGER;
+    const rightRank = rank.get(right.name) ?? Number.MAX_SAFE_INTEGER;
+    return leftRank - rightRank || left.name.localeCompare(right.name);
+  });
 }
 
 function areaDescription(area: CoverageArea) {
@@ -152,6 +277,12 @@ function areaDescription(area: CoverageArea) {
       .map((territory) => territory.name)
       .join(", ")
   );
+}
+
+function territoryRegionLabel(area: CoverageArea, territory: CoverageTerritory) {
+  if (/county$/i.test(territory.name)) return territory.name;
+  if (!countyNames[area.name]) return area.name;
+  return cityCountyNames[territory.name] ?? countyNames[area.name];
 }
 
 function centerOfBBox(bbox: BBox): Point {
@@ -576,7 +707,14 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
           </div>
         ) : (
           <h2 className={styles.requestCopy} id="coverage-request-title">
-            Don&apos;t see your sales area? Request your cities or ZIPs
+            <span className={styles.requestCopyText}>
+              <span className={styles.requestCopyLead}>
+                Don&apos;t see your sales area?
+              </span>
+              <span className={styles.requestCopyAsk}>
+                Request your cities or ZIPs
+              </span>
+            </span>
             <button
               aria-label="Dismiss coverage request"
               className={styles.requestDismiss}
@@ -746,7 +884,7 @@ function CoverageAreaGrid({
                 isHidden={isCollapsed}
                 key={territory.name}
                 onTerritoryFocus={() => onTerritoryFocus(territory)}
-                regionLabel={displayCountyName(area)}
+                regionLabel={territoryRegionLabel(area, territory)}
                 territory={territory}
               />
             ))}
