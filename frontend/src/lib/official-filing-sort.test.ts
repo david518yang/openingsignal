@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { compareOfficialFilings, officialFilingLabel } from "@/lib/official-filing-sort";
+import {
+  compareOfficialFilings,
+  isOfficialFilingSort,
+  officialFilingLabel,
+} from "@/lib/official-filing-sort";
 
 test("filing sort applies to unordered responses and ignores ingestion priority", () => {
   const rows = [
@@ -21,4 +25,10 @@ test("the visible sort date uses UTC and honestly labels missing dates", () => {
   assert.equal(officialFilingLabel("2026-09-02"), "Official filing · Sep 2, 2026");
   assert.equal(officialFilingLabel(null), "No dated official filing");
   assert.equal(officialFilingLabel("invalid"), "No dated official filing");
+});
+
+test("Recently Updated is the official filing sort; Latest permit date remains an alias", () => {
+  assert.equal(isOfficialFilingSort("recently_updated"), true);
+  assert.equal(isOfficialFilingSort("latest_permit_date"), true);
+  assert.equal(isOfficialFilingSort("lead_priority"), false);
 });

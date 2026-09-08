@@ -1,5 +1,10 @@
 type DatedLead = { id: string | number; latest_official_filing_date?: string | null };
 
+/** Recently Updated (and the retired Latest permit date alias) sort by official filing date. */
+export function isOfficialFilingSort(sortBy: unknown): boolean {
+  return sortBy === "recently_updated" || sortBy === "latest_permit_date";
+}
+
 export function officialFilingTimestamp(value: string | null | undefined): number | null {
   if (!value) return null;
   const timestamp = Date.parse(value);

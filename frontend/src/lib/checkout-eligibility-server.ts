@@ -3,13 +3,18 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { getReferralByToken } from "@/lib/referral-server";
+import { getStripe } from "@/lib/stripe";
+import { hasActiveSubscriptionStatus } from "@/lib/plan-access";
 import {
   decideCheckoutAccess,
   isAdminProfile,
+  isCanceledSubscriptionStatus,
   isTeamInviteId,
   profileHasExistingPaidAccess,
+  profileIsChurnedCanceledIndividual,
   referralIsServerInvite,
   requestedReferralToken,
+  shouldOfferIndividualCheckoutTrial,
   type CheckoutEligibilityDecision,
 } from "@/lib/checkout-eligibility";
 
@@ -21,6 +26,8 @@ type ProfileRow = {
   subscription_cancel_at?: string | null;
   demo_completed?: boolean | null;
   email?: string | null;
+  stripe_customer_id?: string | null;
+  trial_end_at?: string | null;
 };
 
 function normalizeEmail(value: unknown): string | null {
@@ -171,7 +178,7 @@ export async function resolveCheckoutEligibility(options: {
     const { data } = await serviceClient
       .from("profiles")
       .select(
-        "tier, team_id, subscription_status, subscription_cancel_at, demo_completed, email"
+        "tier, team_id, subscription_status, subscription_cancel_at, demo_completed, email, stripe_customer_id, trial_end_at"
       )
       .eq("user_id", options.userId)
       .maybeSingle();
@@ -188,6 +195,7 @@ export async function resolveCheckoutEligibility(options: {
     attributedReferral,
     tokenReferral,
     teamFromRequest,
+    hasPriorStripeSubscription,
   ] = await Promise.all([
     profile?.demo_completed === true
       ? Promise.resolve(true)
@@ -201,6 +209,10 @@ export async function resolveCheckoutEligibility(options: {
     requestedTeam
       ? teamInviteExists(serviceClient, requestedTeam)
       : Promise.resolve(false),
+    (shouldOfferIndividualCheckoutTrial(profile) &&
+    !hasActiveSubscriptionStatus(profile?.subscription_status)
+      ? stripeCustomerHasPriorSubscription(profile?.stripe_customer_id)
+      : Promise.resolve(false)),
   ]);
 
   const hasServerInvite = Boolean(
@@ -210,10 +222,40 @@ export async function resolveCheckoutEligibility(options: {
       teamFromRequest
   );
 
-  return decideCheckoutAccess({
+  const hasReturningCanceledSubscription =
+    profileIsChurnedCanceledIndividual(profile) ||
+    isCanceledSubscriptionStatus(profile?.subscription_status);
+
+  const access = decideCheckoutAccess({
     isAdmin: isAdminProfile(profile),
     hasExistingPaidAccess: profileHasExistingPaidAccess(profile),
+    hasReturningCanceledSubscription,
     demoCompleted: profile?.demo_completed === true || demoFromEmail,
     hasServerInvite,
   });
+
+  const trialAllowed =
+    access.allowed &&
+    shouldOfferIndividualCheckoutTrial(profile) &&
+    (hasActiveSubscriptionStatus(profile?.subscription_status) ||
+      !hasPriorStripeSubscription);
+
+  return { ...access, trialAllowed };
+}
+
+async function stripeCustomerHasPriorSubscription(
+  customerId: string | null | undefined
+): Promise<boolean> {
+  if (typeof customerId !== "string" || !customerId.trim()) return false;
+  try {
+    const subscriptions = await getStripe().subscriptions.list({
+      customer: customerId.trim(),
+      status: "all",
+      limit: 1,
+    });
+    return subscriptions.data.length > 0;
+  } catch (error) {
+    console.error("Prior Stripe subscription lookup failed:", error);
+    return false;
+  }
 }

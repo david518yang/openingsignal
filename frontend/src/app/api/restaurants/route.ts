@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_LIST_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
@@ -341,7 +342,7 @@ export async function GET(request: NextRequest) {
       cuisine,
       alcoholStatus,
       zipCode,
-      searchParams.get("sort_by") === "latest_permit_date",
+      isOfficialFilingSort(searchParams.get("sort_by")),
       vertical
     );
   } catch (e) {
@@ -378,7 +379,7 @@ export async function POST(request: NextRequest) {
       cuisine,
       alcoholStatus,
       zipCode,
-      body.sort_by === "latest_permit_date",
+      isOfficialFilingSort(body.sort_by),
       vertical
     );
   } catch (e) {
@@ -417,7 +418,7 @@ async function handleRestaurantsRequest(
 
   if (vertical === "retail" && latestFiling) {
     return NextResponse.json(
-      { error: "Latest permit date sorting is available for restaurant leads" },
+      { error: "Recently updated sorting is available for restaurant leads" },
       { status: 400 }
     );
   }
