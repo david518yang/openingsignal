@@ -57,6 +57,12 @@ export default function Footer() {
             </p>
             <div className="flex flex-col items-start gap-2">
               <Link
+                href="/coverage"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Coverage
+              </Link>
+              <Link
                 href="/pricing"
                 className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
               >

@@ -9,6 +9,7 @@ export const DEFAULT_OG_IMAGE = "/favicon-192.png";
 // Landable, indexable marketing pages.
 export const PUBLIC_STATIC_PATHS = [
   "/",
+  "/coverage",
   "/pricing",
   "/privacy-policy",
   "/industry/point-of-sale",
