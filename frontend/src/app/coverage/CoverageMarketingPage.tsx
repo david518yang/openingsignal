@@ -647,7 +647,7 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
             </>
           )}
         </form>
-      )}
+      ) : null}
     </section>
   );
 }
