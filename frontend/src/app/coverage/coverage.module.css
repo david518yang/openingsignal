@@ -205,6 +205,7 @@
   overflow: hidden;
   border-radius: 16px;
   isolation: isolate;
+  transform: translateZ(0);
   clip-path: inset(0 round 16px);
   background: #e7eee7;
 }
@@ -983,6 +984,7 @@
   border-radius: 16px;
 }
 
+.mapCanvasWrap :global(.mapboxgl-control-container),
 .mapCanvasWrap :global(.mapboxgl-ctrl-logo),
 .mapCanvasWrap :global(.mapboxgl-ctrl-attrib),
 .mapCanvasWrap :global(.mapboxgl-ctrl-bottom-left),
