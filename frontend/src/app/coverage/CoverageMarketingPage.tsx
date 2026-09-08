@@ -543,20 +543,28 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
         {status === "sent" ? (
           <div className={styles.requestSuccess} role="status">
             We&apos;ll get back to you soon!
+            <button
+              aria-label="Dismiss coverage request"
+              className={styles.requestDismiss}
+              onClick={dismissRequest}
+              type="button"
+            >
+              <X aria-hidden="true" size={12} strokeWidth={2.4} />
+            </button>
           </div>
         ) : (
           <h2 className={styles.requestCopy} id="coverage-request-title">
             Don&apos;t see your sales area? Request your cities or ZIPs
+            <button
+              aria-label="Dismiss coverage request"
+              className={styles.requestDismiss}
+              onClick={dismissRequest}
+              type="button"
+            >
+              <X aria-hidden="true" size={12} strokeWidth={2.4} />
+            </button>
           </h2>
         )}
-        <button
-          aria-label="Dismiss coverage request"
-          className={styles.requestDismiss}
-          onClick={dismissRequest}
-          type="button"
-        >
-          <X aria-hidden="true" size={15} strokeWidth={2.4} />
-        </button>
       </div>
 
       {status !== "sent" ? (
@@ -572,9 +580,11 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
                 <div className={styles.requestAreaRow}>
                   <input
                     aria-label="Cities or ZIPs"
+                    className={styles.requestInput}
                     id="coverage-request-area"
                     name="requestedArea"
                     type="text"
+                    size={1}
                     value={areaRequest}
                     onChange={(event) => {
                       setAreaRequest(event.target.value);
@@ -589,7 +599,7 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
                     onClick={continueToEmail}
                     type="button"
                   >
-                    <ArrowRight aria-hidden="true" size={17} strokeWidth={2.3} />
+                    <ArrowRight aria-hidden="true" size={13} strokeWidth={2.3} />
                   </button>
                 </div>
               </div>
@@ -619,9 +629,11 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
               <div className={styles.requestField}>
                 <input
                   aria-label="Email"
+                  className={styles.requestInput}
                   id="coverage-request-email"
                   name="email"
                   type="email"
+                  size={1}
                   value={email}
                   onChange={(event) => {
                     setEmail(event.target.value);

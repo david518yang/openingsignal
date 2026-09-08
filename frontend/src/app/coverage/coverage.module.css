@@ -546,42 +546,43 @@
   bottom: 16px;
   z-index: 60;
   display: grid;
-  gap: 12px;
-  width: min(520px, calc(100vw - 32px));
+  grid-template-columns: minmax(0, max-content);
+  justify-items: stretch;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   border: 1px solid #d7ddd7;
-  border-radius: 14px;
+  border-radius: 10px;
   background: #fff;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 12px 32px rgba(22, 40, 29, 0.12);
-  padding: 14px 16px;
+    0 10px 24px rgba(22, 40, 29, 0.12);
+  padding: 8px 9px;
   animation: requestToastIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .requestPanel[data-status="sent"] {
-  width: auto;
+  width: max-content;
   max-width: calc(100vw - 32px);
   border-color: #c8dfce;
   background: #f1faf2;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.88) inset,
-    0 10px 28px rgba(22, 40, 29, 0.1);
-  padding: 10px 12px 10px 16px;
+    0 8px 20px rgba(22, 40, 29, 0.1);
+  padding: 8px 9px;
 }
 
 .requestHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
+  display: block;
+  width: max-content;
+  max-width: 100%;
   min-width: 0;
 }
 
 .requestCopy {
   margin: 0;
-  min-width: 0;
   color: #16281d;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 850;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -592,15 +593,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 5px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: transparent;
   color: #7e887e;
   cursor: pointer;
   padding: 0;
+  vertical-align: -2px;
 }
 
 .requestDismiss:hover,
@@ -617,60 +619,64 @@
 
 .requestForm {
   display: grid;
-  gap: 10px;
+  gap: 6px;
+  width: 100%;
   min-width: 0;
 }
 
 .requestField {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
 .requestAreaRow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  gap: 5px;
   align-items: stretch;
   min-width: 0;
 }
 
-.requestField input {
+.requestInput {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  max-width: 100%;
+  min-height: 28px;
+  height: 28px;
   border: 1px solid #ded8cc;
-  border-radius: 10px;
+  border-radius: 7px;
   background: #fff;
   color: #16281d;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.2;
   outline: none;
-  padding: 10px 12px;
+  padding: 4px 8px;
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease,
     background 150ms ease;
 }
 
-.requestField input::placeholder {
+.requestInput::placeholder {
   color: #a1a99f;
 }
 
-.requestField input:focus-visible {
+.requestInput:focus-visible {
   border-color: #5aa06d;
-  box-shadow: 0 0 0 3px rgba(21, 122, 69, 0.16);
+  box-shadow: 0 0 0 2px rgba(21, 122, 69, 0.16);
 }
 
 .requestSubmit,
 .requestContinue {
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   cursor: pointer;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 850;
   line-height: 1;
   transition:
@@ -682,21 +688,22 @@
 }
 
 .requestSubmit {
-  min-height: 40px;
+  min-height: 28px;
   background: #16281d;
   color: #fff;
-  box-shadow: 0 8px 18px rgba(22, 40, 29, 0.12);
+  box-shadow: 0 6px 14px rgba(22, 40, 29, 0.12);
+  padding: 0 10px;
 }
 
 .requestContinue {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  min-height: 40px;
+  width: 28px;
+  min-height: 28px;
   background: #16281d;
   color: #fff;
-  box-shadow: 0 8px 18px rgba(22, 40, 29, 0.12);
+  box-shadow: 0 6px 14px rgba(22, 40, 29, 0.12);
 }
 
 .requestSubmit:hover,
@@ -729,21 +736,22 @@
 }
 
 .requestSummary {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
+  display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
   min-width: 0;
+  max-width: 100%;
   border: 1px solid #e2ddd2;
-  border-radius: 10px;
+  border-radius: 7px;
   background: #f7f5ef;
-  padding: 9px 10px;
+  padding: 5px 7px;
 }
 
 .requestSummary strong {
   overflow: hidden;
   color: #16281d;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 820;
   line-height: 1.2;
   text-overflow: ellipsis;
@@ -752,15 +760,15 @@
 
 .requestSummary button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #edf6ee;
   color: #157a45;
   cursor: pointer;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 850;
   line-height: 1;
-  padding: 7px 8px;
+  padding: 4px 6px;
 }
 
 .requestSummary button:hover,
@@ -771,13 +779,10 @@
 }
 
 .requestSuccess {
-  min-width: 0;
-  overflow: hidden;
   color: #24513a;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
-  line-height: 1.3;
-  text-overflow: ellipsis;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
@@ -902,9 +907,10 @@
 
   .requestPanel {
     right: 12px;
-    left: 12px;
+    left: auto;
     bottom: 12px;
-    width: auto;
+    width: max-content;
+    max-width: calc(100vw - 24px);
   }
 
   .requestCopy {
