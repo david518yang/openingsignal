@@ -88,6 +88,9 @@ export function articleHref(url: unknown): string | null {
 
 function titleCaseOutlet(value: string): string {
   if (looksLikeHostname(stripWww(value))) return stripWww(value.toLowerCase());
+  // Slugs like `whatnow_nashville` become words. Real outlet names — "WISH-TV",
+  // "Eater LA" — are already customer-facing and stay as stored.
+  if (!/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/.test(value)) return value;
   return value
     .split(/[_\s-]+/)
     .filter(Boolean)
@@ -103,20 +106,45 @@ export interface ArticleSourceFields {
   url?: unknown;
   source?: unknown;
   publication?: unknown;
+  /** press_coverage spelling of `publication` (WISH-TV, IBJ). */
+  publisher?: unknown;
   feedSource?: unknown;
   outlet?: unknown;
   fallback?: string;
 }
 
 /**
+ * `publisher` is the press_coverage alias of `publication`. Same parenthetical
+ * strip the article cards already apply so "IBJ (Indianapolis)" reads "IBJ".
+ */
+export function articlePublicationName(
+  publication?: unknown,
+  publisher?: unknown
+): string | undefined {
+  for (const value of [publication, publisher]) {
+    if (typeof value !== "string") continue;
+    const trimmed = value.trim().replace(/\s*\([^)]+\)\s*$/, "").trim();
+    if (trimmed && !isGenericArticleSourceLabel(trimmed)) return trimmed;
+  }
+  return undefined;
+}
+
+/**
  * Label a press / media / referred-url row.
  *
- * Named platforms and real publication / feed keys are kept. Generic ingest
- * slugs (`web_article`, `referred_url`) yield the article hostname instead.
+ * Named platforms and real publication / publisher / feed keys are kept.
+ * Generic ingest slugs (`web_article`, `referred_url`, `press_coverage`)
+ * yield the article hostname instead.
  */
 export function articleSourceLabel(fields: ArticleSourceFields): string {
   const host = articleHostFromUrl(fields.url);
-  const named = [fields.publication, fields.outlet, fields.feedSource, fields.source]
+  const named = [
+    fields.publication,
+    fields.publisher,
+    fields.outlet,
+    fields.feedSource,
+    fields.source,
+  ]
     .map((value) => (typeof value === "string" ? value.trim() : ""))
     .find((value) => value && !isGenericArticleSourceLabel(value));
 

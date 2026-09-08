@@ -83,6 +83,36 @@ describe("sourceLabel never renders a scraper slug", () => {
     );
   });
 
+  test("publisher is used when publication is empty", () => {
+    assert.equal(
+      sourceLabel(
+        "press_coverage",
+        { publisher: "WISH-TV", url: "https://www.wishtv.com/news/x" },
+        "https://www.wishtv.com/news/x"
+      ),
+      "WISH-TV"
+    );
+    assert.equal(
+      sourceLabel(
+        "media_feed",
+        { publisher: "WISH-TV", url: "https://www.wishtv.com/news/x" },
+        "https://www.wishtv.com/news/x"
+      ),
+      "WISH-TV"
+    );
+  });
+
+  test("a generic publisher on press_coverage names the host", () => {
+    assert.equal(
+      sourceLabel(
+        "press_coverage",
+        { publisher: "press_coverage", url: "https://www.wishtv.com/news/x" },
+        "https://www.wishtv.com/news/x"
+      ),
+      "wishtv.com"
+    );
+  });
+
   test("an internal run tag falls back to the base source", () => {
     // Rendered "press coverage:scc operator 20260726" before this fix.
     assert.equal(
