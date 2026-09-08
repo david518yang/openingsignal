@@ -38,6 +38,30 @@ export interface LeadAnalysisJson {
   entitlement_cases: LeadAnalysisCase[];
   notable_flags: string[];
   brief: string;
+  /** Concept axis: cuisine + menu concept ids with the tier that decided them. */
+  concept?: LeadConcept | null;
+  /** Scale axis: operator scale / ownership / expansion, with basis. */
+  operator_profile?: LeadOperatorProfile | null;
+}
+
+export interface LeadConcept {
+  cuisine: string[];
+  concepts: string[];
+  basis: string;
+  confidence: string;
+  sources?: Array<Record<string, unknown>>;
+  version?: string;
+}
+
+export interface LeadOperatorProfile {
+  operator_scale: string;
+  ownership_model: string;
+  expansion_kind: string;
+  basis: string;
+  confidence: string;
+  evidence?: string[];
+  other_site_count?: number;
+  version?: string;
 }
 
 export interface IndustryOpportunity {

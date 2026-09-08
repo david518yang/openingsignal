@@ -99,12 +99,16 @@ export function cleanFactValue(value: unknown, maxWords = 14): string | null {
  * explicitly listed flags reach a card; anything unrecognised is dropped
  * rather than humanized, so a new triage code can never leak by default.
  */
+const BRAND_EXPANSION_FLAG = {
+  label: "Existing operator expanding",
+  detail:
+    "The operator already trades under this brand elsewhere — a proven, financed buyer opening another location.",
+};
+
 const FLAG_LABELS: Record<string, { label: string; detail: string }> = {
-  "valid:brand_expansion": {
-    label: "Existing operator expanding",
-    detail:
-      "The operator already trades under this brand elsewhere — a proven, financed buyer opening another location.",
-  },
+  // The analyzer wrote this flag in three spellings over time; all three mean the same thing.
+  "valid:brand_expansion": BRAND_EXPANSION_FLAG,
+  brand_expansion: BRAND_EXPANSION_FLAG,
   "valid:pre_open_no_footprint": {
     label: "Pre-open, filings only",
     detail:
@@ -205,6 +209,68 @@ export function getEntitlementFacts(restaurant: Restaurant): LeadAnalysisFact[] 
     });
 }
 
+const OPERATOR_SCALE_LABELS: Record<string, string> = {
+  first_location: "First location",
+  second_location: "Second location",
+  small_multi: "Small multi-unit operator",
+  regional_chain: "Regional chain",
+  national_chain: "National chain",
+};
+
+const OWNERSHIP_LABELS: Record<string, string> = {
+  independent: "independent",
+  franchisee: "franchisee",
+  corporate: "corporate",
+  restaurant_group: "restaurant group",
+};
+
+/**
+ * The scale axis from the structured operator profile, when a deterministic
+ * tell (brand registry, sibling site, ordinal in the entity name) decided it.
+ * The model's free-text scale_scope_label stays as the fallback.
+ */
+export function getOperatorScaleFact(analysis: Record<string, unknown>): LeadAnalysisFact | null {
+  const profile = asRecord(analysis.operator_profile);
+  const basis = toCleanString(profile.basis);
+  const scale = toCleanString(profile.operator_scale);
+  if (!basis || basis === "none" || basis === "llm" || !scale) return null;
+  const scaleLabel = OPERATOR_SCALE_LABELS[scale];
+  if (!scaleLabel) return null;
+  const ownership = OWNERSHIP_LABELS[toCleanString(profile.ownership_model) ?? ""];
+  const evidence = asArray(profile.evidence)
+    .map((item) => toCleanString(item))
+    .filter((item): item is string => Boolean(item));
+  return {
+    label: "Scale",
+    value: ownership ? `${scaleLabel} · ${ownership}` : scaleLabel,
+    detail: evidence.length ? evidence.join("; ").slice(0, 240) : undefined,
+  };
+}
+
+/** Cuisine ids from the concept axis, humanized ("Mexican, Seafood"). */
+export function getCuisineFact(analysis: Record<string, unknown>): LeadAnalysisFact | null {
+  const concept = asRecord(analysis.concept);
+  const cuisines = asArray(concept.cuisine)
+    .map((item) => toCleanString(item))
+    .filter((item): item is string => Boolean(item))
+    .slice(0, 3);
+  if (!cuisines.length) return null;
+  const basis = toCleanString(concept.basis);
+  const BASIS_DETAIL: Record<string, string> = {
+    maps_category: "From the Google Maps listing category.",
+    yelp_category: "From the Yelp listing category.",
+    name: "From an explicit word in the trade name.",
+    analysis_label: "From the analyst's establishment label.",
+    legacy_tags: "Carried from an earlier classification.",
+    llm: "Named by a cited source in the evidence.",
+  };
+  return {
+    label: "Cuisine",
+    value: cuisines.map(humanize).join(", "),
+    detail: basis ? BASIS_DETAIL[basis] : undefined,
+  };
+}
+
 /**
  * The classification facts, in the order a rep reads them: what it is, how big,
  * what it costs to fit out, whether it pours, who is behind it, what was there
@@ -213,10 +279,11 @@ export function getEntitlementFacts(restaurant: Restaurant): LeadAnalysisFact[] 
 export function getLeadAnalysisFacts(restaurant: Restaurant): LeadAnalysisFact[] {
   const analysis = asRecord(restaurant.lead_analysis_json);
   const estimate = asRecord(restaurant.opening_estimate_json);
+  const operatorScale = getOperatorScaleFact(analysis);
 
   const simple: Array<[string, unknown]> = [
     ["Format", analysis.establishment_type_label ?? analysis.establishment_type],
-    ["Scale", analysis.scale_scope_label ?? analysis.scale_scope],
+    ["Scale", operatorScale ? null : (analysis.scale_scope_label ?? analysis.scale_scope)],
     ["Investment", analysis.investment_level],
     ["Operator", analysis.operator_experience],
     ["Previously", analysis.prior_location_use],
@@ -235,6 +302,10 @@ export function getLeadAnalysisFacts(restaurant: Restaurant): LeadAnalysisFact[]
   for (const [label, raw] of simple) {
     const value = cleanFactValue(raw);
     if (value) push({ label, value });
+    if (label === "Format") {
+      push(getCuisineFact(analysis));
+      push(operatorScale);
+    }
   }
   push(getAlcoholFact(analysis));
   push(getTimingBasisFact(estimate));

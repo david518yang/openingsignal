@@ -19,6 +19,7 @@ import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { CategoryPillRow } from "@/components/CategoryPillRow";
 import {
   CUISINE_FILTER_OPTIONS,
+  OPERATOR_FILTER_OPTIONS,
   TYPE_FILTER_OPTIONS,
 } from "@/lib/lead-category-filters";
 import { resolveZipLimit, ZIP_LIMITS, type ZipLimitTier } from "@/lib/zip-limits";
@@ -55,6 +56,8 @@ interface ControlPanelProps {
   onConceptTypeChange?: (values: string[]) => void;
   cuisine?: string[];
   onCuisineChange?: (values: string[]) => void;
+  operator?: string[];
+  onOperatorChange?: (values: string[]) => void;
   /** Admin-only: map reads the retail vertical tables instead of restaurants. */
   retailMode?: boolean;
   onRetailModeChange?: (value: boolean) => void;
@@ -359,6 +362,8 @@ export function ControlPanel({
   onConceptTypeChange,
   cuisine = [],
   onCuisineChange,
+  operator = [],
+  onOperatorChange,
   retailMode = false,
   onRetailModeChange,
   showMobileFloatingTrigger = true,
@@ -519,6 +524,13 @@ export function ControlPanel({
                     selected={cuisine}
                     onChange={(values) => onCuisineChange?.(values)}
                   />
+                  <CategoryPillRow
+                    title="Operator"
+                    layout="picker"
+                    options={OPERATOR_FILTER_OPTIONS}
+                    selected={operator}
+                    onChange={(values) => onOperatorChange?.(values)}
+                  />
                 </div>
               )}
 
@@ -638,6 +650,12 @@ export function ControlPanel({
                   options={CUISINE_FILTER_OPTIONS}
                   selected={cuisine}
                   onChange={(values) => onCuisineChange?.(values)}
+                />
+                <CategoryPillRow
+                  title="Operator"
+                  options={OPERATOR_FILTER_OPTIONS}
+                  selected={operator}
+                  onChange={(values) => onOperatorChange?.(values)}
                 />
               </div>
             )}

@@ -3,11 +3,14 @@ import { describe, it } from "node:test";
 
 import {
   applyCategoryFilters,
+  classifyOperator,
   classifyRestaurantService,
+  cuisineStoredTagValues,
   cuisineTagValues,
   matchesCategoryFilters,
   sanitizeConceptTypes,
   sanitizeCuisines,
+  sanitizeOperators,
   toggleCategoryValue,
 } from "@/lib/lead-category-filters";
 
@@ -31,7 +34,7 @@ describe("sanitizeCuisines", () => {
 
 describe("cuisineTagValues", () => {
   it("expands a bucket to stored tags", () => {
-    assert.deepEqual(cuisineTagValues(["mexican", "bogus"]), ["cuisine:mexican"]);
+    assert.deepEqual(cuisineTagValues(["mexican", "bogus"]), ["cuisine:mexican", "cuisine:tex-mex"]);
     assert.deepEqual(cuisineTagValues(["japanese"]), [
       "cuisine:japanese",
       "cuisine:sushi",
@@ -214,11 +217,83 @@ describe("applyCategoryFilters", () => {
     applyCategoryFilters(query, ["cafe", "bar"], ["mexican", "korean"]);
     assert.deepEqual(calls, [
       ["in", "restaurant_type", ["cafe", "beverage", "cafes", "snack_beverage", "bar"]],
-      ["overlaps", "tags", ["cuisine:mexican", "cuisine:korean"]],
+      // both stored dialects: rows not yet backfilled still carry the bare id
+      ["overlaps", "tags", ["cuisine:mexican", "cuisine:tex-mex", "cuisine:korean", "mexican", "tex-mex", "korean"]],
     ]);
 
     calls.length = 0;
     applyCategoryFilters(query, [], []);
     assert.deepEqual(calls, []);
+  });
+});
+
+describe("concept axis tags", () => {
+  it("treats concept:coffee and the legacy cuisine:coffee as Cafe", () => {
+    assert.equal(matchesCategoryFilters({ restaurant_type: "restaurant", tags: ["concept:coffee"] }, ["cafe"], []), true);
+    assert.equal(matchesCategoryFilters({ restaurant_type: "restaurant", tags: ["concept:boba"] }, ["cafe"], []), true);
+    assert.equal(matchesCategoryFilters({ restaurant_type: "restaurant", tags: ["cuisine:coffee"] }, ["cafe"], []), true);
+  });
+
+  it("maps the widened cuisine ids onto their pills", () => {
+    assert.equal(matchesCategoryFilters({ tags: ["cuisine:pakistani"] }, [], ["indian"]), true);
+    assert.equal(matchesCategoryFilters({ tags: ["cuisine:brazilian"] }, [], ["latin_american"]), true);
+    assert.equal(matchesCategoryFilters({ tags: ["cuisine:jamaican"] }, [], ["caribbean"]), true);
+    assert.equal(matchesCategoryFilters({ tags: ["cuisine:asian-fusion"] }, [], ["asian"]), true);
+    assert.equal(matchesCategoryFilters({ tags: ["cuisine:ethiopian"] }, [], ["african"]), true);
+    assert.equal(matchesCategoryFilters({ tags: ["cuisine:tex-mex"] }, [], ["mexican"]), true);
+    assert.equal(matchesCategoryFilters({ tags: ["cuisine:ethiopian"] }, [], ["mexican"]), false);
+  });
+
+  it("server-side overlap carries both stored dialects", () => {
+    assert.deepEqual(cuisineStoredTagValues(["thai"]), ["cuisine:thai", "thai"]);
+    const calls: Array<[string, string[]]> = [];
+    const query = {
+      in(column: string, values: string[]) { calls.push([column, values]); return query; },
+      overlaps(column: string, values: string[]) { calls.push([column, values]); return query; },
+    };
+    applyCategoryFilters(query, [], ["greek"]);
+    assert.deepEqual(calls, [["tags", ["cuisine:greek", "greek"]]]);
+  });
+});
+
+describe("operator pills", () => {
+  it("sanitizes to the four pills", () => {
+    assert.deepEqual(sanitizeOperators(["Chain", "franchise", "bogus", "independent"]), ["chain", "franchise", "independent"]);
+  });
+
+  it("reads the deterministic operator profile first", () => {
+    const franchise = {
+      lead_analysis_json: {
+        scale_scope: "independent",
+        operator_profile: { operator_scale: "national_chain", ownership_model: "franchisee", expansion_kind: "franchise_expansion", basis: "brand_registry" },
+      },
+    };
+    const second = {
+      lead_analysis_json: {
+        scale_scope: "independent",
+        operator_profile: { operator_scale: "second_location", ownership_model: "independent", expansion_kind: "brand_expansion", basis: "name_ordinal" },
+      },
+    };
+    assert.equal(classifyOperator(franchise), "franchise");
+    assert.equal(classifyOperator(second), "local_expansion");
+    assert.equal(matchesCategoryFilters(second, [], [], ["local_expansion"]), true);
+    assert.equal(matchesCategoryFilters(second, [], [], ["independent"]), false);
+  });
+
+  it("falls back to the scale tag, then scale_scope, and never guesses", () => {
+    assert.equal(classifyOperator({ tags: ["scale:regional_chain"], lead_analysis_json: { scale_scope: "independent" } }), "chain");
+    assert.equal(classifyOperator({ lead_analysis_json: { scale_scope: "multi_location_expansion" } }), "local_expansion");
+    assert.equal(classifyOperator({ lead_analysis_json: { scale_scope: "independent" } }), "independent");
+    assert.equal(classifyOperator({ lead_analysis_json: { scale_scope: "unknown" } }), null);
+    assert.equal(classifyOperator({ tags: [] }), null);
+    // an LLM-only profile (basis "llm") does not outrank the row's own scale tag
+    assert.equal(
+      classifyOperator({
+        tags: ["scale:national_chain"],
+        lead_analysis_json: { operator_profile: { operator_scale: "first_location", basis: "llm" } },
+      }),
+      "chain",
+    );
+    assert.equal(matchesCategoryFilters({ tags: [] }, [], [], ["independent"]), false);
   });
 });
