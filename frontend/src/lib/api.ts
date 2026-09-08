@@ -358,7 +358,7 @@ export class RestaurantAPI {
     per_page?: number;
     /** "retail" switches to the admin-only retail tables. */
     vertical?: string;
-    sort_by?: "latest_permit_date";
+    sort_by?: "recently_updated" | "latest_permit_date";
   }, accessToken?: string): Promise<RestaurantsResponse> {
     const url = `${this.baseUrl}/api/restaurants`;
     console.log("Fetching restaurants from:", url, "with params:", params);

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
-import { compareOfficialFilings } from "@/lib/official-filing-sort";
+import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { isResidentialLead } from "../lib/residential-zoning";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { PipelineStage } from "@/types/pipeline";
@@ -56,7 +56,6 @@ import {
   UserRound,
   DoorOpen,
   Clock,
-  FileText,
 } from "lucide-react";
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -183,21 +182,25 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     { value: "strongest_signal", label: "Strongest signal" },
     { value: "recently_added", label: "Recently added" },
     { value: "recently_updated", label: "Recently updated" },
-    ...(!retailMode ? [{ value: "latest_permit_date", label: "Latest permit date" }] : []),
     { value: "name_asc", label: "Name A-Z" },
     { value: "name_desc", label: "Name Z-A" },
   ];
 
-  const serverSort = !retailMode && sortBy === "latest_permit_date" ? "latest_permit_date" : undefined;
+  const usesOfficialFilingSort =
+    !retailMode && isOfficialFilingSort(sortBy);
+  const serverSort = usesOfficialFilingSort ? "recently_updated" : undefined;
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
-  useEffect(() => {
-    if (retailMode && sortBy === "latest_permit_date") setSortBy("lead_priority");
-  }, [retailMode, sortBy]);
 
   const sortPills = [
-    { value: "recently_updated", label: "Recently Updated", icon: Clock, tooltip: "Sort by most recently updated leads" },
-    ...(!retailMode ? [{ value: "latest_permit_date", label: "Latest permit date", icon: FileText, tooltip: "Newest official filing, application, or permit issue date first" }] : []),
+    {
+      value: "recently_updated",
+      label: "Recently Updated",
+      icon: Clock,
+      tooltip: retailMode
+        ? "Sort by most recently updated leads"
+        : "Newest official filing, application, or permit issue date first",
+    },
   ];
 
   // Quick Filter State for Sales Reps
@@ -1284,13 +1287,13 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       case "recently_added":
         comparison = getCreatedTimestamp(b) - getCreatedTimestamp(a);
         break;
-      case "latest_permit_date":
-        // The API orders the territory before pagination; explicitly enforce
-        // the same order here after responses, merges, or local updates.
-        comparison = compareOfficialFilings(a, b);
-        break;
       case "recently_updated":
-        comparison = getUpdatedTimestamp(b) - getUpdatedTimestamp(a);
+      case "latest_permit_date":
+        // Restaurant leads: newest official filing first, matching
+        // restaurants_with_latest_filing. Retail falls back to updated_at.
+        comparison = usesOfficialFilingSort
+          ? compareOfficialFilings(a, b)
+          : getUpdatedTimestamp(b) - getUpdatedTimestamp(a);
         break;
       case "name_asc":
         comparison = getDisplayName(a).localeCompare(getDisplayName(b));
@@ -1623,7 +1626,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                             >
                               <RestaurantCardCompact
                                 restaurant={restaurant}
-                                showFilingDate={sortBy === "latest_permit_date"}
+                                showFilingDate={usesOfficialFilingSort}
                                 isSaved={Boolean(restaurant.is_saved)}
                                 isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                                 onClick={() => {
@@ -1741,7 +1744,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         >
                           <RestaurantCardCompact
                             restaurant={restaurant}
-                            showFilingDate={sortBy === "latest_permit_date"}
+                            showFilingDate={usesOfficialFilingSort}
                             isSaved={Boolean(restaurant.is_saved)}
                             isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {
@@ -2016,7 +2019,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         >
                           <RestaurantCardCompact
                             restaurant={restaurant}
-                            showFilingDate={sortBy === "latest_permit_date"}
+                            showFilingDate={usesOfficialFilingSort}
                             isSaved={Boolean(restaurant.is_saved)}
                             isSavePending={savingRestaurantIds.has(String(restaurant.id))}
                             onClick={() => {

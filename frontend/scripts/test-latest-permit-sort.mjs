@@ -39,7 +39,7 @@ try {
       if (url.pathname === '/api/restaurants') {
         const params = route.request().postDataJSON();
         requests.push(params);
-        if (params.sort_by === 'latest_permit_date' && delayNextSorted) {
+        if (params.sort_by === 'recently_updated' && delayNextSorted) {
           delayNextSorted = false;
           await new Promise(resolve => { releaseSorted = resolve; });
         }
@@ -61,7 +61,7 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${baseUrl}/restaurantmap`);
-    const pill = page.getByRole('button', { name: 'Latest permit date', exact: true });
+    const pill = page.getByRole('button', { name: 'Recently Updated', exact: true });
     await pill.waitFor({ timeout: 15000 }).catch(async error => { console.log('Page:', page.url(), (await page.locator('body').innerText()).slice(0,1600), 'Errors:', errors); throw error; });
     if (width < 768) await page.getByRole('button', { name: 'List', exact: true }).click();
     const headings = () => page.locator('h3[title]:visible').allTextContents();
@@ -75,7 +75,7 @@ try {
     await pill.click();
     await waitOrder(expected);
     assert.equal(await pill.getAttribute('aria-pressed'), 'true');
-    assert.equal(requests.at(-1).sort_by, 'latest_permit_date');
+    assert.equal(requests.at(-1).sort_by, 'recently_updated');
     assert.deepEqual(requests.at(-1).zip_code, ['90001']);
     assert.equal(pinRequests, initialPinRequests, 'Sorting must not reload unchanged map pins');
     assert.equal(await page.getByText('Official filing · Sep 2, 2026', { exact: true }).filter({ visible: true }).count(), 1);
@@ -88,10 +88,10 @@ try {
     await waitOrder(expected);
     assert.equal(await pill.getAttribute('aria-pressed'), 'false');
     await select.click();
-    await page.getByRole('option', { name: 'Latest permit date', exact: true }).click();
+    await page.getByRole('option', { name: 'Recently updated', exact: true }).click();
     await waitOrder(expected);
     assert.equal(await pill.getAttribute('aria-pressed'), 'true');
-    await page.getByRole('button', { name: 'Recently Updated', exact: true }).click();
+    await pill.click();
     assert.equal(await pill.getAttribute('aria-pressed'), 'false');
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     await waitOrder(leads.map(r=>r.restaurant_name));
