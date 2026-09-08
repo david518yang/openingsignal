@@ -965,6 +965,85 @@ function padBbox(bbox) {
   ];
 }
 
+// Census county/place polygons for the SF peninsula include a lot of Pacific
+// and Bay water, so a raw TIGER bbox frames a huge empty ocean box. Camera
+// bounds should hug land-side ZIP coverage instead. These filters only drop
+// clearly off-peninsula centroids (Marin, East Bay, Farallons); they are not
+// the final camera box.
+const PENINSULA_LAND_ZIP_FILTERS = {
+  "San Francisco County": [-122.53, 37.7, -122.35, 37.84],
+  "San Mateo County": [-122.53, 37.3, -122.12, 37.74],
+};
+
+function pointInBbox(lon, lat, bbox) {
+  return lon >= bbox[0] && lat >= bbox[1] && lon <= bbox[2] && lat <= bbox[3];
+}
+
+function intersectBbox(a, b) {
+  const bbox = [
+    Math.max(a[0], b[0]),
+    Math.max(a[1], b[1]),
+    Math.min(a[2], b[2]),
+    Math.min(a[3], b[3]),
+  ];
+  if (bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) return null;
+  return bbox;
+}
+
+function padPeninsulaBbox(bbox) {
+  const pad = 0.01;
+  return [
+    round(bbox[0] - pad),
+    round(bbox[1] - pad),
+    round(bbox[2] + pad),
+    round(bbox[3] + pad),
+  ];
+}
+
+function landZipPoints(areaName, zipPoints) {
+  const filter = PENINSULA_LAND_ZIP_FILTERS[areaName];
+  if (!filter) return zipPoints;
+  return zipPoints.filter((point) => pointInBbox(point.lon, point.lat, filter));
+}
+
+function cameraBboxForCoverageArea(areaName, zipPoints, polygonBbox) {
+  const filter = PENINSULA_LAND_ZIP_FILTERS[areaName];
+  if (!filter) return padBbox(polygonBbox);
+
+  const landZips = landZipPoints(areaName, zipPoints);
+  if (landZips.length) {
+    return padPeninsulaBbox(mergeBbox(landZips.map((point) => point.bbox)));
+  }
+
+  return padPeninsulaBbox(intersectBbox(polygonBbox, filter) ?? polygonBbox);
+}
+
+function cameraBboxForTerritory(areaName, zipPoints, polygonBbox) {
+  const filter = PENINSULA_LAND_ZIP_FILTERS[areaName];
+  if (!filter) return padBbox(polygonBbox);
+
+  const landZips = landZipPoints(areaName, zipPoints);
+  if (areaName === "San Francisco County") {
+    return cameraBboxForCoverageArea(areaName, zipPoints, polygonBbox);
+  }
+
+  const padded = padBbox(polygonBbox);
+  if (!landZips.length) {
+    return intersectBbox(padded, filter) ?? padded;
+  }
+
+  // Keep city-limit framing, but pull in sides that extend into the Bay or
+  // Pacific well past the territory's land ZIP boxes (e.g. South San Francisco).
+  const zipUnion = mergeBbox(landZips.map((point) => point.bbox));
+  const waterSlack = 0.02;
+  return [
+    round(Math.max(padded[0], filter[0])),
+    round(Math.max(padded[1], filter[1])),
+    round(Math.min(padded[2], zipUnion[2] + waterSlack, filter[2])),
+    round(Math.min(padded[3], filter[3])),
+  ];
+}
+
 function round(value) {
   return Number(value.toFixed(6));
 }
@@ -1111,6 +1190,7 @@ async function buildTerritory(area, territory) {
     name: territory.name,
     zips: uniqueSorted(zctas.map((zip) => zip.zip)),
     bbox: padBbox(territoryBbox),
+    polygonBbox: territoryBbox,
     points: zctas.map(({ zip, lat, lon, bbox }) => ({ zip, lat, lon, bbox })),
   };
 }
@@ -1152,8 +1232,17 @@ async function buildArea(area) {
     status: area.status,
     coverage: area.coverage,
     refresh: area.refresh,
-    bbox: padBbox(countyBbox),
-    territories: meceTerritories.map(({ points, ...territory }) => territory),
+    bbox: cameraBboxForCoverageArea(area.name, zipPoints, countyBbox),
+    territories: meceTerritories.map(
+      ({ points, polygonBbox, ...territory }) => ({
+        ...territory,
+        bbox: cameraBboxForTerritory(
+          area.name,
+          points,
+          polygonBbox ?? territory.bbox,
+        ),
+      }),
+    ),
     zipPoints,
   };
 }

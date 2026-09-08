@@ -4943,10 +4943,10 @@ export const coverageAreas: CoverageArea[] = [
     coverage: "Urban coverage",
     refresh: "Daily",
     bbox: [
-      -122.638725,
-      37.688873,
-      -122.25534,
-      37.947672
+      -122.524948,
+      37.697919,
+      -122.346559,
+      37.844685
     ],
     territories: [
       {
@@ -4991,10 +4991,10 @@ export const coverageAreas: CoverageArea[] = [
           "94965"
         ],
         bbox: [
-          -122.638725,
-          37.688873,
-          -122.25534,
-          37.947672
+          -122.524948,
+          37.697919,
+          -122.346559,
+          37.844685
         ]
       }
     ],
@@ -15329,10 +15329,10 @@ export const coverageAreas: CoverageArea[] = [
     coverage: "Bay Area coverage",
     refresh: "Daily",
     bbox: [
-      -122.628713,
-      37.001424,
-      -122.040937,
-      37.761714
+      -122.530852,
+      37.308795,
+      -122.129519,
+      37.748002
     ],
     territories: [
       {
@@ -15399,7 +15399,7 @@ export const coverageAreas: CoverageArea[] = [
         bbox: [
           -122.491971,
           37.630716,
-          -122.200424,
+          -122.334988,
           37.676526
         ]
       },
