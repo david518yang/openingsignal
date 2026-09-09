@@ -1,0 +1,65 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Check, ExternalLink, Loader2 } from "lucide-react";
+import { SalesforceLogo } from "./SalesforceLogo";
+import { Button } from "@/components/ui/button";
+import { safeSalesforceRecordUrl, salesforceRequest, SalesforceRequestError, type SalesforceExport, type SalesforceStatus } from "@/lib/salesforce-api";
+
+export function SalesforceExportView({ status, loading, exporting, error, blocked, onExport, onCheck }: {
+  status: SalesforceStatus | null; loading: boolean; exporting: boolean; error: string; blocked?: boolean; onExport: () => void; onCheck: () => void;
+}) {
+  if (!status?.featureEnabled || !status.teamAvailable) return null;
+  const exported = status?.export?.status === "exported";
+  const uncertain = blocked || status?.export?.status === "pending" || status?.export?.status === "uncertain";
+  const recordUrl = safeSalesforceRecordUrl(status?.export?.recordUrl);
+  return <div className="space-y-2 border-b border-slate-100 px-4 py-3 text-sm">
+    {exported ? <div className="flex flex-wrap items-center gap-2"><span role="status" className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><SalesforceLogo /> <Check className="h-4 w-4" /> Exported to Salesforce</span>{recordUrl && <a href={recordUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 underline">View in Salesforce <ExternalLink className="h-3 w-3" /></a>}</div> : uncertain ? <p role="status" className="text-amber-700">Export needs verification. Check Salesforce or contact your team owner before trying again.</p> : <>
+      <Button variant="outline" size="sm" disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-8" /> Export to Salesforce</>}</Button>
+      {!loading && status && (!status.connected || status.requiresReconnect) && <p className="text-xs text-slate-500"><Link className="underline" href="/settings/integrations">{status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}</Link> before exporting leads.</p>}
+    </>}
+    {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+    {(uncertain || error) && <Button variant="ghost" size="sm" disabled={loading || exporting} onClick={onCheck}>Check export status</Button>}
+  </div>;
+}
+
+export default function SalesforceExportButton({ leadId }: { leadId: string }) {
+  const [status, setStatus] = useState<SalesforceStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [error, setError] = useState("");
+  const locked = useRef(false);
+  const generation = useRef(0);
+  const check = useCallback(async () => {
+    const current = ++generation.current;
+    setLoading(true); setError("");
+    try {
+      const result = await salesforceRequest<SalesforceStatus>(`status?leadId=${encodeURIComponent(leadId)}`);
+      if (generation.current === current) { setStatus(result); setBlocked(false); }
+    } catch (e) { if (generation.current === current) setError(e instanceof Error ? e.message : "Unable to check export status."); }
+    finally { if (generation.current === current) setLoading(false); }
+  }, [leadId]);
+  useEffect(() => {
+    const requests = generation;
+    void check();
+    return () => { requests.current++; };
+  }, [check]);
+  async function exportLead() {
+    if (locked.current || loading || blocked || !status?.connected || status.requiresReconnect || status.export) return;
+    locked.current = true; setExporting(true); setError("");
+    const current = generation.current;
+    try {
+      const result = await salesforceRequest<SalesforceExport>("export", { leadId });
+      if (generation.current === current) setStatus(previous => previous ? { ...previous, export: result } : previous);
+    } catch (e) {
+      if (generation.current !== current) return;
+      setError(e instanceof Error ? e.message : "Unable to export this lead.");
+      // An interrupted response may follow a successful Salesforce write. Read status before retrying.
+      if (!(e instanceof SalesforceRequestError) || ["busy", "unavailable", "export_uncertain", "export_pending"].includes(e.code)) setBlocked(true);
+      if (e instanceof SalesforceRequestError && e.code === "reconnect_required") setStatus(previous => previous ? { ...previous, requiresReconnect: true } : previous);
+    } finally { locked.current = false; if (generation.current === current) setExporting(false); }
+  }
+  return <SalesforceExportView status={status} loading={loading} exporting={exporting} blocked={blocked} error={error} onExport={() => void exportLead()} onCheck={() => void check()} />;
+}

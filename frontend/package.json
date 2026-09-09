@@ -12,7 +12,7 @@
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
     "lint:next": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./test/register.mjs --test \"src/**/*.test.ts\"",
+    "test": "node --import tsx --import ./test/register.mjs --test \"src/**/*.test.ts\"",
     "email:dev": "email dev --dir src/emails --port 3001",
     "audit:pdl": "node scripts/pdl-enrichment-audit.mjs",
     "audit:contacts": "node scripts/audit-backfill-contacts.mjs",
@@ -20,7 +20,11 @@
     "capture:referrals": "node --import tsx scripts/capture-referral-screenshots.mjs",
     "backfill:restaurant-signals": "node scripts/backfill-restaurant-signals.mjs",
     "optimize:images": "node scripts/optimize-public-images.mjs",
-    "compare:lighthouse": "node scripts/compare-lighthouse.mjs"
+    "compare:lighthouse": "node scripts/compare-lighthouse.mjs",
+    "test:salesforce-ui": "node --import tsx --test test/salesforce-ui.test.tsx",
+    "test:salesforce-routes": "node scripts/test-salesforce-routes.cjs",
+    "test:salesforce-browser": "node scripts/test-salesforce-browser.cjs",
+    "test:salesforce-callback": "node --test ../deploy/salesforce-callback/worker.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",

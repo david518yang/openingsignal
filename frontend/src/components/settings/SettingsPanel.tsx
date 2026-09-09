@@ -11,6 +11,7 @@ import {
   User,
   Users,
 } from "lucide-react";
+import { SalesforceSettingsLink } from "@/components/integrations/SalesforceIntegration";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
@@ -225,6 +226,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
       </CardHeader>
 
       <CardContent className="space-y-5 p-4 sm:p-6">
+        {user && <SalesforceSettingsLink key={user.id} />}
         <Card className="border-slate-200 shadow-sm">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-3">
