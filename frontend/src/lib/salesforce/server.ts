@@ -10,6 +10,8 @@ import { config, CrmError, exportLeadId } from "./core";
 import { SalesforceService, connectionMetadata } from "./service";
 import { SupabaseStore } from "./store";
 import { authenticatedTeam } from "./access";
+import { freshSalesforceFetch } from "./fresh-fetch";
+const createCrmClient = () => createServiceRoleClient(freshSalesforceFetch);
 const COOKIE = "os_salesforce_oauth";
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, {
@@ -24,7 +26,7 @@ export async function handleSalesforce(
   try {
     if (action === "callback") {
       const settings = config(),
-        store = new SupabaseStore(createServiceRoleClient());
+        store = new SupabaseStore(createCrmClient());
       const destination = new URL("/settings/integrations", settings.appOrigin);
       try {
         await new SalesforceService(store, settings).callback(
@@ -55,7 +57,7 @@ export async function handleSalesforce(
     }
     const context = await authenticatedTeam(request, {
       user: createServerClient,
-      service: createServiceRoleClient,
+      service: createCrmClient,
     });
     if (!context) {
       if (action === "status")
@@ -79,7 +81,7 @@ export async function handleSalesforce(
       createServerClient,
       requireRestaurantMapAccess,
     );
-    const store = new SupabaseStore(createServiceRoleClient());
+    const store = new SupabaseStore(createCrmClient());
     if (action === "status") {
       const leadId = request.nextUrl.searchParams.get("leadId");
       if (leadId) {

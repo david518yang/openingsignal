@@ -41,7 +41,7 @@ export function createServerClient(accessToken?: string): SupabaseClient {
  * Bypasses RLS — use ONLY for server-to-server flows with no user JWT
  * (e.g. Stripe webhooks).
  */
-export function createServiceRoleClient(): SupabaseClient {
+export function createServiceRoleClient(fetcher?: typeof fetch): SupabaseClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
@@ -52,6 +52,7 @@ export function createServiceRoleClient(): SupabaseClient {
   }
 
   return createClient(supabaseUrl, serviceRoleKey, {
+    ...(fetcher ? { global: { fetch: fetcher } } : {}),
     auth: {
       persistSession: false,
       autoRefreshToken: false,
