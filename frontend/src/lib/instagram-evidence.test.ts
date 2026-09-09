@@ -106,7 +106,11 @@ test("deduplicates shortcode aliases and images; merges complementary fields", (
 });
 test("pairs saved lead photos only to known source posts, never by position", () => {
   const [ig] = normalizeInstagramEvidence(
-    { handle: "x", post_url: "https://instagram.com/reel/A/" },
+    {
+      handle: "x",
+      post_url: "https://instagram.com/reel/A/",
+      image_url: "https://example.com/right.jpg",
+    },
     [
       {
         id: "wrong",

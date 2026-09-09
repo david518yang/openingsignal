@@ -261,15 +261,19 @@ export function normalizeInstagramEvidence(
         };
         posts.set(postUrl, post);
       }
-      if (!post.images.some((i) => i.url === url))
+      const saved = Boolean(
+        img.saved === true ||
+        img.photo_id ||
+        img.storage_path ||
+        /\/storage\/v1\/object\/public\//.test(url),
+      );
+      const priorImage = post.images.find((i) => i.url === url);
+      if (priorImage) priorImage.saved ||= saved;
+      else
         post.images.push({
           url,
           alt: text(img.alt) || text(img.caption) || "Instagram post image",
-          saved: Boolean(
-            img.photo_id ||
-            img.storage_path ||
-            /\/storage\/v1\/object\/public\//.test(url),
-          ),
+          saved,
         });
     }
     addPost({ ...r, summary: text(r.summary) });
@@ -377,9 +381,11 @@ export function normalizeInstagramEvidence(
       prior.summary ||= post.summary;
       prior.caption ||= post.caption;
       prior.postedAt ||= post.postedAt;
-      for (const image of post.images)
-        if (!prior.images.some((i) => i.url === image.url))
-          prior.images.push(image);
+      for (const image of post.images) {
+        const duplicate = prior.images.find((i) => i.url === image.url);
+        if (duplicate) duplicate.saved ||= image.saved;
+        else prior.images.push(image);
+      }
       prior.images.sort((a, b) => Number(b.saved) - Number(a.saved));
     }
     for (const capability of [
