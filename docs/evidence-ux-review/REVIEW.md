@@ -5,7 +5,11 @@ Reviewed September 9, 2026. Recommendation: retain raw evidence, normalize it in
 This PR implements state-aware links, issuer metadata preservation, plain record numbers, and a shared Instagram reader and redesigned Instagram component. Permit/license/entity layouts remain an interactive design proposal. Companion backend [PR #740](https://github.com/david518yang/openingsignal_backend/pull/740) implements Instagram write normalization and protects richer evidence from profile-discovery overwrites. Neither PR is merged or deployed; no production rows were changed.
 
 
-## Current revision: balanced width and implemented Instagram normalization
+## Current Instagram styling
+
+The implemented Instagram component now has a pink-to-orange gradient header with a white Instagram logo at the top left and the account handle. A handle-only card contains just that header and its profile link: no detection label, explanatory sentence or empty body. Profile-only cards display the saved bio rather than workflow language. Photos span the card body (up to 420px tall, uncropped) instead of 80px thumbnails; source-post dates and links sit directly below. Summaries use a clearer 13px / 1.65 line-height, and additional metadata stays in “More about this account.” The four implemented after views and expanded rich view have been refreshed. Browser checks confirm the gradient, white logo, handle-only text, and a desktop image width above 300px, alongside the existing 20 responsive checks. TypeScript and focused lint pass with no errors.
+
+## Previous revision: balanced width and implemented Instagram normalization
 
 The permit proposal now puts source actions at the right of the issuer line and primary dates at the right of the headline. Two equal-width fact groups use the body width, and expanded label/value groups form a two-column grid with long text spanning both. Review controls sit outside the product panel. This replaces the previous left-heavy alignment while retaining the measured 448px panel / 406px content width.
 
@@ -13,8 +17,8 @@ The permit proposal now puts source actions at the right of the issuer line and 
 
 | Saved shape / defect | Before | Implemented after |
 |---|---|---|
-| `instagram_handle` only | May render nothing; legacy labels imply an official account | Compact handle link and honest detection state |
-| Profile scrape with bio/counts | Official-account framing without analysis distinction | Profile-collected state; bio and account counts in details |
+| `instagram_handle` only | May render nothing; legacy labels imply an official account | Just the @handle in the branded header |
+| Profile scrape with bio/counts | Official-account framing without analysis distinction | Saved bio; account counts and additional details expandable |
 | Ravine string summary + direct reel URL | Summary and direct post link disappear | Saved summary and canonical post link; ingestion date is not shown as posting date |
 | Mievè current observation + older normalized analysis | Normalized cards suppress newer raw observation | Current observation first; older analysis retained with its own normalization date |
 | Duplicate `/p/`, `/reel/`, mobile and tracked URLs | Multiple representations / missed photo joins | One post per shortcode; merge complementary date, caption and image fields |
@@ -23,7 +27,7 @@ The permit proposal now puts source actions at the right of the issuer line and 
 | Missing/expired image objects | Broken or empty image area | Try remaining candidates, then show a small unavailable label |
 | `unknown` handle / rejected identity | Invalid profile URL or stale official label | No placeholder profile link; explicit identity rejection stays suppressed |
 
-The default Instagram card uses a compact account header, one observation, a source action and a small saved-image preview when available. Account statistics and historical analysis stay behind one disclosure. Unknown publication dates stay absent. A normalization timestamp is explicitly labeled **normalized**, not presented as a publication or analysis date. Saved image counts describe records; they do not guarantee every object is still retrievable.
+The default Instagram card uses a compact account header, one observation, a source action and a large saved-image preview when available. Account statistics and historical analysis stay behind one disclosure. Unknown publication dates stay absent. A normalization timestamp is explicitly labeled **normalized**, not presented as a publication or analysis date. Saved image counts describe records; they do not guarantee every object is still retrievable.
 
 ### Persistence and deduplication boundary
 
