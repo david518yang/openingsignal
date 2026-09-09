@@ -134,3 +134,51 @@ describe("getLeadAnalysisFacts", () => {
     assert.deepEqual(getLeadAnalysisFacts({ id: "x" } as Restaurant), []);
   });
 });
+
+describe("concept and scale axes", () => {
+  test("every spelling of the brand-expansion flag renders once", () => {
+    const facts = getLeadAnalysisFacts(
+      lead({ notable_flags: ["brand_expansion", "VALID:brand_expansion", "valid:brand_expansion"] })
+    );
+    const signals = facts.filter((fact) => fact.label === "Signal");
+    assert.equal(signals.length, 1);
+    assert.equal(signals[0].value, "Existing operator expanding");
+  });
+
+  test("cuisine comes from the concept axis, humanized, with its basis", () => {
+    const facts = getLeadAnalysisFacts(
+      lead({ concept: { cuisine: ["mexican", "seafood"], concepts: [], basis: "maps_category", confidence: "high" } })
+    );
+    assert.equal(valueFor(facts, "Cuisine"), "Mexican, Seafood");
+    assert.match(facts.find((f) => f.label === "Cuisine")?.detail ?? "", /Google Maps/);
+    assert.equal(valueFor(getLeadAnalysisFacts(lead({ concept: { cuisine: [], concepts: ["coffee"], basis: "name", confidence: "medium" } })), "Cuisine"), null);
+  });
+
+  test("a deterministic operator profile replaces the free-text scale label", () => {
+    const facts = getLeadAnalysisFacts(
+      lead({
+        scale_scope_label: "Independent",
+        operator_profile: {
+          operator_scale: "second_location",
+          ownership_model: "independent",
+          expansion_kind: "brand_expansion",
+          basis: "name_ordinal",
+          confidence: "medium",
+          evidence: ["ordinal 2 in 'MOMTY'S GRILL II CORP.'"],
+        },
+      })
+    );
+    assert.equal(valueFor(facts, "Scale"), "Second location · independent");
+    assert.equal(facts.filter((f) => f.label === "Scale").length, 1);
+  });
+
+  test("an LLM-only profile leaves the analyst label in place", () => {
+    const facts = getLeadAnalysisFacts(
+      lead({
+        scale_scope_label: "Independent operator",
+        operator_profile: { operator_scale: "first_location", ownership_model: "independent", expansion_kind: "new_brand", basis: "llm", confidence: "low" },
+      })
+    );
+    assert.equal(valueFor(facts, "Scale"), "Independent operator");
+  });
+});

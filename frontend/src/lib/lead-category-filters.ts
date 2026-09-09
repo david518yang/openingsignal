@@ -55,14 +55,14 @@ export const CUISINE_FILTER_OPTIONS: CategoryOption[] = [
     value: "indian",
     label: "Indian",
     emoji: "🍛",
-    hint: "Only Indian-tagged leads. Pakistani, Bangladeshi, and Nepalese were not tagged.",
+    hint: "Indian, Pakistani, Nepalese, and Bangladeshi tags.",
   },
   { value: "french", label: "French", emoji: "🥖" },
   {
     value: "mediterranean",
     label: "Mediterranean",
     emoji: "🫒",
-    hint: "Mediterranean and Persian tags. Greek is its own pill.",
+    hint: "Mediterranean, Persian, Middle Eastern, Lebanese, and Turkish tags. Greek is its own pill.",
   },
   { value: "greek", label: "Greek", emoji: "🇬🇷" },
   {
@@ -82,10 +82,36 @@ export const CUISINE_FILTER_OPTIONS: CategoryOption[] = [
     value: "latin_american",
     label: "Latin American",
     emoji: "🌎",
-    hint: "Only Salvadoran and Peruvian tags we already have. Not Mexican.",
+    hint: "Salvadoran, Peruvian, Brazilian, Colombian, and Venezuelan tags. Not Mexican.",
   },
   { value: "filipino", label: "Filipino", emoji: "🇵🇭" },
   { value: "hawaiian", label: "Hawaiian", emoji: "🌺" },
+  {
+    value: "asian",
+    label: "Other Asian",
+    emoji: "🥢",
+    hint: "Pan-Asian, Asian fusion, Malaysian, Indonesian, and other South-East Asian tags.",
+  },
+  { value: "african", label: "African", emoji: "🌍", hint: "Ethiopian, Nigerian, and other African tags." },
+];
+
+/**
+ * Operator pills read the scale axis the analyzer writes: `scale:*` tags,
+ * `lead_analysis_json.operator_profile` (deterministic tells: brand registry,
+ * sibling sites, an ordinal in the entity name), and `scale_scope` as the
+ * fallback. Chains are the national/regional brands; local expansion is an
+ * independent operator opening another door.
+ */
+export const OPERATOR_FILTER_OPTIONS: CategoryOption[] = [
+  { value: "independent", label: "Independent", emoji: "🏠", hint: "Single-operator concept with no other locations found." },
+  {
+    value: "local_expansion",
+    label: "Local expansion",
+    emoji: "📍",
+    hint: "An independent or small group opening another location — second door, small multi-unit.",
+  },
+  { value: "chain", label: "Chain", emoji: "🏢", hint: "National or regional brand." },
+  { value: "franchise", label: "Franchise", emoji: "🔑", hint: "Franchisee-operated location of a brand." },
 ];
 
 const TYPE_RESTAURANT_TYPES: Record<string, string[]> = {
@@ -127,11 +153,12 @@ const TYPE_TAGS: Record<string, string[]> = {
   restaurant: [],
   qsr: ["quick_service", "fast_casual", "fast_food"],
   fsr: ["full_service", "casual_dining"],
-  cafe: ["cuisine:coffee", "cuisine:tea", "cuisine:juice"],
+  // `concept:*` is the current axis; `cuisine:coffee` is the pre-2026-09 dialect.
+  cafe: ["concept:coffee", "concept:tea", "concept:boba", "concept:juice", "cuisine:coffee", "cuisine:tea", "cuisine:juice"],
   bar: [],
   club: ["concept:nightclub", "concept:club", "nightclub"],
   wine_bar: ["concept:wine_bar"],
-  brewery: [],
+  brewery: ["concept:brewery"],
   food_truck: [],
   catering: [],
 };
@@ -154,6 +181,13 @@ type LeadForCategory = {
     establishment_type_label?: string | null;
     alcohol_program?: string | null;
     alcohol_detail?: string | null;
+    scale_scope?: string | null;
+    operator_profile?: {
+      operator_scale?: string | null;
+      ownership_model?: string | null;
+      expansion_kind?: string | null;
+      basis?: string | null;
+    } | null;
   } | null;
 };
 
@@ -165,17 +199,30 @@ function normalizeToken(value: unknown): string {
     .replace(/\s+/g, " ");
 }
 
+/**
+ * Pill → stored cuisine ids. Mirrors CUISINE_FAMILY in the backend's
+ * scripts/lib/concept_taxonomy.py; keep the two in step.
+ */
 const CUISINE_TAGS: Record<string, string[]> = {
-  mexican: ["cuisine:mexican"],
+  mexican: ["cuisine:mexican", "cuisine:tex-mex"],
   japanese: ["cuisine:japanese", "cuisine:sushi", "cuisine:ramen"],
   italian: ["cuisine:italian", "cuisine:pizza"],
   korean: ["cuisine:korean"],
-  chinese: ["cuisine:chinese"],
+  chinese: ["cuisine:chinese", "cuisine:taiwanese"],
   vietnamese: ["cuisine:vietnamese"],
   thai: ["cuisine:thai"],
-  indian: ["cuisine:indian"],
+  indian: ["cuisine:indian", "cuisine:pakistani", "cuisine:nepalese", "cuisine:bangladeshi", "cuisine:sri-lankan"],
   french: ["cuisine:french"],
-  mediterranean: ["cuisine:mediterranean", "cuisine:persian"],
+  mediterranean: [
+    "cuisine:mediterranean",
+    "cuisine:persian",
+    "cuisine:middle-eastern",
+    "cuisine:lebanese",
+    "cuisine:turkish",
+    "cuisine:israeli",
+    "cuisine:moroccan",
+    "cuisine:afghan",
+  ],
   greek: ["cuisine:greek"],
   american: [
     "cuisine:american",
@@ -183,13 +230,77 @@ const CUISINE_TAGS: Record<string, string[]> = {
     "cuisine:bbq",
     "cuisine:soul-food",
     "cuisine:cajun",
+    "cuisine:southern",
   ],
   seafood: ["cuisine:seafood"],
-  caribbean: ["cuisine:caribbean"],
-  latin_american: ["cuisine:salvadoran", "cuisine:peruvian"],
+  caribbean: ["cuisine:caribbean", "cuisine:jamaican", "cuisine:cuban", "cuisine:haitian", "cuisine:puerto-rican"],
+  latin_american: [
+    "cuisine:salvadoran",
+    "cuisine:peruvian",
+    "cuisine:brazilian",
+    "cuisine:colombian",
+    "cuisine:venezuelan",
+    "cuisine:argentinian",
+    "cuisine:latin-american",
+  ],
   filipino: ["cuisine:filipino"],
   hawaiian: ["cuisine:hawaiian"],
+  asian: [
+    "cuisine:asian",
+    "cuisine:asian-fusion",
+    "cuisine:malaysian",
+    "cuisine:indonesian",
+    "cuisine:singaporean",
+    "cuisine:burmese",
+    "cuisine:laotian",
+    "cuisine:cambodian",
+    "cuisine:mongolian",
+  ],
+  african: ["cuisine:african", "cuisine:ethiopian", "cuisine:nigerian"],
 };
+
+const OPERATOR_VALUES = new Set(OPERATOR_FILTER_OPTIONS.map((option) => option.value));
+
+const CHAIN_SCOPES = new Set(["national_chain", "regional_chain"]);
+const EXPANSION_SCOPES = new Set(["multi_location_expansion", "small_chain"]);
+
+export function sanitizeOperators(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((value) => String(value).trim().toLowerCase())
+    .filter((value) => OPERATOR_VALUES.has(value));
+}
+
+/**
+ * One operator class per lead, from the most reliable signal down:
+ * operator_profile (deterministic basis) → scale:* tag → scale_scope.
+ * Returns null when nothing on the row says.
+ */
+export function classifyOperator(
+  restaurant: LeadForCategory,
+): "independent" | "local_expansion" | "chain" | "franchise" | null {
+  const analysis = restaurant.lead_analysis_json ?? {};
+  const profile = analysis.operator_profile ?? null;
+  // Only a deterministic basis outranks the row's own scale tag; an "llm"
+  // profile is the same claim as scale_scope and must not override a tag.
+  if (profile && profile.basis && profile.basis !== "none" && profile.basis !== "llm") {
+    if (profile.ownership_model === "franchisee") return "franchise";
+    if (profile.operator_scale === "national_chain" || profile.operator_scale === "regional_chain") return "chain";
+    if (profile.operator_scale === "second_location" || profile.operator_scale === "small_multi") {
+      return "local_expansion";
+    }
+    if (profile.operator_scale === "first_location") return "independent";
+  }
+  const tags = Array.isArray(restaurant.tags) ? restaurant.tags : [];
+  const scaleTag = tags.find((tag) => typeof tag === "string" && tag.startsWith("scale:"));
+  const scope = normalizeToken(scaleTag ? scaleTag.slice("scale:".length) : analysis.scale_scope).replace(/ /g, "_");
+  if (!scope || scope === "unknown") return null;
+  if (scope === "franchise") return "franchise";
+  if (CHAIN_SCOPES.has(scope)) return "chain";
+  if (EXPANSION_SCOPES.has(scope)) return "local_expansion";
+  if (scope === "independent" || scope === "pop_up" || scope === "mobile") return "independent";
+  return null;
+}
 
 const CUISINE_RESTAURANT_TYPES: Record<string, string[]> = {};
 
@@ -212,6 +323,12 @@ export function sanitizeCuisines(values: unknown): string[] {
 
 export function cuisineTagValues(cuisines: string[]): string[] {
   return sanitizeCuisines(cuisines).flatMap((value) => CUISINE_TAGS[value] ?? []);
+}
+
+/** Stored spellings for a server-side `tags` overlap: `cuisine:x` plus the bare legacy `x`. */
+export function cuisineStoredTagValues(cuisines: string[]): string[] {
+  const namespaced = cuisineTagValues(cuisines);
+  return [...namespaced, ...namespaced.map((tag) => tag.replace(/^cuisine:/, ""))];
 }
 
 export function conceptTypeValues(conceptType: string[]): string[] {
@@ -367,7 +484,14 @@ export function matchesCategoryFilters(
   restaurant: LeadForCategory,
   conceptType: string[],
   cuisine: string[],
+  operator: string[] = [],
 ): boolean {
+  const wantedOperator = sanitizeOperators(operator);
+  if (wantedOperator.length) {
+    const actual = classifyOperator(restaurant);
+    if (!actual || !wantedOperator.includes(actual)) return false;
+  }
+
   const types = sanitizeConceptTypes(conceptType);
   const tags = Array.isArray(restaurant.tags) ? restaurant.tags : [];
   const currentType = String(restaurant.restaurant_type || "").trim().toLowerCase();
@@ -403,6 +527,6 @@ export function applyCategoryFilters<
   let next = query;
   if (typeTokens.length) next = next.in("restaurant_type", typeTokens);
   else if (typeTags.length) next = next.overlaps("tags", typeTags);
-  if (cuisineTags.length) next = next.overlaps("tags", cuisineTags);
+  if (cuisineTags.length) next = next.overlaps("tags", cuisineStoredTagValues(cuisine));
   return next;
 }

@@ -161,10 +161,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     zip_code: string[];
     concept_type: string[];
     cuisine: string[];
+    operator: string[];
   }>({
     zip_code: [],
     concept_type: [],
     cuisine: [],
+    operator: [],
   });
   const [filterOptions, setFilterOptions] = useState<{
     zip_code_options: string[];
@@ -574,6 +576,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     selectedFilters.zip_code.length > 0 ||
     selectedFilters.concept_type.length > 0 ||
     selectedFilters.cuisine.length > 0 ||
+    selectedFilters.operator.length > 0 ||
     showRecentlyAdded ||
     excludeResidential ||
     hasActiveQuickFilters;
@@ -585,6 +588,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     selectedFilters.zip_code.length +
     selectedFilters.concept_type.length +
     selectedFilters.cuisine.length +
+    selectedFilters.operator.length +
     activeQuickFilterCount +
     (showRecentlyAdded ? 1 : 0) +
     (excludeResidential ? 1 : 0);
@@ -805,6 +809,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       zip_code: prev.zip_code,
       concept_type: [],
       cuisine: [],
+      operator: [],
     }));
     setQuickFilters({
       notOpenYet: false,
@@ -1340,7 +1345,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       !matchesCategoryFilters(
         restaurant,
         selectedFilters.concept_type,
-        selectedFilters.cuisine
+        selectedFilters.cuisine,
+        selectedFilters.operator
       )
     ) {
       return false;
@@ -1481,7 +1487,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // the list showed fewer.
   const hasCategoryFilters =
     selectedFilters.concept_type.length > 0 ||
-    selectedFilters.cuisine.length > 0;
+    selectedFilters.cuisine.length > 0 ||
+    selectedFilters.operator.length > 0;
   const hasClientSideLeadFilters =
     searchTerm.trim().length > 0 ||
     showRecentlyAdded ||
@@ -1674,6 +1681,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           cuisine={selectedFilters.cuisine}
           onCuisineChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
+          }
+          operator={selectedFilters.operator}
+          onOperatorChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, operator: values }))
           }
           onClearAll={handleClearAllFilters}
           showRecentlyAdded={showRecentlyAdded}
@@ -2033,11 +2044,13 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       {(selectedFilters.zip_code.length > 0 ||
                         selectedFilters.concept_type.length > 0 ||
                         selectedFilters.cuisine.length > 0 ||
+                        selectedFilters.operator.length > 0 ||
                         showRecentlyAdded) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
                           {selectedFilters.zip_code.length +
                             selectedFilters.concept_type.length +
                             selectedFilters.cuisine.length +
+                            selectedFilters.operator.length +
                             (showRecentlyAdded ? 1 : 0)}
                         </span>
                       )}
@@ -2067,6 +2080,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       cuisine={selectedFilters.cuisine}
                       onCuisineChange={(values) =>
                         setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
+                      }
+                      operator={selectedFilters.operator}
+                      onOperatorChange={(values) =>
+                        setSelectedFilters((prev) => ({ ...prev, operator: values }))
                       }
                       onClearAll={handleClearAllFilters}
                       showRecentlyAdded={showRecentlyAdded}
