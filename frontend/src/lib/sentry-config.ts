@@ -1,4 +1,5 @@
 import type { ErrorEvent } from "@sentry/core";
+import { omitSalesforceTelemetry } from "./salesforce-telemetry";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -50,6 +51,7 @@ function messageMatchesIgnore(msg: string | undefined): boolean {
 }
 
 function commonBeforeSend(event: ErrorEvent): ErrorEvent | null {
+  if (!omitSalesforceTelemetry(event)) return null;
   // Drop noisy events in production. In dev we want to see everything.
   if (!isProduction) return event;
 
@@ -93,6 +95,8 @@ export function getSentryServerInitOptions() {
     // Capture request headers + IP for better debugging. No bodies are sent.
     sendDefaultPii: true,
     beforeSend: commonBeforeSend,
+    beforeSendTransaction: omitSalesforceTelemetry,
+    beforeBreadcrumb: omitSalesforceTelemetry,
     debug: false,
   };
 }
@@ -109,6 +113,8 @@ export function getSentryClientInitOptions() {
     replaysOnErrorSampleRate: 1.0,
     sendDefaultPii: true,
     beforeSend: commonBeforeSend,
+    beforeSendTransaction: omitSalesforceTelemetry,
+    beforeBreadcrumb: omitSalesforceTelemetry,
     debug: false,
   };
 }

@@ -116,6 +116,10 @@ export function shouldBounceOAuthReturnToCallback(
   searchParams: Pick<URLSearchParams, "get"> | string
 ): boolean {
   if (isAuthCallbackPath(pathname)) return false;
+  // Salesforce codes belong to the server CRM callback, never Supabase sign-in.
+  const path = normalizePathname(pathname);
+  if (path === "/integrations/salesforce/callback" ||
+      path === "/api/integrations/salesforce/callback") return false;
   const params =
     typeof searchParams === "string"
       ? new URLSearchParams(
