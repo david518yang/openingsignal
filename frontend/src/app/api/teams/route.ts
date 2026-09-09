@@ -1,3 +1,4 @@
+import { getTeamInviteToken } from "@/lib/team-invitations";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 
@@ -98,7 +99,7 @@ export async function GET(req: NextRequest) {
 
     // Build invite URL using team ID
     const origin = process.env.NEXT_PUBLIC_APP_URL || req.headers.get("origin") || req.nextUrl.origin;
-    const inviteUrl = `${origin}/team/join/${team.id}`;
+    const inviteUrl = isOwner ? `${origin}/team/join/${await getTeamInviteToken(team.id)}` : undefined;
 
     return NextResponse.json({
       team: {

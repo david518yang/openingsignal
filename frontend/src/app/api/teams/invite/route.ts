@@ -1,3 +1,4 @@
+import { getTeamInviteToken } from "@/lib/team-invitations";
 import { NextRequest, NextResponse } from "next/server";
 import Mixpanel from "mixpanel";
 import { createServerClient } from "@/lib/supabase-server";
@@ -105,7 +106,7 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
-    const joinUrl = `${origin}/team/join/${team.id}`;
+    const joinUrl = `${origin}/team/join/${await getTeamInviteToken(team.id)}`;
 
     // Send emails
     const resend = getResendClient();
