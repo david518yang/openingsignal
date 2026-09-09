@@ -5,7 +5,11 @@ Reviewed September 9, 2026. Recommendation: retain raw evidence, normalize it in
 This PR implements state-aware links, issuer metadata preservation, plain record numbers, and a shared Instagram reader and redesigned Instagram component. Permit/license/entity layouts remain an interactive design proposal. Companion backend [PR #740](https://github.com/david518yang/openingsignal_backend/pull/740) implements Instagram write normalization and protects richer evidence from profile-discovery overwrites. Neither PR is merged or deployed; no production rows were changed.
 
 
-## Current Instagram styling
+## Current Instagram simplification
+
+Instagram cards now show the branded @handle header, one relevant summary (or profile bio), one large matched image and its date. Removed all “View post” / “View photo post” text controls and the “More about this account” expansion, including its nested cards and counters. The header icon opens the primary post when available, otherwise the profile; clicking a photo opens that photo’s source post. Primary text is no longer truncated behind an expansion. Historical analysis, full post collections and profile statistics remain normalized in the data model but are not rendered in this concise card. The obsolete expanded Instagram screenshot is removed, and the older social mockup is no longer embedded on the PR. The PR now contains **19 screenshots**, including eight actual Instagram before/after captures. Browser assertions verify there are no disclosures, buttons or redundant post-link labels across the four cases.
+
+## Previous Instagram styling
 
 The implemented Instagram component now has a pink-to-orange gradient header with a white Instagram logo at the top left and the account handle. A handle-only card contains just that header and its profile link: no detection label, explanatory sentence or empty body. Profile-only cards display the saved bio rather than workflow language. Photos span the card body (up to 420px tall, uncropped) instead of 80px thumbnails; source-post dates and links sit directly below. Summaries use a clearer 13px / 1.65 line-height, and additional metadata stays in “More about this account.” The four implemented after views and expanded rich view have been refreshed. Browser checks confirm the gradient, white logo, handle-only text, and a desktop image width above 300px, alongside the existing 20 responsive checks. TypeScript and focused lint pass with no errors.
 
