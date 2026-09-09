@@ -2,7 +2,45 @@
 
 Reviewed September 9, 2026. Recommendation: retain raw evidence, normalize it into one record model, and render that model consistently in the left card and right panel. Replace the split between thin timeline entries and separate evidence cards with expandable records. Fix identity and date semantics before adding visual prominence.
 
-This PR contains the review and revised interactive design proposal, plus implemented frontend fixes for state-aware evidence links, issuer metadata preservation, neutral non-California branding, and plain record numbers. The full visual redesign and normalized evidence model remain a prototype/proposal. No production data, merge, or deployment changed.
+This PR implements state-aware links, issuer metadata preservation, plain record numbers, and a shared Instagram reader and redesigned Instagram component. Permit/license/entity layouts remain an interactive design proposal. Companion backend [PR #740](https://github.com/david518yang/openingsignal_backend/pull/740) implements Instagram write normalization and protects richer evidence from profile-discovery overwrites. Neither PR is merged or deployed; no production rows were changed.
+
+
+## Current revision: balanced width and implemented Instagram normalization
+
+The permit proposal now puts source actions at the right of the issuer line and primary dates at the right of the headline. Two equal-width fact groups use the body width, and expanded label/value groups form a two-column grid with long text spanning both. Review controls sit outside the product panel. This replaces the previous left-heavy alignment while retaining the measured 448px panel / 406px content width.
+
+**Instagram is implemented application code**, not just a mockup. One reader replaces three divergent render paths. It accepts handle-only, resolver/profile, string-summary, structured-summary, coverage posts, legacy normalized cards, galleries and matched `lead_photos`. Capabilities are independent: a handle, a profile, an analysis, post content and saved image records are not interchangeable proof of completed work.
+
+| Saved shape / defect | Before | Implemented after |
+|---|---|---|
+| `instagram_handle` only | May render nothing; legacy labels imply an official account | Compact handle link and honest detection state |
+| Profile scrape with bio/counts | Official-account framing without analysis distinction | Profile-collected state; bio and account counts in details |
+| Ravine string summary + direct reel URL | Summary and direct post link disappear | Saved summary and canonical post link; ingestion date is not shown as posting date |
+| Mievè current observation + older normalized analysis | Normalized cards suppress newer raw observation | Current observation first; older analysis retained with its own normalization date |
+| Duplicate `/p/`, `/reel/`, mobile and tracked URLs | Multiple representations / missed photo joins | One post per shortcode; merge complementary date, caption and image fields |
+| Gallery and saved photos | Images may be paired by position or shown against another post | Canonical source-post pairing only; saved images first, no unrelated photo fallback |
+| More than five posts / long details | Arbitrarily truncated or hidden | Compact default; all retained posts, full captions, bio, analysis and details expandable |
+| Missing/expired image objects | Broken or empty image area | Try remaining candidates, then show a small unavailable label |
+| `unknown` handle / rejected identity | Invalid profile URL or stale official label | No placeholder profile link; explicit identity rejection stays suppressed |
+
+The default Instagram card uses a compact account header, one observation, a source action and a small saved-image preview when available. Account statistics and historical analysis stay behind one disclosure. Unknown publication dates stay absent. A normalization timestamp is explicitly labeled **normalized**, not presented as a publication or analysis date. Saved image counts describe records; they do not guarantee every object is still retrievable.
+
+### Persistence and deduplication boundary
+
+Backend #740 retains raw extraction fields and the existing `normalized.version = 1` card shape, adding `instagram_version = 1` and capability metadata. The shared `agent.db` write boundary stamps this projection. Post URLs deduplicate by shortcode, images by URL within their source post, and repeated normalization keeps a stable timestamp when the projection is unchanged. Previously saved profile analysis remains separately dated when a newer observation is present in the same payload.
+
+The profile resolver uses atomic insert-on-conflict-do-nothing for `instagram_analysis`: it may seed an absent row, but cannot erase an existing analysis during a concurrent enrichment. Tradeoff: profile-only discovery does not refresh an existing row; deeper enrichment remains responsible for refreshing it. Rejected attempts still have resolver-attempt storage. This is not a universal historical merge across arbitrary writers; direct SQL and other direct table writers bypassing these paths are not intercepted. No schema migration or production backfill is included. The frontend reader supports existing rows immediately after frontend deployment, without waiting for a backfill.
+
+### Current evidence and verification
+
+A fresh read-only aggregate found **2,782** production `instagram_analysis` rows: **1,430** with normalized cards, **1,003** with galleries and **31** with string summaries (overlapping groups). This supplements the original 30-source-sample and five-full-lead review below.
+
+- Frontend: 86 focused checks passed (12 new Instagram cases + 74 existing issuer/link/flattening cases); TypeScript passed. Focused lint: no errors; existing warnings plus the deliberate native image fallback warning.
+- Backend: 45 focused checks passed; paid/live integration cases excluded. Includes the shared writer's actual RPC payload, identity rejection, shortcode/image deduplication, profile-only capability state and stable repeated normalization.
+- Ravine, Mievè and Dragon Alley saved payloads were normalized twice: identical cards and normalization timestamps on the second pass.
+- Actual Instagram components: four before/after pairs plus an expanded rich case; 20 expanded viewport checks at 320/480/768/1024/1440px, no overflow or browser script errors.
+- Design proposal: 13 refreshed images and 30 expanded checks across six widths; measured desktop geometry remains 448/406px.
+- **22 images total.** The nine `instagram-*` images render actual baseline/current components in an isolated panel shell. Handle-only is a labeled fixture; other Instagram examples use saved September 9 sample payloads. Profile attribution is not reverified. The original five before/after pairs reconstruct baseline text / proposed layouts, and the three overview/permit-detail images are prototypes. These are local captures, not deployed screenshots.
 
 
 ## Revision 3: actual desktop panel width

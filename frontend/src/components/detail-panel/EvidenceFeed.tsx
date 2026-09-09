@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { normalizeInstagramEvidence, instagramPostUrl } from "@/lib/instagram-evidence";
+import { InstagramEvidenceCard } from "./InstagramEvidenceCard";
 import { evidenceState } from "@/lib/evidence-jurisdiction";
 import { useRef, useState } from "react";
 import type {
@@ -346,24 +348,23 @@ function collectPostImageUrls(record: Record<string, unknown>): string[] {
 function getStoredInstagramPhotos(
   photos: LeadPhoto[] | null | undefined,
   postUrls: string[],
-  fallbackIndex: number
+  _fallbackIndex: number
 ): LeadPhoto[] {
   const instagramPhotos = (photos ?? []).filter(
     (photo) => photo.public_url && isInstagramPhoto(photo)
   );
   if (instagramPhotos.length === 0) return [];
 
-  const postKeys = postUrls.map(comparableUrl).filter((key): key is string => Boolean(key));
+  const postKeys = postUrls.map(instagramPostUrl).filter((key): key is string => Boolean(key));
   if (postKeys.length > 0) {
     const matched = instagramPhotos.filter((photo) => {
-      const sourceKey = comparableUrl(photo.source_url);
+      const sourceKey = instagramPostUrl(photo.source_url);
       return Boolean(sourceKey && postKeys.includes(sourceKey));
     });
     if (matched.length > 0) return matched;
   }
 
-  const fallback = instagramPhotos[fallbackIndex];
-  return fallback ? [fallback] : [];
+  return [];
 }
 
 function normalizeOpeningDate(rawDate: unknown): {
@@ -6679,363 +6680,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     }
   }
 
-  // --- Instagram Analysis ---
-  const rawIgAnalysis = evidence?.instagram_analysis;
-
-  // Prefer the normalized contract — applies to both official IG accounts and
-  // third-party news mentions (the normalizer emits ig_official / ig_third_party
-  // cards depending on raw shape).
-  const igAnalysisNormalized = readNormalizedCards(rawIgAnalysis);
-  if (igAnalysisNormalized.length > 0) {
-    igAnalysisNormalized.slice(0, 5).forEach((card, idx) => {
-      cards.push({
-        type: "instagram_analysis",
-        date: card.posted_at,
-        sortOrder: 5 + idx,
-        render: () => (
-          <div key={`ig-analysis-norm-${idx}`}>
-            <SocialPostCardRender card={card} />
-          </div>
-        ),
-      });
+  // One compatibility model for handle-only, analyzed, normalized and post payloads.
+  // Saved photos join by canonical post identity, never by array position.
+  normalizeInstagramEvidence(evidence?.instagram_analysis, restaurant.photos, {city:restaurant.city}).forEach((ig, idx) => {
+    cards.push({
+      type: "instagram_analysis",
+      date: ig.posts[0]?.postedAt || null,
+      sortOrder: 5 + idx,
+      render: () => <InstagramEvidenceCard key={`instagram-${idx}`} evidence={ig} />,
     });
-  }
-
-  const igEntriesRaw: Record<string, unknown>[] = igAnalysisNormalized.length > 0
-    ? []
-    : Array.isArray(rawIgAnalysis)
-    ? rawIgAnalysis.filter(
-        (entry): entry is Record<string, unknown> => Boolean(toRecordValue(entry))
-      )
-    : toRecordValue(rawIgAnalysis)
-      ? [rawIgAnalysis as Record<string, unknown>]
-      : [];
-  // Filter out entries with no useful data (e.g., status: "no_handle_found")
-  const igEntries = igEntriesRaw.filter((ig) => {
-    const account = toRecordValue(ig.account);
-    return (
-      toStringValue(ig.status) !== "no_handle_found" &&
-      Boolean(ig.handle || account?.handle || ig.coverage || ig.summary)
-    );
-  });
-
-  const fmtCount = (n: number) =>
-    n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
-      : n >= 1_000 ? `${(n / 1_000).toFixed(1)}K`
-      : String(n);
-
-  const igSignalTypeConfig: Record<string, { label: string; className: string }> = {
-    now_open: { label: "Now Open", className: "bg-emerald-100 text-emerald-700" },
-    grand_opening: { label: "Grand Opening", className: "bg-emerald-100 text-emerald-700" },
-    coming_soon: { label: "Coming Soon", className: "bg-amber-100 text-amber-700" },
-    soft_opening: { label: "Soft Opening", className: "bg-blue-100 text-blue-700" },
-    reopening: { label: "Reopening", className: "bg-sky-100 text-sky-700" },
-    relocation: { label: "Relocation", className: "bg-purple-100 text-purple-700" },
-    other: { label: "Mentioned", className: "bg-gray-100 text-gray-700" },
-  };
-
-  igEntries.slice(0, 5).forEach((ig, idx: number) => {
-    // Two coverage shapes share the `coverage.source_posts` schema:
-    // - third_party_news: a publication/aggregator IG account mentioning the lead.
-    // - operator_account: the operator's personal/brand IG account announcing
-    //   the spot. Treated as a stronger signal — labeled "Operator post" with
-    //   a larger image, since it's the owner's own visual reveal.
-    const sourceType = toStringValue(ig.source_type);
-    const isOperatorAccount = sourceType === "operator_account";
-    const usesCoverageShape =
-      sourceType === "third_party_news" || isOperatorAccount;
-
-    if (usesCoverageShape) {
-      const cov = toRecordValue(ig.coverage) ?? {};
-      const covDetails = toRecordValue(cov.details) ?? {};
-      const sourcePosts: Record<string, unknown>[] = Array.isArray(cov.source_posts)
-        ? cov.source_posts.filter(
-            (post: unknown): post is Record<string, unknown> =>
-              Boolean(post) && typeof post === "object" && !Array.isArray(post)
-          )
-        : [];
-      const signalType = toStringValue(cov.signal_type) || "other";
-      const signalConfig = igSignalTypeConfig[signalType] || igSignalTypeConfig.other;
-      const accountRecord = toRecordValue(ig.account);
-      const handle = (
-        toStringValue(accountRecord?.handle) ||
-        toStringValue(ig.handle) ||
-        ""
-      ).replace(/^@/, "");
-      const profileUrl =
-        toStringValue(accountRecord?.profile_url) ||
-        toStringValue(ig.profile_url) ||
-        (handle ? `https://instagram.com/${handle}` : null);
-      const summaryRecord = toRecordValue(ig.summary);
-      const openingSummary = toStringValue(summaryRecord?.opening_summary);
-      const notableDetails = Array.isArray(summaryRecord?.notable_details)
-        ? (summaryRecord.notable_details as unknown[])
-            .map(toStringValue)
-            .filter((item): item is string => Boolean(item))
-        : [];
-      const followers = normalizeNumber(accountRecord?.followers);
-      const verified = Boolean(accountRecord?.verified);
-      const sourcePostUrls = sourcePosts
-        .map((post) => toStringValue(post.post_url))
-        .filter((url): url is string => Boolean(url));
-      const firstSourcePostDate = toStringValue(sourcePosts[0]?.date_posted);
-      const fetchedAt = toStringValue(ig.fetched_at);
-      const otherNotes = toStringValue(covDetails.other_notes);
-      const storedPhotos = getStoredInstagramPhotos(restaurant.photos, sourcePostUrls, idx);
-      const imageCandidates: InstagramPostImageCandidate[] = [
-        ...storedPhotos.map((photo, photoIdx) => ({
-          id: `analysis-stored-${photo.id || `${idx}-${photoIdx}`}`,
-          src: photo.public_url,
-          alt: photo.caption || `${handle ? `@${handle}` : "Instagram"} post image`,
-        })),
-        ...sourcePosts.flatMap((post, postIdx) =>
-          collectPostImageUrls(post).map((src, imageIdx) => ({
-            id: `analysis-post-url-${idx}-${postIdx}-${imageIdx}-${src}`,
-            src,
-            alt: `${handle ? `@${handle}` : "Instagram"} post image`,
-          }))
-        ),
-      ].filter(
-        (image, imageIdx, allImages) =>
-          image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
-      );
-
-      const headerTitle = isOperatorAccount
-        ? "Operator's Instagram post"
-        : "Community Instagram mention";
-
-      const accountMeta = [
-        followers != null ? `${fmtCount(followers)} followers` : null,
-        verified ? "verified" : null,
-      ].filter(Boolean);
-
-      cards.push({
-        type: "instagram_analysis",
-        date: firstSourcePostDate || fetchedAt || null,
-        sortOrder: 5 + idx,
-        render: () => (
-          <div
-            key={`ig-${isOperatorAccount ? "operator" : "third-party"}-${idx}`}
-            className="space-y-2"
-          >
-            <InstagramEvidenceHeader
-              title={headerTitle}
-              handle={handle}
-              date={firstSourcePostDate || fetchedAt || null}
-              actionUrl={sourcePostUrls[0] ?? profileUrl}
-              actionLabel={sourcePostUrls[0] ? "Open post" : "Open profile"}
-            />
-
-            {isOperatorAccount && accountMeta.length > 0 && (
-              <p className="truncate text-[10px] text-slate-500">
-                {accountMeta.join(" · ")}
-              </p>
-            )}
-
-            {/* Operator-account posts get a stacked layout with a larger image
-                (the visual reveal IS the signal). Third-party mentions stay
-                compact since they're secondary corroboration. */}
-            {isOperatorAccount ? (
-              <div className="space-y-2">
-                {imageCandidates.length > 0 && (
-                  <InstagramPostImage
-                    images={imageCandidates}
-                    postUrl={sourcePostUrls[0] ?? null}
-                    fallbackCaption={openingSummary || otherNotes || null}
-                  />
-                )}
-                <div className="min-w-0 space-y-1">
-                  {signalConfig?.label && signalConfig.label !== "Mentioned" && (
-                    <p className="text-[10px] font-medium uppercase text-pink-700">
-                      {signalConfig.label}
-                    </p>
-                  )}
-                  {openingSummary ? (
-                    <ExpandableCaption text={openingSummary} />
-                  ) : otherNotes ? (
-                    <ExpandableCaption text={otherNotes} />
-                  ) : null}
-                  {notableDetails.length > 0 && (
-                    <p className="line-clamp-2 text-[10px] leading-relaxed text-slate-500">
-                      {notableDetails.slice(0, 3).join(" · ")}
-                    </p>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div
-                className={cn(
-                  "gap-2",
-                  imageCandidates.length > 0
-                    ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
-                    : "block"
-                )}
-              >
-                {imageCandidates.length > 0 && (
-                  <InstagramPostImage
-                    images={imageCandidates}
-                    postUrl={null}
-                    fallbackCaption={openingSummary || otherNotes || null}
-                    compact
-                  />
-                )}
-
-                <div className="min-w-0 space-y-1">
-                  {signalConfig?.label && signalConfig.label !== "Mentioned" && (
-                    <p className="text-[10px] font-medium uppercase text-pink-700">
-                      {signalConfig.label}
-                    </p>
-                  )}
-                  {openingSummary ? (
-                    <ExpandableCaption text={openingSummary} />
-                  ) : otherNotes ? (
-                    <ExpandableCaption text={otherNotes} />
-                  ) : null}
-                </div>
-              </div>
-            )}
-          </div>
-        ),
-      });
-    } else {
-      // Official restaurant Instagram account analysis
-      const igAccount = toRecordValue(ig.account) ?? {};
-      const igSummary = toRecordValue(ig.summary) ?? {};
-      const igHandle = toStringValue(igAccount.handle) || toStringValue(ig.handle);
-      const igProfileUrl =
-        toStringValue(igAccount.profile_url) || toStringValue(ig.profile_url);
-      const igFollowers = normalizeNumber(igAccount.followers);
-      const postCount = normalizeNumber(igAccount.posts_count);
-      const igGrandRaw = igSummary.grand_opening_post;
-      let grandPost = igGrandRaw && typeof igGrandRaw === "object"
-        ? (igGrandRaw as Record<string, unknown>)
-        : null;
-      // Chain-geo guard (David, 2026-08-08 — The Melt): a brand account posts
-      // openings for MANY locations. If the opening post's caption/summary
-      // names a city and it is not the lead's city, this is another
-      // location's opening — render nothing that frames it as this lead's.
-      let grandPostOtherCity: string | null = null;
-      if (grandPost) {
-        const postText = [grandPost.caption, grandPost.summary, grandPost.title]
-          .map(toStringValue)
-          .filter(Boolean)
-          .join(" ");
-        const leadCity = toStringValue(restaurant.city)?.toLowerCase() ?? "";
-        const cityMention = postText.match(
-          /\b(?:in|at|to)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?),?\s+(?:CA|California)\b/
-        );
-        const mentioned = cityMention?.[1]?.toLowerCase() ?? null;
-        if (
-          mentioned &&
-          leadCity &&
-          mentioned !== leadCity &&
-          !postText.toLowerCase().includes(leadCity)
-        ) {
-          grandPostOtherCity = cityMention![1];
-          grandPost = null;
-        }
-      }
-      const grandPostUrl = toStringValue(grandPost?.post_url);
-      const profileUrl =
-        igProfileUrl ||
-        (igHandle ? `https://instagram.com/${String(igHandle).replace(/^@/, "")}` : null);
-      const officialDate =
-        toStringValue(grandPost?.source_event_date) ||
-        toStringValue(grandPost?.posted_at) ||
-        toStringValue(grandPost?.date_posted) ||
-        null;
-      const openingSummary = grandPostOtherCity
-        ? `Brand account announced an opening in ${grandPostOtherCity} — a different location, not this lead.`
-        : toStringValue(igSummary.opening_summary);
-      const earliestVisiblePostDate = toStringValue(igSummary.earliest_visible_post_date);
-      const notableDetails = Array.isArray(igSummary.notable_details)
-        ? igSummary.notable_details
-            .map(toStringValue)
-            .filter((item): item is string => Boolean(item))
-        : [];
-      const accountMeta = [
-        igFollowers != null ? `${fmtCount(igFollowers)} followers` : null,
-        postCount != null ? `${fmtCount(postCount)} posts` : null,
-        igAccount.verified ? "verified" : null,
-      ].filter(Boolean);
-      const grandImageCandidates: InstagramPostImageCandidate[] = grandPost
-        ? [
-            ...getStoredInstagramPhotos(
-              restaurant.photos,
-              grandPostUrl ? [grandPostUrl] : [],
-              idx
-            ).map((photo, photoIdx) => ({
-              id: `official-stored-${photo.id || `${idx}-${photoIdx}`}`,
-              src: photo.public_url,
-              alt: photo.caption || `${igHandle ? `@${String(igHandle).replace(/^@/, "")}` : "Instagram"} post image`,
-            })),
-            ...collectPostImageUrls(grandPost).map((src, imageIdx) => ({
-              id: `official-post-url-${idx}-${imageIdx}-${src}`,
-              src,
-              alt: `${igHandle ? `@${String(igHandle).replace(/^@/, "")}` : "Instagram"} post image`,
-            })),
-          ].filter(
-            (image, imageIdx, allImages) =>
-              image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
-          )
-        : [];
-
-      cards.push({
-        type: "instagram_analysis",
-        date: officialDate || earliestVisiblePostDate,
-        sortOrder: 5 + idx,
-        render: () => (
-          <div key={`ig-official-${idx}`} className="space-y-2">
-            <InstagramEvidenceHeader
-              title={grandPostUrl ? "Official opening post" : "Official Instagram account"}
-              handle={igHandle}
-              date={officialDate}
-              actionUrl={grandPostUrl || profileUrl}
-              actionLabel={grandPostUrl ? "Open post" : "Open profile"}
-            />
-
-            {accountMeta.length > 0 && (
-              <p className="truncate text-[10px] text-slate-500">
-                {accountMeta.join(" · ")}
-              </p>
-            )}
-
-            <div
-              className={cn(
-                "gap-2",
-                grandImageCandidates.length > 0
-                  ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
-                  : "block"
-              )}
-            >
-              {grandImageCandidates.length > 0 && (
-                <InstagramPostImage
-                  images={grandImageCandidates}
-                  postUrl={null}
-                  fallbackCaption={openingSummary}
-                  compact
-                />
-              )}
-
-              <div className="min-w-0 space-y-1">
-                {openingSummary ? (
-                  <ExpandableCaption text={openingSummary} />
-                ) : earliestVisiblePostDate ? (
-                  <p className="text-[11px] leading-relaxed text-slate-700">
-                    Earliest visible post: {formatDate(earliestVisiblePostDate)}
-                  </p>
-                ) : null}
-                {notableDetails.length > 0 && (
-                  <p className="line-clamp-2 text-[10px] leading-relaxed text-slate-500">
-                    {notableDetails.slice(0, 2).join(" · ")}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        ),
-      });
-    }
   });
 
   // --- Opening Analysis ---
