@@ -12,11 +12,17 @@ import {
   isTeamInviteId,
   profileHasExistingPaidAccess,
   profileIsChurnedCanceledIndividual,
+  profileIsDemoSignupCheckout,
   referralIsServerInvite,
   requestedReferralToken,
   shouldOfferIndividualCheckoutTrial,
   type CheckoutEligibilityDecision,
 } from "@/lib/checkout-eligibility";
+import {
+  DEMO_SIGNUP_UTM_CAMPAIGN,
+  DEMO_SIGNUP_UTM_MEDIUM,
+  DEMO_SIGNUP_UTM_SOURCE,
+} from "@/lib/signup-access";
 
 type ProfileRow = {
   tier?: string | null;
@@ -28,6 +34,8 @@ type ProfileRow = {
   email?: string | null;
   stripe_customer_id?: string | null;
   trial_end_at?: string | null;
+  utm_source?: string | null;
+  utm_campaign?: string | null;
 };
 
 function normalizeEmail(value: unknown): string | null {
@@ -132,6 +140,37 @@ export async function stampDemoCompletedOnProfile(options: {
   }
 }
 
+export async function stampDemoSignupAttributionIfEmpty(options: {
+  serviceClient: SupabaseClient;
+  userId: string;
+}): Promise<void> {
+  const { data: profile, error: lookupError } = await options.serviceClient
+    .from("profiles")
+    .select("utm_source, utm_medium, utm_campaign")
+    .eq("user_id", options.userId)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error("Demo signup attribution lookup failed:", lookupError);
+    return;
+  }
+  if (!profile) return;
+  if (profile.utm_source || profile.utm_medium || profile.utm_campaign) return;
+
+  const { error } = await options.serviceClient
+    .from("profiles")
+    .update({
+      utm_source: DEMO_SIGNUP_UTM_SOURCE,
+      utm_medium: DEMO_SIGNUP_UTM_MEDIUM,
+      utm_campaign: DEMO_SIGNUP_UTM_CAMPAIGN,
+    })
+    .eq("user_id", options.userId);
+
+  if (error) {
+    console.error("Failed to stamp demo signup UTM on profile:", error);
+  }
+}
+
 export async function applyDemoCompletedToProfile(options: {
   serviceClient: SupabaseClient;
   userId: string;
@@ -178,7 +217,7 @@ export async function resolveCheckoutEligibility(options: {
     const { data } = await serviceClient
       .from("profiles")
       .select(
-        "tier, team_id, subscription_status, subscription_cancel_at, demo_completed, email, stripe_customer_id, trial_end_at"
+        "tier, team_id, subscription_status, subscription_cancel_at, demo_completed, email, stripe_customer_id, trial_end_at, utm_source, utm_campaign"
       )
       .eq("user_id", options.userId)
       .maybeSingle();
@@ -240,7 +279,11 @@ export async function resolveCheckoutEligibility(options: {
     (hasActiveSubscriptionStatus(profile?.subscription_status) ||
       !hasPriorStripeSubscription);
 
-  return { ...access, trialAllowed };
+  return {
+    ...access,
+    trialAllowed,
+    demoSignup: profileIsDemoSignupCheckout(profile),
+  };
 }
 
 async function stripeCustomerHasPriorSubscription(
