@@ -8,8 +8,8 @@
  * This helper is the single source of truth for "where does this record
  * live online" — the cards call into it instead of templating ad-hoc.
  *
- * If a per-record deep link doesn't exist, we fall back to the closest
- * search/landing page so the user at least lands somewhere useful.
+ * A missing license URL stays absent. Never infer the issuing state or
+ * construct a record URL from a license number alone.
  */
 
 import { portalLabel } from "@/components/detail-panel/evidenceSourceBuckets";
@@ -27,6 +27,8 @@ import {
   isGenericArticleSourceLabel,
 } from "@/lib/article-source";
 import { isPrivatePressUrl } from "@/lib/private-press";
+
+import { evidenceStateName, jurisdictionAllowsUrl } from "@/lib/evidence-jurisdiction";
 
 type Json = Record<string, unknown>;
 
@@ -46,27 +48,16 @@ function resolveAgencyPath(url: string): string {
  *  Per-source URL templates
  *  ───────────────────────────────────────────────────────────────────── */
 
-/** True when a licence number is not a CA ABC numeric id (e.g. IN `RR2943552`). */
-function isNonCaliforniaAbcNumber(num: string): boolean {
-  return /^RR/i.test(num) || /[A-Za-z]/.test(num);
-}
-
-/** California ABC — verified live deep-link by license number.
- *  Never template an Indiana (or other non-CA) permit into abc.ca.gov. */
+/** Every state uses its own issuing system. Only use URLs actually stored
+ * with the evidence; a license number alone cannot establish a public link. */
 export function abcLicenseUrl(license: Json): string | null {
-  const stored =
-    asString(license.details_url) ??
-    asString(license.url) ??
-    asString(license.source_url);
-  if (isIndianaAtcRecord(license)) {
-    return withHubOmit(stored, license);
+  for (const key of ["source_record_url", "details_url", "detail_url", "url", "source_url", "source_portal_url"]) {
+    const stored = asString(license[key]);
+    if (!stored || isPrivatePressUrl(stored) || !jurisdictionAllowsUrl(license, stored)) continue;
+    const usable = withHubOmit(stored, license);
+    if (usable) return usable;
   }
-  const num = asString(license.license_number) ?? asString(license.license_no) ?? asString(license.number);
-  if (!num) return withHubOmit(stored, license);
-  if (isNonCaliforniaAbcNumber(num)) return withHubOmit(stored, license);
-  if (stored) return withHubOmit(stored, license);
-  const templated = `https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=${encodeURIComponent(num)}`;
-  return isFakeCaAbcLookupUrl(templated) ? null : templated;
+  return null;
 }
 
 /** California Secretary of State — no public per-record deep link. Search
@@ -179,7 +170,7 @@ export function cubEntitlementUrl(_record: Json): string | null {
 
 /** CEQAnet — already stores `portal_url`. */
 export function ceqaCupUrl(record: Json): string | null {
-  return asString(record.portal_url) ?? "https://ceqanet.opr.ca.gov/";
+  return asString(record.portal_url);
 }
 
 /** Burbank Planning caselog — daily-refreshed PDF. Document-level only,
@@ -196,7 +187,7 @@ export function planningEntitlementUrl(record: Json): string | null {
 
 /** Burbank EconDev press release. */
 export function burbankEconDevUrl(record: Json): string | null {
-  return asString(record.source_url) ?? "https://www.burbankca.gov/web/economic-development";
+  return asString(record.source_url);
 }
 
 /** Media feed — article URL. */
@@ -231,7 +222,7 @@ export function sdDehUrl(_record: Json): string | null {
 
 /** Hyland portals (Burbank CCPA / similar). */
 export function ccpaPortalUrl(_record: Json): string | null {
-  return "https://ccpa.burbankca.gov/PublicAccess/cq-search/index.html?QueryID=172";
+  return null;
 }
 
 /* ─────────────────────────────────────────────────────────────────────
@@ -243,8 +234,9 @@ export function ccpaPortalUrl(_record: Json): string | null {
  * `record` is either an item out of an array (e.g. one entry of
  * `permits[]`) OR the full evidence raw_data object — both are tried.
  */
-export function sourceRecordUrl(source: string, record: Json | null | undefined): string | null {
+function resolveSourceRecordUrl(source: string, record: Json | null | undefined): string | null {
   if (!record) return null;
+  if (source.split(":")[0] === "abc_licenses") return abcLicenseUrl(record);
 
   // 1) If the record/raw_data carries a self-referential URL field, prefer it.
   const stored =
@@ -253,7 +245,7 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
     asString(record.url) ??
     asString(record.source_url) ??
     asString(record.source_portal_url);
-  if (stored && !isPrivatePressUrl(stored)) {
+  if (stored && !isPrivatePressUrl(stored) && jurisdictionAllowsUrl(record, resolveAgencyPath(stored))) {
     const usable = withHubOmit(resolveAgencyPath(stored), record);
     if (usable) return usable;
     // Dead ATC hub, generic MyLicense search, expiring Details GUID, or a
@@ -357,6 +349,14 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   }
 }
 
+/** Apply the same safety and jurisdiction guard to every dispatcher branch. */
+export function sourceRecordUrl(source: string, record: Json | null | undefined): string | null {
+  if (!record) return null;
+  const url = resolveSourceRecordUrl(source, record);
+  if (!url || !jurisdictionAllowsUrl(record, url)) return null;
+  return withHubOmit(url, record);
+}
+
 /**
  * Prefer `sourceRecordUrl`, then extra stored keys, then omit dead hubs /
  * fake CA ABC lookups on whatever resolved. Used by bucketed cards and the
@@ -372,7 +372,7 @@ export function resolvedPublicRecordUrl(
   if (primary) return primary;
   for (const extra of extras) {
     const text = asString(extra);
-    if (!text || isPrivatePressUrl(text)) continue;
+    if (!text || isPrivatePressUrl(text) || !jurisdictionAllowsUrl(record, resolveAgencyPath(text))) continue;
     const usable = withHubOmit(resolveAgencyPath(text), record);
     if (usable) return usable;
   }
@@ -413,9 +413,9 @@ export function sourceLabel(
       if (portal.includes("ny_state_sla") || portal.includes("nys_sla")) {
         return "NY State Liquor Authority";
       }
-      const state = asString(record?.state_name);
-      if (state && state !== "California") return `${state} Alcohol Authority`;
-      return "California ABC";
+      const state = evidenceStateName(record ?? {});
+      if (state === "California") return "California ABC";
+      return state ? `${state} Alcohol Licensing` : "Alcohol Licensing";
     }
     case "ca_sos":
     case "ca_sos_filing": return "CA Secretary of State";

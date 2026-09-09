@@ -2,7 +2,22 @@
 
 Reviewed September 9, 2026. Recommendation: retain raw evidence, normalize it into one record model, and render that model consistently in the left card and right panel. Replace the split between thin timeline entries and separate evidence cards with expandable records. Fix identity and date semantics before adding visual prominence.
 
-This is a review and design proposal. No production data, application source, merge, or deployment was changed. The included prototype is interactive; it is not an implemented application migration.
+This PR contains the review and revised interactive design proposal, plus implemented frontend fixes for state-aware evidence links, issuer metadata preservation, neutral non-California branding, and plain record numbers. The full visual redesign and normalized evidence model remain a prototype/proposal. No production data, merge, or deployment changed.
+
+
+## Revision 2: selective evidence and jurisdiction-safe links
+
+**Implemented application changes:**
+
+- Alcohol-license URLs come from stored source URLs only. A numeric permit/license ID never creates a California ABC link, including when the state is unknown.
+- Preserve state, jurisdiction, agency, portal and source URL when flattening bundled licenses. Reject recognizable cross-state government URLs in both primary and fallback link resolution. All 50 states and DC are covered by the jurisdiction metadata mapping; shared-vendor URLs retain their stored tenant-specific path.
+- Keep California labels/icons only with California metadata; use the actual stored agency or neutral alcohol-licensing label otherwise.
+- Record numbers are plain selectable text. Removed their clipboard button and generic MyLicense search action. Known dead/session-bound links remain omitted.
+- Retain stored HTTP(S) source links; no invented per-state record templates. This validates URL structure and jurisdiction, not the current availability of every external agency portal.
+
+**Revised design prototype:** compact lead rows, smaller header, distinct evidence container, one primary event date, a short relevant summary and at most two useful facts. Full scope, application history, filing roles, ancillary dates and administrative identifiers stay in named disclosures. Screenshots now show the concise default, rather than opening every field. A parent record URL is inherited only for a single-license bundle, so several licenses cannot accidentally share one record link. Compare mode and disclosures remain interactive.
+
+**Validation:** 74 focused link/Indiana/flattening checks passed, including number-only cases for all 50 states and DC. TypeScript typecheck passed. All 30 sampled component renders completed; three actual Colorado samples retain their Colorado dataset URL and contain neither a California URL/label nor a copy-number control. Revised prototype passed 20 expanded comparison checks at 320/480/736/1120px; all 12 screenshots were refreshed. External source availability and deployed customer behavior have not been verified.
 
 ## Evidence and limits
 
@@ -157,7 +172,7 @@ Customer counts must distinguish **records**, **events**, and **independent sour
 
 **Evidence record:** source/issuer byline → action or finding headline → 1–2 sentence summary → 2–3 useful facts → typed date line → “Details” disclosure → source link. Show fewer facts by default on narrower cards, but keep all relevant facts reachable. Name the disclosure (“Scope & project team”, “Application history”, “Caption & source”), not a generic “More”. Never wrap a disclosure button inside an outbound anchor.
 
-**Spacing and typography:** retain the existing product's restrained green/neutral character. Prototype uses Manrope headings and DM Sans text. A practical production option is the existing brand font with the same hierarchy. Use a 4px spacing scale; 18–24px card/panel padding, 20–24px between records, 6–8px between related lines. Use 14px body with 1.5–1.65 leading, 12px metadata and 16px record headings. Avoid essential 9.5–10.5px text, fading old evidence into unreadability, all-caps fact labels and badges on every datum. Date recency is secondary to a visible typed date.
+**Spacing and typography:** retain the existing product's restrained green/neutral character. Prototype uses Manrope headings and DM Sans text. A practical production option is the existing brand font with the same hierarchy. Use a 4px spacing scale; 18–24px card/panel padding, 20–24px between records, 6–8px between related lines. Use 13–14px body with 1.5–1.65 leading, 12px metadata and 16–17px record headings. Avoid essential 9.5–10.5px text, fading old evidence into unreadability, all-caps fact labels and badges on every datum. Date recency is secondary to a visible typed date.
 
 **Progressive disclosure:** complete records remain in the model. Initially show 3–5 records per section with a labeled “Show all N records”; keep unique IDs and expansion state stable. Additional facts and full source text remain in each disclosure. Do not turn source caps into missing records. Let content determine height; use single-column facts when the panel is narrow. Keyboard, touch and focus access must not depend on hover.
 

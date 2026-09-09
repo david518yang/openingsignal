@@ -1015,6 +1015,8 @@ export function mergeEvidenceRows(
 
     if (source === "abc_licenses") {
       merged[source] = flattenObjectArrayField(payloads, "licenses", [
+        "state", "state_code", "state_name", "jurisdiction", "agency",
+        "source_portal", "catalog_key",
         "_evidence_record",
         "collected_at",
         "report_date",
@@ -1023,7 +1025,7 @@ export function mergeEvidenceRows(
         "_source_of_truth",
         "_restored_at",
         "_date_fields_extracted_at",
-      ]);
+      ], ["source_record_url", "source_url"]);
       return;
     }
 
@@ -1333,5 +1335,4 @@ export async function hydrateRestaurantById(options: {
   });
   return restaurant ?? null;
 }
-
 

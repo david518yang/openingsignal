@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { evidenceState } from "@/lib/evidence-jurisdiction";
 import { useRef, useState } from "react";
 import type {
   LeadPhoto,
@@ -93,7 +94,6 @@ import {
   formatHearingPeriod,
   indianaAtcAddress,
   indianaAtcDispositionLabel,
-  indianaMyLicenseSearchHref,
   isIndianaAtcRecord,
 } from "./indianaAtc";
 import { officialAbcAddressLine, officialAbcFields } from "./officialAbc";
@@ -133,8 +133,6 @@ import {
   MapPin,
   User,
   Calendar,
-  Copy,
-  Check,
 } from "lucide-react";
 
 interface EvidenceFeedProps {
@@ -948,44 +946,9 @@ function recencyInk(value: string | null): number {
  * differently ("ACTIVE", "IntakeComplete", "Under Review"). The dot carries the
  * meaning; the agency's own word rides beside it so nothing is paraphrased.
  */
-/** Permit number as copyable text — never a minted Details.aspx GUID. */
-function CopyablePermitChip({
-  code,
-  label,
-}: {
-  code: string;
-  label: string;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(code);
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1500);
-        } catch {
-          // Clipboard can fail in insecure contexts; the number stays visible.
-        }
-      }}
-      aria-label={copied ? `${code} copied` : `Copy ${label} ${code}`}
-      title={copied ? "Copied" : `Copy ${code}`}
-      className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 transition-colors hover:bg-slate-100"
-    >
-      <span className="flex-none text-[9.5px] uppercase tracking-[0.04em] text-slate-400">
-        {label}
-      </span>
-      <span className="truncate font-mono text-[10.5px] leading-[1.5] tabular-nums text-slate-700">
-        {code}
-      </span>
-      {copied ? (
-        <Check className="h-2.5 w-2.5 flex-none text-emerald-600" aria-hidden />
-      ) : (
-        <Copy className="h-2.5 w-2.5 flex-none text-slate-300" aria-hidden />
-      )}
-    </button>
-  );
+/** Record numbers are selectable text, never clipboard controls. */
+function PermitNumber({ code, label }: { code: string; label: string }) {
+  return <span className="inline-flex max-w-full items-baseline gap-1 text-xs text-slate-600"><span>{label}</span><span className="select-text font-mono tabular-nums">{code}</span></span>;
 }
 
 function StatusPill({ label }: { label: string }) {
@@ -5078,7 +5041,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   abcLicenses.slice(0, 3).forEach((lic: any, idx: number) => {
     const indiana = isIndianaAtcRecord(lic);
     const official = officialAbcFields(lic);
-    const myLicenseSearch = indianaMyLicenseSearchHref(official.sourceUrl);
     // license # is permit_code | license_number | file_number — never a GUID.
     const recordNum = official.licenseNumber;
     const isGranted = isGrantedLicenseRecord(lic);
@@ -5133,36 +5095,27 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       render: () => (
         <div key={`abc-${idx}`}>
           <CardHeader
-            iconSrc={indiana ? undefined : "/icons/caabc.png"}
-            icon={indiana ? Wine : undefined}
-            iconAlt={indiana ? (official.agency ?? "Indiana ATC") : "California ABC"}
+            iconSrc={evidenceState(lic) === "CA" ? "/icons/caabc.png" : undefined}
+            icon={evidenceState(lic) === "CA" ? undefined : Wine}
+            iconAlt={sourceLabel("abc_licenses", lic)}
             title={cardTitle}
             date={hearingDisplay ? null : bestDate}
             dateText={hearingDisplay}
             link={sourceHeaderLink("abc_licenses", lic)}
           />
           {/* Number and state share one line — "is this real, and where is it
-              up to". The number is copyable text, not a fake MyLicense deep
+              up to". The number is plain text, not a fake MyLicense deep
               link. Search.aspx is a form; Details.aspx?result= GUIDs expire. */}
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             {recordNum && (
-              <CopyablePermitChip code={recordNum} label="license #" />
+              <PermitNumber code={recordNum} label="license #" />
             )}
             {licenseStatus ? (
               <StatusPill label={String(licenseStatus)} />
             ) : (
               isPending && <StatusPill label="Pending" />
             )}
-            {myLicenseSearch && (
-              <a
-                href={myLicenseSearch}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[10.5px] text-slate-400 underline decoration-slate-200 underline-offset-2 transition-colors hover:text-slate-600"
-              >
-                search on MyLicense
-              </a>
-            )}
+
           </div>
           {(entityName || showDba) && (
             <div className="mt-1 space-y-0.5">
