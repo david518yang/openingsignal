@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   CHECKOUT_REQUIRES_DEMO_MESSAGE,
+  DEMO_MAX_CHECKOUT_TRIAL_DAYS,
+  INDIVIDUAL_CHECKOUT_TRIAL_DAYS,
   decideCheckoutAccess,
   individualCheckoutTrialPeriodDays,
   isDemoAccessToken,
   isTeamInviteId,
   profileHasExistingPaidAccess,
   profileIsChurnedCanceledIndividual,
+  profileIsDemoSignupCheckout,
   referralIsServerInvite,
   shouldOfferIndividualCheckoutTrial,
 } from "./checkout-eligibility";
@@ -202,7 +205,7 @@ describe("create-checkout-session eligibility", () => {
         tier: "pro",
         trialAllowed: true,
       }),
-      30
+      INDIVIDUAL_CHECKOUT_TRIAL_DAYS
     );
     assert.equal(
       individualCheckoutTrialPeriodDays({
@@ -218,5 +221,55 @@ describe("create-checkout-session eligibility", () => {
       }),
       undefined
     );
+    assert.equal(
+      individualCheckoutTrialPeriodDays({
+        tier: "max",
+        trialAllowed: true,
+      }),
+      INDIVIDUAL_CHECKOUT_TRIAL_DAYS
+    );
+    assert.equal(
+      individualCheckoutTrialPeriodDays({
+        tier: "max",
+        trialAllowed: true,
+        demoSignup: true,
+      }),
+      DEMO_MAX_CHECKOUT_TRIAL_DAYS
+    );
+    assert.equal(
+      individualCheckoutTrialPeriodDays({
+        tier: "pro",
+        trialAllowed: true,
+        demoSignup: true,
+      }),
+      INDIVIDUAL_CHECKOUT_TRIAL_DAYS
+    );
+  });
+
+  it("treats Matt demo UTM and demo_completed profiles as the short Max trial cohort", () => {
+    assert.equal(
+      profileIsDemoSignupCheckout({ utm_source: "demo" }),
+      true
+    );
+    assert.equal(
+      profileIsDemoSignupCheckout({
+        utm_source: "demo",
+        utm_campaign: "matt_demo",
+      }),
+      true
+    );
+    assert.equal(
+      profileIsDemoSignupCheckout({ utm_campaign: "matt_demo" }),
+      true
+    );
+    assert.equal(
+      profileIsDemoSignupCheckout({ demo_completed: true }),
+      true
+    );
+    assert.equal(
+      profileIsDemoSignupCheckout({ utm_source: "referral" }),
+      false
+    );
+    assert.equal(profileIsDemoSignupCheckout(null), false);
   });
 });

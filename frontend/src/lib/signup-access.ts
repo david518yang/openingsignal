@@ -11,6 +11,8 @@ import {
  * Example: /sign-up?utm_source=demo&utm_medium=sales&utm_campaign=matt_demo
  */
 export const DEMO_SIGNUP_UTM_SOURCE = "demo";
+export const DEMO_SIGNUP_UTM_MEDIUM = "sales";
+export const DEMO_SIGNUP_UTM_CAMPAIGN = "matt_demo";
 
 /**
  * Account-migration share link. Skips the onboarding survey so a paid

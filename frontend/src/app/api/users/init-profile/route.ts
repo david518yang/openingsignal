@@ -7,6 +7,7 @@ import {
 import {
   applyDemoCompletedToProfile,
   stampDemoCompletedOnProfile,
+  stampDemoSignupAttributionIfEmpty,
 } from "@/lib/checkout-eligibility-server";
 import { rejectMintedOAuthUser } from "@/lib/oauth-guard-server";
 import {
@@ -16,6 +17,9 @@ import {
   shouldRejectMintedOAuthUser,
 } from "@/lib/oauth-signup-policy";
 import {
+  DEMO_SIGNUP_UTM_CAMPAIGN,
+  DEMO_SIGNUP_UTM_MEDIUM,
+  DEMO_SIGNUP_UTM_SOURCE,
   MIGRATION_SIGNUP_UTM_SOURCE,
   type SignUpUnlockReason,
 } from "@/lib/signup-access";
@@ -42,6 +46,10 @@ async function applySignupUnlockToProfile(options: {
 }) {
   if (options.signupUnlock === "demo") {
     await stampDemoCompletedOnProfile({
+      serviceClient: options.profileClient,
+      userId: options.userId,
+    });
+    await stampDemoSignupAttributionIfEmpty({
       serviceClient: options.profileClient,
       userId: options.userId,
     });
@@ -202,7 +210,13 @@ export async function POST(req: NextRequest) {
         tier: "free",
         subscription_status: "inactive",
         ...(signupUnlock === "demo"
-          ? { demo_completed: true, demo_completed_at: now }
+          ? {
+              demo_completed: true,
+              demo_completed_at: now,
+              utm_source: DEMO_SIGNUP_UTM_SOURCE,
+              utm_medium: DEMO_SIGNUP_UTM_MEDIUM,
+              utm_campaign: DEMO_SIGNUP_UTM_CAMPAIGN,
+            }
           : {}),
         ...(signupUnlock === "migration"
           ? {

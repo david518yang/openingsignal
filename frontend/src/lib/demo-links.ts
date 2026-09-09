@@ -1,5 +1,9 @@
 import { absoluteUrl } from "./site-metadata";
-import { DEMO_SIGNUP_UTM_SOURCE } from "./signup-access";
+import {
+  DEMO_SIGNUP_UTM_CAMPAIGN,
+  DEMO_SIGNUP_UTM_MEDIUM,
+  DEMO_SIGNUP_UTM_SOURCE,
+} from "./signup-access";
 
 export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
@@ -31,8 +35,8 @@ export function buildDemoSignupUrl(options?: {
 }): string {
   const url = new URL(absoluteUrl("/sign-up"));
   url.searchParams.set("utm_source", DEMO_SIGNUP_UTM_SOURCE);
-  url.searchParams.set("utm_medium", options?.medium ?? "sales");
-  url.searchParams.set("utm_campaign", options?.campaign ?? "matt_demo");
+  url.searchParams.set("utm_medium", options?.medium ?? DEMO_SIGNUP_UTM_MEDIUM);
+  url.searchParams.set("utm_campaign", options?.campaign ?? DEMO_SIGNUP_UTM_CAMPAIGN);
   if (options?.content) {
     url.searchParams.set("utm_content", options.content);
   }

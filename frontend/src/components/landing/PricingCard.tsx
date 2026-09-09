@@ -27,8 +27,10 @@ interface PricingCardProps {
   onManageSubscription?: () => void;
   /** Logged-in individual checkout instead of Calendly. */
   onCheckout?: () => void;
-  /** When false, charge today instead of starting a 30-day trial. */
+  /** When false, charge today instead of starting a trial. */
   offerTrial?: boolean;
+  /** Stripe trial length for this card when offerTrial is true. */
+  trialDays?: number;
 }
 
 type PlanDetail = {
@@ -121,6 +123,7 @@ export default function PricingCard({
   onManageSubscription,
   onCheckout,
   offerTrial = true,
+  trialDays,
   isFeatured = false,
 }: PricingCardProps) {
   const tierData = tiers[tier];
@@ -204,6 +207,13 @@ export default function PricingCard({
             <p className="mt-1 text-xs font-medium text-[#747b70]">
               {billedText}
             </p>
+            {onCheckout && offerTrial && trialDays ? (
+              <p className="mt-0.5 text-xs font-medium text-[#2f8f58]">
+                {trialDays >= 30
+                  ? "First month free"
+                  : `${trialDays}-day trial`}
+              </p>
+            ) : null}
           </>
         )}
       </div>

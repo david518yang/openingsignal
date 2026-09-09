@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  DEMO_SIGNUP_UTM_CAMPAIGN,
+  DEMO_SIGNUP_UTM_MEDIUM,
   DEMO_SIGNUP_UTM_SOURCE,
   MIGRATION_SIGNUP_UTM_SOURCE,
   isDemoSignupUtm,
@@ -19,6 +21,8 @@ describe("resolveSignUpAccess", () => {
 
   it("allows Matt demo UTM (case-insensitive) and stored demo unlock", () => {
     assert.equal(DEMO_SIGNUP_UTM_SOURCE, "demo");
+    assert.equal(DEMO_SIGNUP_UTM_MEDIUM, "sales");
+    assert.equal(DEMO_SIGNUP_UTM_CAMPAIGN, "matt_demo");
     assert.equal(isDemoSignupUtm("demo"), true);
     assert.equal(isDemoSignupUtm("Demo"), true);
     assert.equal(isDemoSignupUtm("google"), false);
