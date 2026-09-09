@@ -2,28 +2,11 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  CreditCard,
-  Mail,
-  User,
-  Users,
-} from "lucide-react";
-import { SalesforceSettingsLink } from "@/components/integrations/SalesforceIntegration";
+import { Check, Copy } from "lucide-react";
+import SalesforceIntegration from "@/components/integrations/SalesforceIntegration";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { cn } from "@/lib/utils";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
 type SettingsPanelProps = {
   onClose?: () => void;
@@ -204,13 +187,6 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
     }
   };
 
-  const getUserInitial = () => {
-    if (user?.email) {
-      return user.email.charAt(0).toUpperCase();
-    }
-    return "?";
-  };
-
   if (!isLoaded) {
     return (
       <div className="min-h-48 flex items-center justify-center text-slate-600">
@@ -220,189 +196,65 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
   }
 
   return (
-    <Card className="relative w-full max-w-2xl overflow-hidden border-slate-200 bg-white shadow-2xl">
-      <CardHeader className="space-y-1 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white pb-5 pr-14">
-        <CardTitle className="text-2xl text-slate-900">Settings</CardTitle>
-      </CardHeader>
+    <div className="w-full rounded-xl border border-slate-200 bg-white text-sm text-slate-900">
+      <header className="border-b border-slate-200 px-5 py-5 pr-14 sm:px-6 sm:pr-14">
+        <h1 className="text-xl font-semibold">Settings</h1>
+      </header>
 
-      <CardContent className="space-y-5 p-4 sm:p-6">
-        {user && <SalesforceSettingsLink key={user.id} />}
-        <Card className="border-slate-200 shadow-sm">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
-                <User className="h-5 w-5" />
-              </div>
-              <div className="space-y-0.5">
-                <CardTitle className="text-lg text-slate-900">Profile</CardTitle>
-              </div>
+      <div className="divide-y divide-slate-200 px-5 sm:px-6">
+        <section aria-labelledby="account-heading" className="space-y-4 py-6">
+          <h2 id="account-heading" className="font-semibold">Account</h2>
+          <div className="space-y-1">
+            <p className="text-slate-500">Email</p>
+            <p className="break-words">{user?.email}</p>
+          </div>
+          <details className="text-slate-500">
+            <summary className="w-fit cursor-pointer text-xs hover:text-slate-900">Account ID</summary>
+            <div className="mt-2 flex items-center gap-2">
+              <code className="min-w-0 break-all text-xs">{user?.id}</code>
+              <Button type="button" variant="ghost" size="icon" onClick={copyUserId}
+                className="h-8 w-8 shrink-0" aria-label={copied ? "Account ID copied" : "Copy account ID"}>
+                {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
+              </Button>
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white">
-                {getUserInitial()}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm text-slate-500">Email</p>
-                <p className="truncate font-medium text-slate-900">
-                  {user?.email}
-                </p>
-              </div>
-            </div>
+          </details>
+        </section>
 
-            <div className="space-y-2">
-              <p className="text-sm text-slate-500">User ID</p>
-              <div className="flex items-center gap-2">
-                <code className="max-w-full truncate rounded-md bg-slate-100 px-2 py-1 font-mono text-sm text-slate-700">
-                  {user?.id}
-                </code>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={copyUserId}
-                  className="h-9 w-9 shrink-0"
-                  title="Copy User ID"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-4 w-4 text-slate-500" />
-                  )}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200 shadow-sm">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-700">
-                <CreditCard className="h-5 w-5" />
-              </div>
-              <div className="space-y-0.5">
-                <CardTitle className="text-lg text-slate-900">
-                  Subscription
-                </CardTitle>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm text-slate-500">Current Plan</p>
-              <Badge
-                variant={
-                  currentPlanLabel === "Team"
-                    ? "default"
-                    : currentPlanLabel === "Admin"
-                      ? "default"
-                    : currentPlanLabel === "Pro (Individual)"
-                      ? "success"
-                      : currentPlanLabel === "Trial"
-                          ? "warning"
-                          : "outline"
-                }
-                className={cn(
-                  currentPlanLabel === "Team" && "bg-blue-600",
-                  currentPlanLabel === "Admin" && "bg-slate-900",
-                  currentPlanLabel === "Pro (Individual)" && "bg-emerald-600"
-                )}
-              >
-                {currentPlanLabel}
-              </Badge>
-            </div>
-
-            {teamInfo?.isOwner && (
-              <p className="text-sm text-slate-500">
-                Seats: {teamInfo.seatsUsed} of {teamInfo.seatCount} claimed
-              </p>
+        <section aria-labelledby="subscription-heading" className="space-y-4 py-6">
+          <h2 id="subscription-heading" className="font-semibold">Subscription</h2>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500">Current plan</span>
+            <span className="font-medium">{currentPlanLabel}</span>
+          </div>
+          {teamInfo?.isOwner && <p className="text-slate-500">{teamInfo.seatsUsed} of {teamInfo.seatCount} seats used</p>}
+          {teamInfo && !teamInfo.isOwner && <p className="text-slate-500">Team: {teamInfo.name}</p>}
+          <div className="flex flex-wrap gap-2">
+            {!teamInfo && hasDisplayPaidAccess && (
+              <Button type="button" variant="outline" size="sm" onClick={handleManageSubscription} disabled={loading}>
+                {loading ? "Opening billing..." : "Manage subscription"}
+              </Button>
             )}
+            {teamInfo?.isOwner && <>
+              <Button asChild variant="outline" size="sm"><Link href="/settings/team">Manage team</Link></Button>
+              <Button type="button" variant="outline" size="sm" onClick={handleManageSubscription} disabled={loading}>
+                {loading ? "Opening billing..." : "Manage billing"}
+              </Button>
+            </>}
+            {teamInfo && !teamInfo.isOwner && <p className="text-slate-500">Your team admin manages your subscription.</p>}
+            {!hasDisplayPaidAccess && <Button asChild size="sm"><Link href="/pricing">Upgrade to Pro</Link></Button>}
+          </div>
+          {error && <p role="alert" className="text-red-700">{error}</p>}
+        </section>
 
-            {teamInfo && !teamInfo.isOwner && (
-              <p className="text-sm text-slate-500">Team: {teamInfo.name}</p>
-            )}
+        {user && <SalesforceIntegration key={user.id} />}
 
-            <div className="flex flex-wrap gap-2">
-              {!teamInfo && hasDisplayPaidAccess && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleManageSubscription}
-                  disabled={loading}
-                >
-                  {loading ? "Loading..." : "Manage Subscription"}
-                </Button>
-              )}
-
-              {teamInfo?.isOwner && (
-                <>
-                  <Button asChild>
-                    <Link href="/settings/team">
-                      <Users size={14} />
-                      Manage Team
-                    </Link>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleManageSubscription}
-                    disabled={loading}
-                  >
-                    {loading ? "Loading..." : "Manage Billing"}
-                  </Button>
-                </>
-              )}
-
-              {teamInfo && !teamInfo.isOwner && (
-                <p className="text-sm text-slate-500">
-                  Contact your team admin to manage subscription.
-                </p>
-              )}
-
-              {!hasDisplayPaidAccess && (
-                <Button asChild>
-                  <Link href="/pricing">
-                    Upgrade to Pro
-                    <ArrowUpRight size={14} />
-                  </Link>
-                </Button>
-              )}
-            </div>
-
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200 shadow-sm">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700">
-                <Mail className="h-5 w-5" />
-              </div>
-              <div className="space-y-0.5">
-                <CardTitle className="text-lg text-slate-900">Support</CardTitle>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-slate-500">
-              Contact us at{" "}
-              <a
-                href="mailto:support@openingsignal.com"
-                className="font-medium text-emerald-700 hover:underline"
-              >
-                support@openingsignal.com
-              </a>
-            </p>
-          </CardContent>
-        </Card>
-      </CardContent>
-    </Card>
+        <section aria-labelledby="support-heading" className="space-y-3 py-6">
+          <h2 id="support-heading" className="font-semibold">Support</h2>
+          <a href="mailto:support@openingsignal.com" className="text-slate-600 underline underline-offset-4 hover:text-slate-900">
+            support@openingsignal.com
+          </a>
+        </section>
+      </div>
+    </div>
   );
 }

@@ -11,7 +11,7 @@ const SettingsPanel = dynamic(() => import("./SettingsPanel"), {
   loading: () => (
     <div
       aria-live="polite"
-      className="flex h-[28rem] w-full max-w-2xl items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 shadow-2xl"
+      className="flex h-[28rem] w-full max-w-2xl items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 shadow-sm"
       role="status"
     >
       Loading settings…
@@ -51,10 +51,10 @@ export default function SettingsModalHost() {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && handleClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[95] bg-slate-950/55 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <Dialog.Overlay className="fixed inset-0 z-[95] bg-slate-950/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <Dialog.Content
           className={cn(
-            "fixed left-1/2 top-1/2 z-[96] w-[calc(100vw-1.5rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 outline-none",
+            "fixed left-1/2 top-1/2 z-[96] w-[calc(100vw-1.5rem)] max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl -translate-x-1/2 -translate-y-1/2 outline-none",
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95"
           )}
           onInteractOutside={handleClose}

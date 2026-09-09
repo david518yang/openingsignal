@@ -2,36 +2,50 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { SalesforceLogo } from "./SalesforceLogo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { salesforceRequest, type SalesforceStatus } from "@/lib/salesforce-api";
 
 export function SalesforceIntegrationView({ status, loading, busy, error, notice, onConnect, onDisconnect, onReload }: {
   status: SalesforceStatus | null; loading: boolean; busy: string | null; error: string; notice?: string;
   onConnect: () => void; onDisconnect: () => void; onReload: () => void;
 }) {
-  if (!status?.featureEnabled) return <p role={error ? "alert" : "status"} className="text-sm text-slate-600">{loading ? "Checking integrations..." : error || "No integrations are available for this account."}</p>;
-  return <Card className="border-slate-200 bg-white shadow-sm">
-    <CardHeader><CardTitle className="flex items-center gap-2 text-lg text-slate-900"><SalesforceLogo className="h-auto w-10" /> Salesforce</CardTitle>
-      <p className="text-sm text-slate-500">Export OpeningSignal leads directly into Salesforce.</p>
-    </CardHeader>
-    <CardContent className="space-y-4">
-      {loading ? <p role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Checking connection...</p> : status && <>
-        {!status.teamAvailable ? <p className="text-sm text-slate-600">Salesforce connects to an OpeningSignal team. <Link className="underline" href="/settings/team">Manage your team</Link> to get started.</p> : <>
-          {status.connected && !status.requiresReconnect && <p role="status" className="flex items-center gap-2 text-sm font-medium text-emerald-700"><Check className="h-4 w-4" /> Salesforce Connected</p>}
-          {status.requiresReconnect && <p className="text-sm text-amber-700">Salesforce authorization expired. Reconnect Salesforce.</p>}
-          {status.canManage ? <div className="flex flex-wrap gap-2">
-            <Button disabled={Boolean(busy)} onClick={onConnect}>{busy === "connect" ? <><Loader2 className="h-4 w-4 animate-spin" /> Connecting...</> : status.connected || status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}</Button>
-            {status.connected && <Button variant="outline" disabled={Boolean(busy)} onClick={onDisconnect}>{busy === "disconnect" ? "Disconnecting..." : "Disconnect"}</Button>}
-          </div> : <p className="text-sm text-slate-500">Your team owner manages the Salesforce connection.</p>}
-        </>}
-      </>}
-      {notice && <p role="status" className="text-sm text-slate-600">{notice}</p>}
-      {error && <div role="alert" className="space-y-2 text-sm text-red-700"><p>{error}</p><Button variant="outline" onClick={onReload} disabled={Boolean(busy)}>Check connection</Button></div>}
-    </CardContent>
-  </Card>;
+  if (!status?.featureEnabled) {
+    if (!error) return null;
+    return <div role="alert" className="space-y-2 py-6 text-sm text-red-700">
+      <p>{error}</p>
+      <Button variant="outline" size="sm" onClick={onReload} disabled={loading}>Retry integrations</Button>
+    </div>;
+  }
+  const connected = status.connected && !status.requiresReconnect;
+  return <section id="integrations" aria-labelledby="integrations-heading" className="space-y-4 py-6 text-sm">
+    <h2 id="integrations-heading" className="font-semibold text-slate-900">Integrations</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SalesforceLogo className="h-auto w-9" />
+        <span className="font-medium text-slate-900">Salesforce</span>
+        {loading ? <span role="status" className="text-xs text-slate-500">Checking connection...</span> : connected ? (
+          <span role="status" aria-label="Salesforce Connected" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-600" />Connected
+          </span>
+        ) : <span className="text-xs text-slate-500">{status.requiresReconnect ? "Reconnect required" : "Not connected"}</span>}
+      </div>
+      {status.teamAvailable && status.canManage && <div className="flex items-center gap-2">
+        {!connected && <Button variant="outline" size="sm" disabled={loading || Boolean(busy)} onClick={onConnect}>
+          {busy === "connect" ? <><Loader2 className="h-4 w-4 animate-spin" /> Connecting...</> : status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}
+        </Button>}
+        {status.connected && <Button variant="ghost" size="sm" className="text-slate-500" disabled={loading || Boolean(busy)} onClick={onDisconnect}>
+          {busy === "disconnect" ? "Disconnecting..." : "Disconnect"}
+        </Button>}
+      </div>}
+    </div>
+    {!status.teamAvailable && <p className="text-slate-500"><Link className="underline" href="/settings/team">Manage your team</Link> to connect Salesforce.</p>}
+    {status.requiresReconnect && <p className="text-amber-700">Salesforce authorization expired. Reconnect to export leads.</p>}
+    {!status.canManage && <p className="text-slate-500">Your team owner manages this connection.</p>}
+    {notice && <p role="status" className="text-slate-500">{notice}</p>}
+    {error && <div role="alert" className="space-y-2 text-red-700"><p>{error}</p><Button variant="outline" size="sm" onClick={onReload} disabled={loading || Boolean(busy)}>Check connection</Button></div>}
+  </section>;
 }
 
 export default function SalesforceIntegration() {
@@ -73,19 +87,4 @@ export default function SalesforceIntegration() {
     finally { locked.current = false; setBusy(null); }
   }
   return <SalesforceIntegrationView status={status} loading={loading} busy={busy} error={error} notice={notice} onConnect={() => void perform("connect")} onDisconnect={() => void perform("disconnect")} onReload={() => void reload()} />;
-}
-
-
-/** The server decides pilot access; a profile tier never grants CRM access. */
-export function SalesforceSettingsLink() {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void salesforceRequest<SalesforceStatus>("status").then(result => {
-      if (active) setEnabled(result.featureEnabled === true);
-    }).catch(() => { if (active) setEnabled(false); });
-    return () => { active = false; };
-  }, []);
-  if (!enabled) return null;
-  return <Link href="/settings/integrations" className="flex items-center justify-between rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-900 hover:bg-slate-50">Integrations <span aria-hidden="true">↗</span></Link>;
 }
