@@ -31,7 +31,7 @@ revoke all on public.team_join_tokens from public, anon, authenticated;
 grant all on public.team_join_tokens to service_role;
 
 -- Caller authenticates the user server-side. Clients cannot invoke this RPC.
-create function public.join_team_with_token(p_user_id uuid, p_email text, p_token text)
+create function public.join_team_with_token(p_user_id text, p_email text, p_token text)
 returns jsonb language plpgsql security invoker set search_path = public, pg_temp as $$
 declare target public.teams; current_team uuid; member_count integer;
 begin
@@ -53,6 +53,6 @@ begin
   on conflict(user_id) do update set team_id=excluded.team_id;
   return jsonb_build_object('id',target.id,'name',target.name);
 end $$;
-revoke all on function public.join_team_with_token(uuid,text,text) from public,anon,authenticated;
-grant execute on function public.join_team_with_token(uuid,text,text) to service_role;
+revoke all on function public.join_team_with_token(text,text,text) from public,anon,authenticated;
+grant execute on function public.join_team_with_token(text,text,text) to service_role;
 commit;
