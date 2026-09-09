@@ -24,16 +24,18 @@ export function SalesforceIntegrationView({ status, loading, busy, error, notice
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <SalesforceLogo className="h-auto w-9" />
-        <span className="font-medium text-slate-900">Salesforce</span>
+        <span className="sr-only">Salesforce</span>
         {loading ? <span role="status" className="text-xs text-slate-500">Checking connection...</span> : connected ? (
           <span role="status" aria-label="Salesforce Connected" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-600" />Connected
           </span>
-        ) : <span className="text-xs text-slate-500">{status.requiresReconnect ? "Reconnect required" : "Not connected"}</span>}
+        ) : <span role="status" aria-label="Salesforce Not connected" className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-slate-400" />Not connected
+        </span>}
       </div>
       {status.teamAvailable && status.canManage && <div className="flex items-center gap-2">
         {!connected && <Button variant="outline" size="sm" disabled={loading || Boolean(busy)} onClick={onConnect}>
-          {busy === "connect" ? <><Loader2 className="h-4 w-4 animate-spin" /> Connecting...</> : status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}
+          {busy === "connect" ? <><Loader2 className="h-4 w-4 animate-spin" /> Connecting...</> : status.requiresReconnect ? "Reconnect" : "Connect"}
         </Button>}
         {status.connected && <Button variant="ghost" size="sm" className="text-slate-500" disabled={loading || Boolean(busy)} onClick={onDisconnect}>
           {busy === "disconnect" ? "Disconnecting..." : "Disconnect"}
@@ -55,25 +57,35 @@ export default function SalesforceIntegration() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const locked = useRef(false);
+  const requestGeneration = useRef(0);
+  const [callbackResult, setCallbackResult] = useState<string | null>(null);
   async function reload() {
+    const generation = ++requestGeneration.current;
     setLoading(true); setError("");
-    try { setStatus(await salesforceRequest<SalesforceStatus>("status")); }
-    catch (e) { setError(e instanceof Error ? e.message : "Unable to check Salesforce."); }
-    finally { setLoading(false); }
+    try {
+      const result = await salesforceRequest<SalesforceStatus>("status");
+      if (generation === requestGeneration.current) setStatus(result);
+    } catch (e) {
+      if (generation === requestGeneration.current) setError(e instanceof Error ? e.message : "Unable to check Salesforce.");
+    } finally {
+      if (generation === requestGeneration.current) setLoading(false);
+    }
   }
   useEffect(() => {
+    const requests = requestGeneration;
     const url = new URL(window.location.href);
     const result = url.searchParams.get("salesforce");
     if (result) {
-      setNotice(result === "connected" ? "Salesforce connection saved." : "Salesforce connection did not complete. Please try connecting again.");
+      setCallbackResult(result);
       url.searchParams.delete("salesforce");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
     void reload();
+    return () => { requests.current++; };
   }, []);
   async function perform(action: "connect" | "disconnect") {
     if (locked.current) return;
-    locked.current = true; setBusy(action); setError(""); setNotice("");
+    locked.current = true; setBusy(action); setError(""); setNotice(""); setCallbackResult(null);
     try {
       if (action === "connect") {
         const { authorizationUrl } = await salesforceRequest<{ authorizationUrl: string }>("connect");
@@ -86,5 +98,12 @@ export default function SalesforceIntegration() {
     } catch (e) { setError(e instanceof Error ? e.message : "Salesforce is unavailable."); }
     finally { locked.current = false; setBusy(null); }
   }
-  return <SalesforceIntegrationView status={status} loading={loading} busy={busy} error={error} notice={notice} onConnect={() => void perform("connect")} onDisconnect={() => void perform("disconnect")} onReload={() => void reload()} />;
+  const confirmed = status?.connected && !status.requiresReconnect;
+  const callbackNotice = callbackResult === "connected"
+    ? (!loading && !error && confirmed ? "Salesforce connection saved." : "")
+    : callbackResult ? "Salesforce connection did not complete. Please try connecting again." : "";
+  const verificationError = callbackResult === "connected" && !loading && status?.featureEnabled && !confirmed
+    ? "Salesforce returned successfully, but the connection could not be verified. Check the connection status before trying again."
+    : "";
+  return <SalesforceIntegrationView status={status} loading={loading} busy={busy} error={error || verificationError} notice={notice || callbackNotice} onConnect={() => void perform("connect")} onDisconnect={() => void perform("disconnect")} onReload={() => void reload()} />;
 }

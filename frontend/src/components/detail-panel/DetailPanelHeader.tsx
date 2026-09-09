@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { PipelineStage } from "@/types/pipeline";
@@ -41,6 +41,7 @@ interface DetailPanelHeaderProps {
   hydrationError: string | null;
   onRetryHydration?: () => void;
   hasPhotoHero?: boolean;
+  extraAction?: ReactNode;
 }
 
 function getZoningMeta(restaurant: Restaurant): {
@@ -132,6 +133,7 @@ export function DetailPanelHeader({
   hydrationError,
   onRetryHydration,
   hasPhotoHero = false,
+  extraAction,
 }: DetailPanelHeaderProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
@@ -332,14 +334,14 @@ export function DetailPanelHeader({
       )}
 
       {/* Row 4: Status left, actions right */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex min-w-0 flex-1 basis-28 items-center gap-1.5">
           {showOpeningPill && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <div
                   className={cn(
-                    "inline-flex min-w-0 cursor-default items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                    "inline-flex h-6 min-w-0 cursor-default items-center gap-1 rounded-md border border-transparent px-2 text-[11px] font-medium",
                     OPENING_PILL_STYLES[openingPill.status]
                   )}
                 >
@@ -364,7 +366,7 @@ export function DetailPanelHeader({
           )}
         </div>
 
-        <div className="ml-auto flex flex-shrink-0 items-center justify-end gap-1.5">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -394,11 +396,14 @@ export function DetailPanelHeader({
             <span>{saveButtonLabel}</span>
           </button>
 
+          {extraAction}
+
           <PipelineStageBadge
             stage={restaurant.pipeline_stage}
             onChange={handlePipelineChange}
             disabled={isUpdating}
             size="sm"
+            controlClassName="h-6 border px-2 py-0 text-[11px] shadow-none"
           />
         </div>
       </div>

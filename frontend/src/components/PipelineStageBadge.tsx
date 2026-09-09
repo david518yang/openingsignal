@@ -22,6 +22,7 @@ interface PipelineStageBadgeProps {
   disabled?: boolean;
   size?: "sm" | "md" | "lg";
   className?: string;
+  controlClassName?: string;
 }
 
 export function PipelineStageBadge({
@@ -30,6 +31,7 @@ export function PipelineStageBadge({
   disabled = false,
   size = "sm",
   className,
+  controlClassName,
 }: PipelineStageBadgeProps) {
   const [isOpen, setIsOpen] = useState(false);
   const config = getPipelineStageConfig(stage);
@@ -51,7 +53,8 @@ export function PipelineStageBadge({
     sizes[size].badge,
     config.bgColor,
     config.color,
-    config.borderColor
+    config.borderColor,
+    controlClassName
   );
 
   if (!isEditable) {

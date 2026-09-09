@@ -180,9 +180,8 @@ export function RestaurantDetailPanel({
           hydrationError={hydrationError}
           onRetryHydration={onRetryHydration}
           hasPhotoHero={hasPhotoHero}
+          extraAction={isOpen ? <SalesforceExportButton key={String(restaurant.id)} leadId={String(restaurant.id)} inline /> : undefined}
         />
-
-        {isOpen && <SalesforceExportButton key={String(restaurant.id)} leadId={String(restaurant.id)} />}
 
         <ScrollArea
           ref={scrollRef}

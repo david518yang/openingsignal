@@ -15,14 +15,15 @@ function lead(status: SalesforceStatus, overrides = {}) {
   return renderToStaticMarkup(<SalesforceExportView status={status} loading={false} exporting={false} error="" onExport={noop} onCheck={noop} {...overrides} />);
 }
 test('inline integration shows logo and connected pill; owner can connect and disconnect', () => {
-  assert.match(integration({ ...connected, connected: false }), /Connect Salesforce/);
+  assert.match(integration({ ...connected, connected: false }), />Connect<\/button>/);
+  assert.match(integration({ ...connected, connected: false }), /Salesforce Not connected/);
   const html = integration(connected);
   assert.match(html, /Salesforce Connected/);
   assert.match(html, /aria-label="Salesforce Connected"/);
   assert.match(html, />Connected<\/span>/);
   assert.match(html, /<svg/);
   assert.doesNotMatch(html, /href="\/settings\/integrations"/);
-  assert.match(integration({ ...connected, requiresReconnect: true }), /Reconnect Salesforce/);
+  assert.match(integration({ ...connected, requiresReconnect: true }), />Reconnect<\/button>/);
   assert.match(html, /Disconnect/);
 });
 test('team member cannot manage and no-team has setup link', () => {
