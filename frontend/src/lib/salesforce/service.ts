@@ -7,6 +7,7 @@ import {
   instanceUrl,
   leadPayload,
   pkce,
+  pilotAllows,
   recordUrl,
   type SalesforceConfig,
 } from "./core";
@@ -16,6 +17,7 @@ export type TeamContext = {
   teamId: string;
   userId: string;
   canManage: boolean;
+  pilotAdmin?: boolean;
 };
 export function exportMetadata(row: ExportRow | null) {
   if (!row || row.status === "failed") return null;
@@ -38,6 +40,8 @@ export function connectionMetadata(
   row: ExportRow | null,
 ) {
   return {
+    featureEnabled: true,
+    pilotAdmin: context.pilotAdmin === true,
     connected: connection?.status === "connected",
     canManage: context.canManage,
     teamAvailable: true,
@@ -116,6 +120,13 @@ export class SalesforceService {
         "invalid_state",
         "Salesforce connection expired. Please connect again.",
       );
+    if (!pilotAllows(this.settings.pilot, saved.user_id, saved.team_id)) {
+      throw new CrmError(
+        "feature_unavailable",
+        "Salesforce is available only to configured pilot admins.",
+        403,
+      );
+    }
     if (!(await this.store.owner(saved.team_id, saved.user_id)))
       throw new CrmError(
         "forbidden",

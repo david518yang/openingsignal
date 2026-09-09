@@ -5,7 +5,7 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
-import { canonicalLead } from "./lead";
+import { canonicalLead, leadAccessForContext } from "./lead";
 import { config, CrmError, exportLeadId } from "./core";
 import { SalesforceService, connectionMetadata } from "./service";
 import { SupabaseStore } from "./store";
@@ -60,6 +60,8 @@ export async function handleSalesforce(
     if (!context) {
       if (action === "status")
         return json({
+          featureEnabled: false,
+          pilotAdmin: false,
           connected: false,
           canManage: false,
           teamAvailable: false,
@@ -67,20 +69,21 @@ export async function handleSalesforce(
           export: null,
         });
       throw new CrmError(
-        "no_team",
-        "Salesforce export requires an OpeningSignal team. Contact your team owner.",
+        "feature_unavailable",
+        "Salesforce is available only to configured pilot admins.",
         403,
       );
     }
+    const requireLeadAccess = leadAccessForContext(
+      context,
+      createServerClient,
+      requireRestaurantMapAccess,
+    );
     const store = new SupabaseStore(createServiceRoleClient());
     if (action === "status") {
       const leadId = request.nextUrl.searchParams.get("leadId");
       if (leadId) {
-        const loaded = await canonicalLead(
-          request,
-          leadId,
-          requireRestaurantMapAccess,
-        );
+        const loaded = await canonicalLead(request, leadId, requireLeadAccess);
         if (loaded.response) return loaded.response;
       }
       const connection = await store.connection(context.teamId);
@@ -118,7 +121,7 @@ export async function handleSalesforce(
     const loaded = await canonicalLead(
       request,
       exportLeadId(body),
-      requireRestaurantMapAccess,
+      requireLeadAccess,
     );
     if (loaded.response) return loaded.response;
     const result = await service.export(context, loaded.lead!, loaded.website);

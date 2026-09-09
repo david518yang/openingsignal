@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   config,
+  pilotConfig,
   CrmError,
   exportLeadId,
   decrypt,
@@ -20,11 +21,15 @@ import {
   connectionMetadata,
 } from "./service";
 import { authenticatedTeam } from "./access";
-import { canonicalLead } from "./lead";
+import { canonicalLead, leadAccessForContext } from "./lead";
 import type { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import type { Connection, ExportRow, OAuthState, Store } from "./store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 const settings: SalesforceConfig = {
+  pilot: {
+    adminUserIds: ["dddddddd-dddd-dddd-dddd-dddddddddddd"],
+    teamId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  },
   clientId: "client",
   clientSecret: "secret",
   redirectUri: "http://localhost:3000/api/integrations/salesforce/callback",
@@ -35,7 +40,8 @@ const settings: SalesforceConfig = {
 };
 const context = {
   teamId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-  userId: "owner",
+  userId: "dddddddd-dddd-dddd-dddd-dddddddddddd",
+  pilotAdmin: true,
   canManage: true,
 };
 const lead = {
@@ -564,48 +570,135 @@ test("all integration actions require authenticated bearer identity", async () =
     rejectsCode("unauthorized"),
   );
 });
-test("owner permission comes from teams owner_id; browser organization is ignored", async () => {
-  const f = authFactories({ id: "owner" }, [
-    { id: context.teamId, owner_id: "owner" },
+test("pilot owner uses fixed configured team, ignoring browser organization and paid tier", async () => {
+  const f = authFactories({ id: context.userId }, [
+    { id: context.teamId, owner_id: context.userId },
   ]);
   const actual = await authenticatedTeam(
     new Request("http://localhost?organization_id=attacker", {
       headers: { authorization: "Bearer valid" },
     }),
     f,
+    settings.pilot,
   );
   assert.deepEqual(actual, context);
-  assert.deepEqual(f.filters[0], ["teams", "owner_id", "owner"]);
-});
-test("member team is loaded from protected profile and member cannot manage", async () => {
-  const f = authFactories({ id: "member" }, [
-    null,
-    { team_id: context.teamId },
-    { id: context.teamId, owner_id: "owner" },
+  assert.deepEqual(f.filters, [
+    ["teams", "id", context.teamId],
+    ["teams", "owner_id", context.userId],
   ]);
-  const actual = await authenticatedTeam(
-    new Request("http://localhost", {
-      headers: { authorization: "Bearer valid" },
-    }),
-    f,
-  );
-  assert.deepEqual(actual, {
-    teamId: context.teamId,
-    userId: "member",
-    canManage: false,
-  });
 });
-test("account with no team never creates implicit organization", async () => {
-  const f = authFactories({ id: "solo" }, [null, { team_id: null }]);
+test("ordinary team owners and members are disabled before privileged database lookup", async () => {
+  for (const id of ["member", "owner", "solo"]) {
+    const f = authFactories({ id }, [{ id: context.teamId, owner_id: id }]);
+    assert.equal(
+      await authenticatedTeam(
+        new Request("http://localhost", {
+          headers: { authorization: "Bearer valid" },
+        }),
+        f,
+        settings.pilot,
+      ),
+      null,
+    );
+    assert.deepEqual(f.filters, []);
+  }
+});
+test("empty deployment allowlist disables the pilot even for a team owner", async () => {
+  const f = authFactories({ id: context.userId }, [
+    { id: context.teamId, owner_id: context.userId },
+  ]);
   assert.equal(
     await authenticatedTeam(
       new Request("http://localhost", {
         headers: { authorization: "Bearer valid" },
       }),
       f,
+      pilotConfig({}),
     ),
     null,
   );
+});
+test("allowed admin cannot use an unconfigured or differently owned pilot team", async () => {
+  const request = new Request("http://localhost", {
+    headers: { authorization: "Bearer valid" },
+  });
+  await assert.rejects(
+    authenticatedTeam(request, authFactories({ id: context.userId }), {
+      adminUserIds: [context.userId],
+    }),
+    rejectsCode("pilot_not_configured"),
+  );
+  await assert.rejects(
+    authenticatedTeam(
+      request,
+      authFactories({ id: context.userId }, [
+        { id: context.teamId, owner_id: "another" },
+      ]),
+      settings.pilot,
+    ),
+    rejectsCode("pilot_not_configured"),
+  );
+});
+test("pilot configuration only accepts explicit UUIDs", () => {
+  assert.throws(
+    () => pilotConfig({ SALESFORCE_ADMIN_USER_IDS: "admin" }),
+    rejectsCode("pilot_not_configured"),
+  );
+  assert.throws(
+    () => pilotConfig({ SALESFORCE_PILOT_TEAM_ID: "all" }),
+    rejectsCode("pilot_not_configured"),
+  );
+  assert.deepEqual(
+    pilotConfig({
+      SALESFORCE_ADMIN_USER_IDS: context.userId,
+      SALESFORCE_PILOT_TEAM_ID: context.teamId,
+    }),
+    settings.pilot,
+  );
+});
+test("OAuth callback rechecks removal from pilot allowlist before exchanging code", async () => {
+  const { service, store, http } = setup(response(tokens));
+  const start = await service.connect(context);
+  const removed = new SalesforceService(
+    store,
+    { ...settings, pilot: { adminUserIds: [], teamId: context.teamId } },
+    new SalesforceClient(settings, http.fetcher),
+  );
+  await assert.rejects(
+    removed.callback(
+      new URL(start.authorizationUrl).searchParams.get("state"),
+      start.browser,
+      "code",
+      false,
+    ),
+    rejectsCode("feature_unavailable"),
+  );
+  assert.equal(http.calls.length, 0);
+});
+test("OAuth callback rejects a reconfigured pilot team", async () => {
+  const { service, store, http } = setup(response(tokens));
+  const start = await service.connect(context);
+  const changed = new SalesforceService(
+    store,
+    {
+      ...settings,
+      pilot: {
+        ...settings.pilot,
+        teamId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      },
+    },
+    new SalesforceClient(settings, http.fetcher),
+  );
+  await assert.rejects(
+    changed.callback(
+      new URL(start.authorizationUrl).searchParams.get("state"),
+      start.browser,
+      "code",
+      false,
+    ),
+    rejectsCode("feature_unavailable"),
+  );
+  assert.equal(http.calls.length, 0);
 });
 
 function leadAccess(row: unknown) {
@@ -712,6 +805,8 @@ test("status response uses explicit safe metadata and excludes all tokens", () =
   const store = new MemoryStore().connect();
   const status = connectionMetadata(context, store.current, null);
   assert.deepEqual(status, {
+    featureEnabled: true,
+    pilotAdmin: true,
     connected: true,
     canManage: true,
     teamAvailable: true,
@@ -721,4 +816,65 @@ test("status response uses explicit safe metadata and excludes all tokens", () =
   });
   assert.ok(!JSON.stringify(status).includes("encrypted"));
   assert.ok(!JSON.stringify(status).includes("secret"));
+});
+
+test("verified pilot admin reads canonical leads without a paid plan using only user RLS", async () => {
+  const f = leadAccess(lead);
+  const userDb = (
+    (await f.access(new Request("http://localhost"))) as {
+      ok: true;
+      supabase: SupabaseClient;
+    }
+  ).supabase;
+  let mapChecks = 0;
+  const requireMap = (async () => {
+    mapChecks++;
+    throw new Error("paid gate must not run for pilot admin");
+  }) as typeof requireRestaurantMapAccess;
+  const seen: string[] = [];
+  const access = leadAccessForContext(
+    context,
+    (token) => {
+      seen.push(token);
+      return userDb;
+    },
+    requireMap,
+  );
+  const result = await canonicalLead(
+    new Request("http://localhost", {
+      headers: { authorization: "Bearer verified-user-token" },
+    }),
+    lead.id,
+    access,
+  );
+  assert.equal(result.lead, lead);
+  assert.equal(mapChecks, 0);
+  assert.deepEqual(seen, ["verified-user-token"]);
+  assert.deepEqual(f.calls.slice(0, 3), [
+    "restaurants_prod",
+    ["id", lead.id],
+    ["display_eligible", true],
+  ]);
+});
+test("nonpilot context cannot bypass existing paid map gate", async () => {
+  const denied = new Response("denied", { status: 403 });
+  let mapChecks = 0;
+  const requireMap = (async () => {
+    mapChecks++;
+    return { ok: false, response: denied };
+  }) as unknown as typeof requireRestaurantMapAccess;
+  const access = leadAccessForContext(
+    { ...context, pilotAdmin: false },
+    () => {
+      throw Error("no privileged bypass");
+    },
+    requireMap,
+  );
+  const result = await canonicalLead(
+    new Request("http://localhost"),
+    lead.id,
+    access,
+  );
+  assert.equal(result.response, denied);
+  assert.equal(mapChecks, 1);
 });

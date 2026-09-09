@@ -13,7 +13,41 @@ export class CrmError extends Error {
     super(message);
   }
 }
+export type SalesforcePilot = { adminUserIds: string[]; teamId?: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function pilotConfig(
+  env: Record<string, string | undefined> = process.env,
+): SalesforcePilot {
+  const adminUserIds = (env.SALESFORCE_ADMIN_USER_IDS || "")
+    .split(",")
+    .map((id) => id.trim().toLowerCase())
+    .filter(Boolean);
+  const teamId = env.SALESFORCE_PILOT_TEAM_ID?.trim().toLowerCase();
+  if (
+    adminUserIds.some((id) => !UUID.test(id)) ||
+    (teamId && !UUID.test(teamId))
+  ) {
+    throw new CrmError(
+      "pilot_not_configured",
+      "Salesforce admin pilot configuration is invalid.",
+      503,
+    );
+  }
+  return { adminUserIds, teamId };
+}
+export function pilotAllows(
+  pilot: SalesforcePilot,
+  userId: string,
+  teamId: string,
+) {
+  return Boolean(
+    pilot.teamId &&
+    pilot.teamId === teamId &&
+    pilot.adminUserIds.includes(userId.toLowerCase()),
+  );
+}
 export type SalesforceConfig = {
+  pilot: SalesforcePilot;
   clientId: string;
   clientSecret: string;
   redirectUri: string;
@@ -106,6 +140,7 @@ export function config(
       503,
     );
   return {
+    pilot: pilotConfig(env),
     clientId: required("SALESFORCE_CLIENT_ID"),
     clientSecret: required("SALESFORCE_CLIENT_SECRET"),
     redirectUri: redirect.href,
