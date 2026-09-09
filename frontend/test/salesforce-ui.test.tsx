@@ -14,11 +14,15 @@ function integration(status: SalesforceStatus, overrides = {}) {
 function lead(status: SalesforceStatus, overrides = {}) {
   return renderToStaticMarkup(<SalesforceExportView status={status} loading={false} exporting={false} error="" onExport={noop} onCheck={noop} {...overrides} />);
 }
-test('team owner can connect; connected owner can reconnect and disconnect', () => {
+test('inline integration shows logo and connected pill; owner can connect and disconnect', () => {
   assert.match(integration({ ...connected, connected: false }), /Connect Salesforce/);
   const html = integration(connected);
   assert.match(html, /Salesforce Connected/);
-  assert.match(html, /Reconnect Salesforce/);
+  assert.match(html, /aria-label="Salesforce Connected"/);
+  assert.match(html, />Connected<\/span>/);
+  assert.match(html, /<svg/);
+  assert.doesNotMatch(html, /href="\/settings\/integrations"/);
+  assert.match(integration({ ...connected, requiresReconnect: true }), /Reconnect Salesforce/);
   assert.match(html, /Disconnect/);
 });
 test('team member cannot manage and no-team has setup link', () => {
@@ -28,11 +32,12 @@ test('team member cannot manage and no-team has setup link', () => {
 });
 test('connection loading, connecting and safe error states', () => {
   assert.match(integration(connected, { loading: true }), /Checking connection/);
-  assert.match(integration(connected, { busy: 'connect' }), /Connecting/);
+  assert.match(integration({ ...connected, connected: false }, { busy: 'connect' }), /Connecting/);
   assert.match(integration(connected, { error: 'Unable to connect.' }), /role="alert"/);
 });
 test('export initial, loading and in-flight presentation', () => {
-  assert.match(lead(connected), /Export to Salesforce/);
+  assert.match(lead(connected), /aria-label="Export to Salesforce"/);
+  assert.match(lead(connected), / Export<\/button>/);
   assert.match(lead(connected, { loading: true }), /disabled=""[^>]*>Checking Salesforce/);
   assert.match(lead(connected, { exporting: true }), /Exporting/);
   assert.match(lead(connected, { exporting: true }), /disabled=""/);
@@ -68,4 +73,16 @@ test('ordinary accounts never see Salesforce controls even with a paid team prof
   const hidden = { ...connected, featureEnabled: false };
   assert.doesNotMatch(integration(hidden), /Salesforce|Connect|Disconnect/);
   assert.equal(lead(hidden), '');
+});
+
+test('legacy integrations URL preserves OAuth outcome and returns to inline settings', async () => {
+  const { default: IntegrationsPage } = await import('../src/app/settings/integrations/page');
+  for (const result of ['connected', 'invalid_state']) {
+    assert.throws(() => IntegrationsPage({ searchParams: { salesforce: result } }), (error: unknown) => {
+      return error instanceof Error && 'digest' in error && String(error.digest).includes(`/settings?salesforce=${result}#integrations`);
+    });
+  }
+  assert.throws(() => IntegrationsPage({ searchParams: {} }), (error: unknown) => {
+    return error instanceof Error && 'digest' in error && String(error.digest).includes('/settings#integrations');
+  });
 });

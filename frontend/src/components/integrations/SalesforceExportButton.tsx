@@ -14,10 +14,10 @@ export function SalesforceExportView({ status, loading, exporting, error, blocke
   const exported = status?.export?.status === "exported";
   const uncertain = blocked || status?.export?.status === "pending" || status?.export?.status === "uncertain";
   const recordUrl = safeSalesforceRecordUrl(status?.export?.recordUrl);
-  return <div className="space-y-2 border-b border-slate-100 px-4 py-3 text-sm">
+  return <div className="space-y-1.5 border-b border-slate-100 px-4 py-2 text-sm">
     {exported ? <div className="flex flex-wrap items-center gap-2"><span role="status" className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><SalesforceLogo /> <Check className="h-4 w-4" /> Exported to Salesforce</span>{recordUrl && <a href={recordUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 underline">View in Salesforce <ExternalLink className="h-3 w-3" /></a>}</div> : uncertain ? <p role="status" className="text-amber-700">Export needs verification. Check Salesforce or contact your team owner before trying again.</p> : <>
-      <Button variant="outline" size="sm" disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-8" /> Export to Salesforce</>}</Button>
-      {!loading && status && (!status.connected || status.requiresReconnect) && <p className="text-xs text-slate-500"><Link className="underline" href="/settings/integrations">{status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}</Link> before exporting leads.</p>}
+      <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2" aria-label={loading ? "Checking Salesforce" : exporting ? "Exporting..." : "Export to Salesforce"} disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-7" /> Export</>}</Button>
+      {!loading && status && (!status.connected || status.requiresReconnect) && <p className="text-xs text-slate-500"><Link className="underline" href="/settings#integrations">{status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}</Link> before exporting leads.</p>}
     </>}
     {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     {(uncertain || error) && <Button variant="ghost" size="sm" disabled={loading || exporting} onClick={onCheck}>Check export status</Button>}
