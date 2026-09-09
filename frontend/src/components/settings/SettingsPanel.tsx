@@ -225,6 +225,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
       </CardHeader>
 
       <CardContent className="space-y-5 p-4 sm:p-6">
+        <Link href="/settings/integrations" className="flex items-center justify-between rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-900 hover:bg-slate-50">Integrations <ArrowUpRight className="h-4 w-4" /></Link>
         <Card className="border-slate-200 shadow-sm">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-3">

@@ -9,6 +9,7 @@ import {
 } from "@/lib/contact-enrichment-access";
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
+import SalesforceExportButton from "@/components/integrations/SalesforceExportButton";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
 import { AiAnalysisSection } from "./detail-panel/AiAnalysisSection";
 import { RestaurantTimeline } from "./RestaurantTimeline";
@@ -180,6 +181,8 @@ export function RestaurantDetailPanel({
           onRetryHydration={onRetryHydration}
           hasPhotoHero={hasPhotoHero}
         />
+
+        {isOpen && <SalesforceExportButton key={String(restaurant.id)} leadId={String(restaurant.id)} />}
 
         <ScrollArea
           ref={scrollRef}

@@ -20,7 +20,8 @@
     "capture:referrals": "node --import tsx scripts/capture-referral-screenshots.mjs",
     "backfill:restaurant-signals": "node scripts/backfill-restaurant-signals.mjs",
     "optimize:images": "node scripts/optimize-public-images.mjs",
-    "compare:lighthouse": "node scripts/compare-lighthouse.mjs"
+    "compare:lighthouse": "node scripts/compare-lighthouse.mjs",
+    "test:salesforce-ui": "node --import tsx --test test/salesforce-ui.test.tsx"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",
