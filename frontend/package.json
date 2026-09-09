@@ -21,7 +21,10 @@
     "backfill:restaurant-signals": "node scripts/backfill-restaurant-signals.mjs",
     "optimize:images": "node scripts/optimize-public-images.mjs",
     "compare:lighthouse": "node scripts/compare-lighthouse.mjs",
-    "test:salesforce-ui": "node --import tsx --test test/salesforce-ui.test.tsx"
+    "test:salesforce-ui": "node --import tsx --test test/salesforce-ui.test.tsx",
+    "test:salesforce-routes": "node scripts/test-salesforce-routes.cjs",
+    "test:salesforce-browser": "node scripts/test-salesforce-browser.cjs",
+    "test:salesforce-callback": "node --test ../deploy/salesforce-callback/worker.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",

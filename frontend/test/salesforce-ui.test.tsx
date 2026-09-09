@@ -6,7 +6,7 @@ import { SalesforceIntegrationView } from '../src/components/integrations/Salesf
 import { SalesforceExportView } from '../src/components/integrations/SalesforceExportButton';
 import { safeSalesforceRecordUrl, type SalesforceStatus } from '../src/lib/salesforce-api';
 
-const connected: SalesforceStatus = { connected: true, canManage: true, teamAvailable: true, requiresReconnect: false };
+const connected: SalesforceStatus = { featureEnabled: true, pilotAdmin: true, connected: true, canManage: true, teamAvailable: true, requiresReconnect: false };
 const noop = () => {};
 function integration(status: SalesforceStatus, overrides = {}) {
   return renderToStaticMarkup(<SalesforceIntegrationView status={status} loading={false} busy={null} error="" onConnect={noop} onDisconnect={noop} onReload={noop} {...overrides} />);
@@ -61,4 +61,11 @@ test('reconnect and error states remain actionable', () => {
 test('record URLs never allow credentials, tokens, arbitrary domains or script schemes', () => {
   for (const value of ['javascript:alert(1)', 'https://evil.com/00Q000000000001AAA', 'https://salesforce.com.evil.com/00Q000000000001AAA', 'https://user:pass@org.salesforce.com/00Q000000000001AAA', 'https://org.salesforce.com/00Q000000000001AAA?token=secret']) assert.equal(safeSalesforceRecordUrl(value), undefined);
   assert.ok(safeSalesforceRecordUrl('https://org.my.salesforce.com/lightning/r/Lead/00Q000000000001AAA/view'));
+});
+
+
+test('ordinary accounts never see Salesforce controls even with a paid team profile', () => {
+  const hidden = { ...connected, featureEnabled: false };
+  assert.doesNotMatch(integration(hidden), /Salesforce|Connect|Disconnect/);
+  assert.equal(lead(hidden), '');
 });

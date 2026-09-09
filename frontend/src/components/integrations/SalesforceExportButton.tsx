@@ -9,7 +9,7 @@ import { safeSalesforceRecordUrl, salesforceRequest, SalesforceRequestError, typ
 export function SalesforceExportView({ status, loading, exporting, error, blocked, onExport, onCheck }: {
   status: SalesforceStatus | null; loading: boolean; exporting: boolean; error: string; blocked?: boolean; onExport: () => void; onCheck: () => void;
 }) {
-  if (!loading && !error && !status?.teamAvailable) return null;
+  if (!status?.featureEnabled || !status.teamAvailable) return null;
   const exported = status?.export?.status === "exported";
   const uncertain = blocked || status?.export?.status === "pending" || status?.export?.status === "uncertain";
   const recordUrl = safeSalesforceRecordUrl(status?.export?.recordUrl);

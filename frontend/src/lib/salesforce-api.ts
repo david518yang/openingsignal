@@ -7,6 +7,8 @@ export type SalesforceExport = {
   alreadyExported?: boolean;
 };
 export type SalesforceStatus = {
+  featureEnabled: boolean;
+  pilotAdmin?: boolean;
   connected: boolean;
   canManage: boolean;
   teamAvailable: boolean;

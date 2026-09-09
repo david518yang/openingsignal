@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
-import { getTeamInviteToken } from "@/lib/team-invitations";
+import { randomBytes } from "crypto";
 
 export const runtime = "nodejs";
 
@@ -44,17 +44,37 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const newInviteCode = await getTeamInviteToken(team.id, true);
+    // Generate new invite code
+    const newInviteCode = randomBytes(8).toString("hex");
+
+    // Update team with new invite code
+    const { data: updatedTeam, error: updateError } = await supabase
+      .from("teams")
+      .update({
+        invite_code: newInviteCode,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", team.id)
+      .select("invite_code")
+      .single();
+
+    if (updateError) {
+      console.error("Error regenerating invite code:", updateError);
+      return NextResponse.json(
+        { error: "Failed to regenerate invite code" },
+        { status: 500 }
+      );
+    }
 
     // Build new invite URL
     const origin = process.env.NEXT_PUBLIC_APP_URL || req.headers.get("origin") || req.nextUrl.origin;
-    const inviteUrl = `${origin}/team/join/${newInviteCode}`;
+    const inviteUrl = `${origin}/team/join/${updatedTeam.invite_code}`;
 
     console.log(`Regenerated invite code for team ${team.id}`);
 
     return NextResponse.json({
       success: true,
-      inviteCode: newInviteCode,
+      inviteCode: updatedTeam.invite_code,
       inviteUrl,
     });
   } catch (error) {

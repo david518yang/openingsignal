@@ -11,6 +11,7 @@ export function SalesforceIntegrationView({ status, loading, busy, error, notice
   status: SalesforceStatus | null; loading: boolean; busy: string | null; error: string; notice?: string;
   onConnect: () => void; onDisconnect: () => void; onReload: () => void;
 }) {
+  if (!status?.featureEnabled) return <p role={error ? "alert" : "status"} className="text-sm text-slate-600">{loading ? "Checking integrations..." : error || "No integrations are available for this account."}</p>;
   return <Card className="border-slate-200 bg-white shadow-sm">
     <CardHeader><CardTitle className="text-lg text-slate-900">Salesforce</CardTitle>
       <p className="text-sm text-slate-500">Export OpeningSignal leads directly into Salesforce.</p>
@@ -71,4 +72,19 @@ export default function SalesforceIntegration() {
     finally { locked.current = false; setBusy(null); }
   }
   return <SalesforceIntegrationView status={status} loading={loading} busy={busy} error={error} notice={notice} onConnect={() => void perform("connect")} onDisconnect={() => void perform("disconnect")} onReload={() => void reload()} />;
+}
+
+
+/** The server decides pilot access; a profile tier never grants CRM access. */
+export function SalesforceSettingsLink() {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void salesforceRequest<SalesforceStatus>("status").then(result => {
+      if (active) setEnabled(result.featureEnabled === true);
+    }).catch(() => { if (active) setEnabled(false); });
+    return () => { active = false; };
+  }, []);
+  if (!enabled) return null;
+  return <Link href="/settings/integrations" className="flex items-center justify-between rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-900 hover:bg-slate-50">Integrations <span aria-hidden="true">↗</span></Link>;
 }

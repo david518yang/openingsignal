@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { createServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -57,8 +57,7 @@ export async function DELETE(
     }
 
     // Check if member belongs to this team
-    const admin = createServiceRoleClient();
-    const { data: memberProfile } = await admin
+    const { data: memberProfile } = await supabase
       .from("profiles")
       .select("user_id, team_id")
       .eq("user_id", memberUserId)
@@ -73,11 +72,10 @@ export async function DELETE(
     }
 
     // Remove member from team
-    const { error: updateError } = await admin
+    const { error: updateError } = await supabase
       .from("profiles")
       .update({ team_id: null })
-      .eq("user_id", memberUserId)
-      .eq("team_id", team.id);
+      .eq("user_id", memberUserId);
 
     if (updateError) {
       console.error("Error removing team member:", updateError);

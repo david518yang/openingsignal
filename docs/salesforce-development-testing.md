@@ -1,192 +1,180 @@
-# Salesforce Developer Edition test
+# Salesforce admin pilot: test from your Mac, run on the server
 
-This integration runs in the **Next.js server in the frontend repository**, alongside the existing customer APIs. The Python backend is the ingestion pipeline and is not needed for CRM OAuth/export. Salesforce credentials and encrypted tokens stay on the server. V1 requires an existing OpeningSignal team: its owner connects, and members with restaurant-map access export. There is no additional Salesforce billing gate.
+You do **not** need the repository on your Mac. The customer app and its API run together in Next.js; your Mac only needs a browser. The Python backend is the ingestion pipeline and is not part of CRM OAuth. The recommended milestone is: merge the reviewed PR, configure/deploy the admin pilot, then use the normal OpeningSignal website from your Mac.
 
-## 1. Find your existing External Client App credentials
+## Access before a Teams product exists
 
-In Salesforce Setup → External Client App Manager, open **openingsignal crm integration** (API name `openingsignal_crm_integration`). Open its settings/view and **Consumer Key and Secret / Manage Consumer Details** (Salesforce may request identity verification). Copy the Consumer Key (client ID) and Consumer Secret into the local server environment, never a chat, commit, browser variable, or screenshot.
+Salesforce is disabled unless the server explicitly lists the signed-in Supabase user UUID in `SALESFORCE_ADMIN_USER_IDS`. It also requires `SALESFORCE_PILOT_TEAM_ID` to identify a private team owned by that user. `profiles.tier`, subscription status, and browser-supplied team IDs do not grant CRM access. Ordinary users see neither the Salesforce action nor the Integrations settings link, even if they have a team or an `admin` profile value.
 
-## 2. Register exact callback URLs
+The private pilot team is only a connection ownership container. It does not create a paid plan, change a subscription, consume a Salesforce license on OpeningSignal, or require a new pricing tier. One fixed team currently has one owning pilot admin. Listing more UUIDs does not grant ownership of that team to other users.
 
-For local testing add this callback in the app OAuth settings:
+When a real Teams/license product exists, add a verified server-side entitlement and trustworthy team membership check before enabling customers. Do not remove the allowlist and trust the old writable profile team/tier fields. Existing team invitation routes and billing behavior remain unchanged in this pilot PR.
 
-```
-http://localhost:3000/api/integrations/salesforce/callback
-```
+## 1. Salesforce External Client App
 
-Keep the production URL you already registered:
+Use your existing **openingsignal crm integration**, API name `openingsignal_crm_integration`.
+
+In Salesforce Setup → External Client App Manager → open the app → Consumer Key and Secret / Manage Consumer Details, obtain Client ID and Client Secret. Put them in the server's secret environment, not this repo, client JavaScript, screenshots, or chat.
+
+Keep the callback already configured:
 
 ```
 https://api.openingsignal.com/integrations/salesforce/callback
 ```
 
-Each environment's `SALESFORCE_REDIRECT_URI` must match its Salesforce entry exactly, including scheme, hostname, port, path, and trailing slash. Use `localhost` consistently rather than switching to `127.0.0.1`. A production callback does not reach your laptop.
+Enable `api` and `refresh_token` scopes. Full Access may remain temporarily during testing, but Full Access alone does not return a refresh token. Enable Require Secret for Web Server Flow, Require Secret for Refresh Token Flow, and Require PKCE for supported flows. OpeningSignal sends Authorization Code + S256 PKCE + server-side client secret. The Developer Edition user needs permission to create standard Leads and write the mapped fields. Use `login.salesforce.com` for standalone Developer Edition, `test.salesforce.com` only for Salesforce sandboxes.
 
-The repository includes an alias handler for `/integrations/salesforce/callback`. **Production prerequisite:** route that exact path on `api.openingsignal.com` to this Next.js app, preserving query strings and Cookie/Set-Cookie headers. Bypass any unrelated login gateway for this callback; the handler validates its own OAuth state. At reconnaissance on 2026-09-09 the exact public URL returned **HTTP 404**; no production routing was changed. The intended app origin is `https://www.openingsignal.com` from `frontend/src/lib/site-metadata.ts`.
+## 2. After merge: database and private pilot team
 
-For this production split-host setup set `SALESFORCE_COOKIE_DOMAIN=openingsignal.com`. This enables the short-lived HttpOnly OAuth binding cookie across the app and callback hosts. Only the fixed OpeningSignal HTTPS domain family is accepted. Leave this unset locally. Configure the proxy/host logging to omit query strings on callback paths; never send OAuth callback URLs to analytics.
+Deployment is conditional on the PR being merged. There is **one** migration in the final pilot:
 
-## 3. OAuth scopes
+```
+supabase/migrations/20260909182227_salesforce_crm_export.sql
+```
 
-Enable **Manage user data via APIs (`api`)** and **Perform requests at any time (`refresh_token`, `offline_access`)**. The application requests `api refresh_token`. Full Access may remain enabled during development, but **`full` alone does not return a refresh token**. Explicitly enable the two scopes above. Before production remove Full Access and retain the narrow scopes. The Salesforce user also needs API access and permission to create Leads and write the mapped standard fields.
-
-## 4. External Client App security settings
-
-Use OAuth **Web Server / Authorization Code Flow**. Enable **Require Secret for Web Server Flow**, **Require Secret for Refresh Token Flow**, and **Require Proof Key for Code Exchange (PKCE) extension for Supported Authorization Flows**. OpeningSignal always sends S256 PKCE. Do not enable client credentials or username/password authentication for this integration. Refresh-token rotation is supported: the server persists replacement tokens and serializes refresh operations. Configure a refresh-token lifetime compatible with your testing; expiry/revocation produces a reconnect prompt.
-
-A standalone Developer Edition org uses `https://login.salesforce.com`. `https://test.salesforce.com` is for sandboxes. If the app's policy allows only preapproved users, assign the test user the required app access. A locally distributed ECA is sufficient when the app and test user belong to the same Developer Edition org; distribution to customer orgs is later work.
-
-## 5. Prepare database and local environment
-
-Use a development Supabase project with the existing OpeningSignal schema, a signed-in account, an existing team, and a visible test restaurant. Apply these two migrations to that development database before starting, in this order:
+Apply it once to the target Supabase project using its SQL editor or, from the repository root:
 
 ```bash
-psql "$DEVELOPMENT_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20260909182227_salesforce_crm_export.sql
-psql "$DEVELOPMENT_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20260909182317_crm_membership_integrity.sql
+psql "$DEPLOY_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20260909182227_salesforce_crm_export.sql
 ```
 
-Run from the repository root; `DEVELOPMENT_DATABASE_URL` must be your development database connection string. These files can also be run once in that project's Supabase SQL editor. The membership migration makes team assignment server-controlled and replaces old team-UUID invite links with private invitation tokens. Existing memberships remain; owners obtain fresh invitation links from Team Settings. Existing membership data should be reviewed by owners before enabling a production Salesforce connection because the old profile policy permitted self-assignment. The repository's migrations are incremental against an existing schema, not a complete empty-project bootstrap. Do not apply all historical migrations blindly. Never point a disposable fixture/reset command at production.
+It creates service-only `crm_connections`, `crm_oauth_states`, `crm_exports` and a service-only connection lease RPC. It assumes the existing OpeningSignal schema. Do not apply historical migrations or reset an existing database.
 
-In `frontend/.env.local` (copy `frontend/.env.example` if needed):
-
-```dotenv
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_SUPABASE_URL=https://YOUR-DEVELOPMENT-PROJECT.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR-PUBLISHABLE-KEY
-SUPABASE_SERVICE_ROLE_KEY=YOUR-SERVER-ONLY-SERVICE-ROLE-KEY
-NEXT_PUBLIC_MAPBOX_TOKEN=YOUR-PUBLIC-MAPBOX-TOKEN
-SALESFORCE_CLIENT_ID=YOUR-CONSUMER-KEY
-SALESFORCE_CLIENT_SECRET=YOUR-CONSUMER-SECRET
-SALESFORCE_REDIRECT_URI=http://localhost:3000/api/integrations/salesforce/callback
-SALESFORCE_LOGIN_BASE_URL=https://login.salesforce.com
-```
-
-Generate a 32-byte encryption key once with `openssl rand -base64 32`, then add `SALESFORCE_TOKEN_ENCRYPTION_KEY=<generated value>` to `frontend/.env.local`. Optional `SALESFORCE_API_VERSION=67.0` is centralized in the server config. Keep the key stable across restarts and deployments. Losing or changing it without re-encrypting stored tokens requires reconnection. Do not prefix any Salesforce variable, encryption key, or service-role key with `NEXT_PUBLIC_`. Supabase Auth must allow your local application return URL as in the existing sign-in setup.
-
-### If your development account has no team yet
-
-Use the existing Team onboarding with Stripe test mode, or create a **development-only** fixture in the development SQL editor after signing in once. Replace the UUID with your Supabase Auth user ID (never a production user/project):
+If the pilot admin has no owned team, an operator creates a private ownership container in the target database after merge, substituting the verified Supabase Auth UUID:
 
 ```sql
 insert into public.teams (id, owner_id, name, seat_count)
-select gen_random_uuid(), 'YOUR-AUTH-USER-UUID', 'Salesforce developer test', 3
-where not exists (
-  select 1 from public.teams where owner_id = 'YOUR-AUTH-USER-UUID'
-);
-update public.profiles
-set tier = 'team', subscription_status = 'trialing',
-    subscription_cancel_at = now() + interval '14 days'
-where user_id = 'YOUR-AUTH-USER-UUID';
+select gen_random_uuid(), p.user_id, 'Salesforce admin pilot', 1
+from public.profiles p
+where p.user_id = 'PILOT-ADMIN-AUTH-UUID'
+  and not exists (
+    select 1 from public.teams t where t.owner_id = p.user_id
+  )
+returning id, owner_id;
+
+select id, owner_id, name from public.teams
+where owner_id = 'PILOT-ADMIN-AUTH-UUID';
 ```
 
-This fixture supplies the existing map-access prerequisite without building new CRM billing logic. The account must already have a `profiles` row. Team owners are derived from `teams.owner_id`; they do not need to self-edit `profiles.team_id`. For a member test, use the fresh invite link from Team Settings and a second development account. A different team's member must never see this connection or its export history.
+Choose that private team's returned UUID for the server config. Do not change `profiles.tier`, `team_id`, billing status or subscriptions. The signed-in admin must already have a profile; existing OpeningSignal admins already have map access.
 
-## 6. Start the application
+## 3. After merge: production environment
 
-From the frontend repository:
+Add these to the **Next.js production server's environment** (existing hosting is Vercel, project `openingsignal`). A checked-in template is `deploy/salesforce-production.env.example`:
+
+```dotenv
+NEXT_PUBLIC_APP_URL=https://www.openingsignal.com
+SALESFORCE_CLIENT_ID=YOUR-CONSUMER-KEY
+SALESFORCE_CLIENT_SECRET=YOUR-CONSUMER-SECRET
+SALESFORCE_REDIRECT_URI=https://api.openingsignal.com/integrations/salesforce/callback
+SALESFORCE_LOGIN_BASE_URL=https://login.salesforce.com
+SALESFORCE_API_VERSION=67.0
+SALESFORCE_COOKIE_DOMAIN=openingsignal.com
+SALESFORCE_TOKEN_ENCRYPTION_KEY=BASE64-ENCODED-32-BYTE-KEY
+SALESFORCE_ADMIN_USER_IDS=PILOT-ADMIN-AUTH-UUID
+SALESFORCE_PILOT_TEAM_ID=PRIVATE-TEAM-UUID
+```
+
+Generate the encryption key once with `openssl rand -base64 32`. Store it securely and retain it across deploys/restarts. Existing Supabase URL/publishable key, server-only `SUPABASE_SERVICE_ROLE_KEY`, and map configuration remain required. No Salesforce secret has a `NEXT_PUBLIC_` prefix. Empty admin allowlist leaves the feature off for everyone.
+
+The callback URI must exactly match Salesforce, including scheme/path. The shared-domain, Secure HttpOnly cookie binds the authorization to the browser across `www` and `api`.
+
+## 4. After merge: deploy the application and callback route
+
+The repository contains Next/Vercel deployment configuration and GitHub's current main commit has a successful Vercel deployment check. After merge, verify the deployed application matches the merged SHA and redeploy that SHA after adding environment values. Restarting Python ingestion does not deploy this customer API.
+
+`api.openingsignal.com` currently sits behind Cloudflare and the callback returned 404 during inspection. Its routing is not managed by a local nginx/cloudflared service on this VPS. This PR supplies a narrow Worker in `deploy/salesforce-callback/`:
+
+```
+api.openingsignal.com/integrations/salesforce/callback
+  -> https://www.openingsignal.com/integrations/salesforce/callback
+  -> Next.js Salesforce callback handler
+```
+
+Deploy that Worker through Cloudflare Workers after the Next app is live. Use the checked-in Wrangler config (requires an authenticated Cloudflare account with zone/Workers deployment access):
 
 ```bash
-cd frontend
-npm ci
-npm run dev -- --port 3000
+cd deploy/salesforce-callback
+npx wrangler deploy --config wrangler.jsonc
 ```
 
-This one command starts both React UI and the customer backend API. Root `npm run dev` also enters the frontend directory. The Python ingestion backend is optional and does not host the Salesforce callback. If you separately need it, run from your local backend checkout with its configured virtual environment:
+The configured route only matches the callback prefix, and the Worker accepts only the exact callback path. It forwards code/state/error and the OAuth binding cookie to a fixed HTTPS destination, preserves the clean redirect and cookie clearing, and emits no request logs. Workers observability/preview URLs are disabled. Keep query strings out of any account-level HTTP/Logpush/access logging too. Verify no Cloudflare Access challenge intercepts this callback. Do not repoint the entire API hostname.
 
-```bash
-cd openingsignal_backend
-.venv/bin/python local_server.py
-```
+Verify the public callback without a code/state: it should return 303 to `https://www.openingsignal.com/settings/integrations?salesforce=invalid_state`, not 404 or a gateway login page. This is a routing test, not successful OAuth.
 
-Its inspected entrypoint listens on port 8000. It is a legacy pipeline server; starting it is not a CRM-test prerequisite.
+## 5. Browser test from your Mac
 
-## 7. Connect
+1. Open `https://www.openingsignal.com` and sign into the allowlisted admin account.
+2. Open Settings → Integrations, or `/settings/integrations` directly.
+3. Click Connect Salesforce. An authenticated request creates a random ten-minute state and PKCE verifier; the server sets the binding cookie and returns the Salesforce authorization URL. No OpeningSignal bearer token goes into the URL.
+4. Log into your Developer Edition org and authorize the app.
+5. Salesforce returns to the registered `api` callback. The Worker forwards it to Next.js. The handler consumes state once, rechecks pilot eligibility/ownership, exchanges the code server-side, and stores encrypted credentials.
+6. OpeningSignal redirects to its clean Integrations page and shows Salesforce Connected.
+7. Open a known restaurant at `/restaurantmap?id=LEAD-UUID`; click Export to Salesforce.
+8. The browser sends only `{ "leadId": "..." }`. The server loads the published/visible canonical lead, reserves the export in PostgreSQL, creates a Salesforce Lead, and saves its returned ID.
+9. Open Salesforce App Launcher → Sales → Leads. Verify the restaurant and mapped fields below. OpeningSignal shows Exported and a token-free View in Salesforce link.
+10. Reload the lead. It must still show Exported. Repeating the API request returns the saved ID; it must not create a second Salesforce Lead. Concurrent exports are also covered by automated tests.
+11. Redeploy/restart Next.js with the same database and encryption key. Connection and receipt must persist; a different lead should export without reconnecting.
+12. Expired-access-token refresh is tested automatically with mocks: one refresh, persist any rotated token, retry once. No manual token hacking needed. A revoked/expired refresh token asks you to reconnect.
 
-1. Sign in at `http://localhost:3000` as the team owner.
-2. Open `http://localhost:3000/settings/integrations`.
-3. Click **Connect Salesforce**. The UI authenticates a same-origin connect request with the existing OpeningSignal bearer session; the server sets a short-lived binding cookie and returns the Salesforce authorization URL. No OpeningSignal JWT is put in the URL.
-4. Sign into your Developer Edition org and authorize the app.
-5. Salesforce returns to the exact local callback. OpeningSignal consumes the state once, exchanges the code with its secret and PKCE verifier, and encrypts the connection credentials.
-6. The clean integrations page should show Connected. No tokens or authorization code should appear in its URL or status response.
-7. In the development database SQL editor inspect only safe metadata:
+## Fields sent to Salesforce
+
+| OpeningSignal canonical source | Standard Salesforce Lead field |
+| --- | --- |
+| `restaurant_name` | `Company` (255 characters), `LastName` (80 characters) |
+| first usable `phone_numbers[].number` | `Phone` |
+| resolved `web_presence` website | `Website` |
+| `address`, `city`, `state`, `zip_code` | `Street`, `City`, `State`, `PostalCode` |
+| lead URL, operational status, opening estimate, concise brief | `Description` (at most 2,000 characters) |
+
+No person FirstName, email, custom fields, Accounts, Contacts or Opportunities are sent in V1. Optional missing fields are omitted. Required Company/LastName use the restaurant name because this is a restaurant prospect rather than a named person. Salesforce custom required-field rules may reject the export; their safe errors are surfaced.
+
+## Safe database readback
+
+Use the target project's administrative SQL editor, never browser Supabase queries to the CRM tables:
 
 ```sql
 select id, team_id, salesforce_org_id, salesforce_user_id, status,
-       connected_by_user_id, created_at, updated_at
-from public.crm_connections
-where team_id = 'YOUR-TEAM-UUID';
-```
+       connected_by_user_id, updated_at
+from public.crm_connections where team_id = 'PRIVATE-TEAM-UUID';
 
-Match the team, Salesforce organization/user IDs, and `connected` status. Browser Supabase queries to this table are intentionally denied, including encrypted-token columns.
-
-## 8. Export a known lead
-
-Open `http://localhost:3000/restaurantmap?id=YOUR-TEST-RESTAURANT-UUID` and the lead detail panel. Click **Export to Salesforce**. The browser sends only `{ "leadId": "..." }` to `POST /api/integrations/salesforce/export`. The server loads the canonical visible `restaurants_prod` row, reserves the export in PostgreSQL, and creates a standard Salesforce **Lead**. A successful response contains safe record metadata; `crm_exports` contains one successful export row with the Salesforce ID. The UI shows Exported. Inspect the receipt:
-
-```sql
 select team_id, crm_connection_id, opening_signal_lead_id, status,
-       external_record_id, external_instance_url, exported_by_user_id
+       external_record_id, external_instance_url, updated_at
 from public.crm_exports
-where team_id = 'YOUR-TEAM-UUID'
-  and opening_signal_lead_id = 'YOUR-TEST-RESTAURANT-UUID';
+where team_id = 'PRIVATE-TEAM-UUID'
+  and opening_signal_lead_id = 'LEAD-UUID';
 ```
 
-Expect exactly one `exported` row. The record link uses the validated instance URL and Salesforce record ID with no access token; it may require a separate Salesforce browser login.
+Expect one connected connection and one exported receipt for that lead. Never select ciphertext/token columns for screenshots. Disconnect erases local credentials and retains receipts. Reconnect to the same Salesforce org preserves duplicate history; switching Salesforce orgs is blocked in V1. An uncertain timeout/crash leaves an export pending/uncertain; check Salesforce and reconcile it before another create attempt. This is deliberately fail-closed, not continuous sync.
 
-## 9. Verify in Salesforce
+## Alternative: pre-merge test on the VPS through SSH
 
-Open App Launcher → Sales → Leads and find the restaurant. Verify Company and LastName use the restaurant name; Phone, Website, Street, City, State, and PostalCode reflect available canonical fields; Description contains the OpeningSignal URL and concise intelligence. Optional fields without values are omitted. Existing Salesforce custom required-field rules can reject a Lead; V1 does not add custom mapping.
+Keep the server changes private. On the VPS, configure `frontend/.env.local` against a development Supabase project with the migration and private pilot team. Override app URL/callback to localhost and leave `SALESFORCE_COOKIE_DOMAIN` unset:
 
-## 10. Duplicate test
+```dotenv
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+SALESFORCE_REDIRECT_URI=http://localhost:3000/api/integrations/salesforce/callback
+```
 
-Reload OpeningSignal and reopen the same lead. It should still show Exported. Repeat the export HTTP request if the exported UI no longer offers an export button: expect the same external record ID and an already-exported result. Confirm exactly one matching Salesforce Lead and one successful export row. Concurrent requests must not produce a second create request.
-
-## 11. Persistence and reconnection
-
-Restart Next.js with the same Supabase project and encryption key. Connection and export state should remain. Export a different lead without reauthorization. Reconnecting the same Salesforce org retains its export history. Switching to a different Salesforce org is deliberately rejected in V1; it requires an explicit future migration, so it cannot silently reset duplicate protection. Disconnect prevents subsequent exports; it does not delete Salesforce Leads or export history.
-
-## 12. Refresh and failure testing
-
-The automated mocked tests exercise expired access token → one refresh → persisted replacement token → one retry. They also test refresh failure, state expiry/replay, unauthorized callers, validation errors, repeated exports, and concurrency. No manual token hacking or revocation is needed. A real expired session is handled on the next export; revoked/expired refresh authorization asks you to reconnect.
-
-If a Salesforce create request times out or its outcome is unknown, OpeningSignal deliberately does not automatically retry creation. Check Salesforce and reconcile the pending/uncertain export before retrying. This preserves duplicate safety across network failure or a process crash; it is not continuous synchronization or automatic recovery.
-
-## Current official references
-
-- [Salesforce Web Server Flow](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_web_server_flow.htm&language=en_US&type=5)
-- [External Client App OAuth settings](https://help.salesforce.com/s/articleView?id=xcloud.configure_external_client_app_oauth_settings.htm&language=en_US)
-- [OAuth scopes and the explicit refresh-token requirement](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_tokens_scopes.htm&language=en_US&type=5)
-- [Salesforce Summer 2026 API version 67.0](https://developer.salesforce.com/blogs/2026/06/the-salesforce-developers-guide-to-the-summer-26-release)
-
-- [Salesforce record detail URL convention](https://help.salesforce.com/s/articleView?id=000386286&language=en_US&type=1)
-
-## Verification boundary
-
-Automated results, migration filenames, and remaining review findings are recorded in `salesforce-implementation-report.md`. Live Developer Edition OAuth, actual Salesforce record creation, the final Salesforce UI link, and production callback routing require your credentials/deployment and are not claimed as verified by mocks.
-
-## Repeatable automated checks
-
-From `frontend/`:
+Register that additional localhost URL in Salesforce. On the VPS:
 
 ```bash
-npm test
-npm run test:salesforce-ui
-npm run typecheck
-npm run lint
-npm run build
-node scripts/test-salesforce-browser.cjs
+cd /home/clawd/salesforce-integration-20260909/frontend
+npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-The browser check requires installed Playwright Chromium (`npx playwright install chromium`), or `CHROMIUM_EXECUTABLE` pointing to an existing compatible Chromium executable. It intercepts all HTTP and uses mock authentication; it does not contact Salesforce or Supabase.
-
-For the disposable PostgreSQL checks, install the pinned test engine outside the repo and run:
+On your Mac, using your usual authorized SSH login to this VPS (its inspected Tailscale address is `100.71.73.72`, hostname `openclaw-prod`):
 
 ```bash
-SQL_TEST_DIR="$(mktemp -d)"
-npm install --prefix "$SQL_TEST_DIR" --no-save --ignore-scripts @electric-sql/pglite@0.3.14
-export PGLITE_MODULE="file://$SQL_TEST_DIR/node_modules/@electric-sql/pglite/dist/index.js"
-node scripts/test-team-membership.mjs
-node scripts/test-salesforce-schema.mjs
+ssh -N -L 3000:127.0.0.1:3000 root@100.71.73.72
 ```
 
-These scripts create an isolated in-memory schema, never use `DEVELOPMENT_DATABASE_URL` or production credentials, and close it after testing. They verify database permissions and uniqueness in PostgreSQL; they do not claim to run a hosted Supabase/PostgREST stack.
+Keep that terminal open and browse `http://localhost:3000` on your Mac. Browser traffic, including Salesforce's localhost callback, travels through SSH to Next.js on the VPS. Your Mac does not run Node or need a checkout. Use the localhost callback for this tunnel test; the public callback is for the deployed app.
+
+## Automated checks
+
+From `frontend/`: `npm test`, `npm run test:salesforce-ui`, `npm run test:salesforce-routes`, `npm run typecheck`, `npm run lint`, `npm run build`, and `node scripts/test-salesforce-browser.cjs`. Browser smoke uses mocked HTTP and requires installed Playwright Chromium or `CHROMIUM_EXECUTABLE`. From repo root: `node --test deploy/salesforce-callback/worker.test.mjs`.
+
+`frontend/scripts/test-salesforce-schema.mjs` uses disposable PGlite 0.3.14 (pass its module URL in `PGLITE_MODULE`) and never touches production. Final counts and route test commands are in the implementation report. Automated Salesforce behavior is mocked; only steps 5–12 with your actual authorization prove the real Developer Edition integration.
+
+References: [Salesforce Web Server Flow](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_web_server_flow.htm&language=en_US&type=5), [ECA OAuth settings](https://help.salesforce.com/s/articleView?id=xcloud.configure_external_client_app_oauth_settings.htm&language=en_US), [scopes](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_tokens_scopes.htm&language=en_US&type=5), [Cloudflare route configuration](https://developers.cloudflare.com/workers/configuration/routing/routes/), [Vercel environment configuration](https://vercel.com/docs/cli/env).
