@@ -24,7 +24,7 @@ Reviewed the Next.js Salesforce routes and isolated client/service/store impleme
 - Membership SQL harness: **16 passed** in disposable PGlite/PostgreSQL, using existing TEXT identity column types. Covers forged membership/identity, private invite table and RPC denial, valid join, repeated join, seat capacity and revoked link.
 - CRM SQL harness: **13 passed** in disposable PGlite/PostgreSQL. Covers anonymous/authenticated table and RPC denial, service-role access, connection lease exclusion, cross-team receipt rejection and duplicate uniqueness.
 - Membership TypeScript typecheck and focused ESLint: passed.
-- Root owns the complete Salesforce mock suite, callback/telemetry tests, final integrated checks and browser verification; see the implementation/testing guide for final counts.
+- Final combined validation: 666 unit tests (including 34 Salesforce backend tests), 8 UI tests, 4 browser checks, and 6 built-server HTTP checks passed; TypeScript, lint and production build passed. See the implementation report for scope and commands.
 
 ## Remaining limits
 

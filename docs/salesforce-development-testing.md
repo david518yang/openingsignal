@@ -163,3 +163,30 @@ If a Salesforce create request times out or its outcome is unknown, OpeningSigna
 ## Verification boundary
 
 Automated results, migration filenames, and remaining review findings are recorded in `salesforce-implementation-report.md`. Live Developer Edition OAuth, actual Salesforce record creation, the final Salesforce UI link, and production callback routing require your credentials/deployment and are not claimed as verified by mocks.
+
+## Repeatable automated checks
+
+From `frontend/`:
+
+```bash
+npm test
+npm run test:salesforce-ui
+npm run typecheck
+npm run lint
+npm run build
+node scripts/test-salesforce-browser.cjs
+```
+
+The browser check requires installed Playwright Chromium (`npx playwright install chromium`), or `CHROMIUM_EXECUTABLE` pointing to an existing compatible Chromium executable. It intercepts all HTTP and uses mock authentication; it does not contact Salesforce or Supabase.
+
+For the disposable PostgreSQL checks, install the pinned test engine outside the repo and run:
+
+```bash
+SQL_TEST_DIR="$(mktemp -d)"
+npm install --prefix "$SQL_TEST_DIR" --no-save --ignore-scripts @electric-sql/pglite@0.3.14
+export PGLITE_MODULE="file://$SQL_TEST_DIR/node_modules/@electric-sql/pglite/dist/index.js"
+node scripts/test-team-membership.mjs
+node scripts/test-salesforce-schema.mjs
+```
+
+These scripts create an isolated in-memory schema, never use `DEVELOPMENT_DATABASE_URL` or production credentials, and close it after testing. They verify database permissions and uniqueness in PostgreSQL; they do not claim to run a hosted Supabase/PostgREST stack.

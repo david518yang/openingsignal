@@ -58,4 +58,68 @@ Before production activation, owners should review existing membership records: 
 
 ## Final verification
 
-To be completed after the combined backend review and final checks.
+| Check | Result |
+| --- | --- |
+| Full unit suite (`npm test`) | 666 passed; includes 34 Salesforce backend tests and callback/telemetry regressions |
+| Salesforce UI (`npm run test:salesforce-ui`) | 8 passed |
+| TypeScript (`npm run typecheck -- --incremental false`) | Passed |
+| Full ESLint (`npm run lint`) | Passed, 0 errors and 178 existing warnings |
+| Disposable membership SQL | 16 passed |
+| Disposable Salesforce SQL | 13 passed |
+| Mocked browser smoke | 4 passed: connection rendering, one POST on immediate double-click, success/link, reload without re-create |
+| Production build (`npm run build`) | Passed; both callback paths and Integrations page compiled |
+| Built Next server HTTP checks | 6 passed: four unauthenticated actions return 401; both callback paths reject missing state with clean 303 redirect/cookie clearing |
+| Live Developer Edition | Not run; requires credentials and manual authorization |
+| Production migration/deployment/routing | Not applied |
+
+The initial unmodified unit runner failed 13 modules because Node 22 could not resolve their extensionless TypeScript imports. Adding the already-installed `tsx` loader to the test command fixes that runner; no dependency was added. New checks use fixtures and mocked network responses, not live Salesforce or production data.
+
+All work is in the david-owned isolated checkout `/home/clawd/salesforce-integration-20260909`, branch `codex/salesforce-integration-20260909`. Separate agent clones were used after the canonical repository's Git object permissions prevented a david-owned fetch. Canonical dirty files and runtime Git state were preserved. Changes are local commits, not pushed, merged, or deployed. The built-server HTTP checks used dummy credentials with an invalid Supabase hostname and made no authenticated external requests; the temporary server was stopped afterward. The production build used no live credentials.
+
+## Changed files
+
+The complete 42-file manifest is listed below. Python ingestion repository: no changes.
+
+
+- `docs/salesforce-development-testing.md`
+- `docs/salesforce-implementation-report.md`
+- `docs/salesforce-security-review.md`
+- `frontend/.env.example`
+- `frontend/package.json`
+- `frontend/scripts/test-salesforce-browser.cjs`
+- `frontend/scripts/test-salesforce-schema.mjs`
+- `frontend/scripts/test-team-membership.mjs`
+- `frontend/src/app/api/integrations/salesforce/callback/route.ts`
+- `frontend/src/app/api/integrations/salesforce/connect/route.ts`
+- `frontend/src/app/api/integrations/salesforce/disconnect/route.ts`
+- `frontend/src/app/api/integrations/salesforce/export/route.ts`
+- `frontend/src/app/api/integrations/salesforce/status/route.ts`
+- `frontend/src/app/api/teams/invite-code/route.ts`
+- `frontend/src/app/api/teams/invite/route.ts`
+- `frontend/src/app/api/teams/join/route.ts`
+- `frontend/src/app/api/teams/members/[userId]/route.ts`
+- `frontend/src/app/api/teams/route.ts`
+- `frontend/src/app/integrations/salesforce/callback/route.ts`
+- `frontend/src/app/settings/integrations/page.tsx`
+- `frontend/src/components/RestaurantDetailPanel.tsx`
+- `frontend/src/components/integrations/SalesforceExportButton.tsx`
+- `frontend/src/components/integrations/SalesforceIntegration.tsx`
+- `frontend/src/components/settings/SettingsPanel.tsx`
+- `frontend/src/lib/oauth-signup-policy.test.ts`
+- `frontend/src/lib/oauth-signup-policy.ts`
+- `frontend/src/lib/salesforce-api.ts`
+- `frontend/src/lib/salesforce-telemetry.test.ts`
+- `frontend/src/lib/salesforce-telemetry.ts`
+- `frontend/src/lib/salesforce/access.ts`
+- `frontend/src/lib/salesforce/client.ts`
+- `frontend/src/lib/salesforce/core.ts`
+- `frontend/src/lib/salesforce/lead.ts`
+- `frontend/src/lib/salesforce/salesforce.test.ts`
+- `frontend/src/lib/salesforce/server.ts`
+- `frontend/src/lib/salesforce/service.ts`
+- `frontend/src/lib/salesforce/store.ts`
+- `frontend/src/lib/sentry-config.ts`
+- `frontend/src/lib/team-invitations.ts`
+- `frontend/test/salesforce-ui.test.tsx`
+- `supabase/migrations/20260909182227_salesforce_crm_export.sql`
+- `supabase/migrations/20260909182317_crm_membership_integrity.sql`
