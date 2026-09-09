@@ -14,6 +14,7 @@ function isPublicPath(pathname: string | null): boolean {
     pathname?.startsWith("/sign-in") ||
     pathname?.startsWith("/sign-up") ||
     pathname === "/pricing" ||
+    pathname === "/coverage" ||
     pathname?.startsWith("/evidence-gallery") ||
     pathname?.startsWith("/restaurantmap") ||
     pathname?.startsWith("/status") ||
