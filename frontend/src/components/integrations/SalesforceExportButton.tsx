@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
 import { SalesforceLogo } from "./SalesforceLogo";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { safeSalesforceRecordUrl, salesforceRequest, SalesforceRequestError, type SalesforceExport, type SalesforceStatus } from "@/lib/salesforce-api";
 
 export function SalesforceExportView({ status, loading, exporting, error, blocked, onExport, onCheck, inline = false }: {
@@ -14,12 +14,24 @@ export function SalesforceExportView({ status, loading, exporting, error, blocke
   const exported = status?.export?.status === "exported";
   const uncertain = blocked || status?.export?.status === "pending" || status?.export?.status === "uncertain";
   const recordUrl = safeSalesforceRecordUrl(status?.export?.recordUrl);
+  const connectionHint = !loading && (!status.connected || status.requiresReconnect)
+    ? `${status.requiresReconnect ? "Reconnect" : "Connect"} Salesforce before exporting leads.`
+    : "";
+  const exportButton = <Button variant="outline" size="sm" className="h-6 gap-1.5 border-gray-200 px-2 text-[11px] shadow-none disabled:grayscale" aria-label={loading ? "Checking Salesforce" : exporting ? "Exporting..." : "Export to Salesforce"} disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-6" /> Export</>}</Button>;
   return <div className={inline ? "contents" : "space-y-1.5 border-b border-slate-100 px-4 py-2 text-sm"}>
     {exported && inline ? <>
       {recordUrl ? <a href={recordUrl} target="_blank" rel="noopener noreferrer" aria-label="View exported lead in Salesforce" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-6" />Exported<ExternalLink className="h-3 w-3" /></a> : <span role="status" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-6" />Exported</span>}
     </> : exported ? <div className="flex flex-wrap items-center gap-2"><span role="status" className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><SalesforceLogo /> <Check className="h-4 w-4" /> Exported to Salesforce</span>{recordUrl && <a href={recordUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 underline">View in Salesforce <ExternalLink className="h-3 w-3" /></a>}</div> : uncertain ? <p role="status" className="text-amber-700">Export needs verification. Check Salesforce or contact your team owner before trying again.</p> : <>
-      <Button variant="outline" size="sm" className="h-6 gap-1.5 border-gray-200 px-2 text-[11px] shadow-none" aria-label={loading ? "Checking Salesforce" : exporting ? "Exporting..." : "Export to Salesforce"} disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-6" /> Export</>}</Button>
-      {!loading && status && (!status.connected || status.requiresReconnect) && <p className="basis-full text-xs text-slate-500"><Link className="underline" href="/settings#integrations">{status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}</Link> before exporting leads.</p>}
+      {connectionHint ? <TooltipProvider delayDuration={200}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span tabIndex={0} aria-label="Export to Salesforce unavailable" className="inline-flex cursor-not-allowed rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {exportButton}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="end" className="max-w-56 text-xs">{connectionHint}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider> : exportButton}
     </>}
     {error && <p role="alert" className="basis-full text-xs text-red-700">{error}</p>}
     {(uncertain || error) && <Button variant="ghost" size="sm" disabled={loading || exporting} onClick={onCheck}>Check export status</Button>}

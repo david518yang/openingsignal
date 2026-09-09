@@ -60,7 +60,8 @@ test('ambiguous and concurrent export statuses disable creation and allow status
   }
 });
 test('reconnect and error states remain actionable', () => {
-  assert.match(lead({ ...connected, requiresReconnect: true }), /Reconnect Salesforce/);
+  assert.match(lead({ ...connected, requiresReconnect: true }), /Export to Salesforce unavailable/);
+  assert.doesNotMatch(lead({ ...connected, requiresReconnect: true }), /<p[^>]*>.*before exporting leads/);
   assert.match(lead(connected, { error: 'Salesforce rejected this lead.' }), /role="alert"/);
   assert.match(lead(connected, { blocked: true }), /needs verification/);
 });
