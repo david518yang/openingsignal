@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Loader2 } from "lucide-react";
+import { SalesforceLogo } from "./SalesforceLogo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { salesforceRequest, type SalesforceStatus } from "@/lib/salesforce-api";
@@ -13,7 +14,7 @@ export function SalesforceIntegrationView({ status, loading, busy, error, notice
 }) {
   if (!status?.featureEnabled) return <p role={error ? "alert" : "status"} className="text-sm text-slate-600">{loading ? "Checking integrations..." : error || "No integrations are available for this account."}</p>;
   return <Card className="border-slate-200 bg-white shadow-sm">
-    <CardHeader><CardTitle className="text-lg text-slate-900">Salesforce</CardTitle>
+    <CardHeader><CardTitle className="flex items-center gap-2 text-lg text-slate-900"><SalesforceLogo className="h-auto w-10" /> Salesforce</CardTitle>
       <p className="text-sm text-slate-500">Export OpeningSignal leads directly into Salesforce.</p>
     </CardHeader>
     <CardContent className="space-y-4">

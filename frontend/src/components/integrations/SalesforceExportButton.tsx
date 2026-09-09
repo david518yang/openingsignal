@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
+import { SalesforceLogo } from "./SalesforceLogo";
 import { Button } from "@/components/ui/button";
 import { safeSalesforceRecordUrl, salesforceRequest, SalesforceRequestError, type SalesforceExport, type SalesforceStatus } from "@/lib/salesforce-api";
 
@@ -14,8 +15,8 @@ export function SalesforceExportView({ status, loading, exporting, error, blocke
   const uncertain = blocked || status?.export?.status === "pending" || status?.export?.status === "uncertain";
   const recordUrl = safeSalesforceRecordUrl(status?.export?.recordUrl);
   return <div className="space-y-2 border-b border-slate-100 px-4 py-3 text-sm">
-    {exported ? <div className="flex flex-wrap items-center gap-2"><span role="status" className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><Check className="h-4 w-4" /> Exported to Salesforce</span>{recordUrl && <a href={recordUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 underline">View in Salesforce <ExternalLink className="h-3 w-3" /></a>}</div> : uncertain ? <p role="status" className="text-amber-700">Export needs verification. Check Salesforce or contact your team owner before trying again.</p> : <>
-      <Button variant="outline" size="sm" disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : "Export to Salesforce"}</Button>
+    {exported ? <div className="flex flex-wrap items-center gap-2"><span role="status" className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><SalesforceLogo /> <Check className="h-4 w-4" /> Exported to Salesforce</span>{recordUrl && <a href={recordUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 underline">View in Salesforce <ExternalLink className="h-3 w-3" /></a>}</div> : uncertain ? <p role="status" className="text-amber-700">Export needs verification. Check Salesforce or contact your team owner before trying again.</p> : <>
+      <Button variant="outline" size="sm" disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-8" /> Export to Salesforce</>}</Button>
       {!loading && status && (!status.connected || status.requiresReconnect) && <p className="text-xs text-slate-500"><Link className="underline" href="/settings/integrations">{status.requiresReconnect ? "Reconnect Salesforce" : "Connect Salesforce"}</Link> before exporting leads.</p>}
     </>}
     {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
