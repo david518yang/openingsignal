@@ -167,10 +167,10 @@ describe("Indiana ATC alcohol chip (FM-OS-016)", () => {
   });
 
   it("leaves CA ABC payloads labeled California ABC with a live lookup", () => {
-    const ca = { license_number: "671805", status: "ACTIVE" };
+    const ca = { state: "CA", license_number: "671805", status: "ACTIVE", source_url: "https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=671805" };
     assert.equal(isIndianaAtcRecord(ca), false);
     assert.equal(sourceLabel("abc_licenses", ca), "California ABC");
-    assert.equal(sourceLabel("abc_licenses", null), "California ABC");
+    assert.equal(sourceLabel("abc_licenses", null), "Alcohol Licensing");
     assert.match(sourceRecordUrl("abc_licenses", ca) ?? "", /abc\.ca\.gov/);
     assert.equal(brandForSource("abc_licenses", null, ca)?.label, "CA ABC");
     assert.equal(

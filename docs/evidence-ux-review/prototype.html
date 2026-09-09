@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpeningSignal — evidence review prototype</title><style>:root{color-scheme:light}body{margin:0;background:#f4f5f2}body>div{max-width:880px;margin:auto}button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #245b43;outline-offset:3px}</style></head><body>
+<div id="os-evidence-review" aria-label="OpeningSignal evidence design comparison">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap');
+    #os-evidence-review{--os-bg:light-dark(#f5f4f0,#181d1c);--os-paper:light-dark(#fff,#232a28);--os-ink:light-dark(#202e29,#edf2ef);--os-muted:light-dark(#596960,#b3c0b9);--os-line:light-dark(#dce3dd,#46544c);--os-green:light-dark(#245b43,#a1d7b6);--os-wash:light-dark(#eaf2eb,#2d4337);font-family:'DM Sans',sans-serif;color:var(--os-ink);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+    #os-evidence-review *{box-sizing:border-box}
+    #os-evidence-review button,#os-evidence-review summary,#os-evidence-review select{font:inherit;color:inherit}
+    #os-evidence-review button,#os-evidence-review summary{cursor:pointer}
+    #os-evidence-review .os-chrome{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--os-paper);padding:16px 20px;border-bottom:1px solid var(--os-line)}
+    #os-evidence-review .os-brand{font:700 19px Manrope,sans-serif;letter-spacing:-.6px}
+    #os-evidence-review .os-brand span{color:var(--os-green)}
+    #os-evidence-review .os-small{color:var(--os-muted);font-size:12px}
+    #os-evidence-review .os-review-controls{background:var(--os-bg);padding:0 16px}
+    #os-evidence-review .os-switch{display:flex;gap:20px;justify-content:flex-end}
+    #os-evidence-review .os-switch button{border:0;border-bottom:2px solid transparent;background:transparent;padding:10px 0 8px;font-size:12px}
+    #os-evidence-review .os-switch button[aria-pressed=true]{border-color:var(--os-green);color:var(--os-green);font-weight:600}
+    #os-evidence-review .os-stage{background:var(--os-bg);padding:12px 16px 16px}
+    #os-evidence-review .os-layout{display:grid;grid-template-columns:minmax(0,380px) 448px;gap:16px;justify-content:end;align-items:start}
+    #os-evidence-review .os-eyebrow{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--os-muted);margin-bottom:8px}
+    #os-evidence-review .os-leads{border:1px solid var(--os-line);border-radius:8px;overflow:hidden}
+    #os-evidence-review .os-lead{display:block;width:100%;text-align:left;background:var(--os-paper);border:0;border-bottom:1px solid var(--os-line);padding:11px 14px}
+    #os-evidence-review .os-lead:last-child{border-bottom:0}
+    #os-evidence-review .os-lead[aria-pressed=true]{background:var(--os-wash);box-shadow:inset 3px 0 var(--os-green)}
+    #os-evidence-review .os-lead-name{display:block;font-size:14px;font-weight:600;line-height:1.35}
+    #os-evidence-review .os-lead-place{display:block;color:var(--os-muted);font-size:11px;margin-top:3px}
+    #os-evidence-review .os-lead-signal{display:block;font-size:12px;margin-top:5px}
+    #os-evidence-review .os-lead-meta{display:none}
+    #os-evidence-review .os-panel{width:448px;max-width:448px;min-width:0;background:var(--os-paper);border:1px solid var(--os-line);border-radius:16px;overflow:hidden}
+    #os-evidence-review .os-panel-head{padding:14px 20px;border-bottom:1px solid var(--os-line)}
+    #os-evidence-review h2{font:600 20px/1.3 Manrope,sans-serif;letter-spacing:-.4px;margin:4px 0}
+    #os-evidence-review .os-evidence{padding:16px 20px}
+    #os-evidence-review .os-new{min-width:0}
+    #os-evidence-review .os-byline{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:11px;color:var(--os-muted);margin-bottom:12px}
+    #os-evidence-review .os-byline a{margin-left:auto;font-size:12px;flex-shrink:0}
+    #os-evidence-review .os-mark{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;background:var(--os-wash);color:var(--os-green);border-radius:5px;flex-shrink:0}
+    #os-evidence-review h3{font-size:16px;font-weight:600;line-height:1.4;letter-spacing:-.2px;margin:0}
+    #os-evidence-review .os-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px}
+    #os-evidence-review .os-date{text-align:right;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+    #os-evidence-review .os-date span{display:block;color:var(--os-muted);font-size:11px;margin-bottom:2px}
+    #os-evidence-review .os-date time{white-space:nowrap}
+    #os-evidence-review p{margin:8px 0 0}
+    #os-evidence-review .os-summary{font-size:13px;line-height:1.6;color:var(--os-muted)}
+    #os-evidence-review .os-keyfacts{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;background:var(--os-bg);border-radius:6px;padding:10px 12px;gap:12px}
+    #os-evidence-review .os-keyfacts>span{display:block}
+    #os-evidence-review .os-keyfacts>span+span{border-left:1px solid var(--os-line);padding-left:14px}
+    #os-evidence-review .os-keyfacts small{display:block;font-size:11px;color:var(--os-muted);line-height:1.3}
+    #os-evidence-review .os-keyfacts b{display:block;font-size:15px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums;margin-top:3px}
+    #os-evidence-review details{margin-top:12px;border-top:1px solid var(--os-line)}
+    #os-evidence-review summary{font-size:12px;padding:10px 0 0;color:var(--os-green);line-height:1.5}
+    #os-evidence-review details p{font-size:12px;color:var(--os-muted);line-height:1.6}
+    #os-evidence-review dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 20px;margin:12px 0 0;font-size:12px}
+    #os-evidence-review dl>div{min-width:0}
+    #os-evidence-review dl .os-wide{grid-column:1/-1}
+    #os-evidence-review dt{font-size:11px;color:var(--os-muted);margin-bottom:3px}
+    #os-evidence-review dd{margin:0;line-height:1.5}
+    #os-evidence-review .os-status{display:inline-block;font-size:11px;color:var(--os-green);background:var(--os-wash);border-radius:4px;padding:2px 6px;margin-top:6px}
+    #os-evidence-review .os-footnote{font-size:11px;color:var(--os-muted);margin-top:10px}
+    #os-evidence-review a{color:var(--os-green);text-decoration:underline;text-underline-offset:3px}
+    #os-evidence-review .os-before-label{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--os-muted);margin-bottom:16px}
+    #os-evidence-review .os-before-row{display:flex;gap:12px;margin:18px 0}
+    #os-evidence-review .os-old-icon{width:32px;height:32px;border:1px solid var(--os-line);border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    #os-evidence-review .os-before h4{font-size:13px;margin:0;font-weight:500}
+    #os-evidence-review .os-before p{font-size:11px;color:var(--os-muted);line-height:1.4;margin:4px 0}
+    #os-evidence-review .os-old-chip{font-size:11px;padding:2px 5px;border:1px solid var(--os-line);border-radius:5px;margin-right:5px}
+    #os-evidence-review .os-muted-rule{border:0;border-top:1px solid var(--os-line);margin:20px 0}
+    #os-evidence-review .os-source-note{font-size:11px;color:var(--os-muted);padding:14px 20px;background:var(--os-paper);border-top:1px solid var(--os-line)}
+    #os-evidence-review .os-mobile-picker{display:none}
+    #os-evidence-review [hidden]{display:none!important}
+    @media(max-width:767px){#os-evidence-review .os-layout{grid-template-columns:minmax(0,1fr)}#os-evidence-review .os-panel{width:100%;max-width:none;border-radius:12px}#os-evidence-review .os-stage{padding:8px}#os-evidence-review .os-panel-head,#os-evidence-review .os-evidence{padding:14px}#os-evidence-review .os-lead:not([aria-pressed=true]){display:none}#os-evidence-review .os-mobile-picker{display:flex;align-items:center;gap:10px;font-size:12px;margin-bottom:10px}#os-evidence-review select{font-size:16px;padding:8px;max-width:100%;min-width:0;flex:1;background:var(--os-paper);border:1px solid var(--os-line);border-radius:5px}#os-evidence-review .os-switch{justify-content:flex-start}#os-evidence-review .os-byline a{font-size:11px}#os-evidence-review .os-heading{gap:8px}#os-evidence-review .os-date{font-size:11px}}
+    @media(pointer:coarse){#os-evidence-review summary,#os-evidence-review .os-switch button{min-height:44px}#os-evidence-review .os-byline a{padding:8px 0}}
+  </style>
+  <div class="os-chrome"><div class="os-brand">Opening<span>Signal</span></div><span class="os-small">Desktop panel · 448 px / 28rem</span></div>
+  <div class="os-review-controls"><div class="os-switch" role="group" aria-label="Compare evidence rendering">
+            <button data-mode="after" aria-pressed="true">Proposed</button>
+            <button data-mode="before" aria-pressed="false">Before</button>
+            <button data-mode="compare" aria-pressed="false">Compare</button>
+          </div></div><div class="os-stage">
+    <div class="os-layout">
+      <aside aria-label="Proposed lead cards">
+        <div class="os-eyebrow">Lead cards · proposed</div><label class="os-mobile-picker">Example <select id="os-example"><option value="permit">L’Artusi</option><option value="license">Fresh Stop Market</option><option value="social">The Ravine Club</option><option value="entity">Come Around</option><option value="conflict">Postcard Pizza Tavern</option></select></label>
+        <div class="os-leads">
+          <button class="os-lead" data-case="permit" aria-pressed="true"><span class="os-lead-name">L’Artusi</span><span class="os-lead-place">Midtown · New York</span><span class="os-lead-signal">Interior alteration · permit recorded</span><span class="os-lead-meta"><span>$510K initial cost</span><span>4,000 sq ft</span></span></button>
+          <button class="os-lead" data-case="license" aria-pressed="false"><span class="os-lead-name">Fresh Stop Market</span><span class="os-lead-place">10658 S State St · Chicago</span><span class="os-lead-signal">Food establishment license issued</span><span class="os-lead-meta"><span>Aug 10, 2026</span><span>Opening unconfirmed</span></span></button>
+          <button class="os-lead" data-case="social" aria-pressed="false"><span class="os-lead-name">The Ravine Club</span><span class="os-lead-place">Echo Park · Los Angeles</span><span class="os-lead-signal">Fall 2026 opening signal</span><span class="os-lead-meta"><span>Operator Instagram</span><span>Sports bar & restaurant</span></span></button>
+          <button class="os-lead" data-case="entity" aria-pressed="false"><span class="os-lead-name">Come Around</span><span class="os-lead-place">185 S State College Blvd · Brea</span><span class="os-lead-signal">Bakery & cafe · planned storefront</span><span class="os-lead-meta"><span>Entity record available</span></span></button>
+          <button class="os-lead" data-case="conflict" aria-pressed="false"><span class="os-lead-name">Postcard Pizza Tavern</span><span class="os-lead-place">Fort Collins · Colorado</span><span class="os-lead-signal">License names a different business</span><span class="os-lead-meta"><span>Relationship unconfirmed</span></span></button>
+        </div>
+      </aside>
+      <section class="os-panel" aria-label="Lead evidence detail">
+        <div class="os-panel-head">
+          <span class="os-eyebrow" id="os-kind">Building record</span>
+          <h2 id="os-title">L’Artusi</h2>
+          <div class="os-small" id="os-location">1271 Avenue of the Americas · New York</div>
+
+        </div>
+        <div class="os-evidence" id="os-content" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+  <div class="os-source-note">Real stored examples. “Before” reconstructs current main’s evidence output; these are not production screenshots. Proposed summaries describe the stored records, whose source claims have not been reverified.</div>
+  <template id="os-permit-before"><div class="os-before-label">Timeline</div><div class="os-before-row"><span class="os-old-icon">↗</span><div><h4>Permit</h4><p>Aug 27, 2026</p><p>Building Department</p></div></div></template>
+  <template id="os-permit-after"><div class="os-new"><div class="os-byline"><span class="os-mark"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-hard-hat " aria-hidden="true"><path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"></path><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"></path><path d="M4 15v-3a6 6 0 0 1 6-6h0"></path><path d="M14 6h0a6 6 0 0 1 6 6v3"></path></svg></span>NYC DOB NOW · Building permit<a href="https://data.cityofnewyork.us/resource/w9ak-ipjd?source_key=M01442684-I1" target="_blank" rel="noopener noreferrer">Source ↗</a></div><div class="os-heading"><h3>Interior build-out</h3><div class="os-date"><span>First permit</span><time>Sep 2, 2026</time></div></div><p class="os-summary">New partitions, ceilings and finishes on the first floor and mezzanine. No change to use or occupancy.</p><div class="os-keyfacts"><span><small>Initial cost</small><b>$510K</b></span><span><small>Work area</small><b>4,000 sq ft</b></span></div><details><summary>Full scope & filing details</summary><p>Minor interior demolition. Installation of new interior partitions, doors, suspended ceilings, flooring and finishes on the 1st Floor & Mezzanine as per plans (L’Artusi Restaurant.) No change to use, egress or occupancy.</p><dl><div><dt>Job number</dt><dd>M01442684-I1</dd></div><div><dt>Agency status</dt><dd>Permit Entire</dd></div><div><dt>Filed</dt><dd>Aug 27, 2026</dd></div><div><dt>Approved</dt><dd>Aug 31, 2026</dd></div><div class="os-wide"><dt>Applicant</dt><dd>Hanli Liu · HALO ARCHITECTURE PLLC · architect</dd></div><div><dt>Property owner</dt><dd>Rockefeller Group</dd></div><div><dt>Collected</dt><dd>Sep 9, 2026</dd></div></dl></details></div></template>
+  <template id="os-license-before"><div class="os-before-label">Timeline</div><div class="os-before-row"><span class="os-old-icon">↗</span><div><h4>Business License</h4><p>Aug 10, 2026</p><p>#3086423</p></div></div><hr class="os-muted-rule"><div class="os-before-label">Evidence · second rendering of the same row</div><h4>Business License Filing</h4><p>FRESH STOP MARKET INC.</p><p>Business name: FRESH STOP MARKET</p><p><span class="os-old-chip">AAI</span>3086423</p><p>Chicago Business Licenses</p><p>Expires: Jul 15, 2028</p></template>
+  <template id="os-license-after"><div class="os-new"><div class="os-byline"><span class="os-mark"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-store " aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"></path><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"></path><path d="M2 7h20"></path><path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"></path></svg></span>Chicago BACP · Business license<a href="https://data.cityofchicago.org/resource/r5kz-chrr?license_id=3086423" target="_blank" rel="noopener noreferrer">Source ↗</a></div><div class="os-heading"><h3>Food retail license issued</h3><div class="os-date"><span>Issued</span><time>Aug 10, 2026</time></div></div><p class="os-summary">Covers perishable and non-perishable food sales and general merchandise.</p><details><summary>License & application history</summary><dl><div><dt>License number</dt><dd>3086423</dd></div><div class="os-wide"><dt>Legal entity</dt><dd>FRESH STOP MARKET INC.</dd></div><div><dt>Applied</dt><dd>May 26, 2026</dd></div><div><dt>Requirements met</dt><dd>Jun 4, 2026</dd></div><div><dt>Effective</dt><dd>Aug 10, 2026</dd></div><div><dt>Expires</dt><dd>Jul 15, 2028</dd></div><div><dt>Agency status</dt><dd>AAI · original code</dd></div></dl></details><p class="os-footnote">Opening not confirmed</p></div></template>
+  <template id="os-social-before"><h4>Operator’s Instagram post</h4><p>@theravineclub</p></template>
+  <template id="os-social-after"><div class="os-new"><div class="os-byline"><span class="os-mark"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-instagram " aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line></svg></span>@theravineclub · Operator account<a href="https://www.instagram.com/reel/Db90BUsRZkX/" target="_blank" rel="noopener noreferrer">Source ↗</a></div><h3>Planning a fall opening</h3><p class="os-summary">Sports bar and restaurant planned for Echo Park in fall 2026.</p><details><summary>Saved summary & post details</summary><dl><div class="os-wide"><dt>Saved summary</dt><dd>Fall 2026 Echo Park sports bar/restaurant</dd></div><div class="os-wide"><dt>Text type</dt><dd>Extracted summary; original caption not stored</dd></div><div><dt>Post date</dt><dd>Not provided</dd></div><div><dt>Collected</dt><dd>Sep 9, 2026</dd></div></dl></details><p class="os-footnote">Opening window, not an exact date</p></div></template>
+  <template id="os-entity-before"><h4>CA SOS Filing</h4><p>COME AROUND INC.</p><p>Active</p><p>255 N Anaheim Blvd Unit 360, Anaheim, CA 92805</p></template>
+  <template id="os-entity-after"><div class="os-new"><div class="os-byline"><span class="os-mark"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-building2 " aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path><path d="M10 6h4"></path><path d="M10 10h4"></path><path d="M10 14h4"></path><path d="M10 18h4"></path></svg></span>California · Business filing</div><div class="os-heading"><h3>COME AROUND INC.</h3><div class="os-date"><span>Filed</span><time>Feb 15, 2025</time></div></div><span class="os-status">Active</span><p class="os-summary">Saejeong Ha · CEO and Director</p><details><summary>Filing roles & principal address</summary><dl><div><dt>Document number</dt><dd>202565817339</dd></div><div class="os-wide"><dt>Other filed roles</dt><dd>CFO, Secretary, Manager</dd></div><div><dt>Registered agent</dt><dd>Saejeong Ha</dd></div><div class="os-wide"><dt>Principal address</dt><dd>255 N Anaheim Blvd Unit 360, Anaheim, CA 92805</dd></div><div><dt>Source URL</dt><dd>Not stored</dd></div></dl><p>The principal address is not the planned Brea storefront.</p></details></div></template>
+  <template id="os-conflict-before"><h4>Alcohol License</h4><p>license # 03-22452 <span class="os-old-chip">issued</span></p><p>Beer & Wine (city) licence</p><p>3581 EAST HARMONY ROAD SUITE 130</p></template>
+  <template id="os-conflict-after"><div class="os-new"><div class="os-byline"><span class="os-mark"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-question " aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M10 10.3c.2-.4.5-.8.9-1a2.1 2.1 0 0 1 2.6.4c.3.4.5.8.5 1.3 0 1.3-2 2-2 2"></path><path d="M12 17h.01"></path></svg></span>Colorado · Alcohol licensing<a href="https://data.colorado.gov/resource/ier5-5ms2.json" target="_blank" rel="noopener noreferrer">Dataset ↗</a></div><h3>License belongs to a different name</h3><p class="os-summary">The license names <strong>Taste and Savor Wine Bar</strong> at this address. Its relationship to Postcard Pizza is unconfirmed.</p><details><summary>License holder & record details</summary><dl><div><dt>License number</dt><dd>03-22452</dd></div><div><dt>Licensee</dt><dd>FTCW LLC</dd></div><div><dt>Class</dt><dd>Beer & Wine (city)</dd></div><div><dt>Stored status</dt><dd>Issued · issue date not provided</dd></div><div><dt>Expires</dt><dd>Nov 12, 2026</dd></div></dl></details><p class="os-footnote">Relationship unconfirmed</p></div></template>
+  <script>
+    (()=>{
+      const root=document.getElementById('os-evidence-review');
+      const state={example:'permit',mode:'after',density:'Comfortable'};
+      const meta={permit:['L’Artusi','1271 Avenue of the Americas · New York','Building record'],license:['Fresh Stop Market','10658 S State St · Chicago','Business license'],social:['The Ravine Club','1391 W Sunset Blvd · Echo Park','Social evidence'],entity:['Come Around','185 S State College Blvd · Brea','Business identity'],conflict:['Postcard Pizza Tavern & Sideroom Bar','3581 E Harmony Rd #130 · Fort Collins','Evidence relationship']};
+      function render(){
+        const [name,place,kind]=meta[state.example];
+        root.querySelector('#os-title').textContent=name;root.querySelector('#os-location').textContent=place;root.querySelector('#os-kind').textContent=kind;
+        const content=root.querySelector('#os-content');content.replaceChildren();
+        const modes=state.mode==='compare'?['before','after']:[state.mode];
+        for(const mode of modes){const box=document.createElement('div');box.className=mode==='before'?'os-before':'';if(state.mode==='compare'){const label=document.createElement('div');label.className='os-eyebrow';label.textContent=mode==='before'?'Before · current main':'After · proposed';box.append(label)}box.append(root.querySelector('#os-'+state.example+'-'+mode).content.cloneNode(true));content.append(box);if(state.mode==='compare'&&mode==='before'){const hr=document.createElement('hr');hr.className='os-muted-rule';content.append(hr)}}
+        root.querySelector('#os-example').value=state.example;
+        root.querySelectorAll('[data-case]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.case===state.example)));
+        root.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===state.mode)));
+        root.querySelector('.os-stage').classList.toggle('os-compact',state.density==='Compact');
+        if(globalThis.lucide)globalThis.lucide.createIcons();
+      }
+      root.querySelectorAll('[data-case]').forEach(b=>b.addEventListener('click',()=>{state.example=b.dataset.case;render()}));
+      root.querySelector('#os-example').addEventListener('change',e=>{state.example=e.target.value;render()});
+      root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{state.mode=b.dataset.mode;render()}));render();
+      if(globalThis.Tweak){const t=new Tweak({container:root,onChange:render});t.addSelect(state,'density',{label:'Spacing',options:['Comfortable','Compact']});}
+    })();
+  </script>
+</div>
+
+</body></html>

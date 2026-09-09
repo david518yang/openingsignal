@@ -1,3 +1,4 @@
+import { evidenceState } from "@/lib/evidence-jurisdiction";
 /**
  * Brand marks for evidence cards.
  *
@@ -132,6 +133,7 @@ export function brandForSource(
 ): EvidenceBrand | null {
   if (url && isInGovHost(url)) return brandForUrl(url);
   if (record && isIndianaAtcRecord(record, url)) return null;
+  if (source?.split(":")[0] === "abc_licenses" && evidenceState(record ?? {}) !== "CA") return null;
   const fromUrl = brandForUrl(url);
   if (fromUrl) return fromUrl;
   if (!source) return null;
