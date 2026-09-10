@@ -253,7 +253,7 @@ test("restaurant export includes readable status, owner names and all phone form
 test("restaurant export preserves operator labels and handles missing details", () => {
   const operator = leadPayload({restaurant_name: "HashTAG", people:[{name:"Troy Guard",role:"operator"}]});
   assert.match(operator.Description, /Troy Guard \(operator\)/);
-  assert.equal(operator.Owner_Name__c, undefined);
+  assert.equal(operator.Owner_Name__c, "Troy Guard");
   const empty = leadPayload({restaurant_name:" El Piñon "});
   assert.equal(empty.Company,"El Piñon");
   assert.equal(empty.Phone, undefined);
@@ -282,6 +282,29 @@ test("custom Salesforce fields use exact API names and restricted status values"
     assert.equal(payload.Owner_Name__c, undefined);
     assert.equal(payload.Cuisine__c, undefined);
   }
+});
+test("Company uses the saved entity while LastName keeps restaurant identity", () => {
+  const payload = leadPayload({ restaurant_name: "HashTAG", business_entity_name: "  TAG Restaurant Group LLC  " });
+  assert.equal(payload.Company, "TAG Restaurant Group LLC");
+  assert.equal(payload.LastName, "HashTAG");
+  assert.equal(leadPayload({ restaurant_name: "HashTAG", business_entity_name: " " }).Company, "HashTAG");
+});
+test("Email prefers a business address, includes contact emails and skips invalid values", () => {
+  const payload = leadPayload({ restaurant_name: "Test", emails: JSON.stringify([
+    {email:"maria@example.com",person:"Maria Garcia"}, {address:" hello@example.com "},
+    {address:"HELLO@example.com"}, {address:"not an email"},
+  ]), people: [{name:"Troy Guard",role:"operator",email:"troy@example.com"}] });
+  assert.equal(payload.Email, "hello@example.com");
+  assert.equal(payload.Owner_Name__c, "Troy Guard");
+  assert.match(payload.Description, /maria@example.com — Maria Garcia/);
+  assert.match(payload.Description, /troy@example.com — Troy Guard/);
+  assert.doesNotMatch(payload.Description, /HELLO@example.com|not an email/);
+  assert.equal(leadPayload({restaurant_name:"Test",people:[{name:"Maria Garcia",role:"owner",email:"maria@example.com"}]}).Email,"maria@example.com");
+  const long = "a".repeat(70) + "@example.com";
+  const missing = leadPayload({restaurant_name:"Test",emails:[{address:long}]});
+  assert.equal(missing.Email, undefined);
+  assert.ok(missing.Description.includes(long));
+  assert.equal(leadPayload({restaurant_name:"Test",emails:"broken JSON"}).Email,undefined);
 });
 test("custom text respects 50 character limits and retains full detail in Description", () => {
   const names = ["Maria Garcia", "Robert Johnson", "Elizabeth Williams", "Michael Anderson"];
