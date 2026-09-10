@@ -28,7 +28,7 @@ const pass = (name) => { checks++; console.log(`PASS ${name}`); };
 const tables = {
  teams: [{ id: TEAM, owner_id: ADMIN }],
  profiles: [{ user_id: NORMAL, tier: 'admin', team_id: TEAM }],
- restaurants_prod: [{ id: LEAD, display_eligible: true, restaurant_name: 'Canonical Restaurant', address: '1 Test St', city: 'Example', state: 'CA', zip_code: '90001', phone_numbers: [{ number: '5551234567' }] }],
+ restaurants_prod: [{ id: LEAD, display_eligible: true, restaurant_name: 'Canonical Restaurant', business_entity_name: 'Canonical LLC', emails: [{address:'hello@example.com'}], operational_status: 'pre_open', people: [{name: 'Maria Garcia', role: 'owner'}], lead_analysis_json: {concept: {cuisine: ['mexican']}}, address: '1 Test St', city: 'Example', state: 'CA', zip_code: '90001', phone_numbers: [{ number: '5551234567' }] }],
  restaurant_evidence_prod: [], crm_connections: [], crm_exports: [], crm_oauth_states: [],
 };
 class Query {
@@ -100,7 +100,7 @@ function client(token, service = false) {
   }
   if (url === 'https://fixture.my.salesforce.com/services/data/v67.0/sobjects/Lead/') {
    leadPosts++; assert.equal(init.headers.Authorization, `Bearer ${ACCESS}`);
-   const payload = JSON.parse(init.body); assert.equal(payload.Company, 'Canonical Restaurant'); assert.equal(payload.LastName, 'Canonical Restaurant'); assert.equal(payload.Phone, '5551234567'); assert.match(payload.Description, /Phone numbers:\n5551234567/);
+   const payload = JSON.parse(init.body); assert.equal(payload.Company, 'Canonical LLC'); assert.equal(payload.Email, 'hello@example.com'); assert.equal(payload.LastName, 'Canonical Restaurant'); assert.equal(payload.Phone, '5551234567'); assert.equal(payload.operational_status__c, 'pre open'); assert.equal(payload.Owner_Name__c, 'Maria Garcia'); assert.equal(payload.Cuisine__c, 'Mexican'); assert.match(payload.Description, /Phone numbers:\n5551234567/);
    return Response.json({ id: RECORD, success: true }, { status: 201 });
   }
   throw new Error(`Unexpected outbound request blocked: ${url}`);

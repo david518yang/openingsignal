@@ -1,4 +1,5 @@
 "use client";
+import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
 import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
@@ -121,6 +122,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const router = useRouter();
 
   // Lightweight pin data for ALL restaurants (map markers + total count)
+  const salesforceEligible = useSalesforceEligibility();
   const [pins, setPins] = useState<RestaurantPin[]>([]);
   // Full restaurant data for left-panel cards (loaded in pages)
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
@@ -2251,6 +2253,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       {/* Restaurant Detail Panel */}
       {detailPanelRestaurant ? (
         <RestaurantDetailPanel
+          salesforceEligible={salesforceEligible}
           restaurant={detailPanelRestaurant}
           isOpen={isDetailPanelOpen}
           onClose={() => {

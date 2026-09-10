@@ -43,6 +43,15 @@ test('export initial, loading and in-flight presentation', () => {
   assert.match(lead(connected, { exporting: true }), /Exporting/);
   assert.match(lead(connected, { exporting: true }), /disabled=""/);
 });
+test('prechecked eligibility shows a disabled action before lead status arrives', () => {
+  const html = renderToStaticMarkup(<SalesforceExportView status={null} eligible loading exporting={false} onExport={noop} onCheck={noop} inline />);
+  assert.match(html, /aria-label="Checking Salesforce"/);
+  assert.match(html, /disabled=""/);
+  assert.match(html, /!w-5/);
+  assert.match(html, / Export<\/button>/);
+  assert.equal(renderToStaticMarkup(<SalesforceExportView status={null} loading exporting={false} onExport={noop} onCheck={noop} />), '');
+  assert.equal(lead({ ...connected, featureEnabled: false }, { eligible: true }), '');
+});
 test('success and persisted already-exported result show safe record link', () => {
   for (const alreadyExported of [false, true]) {
     const html = lead({ ...connected, export: { status: 'exported', alreadyExported, recordId: '00Q000000000001AAA', recordUrl: 'https://example.my.salesforce.com/00Q000000000001AAA' } });
@@ -87,4 +96,27 @@ test('legacy integrations URL preserves OAuth outcome and returns to inline sett
   assert.throws(() => IntegrationsPage({ searchParams: {} }), (error: unknown) => {
     return error instanceof Error && 'digest' in error && String(error.digest).includes('/settings#integrations');
   });
+});
+
+test('reserved tab opens only verified successful records and closes on failure', async () => {
+  const { reserveSalesforceTab } = await import('../src/lib/salesforce-record-tab');
+  for (const status of ['exported', 'pending', 'uncertain'] as const) {
+    let destination = ''; let closed = false;
+    const mock = { opener: {}, closed: false, document: {title:'',body:{textContent:''}}, location:{replace:(url:string)=>{destination=url;}}, close:()=>{closed=true;} };
+    const tab = reserveSalesforceTab(() => mock as unknown as Window);
+    assert.equal(mock.opener, null);
+    tab.show({status,recordUrl:'https://example.my.salesforce.com/00Q000000000001AAA'});
+    tab.close();
+    assert.equal(Boolean(destination), status === 'exported');
+    assert.equal(closed, status !== 'exported');
+  }
+  let closed = false;
+  const tab = reserveSalesforceTab(() => ({closed:false,document:{body:{}},location:{replace:()=>{throw Error('unsafe navigation');}},close:()=>{closed=true;}} as unknown as Window));
+  tab.show({status:'exported',recordUrl:'https://evil.com/00Q000000000001AAA'});
+  tab.close();
+  assert.ok(closed);
+  for (const open of [() => null, () => { throw Error('blocked'); }]) {
+    const blocked = reserveSalesforceTab(open);
+    assert.doesNotThrow(() => { blocked.show({status:'exported'}); blocked.close(); });
+  }
 });

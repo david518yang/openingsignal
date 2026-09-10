@@ -1,4 +1,5 @@
-import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { getCuisineFact } from "@/lib/lead-analysis-facts";
 import { collectNormalizedPersonContacts, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
 import {
   createCipheriv,
@@ -252,11 +253,11 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
       "invalid_lead",
       "This lead needs a restaurant name before export.",
     );
-  // Standard Salesforce Leads require both fields. This export represents a
-  // restaurant, so use its name rather than inventing a person's identity.
-  const people = collectNormalizedPersonContacts({ people: lead.people, phone_numbers: lead.phone_numbers });
+  // Company represents the saved business entity; LastName identifies the restaurant.
+  const company = text(lead.business_entity_name, 255) || name;
+  const people = collectNormalizedPersonContacts({ people: lead.people, phone_numbers: lead.phone_numbers, emails: lead.emails });
   const owners = people.filter(person => {
-    const roles = [...(person.roles || []), person.role || ""].join(" ").toLowerCase();
+    const roles = [...(person.roles || []), person.role || ""].join(" ").toLowerCase().replace(/_/g, " ");
     return person.name !== UNKNOWN_PERSON_NAME &&
       !/property|landlord|registered agent/.test(roles) &&
       /\b(owner|operator|founder|proprietor|partner)\b/.test(roles);
@@ -267,16 +268,47 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
   ]);
   const primary = phones.find(phone => !phone.person_name) || phones[0];
   const status = text(lead.operational_status, 100).replace(/_/g, " ");
+  const picklistStatus = status.toLowerCase().replace(/\s+/g, " ");
+  const ownerNames = owners.filter(person =>
+    /\b(owner|operator|proprietor)\b/i.test([...(person.roles || []), person.role || ""].join(" ").replace(/_/g, " ")),
+  ).map(person => person.name).join("; ");
+  const seenEmails = new Set<string>();
+  const emails = normalizeEmails([
+    ...normalizeEmails(lead.emails),
+    ...people.filter(person => person.email).map(person => ({ address: person.email, person_name: person.name })),
+  ]).map(email => ({ ...email, address: email.address!.trim() })).filter(email => {
+    const key = email.address.toLowerCase();
+    if (seenEmails.has(key)) return false;
+    seenEmails.add(key);
+    return true;
+  });
+  // Salesforce Email holds one address. Never truncate an address into a different one.
+  const primaryEmail = emails.find(email => !email.person_name && email.address.length <= 80)
+    || emails.find(email => email.address.length <= 80);
+  const analysis = lead.lead_analysis_json;
+  const cuisine = analysis && typeof analysis === "object" && !Array.isArray(analysis)
+    ? getCuisineFact(analysis as Record<string, unknown>)?.value || ""
+    : "";
+  // Limit text without leaving a split Unicode surrogate at the boundary.
+  const customText = (value: string) => value.slice(0, 50).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
   const description = [
     `Operational status: ${status || "Not available"}`,
     `Owner/operator: ${owners.length ? owners.map(person => `${person.name} (${(person.roles?.length ? person.roles : [person.role || "owner/operator"]).join(", ")})`).join("; ") : "Not available"}`,
+    `Cuisine: ${cuisine || "Not available"}`,
     "Phone numbers:",
     ...(phones.length ? phones.map(phone => `${phone.number}${phone.person_name && phone.person_name !== UNKNOWN_PERSON_NAME ? ` — ${phone.person_name}` : ""}`) : ["Not available"]),
+    "Email addresses:",
+    ...(emails.length ? emails.map(email => `${email.address}${email.person_name && email.person_name !== UNKNOWN_PERSON_NAME ? ` — ${email.person_name}` : ""}`) : ["Not available"]),
   ].join("\n");
   return {
-    Company: name,
+    Company: company,
     LastName: name.slice(0, 80),
     ...(primary ? { Phone: primary.number.slice(0, 40) } : {}),
+    ...(primaryEmail ? { Email: primaryEmail.address } : {}),
+    ...(picklistStatus === "pre open" || picklistStatus === "newly operational"
+      ? { operational_status__c: picklistStatus } : {}),
+    ...(ownerNames ? { Owner_Name__c: customText(ownerNames) } : {}),
+    ...(cuisine ? { Cuisine__c: customText(cuisine) } : {}),
     Description: description.slice(0, 32000),
   };
 }

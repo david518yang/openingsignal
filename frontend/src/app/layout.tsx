@@ -10,6 +10,7 @@ import { TransitionProvider } from "../components/TransitionProvider";
 import SettingsModalHost from "../components/settings/SettingsModalHost";
 import { TooltipProvider } from "../components/ui/tooltip";
 import { Toaster } from "../components/ui/sonner";
+import { SalesforceSessionProvider } from "../components/integrations/useSalesforceEligibility";
 import {
   DEFAULT_SITE_DESCRIPTION,
   SITE_NAME,
@@ -115,6 +116,7 @@ export default function RootLayout({
         <TransitionProvider>
           <TooltipProvider delayDuration={300}>
             <ProfileInitializer>
+              <SalesforceSessionProvider>
               <Suspense fallback={null}>
                 <SettingsModalHost />
               </Suspense>
@@ -123,6 +125,7 @@ export default function RootLayout({
               </Suspense>
               <Toaster />
               {children}
+              </SalesforceSessionProvider>
             </ProfileInitializer>
           </TooltipProvider>
         </TransitionProvider>
