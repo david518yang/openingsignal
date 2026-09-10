@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-09-08T21:52:00.363Z",
+  "generatedAt": "2026-09-10T17:06:32.110Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -3366,6 +3366,1808 @@
       ],
       "geoids": [
         "4850820"
+      ]
+    },
+    "fl-miami-dade-county": {
+      "label": "Miami-Dade County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -80.8736,
+        25.13742,
+        -80.06279,
+        25.979434
+      ],
+      "mapboxBounds": [
+        [
+          -80.8736,
+          25.13742
+        ],
+        [
+          -80.06279,
+          25.979434
+        ]
+      ],
+      "geoids": [
+        "12086"
+      ]
+    },
+    "fl-broward-county": {
+      "label": "Broward County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -80.881285,
+        25.95675,
+        -80.015276,
+        26.355547
+      ],
+      "mapboxBounds": [
+        [
+          -80.881285,
+          25.95675
+        ],
+        [
+          -80.015276,
+          26.355547
+        ]
+      ],
+      "geoids": [
+        "12011"
+      ]
+    },
+    "fl-palm-beach-county": {
+      "label": "Palm Beach County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -80.886053,
+        26.320755,
+        -79.974306,
+        26.970943
+      ],
+      "mapboxBounds": [
+        [
+          -80.886053,
+          26.320755
+        ],
+        [
+          -79.974306,
+          26.970943
+        ]
+      ],
+      "geoids": [
+        "12099"
+      ]
+    },
+    "fl-hillsborough-county": {
+      "label": "Hillsborough County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -82.935149,
+        27.53075,
+        -82.054215,
+        28.17344
+      ],
+      "mapboxBounds": [
+        [
+          -82.935149,
+          27.53075
+        ],
+        [
+          -82.054215,
+          28.17344
+        ]
+      ],
+      "geoids": [
+        "12057"
+      ]
+    },
+    "fl-pinellas-county": {
+      "label": "Pinellas County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -83.02054,
+        27.610504,
+        -82.561334,
+        28.173352
+      ],
+      "mapboxBounds": [
+        [
+          -83.02054,
+          27.610504
+        ],
+        [
+          -82.561334,
+          28.173352
+        ]
+      ],
+      "geoids": [
+        "12103"
+      ]
+    },
+    "fl-orange-county-orlando": {
+      "label": "Orange County (Orlando)",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -81.658612,
+        28.346889,
+        -80.862908,
+        28.78619
+      ],
+      "mapboxBounds": [
+        [
+          -81.658612,
+          28.346889
+        ],
+        [
+          -80.862908,
+          28.78619
+        ]
+      ],
+      "geoids": [
+        "12095"
+      ]
+    },
+    "fl-osceola-county": {
+      "label": "Osceola County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -81.657268,
+        27.64199,
+        -80.861395,
+        28.348584
+      ],
+      "mapboxBounds": [
+        [
+          -81.657268,
+          27.64199
+        ],
+        [
+          -80.861395,
+          28.348584
+        ]
+      ],
+      "geoids": [
+        "12097"
+      ]
+    },
+    "fl-seminole-county": {
+      "label": "Seminole County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -81.459728,
+        28.610501,
+        -80.986868,
+        28.879227
+      ],
+      "mapboxBounds": [
+        [
+          -81.459728,
+          28.610501
+        ],
+        [
+          -80.986868,
+          28.879227
+        ]
+      ],
+      "geoids": [
+        "12117"
+      ]
+    },
+    "fl-sarasota-county": {
+      "label": "Sarasota County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -82.85074,
+        26.945255,
+        -82.056497,
+        27.391389
+      ],
+      "mapboxBounds": [
+        [
+          -82.85074,
+          26.945255
+        ],
+        [
+          -82.056497,
+          27.391389
+        ]
+      ],
+      "geoids": [
+        "12115"
+      ]
+    },
+    "fl-manatee-county": {
+      "label": "Manatee County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -82.92417,
+        27.207769,
+        -82.054349,
+        27.64668
+      ],
+      "mapboxBounds": [
+        [
+          -82.92417,
+          27.207769
+        ],
+        [
+          -82.054349,
+          27.64668
+        ]
+      ],
+      "geoids": [
+        "12081"
+      ]
+    },
+    "fl-martin-county": {
+      "label": "Martin County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -80.885639,
+        26.956623,
+        -80.022754,
+        27.263831
+      ],
+      "mapboxBounds": [
+        [
+          -80.885639,
+          26.956623
+        ],
+        [
+          -80.022754,
+          27.263831
+        ]
+      ],
+      "geoids": [
+        "12085"
+      ]
+    },
+    "fl-duval-county": {
+      "label": "Duval County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -82.049502,
+        30.103748,
+        -81.316712,
+        30.586232
+      ],
+      "mapboxBounds": [
+        [
+          -82.049502,
+          30.103748
+        ],
+        [
+          -81.316712,
+          30.586232
+        ]
+      ],
+      "geoids": [
+        "12031"
+      ]
+    },
+    "fl-collier-county": {
+      "label": "Collier County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -82.244953,
+        25.800785,
+        -80.872554,
+        26.517069
+      ],
+      "mapboxBounds": [
+        [
+          -82.244953,
+          25.800785
+        ],
+        [
+          -80.872554,
+          26.517069
+        ]
+      ],
+      "geoids": [
+        "12021"
+      ]
+    },
+    "fl-pasco-county": {
+      "label": "Pasco County",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -83.02236,
+        28.17098,
+        -82.054694,
+        28.478837
+      ],
+      "mapboxBounds": [
+        [
+          -83.02236,
+          28.17098
+        ],
+        [
+          -82.054694,
+          28.478837
+        ]
+      ],
+      "geoids": [
+        "12101"
+      ]
+    },
+    "co-denver": {
+      "label": "Denver",
+      "state": "CO",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -105.109924,
+        39.614311,
+        -104.599581,
+        39.914178
+      ],
+      "mapboxBounds": [
+        [
+          -105.109924,
+          39.614311
+        ],
+        [
+          -104.599581,
+          39.914178
+        ]
+      ],
+      "geoids": [
+        "08031"
+      ]
+    },
+    "in-indianapolis-metro": {
+      "label": "Indianapolis Metro",
+      "state": "IN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -86.695334,
+        39.60075,
+        -85.861856,
+        40.218937
+      ],
+      "mapboxBounds": [
+        [
+          -86.695334,
+          39.60075
+        ],
+        [
+          -85.861856,
+          40.218937
+        ]
+      ],
+      "geoids": [
+        "18097",
+        "18057",
+        "18063"
+      ]
+    },
+    "in-fort-wayne": {
+      "label": "Fort Wayne",
+      "state": "IN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -85.338276,
+        40.916431,
+        -84.802922,
+        41.270933
+      ],
+      "mapboxBounds": [
+        [
+          -85.338276,
+          40.916431
+        ],
+        [
+          -84.802922,
+          41.270933
+        ]
+      ],
+      "geoids": [
+        "18003"
+      ]
+    },
+    "in-lafayette": {
+      "label": "Lafayette",
+      "state": "IN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -87.095357,
+        40.214365,
+        -86.694597,
+        40.562959
+      ],
+      "mapboxBounds": [
+        [
+          -87.095357,
+          40.214365
+        ],
+        [
+          -86.694597,
+          40.562959
+        ]
+      ],
+      "geoids": [
+        "18157"
+      ]
+    },
+    "in-south-bend": {
+      "label": "South Bend",
+      "state": "IN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -86.526682,
+        41.432792,
+        -86.05944,
+        41.760697
+      ],
+      "mapboxBounds": [
+        [
+          -86.526682,
+          41.432792
+        ],
+        [
+          -86.05944,
+          41.760697
+        ]
+      ],
+      "geoids": [
+        "18141"
+      ]
+    },
+    "in-evansville": {
+      "label": "Evansville",
+      "state": "IN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -87.700786,
+        37.826038,
+        -87.449411,
+        38.168419
+      ],
+      "mapboxBounds": [
+        [
+          -87.700786,
+          37.826038
+        ],
+        [
+          -87.449411,
+          38.168419
+        ]
+      ],
+      "geoids": [
+        "18163"
+      ]
+    },
+    "ny-buffalo": {
+      "label": "Buffalo",
+      "state": "NY",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -79.312136,
+        42.437997,
+        -78.461896,
+        43.098705
+      ],
+      "mapboxBounds": [
+        [
+          -79.312136,
+          42.437997
+        ],
+        [
+          -78.461896,
+          43.098705
+        ]
+      ],
+      "geoids": [
+        "36029"
+      ]
+    },
+    "ny-rochester": {
+      "label": "Rochester",
+      "state": "NY",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -77.99729,
+        42.939964,
+        -77.371364,
+        43.632084
+      ],
+      "mapboxBounds": [
+        [
+          -77.99729,
+          42.939964
+        ],
+        [
+          -77.371364,
+          43.632084
+        ]
+      ],
+      "geoids": [
+        "36055"
+      ]
+    },
+    "fl-miami-dade-county--miami": {
+      "label": "Miami",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-miami-dade-county",
+      "bbox": [
+        -80.318608,
+        25.709042,
+        -80.132179,
+        25.855786
+      ],
+      "mapboxBounds": [
+        [
+          -80.318608,
+          25.709042
+        ],
+        [
+          -80.132179,
+          25.855786
+        ]
+      ],
+      "geoids": [
+        "1245000"
+      ]
+    },
+    "fl-miami-dade-county--miami-beach": {
+      "label": "Miami Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-miami-dade-county",
+      "bbox": [
+        -80.16905,
+        25.759106,
+        -80.118744,
+        25.872621
+      ],
+      "mapboxBounds": [
+        [
+          -80.16905,
+          25.759106
+        ],
+        [
+          -80.118744,
+          25.872621
+        ]
+      ],
+      "geoids": [
+        "1245025"
+      ]
+    },
+    "fl-miami-dade-county--coral-gables": {
+      "label": "Coral Gables",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-miami-dade-county",
+      "bbox": [
+        -80.3013,
+        25.609988,
+        -80.195626,
+        25.771853
+      ],
+      "mapboxBounds": [
+        [
+          -80.3013,
+          25.609988
+        ],
+        [
+          -80.195626,
+          25.771853
+        ]
+      ],
+      "geoids": [
+        "1214250"
+      ]
+    },
+    "fl-miami-dade-county--hialeah": {
+      "label": "Hialeah",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-miami-dade-county",
+      "bbox": [
+        -80.373736,
+        25.805959,
+        -80.252981,
+        25.927919
+      ],
+      "mapboxBounds": [
+        [
+          -80.373736,
+          25.805959
+        ],
+        [
+          -80.252981,
+          25.927919
+        ]
+      ],
+      "geoids": [
+        "1230000"
+      ]
+    },
+    "fl-miami-dade-county--homestead": {
+      "label": "Homestead",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-miami-dade-county",
+      "bbox": [
+        -80.507927,
+        25.440553,
+        -80.403753,
+        25.499582
+      ],
+      "mapboxBounds": [
+        [
+          -80.507927,
+          25.440553
+        ],
+        [
+          -80.403753,
+          25.499582
+        ]
+      ],
+      "geoids": [
+        "1232275"
+      ]
+    },
+    "fl-broward-county--fort-lauderdale": {
+      "label": "Fort Lauderdale",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-broward-county",
+      "bbox": [
+        -80.203705,
+        26.070503,
+        -80.095904,
+        26.211928
+      ],
+      "mapboxBounds": [
+        [
+          -80.203705,
+          26.070503
+        ],
+        [
+          -80.095904,
+          26.211928
+        ]
+      ],
+      "geoids": [
+        "1224000"
+      ]
+    },
+    "fl-broward-county--pompano-beach": {
+      "label": "Pompano Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-broward-county",
+      "bbox": [
+        -80.195587,
+        26.205976,
+        -80.081306,
+        26.297667
+      ],
+      "mapboxBounds": [
+        [
+          -80.195587,
+          26.205976
+        ],
+        [
+          -80.081306,
+          26.297667
+        ]
+      ],
+      "geoids": [
+        "1258050"
+      ]
+    },
+    "fl-broward-county--davie": {
+      "label": "Davie",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-broward-county",
+      "bbox": [
+        -80.369505,
+        26.029539,
+        -80.184055,
+        26.123064
+      ],
+      "mapboxBounds": [
+        [
+          -80.369505,
+          26.029539
+        ],
+        [
+          -80.184055,
+          26.123064
+        ]
+      ],
+      "geoids": [
+        "1216475"
+      ]
+    },
+    "fl-broward-county--oakland-park": {
+      "label": "Oakland Park",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-broward-county",
+      "bbox": [
+        -80.195632,
+        26.151282,
+        -80.117001,
+        26.209311
+      ],
+      "mapboxBounds": [
+        [
+          -80.195632,
+          26.151282
+        ],
+        [
+          -80.117001,
+          26.209311
+        ]
+      ],
+      "geoids": [
+        "1250575"
+      ]
+    },
+    "fl-broward-county--hollywood": {
+      "label": "Hollywood",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-broward-county",
+      "bbox": [
+        -80.248663,
+        25.986366,
+        -80.102475,
+        26.093319
+      ],
+      "mapboxBounds": [
+        [
+          -80.248663,
+          25.986366
+        ],
+        [
+          -80.102475,
+          26.093319
+        ]
+      ],
+      "geoids": [
+        "1232000"
+      ]
+    },
+    "fl-broward-county--coral-springs": {
+      "label": "Coral Springs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-broward-county",
+      "bbox": [
+        -80.297481,
+        26.22945,
+        -80.201805,
+        26.311067
+      ],
+      "mapboxBounds": [
+        [
+          -80.297481,
+          26.22945
+        ],
+        [
+          -80.201805,
+          26.311067
+        ]
+      ],
+      "geoids": [
+        "1214400"
+      ]
+    },
+    "fl-palm-beach-county--west-palm-beach": {
+      "label": "West Palm Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-palm-beach-county",
+      "bbox": [
+        -80.214628,
+        26.644366,
+        -80.042879,
+        26.838101
+      ],
+      "mapboxBounds": [
+        [
+          -80.214628,
+          26.644366
+        ],
+        [
+          -80.042879,
+          26.838101
+        ]
+      ],
+      "geoids": [
+        "1276600"
+      ]
+    },
+    "fl-palm-beach-county--palm-beach-gardens": {
+      "label": "Palm Beach Gardens",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-palm-beach-county",
+      "bbox": [
+        -80.269382,
+        26.780508,
+        -80.057226,
+        26.898
+      ],
+      "mapboxBounds": [
+        [
+          -80.269382,
+          26.780508
+        ],
+        [
+          -80.057226,
+          26.898
+        ]
+      ],
+      "geoids": [
+        "1254075"
+      ]
+    },
+    "fl-palm-beach-county--boca-raton": {
+      "label": "Boca Raton",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-palm-beach-county",
+      "bbox": [
+        -80.171274,
+        26.320755,
+        -80.062092,
+        26.424565
+      ],
+      "mapboxBounds": [
+        [
+          -80.171274,
+          26.320755
+        ],
+        [
+          -80.062092,
+          26.424565
+        ]
+      ],
+      "geoids": [
+        "1207300"
+      ]
+    },
+    "fl-palm-beach-county--delray-beach": {
+      "label": "Delray Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-palm-beach-county",
+      "bbox": [
+        -80.13029,
+        26.42055,
+        -80.055194,
+        26.491484
+      ],
+      "mapboxBounds": [
+        [
+          -80.13029,
+          26.42055
+        ],
+        [
+          -80.055194,
+          26.491484
+        ]
+      ],
+      "geoids": [
+        "1217100"
+      ]
+    },
+    "fl-palm-beach-county--boynton-beach": {
+      "label": "Boynton Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-palm-beach-county",
+      "bbox": [
+        -80.114916,
+        26.483685,
+        -80.049336,
+        26.57232
+      ],
+      "mapboxBounds": [
+        [
+          -80.114916,
+          26.483685
+        ],
+        [
+          -80.049336,
+          26.57232
+        ]
+      ],
+      "geoids": [
+        "1207875"
+      ]
+    },
+    "fl-palm-beach-county--wellington": {
+      "label": "Wellington",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-palm-beach-county",
+      "bbox": [
+        -80.36379,
+        26.59253,
+        -80.174465,
+        26.693183
+      ],
+      "mapboxBounds": [
+        [
+          -80.36379,
+          26.59253
+        ],
+        [
+          -80.174465,
+          26.693183
+        ]
+      ],
+      "geoids": [
+        "1275812"
+      ]
+    },
+    "fl-hillsborough-county--tampa": {
+      "label": "Tampa",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-hillsborough-county",
+      "bbox": [
+        -82.648579,
+        27.812649,
+        -82.253862,
+        28.171443
+      ],
+      "mapboxBounds": [
+        [
+          -82.648579,
+          27.812649
+        ],
+        [
+          -82.253862,
+          28.171443
+        ]
+      ],
+      "geoids": [
+        "1271000"
+      ]
+    },
+    "fl-pinellas-county--st-petersburg": {
+      "label": "St. Petersburg",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pinellas-county",
+      "bbox": [
+        -82.771576,
+        27.644794,
+        -82.561334,
+        27.920787
+      ],
+      "mapboxBounds": [
+        [
+          -82.771576,
+          27.644794
+        ],
+        [
+          -82.561334,
+          27.920787
+        ]
+      ],
+      "geoids": [
+        "1263000"
+      ]
+    },
+    "fl-pinellas-county--clearwater": {
+      "label": "Clearwater",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pinellas-county",
+      "bbox": [
+        -82.845237,
+        27.935115,
+        -82.680034,
+        28.04996
+      ],
+      "mapboxBounds": [
+        [
+          -82.845237,
+          27.935115
+        ],
+        [
+          -82.680034,
+          28.04996
+        ]
+      ],
+      "geoids": [
+        "1212875"
+      ]
+    },
+    "fl-pinellas-county--largo": {
+      "label": "Largo",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pinellas-county",
+      "bbox": [
+        -82.845517,
+        27.875149,
+        -82.693214,
+        27.943324
+      ],
+      "mapboxBounds": [
+        [
+          -82.845517,
+          27.875149
+        ],
+        [
+          -82.693214,
+          27.943324
+        ]
+      ],
+      "geoids": [
+        "1239425"
+      ]
+    },
+    "fl-orange-county-orlando--orlando": {
+      "label": "Orlando",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-orange-county-orlando",
+      "bbox": [
+        -81.507538,
+        28.348044,
+        -81.124149,
+        28.61442
+      ],
+      "mapboxBounds": [
+        [
+          -81.507538,
+          28.348044
+        ],
+        [
+          -81.124149,
+          28.61442
+        ]
+      ],
+      "geoids": [
+        "1253000"
+      ]
+    },
+    "fl-orange-county-orlando--winter-garden": {
+      "label": "Winter Garden",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-orange-county-orlando",
+      "bbox": [
+        -81.657492,
+        28.496639,
+        -81.557508,
+        28.599324
+      ],
+      "mapboxBounds": [
+        [
+          -81.657492,
+          28.496639
+        ],
+        [
+          -81.557508,
+          28.599324
+        ]
+      ],
+      "geoids": [
+        "1278250"
+      ]
+    },
+    "fl-osceola-county--kissimmee": {
+      "label": "Kissimmee",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-osceola-county",
+      "bbox": [
+        -81.485606,
+        28.250746,
+        -81.305927,
+        28.347967
+      ],
+      "mapboxBounds": [
+        [
+          -81.485606,
+          28.250746
+        ],
+        [
+          -81.305927,
+          28.347967
+        ]
+      ],
+      "geoids": [
+        "1236950"
+      ]
+    },
+    "fl-osceola-county--st-cloud": {
+      "label": "St. Cloud",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-osceola-county",
+      "bbox": [
+        -81.36881,
+        28.169822,
+        -81.192553,
+        28.289941
+      ],
+      "mapboxBounds": [
+        [
+          -81.36881,
+          28.169822
+        ],
+        [
+          -81.192553,
+          28.289941
+        ]
+      ],
+      "geoids": [
+        "1262625"
+      ]
+    },
+    "fl-seminole-county--sanford": {
+      "label": "Sanford",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-seminole-county",
+      "bbox": [
+        -81.347346,
+        28.738961,
+        -81.201881,
+        28.829247
+      ],
+      "mapboxBounds": [
+        [
+          -81.347346,
+          28.738961
+        ],
+        [
+          -81.201881,
+          28.829247
+        ]
+      ],
+      "geoids": [
+        "1263650"
+      ]
+    },
+    "fl-sarasota-county--sarasota": {
+      "label": "Sarasota",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-sarasota-county",
+      "bbox": [
+        -82.590792,
+        27.293103,
+        -82.478701,
+        27.389188
+      ],
+      "mapboxBounds": [
+        [
+          -82.590792,
+          27.293103
+        ],
+        [
+          -82.478701,
+          27.389188
+        ]
+      ],
+      "geoids": [
+        "1264175"
+      ]
+    },
+    "fl-manatee-county--bradenton": {
+      "label": "Bradenton",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-manatee-county",
+      "bbox": [
+        -82.690687,
+        27.455159,
+        -82.479299,
+        27.522864
+      ],
+      "mapboxBounds": [
+        [
+          -82.690687,
+          27.455159
+        ],
+        [
+          -82.479299,
+          27.522864
+        ]
+      ],
+      "geoids": [
+        "1207950"
+      ]
+    },
+    "fl-martin-county--stuart": {
+      "label": "Stuart",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-martin-county",
+      "bbox": [
+        -80.269896,
+        27.146335,
+        -80.211521,
+        27.245443
+      ],
+      "mapboxBounds": [
+        [
+          -80.269896,
+          27.146335
+        ],
+        [
+          -80.211521,
+          27.245443
+        ]
+      ],
+      "geoids": [
+        "1268875"
+      ]
+    },
+    "fl-duval-county--jacksonville": {
+      "label": "Jacksonville",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-duval-county",
+      "bbox": [
+        -82.049502,
+        30.103748,
+        -81.316712,
+        30.586232
+      ],
+      "mapboxBounds": [
+        [
+          -82.049502,
+          30.103748
+        ],
+        [
+          -81.316712,
+          30.586232
+        ]
+      ],
+      "geoids": [
+        "1235000"
+      ]
+    },
+    "fl-collier-county--naples": {
+      "label": "Naples",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-collier-county",
+      "bbox": [
+        -81.820364,
+        26.078911,
+        -81.766661,
+        26.211238
+      ],
+      "mapboxBounds": [
+        [
+          -81.820364,
+          26.078911
+        ],
+        [
+          -81.766661,
+          26.211238
+        ]
+      ],
+      "geoids": [
+        "1247625"
+      ]
+    },
+    "fl-pasco-county--port-richey": {
+      "label": "Port Richey",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pasco-county",
+      "bbox": [
+        -82.744418,
+        28.263239,
+        -82.703163,
+        28.288122
+      ],
+      "mapboxBounds": [
+        [
+          -82.744418,
+          28.263239
+        ],
+        [
+          -82.703163,
+          28.288122
+        ]
+      ],
+      "geoids": [
+        "1258600"
+      ]
+    },
+    "fl-pasco-county--zephyrhills": {
+      "label": "Zephyrhills",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pasco-county",
+      "bbox": [
+        -82.229142,
+        28.197024,
+        -82.14473,
+        28.288241
+      ],
+      "mapboxBounds": [
+        [
+          -82.229142,
+          28.197024
+        ],
+        [
+          -82.14473,
+          28.288241
+        ]
+      ],
+      "geoids": [
+        "1279225"
+      ]
+    },
+    "co-denver--denver": {
+      "label": "Denver",
+      "state": "CO",
+      "level": "territory",
+      "parentId": "co-denver",
+      "bbox": [
+        -105.109924,
+        39.614311,
+        -104.599581,
+        39.914178
+      ],
+      "mapboxBounds": [
+        [
+          -105.109924,
+          39.614311
+        ],
+        [
+          -104.599581,
+          39.914178
+        ]
+      ],
+      "geoids": [
+        "0820000"
+      ]
+    },
+    "in-indianapolis-metro--indianapolis": {
+      "label": "Indianapolis",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-indianapolis-metro",
+      "bbox": [
+        -86.328121,
+        39.632177,
+        -85.937379,
+        39.927392
+      ],
+      "mapboxBounds": [
+        [
+          -86.328121,
+          39.632177
+        ],
+        [
+          -85.937379,
+          39.927392
+        ]
+      ],
+      "geoids": [
+        "1836003"
+      ]
+    },
+    "in-indianapolis-metro--fishers": {
+      "label": "Fishers",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-indianapolis-metro",
+      "bbox": [
+        -86.076281,
+        39.926836,
+        -85.862075,
+        40.00103
+      ],
+      "mapboxBounds": [
+        [
+          -86.076281,
+          39.926836
+        ],
+        [
+          -85.862075,
+          40.00103
+        ]
+      ],
+      "geoids": [
+        "1823278"
+      ]
+    },
+    "in-indianapolis-metro--carmel": {
+      "label": "Carmel",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-indianapolis-metro",
+      "bbox": [
+        -86.241249,
+        39.926046,
+        -86.023519,
+        40.00315
+      ],
+      "mapboxBounds": [
+        [
+          -86.241249,
+          39.926046
+        ],
+        [
+          -86.023519,
+          40.00315
+        ]
+      ],
+      "geoids": [
+        "1810342"
+      ]
+    },
+    "in-indianapolis-metro--noblesville": {
+      "label": "Noblesville",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-indianapolis-metro",
+      "bbox": [
+        -86.090347,
+        39.986737,
+        -85.862226,
+        40.101725
+      ],
+      "mapboxBounds": [
+        [
+          -86.090347,
+          39.986737
+        ],
+        [
+          -85.862226,
+          40.101725
+        ]
+      ],
+      "geoids": [
+        "1854180"
+      ]
+    },
+    "in-indianapolis-metro--westfield": {
+      "label": "Westfield",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-indianapolis-metro",
+      "bbox": [
+        -86.241366,
+        39.998856,
+        -86.089518,
+        40.10148
+      ],
+      "mapboxBounds": [
+        [
+          -86.241366,
+          39.998856
+        ],
+        [
+          -86.089518,
+          40.10148
+        ]
+      ],
+      "geoids": [
+        "1882700"
+      ]
+    },
+    "in-indianapolis-metro--avon": {
+      "label": "Avon",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-indianapolis-metro",
+      "bbox": [
+        -86.457239,
+        39.717943,
+        -86.326637,
+        39.806158
+      ],
+      "mapboxBounds": [
+        [
+          -86.457239,
+          39.717943
+        ],
+        [
+          -86.326637,
+          39.806158
+        ]
+      ],
+      "geoids": [
+        "1802908"
+      ]
+    },
+    "in-indianapolis-metro--brownsburg": {
+      "label": "Brownsburg",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-indianapolis-metro",
+      "bbox": [
+        -86.439599,
+        39.795057,
+        -86.326805,
+        39.87828
+      ],
+      "mapboxBounds": [
+        [
+          -86.439599,
+          39.795057
+        ],
+        [
+          -86.326805,
+          39.87828
+        ]
+      ],
+      "geoids": [
+        "1808416"
+      ]
+    },
+    "in-fort-wayne--fort-wayne": {
+      "label": "Fort Wayne",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-fort-wayne",
+      "bbox": [
+        -85.303328,
+        40.9651,
+        -85.000801,
+        41.200487
+      ],
+      "mapboxBounds": [
+        [
+          -85.303328,
+          40.9651
+        ],
+        [
+          -85.000801,
+          41.200487
+        ]
+      ],
+      "geoids": [
+        "1825000"
+      ]
+    },
+    "in-lafayette--lafayette": {
+      "label": "Lafayette",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-lafayette",
+      "bbox": [
+        -86.925857,
+        40.355757,
+        -86.780199,
+        40.455394
+      ],
+      "mapboxBounds": [
+        [
+          -86.925857,
+          40.355757
+        ],
+        [
+          -86.780199,
+          40.455394
+        ]
+      ],
+      "geoids": [
+        "1840788"
+      ]
+    },
+    "in-lafayette--west-lafayette": {
+      "label": "West Lafayette",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-lafayette",
+      "bbox": [
+        -86.962388,
+        40.40002,
+        -86.887203,
+        40.489633
+      ],
+      "mapboxBounds": [
+        [
+          -86.962388,
+          40.40002
+        ],
+        [
+          -86.887203,
+          40.489633
+        ]
+      ],
+      "geoids": [
+        "1882862"
+      ]
+    },
+    "in-south-bend--south-bend": {
+      "label": "South Bend",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-south-bend",
+      "bbox": [
+        -86.360848,
+        41.596987,
+        -86.191286,
+        41.760254
+      ],
+      "mapboxBounds": [
+        [
+          -86.360848,
+          41.596987
+        ],
+        [
+          -86.191286,
+          41.760254
+        ]
+      ],
+      "geoids": [
+        "1871000"
+      ]
+    },
+    "in-evansville--evansville": {
+      "label": "Evansville",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-evansville",
+      "bbox": [
+        -87.63754,
+        37.935811,
+        -87.449411,
+        38.057094
+      ],
+      "mapboxBounds": [
+        [
+          -87.63754,
+          37.935811
+        ],
+        [
+          -87.449411,
+          38.057094
+        ]
+      ],
+      "geoids": [
+        "1822000"
+      ]
+    },
+    "ny-buffalo--buffalo": {
+      "label": "Buffalo",
+      "state": "NY",
+      "level": "territory",
+      "parentId": "ny-buffalo",
+      "bbox": [
+        -78.956877,
+        42.826023,
+        -78.795157,
+        42.966455
+      ],
+      "mapboxBounds": [
+        [
+          -78.956877,
+          42.826023
+        ],
+        [
+          -78.795157,
+          42.966455
+        ]
+      ],
+      "geoids": [
+        "3611000"
+      ]
+    },
+    "ny-rochester--rochester": {
+      "label": "Rochester",
+      "state": "NY",
+      "level": "territory",
+      "parentId": "ny-rochester",
+      "bbox": [
+        -77.701632,
+        43.103307,
+        -77.531166,
+        43.269045
+      ],
+      "mapboxBounds": [
+        [
+          -77.701632,
+          43.103307
+        ],
+        [
+          -77.531166,
+          43.269045
+        ]
+      ],
+      "geoids": [
+        "3663000"
+      ]
+    },
+    "co-fort-collins": {
+      "label": "Fort Collins",
+      "state": "CO",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -106.195438,
+        40.257784,
+        -104.943052,
+        40.99844
+      ],
+      "mapboxBounds": [
+        [
+          -106.195438,
+          40.257784
+        ],
+        [
+          -104.943052,
+          40.99844
+        ]
+      ],
+      "geoids": [
+        "08069"
+      ]
+    },
+    "co-fort-collins--fort-collins": {
+      "label": "Fort Collins",
+      "state": "CO",
+      "level": "territory",
+      "parentId": "co-fort-collins",
+      "bbox": [
+        -105.157634,
+        40.472135,
+        -104.986784,
+        40.639352
+      ],
+      "mapboxBounds": [
+        [
+          -105.157634,
+          40.472135
+        ],
+        [
+          -104.986784,
+          40.639352
+        ]
+      ],
+      "geoids": [
+        "0827425"
       ]
     }
   }

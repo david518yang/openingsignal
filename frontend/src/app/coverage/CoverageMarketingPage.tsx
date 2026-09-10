@@ -62,7 +62,7 @@ const stateGroups: StateGroup[] = [
   {
     id: "NY",
     label: "New York",
-    areaNames: ["New York City"],
+    areaNames: ["New York City", "Buffalo", "Rochester"],
   },
   {
     id: "IL",
@@ -73,6 +73,21 @@ const stateGroups: StateGroup[] = [
     id: "TX",
     label: "Texas",
     areaNames: ["Dallas-Ft Worth", "Houston", "San Antonio", "Austin Metro"],
+  },
+  {
+    id: "FL",
+    label: "Florida",
+    areaNames: ["Miami-Dade County", "Broward County", "Palm Beach County", "Hillsborough County", "Pinellas County", "Orange County (Orlando)", "Osceola County", "Seminole County", "Sarasota County", "Manatee County", "Martin County", "Duval County", "Collier County", "Pasco County"],
+  },
+  {
+    id: "CO",
+    label: "Colorado",
+    areaNames: ["Denver", "Fort Collins"],
+  },
+  {
+    id: "IN",
+    label: "Indiana",
+    areaNames: ["Indianapolis Metro", "Fort Wayne", "Lafayette", "South Bend", "Evansville"],
   },
   {
     id: "GA",
@@ -103,6 +118,9 @@ const stateGroups: StateGroup[] = [
 
 const stateOutlineIcons: Record<string, string> = {
   CA: "/icons/states/outline-ca.svg",
+  FL: "/icons/states/outline-fl.svg",
+  CO: "/icons/states/outline-co.svg",
+  IN: "/icons/states/outline-in.svg",
   NY: "/icons/states/outline-ny.svg",
   IL: "/icons/states/outline-il.svg",
   TX: "/icons/states/outline-tx.svg",
@@ -114,6 +132,16 @@ const stateOutlineIcons: Record<string, string> = {
 };
 
 const countyNames: Record<string, string> = {
+  "Orange County (Orlando)": "Orange County",
+  Denver: "Denver County",
+  "Fort Collins": "Larimer County",
+  "Indianapolis Metro": "Marion County, Hamilton County, Hendricks County",
+  "Fort Wayne": "Allen County",
+  Lafayette: "Tippecanoe County",
+  "South Bend": "St. Joseph County",
+  Evansville: "Vanderburgh County",
+  Buffalo: "Erie County",
+  Rochester: "Monroe County",
   "Inland Empire": "Riverside County, San Bernardino County",
   "Sacramento Valley": "Sacramento County, Placer County, Yolo County",
   Atlanta: "Fulton County, DeKalb County",
@@ -309,7 +337,10 @@ function areasForState(group: StateGroup) {
 
 const stateMetroLines: Record<string, string> = {
   CA: "LA, SF, OC, SD, SJ, East Bay, SM, Sac, IE, Ventura, SB, Sonoma, Kern",
-  NY: "New York City",
+  NY: "NYC, Buffalo, Rochester",
+  FL: "Miami, Fort Lauderdale, Palm Beach, Tampa Bay, Orlando and more",
+  CO: "Denver, Fort Collins",
+  IN: "Indianapolis, Fort Wayne, Lafayette, South Bend, Evansville",
   IL: "Chicago",
   TX: "Dallas, Houston, San Antonio, Austin",
   GA: "Atlanta",
