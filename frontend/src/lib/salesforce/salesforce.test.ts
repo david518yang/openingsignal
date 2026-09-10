@@ -234,23 +234,14 @@ test("configuration requires explicit secure cross-subdomain cookie scope", () =
   );
   assert.throws(() => config({ ...env, SALESFORCE_COOKIE_DOMAIN: "com" }));
 });
-test("mapping sends standard fields, limits intelligence, and omits empty values", () => {
-  const payload = leadPayload(
-    lead,
-    settings.appOrigin,
-    "https://restaurant.example",
-  );
-  assert.equal(payload.Company, "Test Restaurant");
-  assert.equal(payload.LastName, "Test Restaurant");
-  assert.equal(payload.Phone, "5551234567");
-  assert.equal(payload.Website, "https://restaurant.example/");
-  assert.match(payload.Description, /restaurantmap\?id=/);
-  assert.equal(
-    leadPayload({ id: lead.id, restaurant_name: "Name" }, settings.appOrigin)
-      .Phone,
-    undefined,
-  );
-  assert.throws(() => leadPayload({ id: lead.id }, settings.appOrigin));
+test("restaurant export sends only the required Salesforce name fields", () => {
+  assert.deepEqual(leadPayload(lead), { Company: "Test Restaurant", LastName: "Test Restaurant" });
+  assert.deepEqual(leadPayload({ ...lead, restaurant_name: " El Piñon " }), { Company: "El Piñon", LastName: "El Piñon" });
+  const long = leadPayload({ restaurant_name: "x".repeat(300) });
+  assert.equal(long.Company.length, 255);
+  assert.equal(long.LastName.length, 80);
+  assert.throws(() => leadPayload({ id: lead.id }));
+  assert.throws(() => leadPayload({ restaurant_name: "  " }));
 });
 test("connect is owner-only and stores hashed state, encrypted verifier, browser binding", async () => {
   const { service, store } = setup();
@@ -771,7 +762,7 @@ test("export loads canonical visible lead through authenticated client", async (
     f.access,
   );
   assert.equal(result.lead, lead);
-  assert.ok(f.calls.includes("restaurant_evidence_prod"));
+  assert.ok(!f.calls.includes("restaurant_evidence_prod"));
 });
 test("identity rejects malformed paths and object ID prefixes", async () => {
   const client = new SalesforceClient(settings);

@@ -232,7 +232,6 @@ export class SalesforceService {
   async export(
     context: TeamContext,
     lead: Record<string, unknown>,
-    website?: string,
   ) {
     const leadId = String(lead.id);
     const initial = await this.store.connection(context.teamId);
@@ -255,7 +254,7 @@ export class SalesforceService {
         "Salesforce authorization expired. Reconnect Salesforce.",
         409,
       );
-    const payload = leadPayload(lead, this.settings.appOrigin, website);
+    const payload = leadPayload(lead);
     const operationId = randomUUID();
     const connection = await this.store.lock(context.teamId, operationId);
     if (!connection)

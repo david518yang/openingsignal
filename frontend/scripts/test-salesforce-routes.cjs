@@ -100,7 +100,7 @@ function client(token, service = false) {
   }
   if (url === 'https://fixture.my.salesforce.com/services/data/v67.0/sobjects/Lead/') {
    leadPosts++; assert.equal(init.headers.Authorization, `Bearer ${ACCESS}`);
-   const payload = JSON.parse(init.body); assert.equal(payload.Company, 'Canonical Restaurant'); assert.equal(payload.LastName, 'Canonical Restaurant'); assert.equal(payload.Phone, '5551234567'); assert.match(payload.Description, new RegExp(LEAD));
+   const payload = JSON.parse(init.body); assert.deepEqual(payload, { Company: 'Canonical Restaurant', LastName: 'Canonical Restaurant' });
    return Response.json({ id: RECORD, success: true }, { status: 201 });
   }
   throw new Error(`Unexpected outbound request blocked: ${url}`);
