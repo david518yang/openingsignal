@@ -12,7 +12,7 @@ function integration(status: SalesforceStatus, overrides = {}) {
   return renderToStaticMarkup(<SalesforceIntegrationView status={status} loading={false} busy={null} error="" onConnect={noop} onDisconnect={noop} onReload={noop} {...overrides} />);
 }
 function lead(status: SalesforceStatus, overrides = {}) {
-  return renderToStaticMarkup(<SalesforceExportView status={status} loading={false} exporting={false} error="" onExport={noop} onCheck={noop} {...overrides} />);
+  return renderToStaticMarkup(<SalesforceExportView status={status} loading={false} exporting={false} onExport={noop} onCheck={noop} {...overrides} />);
 }
 test('inline integration shows logo and connected pill; owner can connect and disconnect', () => {
   assert.match(integration({ ...connected, connected: false }), />Connect<\/button>/);
@@ -55,14 +55,14 @@ test('ambiguous and concurrent export statuses disable creation and allow status
   for (const status of ['pending', 'uncertain'] as const) {
     const html = lead({ ...connected, export: { status } });
     assert.match(html, /needs verification/);
-    assert.match(html, /Check export status/);
+    assert.match(html, /Check Salesforce export status/);
     assert.doesNotMatch(html, />Export to Salesforce</);
   }
 });
 test('reconnect and error states remain actionable', () => {
   assert.match(lead({ ...connected, requiresReconnect: true }), /Export to Salesforce unavailable/);
   assert.doesNotMatch(lead({ ...connected, requiresReconnect: true }), /<p[^>]*>.*before exporting leads/);
-  assert.match(lead(connected, { error: 'Salesforce rejected this lead.' }), /role="alert"/);
+  assert.doesNotMatch(lead(connected), /role="alert"|<p(?: |>)/);
   assert.match(lead(connected, { blocked: true }), /needs verification/);
 });
 test('record URLs never allow credentials, tokens, arbitrary domains or script schemes', () => {

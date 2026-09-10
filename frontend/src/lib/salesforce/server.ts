@@ -126,7 +126,7 @@ export async function handleSalesforce(
       requireLeadAccess,
     );
     if (loaded.response) return loaded.response;
-    const result = await service.export(context, loaded.lead!, loaded.website);
+    const result = await service.export(context, loaded.lead!);
     return json(
       result,
       result.status === "pending" || result.status === "uncertain" ? 202 : 200,

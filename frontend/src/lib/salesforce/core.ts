@@ -243,64 +243,16 @@ export function recordUrl(instance: unknown, id: unknown): string | undefined {
 }
 const text = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
-export function leadPayload(
-  lead: Record<string, unknown>,
-  appOrigin: string,
-  website?: string,
-): Record<string, string> {
+export function leadPayload(lead: Record<string, unknown>): Record<string, string> {
   const name = text(lead.restaurant_name, 255);
   if (!name)
     throw new CrmError(
       "invalid_lead",
       "This lead needs a restaurant name before export.",
     );
-  const payload: Record<string, string> = {
-    Company: name,
-    LastName: name.slice(0, 80),
-  };
-  for (const [column, field, limit] of [
-    ["address", "Street", 255],
-    ["city", "City", 40],
-    ["state", "State", 80],
-    ["zip_code", "PostalCode", 20],
-  ] as const) {
-    const value = text(lead[column], limit);
-    if (value) payload[field] = value;
-  }
-  const phones = Array.isArray(lead.phone_numbers) ? lead.phone_numbers : [];
-  const phone = phones.find(
-    (p) => p && typeof p.number === "string" && /\d/.test(p.number),
-  );
-  if (phone) payload.Phone = text(phone.number, 40);
-  if (website) {
-    try {
-      const url = new URL(website);
-      if (
-        ["https:", "http:"].includes(url.protocol) &&
-        !url.username &&
-        !url.password
-      )
-        payload.Website = url.href.slice(0, 255);
-    } catch {
-      /* Optional malformed source omitted. */
-    }
-  }
-  const estimate = lead.opening_estimate_json as Record<string, unknown> | null;
-  const analysis = lead.lead_analysis_json as Record<string, unknown> | null;
-  payload.Description = [
-    "OpeningSignal lead",
-    `OpeningSignal: ${appOrigin}/restaurantmap?id=${encodeURIComponent(String(lead.id))}`,
-    text(lead.operational_status, 80) &&
-      `Status: ${text(lead.operational_status, 80)}`,
-    estimate &&
-      text(estimate.estimate_range_start, 100) &&
-      `Estimated opening: ${text(estimate.estimate_range_start, 100)}${text(estimate.estimate_range_end, 100) ? " to " + text(estimate.estimate_range_end, 100) : ""}`,
-    text(analysis?.brief, 1500),
-  ]
-    .filter(Boolean)
-    .join("\n")
-    .slice(0, 2000);
-  return payload;
+  // Standard Salesforce Leads require both fields. This export represents a
+  // restaurant, so use its name rather than inventing a person's identity.
+  return { Company: name, LastName: name.slice(0, 80) };
 }
 
 export function exportLeadId(body: unknown): string {
