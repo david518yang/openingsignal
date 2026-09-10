@@ -253,6 +253,7 @@ test("restaurant export includes readable status, owner names and all phone form
 test("restaurant export preserves operator labels and handles missing details", () => {
   const operator = leadPayload({restaurant_name: "HashTAG", people:[{name:"Troy Guard",role:"operator"}]});
   assert.match(operator.Description, /Troy Guard \(operator\)/);
+  assert.equal(operator.Owner_Name__c, undefined);
   const empty = leadPayload({restaurant_name:" El Piñon "});
   assert.equal(empty.Company,"El Piñon");
   assert.equal(empty.Phone, undefined);
@@ -262,6 +263,38 @@ test("restaurant export preserves operator labels and handles missing details", 
   assert.equal(long.LastName.length, 80);
   assert.throws(() => leadPayload({ id: lead.id }));
   assert.throws(() => leadPayload({ restaurant_name: "  " }));
+});
+test("custom Salesforce fields use exact API names and restricted status values", () => {
+  for (const [source, expected] of [["pre_open", "pre open"], [" NEWLY_OPERATIONAL ", "newly operational"], ["Pre  Open", "pre open"]]) {
+    const payload = leadPayload({ restaurant_name: "Test", operational_status: source,
+      people: [{ name: "Maria Garcia", role: "co_owner" }, { name: "Pat Smith", role: "property_owner" }],
+      lead_analysis_json: { concept: { cuisine: ["mexican", "seafood"] } },
+    });
+    assert.equal(payload.operational_status__c, expected);
+    assert.equal(payload.Owner_Name__c, "Maria Garcia");
+    assert.equal(payload.Cuisine__c, "Mexican, Seafood");
+    assert.equal(payload.OwnerId, undefined);
+    assert.equal(payload.Status, undefined);
+  }
+  for (const status of [undefined, "unknown", "closed", "operational", "pre open, newly operational"]) {
+    const payload = leadPayload({ restaurant_name: "Test", operational_status: status });
+    assert.equal(payload.operational_status__c, undefined);
+    assert.equal(payload.Owner_Name__c, undefined);
+    assert.equal(payload.Cuisine__c, undefined);
+  }
+});
+test("custom text respects 50 character limits and retains full detail in Description", () => {
+  const names = ["Maria Garcia", "Robert Johnson", "Elizabeth Williams", "Michael Anderson"];
+  const cuisine = "a".repeat(49) + "🍜" + "b".repeat(10);
+  const payload = leadPayload({ restaurant_name: "Test", people: names.map(name => ({ name, role: "owner" })),
+    lead_analysis_json: { concept: { cuisine: [cuisine] } },
+  });
+  assert.equal(payload.Owner_Name__c, names.join("; ").slice(0, 50).trimEnd());
+  assert.ok(payload.Owner_Name__c.length <= 50);
+  assert.equal(payload.Cuisine__c.length, 49);
+  assert.ok(payload.Description.includes(names.join(" (owner); ") + " (owner)"));
+  assert.ok(payload.Description.includes("🍜B" + "b".repeat(9)));
+  assert.equal(leadPayload({restaurant_name:"Test",lead_analysis_json:"malformed"}).Cuisine__c, undefined);
 });
 test("connect is owner-only and stores hashed state, encrypted verifier, browser binding", async () => {
   const { service, store } = setup();

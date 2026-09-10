@@ -1,4 +1,5 @@
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { getCuisineFact } from "@/lib/lead-analysis-facts";
 import { collectNormalizedPersonContacts, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
 import {
   createCipheriv,
@@ -256,7 +257,7 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
   // restaurant, so use its name rather than inventing a person's identity.
   const people = collectNormalizedPersonContacts({ people: lead.people, phone_numbers: lead.phone_numbers });
   const owners = people.filter(person => {
-    const roles = [...(person.roles || []), person.role || ""].join(" ").toLowerCase();
+    const roles = [...(person.roles || []), person.role || ""].join(" ").toLowerCase().replace(/_/g, " ");
     return person.name !== UNKNOWN_PERSON_NAME &&
       !/property|landlord|registered agent/.test(roles) &&
       /\b(owner|operator|founder|proprietor|partner)\b/.test(roles);
@@ -267,9 +268,20 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
   ]);
   const primary = phones.find(phone => !phone.person_name) || phones[0];
   const status = text(lead.operational_status, 100).replace(/_/g, " ");
+  const picklistStatus = status.toLowerCase().replace(/\s+/g, " ");
+  const ownerNames = owners.filter(person =>
+    /\b(owner|proprietor)\b/i.test([...(person.roles || []), person.role || ""].join(" ").replace(/_/g, " ")),
+  ).map(person => person.name).join("; ");
+  const analysis = lead.lead_analysis_json;
+  const cuisine = analysis && typeof analysis === "object" && !Array.isArray(analysis)
+    ? getCuisineFact(analysis as Record<string, unknown>)?.value || ""
+    : "";
+  // Limit text without leaving a split Unicode surrogate at the boundary.
+  const customText = (value: string) => value.slice(0, 50).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
   const description = [
     `Operational status: ${status || "Not available"}`,
     `Owner/operator: ${owners.length ? owners.map(person => `${person.name} (${(person.roles?.length ? person.roles : [person.role || "owner/operator"]).join(", ")})`).join("; ") : "Not available"}`,
+    `Cuisine: ${cuisine || "Not available"}`,
     "Phone numbers:",
     ...(phones.length ? phones.map(phone => `${phone.number}${phone.person_name && phone.person_name !== UNKNOWN_PERSON_NAME ? ` — ${phone.person_name}` : ""}`) : ["Not available"]),
   ].join("\n");
@@ -277,6 +289,10 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
     Company: name,
     LastName: name.slice(0, 80),
     ...(primary ? { Phone: primary.number.slice(0, 40) } : {}),
+    ...(picklistStatus === "pre open" || picklistStatus === "newly operational"
+      ? { operational_status__c: picklistStatus } : {}),
+    ...(ownerNames ? { Owner_Name__c: customText(ownerNames) } : {}),
+    ...(cuisine ? { Cuisine__c: customText(cuisine) } : {}),
     Description: description.slice(0, 32000),
   };
 }

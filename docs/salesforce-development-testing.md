@@ -178,3 +178,17 @@ From `frontend/`: `npm test`, `npm run test:salesforce-ui`, `npm run test:salesf
 `frontend/scripts/test-salesforce-schema.mjs` uses disposable PGlite 0.3.14 (pass its module URL in `PGLITE_MODULE`) and never touches production. Final counts and route test commands are in the implementation report. Automated Salesforce behavior is mocked; only steps 5–12 with your actual authorization prove the real Developer Edition integration.
 
 References: [Salesforce Web Server Flow](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_web_server_flow.htm&language=en_US&type=5), [ECA OAuth settings](https://help.salesforce.com/s/articleView?id=xcloud.configure_external_client_app_oauth_settings.htm&language=en_US), [scopes](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_tokens_scopes.htm&language=en_US&type=5), [Cloudflare route configuration](https://developers.cloudflare.com/workers/configuration/routing/routes/), [Vercel environment configuration](https://vercel.com/docs/cli/env).
+
+### Restaurant Lead custom fields (PR #150)
+
+The pilot Salesforce Lead object must expose these writable fields to the connected user:
+
+| Salesforce API name | Source and format |
+| --- | --- |
+| `operational_status__c` | Restricted picklist: `pre_open` → `pre open`, `newly_operational` → `newly operational`. Other statuses are omitted from this field and retained in Description. |
+| `Owner_Name__c` | Text(50): confirmed restaurant owner/proprietor names separated by `; `. Property owners and operator-only contacts are excluded; their actual restaurant roles remain in Description where applicable. |
+| `Cuisine__c` | Text(50): humanized `restaurants_prod.lead_analysis_json.concept.cuisine`, using the same cuisine formatter as lead details. No inferred cuisine from the restaurant name. |
+
+Text values are trimmed to the field limit without splitting Unicode surrogate pairs. Description retains the longer owner/cuisine detail and readable phone numbers; the main number also goes to standard `Phone`. Missing custom values are omitted. Restaurant name remains `Company` and `LastName`; standard Salesforce `Status` and `OwnerId` are not populated.
+
+Verified field API names/types in the Developer Edition setup on 2026-09-10. Its status field initially contained one combined value, `pre open, newly operational`; added the two separate values and deactivated the mistaken combined option. Both values must be entered on separate lines when configuring another org. The integration user also needs field-level edit access. No Supabase schema change is required (`cuisine_type` is not a production table column). This remains a create-once export: previously exported records are not automatically updated.
