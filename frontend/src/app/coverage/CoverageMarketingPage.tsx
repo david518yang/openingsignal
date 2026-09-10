@@ -65,9 +65,9 @@ const stateGroups: StateGroup[] = [
     areaNames: ["New York City", "Buffalo", "Rochester"],
   },
   {
-    id: "IL",
-    label: "Illinois",
-    areaNames: ["Chicago"],
+    id: "FL",
+    label: "Florida",
+    areaNames: ["Miami-Dade County", "Broward County", "Palm Beach County", "Hillsborough County", "Pinellas County", "Orange County (Orlando)", "Osceola County", "Seminole County", "Sarasota County", "Manatee County", "Martin County", "Duval County", "Collier County", "Pasco County"],
   },
   {
     id: "TX",
@@ -75,19 +75,9 @@ const stateGroups: StateGroup[] = [
     areaNames: ["Dallas-Ft Worth", "Houston", "San Antonio", "Austin Metro"],
   },
   {
-    id: "FL",
-    label: "Florida",
-    areaNames: ["Miami-Dade County", "Broward County", "Palm Beach County", "Hillsborough County", "Pinellas County", "Orange County (Orlando)", "Osceola County", "Seminole County", "Sarasota County", "Manatee County", "Martin County", "Duval County", "Collier County", "Pasco County"],
-  },
-  {
-    id: "CO",
-    label: "Colorado",
-    areaNames: ["Denver", "Fort Collins"],
-  },
-  {
-    id: "IN",
-    label: "Indiana",
-    areaNames: ["Indianapolis Metro", "Fort Wayne", "Lafayette", "South Bend", "Evansville"],
+    id: "IL",
+    label: "Illinois",
+    areaNames: ["Chicago"],
   },
   {
     id: "GA",
@@ -100,9 +90,19 @@ const stateGroups: StateGroup[] = [
     areaNames: ["King County"],
   },
   {
+    id: "CO",
+    label: "Colorado",
+    areaNames: ["Denver", "Fort Collins"],
+  },
+  {
     id: "TN",
     label: "Tennessee",
     areaNames: ["Nashville"],
+  },
+  {
+    id: "IN",
+    label: "Indiana",
+    areaNames: ["Indianapolis Metro", "Fort Wayne", "Lafayette", "South Bend", "Evansville"],
   },
   {
     id: "OH",
