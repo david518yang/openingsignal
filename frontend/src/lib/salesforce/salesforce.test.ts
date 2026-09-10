@@ -234,9 +234,29 @@ test("configuration requires explicit secure cross-subdomain cookie scope", () =
   );
   assert.throws(() => config({ ...env, SALESFORCE_COOKIE_DOMAIN: "com" }));
 });
-test("restaurant export sends only the required Salesforce name fields", () => {
-  assert.deepEqual(leadPayload(lead), { Company: "Test Restaurant", LastName: "Test Restaurant" });
-  assert.deepEqual(leadPayload({ ...lead, restaurant_name: " El Piñon " }), { Company: "El Piñon", LastName: "El Piñon" });
+test("restaurant export includes readable status, owner names and all phone formats", () => {
+  const payload = leadPayload({ ...lead, operational_status: "pre_open", people: [
+    { name: "Troy Guard", role: "owner", phone: "720-555-0101" },
+    { name: "Pat Landlord", role: "property_owner" },
+  ], phone_numbers: JSON.stringify(["(720) 585-3900", {phone: "303-555-0123"}, {number: "(720) 585-3900"}, {number:"Unknown"}]) });
+  assert.equal(payload.Company, "Test Restaurant");
+  assert.equal(payload.LastName, "Test Restaurant");
+  assert.equal(payload.Phone, "(720) 585-3900");
+  assert.match(payload.Description, /Operational status: pre open/);
+  assert.match(payload.Description, /Troy Guard/);
+  assert.doesNotMatch(payload.Description, /Pat Landlord|\[object Object\]/);
+  for (const phone of ["(720) 585-3900", "303-555-0123", "720-555-0101"]) assert.ok(payload.Description.includes(phone));
+  assert.equal(payload.Description.split("(720) 585-3900").length, 2);
+  assert.equal(payload.State, undefined);
+  assert.equal(payload.Status, undefined);
+});
+test("restaurant export preserves operator labels and handles missing details", () => {
+  const operator = leadPayload({restaurant_name: "HashTAG", people:[{name:"Troy Guard",role:"operator"}]});
+  assert.match(operator.Description, /Troy Guard \(operator\)/);
+  const empty = leadPayload({restaurant_name:" El Piñon "});
+  assert.equal(empty.Company,"El Piñon");
+  assert.equal(empty.Phone, undefined);
+  assert.match(empty.Description,/Owner\/operator: Not available/);
   const long = leadPayload({ restaurant_name: "x".repeat(300) });
   assert.equal(long.Company.length, 255);
   assert.equal(long.LastName.length, 80);

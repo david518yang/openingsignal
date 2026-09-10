@@ -1,3 +1,5 @@
+import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { collectNormalizedPersonContacts, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
 import {
   createCipheriv,
   createDecipheriv,
@@ -252,7 +254,31 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
     );
   // Standard Salesforce Leads require both fields. This export represents a
   // restaurant, so use its name rather than inventing a person's identity.
-  return { Company: name, LastName: name.slice(0, 80) };
+  const people = collectNormalizedPersonContacts({ people: lead.people, phone_numbers: lead.phone_numbers });
+  const owners = people.filter(person => {
+    const roles = [...(person.roles || []), person.role || ""].join(" ").toLowerCase();
+    return person.name !== UNKNOWN_PERSON_NAME &&
+      !/property|landlord|registered agent/.test(roles) &&
+      /\b(owner|operator|founder|proprietor|partner)\b/.test(roles);
+  });
+  const phones = normalizePhoneNumbers([
+    ...normalizePhoneNumbers(lead.phone_numbers),
+    ...people.filter(person => person.phone).map(person => ({ number: person.phone, person_name: person.name })),
+  ]);
+  const primary = phones.find(phone => !phone.person_name) || phones[0];
+  const status = text(lead.operational_status, 100).replace(/_/g, " ");
+  const description = [
+    `Operational status: ${status || "Not available"}`,
+    `Owner/operator: ${owners.length ? owners.map(person => `${person.name} (${(person.roles?.length ? person.roles : [person.role || "owner/operator"]).join(", ")})`).join("; ") : "Not available"}`,
+    "Phone numbers:",
+    ...(phones.length ? phones.map(phone => `${phone.number}${phone.person_name && phone.person_name !== UNKNOWN_PERSON_NAME ? ` — ${phone.person_name}` : ""}`) : ["Not available"]),
+  ].join("\n");
+  return {
+    Company: name,
+    LastName: name.slice(0, 80),
+    ...(primary ? { Phone: primary.number.slice(0, 40) } : {}),
+    Description: description.slice(0, 32000),
+  };
 }
 
 export function exportLeadId(body: unknown): string {
