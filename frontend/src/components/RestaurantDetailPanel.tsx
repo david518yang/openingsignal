@@ -28,6 +28,7 @@ import { X } from "lucide-react";
 
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
+  salesforceEligible?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
@@ -44,6 +45,7 @@ interface RestaurantDetailPanelProps {
 
 export function RestaurantDetailPanel({
   restaurant,
+  salesforceEligible = false,
   isOpen,
   onClose,
   onPipelineChange,
@@ -180,7 +182,7 @@ export function RestaurantDetailPanel({
           hydrationError={hydrationError}
           onRetryHydration={onRetryHydration}
           hasPhotoHero={hasPhotoHero}
-          extraAction={isOpen ? <SalesforceExportButton key={String(restaurant.id)} leadId={String(restaurant.id)} inline /> : undefined}
+          extraAction={isOpen ? <SalesforceExportButton eligible={salesforceEligible} key={String(restaurant.id)} leadId={String(restaurant.id)} inline /> : undefined}
         />
 
         <ScrollArea

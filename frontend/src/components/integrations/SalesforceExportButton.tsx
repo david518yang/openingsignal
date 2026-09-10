@@ -3,14 +3,18 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
 import { SalesforceLogo } from "./SalesforceLogo";
+import { reserveSalesforceTab } from "@/lib/salesforce-record-tab";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { safeSalesforceRecordUrl, salesforceRequest, SalesforceRequestError, type SalesforceExport, type SalesforceStatus } from "@/lib/salesforce-api";
 
-export function SalesforceExportView({ status, loading, exporting, blocked, onExport, onCheck, inline = false }: {
-  status: SalesforceStatus | null; loading: boolean; exporting: boolean; blocked?: boolean; onExport: () => void; onCheck: () => void; inline?: boolean;
+export function SalesforceExportView({ status, loading, exporting, blocked, onExport, onCheck, inline = false, eligible = false }: {
+  status: SalesforceStatus | null; loading: boolean; exporting: boolean; blocked?: boolean; onExport: () => void; onCheck: () => void; inline?: boolean; eligible?: boolean;
 }) {
+  if (!status && loading && eligible) return <div className={inline ? "contents" : "space-y-1.5 border-b border-slate-100 px-4 py-2 text-sm"}>
+    <Button variant="outline" size="sm" className="h-6 gap-1.5 border-gray-200 px-2 text-[11px] shadow-none" aria-label="Checking Salesforce" aria-busy="true" disabled><SalesforceLogo className="!h-auto !w-5" /> Export</Button>
+  </div>;
   if (!status?.featureEnabled || !status.teamAvailable) return null;
   const exported = status?.export?.status === "exported";
   const uncertain = blocked || status?.export?.status === "pending" || status?.export?.status === "uncertain";
@@ -18,11 +22,11 @@ export function SalesforceExportView({ status, loading, exporting, blocked, onEx
   const connectionHint = !loading && (!status.connected || status.requiresReconnect)
     ? `${status.requiresReconnect ? "Reconnect" : "Connect"} Salesforce before exporting leads.`
     : "";
-  const exportButton = <Button variant="outline" size="sm" className="h-6 gap-1.5 border-gray-200 px-2 text-[11px] shadow-none disabled:grayscale" aria-label={loading ? "Checking Salesforce" : exporting ? "Exporting..." : "Export to Salesforce"} disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-6" /> Export</>}</Button>;
+  const exportButton = <Button variant="outline" size="sm" className="h-6 gap-1.5 border-gray-200 px-2 text-[11px] shadow-none disabled:grayscale" aria-label={loading ? "Checking Salesforce" : exporting ? "Exporting..." : "Export to Salesforce"} disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}>{loading ? "Checking Salesforce..." : exporting ? <><Loader2 className="h-4 w-4 animate-spin" /> Exporting...</> : <><SalesforceLogo className="!h-auto !w-5" /> Export</>}</Button>;
   return <div className={inline ? "contents" : "space-y-1.5 border-b border-slate-100 px-4 py-2 text-sm"}>
     {exported && inline ? <>
-      {recordUrl ? <a href={recordUrl} target="_blank" rel="noopener noreferrer" aria-label="View exported lead in Salesforce" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-6" />Exported<ExternalLink className="h-3 w-3" /></a> : <span role="status" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-6" />Exported</span>}
-    </> : exported ? <div className="flex flex-wrap items-center gap-2"><span role="status" className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><SalesforceLogo /> <Check className="h-4 w-4" /> Exported to Salesforce</span>{recordUrl && <a href={recordUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 underline">View in Salesforce <ExternalLink className="h-3 w-3" /></a>}</div> : uncertain ? <Button variant="outline" size="sm" className="h-6 gap-1.5 px-2 text-[11px]" aria-label="Check Salesforce export status" title="Export needs verification before another attempt" disabled={loading || exporting} onClick={onCheck}><SalesforceLogo className="!h-auto !w-6" />Check export</Button> : <>
+      {recordUrl ? <a href={recordUrl} target="_blank" rel="noopener noreferrer" aria-label="View exported lead in Salesforce" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-5" />Exported<ExternalLink className="h-3 w-3" /></a> : <span role="status" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-5" />Exported</span>}
+    </> : exported ? <div className="flex flex-wrap items-center gap-2"><span role="status" className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><SalesforceLogo /> <Check className="h-4 w-4" /> Exported to Salesforce</span>{recordUrl && <a href={recordUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-600 underline">View in Salesforce <ExternalLink className="h-3 w-3" /></a>}</div> : uncertain ? <Button variant="outline" size="sm" className="h-6 gap-1.5 px-2 text-[11px]" aria-label="Check Salesforce export status" title="Export needs verification before another attempt" disabled={loading || exporting} onClick={onCheck}><SalesforceLogo className="!h-auto !w-5" />Check export</Button> : <>
       {connectionHint ? <TooltipProvider delayDuration={200}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -37,7 +41,7 @@ export function SalesforceExportView({ status, loading, exporting, blocked, onEx
   </div>;
 }
 
-export default function SalesforceExportButton({ leadId, inline = false }: { leadId: string; inline?: boolean }) {
+export default function SalesforceExportButton({ leadId, inline = false, eligible = false }: { leadId: string; inline?: boolean; eligible?: boolean }) {
   const [status, setStatus] = useState<SalesforceStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -66,9 +70,12 @@ export default function SalesforceExportButton({ leadId, inline = false }: { lea
   async function exportLead() {
     if (locked.current || loading || blocked || !status?.connected || status.requiresReconnect || status.export) return;
     locked.current = true; setExporting(true);
+    // Reserve during the click gesture so browsers do not block an async popup.
+    const recordTab = reserveSalesforceTab();
     const current = generation.current;
     try {
       const result = await salesforceRequest<SalesforceExport>("export", { leadId });
+      recordTab.show(result);
       if (generation.current === current) {
         setStatus(previous => previous ? { ...previous, export: result } : previous);
         if (result.status !== "exported") toast.error({ title: "Export needs verification", description: "Check Salesforce before trying again. The export may already exist.", duration: 8000 });
@@ -85,7 +92,11 @@ export default function SalesforceExportButton({ leadId, inline = false }: { lea
       // An interrupted response may follow a successful Salesforce write. Read status before retrying.
       if (!(e instanceof SalesforceRequestError) || ["busy", "unavailable", "export_uncertain", "export_pending"].includes(e.code)) setBlocked(true);
       if (e instanceof SalesforceRequestError && e.code === "reconnect_required") setStatus(previous => previous ? { ...previous, requiresReconnect: true } : previous);
-    } finally { locked.current = false; if (generation.current === current) setExporting(false); }
+    } finally {
+      recordTab.close();
+      locked.current = false;
+      if (generation.current === current) setExporting(false);
+    }
   }
-  return <SalesforceExportView inline={inline} status={status} loading={loading} exporting={exporting} blocked={blocked} onExport={() => void exportLead()} onCheck={() => void check()} />;
+  return <SalesforceExportView eligible={eligible} inline={inline} status={status} loading={loading} exporting={exporting} blocked={blocked} onExport={() => void exportLead()} onCheck={() => void check()} />;
 }
