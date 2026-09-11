@@ -31,7 +31,16 @@ export {
 export const PIN_CACHE_TTL_MS = 60_000;
 /** How long a stale copy may be served when a refresh fails. */
 export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
-const PAGE_SIZE = 2000;
+/**
+ * PostgREST's default `max_rows` is 1000. Asking for more comes back as a
+ * silent short page with no error. Prod 2026-09-11: 8,738 display_eligible
+ * rows; the 16 South Bay zips have 82 DE / 81 with coords; only 8 of those
+ * 82 sit in the first 1,000 IDs. A pager that treats a short page as EOF
+ * therefore plots a handful of pins while `/api/restaurants` (SQL zip
+ * filter) still lists ~73. Page at 1000 and advance by rows actually
+ * returned so a cap cannot look like the last page.
+ */
+const PAGE_SIZE = 1000;
 
 /** The pin columns plus the two the SQL category filter used to read
  *  without selecting (`applyCategoryFilters` filtered on them server-side). */
@@ -45,7 +54,7 @@ let inflight: Promise<PinRow[]> | null = null;
 async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
   const supabase = createServiceRoleClient();
   const rows: PinRow[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
+  for (let from = 0; ; ) {
     const { data, error } = await supabase
       .from("restaurants_prod")
       .select(PIN_CACHE_SELECT)
@@ -54,7 +63,11 @@ async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(error.message);
     const page = (data ?? []) as unknown as PinRow[];
+    if (page.length === 0) break;
     rows.push(...page);
+    from += page.length;
+    // Real last page is shorter than a full request. Do not treat a
+    // max_rows-capped page as EOF — that is why PAGE_SIZE must stay <= 1000.
     if (page.length < PAGE_SIZE) break;
   }
   return sortNewestFirst(rows);
