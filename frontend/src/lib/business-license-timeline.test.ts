@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { businessLicenseTimelineEvent } from "@/lib/business-license-timeline";
+
+const now = Date.parse("2026-09-11T12:00:00Z");
+const url = "https://data.nola.gov/resource/abc4-h3u3.json?licid=417025";
+
+test("dated pending filing links to its real record without claiming a completed license", () => {
+  const event = businessLicenseTimelineEvent({ source_event_date: "2026-09-01", currentstatus: "Pending", application_number: "417025", source_record_url: url }, now);
+  assert.equal(event?.href, url);
+  assert.equal(event?.date, "2026-09-01");
+  assert.equal(event?.label, "Business Application Filed");
+  assert.equal(event?.status, "pending");
+  assert.match(event?.detail ?? "", /#417025/);
+});
+
+test("stored source_url and url aliases provide genuine clickthrough", () => {
+  for (const key of ["source_url", "url"]) {
+    assert.equal(businessLicenseTimelineEvent({ application_number: "417025", [key]: url }, now)?.href, url);
+  }
+});
+
+test("issued license remains completed even when source retains its application number", () => {
+  const event = businessLicenseTimelineEvent({ status: "Issued", application_number: "417025", source_event_date: "2026-09-02", license_number: "123" }, now);
+  assert.equal(event?.status, "completed");
+  assert.equal(event?.label, "Business License");
+  assert.equal(event?.href, undefined);
+});
+
+test("undated pending filings do not invent an issue date or URL", () => {
+  const event = businessLicenseTimelineEvent({ application_number: "417025" }, now);
+  assert.equal(event?.date, "Filed");
+  assert.equal(event?.status, "pending");
+  assert.equal(event?.href, undefined);
+});
+
+test("missing evidence does not produce an event", () => {
+  assert.equal(businessLicenseTimelineEvent(undefined, now), null);
+  assert.equal(businessLicenseTimelineEvent({}, now), null);
+});
