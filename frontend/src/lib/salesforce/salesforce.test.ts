@@ -290,6 +290,22 @@ test("Company uses the saved entity while LastName keeps restaurant identity", (
   assert.equal(payload.LastName, "HashTAG");
   assert.equal(leadPayload({ restaurant_name: "HashTAG", business_entity_name: " " }).Company, "HashTAG");
 });
+test("address exports street, city, postal code and paired Salesforce state/country codes", () => {
+  const payload = leadPayload({restaurant_name:"Upstairs at The Warbler",address:"1923 St Charles Ave, New Orleans, LA 70130",city:"New Orleans",state:"LA",zip_code:"70130"});
+  assert.equal(payload.Street,"1923 St Charles Ave");
+  assert.equal(payload.City,"New Orleans");
+  assert.equal(payload.PostalCode,"70130");
+  assert.equal(payload.StateCode,"LA");
+  assert.equal(payload.CountryCode,"US");
+  assert.equal(payload.State,undefined);
+  assert.equal(payload.Country,undefined);
+  assert.equal(leadPayload({restaurant_name:"Test",state:" california "}).StateCode,"CA");
+  const partial = leadPayload({restaurant_name:"Test",city:"New Orleans",address:"Address pending",state:"unknown"});
+  assert.equal(partial.City,"New Orleans");
+  for (const field of ["Street","PostalCode","StateCode","CountryCode"]) assert.equal(partial[field],undefined);
+  const missing = leadPayload({restaurant_name:"Test"});
+  for (const field of ["Street","City","PostalCode","StateCode","CountryCode"]) assert.equal(missing[field],undefined);
+});
 test("multiple partners and founders populate owner names without duplicating or clipping people", () => {
   const payload = leadPayload({restaurant_name:"Upstairs at The Warbler", people:[
     {name:"Neal Bodenheimer",role:"food and beverage partner"},

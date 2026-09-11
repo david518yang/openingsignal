@@ -1,5 +1,7 @@
 import { normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { getCuisineFact } from "@/lib/lead-analysis-facts";
+import { evidenceState } from "@/lib/evidence-jurisdiction";
+import { extractStreetAddress, hasStreetAddress } from "@/lib/location-quality";
 import { collectNormalizedPersonContacts, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
 import {
   createCipheriv,
@@ -267,6 +269,12 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
     );
   // Company represents the saved business entity; LastName identifies the restaurant.
   const company = text(lead.business_entity_name, 255) || name;
+  const street = hasStreetAddress(lead.address, lead.city, lead.state, lead.zip_code)
+    ? extractStreetAddress(lead.address, lead.city, lead.state, lead.zip_code).slice(0, 255) : "";
+  const city = text(lead.city, 40);
+  const postalCode = text(lead.zip_code, 20);
+  // Only a recognized US state establishes country; never send a dependent state alone.
+  const stateCode = evidenceState({ state: lead.state });
   const people = collectNormalizedPersonContacts({ people: lead.people, phone_numbers: lead.phone_numbers, emails: lead.emails });
   const owners = people.filter(person => {
     const roles = [...(person.roles || []), person.role || ""].join(" ").toLowerCase().replace(/_/g, " ");
@@ -310,6 +318,10 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
     Company: company,
     LastName: name.slice(0, 80),
     LeadSource: "OpeningSignal",
+    ...(street ? { Street: street } : {}),
+    ...(city ? { City: city } : {}),
+    ...(postalCode ? { PostalCode: postalCode } : {}),
+    ...(stateCode ? { StateCode: stateCode, CountryCode: "US" } : {}),
     ...(primary ? { Phone: primary.number.slice(0, 40) } : {}),
     ...(primaryEmail ? { Email: primaryEmail.address } : {}),
     ...(picklistStatus === "pre open" || picklistStatus === "newly operational"

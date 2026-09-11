@@ -100,7 +100,7 @@ function client(token, service = false) {
   }
   if (url === 'https://fixture.my.salesforce.com/services/data/v67.0/sobjects/Lead/') {
    leadPosts++; assert.equal(init.headers.Authorization, `Bearer ${ACCESS}`);
-   const payload = JSON.parse(init.body); assert.equal(payload.Company, 'Canonical LLC'); assert.equal(payload.Email, 'hello@example.com'); assert.equal(payload.LastName, 'Canonical Restaurant'); assert.equal(payload.Phone, '5551234567'); assert.equal(payload.operational_status__c, 'pre open'); assert.equal(payload.Owner_Name__c, 'Maria Garcia'); assert.equal(payload.Cuisine__c, 'Mexican'); assert.equal(payload.LeadSource, 'OpeningSignal'); assert.doesNotMatch(payload.Description, /5551234567|hello@example.com|Cuisine|Not available/);
+   const payload = JSON.parse(init.body); assert.equal(payload.Company, 'Canonical LLC'); assert.equal(payload.Email, 'hello@example.com'); assert.equal(payload.LastName, 'Canonical Restaurant'); assert.equal(payload.Phone, '5551234567'); assert.equal(payload.operational_status__c, 'pre open'); assert.equal(payload.Owner_Name__c, 'Maria Garcia'); assert.equal(payload.Cuisine__c, 'Mexican'); assert.equal(payload.LeadSource, 'OpeningSignal'); assert.equal(payload.Street, '1 Test St'); assert.equal(payload.City, 'Example'); assert.equal(payload.PostalCode, '90001'); assert.equal(payload.StateCode, 'CA'); assert.equal(payload.CountryCode, 'US'); assert.doesNotMatch(payload.Description, /5551234567|hello@example.com|Cuisine|Not available/);
    return Response.json({ id: RECORD, success: true }, { status: 201 });
   }
   throw new Error(`Unexpected outbound request blocked: ${url}`);

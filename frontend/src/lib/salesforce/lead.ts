@@ -18,7 +18,7 @@ export async function canonicalLead(
   const { data, error } = await access.supabase
     .from("restaurants_prod")
     .select(
-      "id,restaurant_name,business_entity_name,operational_status,people,phone_numbers,emails,lead_analysis_json",
+      "id,restaurant_name,business_entity_name,address,city,state,zip_code,operational_status,people,phone_numbers,emails,lead_analysis_json",
     )
     .eq("id", id)
     .eq("display_eligible", true)
