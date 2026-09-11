@@ -14,6 +14,7 @@ import {
   indianaAtcTimelineDetail,
   isIndianaAtcRecord,
 } from "@/components/detail-panel/indianaAtc";
+import { businessLicenseTimelineEvent } from "@/lib/business-license-timeline";
 import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
@@ -844,50 +845,18 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   }
 
-  // Business License — separate from SOS. Some portals (LA, Lakewood, Whittier)
-  // expose an issue_date; others (la_city_naics) only confirm active status.
-  const bizLic = (restaurant.evidence as any)?.business_license;
-  if (bizLic && typeof bizLic === "object") {
-    const bizDate =
-      bizLic.source_event_date ||
-      bizLic.issue_date ||
-      bizLic.application_date ||
-      bizLic.la_city_data?.location_start_date ||
-      bizLic.location_start_date ||
-      (Array.isArray(bizLic.licenses) && (
-        bizLic.licenses[0]?.source_event_date || bizLic.licenses[0]?.issue_date
-      ));
-    const bizStatus: string | undefined =
-      typeof bizLic.status === "string"
-        ? bizLic.status
-        : (bizLic.source_query_to_date || bizLic.query_to_date ? "recently listed" : undefined);
-    const bizType: string | undefined =
-      bizLic.license_type || bizLic.business_type || bizLic.naics_description;
-    const detailParts: string[] = [];
-    if (bizLic.license_number || bizLic.account_num) {
-      detailParts.push(`#${bizLic.license_number || bizLic.account_num}`);
-    }
-    if (bizType) detailParts.push(bizType);
-    if (bizDate) {
-      const ts = new Date(bizDate).getTime();
-      events.push({
-        id: "business_license",
-        label: "Business License",
-        date: formatTimelineDate(bizDate),
-        detail: detailParts.length ? detailParts.join(" · ") : undefined,
-        icon: Building2,
-        status: ts <= now ? "completed" : "upcoming",
-      });
-    } else if (bizStatus?.toLowerCase() === "active" || bizStatus?.toLowerCase() === "issued") {
-      events.push({
-        id: "business_license",
-        label: "Business License",
-        date: "Active",
-        detail: detailParts.length ? detailParts.join(" · ") : undefined,
-        icon: Building2,
-        status: "completed",
-      });
-    }
+  const businessLicenseEvent = businessLicenseTimelineEvent(
+    (restaurant.evidence as any)?.business_license,
+    now,
+  );
+  if (businessLicenseEvent) {
+    events.push({
+      ...businessLicenseEvent,
+      date: businessLicenseEvent.date === "Active" || businessLicenseEvent.date === "Filed"
+        ? businessLicenseEvent.date
+        : formatTimelineDate(businessLicenseEvent.date),
+      icon: Building2,
+    });
   }
 
   // Health-dept Plan Check — sits between zoning and the first health
