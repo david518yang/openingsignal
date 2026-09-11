@@ -38,3 +38,20 @@ test("missing evidence does not produce an event", () => {
   assert.equal(businessLicenseTimelineEvent(undefined, now), null);
   assert.equal(businessLicenseTimelineEvent({}, now), null);
 });
+
+test("NOLA Application Filed shows the public application number ahead of an internal license id", () => {
+  const event = businessLicenseTimelineEvent({ status: "Application Filed", license_id: "416577", application_number: "2619246", source_event_date: "2026-09-01", url }, now);
+  assert.equal(event?.status, "pending");
+  assert.equal(event?.label, "Business Application Filed");
+  assert.match(event?.detail ?? "", /#2619246/);
+  assert.doesNotMatch(event?.detail ?? "", /416577/);
+  assert.equal(event?.date, "2026-09-01");
+  assert.equal(event?.href, url);
+  assert.equal(businessLicenseTimelineEvent({ status: "Application Filed", license_number: "legacy", application_number: "2619246", source_event_date: "2026-09-01" }, now)?.status, "pending");
+});
+
+test("terminal status is not made pending by a retained application number", () => {
+  for (const status of ["Denied", "Revoked", "Withdrawn", "Cancelled", "Expired", "Closed"]) {
+    assert.notEqual(businessLicenseTimelineEvent({ status, application_number: "2619246", source_event_date: "2026-09-01" }, now)?.status, "pending");
+  }
+});
