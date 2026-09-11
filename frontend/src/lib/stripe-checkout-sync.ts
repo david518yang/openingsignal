@@ -1,4 +1,6 @@
 import Stripe from "stripe";
+import { tierFromMetadata, tierFromPrices, tierFromSubscription } from "@/lib/stripe-plan";
+export { tierFromMetadata } from "@/lib/stripe-plan";
 import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
@@ -17,27 +19,6 @@ export type CheckoutSessionSnapshot = {
   trialEndAt: string | null;
 };
 
-const env = (name: string) => process.env[name]?.trim() || undefined;
-
-const priceIdToTier: Record<string, string> = {};
-for (const [tier, envNames] of Object.entries({
-  pro: ["NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID", "NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID"],
-  max: ["STRIPE_MAX_MONTHLY_PRICE_ID", "STRIPE_MAX_ANNUAL_PRICE_ID"],
-  team: [
-    "NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID",
-    "NEXT_PUBLIC_STRIPE_TEAM_ANNUAL_PRICE_ID",
-  ],
-  basic: [
-    "NEXT_PUBLIC_STRIPE_BASIC_MONTHLY_PRICE_ID",
-    "NEXT_PUBLIC_STRIPE_BASIC_ANNUAL_PRICE_ID",
-  ],
-})) {
-  for (const envName of envNames) {
-    const priceId = env(envName);
-    if (priceId) priceIdToTier[priceId] = tier;
-  }
-}
-
 export function normalizeCheckoutEmail(email: string | null | undefined) {
   return typeof email === "string" ? email.trim().toLowerCase() : null;
 }
@@ -51,13 +32,6 @@ export function emailsMatch(
   return Boolean(a && b && a === b);
 }
 
-export function tierFromMetadata(metadata: Stripe.Metadata | null | undefined) {
-  const tier = metadata?.tier;
-  return typeof tier === "string" && tier.trim().length > 0
-    ? tier.trim().toLowerCase()
-    : null;
-}
-
 function billingCycleFromSubscription(subscription: Stripe.Subscription | null) {
   const interval = subscription?.items.data[0]?.price?.recurring?.interval;
   if (interval === "year") return "annual" as const;
@@ -66,19 +40,9 @@ function billingCycleFromSubscription(subscription: Stripe.Subscription | null) 
 }
 
 function inferTierFromSession(session: Stripe.Checkout.Session) {
-  const metadataTier = tierFromMetadata(session.metadata);
-  if (metadataTier) return metadataTier;
-
-  const lineItems = session.line_items?.data ?? [];
-  for (const item of lineItems) {
-    const priceId =
-      typeof item.price === "string" ? item.price : item.price?.id ?? null;
-    if (priceId && priceIdToTier[priceId]) {
-      return priceIdToTier[priceId];
-    }
-  }
-
-  return "max";
+  return tierFromPrices((session.line_items?.data ?? []).map((item) => item.price))
+    ?? tierFromMetadata(session.metadata)
+    ?? "max";
 }
 
 export function isCheckoutSessionPaid(session: Stripe.Checkout.Session) {
@@ -144,7 +108,8 @@ export async function buildCheckoutSessionSnapshot(
         hydratedSession.customer_details?.email ?? hydratedSession.customer_email
       ),
     customerName: hydratedSession.customer_details?.name ?? null,
-    tier: inferTierFromSession(hydratedSession),
+    tier: (subscription ? tierFromSubscription(subscription) : null)
+      ?? inferTierFromSession(hydratedSession),
     billingCycle,
     subscriptionStatus,
     isPaid,
