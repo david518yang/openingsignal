@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
-import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
+import { createServiceRoleClient } from "@/lib/supabase-server";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
 import { applyCategoryFilters } from "@/lib/lead-category-filters";
+import {
+  filterRowsByCategory,
+  filterRowsByZip,
+  getEligiblePinRows,
+} from "@/lib/restaurant-pins";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
@@ -86,7 +90,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
     }
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, access.token, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -115,7 +119,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
     }
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, access.token, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -128,70 +132,35 @@ async function handlePinsRequest(
   zipCode: string[],
   conceptType: string[],
   cuisine: string[],
-  token: string,
   vertical?: string | null
 ) {
-  // Admin-only retail mode: dedicated retail prod table, service-role client
-  // (retail_leads_prod has no `authenticated` RLS policy; the admin gate ran
-  // in the route handlers above).
-  const isRetail = vertical === "retail";
-  const tableName = isRetail ? "retail_leads_prod" : "restaurants_prod";
-  // Fetch ALL restaurants with minimal columns, no pagination limit.
-  // Forward the user's JWT so the request runs as `authenticated` against
-  // RLS — without it, restaurants_prod returns zero rows.
-  const supabaseServer = isRetail
-    ? createServiceRoleClient()
-    : createServerClient(token);
-  // Try ordering by common columns, fall back as needed.
-  // Same ordering as the list route, and for the same reason (2026-08-11):
-  // `location_start_date` is NULL on 85% of pre-opens, and leading with it
-  // pushes them all behind the dated rows. Pins cap at 10,000 against ~6,150
-  // eligible leads so nothing is dropped today, but the moment that cap binds
-  // it would drop the pre-opens first — the leads the product exists to surface.
-  const orderCandidates = [
-    "created_at",
-    "location_start_date",
-    "updated_at",
-    "start_date",
-    "id",
-  ];
-
-  let result: any = null;
-  for (const orderBy of orderCandidates) {
-    let query = supabaseServer
-      .from(tableName)
-      .select(isRetail ? "*" : RESTAURANT_PIN_SELECT, { count: "exact" })
-      .eq("display_eligible", true)
-      .order(orderBy, { ascending: false, nullsFirst: false })
-      .order("id", { ascending: false })
-      .limit(10000);
-
-    query = applyCategoryFilters(query, conceptType, cuisine);
-    if (zipCode.length) {
-      if (zipCode.length > 20) {
-        // If there are many zip codes, only use IN clause to prevent timeout from excessive LIKE clauses
-        query = query.in("zip_code", zipCode);
-      } else {
-        const inClause = `zip_code.in.(${zipCode.join(",")})`;
-        const likeClauses = zipCode.map((z) => `zip_code.like.%${z}%`);
-        query = query.or([inClause, ...likeClauses].join(","));
-      }
+  let matched: any[];
+  if (vertical === "retail") {
+    const result = await fetchRetailPinRows(conceptType, cuisine, zipCode);
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: 500 });
     }
-
-    result = await query;
-    if (!result.error) break;
-    const msg = result.error.message || "";
-    if (!msg.includes(`column restaurants.${orderBy} does not exist`)) break;
+    matched = result.rows;
+  } else {
+    // The eligible set is the same for every signed-in user, so it is served
+    // from a process-wide cache (src/lib/restaurant-pins.ts) and zip and
+    // category filtering happen in memory. Before 2026-09-11 this ran one
+    // PostgREST query per request with `zip_code IN (...) OR zip_code LIKE
+    // '%z%' ...` plus `count: "exact"`: two table scans that hit the 8 s
+    // statement timeout whenever batch lanes loaded the database.
+    let rows;
+    try {
+      rows = await getEligiblePinRows();
+    } catch (e) {
+      return NextResponse.json(
+        { error: e instanceof Error ? e.message : "Failed to load pins" },
+        { status: 500 }
+      );
+    }
+    matched = filterRowsByZip(filterRowsByCategory(rows, conceptType, cuisine), zipCode);
   }
 
-  if (result?.error) {
-    return NextResponse.json(
-      { error: result.error.message },
-      { status: 500 }
-    );
-  }
-
-  const normalizedRows = (result.data || []).map(normalizePinRow);
+  const normalizedRows = matched.map(normalizePinRow);
   const pins = normalizedRows.filter(
     (pin: any) => pin.lat != null && pin.lon != null
   );
@@ -212,7 +181,41 @@ async function handlePinsRequest(
 
   return NextResponse.json({
     pins,
-    total: result.count ?? normalizedRows.length,
+    total: normalizedRows.length,
     zip_code_options,
   });
+}
+
+// Admin-only retail mode: dedicated retail prod table via the service-role
+// client (retail_leads_prod has no `authenticated` RLS policy; the admin gate
+// ran in the route handlers above). Rare and small, so it still queries
+// directly rather than going through the pin cache.
+async function fetchRetailPinRows(
+  conceptType: string[],
+  cuisine: string[],
+  zipCode: string[]
+): Promise<{ ok: true; rows: any[] } | { ok: false; error: string }> {
+  const supabase = createServiceRoleClient();
+  let query = supabase
+    .from("retail_leads_prod")
+    .select("*")
+    .eq("display_eligible", true)
+    .order("created_at", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: false })
+    .limit(10000);
+
+  query = applyCategoryFilters(query, conceptType, cuisine);
+  if (zipCode.length) {
+    if (zipCode.length > 20) {
+      query = query.in("zip_code", zipCode);
+    } else {
+      const inClause = `zip_code.in.(${zipCode.join(",")})`;
+      const likeClauses = zipCode.map((z) => `zip_code.like.%${z}%`);
+      query = query.or([inClause, ...likeClauses].join(","));
+    }
+  }
+
+  const { data, error } = await query;
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, rows: data || [] };
 }
