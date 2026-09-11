@@ -17,6 +17,8 @@ test("participant excerpts retain exact role and wording", () => {
     {title: "Project architect portfolio", snippet: text});
   assert.equal(reviewedWebResultFallback({source_type: "project_broker_announcement", excerpt: text})?.title, "Project broker announcement");
   assert.equal(reviewedWebResultFallback({source_type: "employer_job_posting", excerpt: text})?.title, "Employer opening-team recruitment");
-  assert.equal(reviewedWebResultFallback({source_type: "third_party_news", excerpt: text}), undefined);
+  for (const kind of ["third_party_news", "constructor", "toString", "__proto__"]) {
+    assert.equal(reviewedWebResultFallback({source_type: kind, excerpt: text}), undefined);
+  }
   assert.equal(reviewedWebResultFallback({source_type: "project_architect_portfolio"}), undefined);
 });

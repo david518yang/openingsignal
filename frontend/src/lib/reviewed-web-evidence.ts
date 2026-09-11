@@ -18,7 +18,8 @@ const PARTICIPANT_LABELS: Record<string, string> = {
 /** Preserve the participant's role; never relabel a broker as the operator. */
 export function reviewedWebResultFallback(entry: Record<string, unknown>) {
   const kind = typeof entry.source_type === "string" ? entry.source_type : "";
-  const title = PARTICIPANT_LABELS[kind];
+  const title = Object.prototype.hasOwnProperty.call(PARTICIPANT_LABELS, kind)
+    ? PARTICIPANT_LABELS[kind] : undefined;
   const excerpt = typeof entry.excerpt === "string" ? entry.excerpt.trim() : "";
   return title && excerpt ? { title, snippet: excerpt } : undefined;
 }
