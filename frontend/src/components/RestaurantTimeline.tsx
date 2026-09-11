@@ -1408,9 +1408,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const openingTs = new Date(registrationDate).getTime();
       events.push({
         id: "opening",
-        label: "Intended Opening",
+        label: "Registered Location Start",
         date: formatTimelineDate(registrationDate),
-        detail: "From registration",
+        detail: "Business registration; not a confirmed opening",
         icon: Calendar,
         status: openingTs <= now ? "completed" : "upcoming",
       });

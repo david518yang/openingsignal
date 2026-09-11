@@ -125,10 +125,6 @@ export function getStoredName(restaurant: Restaurant): string {
 
 export function getEvidenceSignals(restaurant: Restaurant): string[] {
   const evidence = asRecord(restaurant.evidence);
-  const openingEstimate = asRecord(restaurant.opening_estimate_json);
-  const tags = asArray(restaurant.tags)
-    .filter((tag): tag is string => typeof tag === "string")
-    .map((tag) => tag.toLowerCase());
   const signals: string[] = [];
   const add = (label: string, present: boolean) => {
     if (present && !signals.includes(label)) signals.push(label);
@@ -141,9 +137,7 @@ export function getEvidenceSignals(restaurant: Restaurant): string[] {
         asArray(evidence.building_permits).length > 0 ||
         Boolean(evidence.atlanta_accela) ||
         Boolean(evidence.dekalb_hansen_building_fs) ||
-        Boolean(evidence.dekalb_hansen_building_permits) ||
-        toCleanString(openingEstimate.primary_basis)?.toLowerCase().includes("permit") ||
-        tags.some((tag) => tag.includes("permit"))
+        Boolean(evidence.dekalb_hansen_building_permits)
     )
   );
   add("SOS", Boolean(restaurant.signal_sos || evidence.ca_sos));
