@@ -31,7 +31,14 @@ export {
 export const PIN_CACHE_TTL_MS = 60_000;
 /** How long a stale copy may be served when a refresh fails. */
 export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
-const PAGE_SIZE = 2000;
+/**
+ * PostgREST's default `max_rows` is 1000. Asking for 2000 comes back as a
+ * silent 1000-row page with no error; the loop below then treats that as
+ * EOF and the cache keeps only the first ~1000 eligible IDs (~6.6k exist).
+ * List queries filter zips in SQL so they still return the full territory;
+ * the map then looks like a handful of pins. Keep this at 1000.
+ */
+const PAGE_SIZE = 1000;
 
 /** The pin columns plus the two the SQL category filter used to read
  *  without selecting (`applyCategoryFilters` filtered on them server-side). */
