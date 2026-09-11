@@ -399,3 +399,10 @@ describe("getEvidenceSignals — live TX/GA official sources", () => {
     assert.ok(signals.includes("Permit"));
   });
 });
+
+
+test("permit tags and an analysis basis do not manufacture public permit proof", () => {
+  const row = lead({ tags: ["permit_pending"], opening_estimate_json: { primary_basis: "permit-based" } as OpeningEstimateJson });
+  assert.equal(getEvidenceSignals(row).includes("Permit"), false);
+  assert.equal(getEvidenceSignals(lead({ signal_building_permit: "issued" })).includes("Permit"), true);
+});
