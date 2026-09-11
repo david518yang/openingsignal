@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import { tierFromMetadata, tierFromSubscription } from "@/lib/stripe-plan";
 import Mixpanel from "mixpanel";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
@@ -48,13 +49,6 @@ function billingCycleFromSubscription(subscription: Stripe.Subscription | null) 
   return null;
 }
 
-function tierFromMetadata(metadata: Stripe.Metadata | null | undefined) {
-  const tier = metadata?.tier;
-  return typeof tier === "string" && tier.trim().length > 0
-    ? tier.trim()
-    : null;
-}
-
 function subscriptionIdFromInvoice(invoice: Stripe.Invoice) {
   const subscription = invoice.parent?.subscription_details?.subscription;
   if (typeof subscription === "string") return subscription;
@@ -74,6 +68,7 @@ async function updateProfileByCustomerId(
 
   if (error) {
     console.error("Webhook: Error updating profile by customer:", error);
+    throw error;
   }
 }
 
@@ -231,7 +226,7 @@ export async function POST(req: NextRequest) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
-        const tier = tierFromMetadata(session.metadata) || "pro";
+        let tier = tierFromMetadata(session.metadata) || "pro";
         const metadataBilling =
           session.metadata?.billing_cycle === "annual"
             ? "annual"
@@ -249,6 +244,7 @@ export async function POST(req: NextRequest) {
         let subscription: Stripe.Subscription | null = null;
         if (subscriptionId) {
           subscription = await stripe.subscriptions.retrieve(subscriptionId);
+          tier = tierFromSubscription(subscription) ?? tier;
         }
 
         const billingCycle = billingCycleFromSubscription(subscription) ?? metadataBilling;
@@ -431,8 +427,12 @@ export async function POST(req: NextRequest) {
       }
       case "customer.subscription.created":
       case "customer.subscription.updated": {
-        const sub = event.data.object as Stripe.Subscription;
-        const tier = tierFromMetadata(sub.metadata) || "pro";
+        // Read current state so a delayed event cannot replay an earlier plan.
+        const sub = await stripe.subscriptions.retrieve(
+          (event.data.object as Stripe.Subscription).id
+        );
+        const tier = tierFromSubscription(sub);
+        if (!tier) throw new Error(`Cannot resolve plan for subscription ${sub.id}`);
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
         const seatCount = sub.items.data[0]?.quantity || 1;
@@ -549,20 +549,13 @@ export async function POST(req: NextRequest) {
 
         let subscription: Stripe.Subscription | null = null;
         if (invoiceSubscriptionId) {
-          try {
-            subscription = await stripe.subscriptions.retrieve(invoiceSubscriptionId);
-          } catch (err) {
-            console.error(
-              `Webhook: Failed to fetch subscription ${invoiceSubscriptionId} for paid invoice ${invoice.id}:`,
-              err
-            );
-          }
+          subscription = await stripe.subscriptions.retrieve(invoiceSubscriptionId);
         }
 
-        const invoiceTier =
-          tierFromMetadata(subscription?.metadata) ??
-          tierFromMetadata(invoice.parent?.subscription_details?.metadata) ??
-          (invoiceSubscriptionId ? "pro" : null);
+        const invoiceTier = subscription ? tierFromSubscription(subscription) : null;
+        if (subscription && !invoiceTier) {
+          throw new Error(`Cannot resolve plan for subscription ${subscription.id}`);
+        }
         const invoiceStatus = subscription?.status ?? "active";
         const invoiceBillingCycle = billingCycleFromSubscription(subscription);
         const paidInvoiceProfileUpdates: Record<string, unknown> = {
