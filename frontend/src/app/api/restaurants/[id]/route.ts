@@ -3,6 +3,10 @@ import { createServiceRoleClient } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { hydrateRestaurantById } from "@/lib/restaurant-evidence-server";
 
+// Lead repairs and withdrawn evidence must be visible on the next request.
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
