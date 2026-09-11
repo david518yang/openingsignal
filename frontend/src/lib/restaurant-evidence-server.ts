@@ -1,4 +1,5 @@
 import "server-only";
+import { reviewedWebEvidenceSource } from "@/lib/reviewed-web-evidence";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RESTAURANT_DETAIL_SELECT } from "@/lib/restaurant-db";
@@ -53,7 +54,7 @@ interface LeadPhotoRow {
 }
 
 function canonicalEvidenceSource(source: string): string {
-  let normalized = source.trim().toLowerCase().replace(/\s+/g, "_");
+  let normalized = reviewedWebEvidenceSource(source.trim().toLowerCase().replace(/\s+/g, "_"));
   // Strip overlay suffixes added by manual rescues / lead resolver. Pattern:
   // `<base>:user_overlay_<DATE>`, `<base>:resolver_overlay_<DATE>`,
   // `<base>:vN_overlay`, etc. The overlay carries the same shape as the base
