@@ -1,6 +1,7 @@
 "use client";
 
 import { reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
+import { webResearchSourceRows } from "@/lib/web-research-sources";
 import Image from "next/image";
 import { normalizeInstagramEvidence, instagramPostUrl } from "@/lib/instagram-evidence";
 import { InstagramEvidenceCard } from "./InstagramEvidenceCard";
@@ -3513,13 +3514,7 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
       )
   );
 
-  const sourceRows = Array.isArray(payload.sources)
-    ? (payload.sources as unknown[])
-    : Array.isArray(payload.signals)
-      ? (payload.signals as unknown[])
-      : Array.isArray(payload.results)
-        ? (payload.results as unknown[])
-        : [];
+  const sourceRows = webResearchSourceRows(payload);
 
   const newsArticles: Array<NormalizedWebResearchSignal> = [];
   if (Array.isArray(payload.news_articles)) {
