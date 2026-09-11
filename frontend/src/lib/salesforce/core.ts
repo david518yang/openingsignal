@@ -246,6 +246,18 @@ export function recordUrl(instance: unknown, id: unknown): string | undefined {
 }
 const text = (value: unknown, max: number) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
+
+// Keep whole names in the short field; Description retains every person and role.
+function ownerNameSummary(names: string[]): string {
+  const unique = Array.from(new Map(names.map(name => [name.toLowerCase(), name])).values());
+  if (unique.join("; ").length <= 50) return unique.join("; ");
+  for (let count = unique.length - 1; count > 0; count--) {
+    const summary = `${unique.slice(0, count).join("; ")} (+${unique.length - count} more)`;
+    if (summary.length <= 50) return summary;
+  }
+  // A single unusually long name must not become a different, truncated name.
+  return "";
+}
 export function leadPayload(lead: Record<string, unknown>): Record<string, string> {
   const name = text(lead.restaurant_name, 255);
   if (!name)
@@ -267,11 +279,10 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
     ...people.filter(person => person.phone).map(person => ({ number: person.phone, person_name: person.name })),
   ]);
   const primary = phones.find(phone => !phone.person_name) || phones[0];
-  const status = text(lead.operational_status, 100).replace(/_/g, " ");
+  const rawStatus = text(lead.operational_status, 100).replace(/_/g, " ");
+  const status = /^(unknown|not available|unavailable|none|n\/a)$/i.test(rawStatus) ? "" : rawStatus;
   const picklistStatus = status.toLowerCase().replace(/\s+/g, " ");
-  const ownerNames = owners.filter(person =>
-    /\b(owner|operator|proprietor)\b/i.test([...(person.roles || []), person.role || ""].join(" ").replace(/_/g, " ")),
-  ).map(person => person.name).join("; ");
+  const ownerNames = ownerNameSummary(owners.map(person => person.name));
   const seenEmails = new Set<string>();
   const emails = normalizeEmails([
     ...normalizeEmails(lead.emails),
@@ -292,24 +303,20 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
   // Limit text without leaving a split Unicode surrogate at the boundary.
   const customText = (value: string) => value.slice(0, 50).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
   const description = [
-    `Operational status: ${status || "Not available"}`,
-    `Owner/operator: ${owners.length ? owners.map(person => `${person.name} (${(person.roles?.length ? person.roles : [person.role || "owner/operator"]).join(", ")})`).join("; ") : "Not available"}`,
-    `Cuisine: ${cuisine || "Not available"}`,
-    "Phone numbers:",
-    ...(phones.length ? phones.map(phone => `${phone.number}${phone.person_name && phone.person_name !== UNKNOWN_PERSON_NAME ? ` — ${phone.person_name}` : ""}`) : ["Not available"]),
-    "Email addresses:",
-    ...(emails.length ? emails.map(email => `${email.address}${email.person_name && email.person_name !== UNKNOWN_PERSON_NAME ? ` — ${email.person_name}` : ""}`) : ["Not available"]),
+    ...(status ? [`Operational status: ${status}`] : []),
+    ...owners.map(person => `${person.name} (${(person.roles?.length ? person.roles : [person.role || "owner/operator"]).map(role => role.replace(/_/g, " ")).join(", ")})`),
   ].join("\n");
   return {
     Company: company,
     LastName: name.slice(0, 80),
+    LeadSource: "OpeningSignal",
     ...(primary ? { Phone: primary.number.slice(0, 40) } : {}),
     ...(primaryEmail ? { Email: primaryEmail.address } : {}),
     ...(picklistStatus === "pre open" || picklistStatus === "newly operational"
       ? { operational_status__c: picklistStatus } : {}),
-    ...(ownerNames ? { Owner_Name__c: customText(ownerNames) } : {}),
+    ...(ownerNames ? { Owner_Name__c: ownerNames } : {}),
     ...(cuisine ? { Cuisine__c: customText(cuisine) } : {}),
-    Description: description.slice(0, 32000),
+    ...(description ? { Description: description.slice(0, 32000) } : {}),
   };
 }
 

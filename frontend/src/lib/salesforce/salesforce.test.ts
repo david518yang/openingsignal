@@ -234,7 +234,7 @@ test("configuration requires explicit secure cross-subdomain cookie scope", () =
   );
   assert.throws(() => config({ ...env, SALESFORCE_COOKIE_DOMAIN: "com" }));
 });
-test("restaurant export includes readable status, owner names and all phone formats", () => {
+test("restaurant export keeps phone in its field and description focused on status and people", () => {
   const payload = leadPayload({ ...lead, operational_status: "pre_open", people: [
     { name: "Troy Guard", role: "owner", phone: "720-555-0101" },
     { name: "Pat Landlord", role: "property_owner" },
@@ -245,8 +245,8 @@ test("restaurant export includes readable status, owner names and all phone form
   assert.match(payload.Description, /Operational status: pre open/);
   assert.match(payload.Description, /Troy Guard/);
   assert.doesNotMatch(payload.Description, /Pat Landlord|\[object Object\]/);
-  for (const phone of ["(720) 585-3900", "303-555-0123", "720-555-0101"]) assert.ok(payload.Description.includes(phone));
-  assert.equal(payload.Description.split("(720) 585-3900").length, 2);
+  assert.doesNotMatch(payload.Description, /Phone|720|303/);
+  assert.equal(payload.LeadSource, "OpeningSignal");
   assert.equal(payload.State, undefined);
   assert.equal(payload.Status, undefined);
 });
@@ -257,7 +257,8 @@ test("restaurant export preserves operator labels and handles missing details", 
   const empty = leadPayload({restaurant_name:" El Piñon "});
   assert.equal(empty.Company,"El Piñon");
   assert.equal(empty.Phone, undefined);
-  assert.match(empty.Description,/Owner\/operator: Not available/);
+  assert.equal(empty.Description, undefined);
+  assert.equal(leadPayload({restaurant_name:"Test",operational_status:"Not available"}).Description, undefined);
   const long = leadPayload({ restaurant_name: "x".repeat(300) });
   assert.equal(long.Company.length, 255);
   assert.equal(long.LastName.length, 80);
@@ -289,6 +290,23 @@ test("Company uses the saved entity while LastName keeps restaurant identity", (
   assert.equal(payload.LastName, "HashTAG");
   assert.equal(leadPayload({ restaurant_name: "HashTAG", business_entity_name: " " }).Company, "HashTAG");
 });
+test("multiple partners and founders populate owner names without duplicating or clipping people", () => {
+  const payload = leadPayload({restaurant_name:"Upstairs at The Warbler", people:[
+    {name:"Neal Bodenheimer",role:"food and beverage partner"},
+    {name:"Kirk Estopinal",role:"food and beverage partner"},
+    {name:"Neal Bodenheimer",role:"founder"},
+    {name:"Pat Landlord",role:"property_owner"},
+    {name:"Alex Smith",role:"registered_agent"},
+  ]});
+  assert.equal(payload.Owner_Name__c, "Neal Bodenheimer; Kirk Estopinal");
+  assert.equal(payload.Description.split("Neal Bodenheimer").length, 2);
+  assert.match(payload.Description, /Kirk Estopinal \(food and beverage partner\)/);
+  assert.doesNotMatch(payload.Description, /Landlord|Alex Smith|Not available/);
+  const longName = "Alexandra " + "Montgomery".repeat(5);
+  const long = leadPayload({restaurant_name:"Test",people:[{name:longName,role:"owner"}]});
+  assert.equal(long.Owner_Name__c, undefined);
+  assert.ok(long.Description.includes(longName));
+});
 test("Email prefers a business address, includes contact emails and skips invalid values", () => {
   const payload = leadPayload({ restaurant_name: "Test", emails: JSON.stringify([
     {email:"maria@example.com",person:"Maria Garcia"}, {address:" hello@example.com "},
@@ -296,14 +314,13 @@ test("Email prefers a business address, includes contact emails and skips invali
   ]), people: [{name:"Troy Guard",role:"operator",email:"troy@example.com"}] });
   assert.equal(payload.Email, "hello@example.com");
   assert.equal(payload.Owner_Name__c, "Troy Guard");
-  assert.match(payload.Description, /maria@example.com — Maria Garcia/);
-  assert.match(payload.Description, /troy@example.com — Troy Guard/);
+  assert.doesNotMatch(payload.Description, /@|Email addresses/);
   assert.doesNotMatch(payload.Description, /HELLO@example.com|not an email/);
   assert.equal(leadPayload({restaurant_name:"Test",people:[{name:"Maria Garcia",role:"owner",email:"maria@example.com"}]}).Email,"maria@example.com");
   const long = "a".repeat(70) + "@example.com";
   const missing = leadPayload({restaurant_name:"Test",emails:[{address:long}]});
   assert.equal(missing.Email, undefined);
-  assert.ok(missing.Description.includes(long));
+  assert.equal(missing.Description, undefined);
   assert.equal(leadPayload({restaurant_name:"Test",emails:"broken JSON"}).Email,undefined);
 });
 test("custom text respects 50 character limits and retains full detail in Description", () => {
@@ -312,11 +329,11 @@ test("custom text respects 50 character limits and retains full detail in Descri
   const payload = leadPayload({ restaurant_name: "Test", people: names.map(name => ({ name, role: "owner" })),
     lead_analysis_json: { concept: { cuisine: [cuisine] } },
   });
-  assert.equal(payload.Owner_Name__c, names.join("; ").slice(0, 50).trimEnd());
+  assert.equal(payload.Owner_Name__c, "Maria Garcia; Robert Johnson (+2 more)");
   assert.ok(payload.Owner_Name__c.length <= 50);
   assert.equal(payload.Cuisine__c.length, 49);
-  assert.ok(payload.Description.includes(names.join(" (owner); ") + " (owner)"));
-  assert.ok(payload.Description.includes("🍜B" + "b".repeat(9)));
+  for (const name of names) assert.ok(payload.Description.includes(`${name} (owner)`));
+  assert.doesNotMatch(payload.Description, /Cuisine|🍜/);
   assert.equal(leadPayload({restaurant_name:"Test",lead_analysis_json:"malformed"}).Cuisine__c, undefined);
 });
 test("connect is owner-only and stores hashed state, encrypted verifier, browser binding", async () => {
