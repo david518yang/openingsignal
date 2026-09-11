@@ -179,18 +179,19 @@ From `frontend/`: `npm test`, `npm run test:salesforce-ui`, `npm run test:salesf
 
 References: [Salesforce Web Server Flow](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_web_server_flow.htm&language=en_US&type=5), [ECA OAuth settings](https://help.salesforce.com/s/articleView?id=xcloud.configure_external_client_app_oauth_settings.htm&language=en_US), [scopes](https://help.salesforce.com/s/articleView?id=sf.remoteaccess_oauth_tokens_scopes.htm&language=en_US&type=5), [Cloudflare route configuration](https://developers.cloudflare.com/workers/configuration/routing/routes/), [Vercel environment configuration](https://vercel.com/docs/cli/env).
 
-### Restaurant Lead custom fields (PR #150)
+### Restaurant Lead export fields
 
 The pilot Salesforce Lead object must expose these writable fields to the connected user:
 
 | Salesforce API name | Source and format |
 | --- | --- |
 | `operational_status__c` | Restricted picklist: `pre_open` → `pre open`, `newly_operational` → `newly operational`. Other statuses are omitted from this field and retained in Description. |
-| `Owner_Name__c` | Text(50): saved restaurant owner/operator/proprietor names separated by `; `. Property owners are excluded; their actual restaurant roles remain in Description where applicable. |
+| `Owner_Name__c` | Text(50): saved restaurant owner/operator/proprietor/founder/partner names separated by `; `. Property owners, landlords, and registered agents are excluded. Whole names are preserved; if the list exceeds 50 characters, include as many whole names as fit with `(+N more)`. If no whole name plus the suffix fits (or one name alone exceeds 50), omit the short field and retain full names in Description. |
+| `LeadSource` | Always `OpeningSignal`. Added and verified as an active Account/Lead Source picklist value in the Developer Edition on 2026-09-11. |
 | `Cuisine__c` | Text(50): humanized `restaurants_prod.lead_analysis_json.concept.cuisine`, using the same cuisine formatter as lead details. No inferred cuisine from the restaurant name. |
 
-Text values are trimmed to the field limit without splitting Unicode surrogate pairs. Description retains the longer owner/cuisine detail and readable phone numbers; the main number also goes to standard `Phone`. Missing custom values are omitted. `Company` uses `business_entity_name` when present, falling back to restaurant name; `LastName` always uses restaurant name; standard Salesforce `Status` and `OwnerId` are not populated.
+Cuisine text is trimmed to the field limit without splitting Unicode surrogate pairs. Description contains only a known operational status and one line per qualifying person with their saved roles. It omits phone, email, cuisine, and missing-value placeholders; an empty Description is omitted. The primary phone goes to standard `Phone`. Missing custom values are omitted. Address fields are not exported. `Company` uses `business_entity_name` when present, falling back to restaurant name; `LastName` always uses restaurant name; standard Salesforce `Status` and `OwnerId` are not populated.
 
 Verified field API names/types in the Developer Edition setup on 2026-09-10. Its status field initially contained one combined value, `pre open, newly operational`; added the two separate values and deactivated the mistaken combined option. Both values must be entered on separate lines when configuring another org. The integration user also needs field-level edit access. No Supabase schema change is required (`cuisine_type` is not a production table column). This remains a create-once export: previously exported records are not automatically updated.
 
-Email exports use valid addresses from `emails` and normalized person contacts. Standard `Email` prefers a business address without a person label, then the first contact address; duplicates are removed case-insensitively. All normalized addresses and person labels remain in Description. Missing/invalid addresses are omitted. Addresses exceeding the [Salesforce Lead Email limit of 80 characters](https://help.salesforce.com/s/articleView?id=sf.leads_fields.htm&language=en_US&type=5) remain in Description only and are never truncated.
+Email exports use valid addresses from `emails` and normalized person contacts. Standard `Email` prefers a business address without a person label, then the first contact address; duplicates are removed case-insensitively. Only the selected address is exported. Additional addresses are not written to Description. Missing/invalid addresses are omitted. Addresses exceeding the [Salesforce Lead Email limit of 80 characters](https://help.salesforce.com/s/articleView?id=sf.leads_fields.htm&language=en_US&type=5) are omitted and never truncated.
