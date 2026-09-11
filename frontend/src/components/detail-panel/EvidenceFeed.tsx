@@ -1,5 +1,6 @@
 "use client";
 
+import { reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
 import Image from "next/image";
 import { normalizeInstagramEvidence, instagramPostUrl } from "@/lib/instagram-evidence";
 import { InstagramEvidenceCard } from "./InstagramEvidenceCard";
@@ -3556,7 +3557,8 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
         toStringValue(entryRecord.title) ||
         toStringValue(entryRecord.headline) ||
         toStringValue(entryRecord.name) ||
-        toStringValue(entryRecord.details);
+        toStringValue(entryRecord.details) ||
+        reviewedWebResultFallback(entryRecord)?.title;
       if (!title) return null;
       const url = extractWebSourceUrl(entryRecord);
       const sourceType =
@@ -3574,7 +3576,7 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
         sourceType,
         relevanceScore: relevance,
         outlet: toStringValue(entryRecord.outlet),
-        snippet: toStringValue(entryRecord.snippet),
+        snippet: toStringValue(entryRecord.snippet) || reviewedWebResultFallback(entryRecord)?.snippet,
         imageUrl: extractWebSourceImageUrl(entryRecord),
         author:
           toStringValue(entryRecord.author) ??
