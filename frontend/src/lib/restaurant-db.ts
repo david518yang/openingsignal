@@ -1,3 +1,7 @@
+/** Shared list/detail columns. Every name here exists on both
+ *  `restaurants_prod` and `retail_leads_prod` (707 / 635 DE). Coords are
+ *  `latitude`/`longitude`. Do not add food-only columns such as
+ *  `latest_official_filing_date` or `lead_status` to this list. */
 const RESTAURANT_BASE_COLUMNS = [
   "id",
   "restaurant_name",

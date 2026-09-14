@@ -20,18 +20,12 @@ export async function GET(
     if (!access.ok) return access.response;
 
     const isRetail = vertical === "retail";
-    if (isRetail && access.tier !== "admin") {
-      return NextResponse.json(
-        { error: "Retail leads are admin-only" },
-        { status: 403 }
-      );
-    }
-
-    const supabaseServer = isRetail ? createServiceRoleClient() : access.supabase;
+    const retailSupabase = createServiceRoleClient();
     const restaurant = await hydrateRestaurantById({
-      supabase: supabaseServer,
+      supabase: isRetail ? retailSupabase : access.supabase,
       id,
       isRetail,
+      retailSupabase,
     });
 
     if (!restaurant) {

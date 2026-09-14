@@ -11,14 +11,20 @@
  *
  * The rows are identical for every signed-in user (the RLS policy on
  * `restaurants_prod` is `authenticated -> true`; the only filter is
- * `display_eligible`). So fetch the eligible set once per warm instance,
- * page it by primary key (no sort spill), and do zip, category, ordering,
- * and counting in memory. Concurrent cold requests share one fetch, and a
- * failed refresh serves the last good copy for a bounded window rather than
- * a 500.
+ * `display_eligible`. `retail_leads_prod` has no authenticated policy, so
+ * this cache reads both tables with the service role. Fetch each eligible
+ * set once per warm instance, page by primary key (no sort spill), union
+ * them, and do zip, category, ordering, and counting in memory. Concurrent
+ * cold requests share one fetch, and a failed refresh serves the last good
+ * copy for a bounded window rather than a 500.
  */
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
+import {
+  PIN_CACHE_PAGE_SIZE,
+  isLastPinPage,
+  mergeNewestLeadRows,
+} from "@/lib/lead-kind";
 import { sortNewestFirst, type PinRow } from "@/lib/restaurant-pins-filters";
 
 export {
@@ -27,6 +33,7 @@ export {
   sortNewestFirst,
   type PinRow,
 } from "@/lib/restaurant-pins-filters";
+export { PIN_CACHE_PAGE_SIZE, isLastPinPage, filterRowsByLeadKind } from "@/lib/lead-kind";
 
 export const PIN_CACHE_TTL_MS = 60_000;
 /** How long a stale copy may be served when a refresh fails. */
@@ -34,30 +41,39 @@ export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
 /**
  * PostgREST's default `max_rows` is 1000. Asking for more comes back as a
  * silent short page with no error. Prod 2026-09-11: 8,738 display_eligible
- * rows; the 16 South Bay zips have 82 DE / 81 with coords; only 8 of those
- * 82 sit in the first 1,000 IDs. A pager that treats a short page as EOF
- * therefore plots a handful of pins while `/api/restaurants` (SQL zip
- * filter) still lists ~73. Page at 1000 and advance by rows actually
- * returned so a cap cannot look like the last page.
+ * food rows plus 635 retail; the 16 South Bay zips have 82 DE / 81 with
+ * coords; only 8 of those 82 sit in the first 1,000 IDs. A pager that
+ * treats a short page as EOF therefore plots a handful of pins while
+ * `/api/restaurants` still lists ~73. Page each table at 1000 and advance
+ * by rows actually returned so a cap cannot look like the last page.
  */
-const PAGE_SIZE = 1000;
+const PAGE_SIZE = PIN_CACHE_PAGE_SIZE;
 
-/** The pin columns plus the two the SQL category filter used to read
- *  without selecting (`applyCategoryFilters` filtered on them server-side). */
+/** Shared pin columns — all exist on both `restaurants_prod` and
+ *  `retail_leads_prod` (id, restaurant_name, address, zip_code, city, state,
+ *  latitude/longitude, display_eligible filter, operational_status,
+ *  opening_estimate_json, tags, signals_*, address_details). Coords are
+ *  `latitude`/`longitude`; do not select a `lat`/`lng` column.
+ *  `latest_official_filing_date` is food-only. */
 export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, restaurant_type, tags`;
+export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date`;
+export const RETAIL_PIN_CACHE_SELECT = PIN_CACHE_SELECT;
 
 type CacheEntry = { rows: PinRow[]; fetchedAt: number };
 
 let entry: CacheEntry | null = null;
 let inflight: Promise<PinRow[]> | null = null;
 
-async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
+async function fetchEligibleRowsFrom(
+  table: "restaurants_prod" | "retail_leads_prod",
+  select: string
+): Promise<PinRow[]> {
   const supabase = createServiceRoleClient();
   const rows: PinRow[] = [];
   for (let from = 0; ; ) {
     const { data, error } = await supabase
-      .from("restaurants_prod")
-      .select(PIN_CACHE_SELECT)
+      .from(table)
+      .select(select)
       .eq("display_eligible", true)
       .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
@@ -68,9 +84,17 @@ async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
     from += page.length;
     // Real last page is shorter than a full request. Do not treat a
     // max_rows-capped page as EOF — that is why PAGE_SIZE must stay <= 1000.
-    if (page.length < PAGE_SIZE) break;
+    if (isLastPinPage(page.length, PAGE_SIZE)) break;
   }
-  return sortNewestFirst(rows);
+  return rows;
+}
+
+async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
+  const [food, retail] = await Promise.all([
+    fetchEligibleRowsFrom("restaurants_prod", FOOD_PIN_CACHE_SELECT),
+    fetchEligibleRowsFrom("retail_leads_prod", RETAIL_PIN_CACHE_SELECT),
+  ]);
+  return mergeNewestLeadRows(food, retail, sortNewestFirst);
 }
 
 /**

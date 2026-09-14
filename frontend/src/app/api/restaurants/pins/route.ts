@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceRoleClient } from "@/lib/supabase-server";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { formatDisplayAddress, hasStreetAddress } from "@/lib/location-quality";
-import { applyCategoryFilters } from "@/lib/lead-category-filters";
 import {
   filterRowsByCategory,
+  filterRowsByLeadKind,
   filterRowsByZip,
   getEligiblePinRows,
 } from "@/lib/restaurant-pins";
@@ -74,6 +73,12 @@ function normalizePinRow(row: any) {
     signal_facebook: row.signal_facebook ?? null,
     signal_yelp: row.signal_yelp ?? null,
     signal_website: row.signal_website ?? null,
+    address_details: row.address_details ?? null,
+    lead_kind: row.lead_kind === "retail" ? "retail" : "food",
+    source_table:
+      row.source_table === "retail_leads_prod" || row.lead_kind === "retail"
+        ? "retail_leads_prod"
+        : "restaurants_prod",
   };
 }
 
@@ -134,31 +139,24 @@ async function handlePinsRequest(
   cuisine: string[],
   vertical?: string | null
 ) {
-  let matched: any[];
-  if (vertical === "retail") {
-    const result = await fetchRetailPinRows(conceptType, cuisine, zipCode);
-    if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 500 });
-    }
-    matched = result.rows;
-  } else {
-    // The eligible set is the same for every signed-in user, so it is served
-    // from a process-wide cache (src/lib/restaurant-pins.ts) and zip and
-    // category filtering happen in memory. Before 2026-09-11 this ran one
-    // PostgREST query per request with `zip_code IN (...) OR zip_code LIKE
-    // '%z%' ...` plus `count: "exact"`: two table scans that hit the 8 s
-    // statement timeout whenever batch lanes loaded the database.
-    let rows;
-    try {
-      rows = await getEligiblePinRows();
-    } catch (e) {
-      return NextResponse.json(
-        { error: e instanceof Error ? e.message : "Failed to load pins" },
-        { status: 500 }
-      );
-    }
-    matched = filterRowsByZip(filterRowsByCategory(rows, conceptType, cuisine), zipCode);
+  // Eligible food + retail are the same for every signed-in user, so they
+  // are served from a process-wide cache (src/lib/restaurant-pins.ts). Zip
+  // and category filtering happen in memory. Exclusive `vertical=retail`
+  // is admin-only (gated above) and still uses that cache.
+  let rows;
+  try {
+    rows = await getEligiblePinRows();
+  } catch (e) {
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "Failed to load pins" },
+      { status: 500 }
+    );
   }
+  const leadKind = vertical === "retail" || vertical === "food" ? vertical : null;
+  const matched = filterRowsByZip(
+    filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
+    zipCode
+  );
 
   const normalizedRows = matched.map(normalizePinRow);
   const pins = normalizedRows.filter(
@@ -184,38 +182,4 @@ async function handlePinsRequest(
     total: normalizedRows.length,
     zip_code_options,
   });
-}
-
-// Admin-only retail mode: dedicated retail prod table via the service-role
-// client (retail_leads_prod has no `authenticated` RLS policy; the admin gate
-// ran in the route handlers above). Rare and small, so it still queries
-// directly rather than going through the pin cache.
-async function fetchRetailPinRows(
-  conceptType: string[],
-  cuisine: string[],
-  zipCode: string[]
-): Promise<{ ok: true; rows: any[] } | { ok: false; error: string }> {
-  const supabase = createServiceRoleClient();
-  let query = supabase
-    .from("retail_leads_prod")
-    .select("*")
-    .eq("display_eligible", true)
-    .order("created_at", { ascending: false, nullsFirst: false })
-    .order("id", { ascending: false })
-    .limit(10000);
-
-  query = applyCategoryFilters(query, conceptType, cuisine);
-  if (zipCode.length) {
-    if (zipCode.length > 20) {
-      query = query.in("zip_code", zipCode);
-    } else {
-      const inClause = `zip_code.in.(${zipCode.join(",")})`;
-      const likeClauses = zipCode.map((z) => `zip_code.like.%${z}%`);
-      query = query.or([inClause, ...likeClauses].join(","));
-    }
-  }
-
-  const { data, error } = await query;
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, rows: data || [] };
 }

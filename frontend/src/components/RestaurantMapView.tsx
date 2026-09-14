@@ -8,6 +8,7 @@ import {
   LEAD_STATUS_LABELS,
   LEAD_STATUS_MAP_COLORS,
 } from "../lib/lead-status-style";
+import { isRetailLead, RETAIL_PIN_COLOR } from "@/lib/lead-kind";
 import { getRestaurantOperationalStatusPill } from "../lib/opening-estimate";
 import { hasMappableLocation } from "@/lib/location-quality";
 import { cleanEstablishmentType } from "@/lib/lead-summary";
@@ -113,6 +114,7 @@ function buildMapPopupHtml(props: Record<string, unknown>): string {
           <span class="os-map-popup-status-dot"></span>
           ${escapeHtml(props.statusLabel || "Lead")}
         </span>
+        ${props.leadKind === "retail" ? `<span class="os-map-popup-type" title="Retail">Retail</span>` : ""}
         ${props.restaurantType ? `<span class="os-map-popup-type" title="${escapeHtml(props.restaurantType)}">${escapeHtml(props.restaurantType)}</span>` : ""}
       </div>
       <div class="os-map-popup-name" title="${escapeHtml(props.name || "Unknown Restaurant")}">${escapeHtml(props.name || "Unknown Restaurant")}</div>
@@ -263,11 +265,14 @@ export function RestaurantMapView({
           properties: {
             id: r.id,
             name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
-            restaurantType: r.restaurant_type || "",
+            restaurantType: r.restaurant_type || (isRetailLead(r) ? "Retail" : ""),
+            leadKind: r.lead_kind === "retail" ? "retail" : "food",
             openingDate: formatOpeningDate(r),
             statusTone,
             statusLabel: statusPill.label,
-            statusColor: LEAD_STATUS_MAP_COLORS[statusTone],
+            statusColor: isRetailLead(r)
+              ? RETAIL_PIN_COLOR
+              : LEAD_STATUS_MAP_COLORS[statusTone],
             signalSos: hasSignal(r.signal_sos),
             signalPermit: hasSignal(r.signal_building_permit),
             signalBusinessLicense: hasSignal(r.signal_business_license),
@@ -559,21 +564,26 @@ export function RestaurantMapView({
             paint: {
               "circle-radius": 6,
               "circle-color": [
-                "match",
-                ["get", "statusTone"],
-                "detected",
-                LEAD_STATUS_MAP_COLORS.detected,
-                "pre_open",
-                LEAD_STATUS_MAP_COLORS.pre_open,
-                "newly_operational",
-                LEAD_STATUS_MAP_COLORS.newly_operational,
-                "established",
-                LEAD_STATUS_MAP_COLORS.established,
-                "hold",
-                LEAD_STATUS_MAP_COLORS.hold,
-                "dead",
-                LEAD_STATUS_MAP_COLORS.dead,
-                LEAD_STATUS_MAP_COLORS.neutral,
+                "case",
+                ["==", ["get", "leadKind"], "retail"],
+                RETAIL_PIN_COLOR,
+                [
+                  "match",
+                  ["get", "statusTone"],
+                  "detected",
+                  LEAD_STATUS_MAP_COLORS.detected,
+                  "pre_open",
+                  LEAD_STATUS_MAP_COLORS.pre_open,
+                  "newly_operational",
+                  LEAD_STATUS_MAP_COLORS.newly_operational,
+                  "established",
+                  LEAD_STATUS_MAP_COLORS.established,
+                  "hold",
+                  LEAD_STATUS_MAP_COLORS.hold,
+                  "dead",
+                  LEAD_STATUS_MAP_COLORS.dead,
+                  LEAD_STATUS_MAP_COLORS.neutral,
+                ],
               ],
               "circle-stroke-width": 2,
               "circle-stroke-color": "#ffffff",
@@ -594,21 +604,26 @@ export function RestaurantMapView({
             paint: {
               "circle-radius": 12,
               "circle-color": [
-                "match",
-                ["get", "statusTone"],
-                "detected",
-                LEAD_STATUS_MAP_COLORS.detected,
-                "pre_open",
-                LEAD_STATUS_MAP_COLORS.pre_open,
-                "newly_operational",
-                LEAD_STATUS_MAP_COLORS.newly_operational,
-                "established",
-                LEAD_STATUS_MAP_COLORS.established,
-                "hold",
-                LEAD_STATUS_MAP_COLORS.hold,
-                "dead",
-                LEAD_STATUS_MAP_COLORS.dead,
-                LEAD_STATUS_MAP_COLORS.neutral,
+                "case",
+                ["==", ["get", "leadKind"], "retail"],
+                RETAIL_PIN_COLOR,
+                [
+                  "match",
+                  ["get", "statusTone"],
+                  "detected",
+                  LEAD_STATUS_MAP_COLORS.detected,
+                  "pre_open",
+                  LEAD_STATUS_MAP_COLORS.pre_open,
+                  "newly_operational",
+                  LEAD_STATUS_MAP_COLORS.newly_operational,
+                  "established",
+                  LEAD_STATUS_MAP_COLORS.established,
+                  "hold",
+                  LEAD_STATUS_MAP_COLORS.hold,
+                  "dead",
+                  LEAD_STATUS_MAP_COLORS.dead,
+                  LEAD_STATUS_MAP_COLORS.neutral,
+                ],
               ],
               "circle-stroke-width": 3,
               "circle-stroke-color": "#ffffff",
@@ -1130,6 +1145,16 @@ export function RestaurantMapView({
               </span>
             </div>
           ))}
+          <div className="flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
+              style={{ backgroundColor: RETAIL_PIN_COLOR }}
+              aria-hidden
+            />
+            <span className="text-[11px] font-medium leading-none text-slate-700">
+              Retail
+            </span>
+          </div>
         </div>
       </div>
 
@@ -1197,7 +1222,7 @@ export function RestaurantMapView({
                                 )
                               : null) ||
                             cleanEstablishmentType(r.restaurant_type) ||
-                            "Restaurant"
+                            (isRetailLead(r) ? "Retail" : "Restaurant")
                           }
                         >
                           {/* The analyst's label names the concept; the generic
@@ -1209,7 +1234,7 @@ export function RestaurantMapView({
                               )
                             : null) ||
                             cleanEstablishmentType(r.restaurant_type) ||
-                            "Restaurant"}
+                            (isRetailLead(r) ? "Retail" : "Restaurant")}
                         </div>
                       </div>
                     ))}
