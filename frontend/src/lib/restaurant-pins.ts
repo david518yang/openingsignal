@@ -49,8 +49,12 @@ export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
  */
 const PAGE_SIZE = PIN_CACHE_PAGE_SIZE;
 
-/** Shared pin columns. `restaurant_type` / `tags` are the SQL category
- *  filter's extra reads; filing date is food-only (retail has no column). */
+/** Shared pin columns — all exist on both `restaurants_prod` and
+ *  `retail_leads_prod` (id, restaurant_name, address, zip_code, city, state,
+ *  latitude/longitude, display_eligible filter, operational_status,
+ *  opening_estimate_json, tags, signals_*, address_details). Coords are
+ *  `latitude`/`longitude`; do not select a `lat`/`lng` column.
+ *  `latest_official_filing_date` is food-only. */
 export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, restaurant_type, tags`;
 export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date`;
 export const RETAIL_PIN_CACHE_SELECT = PIN_CACHE_SELECT;

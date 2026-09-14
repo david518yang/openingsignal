@@ -1263,7 +1263,7 @@ export async function hydrateRestaurantsByIds(options: {
   if (isRetail) {
     const { data: restaurantRows, error: restaurantError } = await options.supabase
       .from("retail_leads_prod")
-      .select("*")
+      .select(RESTAURANT_DETAIL_SELECT)
       .in("id", ids)
       .eq("display_eligible", true);
     if (restaurantError) throw restaurantError;
@@ -1287,7 +1287,7 @@ export async function hydrateRestaurantsByIds(options: {
     if (missing.length && retailClient) {
       const { data: retailRows, error: retailError } = await retailClient
         .from("retail_leads_prod")
-        .select("*")
+        .select(RESTAURANT_DETAIL_SELECT)
         .in("id", missing)
         .eq("display_eligible", true);
       if (retailError) throw retailError;

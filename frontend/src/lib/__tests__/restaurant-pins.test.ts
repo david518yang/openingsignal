@@ -11,6 +11,7 @@ import {
   mergeNewestLeadRows,
   tagLeadSource,
 } from "@/lib/lead-kind";
+import { RESTAURANT_DETAIL_SELECT, RESTAURANT_LIST_SELECT, RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
 
 function row(id: string, zip: string | null, created_at: string | null = null): PinRow {
   return { id, zip_code: zip, created_at };
@@ -152,5 +153,37 @@ describe("food + retail pin union", () => {
     ];
     assert.equal(filterRowsByLeadKind(rows, null).length, 2);
     assert.deepEqual(filterRowsByLeadKind(rows, "retail").map((r) => r.id), ["r"]);
+  });
+
+  test("shared adapter selects only columns that exist on retail_leads_prod", () => {
+    // Prod 2026-09-14: 707 rows / 635 DE. No lat/lng column, no filing date.
+    const retailColumns = new Set([
+      "id", "restaurant_name", "business_entity_name", "address", "zip_code",
+      "city", "state", "phone_numbers", "people", "created_at", "updated_at",
+      "location_start_date", "restaurant_type", "latitude", "longitude",
+      "business_description", "business_type", "ownership_type", "business_model",
+      "operational_status", "opening_detected_at", "address_details", "tags",
+      "opening_estimate_json", "lead_analysis_json", "industry_opportunities_json",
+      "analysis_pipeline_version", "analysis_generated_at", "signal_sos",
+      "signal_business_license", "signal_health_inspection", "signal_abc_license",
+      "signal_building_permit", "signal_grand_opening", "signal_web_presence",
+      "signals_updated_at", "emails", "signal_instagram", "signal_facebook",
+      "signal_yelp", "signal_website", "display_tier", "display_badges",
+      "display_priority", "display_metadata_at", "instagram_handle",
+      "instagram_url", "instagram_handle_source", "instagram_handle_verified_at",
+      "instagram_handle_confidence", "display_eligible", "display_eligible_reason",
+      "display_eligibility_computed_at", "vertical",
+    ]);
+    const selected = [
+      ...RESTAURANT_PIN_SELECT.split(","),
+      ...RESTAURANT_LIST_SELECT.split(","),
+      ...RESTAURANT_DETAIL_SELECT.split(","),
+    ].map((col) => col.trim());
+    for (const col of selected) {
+      assert.equal(retailColumns.has(col), true, `invented retail column: ${col}`);
+    }
+    assert.equal(selected.includes("latest_official_filing_date"), false);
+    assert.equal(selected.includes("lat"), false);
+    assert.equal(selected.includes("lng"), false);
   });
 });
