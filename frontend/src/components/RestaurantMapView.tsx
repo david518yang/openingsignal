@@ -1145,16 +1145,18 @@ export function RestaurantMapView({
               </span>
             </div>
           ))}
-          <div className="flex items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
-              style={{ backgroundColor: RETAIL_PIN_COLOR }}
-              aria-hidden
-            />
-            <span className="text-[11px] font-medium leading-none text-slate-700">
-              Retail
-            </span>
-          </div>
+          {restaurants.some(isRetailLead) && (
+            <div className="flex items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                style={{ backgroundColor: RETAIL_PIN_COLOR }}
+                aria-hidden
+              />
+              <span className="text-[11px] font-medium leading-none text-slate-700">
+                Retail
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

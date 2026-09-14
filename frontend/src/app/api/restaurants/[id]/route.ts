@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { hydrateRestaurantById } from "@/lib/restaurant-evidence-server";
+import { canAccessRetailLeads } from "@/lib/lead-kind";
 
 // Lead repairs and withdrawn evidence must be visible on the next request.
 export const dynamic = "force-dynamic";
@@ -19,12 +20,21 @@ export async function GET(
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
 
+    const isAdmin = canAccessRetailLeads(access.tier);
     const isRetail = vertical === "retail";
-    const retailSupabase = createServiceRoleClient();
+    if (isRetail && !isAdmin) {
+      return NextResponse.json(
+        { error: "Retail leads are admin-only" },
+        { status: 403 }
+      );
+    }
+
+    // Retail fallback (food miss → retail_leads_prod) is admin-only.
+    const retailSupabase = isAdmin ? createServiceRoleClient() : undefined;
     const restaurant = await hydrateRestaurantById({
-      supabase: isRetail ? retailSupabase : access.supabase,
+      supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
       id,
-      isRetail,
+      isRetail: isRetail && isAdmin,
       retailSupabase,
     });
 

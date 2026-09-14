@@ -1,11 +1,11 @@
 /**
- * Food vs retail on the customer map.
+ * Food vs retail on the map.
  *
  * `restaurants_prod` stays food-only (backend sync `allow_retail=False`).
- * Display-eligible `retail_leads_prod` is unioned at read time and tagged
- * with `lead_kind` / `source_table` so pins, list cards, and detail can tell
- * the two apart without colliding on the two shared UUIDs (same door in both
- * tables — food wins).
+ * Display-eligible `retail_leads_prod` is unioned at read time for **admin
+ * only** and tagged with `lead_kind` / `source_table`. Paid / trial /
+ * customers never see retail pins, list rows, detail, or hydrate. Shared
+ * UUIDs (same door in both tables) — food wins.
  */
 
 export type LeadKind = "food" | "retail";
@@ -26,12 +26,42 @@ export function isRetailLead(row: { lead_kind?: string | null } | null | undefin
   return row?.lead_kind === "retail";
 }
 
+/** Same admin check as exclusive `vertical=retail`. */
+export function canAccessRetailLeads(tier: string | null | undefined): boolean {
+  return typeof tier === "string" && tier.trim().toLowerCase() === "admin";
+}
+
+/**
+ * Default customer map is food-only. Admin sees the #160 food+retail union
+ * unless exclusive `vertical=retail` or `vertical=food` is set.
+ */
+export function resolveVisibleLeadKind(
+  vertical: string | null | undefined,
+  isAdmin: boolean
+): LeadKind | null {
+  if (vertical === "retail") return isAdmin ? "retail" : "food";
+  if (vertical === "food") return "food";
+  return isAdmin ? null : "food";
+}
+
 export function filterRowsByLeadKind<T extends { lead_kind?: LeadKind | string | null }>(
   rows: T[],
   kind: LeadKind | null | undefined
 ): T[] {
   if (kind !== "food" && kind !== "retail") return rows;
   return rows.filter((row) => row.lead_kind === kind);
+}
+
+export function visibleLeadRowsForAccess<
+  T extends { lead_kind?: LeadKind | string | null },
+>(
+  rows: T[],
+  opts: { vertical?: string | null; isAdmin: boolean }
+): T[] {
+  return filterRowsByLeadKind(
+    rows,
+    resolveVisibleLeadKind(opts.vertical, opts.isAdmin)
+  );
 }
 
 export function tagLeadSource<T extends Record<string, unknown>>(

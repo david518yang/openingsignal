@@ -388,7 +388,7 @@ export class RestaurantAPI {
     zip_code?: string[];
     page?: number;
     per_page?: number;
-    /** "retail" returns only retail_leads_prod (admin exclusive mode). Default unions food + retail. */
+    /** "retail" returns only retail_leads_prod (admin exclusive). Default: food-only for customers; admin unions food + retail. */
     vertical?: string;
     sort_by?: "recently_updated" | "latest_permit_date";
   }, accessToken?: string): Promise<RestaurantsResponse> {
@@ -437,7 +437,7 @@ export class RestaurantAPI {
     zip_code?: string[];
     concept_type?: string[];
     cuisine?: string[];
-    /** "retail" returns only retail_leads_prod (admin exclusive mode). Default unions food + retail. */
+    /** "retail" returns only retail_leads_prod (admin exclusive). Default: food-only for customers; admin unions food + retail. */
     vertical?: string;
   }, accessToken?: string): Promise<RestaurantPinsResponse> {
     const url = `${this.baseUrl}/api/restaurants/pins`;

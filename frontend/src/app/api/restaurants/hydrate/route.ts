@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { hydrateRestaurantsByIds } from "@/lib/restaurant-evidence-server";
 import { MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
+import { canAccessRetailLeads } from "@/lib/lead-kind";
 
 // Lead repairs and withdrawn evidence must be visible on the next request.
 export const dynamic = "force-dynamic";
@@ -18,12 +19,21 @@ export async function POST(request: NextRequest) {
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
 
+    const isAdmin = canAccessRetailLeads(access.tier);
     const isRetail = vertical === "retail";
-    const retailSupabase = createServiceRoleClient();
+    if (isRetail && !isAdmin) {
+      return NextResponse.json(
+        { error: "Retail leads are admin-only" },
+        { status: 403 }
+      );
+    }
+
+    // Retail fallback (food miss → retail_leads_prod) is admin-only.
+    const retailSupabase = isAdmin ? createServiceRoleClient() : undefined;
     const restaurants = await hydrateRestaurantsByIds({
-      supabase: isRetail ? retailSupabase : access.supabase,
+      supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
       ids,
-      isRetail,
+      isRetail: isRetail && isAdmin,
       retailSupabase,
     });
 

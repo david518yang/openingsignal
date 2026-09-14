@@ -1243,7 +1243,7 @@ export async function hydrateRestaurantsByIds(options: {
   supabase: SupabaseClient;
   ids: Array<string | number>;
   isRetail?: boolean;
-  /** Service-role client for `retail_leads_prod` (no authenticated RLS). */
+  /** Admin-only service-role client for `retail_leads_prod`. Omit for customers. */
   retailSupabase?: SupabaseClient;
 }): Promise<HydratedRestaurant[]> {
   const ids = Array.from(

@@ -9,14 +9,15 @@
  * batch-lane load that query hit the 8 s `authenticated` statement timeout
  * and the map showed nothing.
  *
- * The rows are identical for every signed-in user (the RLS policy on
+ * Food rows are identical for every signed-in user (the RLS policy on
  * `restaurants_prod` is `authenticated -> true`; the only filter is
- * `display_eligible`. `retail_leads_prod` has no authenticated policy, so
- * this cache reads both tables with the service role. Fetch each eligible
- * set once per warm instance, page by primary key (no sort spill), union
- * them, and do zip, category, ordering, and counting in memory. Concurrent
- * cold requests share one fetch, and a failed refresh serves the last good
- * copy for a bounded window rather than a 500.
+ * `display_eligible`). `retail_leads_prod` has no authenticated policy, so
+ * this cache reads both tables with the service role and unions them for
+ * admin. Routes strip retail unless `access.tier === "admin"`. Fetch each
+ * eligible set once per warm instance, page by primary key (no sort spill),
+ * and do zip, category, ordering, and counting in memory. Concurrent cold
+ * requests share one fetch, and a failed refresh serves the last good copy
+ * for a bounded window rather than a 500.
  */
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
