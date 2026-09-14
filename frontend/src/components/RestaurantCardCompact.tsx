@@ -1,6 +1,7 @@
 "use client";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { isRetailLead } from "@/lib/lead-kind";
 import {
   normalizeEmails,
   normalizePhoneNumberText,
@@ -383,7 +384,8 @@ export function RestaurantCardCompact({
     leadAnalysis?.establishment_type_label?.trim() ||
     (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
       ? restaurant.restaurant_type
-      : null);
+      : null) ||
+    (isRetailLead(restaurant) ? "Retail" : null);
   const metaLine = [shortenLabel(cuisineLabel, 24), truncatedAddress]
     .filter(Boolean)
     .join(" · ");
@@ -399,7 +401,10 @@ export function RestaurantCardCompact({
   // status vocabulary and must not sit next to the authoritative pill
   // (Newly Operational + gray Pre Open).
   const fitTags = (() => {
-    const tags: Array<{ label: string; title: string }> = [];
+    const tags: Array<{ label: string; title: string; tone?: "retail" }> = [];
+    if (isRetailLead(restaurant)) {
+      tags.push({ label: "Retail", title: "Retail lead", tone: "retail" });
+    }
     if (restaurant.has_alcohol_license) {
       tags.push({ label: "Alcohol", title: "Alcohol" });
     }
@@ -554,7 +559,12 @@ export function RestaurantCardCompact({
                   key={idx}
                   variant="outline"
                   title={tag.title}
-                  className="h-[18px] border-gray-200 bg-gray-50 px-1.5 py-0 text-[10px] font-normal text-gray-600"
+                  className={cn(
+                    "h-[18px] px-1.5 py-0 text-[10px] font-normal",
+                    tag.tone === "retail"
+                      ? "border-violet-200 bg-violet-50 text-violet-700"
+                      : "border-gray-200 bg-gray-50 text-gray-600"
+                  )}
                 >
                   {tag.label}
                 </Badge>

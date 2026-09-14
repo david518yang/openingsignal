@@ -58,7 +58,7 @@ interface ControlPanelProps {
   onCuisineChange?: (values: string[]) => void;
   operator?: string[];
   onOperatorChange?: (values: string[]) => void;
-  /** Admin-only: map reads the retail vertical tables instead of restaurants. */
+  /** Admin-only: list/pins return only retail_leads_prod (default already unions both). */
   retailMode?: boolean;
   onRetailModeChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
@@ -575,7 +575,7 @@ export function ControlPanel({
                         </Badge>
                       </span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
-                        Show the retail vertical (all coverage, ZIP filter ignored)
+                        Show only retail leads (all coverage, ZIP filter ignored)
                       </span>
                     </div>
                   </label>
@@ -703,7 +703,7 @@ export function ControlPanel({
                       </Badge>
                     </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Show the retail vertical (all coverage, ZIP filter ignored)
+                      Show only retail leads (all coverage, ZIP filter ignored)
                     </p>
                   </div>
                 </label>

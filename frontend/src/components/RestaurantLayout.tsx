@@ -77,6 +77,7 @@ import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { matchesCategoryFilters } from "@/lib/lead-category-filters";
+import { isRetailLead } from "@/lib/lead-kind";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
 interface RestaurantLayoutProps {
@@ -178,7 +179,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Track if we've loaded initial zip options (don't overwrite with filtered results)
   const [hasLoadedInitialZipOptions, setHasLoadedInitialZipOptions] = useState(false);
 
-  // Admin-only: read from the retail vertical tables instead of restaurants.
+  // Admin-only exclusive view. Default list/pins already union food + retail.
   // Server routes re-verify tier === "admin"; this state only drives the UI.
   const [retailMode, setRetailMode] = useState(false);
 
@@ -714,7 +715,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const hydrated = await api.getRestaurant(
           deepLinkId,
           accessToken,
-          retailMode ? "retail" : undefined
+          retailMode || isRetailLead(pin) ? "retail" : undefined
         );
         const restaurant: Restaurant = {
           ...hydrated,
@@ -756,6 +757,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           per_page: LEADS_PER_PAGE,
           zip_code: selectedFilters.zip_code,
           sort_by: serverSort,
+          vertical: retailMode ? "retail" : undefined,
         },
         accessToken
       );
@@ -945,7 +947,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       const hydrated = await api.getRestaurant(
         restaurant.id,
         accessToken,
-        retailMode ? "retail" : undefined
+        retailMode || isRetailLead(restaurant) ? "retail" : undefined
       );
       if (detailHydrationRequestRef.current !== requestId) return;
 

@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 
 import { filterRowsByCategory, filterRowsByZip, sortNewestFirst, type PinRow } from "@/lib/restaurant-pins-filters";
 import { computeRecentlyAdded } from "@/lib/recently-added";
+import {
+  PIN_CACHE_PAGE_SIZE,
+  filterRowsByLeadKind,
+  isLastPinPage,
+  isRetailLead,
+  mergeNewestLeadRows,
+  tagLeadSource,
+} from "@/lib/lead-kind";
 
 function row(id: string, zip: string | null, created_at: string | null = null): PinRow {
   return { id, zip_code: zip, created_at };
@@ -104,5 +112,45 @@ describe("computeRecentlyAdded", () => {
       restaurant_ids: ["new", "mid", "edge"],
       most_recent_date: "2026-09-10T00:00:00Z",
     });
+  });
+});
+
+describe("food + retail pin union", () => {
+  test("PAGE_SIZE stays at PostgREST max_rows so a full page is not EOF", () => {
+    assert.equal(PIN_CACHE_PAGE_SIZE, 1000);
+    assert.equal(isLastPinPage(1000), false);
+    assert.equal(isLastPinPage(999), true);
+    assert.equal(isLastPinPage(0), true);
+  });
+
+  test("tags source tables and drops the retail copy of a shared UUID", () => {
+    const food: PinRow[] = [
+      { id: "shared", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" },
+      { id: "food-only", zip_code: "90002", created_at: "2026-09-09T00:00:00Z" },
+    ];
+    const retail: PinRow[] = [
+      { id: "shared", zip_code: "90001", created_at: "2026-09-11T00:00:00Z" },
+      { id: "retail-only", zip_code: "90003", created_at: "2026-09-08T00:00:00Z" },
+    ];
+    const merged = mergeNewestLeadRows(food, retail, sortNewestFirst);
+    assert.deepEqual(
+      merged.map((r) => ({ id: r.id, kind: r.lead_kind, table: r.source_table })),
+      [
+        { id: "shared", kind: "food", table: "restaurants_prod" },
+        { id: "food-only", kind: "food", table: "restaurants_prod" },
+        { id: "retail-only", kind: "retail", table: "retail_leads_prod" },
+      ]
+    );
+    assert.equal(isRetailLead(tagLeadSource({ id: "x" }, "retail")), true);
+    assert.equal(isRetailLead(tagLeadSource({ id: "x" }, "food")), false);
+  });
+
+  test("lead_kind filter leaves the union alone when unset", () => {
+    const rows = [
+      tagLeadSource({ id: "f", zip_code: null }, "food"),
+      tagLeadSource({ id: "r", zip_code: null }, "retail"),
+    ];
+    assert.equal(filterRowsByLeadKind(rows, null).length, 2);
+    assert.deepEqual(filterRowsByLeadKind(rows, "retail").map((r) => r.id), ["r"]);
   });
 });

@@ -16,6 +16,10 @@ export type PinRow = Record<string, unknown> & {
   created_at?: string | null;
   restaurant_type?: string | null;
   tags?: string[] | null;
+  lead_kind?: "food" | "retail" | null;
+  source_table?: "restaurants_prod" | "retail_leads_prod" | null;
+  latest_official_filing_date?: string | null;
+  signal_abc_license?: string | boolean | null;
 };
 
 /** Newest first, `created_at DESC NULLS LAST, id DESC` — the same order the

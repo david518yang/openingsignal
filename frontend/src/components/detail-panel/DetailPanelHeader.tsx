@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { isRetailLead } from "@/lib/lead-kind";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { PipelineStage } from "@/types/pipeline";
 import { cn } from "@/lib/utils";
@@ -237,12 +238,19 @@ export function DetailPanelHeader({
           the status pill below so the window reads next to the stage that
           produced it instead of as a second, competing pill up here. */}
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
-        <h2
-          className="min-w-0 flex-1 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]"
-          title={displayName}
-        >
-          {displayName}
-        </h2>
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <h2
+            className="min-w-0 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]"
+            title={displayName}
+          >
+            {displayName}
+          </h2>
+          {isRetailLead(restaurant) && (
+            <span className="inline-flex shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-700">
+              Retail
+            </span>
+          )}
+        </div>
         {restaurant.updated_at && (
           <span className="flex-shrink-0 whitespace-nowrap text-right text-[10px] font-medium leading-none text-gray-400">
             Updated {formatDate(restaurant.updated_at)}

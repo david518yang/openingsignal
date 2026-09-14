@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isOfficialFilingSort } from "@/lib/official-filing-sort";
+import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_LIST_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
@@ -11,8 +11,16 @@ import {
 } from "@/lib/restaurant-signals";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
-import { applyCategoryFilters } from "@/lib/lead-category-filters";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import {
+  filterRowsByCategory,
+  filterRowsByLeadKind,
+  filterRowsByZip,
+  getEligiblePinRows,
+  sortNewestFirst,
+  type PinRow,
+} from "@/lib/restaurant-pins";
+import { tagLeadSource, type LeadKind } from "@/lib/lead-kind";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -176,6 +184,11 @@ function normalizeRestaurantRow(
     // Saved state - per-user
     is_saved: Boolean(savedAt),
     saved_at: savedAt,
+    lead_kind: row.lead_kind === "retail" ? "retail" : "food",
+    source_table:
+      row.source_table === "retail_leads_prod" || row.lead_kind === "retail"
+        ? "retail_leads_prod"
+        : "restaurants_prod",
   };
 }
 
@@ -220,85 +233,59 @@ function buildConfidenceOr(confidenceFilters: string[]): string | null {
   return clauses.join(",");
 }
 
-async function runRestaurantsQueryWithFallback(opts: {
-  from: number;
-  to: number;
-  confidence: string[];
-  conceptType: string[];
-  cuisine: string[];
-  alcoholStatus: string[];
-  zipCode: string[];
+const LIST_ID_CHUNK = 200;
+
+function filterRowsByAlcohol<T extends PinRow>(rows: T[], alcoholStatus: string[]): T[] {
+  if (!alcoholStatus.length) return rows;
+  const wanted = new Set(alcoholStatus);
+  return rows.filter((row) => wanted.has(String(row.signal_abc_license ?? "")));
+}
+
+async function fetchListRowsByIds(opts: {
   token: string;
-  vertical?: string | null;
+  foodIds: string[];
+  retailIds: string[];
   latestFiling: boolean;
-}) {
-  // Retail access is checked by handleRestaurantsRequest before using this client.
-  const isRetail = opts.vertical === "retail";
-  const orderCandidates = opts.latestFiling
-    ? ["latest_official_filing_date"]
-    : ["created_at", "location_start_date", "updated_at", "start_date", "id"];
-  const tablesToTry = isRetail
-    ? ["retail_leads_prod"]
-    : opts.latestFiling
-      ? ["restaurants_prod", "restaurants_with_latest_filing"]
-      : ["restaurants_prod"];
+}): Promise<Array<Record<string, unknown> & { id: string | number; lead_kind?: LeadKind }>> {
+  const foodSelect = opts.latestFiling
+    ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
+    : RESTAURANT_LIST_SELECT;
+  const foodClient = createServerClient(opts.token);
+  const retailClient = createServiceRoleClient();
 
-  for (const tableName of tablesToTry) {
-    for (const orderBy of orderCandidates) {
-      const supabaseServer = isRetail
-        ? createServiceRoleClient()
-        : createServerClient(opts.token);
-      let query = supabaseServer
-        .from(tableName)
-        .select(
-          isRetail
-            ? "*"
-            : opts.latestFiling
-              ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
-              : RESTAURANT_LIST_SELECT,
-          { count: "exact" }
-        )
-        .eq("display_eligible", true)
-        .order(orderBy, { ascending: false, nullsFirst: false })
-        .order("id", { ascending: false })
-        .range(opts.from, opts.to);
-
-      query = applyCategoryFilters(query, opts.conceptType, opts.cuisine);
-      if (opts.alcoholStatus.length)
-        query = query.in("signal_abc_license", opts.alcoholStatus);
-      if (opts.zipCode.length) {
-        const inClause = `zip_code.in.(${opts.zipCode.join(",")})`;
-        const likeClauses = opts.zipCode.map(
-          z => `zip_code.like.%${z}%`
-        );
-        query = query.or([inClause, ...likeClauses].join(","));
-      }
-
-      const result = await query;
-      if (!result.error) {
-        return { ...result, order_by: orderBy as string };
-      }
-
-      const msg = result.error.message || "";
-      if (
-        msg.includes(`column ${tableName}.${orderBy} does not exist`) ||
-        msg.includes(`column restaurants.${orderBy} does not exist`) ||
-        msg.includes(`column restaurants_prod.${orderBy} does not exist`) ||
-        msg.includes("latest_official_filing_date does not exist")
-      ) {
-        continue;
-      }
-      return { ...result, order_by: orderBy as string };
+  const load = async (
+    client: ReturnType<typeof createServerClient>,
+    table: "restaurants_prod" | "retail_leads_prod",
+    select: string,
+    ids: string[]
+  ) => {
+    const rows: Array<Record<string, unknown> & { id: string | number }> = [];
+    for (let i = 0; i < ids.length; i += LIST_ID_CHUNK) {
+      const chunk = ids.slice(i, i + LIST_ID_CHUNK);
+      const { data, error } = await client
+        .from(table)
+        .select(select)
+        .in("id", chunk)
+        .eq("display_eligible", true);
+      if (error) throw new Error(error.message);
+      rows.push(...(((data ?? []) as unknown) as typeof rows));
     }
-  }
-
-  // Should never happen; `id` should exist.
-  return {
-    data: null,
-    count: null,
-    error: { message: "No valid ordering column found for restaurants query" } as any,
-    order_by: "unknown",
+    return rows;
   };
+
+  const [food, retail] = await Promise.all([
+    opts.foodIds.length
+      ? load(foodClient, "restaurants_prod", foodSelect, opts.foodIds)
+      : Promise.resolve([]),
+    opts.retailIds.length
+      ? load(retailClient, "retail_leads_prod", RESTAURANT_LIST_SELECT, opts.retailIds)
+      : Promise.resolve([]),
+  ]);
+
+  return [
+    ...food.map((row) => tagLeadSource(row, "food")),
+    ...retail.map((row) => tagLeadSource(row, "retail")),
+  ];
 }
 
 export async function GET(request: NextRequest) {
@@ -410,22 +397,56 @@ async function handleRestaurantsRequest(
 
   const token = access.token;
 
-  const { data: restaurants, error, count } =
-    await runRestaurantsQueryWithFallback({
-      from,
-      to,
-      confidence,
-      conceptType,
-      cuisine,
-      alcoholStatus,
-      zipCode,
+  let pinRows: PinRow[];
+  try {
+    pinRows = await getEligiblePinRows();
+  } catch (e) {
+    return NextResponse.json(
+      { error: e instanceof Error ? e.message : "Failed to load restaurants" },
+      { status: 500 }
+    );
+  }
+
+  const leadKind = vertical === "retail" || vertical === "food" ? vertical : null;
+  let matched = filterRowsByZip(
+    filterRowsByAlcohol(
+      filterRowsByCategory(filterRowsByLeadKind(pinRows, leadKind), conceptType, cuisine),
+      alcoholStatus
+    ),
+    zipCode
+  );
+  matched = latestFiling
+    ? [...matched].sort(compareOfficialFilings)
+    : sortNewestFirst(matched);
+
+  const total = matched.length;
+  const pagePins = matched.slice(from, to + 1);
+  const foodIds = pagePins
+    .filter((row) => row.lead_kind !== "retail")
+    .map((row) => String(row.id));
+  const retailIds = pagePins
+    .filter((row) => row.lead_kind === "retail")
+    .map((row) => String(row.id));
+
+  let restaurants: Array<Record<string, unknown> & { id: string | number }>;
+  try {
+    const fetched = await fetchListRowsByIds({
       token,
-      vertical,
+      foodIds,
+      retailIds,
       latestFiling,
     });
-  if (error) {
+    const byId = new Map(fetched.map((row) => [String(row.id), row]));
+    restaurants = pagePins.map((pin) => {
+      const full = byId.get(String(pin.id));
+      const kind: LeadKind = pin.lead_kind === "retail" ? "retail" : "food";
+      return full
+        ? tagLeadSource(full, kind)
+        : tagLeadSource(pin as PinRow & Record<string, unknown>, kind);
+    });
+  } catch (e) {
     return NextResponse.json(
-      { error: error.message },
+      { error: e instanceof Error ? e.message : "Failed to load restaurants" },
       { status: 500 }
     );
   }
@@ -492,7 +513,6 @@ async function handleRestaurantsRequest(
     ).sort(),
   };
 
-  const total = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   return NextResponse.json({
