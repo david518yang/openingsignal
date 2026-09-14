@@ -7,6 +7,7 @@ import {
   filterRowsByZip,
   getEligiblePinRows,
 } from "@/lib/restaurant-pins";
+import { canAccessRetailLeads, resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
@@ -91,11 +92,12 @@ export async function GET(request: NextRequest) {
     const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
-    if (vertical === "retail" && access.tier !== "admin") {
+    const isAdmin = canAccessRetailLeads(access.tier);
+    if (vertical === "retail" && !isAdmin) {
       return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
     }
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, isAdmin);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -120,11 +122,12 @@ export async function POST(request: NextRequest) {
 
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
-    if (vertical === "retail" && access.tier !== "admin") {
+    const isAdmin = canAccessRetailLeads(access.tier);
+    if (vertical === "retail" && !isAdmin) {
       return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
     }
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, isAdmin);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -137,12 +140,12 @@ async function handlePinsRequest(
   zipCode: string[],
   conceptType: string[],
   cuisine: string[],
-  vertical?: string | null
+  vertical: string | null | undefined,
+  isAdmin: boolean
 ) {
-  // Eligible food + retail are the same for every signed-in user, so they
-  // are served from a process-wide cache (src/lib/restaurant-pins.ts). Zip
-  // and category filtering happen in memory. Exclusive `vertical=retail`
-  // is admin-only (gated above) and still uses that cache.
+  // Eligible rows are cached process-wide. Non-admin responses are food-only
+  // even though the cache still holds the admin union. Exclusive
+  // `vertical=retail` is admin-only (gated above).
   let rows;
   try {
     rows = await getEligiblePinRows();
@@ -152,7 +155,7 @@ async function handlePinsRequest(
       { status: 500 }
     );
   }
-  const leadKind = vertical === "retail" || vertical === "food" ? vertical : null;
+  const leadKind = resolveVisibleLeadKind(vertical, isAdmin);
   const matched = filterRowsByZip(
     filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
     zipCode

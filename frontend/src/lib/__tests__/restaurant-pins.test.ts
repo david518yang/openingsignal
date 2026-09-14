@@ -5,11 +5,14 @@ import { filterRowsByCategory, filterRowsByZip, sortNewestFirst, type PinRow } f
 import { computeRecentlyAdded } from "@/lib/recently-added";
 import {
   PIN_CACHE_PAGE_SIZE,
+  canAccessRetailLeads,
   filterRowsByLeadKind,
   isLastPinPage,
   isRetailLead,
   mergeNewestLeadRows,
+  resolveVisibleLeadKind,
   tagLeadSource,
+  visibleLeadRowsForAccess,
 } from "@/lib/lead-kind";
 import { RESTAURANT_DETAIL_SELECT, RESTAURANT_LIST_SELECT, RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
 
@@ -153,6 +156,35 @@ describe("food + retail pin union", () => {
     ];
     assert.equal(filterRowsByLeadKind(rows, null).length, 2);
     assert.deepEqual(filterRowsByLeadKind(rows, "retail").map((r) => r.id), ["r"]);
+  });
+
+  test("non-admin default path cannot return retail_leads_prod", () => {
+    assert.equal(canAccessRetailLeads("admin"), true);
+    assert.equal(canAccessRetailLeads("pro"), false);
+    assert.equal(canAccessRetailLeads("trial"), false);
+    assert.equal(canAccessRetailLeads("max"), false);
+    assert.equal(canAccessRetailLeads(null), false);
+    assert.equal(resolveVisibleLeadKind(null, false), "food");
+    assert.equal(resolveVisibleLeadKind(null, true), null);
+    assert.equal(resolveVisibleLeadKind("retail", true), "retail");
+    assert.equal(resolveVisibleLeadKind("retail", false), "food");
+
+    const union = mergeNewestLeadRows(
+      [{ id: "food-only", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" }],
+      [{ id: "retail-only", zip_code: "90003", created_at: "2026-09-08T00:00:00Z" }],
+      sortNewestFirst
+    );
+    const customer = visibleLeadRowsForAccess(union, { isAdmin: false });
+    assert.equal(customer.some((row) => row.lead_kind === "retail"), false);
+    assert.equal(customer.some((row) => row.source_table === "retail_leads_prod"), false);
+    assert.deepEqual(customer.map((row) => row.id), ["food-only"]);
+
+    const admin = visibleLeadRowsForAccess(union, { isAdmin: true });
+    assert.equal(admin.some((row) => row.lead_kind === "retail"), true);
+    assert.equal(
+      admin.some((row) => row.source_table === "retail_leads_prod"),
+      true
+    );
   });
 
   test("shared adapter selects only columns that exist on retail_leads_prod", () => {

@@ -20,7 +20,12 @@ import {
   sortNewestFirst,
   type PinRow,
 } from "@/lib/restaurant-pins";
-import { tagLeadSource, type LeadKind } from "@/lib/lead-kind";
+import {
+  canAccessRetailLeads,
+  resolveVisibleLeadKind,
+  tagLeadSource,
+  type LeadKind,
+} from "@/lib/lead-kind";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -380,8 +385,10 @@ async function handleRestaurantsRequest(
   const access = await requireRestaurantMapAccess(request);
   if (!access.ok) return access.response;
 
-  // Retail is an admin-only preview surface for now.
-  if (vertical === "retail" && access.tier !== "admin") {
+  const isAdmin = canAccessRetailLeads(access.tier);
+
+  // Exclusive retail mode and the #160 union are both admin-only.
+  if (vertical === "retail" && !isAdmin) {
     return NextResponse.json(
       { error: "Retail leads are admin-only" },
       { status: 403 }
@@ -407,7 +414,7 @@ async function handleRestaurantsRequest(
     );
   }
 
-  const leadKind = vertical === "retail" || vertical === "food" ? vertical : null;
+  const leadKind = resolveVisibleLeadKind(vertical, isAdmin);
   let matched = filterRowsByZip(
     filterRowsByAlcohol(
       filterRowsByCategory(filterRowsByLeadKind(pinRows, leadKind), conceptType, cuisine),
