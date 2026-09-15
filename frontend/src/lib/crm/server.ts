@@ -8,14 +8,13 @@ import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { canonicalLead, leadAccessForContext } from "@/lib/salesforce/lead";
 import { CrmError, parseCrmExportBody } from "@/lib/salesforce/core";
 import { authenticatedTeam } from "@/lib/salesforce/access";
-import { SalesforceService, exportMetadata } from "@/lib/salesforce/service";
-import { config as salesforceConfig } from "@/lib/salesforce/core";
+import { exportMetadata } from "@/lib/salesforce/service";
 import { SupabaseStore, type Connection } from "@/lib/salesforce/store";
 import { freshSalesforceFetch } from "@/lib/salesforce/fresh-fetch";
 import { hubspotConfig, hubspotRecordUrl } from "@/lib/hubspot/core";
 import { HubSpotService } from "@/lib/hubspot/service";
 import { resolveActiveCrm } from "@/lib/crm/active";
-import type { CrmProviderStatus, CrmStatus } from "@/lib/crm-api";
+import type { CanonicalCrmStatus, CrmProviderStatus, CrmStatus } from "@/lib/crm-api";
 
 const createCrmClient = () => createServiceRoleClient(freshSalesforceFetch);
 
@@ -136,6 +135,32 @@ export async function crmStatusFor(
   };
 }
 
+/** BE #802 GET /api/integrations/crm payload (`active` + per-CRM connected/enabled). */
+export function toCanonicalCrmStatus(status: CrmStatus): CanonicalCrmStatus {
+  return {
+    salesforce: {
+      connected: status.providers.salesforce.connected,
+      enabled: status.providers.salesforce.enabled,
+      canManage: status.providers.salesforce.canManage,
+      requiresReconnect: status.providers.salesforce.requiresReconnect,
+      connection: status.providers.salesforce.connection,
+    },
+    hubspot: {
+      connected: status.providers.hubspot.connected,
+      enabled: status.providers.hubspot.enabled,
+      canManage: status.providers.hubspot.canManage,
+      requiresReconnect: status.providers.hubspot.requiresReconnect,
+      connection: status.providers.hubspot.connection,
+    },
+    active: status.activeCrm ?? "none",
+    featureEnabled: status.featureEnabled,
+    pilotAdmin: status.pilotAdmin,
+    teamAvailable: status.teamAvailable,
+    canManage: status.canManage,
+    export: status.export ?? null,
+  };
+}
+
 export async function handleCrm(
   action: "status" | "active" | "export",
   request: NextRequest,
@@ -143,7 +168,9 @@ export async function handleCrm(
   try {
     if (action === "status") {
       return json(
-        await crmStatusFor(request, request.nextUrl.searchParams.get("leadId")),
+        toCanonicalCrmStatus(
+          await crmStatusFor(request, request.nextUrl.searchParams.get("leadId")),
+        ),
       );
     }
     const context = await authenticatedTeam(request, {
@@ -164,21 +191,21 @@ export async function handleCrm(
       );
     const store = new SupabaseStore(createCrmClient());
     if (action === "active") {
-      let body: { provider?: unknown };
+      let body: { active?: unknown; provider?: unknown };
       try {
         body = await request.json();
       } catch {
-        throw new CrmError("invalid_request", "Provide a CRM provider.");
+        throw new CrmError("invalid_request", "Provide an active CRM.");
       }
-      const raw = body.provider;
-      const provider =
-        raw === "none" || raw === null ? null : raw;
+      // Canonical key is `active` (BE #802). `provider` is not part of the contract.
+      const raw = body.active;
+      const provider = raw === "none" || raw === null ? null : raw;
       if (
         provider !== null &&
         provider !== "salesforce" &&
         provider !== "hubspot"
       )
-        throw new CrmError("invalid_request", "Provide a CRM provider.");
+        throw new CrmError("invalid_request", "Provide an active CRM.");
       if (provider) {
         const connection = await store.providerConnection(
           context.teamId,
@@ -192,7 +219,7 @@ export async function handleCrm(
           );
       }
       await store.setActive(context.teamId, provider, context.userId);
-      return json(await crmStatusFor(request));
+      return json(toCanonicalCrmStatus(await crmStatusFor(request)));
     }
     let body;
     try {
@@ -242,23 +269,20 @@ export async function handleCrm(
       requireLeadAccess,
     );
     if (loaded.response) return loaded.response;
-    if (active === "hubspot") {
-      const result = await new HubSpotService(store, hubspotConfig()).export(
-        context,
-        loaded.lead!,
-        { listId: parsed.listId },
-      );
-      return json(
-        result,
-        result.status === "pending" || result.status === "uncertain" ? 202 : 200,
+    if (active === "salesforce") {
+      throw new CrmError(
+        "salesforce_handled_by_frontend",
+        "Salesforce export stays on the Vercel frontend.",
+        409,
       );
     }
-    const result = await new SalesforceService(store, salesforceConfig()).export(
+    const result = await new HubSpotService(store, hubspotConfig()).export(
       context,
       loaded.lead!,
+      { listId: parsed.listId },
     );
     return json(
-      { ...result, provider: "salesforce" },
+      result,
       result.status === "pending" || result.status === "uncertain" ? 202 : 200,
     );
   } catch (error) {

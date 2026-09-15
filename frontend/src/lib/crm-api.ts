@@ -8,6 +8,7 @@ import {
 } from "@/lib/salesforce-api";
 
 export type CrmProvider = "salesforce" | "hubspot";
+export type CrmActive = CrmProvider | "none";
 
 export type CrmExport = {
   status: "exported" | "pending" | "uncertain";
@@ -35,6 +36,34 @@ export type CrmStatus = {
   export?: CrmExport | null;
 };
 
+/**
+ * Hetzner openingsignal_backend PR #802 slim status.
+ * `active` is `"salesforce" | "hubspot" | "none"`. Extra fields are optional
+ * FE-adapter extensions and are ignored when absent.
+ */
+export type CanonicalCrmStatus = {
+  salesforce: {
+    connected: boolean;
+    enabled: boolean;
+    canManage?: boolean;
+    requiresReconnect?: boolean;
+    connection?: CrmProviderStatus["connection"];
+  };
+  hubspot: {
+    connected: boolean;
+    enabled: boolean;
+    canManage?: boolean;
+    requiresReconnect?: boolean;
+    connection?: CrmProviderStatus["connection"];
+  };
+  active: CrmActive;
+  featureEnabled?: boolean;
+  pilotAdmin?: boolean;
+  teamAvailable?: boolean;
+  canManage?: boolean;
+  export?: CrmExport | null;
+};
+
 export class CrmRequestError extends Error {
   constructor(
     message: string,
@@ -50,34 +79,29 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
 };
 
 /**
- * Browser CRM contract (FM-OS-194). Parallel to Salesforce FE routes.
+ * Browser CRM contract — Hetzner BE #802 (do not invent FE-only paths).
  *
- * Per provider (salesforce | hubspot) — same verbs/payloads as Salesforce:
- *   GET  /api/integrations/{provider}/connect              → { authorizationUrl }
- *   POST /api/integrations/{provider}/connect              → same (HubSpot BE may POST)
- *   GET  /api/integrations/{provider}/callback             OAuth return (PKCE S256)
- *   GET  /api/integrations/{provider}/status?leadId=       → connected + optional export
- *   POST /api/integrations/{provider}/disconnect           {}
- *   POST /api/integrations/{provider}/export               { leadId, listId? }
+ * Canonical:
+ *   GET   /api/integrations/crm
+ *   POST  /api/integrations/crm/active     { active: "salesforce" | "hubspot" | "none" }
+ *   GET/POST /api/integrations/hubspot/connect   PKCE start; callback when `code`/`error`
+ *   POST  /api/integrations/hubspot/disconnect
+ *   PATCH /api/integrations/hubspot/settings     { static_list_id } stub (ignored on export)
+ *   POST  /api/integrations/crm/export     HubSpot-active only (Company + Contact upsert)
  *
- * Unified CRM (preferred by this FE):
- *   GET  /api/integrations/crm/status?leadId=
- *   POST /api/integrations/crm/active                      { provider: "salesforce" | "hubspot" | "none" }
- *   POST /api/integrations/crm/export                      { leadId, listId? }
+ * Salesforce OAuth/export stay on existing Vercel FE paths:
+ *   GET  /api/integrations/salesforce/connect
+ *   POST /api/integrations/salesforce/export   { leadId }
  *
- * Connect is GET with no body (Salesforce-identical). HubSpot authorize/token
- * use Authorization Code + S256 PKCE + client secret, same as Salesforce.
- * listId is an optional HubSpot static-list stub; omit unless a later setting
- * supplies one. Default export is Contact + Company upsert only.
- *
- * Salesforce-only /api/integrations/salesforce/* remains the fallback when
- * unified CRM routes are not deployed yet.
+ * BE refuses SF-active export on POST /crm/export with
+ * `salesforce_handled_by_frontend`.
  *
  * @see docs/fm-os-194-be-coord.md
  */
 export async function crmRequest<T>(
   path: string,
   body?: object,
+  method?: "GET" | "POST" | "PATCH",
 ): Promise<T> {
   const client = getSupabaseClient();
   const session = client
@@ -85,8 +109,9 @@ export async function crmRequest<T>(
     : null;
   if (!session)
     throw new CrmRequestError("Sign in to use CRM export.", "unauthorized");
+  const verb = method ?? (body ? "POST" : "GET");
   const response = await fetch(`/api/integrations/${path}`, {
-    method: body ? "POST" : "GET",
+    method: verb,
     credentials: "same-origin",
     cache: "no-store",
     headers: {
@@ -114,6 +139,94 @@ function emptyProvider(): CrmProviderStatus {
   };
 }
 
+export function isCrmProvider(value: unknown): value is CrmProvider {
+  return value === "salesforce" || value === "hubspot";
+}
+
+export function parseActiveCrm(value: unknown): CrmProvider | null {
+  if (value === "none" || value == null || value === "") return null;
+  return isCrmProvider(value) ? value : null;
+}
+
+export function activeCrmBody(
+  provider: CrmProvider | "none" | null,
+): { active: CrmActive } {
+  return { active: provider ?? "none" };
+}
+
+/** Where lead export is sent for the current active CRM. */
+export function crmExportTarget(
+  active: CrmProvider | null,
+): "crm/export" | "salesforce/export" | null {
+  if (active === "hubspot") return "crm/export";
+  if (active === "salesforce") return "salesforce/export";
+  return null;
+}
+
+function providerRow(
+  raw: unknown,
+  fallbackEnabled: boolean,
+): CrmProviderStatus {
+  if (!raw || typeof raw !== "object") {
+    return { ...emptyProvider(), enabled: fallbackEnabled };
+  }
+  const row = raw as Record<string, unknown>;
+  const connected = Boolean(row.connected);
+  const requiresReconnect = Boolean(row.requiresReconnect);
+  const enabled =
+    typeof row.enabled === "boolean"
+      ? row.enabled
+      : fallbackEnabled && connected && !requiresReconnect;
+  const connection =
+    row.connection && typeof row.connection === "object"
+      ? (row.connection as CrmProviderStatus["connection"])
+      : null;
+  return {
+    connected,
+    enabled,
+    canManage: Boolean(row.canManage),
+    requiresReconnect,
+    connection,
+  };
+}
+
+/**
+ * Map BE #802 `{ salesforce, hubspot, active }` (and optional extras) or a
+ * previously composed `CrmStatus` onto the Settings/Export UI shape.
+ */
+export function normalizeCrmStatus(raw: unknown): CrmStatus {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const nested =
+    data.providers && typeof data.providers === "object"
+      ? (data.providers as Record<string, unknown>)
+      : null;
+  const active = parseActiveCrm(data.active ?? data.activeCrm);
+  const salesforce = providerRow(
+    data.salesforce ?? nested?.salesforce,
+    active === "salesforce",
+  );
+  const hubspot = providerRow(
+    data.hubspot ?? nested?.hubspot,
+    active === "hubspot",
+  );
+  return {
+    featureEnabled:
+      data.featureEnabled === undefined ? true : Boolean(data.featureEnabled),
+    pilotAdmin:
+      data.pilotAdmin === undefined ? undefined : Boolean(data.pilotAdmin),
+    teamAvailable:
+      data.teamAvailable === undefined ? true : Boolean(data.teamAvailable),
+    canManage:
+      data.canManage === undefined
+        ? Boolean(salesforce.canManage || hubspot.canManage)
+        : Boolean(data.canManage),
+    activeCrm: active,
+    providers: { salesforce, hubspot },
+    export: (data.export as CrmExport | null) ?? null,
+  };
+}
+
 export function providerFromSalesforce(
   status: SalesforceStatus,
   enabled: boolean,
@@ -136,18 +249,13 @@ export function composeCrmStatus(
   leadExport?: CrmExport | null,
 ): CrmStatus {
   const sf = salesforce
-    ? providerFromSalesforce(
-        salesforce,
-        activeCrm === "salesforce",
-      )
+    ? providerFromSalesforce(salesforce, activeCrm === "salesforce")
     : emptyProvider();
   const hsRaw = hubspot ?? emptyProvider();
   const hs = {
     ...hsRaw,
     enabled:
-      activeCrm === "hubspot" &&
-      hsRaw.connected &&
-      !hsRaw.requiresReconnect,
+      activeCrm === "hubspot" && hsRaw.connected && !hsRaw.requiresReconnect,
   };
   const featureEnabled = Boolean(salesforce?.featureEnabled);
   const selected = (row: CrmProviderStatus) =>
@@ -170,9 +278,11 @@ export function composeCrmStatus(
 }
 
 export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
-  const query = leadId ? `status?leadId=${encodeURIComponent(leadId)}` : "status";
+  const path = leadId
+    ? `crm?leadId=${encodeURIComponent(leadId)}`
+    : "crm";
   try {
-    return await crmRequest<CrmStatus>(`crm/${query}`);
+    return normalizeCrmStatus(await crmRequest<unknown>(path));
   } catch (error) {
     if (
       !(error instanceof CrmRequestError) ||
@@ -181,49 +291,68 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
       throw error;
     }
   }
-  // TODO(FM-OS-194-BE): remove Salesforce-only fallback once /api/integrations/crm/status is live.
+  // Salesforce-only fallback when GET /api/integrations/crm is not deployed.
   const salesforce = await salesforceRequest<SalesforceStatus>(
     leadId ? `status?leadId=${encodeURIComponent(leadId)}` : "status",
   );
-  return composeCrmStatus(salesforce, emptyProvider(), salesforce.connected ? "salesforce" : null);
+  return composeCrmStatus(
+    salesforce,
+    emptyProvider(),
+    salesforce.connected ? "salesforce" : null,
+  );
 }
 
 export async function connectCrm(
   provider: CrmProvider,
 ): Promise<{ authorizationUrl: string }> {
-  return crmRequest<{ authorizationUrl: string }>(`${provider}/connect`);
+  if (provider === "hubspot") {
+    return crmRequest<{ authorizationUrl: string }>("hubspot/connect");
+  }
+  return crmRequest<{ authorizationUrl: string }>("salesforce/connect");
 }
 
 export async function disconnectCrm(provider: CrmProvider): Promise<void> {
-  await crmRequest(`${provider}/disconnect`, {});
+  if (provider === "hubspot") {
+    await crmRequest("hubspot/disconnect", {});
+    return;
+  }
+  await crmRequest("salesforce/disconnect", {});
+}
+
+export async function updateHubSpotSettings(
+  staticListId: string | null,
+): Promise<{ ok: boolean; static_list_id: string | null }> {
+  return crmRequest("hubspot/settings", { static_list_id: staticListId }, "PATCH");
 }
 
 export async function setActiveCrm(
   provider: CrmProvider | "none" | null,
 ): Promise<CrmStatus> {
-  return crmRequest<CrmStatus>("crm/active", {
-    provider: provider ?? "none",
-  });
+  return normalizeCrmStatus(
+    await crmRequest<unknown>("crm/active", activeCrmBody(provider)),
+  );
 }
 
 export async function exportCrmLead(
   leadId: string,
-  options?: { listId?: string },
+  options?: { listId?: string; activeCrm?: CrmProvider | null },
 ): Promise<CrmExport> {
-  const body = options?.listId
-    ? { leadId, listId: options.listId }
-    : { leadId };
-  try {
-    return await crmRequest<CrmExport>("crm/export", body);
-  } catch (error) {
-    if (
-      !(error instanceof CrmRequestError) ||
-      !["unavailable", "not_found"].includes(error.code)
-    ) {
-      throw error;
-    }
+  const active =
+    options && "activeCrm" in options
+      ? options.activeCrm ?? null
+      : (await fetchCrmStatus()).activeCrm;
+  const target = crmExportTarget(active);
+  if (!target)
+    throw new CrmRequestError(
+      "Enable a CRM in Settings before exporting leads.",
+      "no_active_crm",
+    );
+  if (target === "crm/export") {
+    const body = options?.listId
+      ? { leadId, listId: options.listId }
+      : { leadId };
+    return crmRequest<CrmExport>("crm/export", body);
   }
-  // TODO(FM-OS-194-BE): remove Salesforce-only fallback once /api/integrations/crm/export is live.
   const result = await salesforceRequest<SalesforceExport>("export", { leadId });
   return { ...result, provider: "salesforce" };
 }

@@ -1,116 +1,23 @@
-# FM-OS-194 — FE CRM contract (parallel to Salesforce)
+# FM-OS-194 — FE ↔ Hetzner BE #802 CRM contract
 
-Opening Signal FE (`david518yang/openingsignal`, PR for HubSpot alongside Salesforce) mirrors the existing Salesforce Next.js routes. Hetzner FM-OS-194-BE can own these later; the FE adapters live under `frontend/src/app/api/integrations/`.
+See `docs/fm-os-194-be-coord.md` in the openingsignal repo (same content).
 
-Pilot gate is unchanged: `SALESFORCE_ADMIN_USER_IDS` + `SALESFORCE_PILOT_TEAM_ID`. HubSpot reuses that allowlist. Bearer: `Authorization: Bearer <supabase access_token>`. Same-origin cookies for OAuth browser binding (`os_salesforce_oauth` / `os_hubspot_oauth`).
+Canonical routes are **openingsignal_backend PR #802**. This FE does not invent extra unified paths. Salesforce OAuth and Salesforce lead export stay on the existing **Vercel frontend** Salesforce routes. The Hetzner BE refuses a Salesforce-active call to `POST /api/integrations/crm/export` with `salesforce_handled_by_frontend`.
 
-## Per-provider routes (Salesforce today → HubSpot the same)
+## Canonical BE #802 routes
 
-| Verb | Path | Body | Success |
-| --- | --- | --- | --- |
-| GET | `/api/integrations/{provider}/connect` | none | `{ authorizationUrl }` + HttpOnly binding cookie |
-| POST | `/api/integrations/{provider}/connect` | none / `{}` | same as GET (HubSpot BE may POST; FE still **GET**s like Salesforce) |
-| GET | `/api/integrations/{provider}/callback` | query `code`, `state` | 303 → `/settings/integrations?{provider}=connected\|<error>` |
-| GET | `/api/integrations/{provider}/status` | query `leadId?` | status JSON below |
-| POST | `/api/integrations/{provider}/disconnect` | `{}` | `{ disconnected: true }` |
-| POST | `/api/integrations/{provider}/export` | `{ leadId, listId? }` | export JSON below |
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/integrations/crm` | Status for both CRMs + `active` |
+| POST | `/api/integrations/crm/active` | Body `{ active: "salesforce" \| "hubspot" \| "none" }` (not `{ provider }`) |
+| GET/POST | `/api/integrations/hubspot/connect` | PKCE start + OAuth callback |
+| POST | `/api/integrations/hubspot/disconnect` | |
+| PATCH | `/api/integrations/hubspot/settings` | `{ static_list_id }` stub (ignored on export) |
+| POST | `/api/integrations/crm/export` | Lead id → HubSpot Company + Contact when `active=hubspot` |
 
-`provider` is `salesforce` or `hubspot`.
+## FE call sites
 
-### Connect / PKCE
-
-FE calls **GET** `/api/integrations/{provider}/connect` with no body (Salesforce-identical). Response `{ authorizationUrl }`. The server starts Authorization Code + **S256 PKCE** + client secret:
-
-- authorize query includes `state`, `code_challenge`, `code_challenge_method=S256`
-- token exchange sends `code_verifier` (HubSpot and Salesforce)
-- HubSpot authorize host: `https://app.hubspot.com/oauth/authorize`
-- HubSpot token: `https://api.hubapi.com/oauth/v1/token`
-- Scopes: `crm.objects.contacts.read/write`, `crm.objects.companies.read/write`, `oauth`
-
-### Status (Salesforce-shaped, plus HubSpot `enabled`)
-
-```json
-{
-  "featureEnabled": true,
-  "connected": true,
-  "canManage": true,
-  "teamAvailable": true,
-  "requiresReconnect": false,
-  "enabled": true,
-  "connection": { "orgId": "00D…", "portalId": "123" },
-  "export": null
-}
-```
-
-`connection.orgId` is Salesforce; `connection.portalId` is HubSpot. When `leadId` is present, `export` is the receipt for that lead on this provider.
-
-### Export payload / result
-
-Request (Salesforce: `leadId` only; HubSpot may add the stub):
-
-```json
-{ "leadId": "<restaurant uuid>", "listId": "<optional hubspot list id>" }
-```
-
-`listId` is **optional**. Omit unless a later Settings value exists. Default HubSpot write is **Contact + Company upsert** from restaurant lead fields. List membership is a stub: accept and ignore until BE implements it. Do not require a static list up front.
-
-```json
-{
-  "status": "exported",
-  "provider": "hubspot",
-  "recordId": "456",
-  "recordUrl": "https://app.hubspot.com/contacts/{portal}/contact/456",
-  "alreadyExported": false
-}
-```
-
-`status`: `exported` | `pending` | `uncertain`. Safe HubSpot record URLs: `https://app.hubspot.com/contacts/{portal}/contact/{id}` or `/contacts/{portal}/record/0-1/{id}`.
-
-Salesforce export stays `{ leadId }` only (`exportLeadId` rejects extra keys). Unified CRM export allows `listId`.
-
-## Unified CRM routes (what Settings + Export actually call)
-
-| Verb | Path | Body | Notes |
-| --- | --- | --- | --- |
-| GET | `/api/integrations/crm/status?leadId=` | | composed `CrmStatus` |
-| POST | `/api/integrations/crm/active` | `{ "provider": "salesforce" \| "hubspot" \| "none" }` | mutual exclusive |
-| POST | `/api/integrations/crm/export` | `{ "leadId", "listId?" }` | uses the **enabled** CRM |
-
-### Active CRM
-
-Exactly one CRM may be enabled:
-
-- `"salesforce"` or `"hubspot"` — must already be `connected`
-- `"none"` — disable export (FE sends this; `null` is also accepted)
-
-Response is the same `CrmStatus` as GET status:
-
-```json
-{
-  "featureEnabled": true,
-  "teamAvailable": true,
-  "canManage": true,
-  "activeCrm": "hubspot",
-  "providers": {
-    "salesforce": { "connected": true, "enabled": false, "canManage": true, "requiresReconnect": false, "connection": { "orgId": "00D…" } },
-    "hubspot": { "connected": true, "enabled": true, "canManage": true, "requiresReconnect": false, "connection": { "portalId": "123" } }
-  },
-  "export": null
-}
-```
-
-`activeCrm` is `null` when provider is `none`. Enabling one disables the other.
-
-## FE fallback
-
-If `GET /api/integrations/crm/status` or `POST /api/integrations/crm/export` is missing (`404` / unavailable), the browser falls back to Salesforce-only `/api/integrations/salesforce/*` and treats a connected Salesforce org as active.
-
-## Errors
-
-JSON `{ "error": string, "code": string }` with Salesforce-style codes: `unauthorized`, `forbidden`, `no_connection`, `no_active_crm`, `reconnect_required`, `invalid_request`, `not_found`, `busy`, `export_uncertain`, `export_pending`.
-
-## Assets
-
-- `frontend/public/assets/hubspot-logo-orange.svg` — official orange sprocket
-- `frontend/public/assets/hubspot-logo.svg` — same orange mark
-- `frontend/public/assets/hubspot-logo.png` — 256×256 raster of the orange mark (export button)
+- Status: `GET /api/integrations/crm` (not `/crm/status`)
+- Set active: `POST /api/integrations/crm/active` `{ active }` (not `{ provider }`)
+- HubSpot connect / disconnect / settings: `/api/integrations/hubspot/*` only
+- Export: `POST /api/integrations/crm/export` when `active=hubspot`; `POST /api/integrations/salesforce/export` when `active=salesforce`

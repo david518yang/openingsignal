@@ -4,9 +4,6 @@ import { contactCompanyPayload, hubspotRecordUrl } from "./core";
 import type { HubSpotConfig } from "./core";
 import { HubSpotClient } from "./client";
 import { HubSpotService } from "./service";
-import { HubSpotClient } from "./client";
-import { HubSpotService } from "./service";
-import type { HubSpotConfig } from "./core";
 
 test("HubSpot export maps restaurant fields onto Company and Contact", () => {
   const payload = contactCompanyPayload({

@@ -24,7 +24,7 @@ function json(body: unknown, status = 200) {
 }
 
 export async function handleHubSpot(
-  action: "connect" | "callback" | "status" | "export" | "disconnect",
+  action: "connect" | "callback" | "status" | "export" | "disconnect" | "settings",
   request: NextRequest,
 ) {
   try {
@@ -134,6 +134,28 @@ export async function handleHubSpot(
     if (action === "disconnect") {
       await service.disconnect(context);
       return json({ disconnected: true });
+    }
+    if (action === "settings") {
+      if (!context.canManage)
+        throw new CrmError(
+          "forbidden",
+          "Only your team owner can change HubSpot settings.",
+          403,
+        );
+      let settingsBody: { static_list_id?: unknown };
+      try {
+        settingsBody = await request.json();
+      } catch {
+        throw new CrmError("invalid_request", "Provide HubSpot settings.");
+      }
+      const listId = settingsBody.static_list_id;
+      if (listId != null && typeof listId !== "string")
+        throw new CrmError("invalid_request", "static_list_id must be a string.");
+      // Stub: accepted and ignored on export (BE #802).
+      return json({
+        ok: true,
+        static_list_id: typeof listId === "string" && listId ? listId : null,
+      });
     }
     let body;
     try {

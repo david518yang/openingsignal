@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveActiveCrm } from "./crm/active";
 import {
+  activeCrmBody,
   composeCrmStatus,
+  crmExportTarget,
+  normalizeCrmStatus,
   safeHubSpotRecordUrl,
   type CrmProviderStatus,
 } from "./crm-api";
@@ -69,6 +72,34 @@ test("composeCrmStatus cannot mark a disconnected CRM active", () => {
   const status = composeCrmStatus(salesforce, { ...hubspot, connected: false }, "hubspot");
   assert.equal(status.activeCrm, null);
   assert.equal(status.providers.hubspot.enabled, false);
+});
+
+test("normalizeCrmStatus maps BE #802 slim {salesforce,hubspot,active}", () => {
+  const status = normalizeCrmStatus({
+    salesforce: { connected: true, enabled: false },
+    hubspot: { connected: true, enabled: true },
+    active: "hubspot",
+  });
+  assert.equal(status.activeCrm, "hubspot");
+  assert.equal(status.providers.hubspot.connected, true);
+  assert.equal(status.providers.hubspot.enabled, true);
+  assert.equal(status.providers.salesforce.enabled, false);
+  assert.equal(status.featureEnabled, true);
+  assert.equal(normalizeCrmStatus({ ...status, active: "none" }).activeCrm, null);
+});
+
+test("set-active body uses active, not provider", () => {
+  assert.deepEqual(activeCrmBody("hubspot"), { active: "hubspot" });
+  assert.deepEqual(activeCrmBody("salesforce"), { active: "salesforce" });
+  assert.deepEqual(activeCrmBody("none"), { active: "none" });
+  assert.deepEqual(activeCrmBody(null), { active: "none" });
+  assert.equal("provider" in activeCrmBody("hubspot"), false);
+});
+
+test("export target is BE /crm/export for HubSpot and FE /salesforce/export for Salesforce", () => {
+  assert.equal(crmExportTarget("hubspot"), "crm/export");
+  assert.equal(crmExportTarget("salesforce"), "salesforce/export");
+  assert.equal(crmExportTarget(null), null);
 });
 
 test("HubSpot record URLs never allow credentials, tokens, arbitrary domains or script schemes", () => {

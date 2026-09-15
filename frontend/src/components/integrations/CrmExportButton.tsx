@@ -315,7 +315,9 @@ export default function CrmExportButton({
     setExporting(true);
     const current = generation.current;
     try {
-      const result: CrmExport = await exportCrmLead(leadId);
+      const result: CrmExport = await exportCrmLead(leadId, {
+        activeCrm: active,
+      });
       openCrmRecord(result, result.provider ?? active);
       if (generation.current === current) {
         setStatus((previous) =>

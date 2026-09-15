@@ -1,58 +1,93 @@
-# FM-OS-194 — FE CRM contract (parallel to Salesforce)
+# FM-OS-194 — FE ↔ Hetzner BE #802 CRM contract
 
-Opening Signal FE (`david518yang/openingsignal`, PR for HubSpot alongside Salesforce) mirrors the existing Salesforce Next.js routes. Hetzner FM-OS-194-BE can own these later; the FE adapters live under `frontend/src/app/api/integrations/`.
+Canonical routes are **openingsignal_backend PR #802**. This FE does not invent extra unified paths. Salesforce OAuth and Salesforce lead export stay on the existing **Vercel frontend** Salesforce routes. The Hetzner BE refuses a Salesforce-active call to `POST /api/integrations/crm/export` with `salesforce_handled_by_frontend`.
 
 Pilot gate is unchanged: `SALESFORCE_ADMIN_USER_IDS` + `SALESFORCE_PILOT_TEAM_ID`. HubSpot reuses that allowlist. Bearer: `Authorization: Bearer <supabase access_token>`. Same-origin cookies for OAuth browser binding (`os_salesforce_oauth` / `os_hubspot_oauth`).
 
-## Per-provider routes (Salesforce today → HubSpot the same)
+## Canonical BE #802 routes
 
-| Verb | Path | Body | Success |
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/integrations/crm` | Status for both CRMs + `active` |
+| POST | `/api/integrations/crm/active` | Body `{ active: "salesforce" \| "hubspot" \| "none" }` (not `{ provider }`) |
+| GET/POST | `/api/integrations/hubspot/connect` | PKCE start + OAuth callback (`code` / `error` query) |
+| POST | `/api/integrations/hubspot/disconnect` | |
+| PATCH | `/api/integrations/hubspot/settings` | `{ static_list_id }` stub (ignored on export) |
+| POST | `/api/integrations/crm/export` | Lead id → HubSpot Company + Contact upsert when `active=hubspot` |
+
+## What this FE calls
+
+| When | Method | Path | Body |
 | --- | --- | --- | --- |
-| GET | `/api/integrations/{provider}/connect` | none | `{ authorizationUrl }` + HttpOnly binding cookie |
-| POST | `/api/integrations/{provider}/connect` | none / `{}` | same as GET (HubSpot BE may POST; FE still **GET**s like Salesforce) |
-| GET | `/api/integrations/{provider}/callback` | query `code`, `state` | 303 → `/settings/integrations?{provider}=connected\|<error>` |
-| GET | `/api/integrations/{provider}/status` | query `leadId?` | status JSON below |
-| POST | `/api/integrations/{provider}/disconnect` | `{}` | `{ disconnected: true }` |
-| POST | `/api/integrations/{provider}/export` | `{ leadId, listId? }` | export JSON below |
+| Settings / Export status | GET | `/api/integrations/crm` | optional `?leadId=` |
+| Enable / disable CRM | POST | `/api/integrations/crm/active` | `{ "active": "salesforce" \| "hubspot" \| "none" }` |
+| HubSpot Connect | GET | `/api/integrations/hubspot/connect` | none → `{ authorizationUrl }` |
+| HubSpot OAuth return | GET | `/api/integrations/hubspot/connect` or `/api/integrations/hubspot/callback` | query `code`, `state` (redirect URI may be either; BE #802 uses connect) |
+| HubSpot Disconnect | POST | `/api/integrations/hubspot/disconnect` | `{}` |
+| HubSpot list stub | PATCH | `/api/integrations/hubspot/settings` | `{ "static_list_id": "<id>" }` |
+| Export when `active=hubspot` | POST | `/api/integrations/crm/export` | `{ "leadId" }` (`listId` optional stub) |
+| Salesforce Connect | GET | `/api/integrations/salesforce/connect` | none (Vercel FE) |
+| Salesforce callback | GET | `/api/integrations/salesforce/callback` | Vercel FE |
+| Salesforce Disconnect | POST | `/api/integrations/salesforce/disconnect` | `{}` (Vercel FE) |
+| Export when `active=salesforce` | POST | `/api/integrations/salesforce/export` | `{ "leadId" }` only (Vercel FE) |
 
-`provider` is `salesforce` or `hubspot`.
+`GET /api/integrations/crm/status` is **not** a FE call site. Do not send `{ provider }` to set-active.
 
-### Connect / PKCE
+### GET `/api/integrations/crm`
 
-FE calls **GET** `/api/integrations/{provider}/connect` with no body (Salesforce-identical). Response `{ authorizationUrl }`. The server starts Authorization Code + **S256 PKCE** + client secret:
+```json
+{
+  "salesforce": { "connected": true, "enabled": false },
+  "hubspot": { "connected": true, "enabled": true },
+  "active": "hubspot"
+}
+```
+
+`active` is `"salesforce" | "hubspot" | "none"`. The local Next adapter may also include `featureEnabled`, `canManage`, `requiresReconnect`, `connection`, and `export`. The browser normalizes either the slim BE shape or the extended adapter shape.
+
+### POST `/api/integrations/crm/active`
+
+```json
+{ "active": "salesforce" }
+```
+
+```json
+{ "active": "hubspot" }
+```
+
+```json
+{ "active": "none" }
+```
+
+Exactly one CRM may be enabled. `"salesforce"` / `"hubspot"` must already be connected. `"none"` disables export. Response is the same shape as GET `/crm`.
+
+### HubSpot connect / PKCE
+
+`GET` (and `POST`) `/api/integrations/hubspot/connect` with no OAuth query starts Authorization Code + **S256 PKCE** + client secret. Response `{ authorizationUrl }`.
 
 - authorize query includes `state`, `code_challenge`, `code_challenge_method=S256`
-- token exchange sends `code_verifier` (HubSpot and Salesforce)
+- token exchange sends `code_verifier`
 - HubSpot authorize host: `https://app.hubspot.com/oauth/authorize`
 - HubSpot token: `https://api.hubapi.com/oauth/v1/token`
 - Scopes: `crm.objects.contacts.read/write`, `crm.objects.companies.read/write`, `oauth`
 
-### Status (Salesforce-shaped, plus HubSpot `enabled`)
+The same path with `code` or `error` is the OAuth callback (BE #802). The Vercel adapter also keeps `GET /api/integrations/hubspot/callback` because `HUBSPOT_REDIRECT_URI` is already that URL.
+
+### PATCH `/api/integrations/hubspot/settings`
 
 ```json
-{
-  "featureEnabled": true,
-  "connected": true,
-  "canManage": true,
-  "teamAvailable": true,
-  "requiresReconnect": false,
-  "enabled": true,
-  "connection": { "orgId": "00D…", "portalId": "123" },
-  "export": null
-}
+{ "static_list_id": "<optional hubspot list id>" }
 ```
 
-`connection.orgId` is Salesforce; `connection.portalId` is HubSpot. When `leadId` is present, `export` is the receipt for that lead on this provider.
+Stub only. Export does not require a static list. Default HubSpot write is **Contact + Company upsert** from restaurant lead fields.
 
-### Export payload / result
+### POST `/api/integrations/crm/export`
 
-Request (Salesforce: `leadId` only; HubSpot may add the stub):
+Used **only** when `active=hubspot`:
 
 ```json
-{ "leadId": "<restaurant uuid>", "listId": "<optional hubspot list id>" }
+{ "leadId": "<restaurant uuid>" }
 ```
-
-`listId` is **optional**. Omit unless a later Settings value exists. Default HubSpot write is **Contact + Company upsert** from restaurant lead fields. List membership is a stub: accept and ignore until BE implements it. Do not require a static list up front.
 
 ```json
 {
@@ -64,50 +99,15 @@ Request (Salesforce: `leadId` only; HubSpot may add the stub):
 }
 ```
 
-`status`: `exported` | `pending` | `uncertain`. Safe HubSpot record URLs: `https://app.hubspot.com/contacts/{portal}/contact/{id}` or `/contacts/{portal}/record/0-1/{id}`.
-
-Salesforce export stays `{ leadId }` only (`exportLeadId` rejects extra keys). Unified CRM export allows `listId`.
-
-## Unified CRM routes (what Settings + Export actually call)
-
-| Verb | Path | Body | Notes |
-| --- | --- | --- | --- |
-| GET | `/api/integrations/crm/status?leadId=` | | composed `CrmStatus` |
-| POST | `/api/integrations/crm/active` | `{ "provider": "salesforce" \| "hubspot" \| "none" }` | mutual exclusive |
-| POST | `/api/integrations/crm/export` | `{ "leadId", "listId?" }` | uses the **enabled** CRM |
-
-### Active CRM
-
-Exactly one CRM may be enabled:
-
-- `"salesforce"` or `"hubspot"` — must already be `connected`
-- `"none"` — disable export (FE sends this; `null` is also accepted)
-
-Response is the same `CrmStatus` as GET status:
-
-```json
-{
-  "featureEnabled": true,
-  "teamAvailable": true,
-  "canManage": true,
-  "activeCrm": "hubspot",
-  "providers": {
-    "salesforce": { "connected": true, "enabled": false, "canManage": true, "requiresReconnect": false, "connection": { "orgId": "00D…" } },
-    "hubspot": { "connected": true, "enabled": true, "canManage": true, "requiresReconnect": false, "connection": { "portalId": "123" } }
-  },
-  "export": null
-}
-```
-
-`activeCrm` is `null` when provider is `none`. Enabling one disables the other.
+When `active=salesforce`, this FE calls `POST /api/integrations/salesforce/export` `{ leadId }` instead. The BE (and the matching Next adapter) returns `{ "code": "salesforce_handled_by_frontend" }` if Salesforce-active export hits `/crm/export`.
 
 ## FE fallback
 
-If `GET /api/integrations/crm/status` or `POST /api/integrations/crm/export` is missing (`404` / unavailable), the browser falls back to Salesforce-only `/api/integrations/salesforce/*` and treats a connected Salesforce org as active.
+If `GET /api/integrations/crm` is missing (`404` / unavailable), the browser falls back to Salesforce-only `GET /api/integrations/salesforce/status` and treats a connected Salesforce org as active. Salesforce export never depends on `/crm/export`.
 
 ## Errors
 
-JSON `{ "error": string, "code": string }` with Salesforce-style codes: `unauthorized`, `forbidden`, `no_connection`, `no_active_crm`, `reconnect_required`, `invalid_request`, `not_found`, `busy`, `export_uncertain`, `export_pending`.
+JSON `{ "error": string, "code": string }`. Codes include Salesforce-style `unauthorized`, `forbidden`, `no_connection`, `no_active_crm`, `reconnect_required`, `invalid_request`, `not_found`, `busy`, `export_uncertain`, `export_pending`, plus `salesforce_handled_by_frontend`.
 
 ## Assets
 

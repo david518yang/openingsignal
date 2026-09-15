@@ -35,29 +35,28 @@ const hubspotLogoSvg = fs.readFileSync(path.join(base, 'public/assets/hubspot-lo
     const crmStatus = () => {
       const sfOn = activeCrm === 'salesforce' && salesforce.connected && !salesforce.requiresReconnect;
       const hsOn = activeCrm === 'hubspot' && hubspot.connected && !hubspot.requiresReconnect;
+      // BE #802 slim status + extras the FE adapter also returns.
       return {
+        salesforce: {
+          connected: salesforce.connected,
+          enabled: sfOn,
+          canManage: true,
+          requiresReconnect: salesforce.requiresReconnect,
+          connection: salesforce.connected ? { orgId: '00D000000000001AAA' } : null,
+        },
+        hubspot: {
+          connected: hubspot.connected,
+          enabled: hsOn,
+          canManage: true,
+          requiresReconnect: hubspot.requiresReconnect,
+          connection: hubspot.connected ? { portalId: '12345678' } : null,
+        },
+        // Keep the selected CRM even when it needs connect/reconnect so Export
+        // can show that logo instead of collapsing to a neutral state.
+        active: activeCrm ?? 'none',
         featureEnabled,
         teamAvailable: true,
         canManage: true,
-        // Keep the selected CRM even when it needs connect/reconnect so Export
-        // can show that logo instead of collapsing to a neutral state.
-        activeCrm,
-        providers: {
-          salesforce: {
-            connected: salesforce.connected,
-            enabled: sfOn,
-            canManage: true,
-            requiresReconnect: salesforce.requiresReconnect,
-            connection: salesforce.connected ? { orgId: '00D000000000001AAA' } : null,
-          },
-          hubspot: {
-            connected: hubspot.connected,
-            enabled: hsOn,
-            canManage: true,
-            requiresReconnect: hubspot.requiresReconnect,
-            connection: hubspot.connected ? { portalId: '12345678' } : null,
-          },
-        },
       };
     };
     const salesforceRow = () => page.locator('#integrations li').filter({ hasText: 'Salesforce' });
@@ -69,11 +68,13 @@ const hubspotLogoSvg = fs.readFileSync(path.join(base, 'public/assets/hubspot-lo
       if (url.pathname === '/bundle.js') return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(temporary, 'bundle.js')) });
       if (url.pathname === '/assets/hubspot-logo.png') return route.fulfill({ contentType: 'image/png', body: hubspotLogo });
       if (url.pathname === '/assets/hubspot-logo.svg' || url.pathname === '/assets/hubspot-logo-orange.svg') return route.fulfill({ contentType: 'image/svg+xml', body: hubspotLogoSvg });
-      if (url.pathname === '/api/integrations/crm/status') return route.fulfill({ json: crmStatus() });
+      if (url.pathname === '/api/integrations/crm') return route.fulfill({ json: crmStatus() });
       if (url.pathname === '/api/integrations/crm/active') {
         assert.equal(route.request().headers().authorization, 'Bearer mock-test-jwt');
         const body = JSON.parse(route.request().postData() || '{}');
-        activeCrm = body.provider === 'none' || body.provider == null ? null : body.provider;
+        assert.equal(Object.prototype.hasOwnProperty.call(body, 'provider'), false);
+        assert.ok(['salesforce', 'hubspot', 'none'].includes(body.active));
+        activeCrm = body.active === 'none' || body.active == null ? null : body.active;
         return route.fulfill({ json: crmStatus() });
       }
       if (url.pathname === '/api/integrations/salesforce/disconnect' || url.pathname === '/api/integrations/hubspot/disconnect') {
