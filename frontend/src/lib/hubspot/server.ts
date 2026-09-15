@@ -6,11 +6,11 @@ import {
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { canonicalLead, leadAccessForContext } from "@/lib/salesforce/lead";
-import { CrmError, exportLeadId } from "@/lib/salesforce/core";
+import { CrmError, parseCrmExportBody } from "@/lib/salesforce/core";
 import { SupabaseStore } from "@/lib/salesforce/store";
 import { authenticatedTeam } from "@/lib/salesforce/access";
 import { freshSalesforceFetch } from "@/lib/salesforce/fresh-fetch";
-import { hubspotConfig } from "./core";
+import { hubspotConfig, hubspotRecordUrl } from "./core";
 import { HubSpotService } from "./service";
 
 const createCrmClient = () => createServiceRoleClient(freshSalesforceFetch);
@@ -83,6 +83,26 @@ export async function handleHubSpot(
     if (action === "status") {
       const connection = await store.providerConnection(context.teamId, "hubspot");
       const settings = await store.settings(context.teamId);
+      const leadId = request.nextUrl.searchParams.get("leadId");
+      let leadExport = null;
+      if (leadId && connection) {
+        const row = await store.exported(context.teamId, connection.id, leadId);
+        if (row && row.status !== "failed") {
+          leadExport = {
+            status: row.status,
+            provider: "hubspot",
+            ...(row.status === "exported" && row.external_record_id
+              ? {
+                  recordId: row.external_record_id,
+                  recordUrl: hubspotRecordUrl(
+                    connection.hubspot_portal_id || "",
+                    row.external_record_id,
+                  ),
+                }
+              : {}),
+          };
+        }
+      }
       return json({
         featureEnabled: true,
         connected: connection?.status === "connected",
@@ -93,6 +113,7 @@ export async function handleHubSpot(
         connection: connection?.hubspot_portal_id
           ? { portalId: connection.hubspot_portal_id }
           : null,
+        export: leadExport,
       });
     }
     const settings = hubspotConfig();
@@ -125,13 +146,16 @@ export async function handleHubSpot(
       createServerClient,
       requireRestaurantMapAccess,
     );
+    const parsed = parseCrmExportBody(body);
     const loaded = await canonicalLead(
       request,
-      exportLeadId(body),
+      parsed.leadId,
       requireLeadAccess,
     );
     if (loaded.response) return loaded.response;
-    const result = await service.export(context, loaded.lead!);
+    const result = await service.export(context, loaded.lead!, {
+      listId: parsed.listId,
+    });
     return json(
       result,
       result.status === "pending" || result.status === "uncertain" ? 202 : 200,

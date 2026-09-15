@@ -87,7 +87,7 @@ test("settings lists Salesforce and HubSpot with Enable toggles", () => {
   assert.match(html, /HubSpot/);
   assert.match(html, /aria-label="Enable Salesforce"/);
   assert.match(html, /aria-label="Enable HubSpot"/);
-  assert.match(html, /hubspot-logo\.svg/);
+  assert.match(html, /hubspot-logo\.png/);
   assert.match(html, /<svg/);
   assert.match(html, /Salesforce Connected/);
   assert.match(html, /HubSpot Not connected/);
@@ -115,7 +115,7 @@ test("export button uses the active CRM logo and label", () => {
   assert.match(lead(connected), /aria-label="Export to Salesforce"/);
   assert.match(lead(connected), /<svg/);
   assert.match(lead(both), /aria-label="Export to HubSpot"/);
-  assert.match(lead(both), /hubspot-logo\.svg/);
+  assert.match(lead(both), /hubspot-logo\.png/);
   assert.match(lead(both), />Export<\/span>/);
 });
 

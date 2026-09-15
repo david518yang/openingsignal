@@ -6,3 +6,6 @@ export const dynamic = "force-dynamic";
 export function GET(request: NextRequest) {
   return handleHubSpot("connect", request);
 }
+export function POST(request: NextRequest) {
+  return handleHubSpot("connect", request);
+}

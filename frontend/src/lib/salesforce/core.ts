@@ -353,3 +353,22 @@ export function exportLeadId(body: unknown): string {
     throw new CrmError("invalid_request", "Provide only a lead ID.");
   return (body as { leadId: string }).leadId;
 }
+
+/** Unified CRM export. Salesforce-identical `leadId`; optional HubSpot list stub. */
+export function parseCrmExportBody(body: unknown): {
+  leadId: string;
+  listId?: string;
+} {
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw new CrmError("invalid_request", "Provide a lead ID.");
+  const record = body as Record<string, unknown>;
+  if (typeof record.leadId !== "string" || !record.leadId)
+    throw new CrmError("invalid_request", "Provide a lead ID.");
+  if (Object.keys(record).some((key) => key !== "leadId" && key !== "listId"))
+    throw new CrmError("invalid_request", "Provide only a lead ID.");
+  const listId = record.listId;
+  if (listId === undefined) return { leadId: record.leadId };
+  if (typeof listId !== "string" || !listId.trim() || listId.length > 64)
+    throw new CrmError("invalid_request", "Provide a HubSpot list id.");
+  return { leadId: record.leadId, listId: listId.trim() };
+}

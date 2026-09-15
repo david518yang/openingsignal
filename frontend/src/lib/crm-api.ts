@@ -50,18 +50,30 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
 };
 
 /**
- * Browser CRM contract (FM-OS-194).
+ * Browser CRM contract (FM-OS-194). Parallel to Salesforce FE routes.
  *
- * Expected Next / Hetzner FM-OS-194-BE endpoints:
+ * Per provider (salesforce | hubspot) — same verbs/payloads as Salesforce:
+ *   GET  /api/integrations/{provider}/connect              → { authorizationUrl }
+ *   POST /api/integrations/{provider}/connect              → same (HubSpot BE may POST)
+ *   GET  /api/integrations/{provider}/callback             OAuth return (PKCE S256)
+ *   GET  /api/integrations/{provider}/status?leadId=       → connected + optional export
+ *   POST /api/integrations/{provider}/disconnect           {}
+ *   POST /api/integrations/{provider}/export               { leadId, listId? }
+ *
+ * Unified CRM (preferred by this FE):
  *   GET  /api/integrations/crm/status?leadId=
- *   POST /api/integrations/crm/active            { provider: "salesforce" | "hubspot" | null }
- *   POST /api/integrations/crm/export            { leadId }   // uses the enabled CRM
- *   GET  /api/integrations/{provider}/connect     // Salesforce-compatible; no body
- *   POST /api/integrations/{provider}/disconnect
- *   GET  /api/integrations/{provider}/callback
+ *   POST /api/integrations/crm/active                      { provider: "salesforce" | "hubspot" | "none" }
+ *   POST /api/integrations/crm/export                      { leadId, listId? }
+ *
+ * Connect is GET with no body (Salesforce-identical). HubSpot authorize/token
+ * use Authorization Code + S256 PKCE + client secret, same as Salesforce.
+ * listId is an optional HubSpot static-list stub; omit unless a later setting
+ * supplies one. Default export is Contact + Company upsert only.
  *
  * Salesforce-only /api/integrations/salesforce/* remains the fallback when
- * the unified CRM routes are not deployed yet.
+ * unified CRM routes are not deployed yet.
+ *
+ * @see docs/fm-os-194-be-coord.md
  */
 export async function crmRequest<T>(
   path: string,
@@ -187,14 +199,22 @@ export async function disconnectCrm(provider: CrmProvider): Promise<void> {
 }
 
 export async function setActiveCrm(
-  provider: CrmProvider | null,
+  provider: CrmProvider | "none" | null,
 ): Promise<CrmStatus> {
-  return crmRequest<CrmStatus>("crm/active", { provider });
+  return crmRequest<CrmStatus>("crm/active", {
+    provider: provider ?? "none",
+  });
 }
 
-export async function exportCrmLead(leadId: string): Promise<CrmExport> {
+export async function exportCrmLead(
+  leadId: string,
+  options?: { listId?: string },
+): Promise<CrmExport> {
+  const body = options?.listId
+    ? { leadId, listId: options.listId }
+    : { leadId };
   try {
-    return await crmRequest<CrmExport>("crm/export", { leadId });
+    return await crmRequest<CrmExport>("crm/export", body);
   } catch (error) {
     if (
       !(error instanceof CrmRequestError) ||

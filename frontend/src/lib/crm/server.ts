@@ -6,7 +6,7 @@ import {
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { canonicalLead, leadAccessForContext } from "@/lib/salesforce/lead";
-import { CrmError, exportLeadId } from "@/lib/salesforce/core";
+import { CrmError, parseCrmExportBody } from "@/lib/salesforce/core";
 import { authenticatedTeam } from "@/lib/salesforce/access";
 import { SalesforceService, exportMetadata } from "@/lib/salesforce/service";
 import { config as salesforceConfig } from "@/lib/salesforce/core";
@@ -170,7 +170,9 @@ export async function handleCrm(
       } catch {
         throw new CrmError("invalid_request", "Provide a CRM provider.");
       }
-      const provider = body.provider;
+      const raw = body.provider;
+      const provider =
+        raw === "none" || raw === null ? null : raw;
       if (
         provider !== null &&
         provider !== "salesforce" &&
@@ -233,9 +235,10 @@ export async function handleCrm(
       createServerClient,
       requireRestaurantMapAccess,
     );
+    const parsed = parseCrmExportBody(body);
     const loaded = await canonicalLead(
       request,
-      exportLeadId(body),
+      parsed.leadId,
       requireLeadAccess,
     );
     if (loaded.response) return loaded.response;
@@ -243,6 +246,7 @@ export async function handleCrm(
       const result = await new HubSpotService(store, hubspotConfig()).export(
         context,
         loaded.lead!,
+        { listId: parsed.listId },
       );
       return json(
         result,

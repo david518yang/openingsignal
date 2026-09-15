@@ -303,7 +303,7 @@ export default function CrmIntegrations() {
     setError("");
     setNotice("");
     try {
-      const next = await setActiveCrm(enabled ? provider : null);
+      const next = await setActiveCrm(enabled ? provider : "none");
       setStatus(next);
       const nowActive = next.activeCrm === provider;
       setNotice(

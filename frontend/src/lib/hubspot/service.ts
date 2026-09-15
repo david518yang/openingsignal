@@ -56,6 +56,8 @@ export class HubSpotService {
       redirect_uri: this.settings.redirectUri,
       scope: HUBSPOT_SCOPES,
       state,
+      code_challenge: proof.challenge,
+      code_challenge_method: "S256",
     }).toString();
     event("hubspot_connection_started", { teamId: context.teamId });
     return { authorizationUrl: url.href, browser };
@@ -94,7 +96,14 @@ export class HubSpotService {
         "authorization_denied",
         "HubSpot authorization was not completed.",
       );
-    const tokens = await this.client.exchange(code);
+    const tokens = await this.client.exchange(
+      code,
+      decryptHubSpot(
+        saved.verifier_encrypted,
+        this.settings.encryptionKey,
+        saved.team_id,
+      ),
+    );
     if (!tokens.refresh_token)
       throw new CrmError(
         "missing_refresh_token",
@@ -193,7 +202,11 @@ export class HubSpotService {
       await this.store.release(connection.id, operationId);
     }
   }
-  async export(context: TeamContext, lead: Record<string, unknown>) {
+  async export(
+    context: TeamContext,
+    lead: Record<string, unknown>,
+    options?: { listId?: string },
+  ) {
     const leadId = String(lead.id);
     const initial = await this.store.providerConnection(context.teamId, "hubspot");
     if (!initial) throw noConnection();
@@ -225,6 +238,14 @@ export class HubSpotService {
         "HubSpot authorization expired. Reconnect HubSpot.",
         409,
       );
+    // TODO(FM-OS-194-BE): optional static list membership. FE may send listId;
+    // default export is Contact + Company upsert only.
+    if (options?.listId)
+      event("hubspot_export_list_stub", {
+        teamId: context.teamId,
+        leadId,
+        listId: options.listId,
+      });
     const payload = contactCompanyPayload(lead);
     const operationId = randomUUID();
     const connection = await this.store.lockProvider(

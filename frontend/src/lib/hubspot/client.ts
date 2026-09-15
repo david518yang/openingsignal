@@ -66,11 +66,12 @@ export class HubSpotClient {
       throw RECONNECT();
     return body;
   }
-  exchange(code: string) {
+  exchange(code: string, verifier: string) {
     return this.token({
       grant_type: "authorization_code",
       code,
       redirect_uri: this.settings.redirectUri,
+      code_verifier: verifier,
     });
   }
   refresh(refreshToken: string) {

@@ -8,7 +8,8 @@ const { build } = require('esbuild');
 const { chromium } = require('playwright');
 const base = process.cwd();
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'settings-browser-'));
-const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.svg'));
+const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.png'));
+const hubspotLogoSvg = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.svg'));
 (async () => {
   let browser;
   try {
@@ -66,12 +67,13 @@ const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.
       if (url.pathname === '/settings') return route.fulfill({ contentType: 'text/html', body: '<link rel="stylesheet" href="/styles.css"><script>window.process={env:{NODE_ENV:"development"}}</script><main class="min-h-screen bg-slate-50 px-4 py-10"><div id="root" class="mx-auto max-w-2xl"></div></main><script src="/bundle.js"></script>' });
       if (url.pathname === '/styles.css') return route.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(temporary, 'styles.css')) });
       if (url.pathname === '/bundle.js') return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(temporary, 'bundle.js')) });
-      if (url.pathname === '/assets/hubspot-logo.svg') return route.fulfill({ contentType: 'image/svg+xml', body: hubspotLogo });
+      if (url.pathname === '/assets/hubspot-logo.png') return route.fulfill({ contentType: 'image/png', body: hubspotLogo });
+      if (url.pathname === '/assets/hubspot-logo.svg' || url.pathname === '/assets/hubspot-logo-orange.svg') return route.fulfill({ contentType: 'image/svg+xml', body: hubspotLogoSvg });
       if (url.pathname === '/api/integrations/crm/status') return route.fulfill({ json: crmStatus() });
       if (url.pathname === '/api/integrations/crm/active') {
         assert.equal(route.request().headers().authorization, 'Bearer mock-test-jwt');
         const body = JSON.parse(route.request().postData() || '{}');
-        activeCrm = body.provider;
+        activeCrm = body.provider === 'none' || body.provider == null ? null : body.provider;
         return route.fulfill({ json: crmStatus() });
       }
       if (url.pathname === '/api/integrations/salesforce/disconnect' || url.pathname === '/api/integrations/hubspot/disconnect') {
@@ -93,7 +95,7 @@ const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.
     await page.getByRole('status', { name: 'Salesforce Connected' }).waitFor();
     await page.getByRole('status', { name: 'HubSpot Not connected' }).waitFor();
     assert.equal(await page.locator('#integrations svg').count(), 1);
-    assert.equal(await page.locator('#integrations img[src="/assets/hubspot-logo.svg"]').count(), 1);
+    assert.equal(await page.locator('#integrations img[src="/assets/hubspot-logo.png"]').count(), 1);
     assert.equal(await page.getByRole('switch', { name: 'Enable Salesforce' }).getAttribute('aria-checked'), 'true');
     assert.equal(await page.getByRole('switch', { name: 'Enable HubSpot' }).isDisabled(), true);
     assert.equal(await page.locator('a[href="/settings/integrations"]').count(), 0);
@@ -122,7 +124,7 @@ const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.
     await page.evaluate(() => window.showLead());
     const hubspotExport = page.getByRole('button', { name: 'Export to HubSpot', exact: true });
     await hubspotExport.waitFor();
-    assert.equal(await page.locator('img[src="/assets/hubspot-logo.svg"]').count() >= 1, true);
+    assert.equal(await page.locator('img[src="/assets/hubspot-logo.png"]').count() >= 1, true);
     if (process.env.SETTINGS_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SETTINGS_SCREENSHOT_DIR, 'export-hubspot.png') });
     console.log('PASS lead export uses the HubSpot logo while HubSpot is active');
     await page.goto('http://localhost:3339/settings');
