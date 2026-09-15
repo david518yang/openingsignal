@@ -10,6 +10,7 @@ import { CrmError, parseCrmExportBody } from "@/lib/salesforce/core";
 import { SupabaseStore } from "@/lib/salesforce/store";
 import { authenticatedTeam } from "@/lib/salesforce/access";
 import { freshSalesforceFetch } from "@/lib/salesforce/fresh-fetch";
+import { proxyCrmBackend } from "@/lib/crm/backend";
 import { hubspotConfig, hubspotRecordUrl } from "./core";
 import { HubSpotService } from "./service";
 
@@ -27,6 +28,18 @@ export async function handleHubSpot(
   action: "connect" | "callback" | "status" | "export" | "disconnect" | "settings",
   request: NextRequest,
 ) {
+  const backendPath =
+    action === "connect" || action === "callback"
+      ? "/api/integrations/hubspot/connect"
+      : action === "disconnect"
+        ? "/api/integrations/hubspot/disconnect"
+        : action === "settings"
+          ? "/api/integrations/hubspot/settings"
+          : null;
+  if (backendPath) {
+    const proxied = await proxyCrmBackend(request.clone(), backendPath);
+    if (proxied) return proxied;
+  }
   try {
     if (action === "callback") {
       const settings = hubspotConfig(),

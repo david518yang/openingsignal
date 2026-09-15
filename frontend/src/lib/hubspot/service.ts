@@ -290,8 +290,10 @@ export class HubSpotService {
       };
       if (!(await this.store.reserve(row)))
         return {
-          status: "pending" as const,
+          ok: false as const,
           provider: "hubspot" as const,
+          status: "pending" as const,
+          export_id: row.id,
           alreadyExported: false,
         };
       event("hubspot_export_started", {
@@ -336,8 +338,12 @@ export class HubSpotService {
           recordId: contactId,
         });
         return {
-          status: "exported" as const,
+          ok: true as const,
           provider: "hubspot" as const,
+          status: "exported" as const,
+          export_id: row.id,
+          company_id: companyId,
+          contact_id: contactId,
           alreadyExported: false,
           recordId: contactId,
           recordUrl: hubspotRecordUrl(connection.hubspot_portal_id || "", contactId),

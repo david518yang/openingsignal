@@ -317,6 +317,7 @@ export default function CrmExportButton({
     try {
       const result: CrmExport = await exportCrmLead(leadId, {
         activeCrm: active,
+        portalId: status?.providers.hubspot.connection?.portalId,
       });
       openCrmRecord(result, result.provider ?? active);
       if (generation.current === current) {

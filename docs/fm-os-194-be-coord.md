@@ -83,23 +83,30 @@ Stub only. Export does not require a static list. Default HubSpot write is **Con
 
 ### POST `/api/integrations/crm/export`
 
-Used **only** when `active=hubspot`:
+Used **only** when `active=hubspot`. Lead id aliases: `leadId`, `lead_id`, `restaurant_id`.
 
 ```json
-{ "leadId": "<restaurant uuid>" }
+{ "leadId": "<restaurant uuid>", "lead_id": "<restaurant uuid>", "restaurant_id": "<restaurant uuid>" }
 ```
+
+Success (BE #802):
 
 ```json
 {
-  "status": "exported",
+  "ok": true,
   "provider": "hubspot",
-  "recordId": "456",
-  "recordUrl": "https://app.hubspot.com/contacts/{portal}/contact/456",
-  "alreadyExported": false
+  "status": "exported",
+  "export_id": "<uuid>",
+  "company_id": "111",
+  "contact_id": "456"
 }
 ```
 
+The FE maps `contact_id` onto the existing export receipt and builds a safe `app.hubspot.com` contact URL when the HubSpot portal id is known.
+
 When `active=salesforce`, this FE calls `POST /api/integrations/salesforce/export` `{ leadId }` instead. The BE (and the matching Next adapter) returns `{ "code": "salesforce_handled_by_frontend" }` if Salesforce-active export hits `/crm/export`.
+
+When `CRM_BACKEND_URL` is set, the Next CRM/HubSpot routes proxy to Hetzner BE #802. Unset / 404 / 5xx fall back to the local adapters. Apply `supabase/migrations/20260915160000_hubspot_crm_active.sql` before a HubSpot connect smoke.
 
 ## FE fallback
 

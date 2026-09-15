@@ -9,11 +9,11 @@ Do not invent FE-only paths. Match this table exactly.
 | GET/POST | `/api/integrations/hubspot/connect` | PKCE start + callback |
 | POST | `/api/integrations/hubspot/disconnect` | |
 | PATCH | `/api/integrations/hubspot/settings` | `{ static_list_id }` stub (ignored on export) |
-| POST | `/api/integrations/crm/export` | Lead id → HubSpot Company + Contact upsert when `active=hubspot` |
+| POST | `/api/integrations/crm/export` | Lead id (`restaurant_id` / `lead_id` / `leadId`) → HubSpot Company + Contact when `active=hubspot` |
 
 Salesforce OAuth/export stay on the Vercel frontend (existing SF routes). BE refuses SF-active export with `salesforce_handled_by_frontend`.
 
-GET `/api/integrations/crm` body:
+GET `/api/integrations/crm`:
 
 ```json
 {
@@ -22,3 +22,18 @@ GET `/api/integrations/crm` body:
   "active": "hubspot"
 }
 ```
+
+POST `/api/integrations/crm/export` success:
+
+```json
+{
+  "ok": true,
+  "provider": "hubspot",
+  "status": "exported",
+  "export_id": "<uuid>",
+  "company_id": "<id>",
+  "contact_id": "<id>"
+}
+```
+
+Apply the HubSpot CRM migration before a connect smoke.

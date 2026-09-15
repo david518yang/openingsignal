@@ -354,7 +354,25 @@ export function exportLeadId(body: unknown): string {
   return (body as { leadId: string }).leadId;
 }
 
-/** Unified CRM export. Salesforce-identical `leadId`; optional HubSpot list stub. */
+const CRM_EXPORT_KEYS = new Set([
+  "leadId",
+  "lead_id",
+  "restaurant_id",
+  "restaurantId",
+  "id",
+  "listId",
+  "static_list_id",
+]);
+
+function firstExportId(record: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+/** Unified CRM export. BE #802 accepts restaurant_id / lead_id / leadId. */
 export function parseCrmExportBody(body: unknown): {
   leadId: string;
   listId?: string;
@@ -362,13 +380,19 @@ export function parseCrmExportBody(body: unknown): {
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw new CrmError("invalid_request", "Provide a lead ID.");
   const record = body as Record<string, unknown>;
-  if (typeof record.leadId !== "string" || !record.leadId)
-    throw new CrmError("invalid_request", "Provide a lead ID.");
-  if (Object.keys(record).some((key) => key !== "leadId" && key !== "listId"))
+  if (Object.keys(record).some((key) => !CRM_EXPORT_KEYS.has(key)))
     throw new CrmError("invalid_request", "Provide only a lead ID.");
-  const listId = record.listId;
-  if (listId === undefined) return { leadId: record.leadId };
-  if (typeof listId !== "string" || !listId.trim() || listId.length > 64)
+  const leadId = firstExportId(record, [
+    "leadId",
+    "lead_id",
+    "restaurant_id",
+    "restaurantId",
+    "id",
+  ]);
+  if (!leadId) throw new CrmError("invalid_request", "Provide a lead ID.");
+  const listId = firstExportId(record, ["listId", "static_list_id"]);
+  if (listId === undefined) return { leadId };
+  if (listId.length > 64)
     throw new CrmError("invalid_request", "Provide a HubSpot list id.");
-  return { leadId: record.leadId, listId: listId.trim() };
+  return { leadId, listId };
 }

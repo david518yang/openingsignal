@@ -16,6 +16,8 @@ export type CrmExport = {
   recordId?: string;
   recordUrl?: string;
   alreadyExported?: boolean;
+  exportId?: string;
+  companyId?: string;
 };
 
 export type CrmProviderStatus = {
@@ -163,6 +165,84 @@ export function crmExportTarget(
   return null;
 }
 
+/** BE #802 accepts restaurant_id / lead_id / leadId for HubSpot export. */
+export function crmExportBody(leadId: string, listId?: string) {
+  return {
+    leadId,
+    lead_id: leadId,
+    restaurant_id: leadId,
+    ...(listId ? { listId, static_list_id: listId } : {}),
+  };
+}
+
+/**
+ * BE success: `{ ok, provider, status, export_id, company_id, contact_id }`.
+ * Also accepts the local adapter `{ status, recordId, recordUrl }` shape.
+ */
+export function normalizeCrmExport(
+  raw: unknown,
+  portalId?: string,
+): CrmExport {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const contactId =
+    typeof data.contact_id === "string" && data.contact_id
+      ? data.contact_id
+      : typeof data.recordId === "string" && data.recordId
+        ? data.recordId
+        : undefined;
+  const companyId =
+    typeof data.company_id === "string" && data.company_id
+      ? data.company_id
+      : undefined;
+  const exportId =
+    typeof data.export_id === "string" && data.export_id
+      ? data.export_id
+      : undefined;
+  const ok = data.ok !== false;
+  const status =
+    data.status === "pending" ||
+    data.status === "uncertain" ||
+    data.status === "exported"
+      ? data.status
+      : ok
+        ? "exported"
+        : "uncertain";
+  const providedUrl =
+    typeof data.recordUrl === "string" ? data.recordUrl : undefined;
+  const built =
+    portalId && contactId
+      ? `https://app.hubspot.com/contacts/${portalId}/contact/${contactId}`
+      : undefined;
+  return {
+    status,
+    provider: data.provider === "salesforce" ? "salesforce" : "hubspot",
+    recordId: contactId,
+    recordUrl: providedUrl || built,
+    alreadyExported: Boolean(data.alreadyExported),
+    exportId,
+    companyId,
+  };
+}
+
+export function overlaySalesforceStatus(
+  crm: CrmStatus,
+  sf: SalesforceStatus,
+): CrmStatus {
+  return {
+    ...crm,
+    featureEnabled: sf.featureEnabled,
+    pilotAdmin: sf.pilotAdmin ?? crm.pilotAdmin,
+    teamAvailable: sf.teamAvailable || crm.teamAvailable,
+    canManage: sf.canManage || crm.canManage,
+    providers: {
+      ...crm.providers,
+      salesforce: providerFromSalesforce(sf, crm.activeCrm === "salesforce"),
+    },
+    export: crm.export ?? (sf.export as CrmExport | null) ?? null,
+  };
+}
+
 function providerRow(
   raw: unknown,
   fallbackEnabled: boolean,
@@ -281,8 +361,25 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
   const path = leadId
     ? `crm?leadId=${encodeURIComponent(leadId)}`
     : "crm";
+  const salesforcePath = leadId
+    ? `status?leadId=${encodeURIComponent(leadId)}`
+    : "status";
   try {
-    return normalizeCrmStatus(await crmRequest<unknown>(path));
+    const raw = await crmRequest<unknown>(path);
+    const unified = normalizeCrmStatus(raw);
+    const record =
+      raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    // Slim BE #802 omits the FE pilot gate. Overlay Vercel Salesforce status
+    // so Settings Enable stays hidden for non-pilots and SF connected is true.
+    if (typeof record.featureEnabled === "boolean") return unified;
+    try {
+      return overlaySalesforceStatus(
+        unified,
+        await salesforceRequest<SalesforceStatus>(salesforcePath),
+      );
+    } catch {
+      return unified;
+    }
   } catch (error) {
     if (
       !(error instanceof CrmRequestError) ||
@@ -292,9 +389,7 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
     }
   }
   // Salesforce-only fallback when GET /api/integrations/crm is not deployed.
-  const salesforce = await salesforceRequest<SalesforceStatus>(
-    leadId ? `status?leadId=${encodeURIComponent(leadId)}` : "status",
-  );
+  const salesforce = await salesforceRequest<SalesforceStatus>(salesforcePath);
   return composeCrmStatus(
     salesforce,
     emptyProvider(),
@@ -335,7 +430,11 @@ export async function setActiveCrm(
 
 export async function exportCrmLead(
   leadId: string,
-  options?: { listId?: string; activeCrm?: CrmProvider | null },
+  options?: {
+    listId?: string;
+    activeCrm?: CrmProvider | null;
+    portalId?: string;
+  },
 ): Promise<CrmExport> {
   const active =
     options && "activeCrm" in options
@@ -348,10 +447,13 @@ export async function exportCrmLead(
       "no_active_crm",
     );
   if (target === "crm/export") {
-    const body = options?.listId
-      ? { leadId, listId: options.listId }
-      : { leadId };
-    return crmRequest<CrmExport>("crm/export", body);
+    return normalizeCrmExport(
+      await crmRequest<unknown>(
+        "crm/export",
+        crmExportBody(leadId, options?.listId),
+      ),
+      options?.portalId,
+    );
   }
   const result = await salesforceRequest<SalesforceExport>("export", { leadId });
   return { ...result, provider: "salesforce" };

@@ -4,8 +4,11 @@ import { resolveActiveCrm } from "./crm/active";
 import {
   activeCrmBody,
   composeCrmStatus,
+  crmExportBody,
   crmExportTarget,
+  normalizeCrmExport,
   normalizeCrmStatus,
+  overlaySalesforceStatus,
   safeHubSpotRecordUrl,
   type CrmProviderStatus,
 } from "./crm-api";
@@ -100,6 +103,51 @@ test("export target is BE /crm/export for HubSpot and FE /salesforce/export for 
   assert.equal(crmExportTarget("hubspot"), "crm/export");
   assert.equal(crmExportTarget("salesforce"), "salesforce/export");
   assert.equal(crmExportTarget(null), null);
+});
+
+test("HubSpot export body sends restaurant_id and lead_id aliases", () => {
+  assert.deepEqual(crmExportBody("lead-1"), {
+    leadId: "lead-1",
+    lead_id: "lead-1",
+    restaurant_id: "lead-1",
+  });
+});
+
+test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () => {
+  const result = normalizeCrmExport(
+    {
+      ok: true,
+      provider: "hubspot",
+      status: "exported",
+      export_id: "exp-1",
+      company_id: "111",
+      contact_id: "456",
+    },
+    "123",
+  );
+  assert.equal(result.status, "exported");
+  assert.equal(result.provider, "hubspot");
+  assert.equal(result.recordId, "456");
+  assert.equal(result.exportId, "exp-1");
+  assert.equal(result.companyId, "111");
+  assert.equal(
+    result.recordUrl,
+    "https://app.hubspot.com/contacts/123/contact/456",
+  );
+});
+
+test("overlaySalesforceStatus keeps HubSpot active and the FE Salesforce connection", () => {
+  const unified = normalizeCrmStatus({
+    salesforce: { connected: false, enabled: false },
+    hubspot: { connected: true, enabled: true },
+    active: "hubspot",
+  });
+  const merged = overlaySalesforceStatus(unified, salesforce);
+  assert.equal(merged.activeCrm, "hubspot");
+  assert.equal(merged.featureEnabled, true);
+  assert.equal(merged.providers.salesforce.connected, true);
+  assert.equal(merged.providers.salesforce.enabled, false);
+  assert.equal(merged.providers.hubspot.enabled, true);
 });
 
 test("HubSpot record URLs never allow credentials, tokens, arbitrary domains or script schemes", () => {

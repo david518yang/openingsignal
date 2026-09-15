@@ -14,6 +14,7 @@ import { freshSalesforceFetch } from "@/lib/salesforce/fresh-fetch";
 import { hubspotConfig, hubspotRecordUrl } from "@/lib/hubspot/core";
 import { HubSpotService } from "@/lib/hubspot/service";
 import { resolveActiveCrm } from "@/lib/crm/active";
+import { proxyCrmBackend } from "@/lib/crm/backend";
 import type { CanonicalCrmStatus, CrmProviderStatus, CrmStatus } from "@/lib/crm-api";
 
 const createCrmClient = () => createServiceRoleClient(freshSalesforceFetch);
@@ -165,6 +166,14 @@ export async function handleCrm(
   action: "status" | "active" | "export",
   request: NextRequest,
 ) {
+  const backendPath =
+    action === "status"
+      ? "/api/integrations/crm"
+      : action === "active"
+        ? "/api/integrations/crm/active"
+        : "/api/integrations/crm/export";
+  const proxied = await proxyCrmBackend(request.clone(), backendPath);
+  if (proxied) return proxied;
   try {
     if (action === "status") {
       return json(
