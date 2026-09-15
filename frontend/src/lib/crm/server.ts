@@ -216,6 +216,12 @@ export async function handleCrm(
         409,
       );
     const connection = exportByProvider.get(active);
+    if (connection?.status === "reconnect_required")
+      throw new CrmError(
+        "reconnect_required",
+        `${active === "hubspot" ? "HubSpot" : "Salesforce"} authorization expired. Reconnect to export leads.`,
+        409,
+      );
     if (connection?.status !== "connected")
       throw new CrmError(
         "no_connection",

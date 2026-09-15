@@ -38,7 +38,9 @@ const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.
         featureEnabled,
         teamAvailable: true,
         canManage: true,
-        activeCrm: sfOn ? 'salesforce' : hsOn ? 'hubspot' : null,
+        // Keep the selected CRM even when it needs connect/reconnect so Export
+        // can show that logo instead of collapsing to a neutral state.
+        activeCrm,
         providers: {
           salesforce: {
             connected: salesforce.connected,
@@ -109,8 +111,11 @@ const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.
     hubspot.connected = true;
     await page.reload();
     await page.getByRole('status', { name: 'HubSpot Connected' }).waitFor();
-    await page.getByRole('switch', { name: 'Enable HubSpot' }).click();
-    assert.equal(await page.getByRole('switch', { name: 'Enable HubSpot' }).getAttribute('aria-checked'), 'true');
+    const enableHubSpot = page.getByRole('switch', { name: 'Enable HubSpot' });
+    assert.equal(await enableHubSpot.isDisabled(), false);
+    await enableHubSpot.click();
+    await page.getByText('HubSpot is now the active CRM for export.', { exact: true }).waitFor();
+    assert.equal(await enableHubSpot.getAttribute('aria-checked'), 'true');
     assert.equal(await page.getByRole('switch', { name: 'Enable Salesforce' }).getAttribute('aria-checked'), 'false');
     console.log('PASS enabling HubSpot disables Salesforce');
     if (process.env.SETTINGS_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SETTINGS_SCREENSHOT_DIR, 'settings-hubspot-enabled.png'), fullPage: true });
@@ -121,8 +126,14 @@ const hubspotLogo = fs.readFileSync(path.join(base, 'public/assets/hubspot-logo.
     if (process.env.SETTINGS_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SETTINGS_SCREENSHOT_DIR, 'export-hubspot.png') });
     console.log('PASS lead export uses the HubSpot logo while HubSpot is active');
     await page.goto('http://localhost:3339/settings');
-    await page.getByRole('switch', { name: 'Enable HubSpot' }).click();
-    assert.equal(await page.getByRole('switch', { name: 'Enable HubSpot' }).getAttribute('aria-checked'), 'false');
+    await page.getByRole('status', { name: 'HubSpot Connected' }).waitFor();
+    const hubspotEnable = page.getByRole('switch', { name: 'Enable HubSpot' });
+    await hubspotEnable.waitFor();
+    assert.equal(await hubspotEnable.isDisabled(), false);
+    assert.equal(await hubspotEnable.getAttribute('aria-checked'), 'true');
+    await hubspotEnable.click();
+    await page.getByText('HubSpot export disabled.', { exact: true }).waitFor();
+    assert.equal(await hubspotEnable.getAttribute('aria-checked'), 'false');
     assert.equal(await page.getByRole('switch', { name: 'Enable Salesforce' }).getAttribute('aria-checked'), 'false');
     await page.evaluate(() => window.showLead());
     const unavailable = page.getByLabel('Export unavailable', { exact: true });

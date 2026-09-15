@@ -138,10 +138,12 @@ export function composeCrmStatus(
       !hsRaw.requiresReconnect,
   };
   const featureEnabled = Boolean(salesforce?.featureEnabled);
+  const selected = (row: CrmProviderStatus) =>
+    row.connected || row.requiresReconnect;
   const resolvedActive =
     activeCrm &&
-    ((activeCrm === "salesforce" && sf.enabled) ||
-      (activeCrm === "hubspot" && hs.enabled))
+    ((activeCrm === "salesforce" && selected(sf)) ||
+      (activeCrm === "hubspot" && selected(hs)))
       ? activeCrm
       : null;
   return {

@@ -229,8 +229,9 @@ export default function CrmIntegrations() {
   const [notice, setNotice] = useState("");
   const locked = useRef(false);
   const requestGeneration = useRef(0);
-  const [callbackNotice, setCallbackNotice] = useState("");
-  const [verificationError, setVerificationError] = useState("");
+  const [callbackResults, setCallbackResults] = useState<
+    Partial<Record<CrmProvider, string>>
+  >({});
 
   async function reload() {
     const generation = ++requestGeneration.current;
@@ -252,44 +253,18 @@ export default function CrmIntegrations() {
   useEffect(() => {
     const requests = requestGeneration;
     const url = new URL(window.location.href);
-    const notices: string[] = [];
-    const failures: string[] = [];
+    const next: Partial<Record<CrmProvider, string>> = {};
     for (const provider of PROVIDERS) {
       const result = url.searchParams.get(provider);
       if (!result) continue;
+      next[provider] = result;
       url.searchParams.delete(provider);
-      if (result === "connected") notices.push(provider);
-      else failures.push(CRM_LABEL[provider]);
     }
-    if (notices.length || failures.length) {
+    if (Object.keys(next).length) {
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      setCallbackResults(next);
     }
-    if (failures.length) {
-      setCallbackNotice(
-        `${failures.join(" and ")} connection did not complete. Please try connecting again.`,
-      );
-    }
-    void reload().then(() => {
-      if (!notices.length) return;
-      setStatus((current) => {
-        const confirmed = notices
-          .filter((provider) => {
-            const row = current?.providers[provider as CrmProvider];
-            return row?.connected && !row.requiresReconnect;
-          })
-          .map((provider) => CRM_LABEL[provider as CrmProvider]);
-        const pending = notices
-          .filter((provider) => !confirmed.includes(CRM_LABEL[provider as CrmProvider]))
-          .map((provider) => CRM_LABEL[provider as CrmProvider]);
-        if (confirmed.length)
-          setCallbackNotice(`${confirmed.join(" and ")} connection saved.`);
-        if (pending.length && current?.featureEnabled)
-          setVerificationError(
-            `${pending.join(" and ")} returned successfully, but the connection could not be verified. Check the connection status before trying again.`,
-          );
-        return current;
-      });
-    });
+    void reload();
     return () => {
       requests.current++;
     };
@@ -301,8 +276,7 @@ export default function CrmIntegrations() {
     setBusy(`${provider}:${action}`);
     setError("");
     setNotice("");
-    setCallbackNotice("");
-    setVerificationError("");
+    setCallbackResults({});
     try {
       if (action === "connect") {
         const { authorizationUrl } = await connectCrm(provider);
@@ -331,10 +305,13 @@ export default function CrmIntegrations() {
     try {
       const next = await setActiveCrm(enabled ? provider : null);
       setStatus(next);
+      const nowActive = next.activeCrm === provider;
       setNotice(
-        enabled
+        enabled && nowActive
           ? `${CRM_LABEL[provider]} is now the active CRM for export.`
-          : `${CRM_LABEL[provider]} export disabled.`,
+          : !enabled && !nowActive
+            ? `${CRM_LABEL[provider]} export disabled.`
+            : "",
       );
     } catch (e) {
       setError(toCrmRequestError(e).message);
@@ -343,6 +320,29 @@ export default function CrmIntegrations() {
       setEnabling(null);
     }
   }
+
+  const confirmed = PROVIDERS.filter((provider) => {
+    if (callbackResults[provider] !== "connected") return false;
+    const row = status?.providers[provider];
+    return Boolean(row?.connected && !row.requiresReconnect);
+  }).map((provider) => CRM_LABEL[provider]);
+  const pending = PROVIDERS.filter((provider) => {
+    if (callbackResults[provider] !== "connected") return false;
+    return !confirmed.includes(CRM_LABEL[provider]);
+  }).map((provider) => CRM_LABEL[provider]);
+  const failed = PROVIDERS.filter(
+    (provider) =>
+      callbackResults[provider] && callbackResults[provider] !== "connected",
+  ).map((provider) => CRM_LABEL[provider]);
+  const callbackNotice = failed.length
+    ? `${failed.join(" and ")} connection did not complete. Please try connecting again.`
+    : !loading && !error && confirmed.length
+      ? `${confirmed.join(" and ")} connection saved.`
+      : "";
+  const verificationError =
+    !loading && status?.featureEnabled && pending.length
+      ? `${pending.join(" and ")} returned successfully, but the connection could not be verified. Check the connection status before trying again.`
+      : "";
 
   return (
     <CrmIntegrationsView

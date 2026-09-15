@@ -56,6 +56,13 @@ test("explicitly disabled CRM stays inactive even when Salesforce is connected",
     ),
     "hubspot",
   );
+  assert.equal(
+    resolveActiveCrm(
+      { active_provider: "salesforce", exists: true },
+      { salesforce: { status: "reconnect_required" } },
+    ),
+    "salesforce",
+  );
 });
 
 test("composeCrmStatus cannot mark a disconnected CRM active", () => {

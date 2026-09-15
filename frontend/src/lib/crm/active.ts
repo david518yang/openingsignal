@@ -15,6 +15,13 @@ export type ActiveCrmConnection = {
  * choice. Missing settings (pre-migration) still treat a connected Salesforce
  * org as active so current pilots keep exporting.
  */
+function usable(connection?: ActiveCrmConnection) {
+  return (
+    connection?.status === "connected" ||
+    connection?.status === "reconnect_required"
+  );
+}
+
 export function resolveActiveCrm(
   settings: ActiveCrmSettings,
   connections: {
@@ -23,12 +30,13 @@ export function resolveActiveCrm(
   },
 ): CrmProviderName | null {
   const requested = settings.active_provider;
-  if (requested === "salesforce" && connections.salesforce?.status === "connected")
+  if (requested === "salesforce" && usable(connections.salesforce))
     return "salesforce";
-  if (requested === "hubspot" && connections.hubspot?.status === "connected")
-    return "hubspot";
+  if (requested === "hubspot" && usable(connections.hubspot)) return "hubspot";
   if (settings.exists) return null;
   if (connections.salesforce?.status === "connected") return "salesforce";
   if (connections.hubspot?.status === "connected") return "hubspot";
+  if (usable(connections.salesforce)) return "salesforce";
+  if (usable(connections.hubspot)) return "hubspot";
   return null;
 }
