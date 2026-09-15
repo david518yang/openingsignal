@@ -165,10 +165,15 @@ export function pkce() {
     challenge: createHash("sha256").update(verifier).digest("base64url"),
   };
 }
-export function encrypt(value: string, key: Buffer, teamId: string): string {
+export function encrypt(
+  value: string,
+  key: Buffer,
+  teamId: string,
+  namespace = "salesforce",
+): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
-  cipher.setAAD(Buffer.from(`salesforce:${teamId}`));
+  cipher.setAAD(Buffer.from(`${namespace}:${teamId}`));
   const encrypted = Buffer.concat([
     cipher.update(value, "utf8"),
     cipher.final(),
@@ -180,7 +185,12 @@ export function encrypt(value: string, key: Buffer, teamId: string): string {
     encrypted.toString("base64url"),
   ].join(".");
 }
-export function decrypt(value: string, key: Buffer, teamId: string): string {
+export function decrypt(
+  value: string,
+  key: Buffer,
+  teamId: string,
+  namespace = "salesforce",
+): string {
   try {
     const [version, iv, tag, body, extra] = value.split(".");
     if (version !== "v1" || !body || extra) throw new Error();
@@ -189,7 +199,7 @@ export function decrypt(value: string, key: Buffer, teamId: string): string {
       key,
       Buffer.from(iv, "base64url"),
     );
-    cipher.setAAD(Buffer.from(`salesforce:${teamId}`));
+    cipher.setAAD(Buffer.from(`${namespace}:${teamId}`));
     cipher.setAuthTag(Buffer.from(tag, "base64url"));
     return Buffer.concat([
       cipher.update(Buffer.from(body, "base64url")),

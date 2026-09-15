@@ -29,7 +29,7 @@ const tables = {
  teams: [{ id: TEAM, owner_id: ADMIN }],
  profiles: [{ user_id: NORMAL, tier: 'admin', team_id: TEAM }],
  restaurants_prod: [{ id: LEAD, display_eligible: true, restaurant_name: 'Canonical Restaurant', business_entity_name: 'Canonical LLC', emails: [{address:'hello@example.com'}], operational_status: 'pre_open', people: [{name: 'Maria Garcia', role: 'owner'}], lead_analysis_json: {concept: {cuisine: ['mexican']}}, address: '1 Test St', city: 'Example', state: 'CA', zip_code: '90001', phone_numbers: [{ number: '5551234567' }] }],
- restaurant_evidence_prod: [], crm_connections: [], crm_exports: [], crm_oauth_states: [],
+ restaurant_evidence_prod: [], crm_connections: [], crm_exports: [], crm_oauth_states: [], crm_settings: [],
 };
 class Query {
  constructor(table, userId, service) { this.table = table; this.userId = userId; this.service = service; this.filters = []; this.mode = 'select'; this.single = false; }
@@ -43,6 +43,7 @@ class Query {
  maybeSingle() { this.single = true; return this; }
  insert(value) { this.mode = 'insert'; this.value = value; return this; }
  update(value) { this.mode = 'update'; this.value = value; return this; }
+ upsert(value) { this.mode = 'upsert'; this.value = value; return this; }
  delete() { this.mode = 'delete'; return this; }
  then(resolve, reject) { return Promise.resolve().then(() => this.run()).then(resolve, reject); }
  run() {
@@ -51,9 +52,18 @@ class Query {
   if (this.table === 'restaurants_prod' || this.table === 'restaurant_evidence_prod') assert.equal(this.userId, ADMIN, 'canonical lead must use authenticated user client');
   let rows = tables[this.table].filter(row => this.filters.every(f => f(row)));
   if (this.mode === 'insert') {
-   if (this.table === 'crm_connections' && tables[this.table].some(row => row.team_id === this.value.team_id)) return { data: null, error: { code: '23505' } };
+   if (this.table === 'crm_connections' && tables[this.table].some(row => row.team_id === this.value.team_id && (row.provider || 'salesforce') === (this.value.provider || 'salesforce'))) return { data: null, error: { code: '23505' } };
    if (this.table === 'crm_exports' && tables[this.table].some(row => row.team_id === this.value.team_id && row.crm_connection_id === this.value.crm_connection_id && row.opening_signal_lead_id === this.value.opening_signal_lead_id)) return { data: null, error: { code: '23505' } };
-   const saved = structuredClone(this.value); tables[this.table].push(saved); rows = [saved];
+   const saved = structuredClone(this.value);
+   if (this.table === 'crm_connections') saved.provider = saved.provider || 'salesforce';
+   tables[this.table].push(saved); rows = [saved];
+  }
+  if (this.mode === 'upsert') {
+   const saved = structuredClone(this.value);
+   const existing = tables[this.table].find(row => row.team_id === saved.team_id);
+   if (existing) Object.assign(existing, saved);
+   else tables[this.table].push(saved);
+   rows = [existing || saved];
   }
   if (this.mode === 'update') rows.forEach(row => Object.assign(row, this.value));
   if (this.mode === 'delete') tables[this.table] = tables[this.table].filter(row => !rows.includes(row));
@@ -66,8 +76,14 @@ function client(token, service = false) {
   auth: { getUser: async () => ({ data: { user: userId ? { id: userId, user_metadata: { tier: 'admin', team_id: TEAM } } : null }, error: null }) },
   from: table => new Query(table, userId, service),
   rpc: async (name, args) => {
-   assert.equal(service, true); assert.equal(name, 'crm_lock_connection');
-   const row = tables.crm_connections.find(row => row.team_id === args.p_team_id && !row.operation_id);
+   assert.equal(service, true);
+   if (name === 'crm_lock_provider_connection') {
+    const row = tables.crm_connections.find(row => row.team_id === args.p_team_id && (row.provider || 'salesforce') === args.p_provider && !row.operation_id);
+    if (row) row.operation_id = args.p_operation_id;
+    return { data: row ? [structuredClone(row)] : [], error: null };
+   }
+   assert.equal(name, 'crm_lock_connection');
+   const row = tables.crm_connections.find(row => row.team_id === args.p_team_id && (row.provider || 'salesforce') === 'salesforce' && !row.operation_id);
    if (row) row.operation_id = args.p_operation_id;
    return { data: row ? [structuredClone(row)] : [], error: null };
   },

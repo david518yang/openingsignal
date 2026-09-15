@@ -3,7 +3,12 @@ import { test } from "node:test";
 import { omitSalesforceTelemetry } from "@/lib/salesforce-telemetry";
 
 test("OAuth callback errors are dropped including query code and binding cookie", () => {
-  for (const path of ["/api/integrations/salesforce/callback", "/integrations/salesforce/callback"]) {
+  for (const path of [
+    "/api/integrations/salesforce/callback",
+    "/integrations/salesforce/callback",
+    "/api/integrations/hubspot/callback",
+    "/integrations/hubspot/callback",
+  ]) {
     assert.equal(omitSalesforceTelemetry({request: {url: `https://api.openingsignal.com${path}?code=secret`, headers: {cookie: "binding=secret"}}}), null);
   }
 });

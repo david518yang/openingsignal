@@ -92,6 +92,9 @@ test('legacy integrations URL preserves OAuth outcome and returns to inline sett
     assert.throws(() => IntegrationsPage({ searchParams: { salesforce: result } }), (error: unknown) => {
       return error instanceof Error && 'digest' in error && String(error.digest).includes(`/settings?salesforce=${result}#integrations`);
     });
+    assert.throws(() => IntegrationsPage({ searchParams: { hubspot: result } }), (error: unknown) => {
+      return error instanceof Error && 'digest' in error && String(error.digest).includes(`/settings?hubspot=${result}#integrations`);
+    });
   }
   assert.throws(() => IntegrationsPage({ searchParams: {} }), (error: unknown) => {
     return error instanceof Error && 'digest' in error && String(error.digest).includes('/settings#integrations');

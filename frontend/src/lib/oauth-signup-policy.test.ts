@@ -211,8 +211,13 @@ describe("shouldRejectMintedOAuthUser", () => {
 
 
 describe("Salesforce callbacks remain separate from Supabase sign-in", () => {
-  it("preserves both registered Salesforce callback paths", () => {
-    for (const path of ["/integrations/salesforce/callback", "/api/integrations/salesforce/callback"]) {
+  it("preserves registered Salesforce and HubSpot callback paths", () => {
+    for (const path of [
+      "/integrations/salesforce/callback",
+      "/api/integrations/salesforce/callback",
+      "/integrations/hubspot/callback",
+      "/api/integrations/hubspot/callback",
+    ]) {
       assert.equal(shouldBounceOAuthReturnToCallback(path, "code=salesforce-code&state=state"), false);
       assert.equal(shouldDetectOAuthSessionInUrl(path), false);
     }

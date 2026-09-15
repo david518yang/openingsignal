@@ -9,7 +9,7 @@ import {
 } from "@/lib/contact-enrichment-access";
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
-import SalesforceExportButton from "@/components/integrations/SalesforceExportButton";
+import CrmExportButton from "@/components/integrations/CrmExportButton";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
 import { AiAnalysisSection } from "./detail-panel/AiAnalysisSection";
 import { RestaurantTimeline } from "./RestaurantTimeline";
@@ -29,6 +29,7 @@ import { X } from "lucide-react";
 interface RestaurantDetailPanelProps {
   restaurant: Restaurant | null;
   salesforceEligible?: boolean;
+  crmEligible?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
@@ -46,6 +47,7 @@ interface RestaurantDetailPanelProps {
 export function RestaurantDetailPanel({
   restaurant,
   salesforceEligible = false,
+  crmEligible = salesforceEligible,
   isOpen,
   onClose,
   onPipelineChange,
@@ -182,7 +184,7 @@ export function RestaurantDetailPanel({
           hydrationError={hydrationError}
           onRetryHydration={onRetryHydration}
           hasPhotoHero={hasPhotoHero}
-          extraAction={isOpen ? <SalesforceExportButton eligible={salesforceEligible} key={String(restaurant.id)} leadId={String(restaurant.id)} inline /> : undefined}
+          extraAction={isOpen ? <CrmExportButton eligible={crmEligible} key={String(restaurant.id)} leadId={String(restaurant.id)} inline /> : undefined}
         />
 
         <ScrollArea

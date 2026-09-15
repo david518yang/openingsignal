@@ -1,10 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CrmError } from "./core";
+export type CrmProviderName = "salesforce" | "hubspot";
 export type Connection = {
   id: string;
   team_id: string;
-  salesforce_org_id: string;
-  salesforce_user_id: string;
+  provider?: CrmProviderName;
+  salesforce_org_id: string | null;
+  salesforce_user_id: string | null;
+  hubspot_portal_id?: string | null;
+  hubspot_user_id?: string | null;
   instance_url: string;
   access_token_encrypted: string | null;
   refresh_token_encrypted: string | null;
@@ -12,6 +16,11 @@ export type Connection = {
   connected_by_user_id: string;
   status: "connected" | "reconnect_required" | "disconnected";
   operation_id?: string | null;
+};
+export type CrmSettings = {
+  team_id: string;
+  active_provider: CrmProviderName | null;
+  exists: boolean;
 };
 export type OAuthState = {
   state_hash: string;
@@ -28,6 +37,8 @@ export type ExportRow = {
   opening_signal_lead_id: string;
   exported_by_user_id: string;
   status: "pending" | "exported" | "failed" | "uncertain";
+  provider?: CrmProviderName;
+  external_object_type?: "Lead" | "Contact" | "Company";
   external_record_id?: string;
   external_instance_url?: string;
   error_code?: string;
@@ -68,6 +79,7 @@ export class SupabaseStore implements Store {
       .from("crm_connections")
       .select("*")
       .eq("team_id", teamId)
+      .eq("provider", "salesforce")
       .maybeSingle();
     if (error) throw dbError();
     return data as Connection | null;
@@ -189,5 +201,71 @@ export class SupabaseStore implements Store {
       .eq("status", "pending")
       .select("id");
     if (error || !data?.length) throw dbError();
+  }
+  async providerConnection(teamId: string, provider: CrmProviderName) {
+    const { data, error } = await this.db
+      .from("crm_connections")
+      .select("*")
+      .eq("team_id", teamId)
+      .eq("provider", provider)
+      .maybeSingle();
+    if (error) throw dbError();
+    return data as Connection | null;
+  }
+  async allConnections(teamId: string) {
+    const { data, error } = await this.db
+      .from("crm_connections")
+      .select("*")
+      .eq("team_id", teamId);
+    if (error) throw dbError();
+    return (data || []) as Connection[];
+  }
+  async settings(teamId: string) {
+    const { data, error } = await this.db
+      .from("crm_settings")
+      .select("*")
+      .eq("team_id", teamId)
+      .maybeSingle();
+    if (error || !data)
+      return { team_id: teamId, active_provider: null, exists: false };
+    return {
+      team_id: data.team_id as string,
+      active_provider: (data.active_provider ?? null) as CrmProviderName | null,
+      exists: true,
+    };
+  }
+  async setActive(teamId: string, provider: CrmProviderName | null, userId: string) {
+    const { error } = await this.db.from("crm_settings").upsert(
+      {
+        team_id: teamId,
+        active_provider: provider,
+        updated_at: new Date().toISOString(),
+        updated_by_user_id: userId,
+      },
+      { onConflict: "team_id" },
+    );
+    // Pre-migration DBs have no crm_settings; Enable/export still work via fallback.
+    if (error && error.code !== "42P01" && error.code !== "PGRST205") throw dbError();
+  }
+  async activateIfIdle(
+    teamId: string,
+    provider: CrmProviderName,
+    userId: string,
+  ) {
+    const current = await this.settings(teamId);
+    if (!current.active_provider) await this.setActive(teamId, provider, userId);
+  }
+  async lockProvider(
+    teamId: string,
+    provider: CrmProviderName,
+    operationId: string,
+  ) {
+    const { data, error } = await this.db.rpc("crm_lock_provider_connection", {
+      p_team_id: teamId,
+      p_provider: provider,
+      p_operation_id: operationId,
+    });
+    if (error) throw dbError();
+    return (data?.[0] || null) as Connection | null;
   }
 }

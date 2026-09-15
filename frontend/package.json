@@ -23,6 +23,7 @@
     "compare:lighthouse": "node scripts/compare-lighthouse.mjs",
     "test:settings-browser": "node scripts/test-settings-browser.cjs",
     "test:salesforce-ui": "node --import tsx --test test/salesforce-ui.test.tsx",
+    "test:crm-ui": "node --import tsx --test test/crm-ui.test.tsx test/salesforce-ui.test.tsx",
     "test:salesforce-routes": "node scripts/test-salesforce-routes.cjs",
     "test:salesforce-browser": "node scripts/test-salesforce-browser.cjs",
     "test:salesforce-callback": "node --test ../deploy/salesforce-callback/worker.test.mjs"

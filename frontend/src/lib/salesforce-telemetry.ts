@@ -3,7 +3,7 @@
  */
 export function containsSalesforceTelemetry(value: unknown): boolean {
   if (typeof value === "string") {
-    return /(?:integrations\/salesforce|services\/oauth2|\.salesforce\.com)/i.test(value);
+    return /(?:integrations\/(?:salesforce|hubspot)|services\/oauth2|\.salesforce\.com|app\.hubspot\.com|api\.hubapi\.com)/i.test(value);
   }
   if (Array.isArray(value)) return value.some(containsSalesforceTelemetry);
   if (value && typeof value === "object") {
