@@ -3,7 +3,6 @@ import {
   safeSalesforceRecordUrl,
   salesforceRequest,
   SalesforceRequestError,
-  type SalesforceExport,
   type SalesforceStatus,
 } from "@/lib/salesforce-api";
 
@@ -58,7 +57,7 @@ export type CanonicalCrmStatus = {
     requiresReconnect?: boolean;
     connection?: CrmProviderStatus["connection"];
   };
-  active: CrmActive;
+  active: CrmActive | null;
   featureEnabled?: boolean;
   pilotAdmin?: boolean;
   teamAvailable?: boolean;
@@ -81,7 +80,7 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
 };
 
 /**
- * Browser CRM contract — Hetzner BE #802 (do not invent FE-only paths).
+ * Browser CRM contract — FastAPI CRM (do not invent FE-only paths).
  *
  * Canonical:
  *   GET   /api/integrations/crm            team-level status (no ?leadId=)
@@ -89,16 +88,16 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
  *   GET/POST /api/integrations/hubspot/connect   PKCE start; callback when `code`/`error`
  *   POST  /api/integrations/hubspot/disconnect
  *   PATCH /api/integrations/hubspot/settings     { static_list_id } stub (ignored on export)
+ *   GET   /api/integrations/salesforce/connect   PKCE start
+ *   GET   /api/integrations/salesforce/callback  OAuth callback
+ *   GET   /api/integrations/salesforce/status    pilot-safe status/receipt
+ *   POST  /api/integrations/salesforce/disconnect
  *   POST  /api/integrations/crm/export     { leadId } (BE also accepts restaurant_id)
  *
- * Salesforce OAuth/export stay on existing Vercel FE paths:
- *   GET  /api/integrations/salesforce/connect
- *   POST /api/integrations/salesforce/export   { leadId }
+ * The same-origin Next routes are thin proxies when CRM_BACKEND_URL is set.
+ * Both active providers export through /crm/export; FastAPI selects the CRM.
  *
- * BE refuses SF-active export on POST /crm/export with
- * `salesforce_handled_by_frontend`.
- *
- * @see docs/fm-os-194-be-coord.md
+ * @see docs/fm-os-196-salesforce-crm-cutover.md
  */
 export async function crmRequest<T>(
   path: string,
@@ -126,7 +125,9 @@ export async function crmRequest<T>(
   if (!response.ok)
     throw new CrmRequestError(
       data?.error || "CRM is unavailable. Please try again.",
-      data?.code || (response.status === 404 ? "not_found" : "unavailable"),
+      data?.code ||
+        data?.error_code ||
+        (response.status === 404 ? "not_found" : "unavailable"),
     );
   return data as T;
 }
@@ -159,10 +160,8 @@ export function activeCrmBody(
 /** Where lead export is sent for the current active CRM. */
 export function crmExportTarget(
   active: CrmProvider | null,
-): "crm/export" | "salesforce/export" | null {
-  if (active === "hubspot") return "crm/export";
-  if (active === "salesforce") return "salesforce/export";
-  return null;
+): "crm/export" | null {
+  return active ? "crm/export" : null;
 }
 
 /** Prefer `{ leadId }` to match Salesforce FE. BE also accepts `restaurant_id`. */
@@ -177,15 +176,21 @@ export function crmExportBody(leadId: string): { leadId: string } {
 export function normalizeCrmExport(
   raw: unknown,
   portalId?: string,
+  fallbackProvider: CrmProvider = "hubspot",
 ): CrmExport {
   const data =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const contactId =
+  const provider = isCrmProvider(data.provider)
+    ? data.provider
+    : fallbackProvider;
+  const recordId =
     typeof data.contact_id === "string" && data.contact_id
       ? data.contact_id
-      : typeof data.recordId === "string" && data.recordId
-        ? data.recordId
-        : undefined;
+      : typeof data.record_id === "string" && data.record_id
+        ? data.record_id
+        : typeof data.recordId === "string" && data.recordId
+          ? data.recordId
+          : undefined;
   const companyId =
     typeof data.company_id === "string" && data.company_id
       ? data.company_id
@@ -204,17 +209,27 @@ export function normalizeCrmExport(
         ? "exported"
         : "uncertain";
   const providedUrl =
-    typeof data.recordUrl === "string" ? data.recordUrl : undefined;
-  const built =
-    portalId && contactId
-      ? `https://app.hubspot.com/contacts/${portalId}/contact/${contactId}`
+    typeof data.record_url === "string"
+      ? data.record_url
+      : typeof data.recordUrl === "string"
+        ? data.recordUrl
+        : undefined;
+  const hubspotUrl =
+    provider === "hubspot" && portalId && recordId
+      ? `https://app.hubspot.com/contacts/${portalId}/contact/${recordId}`
+      : undefined;
+  const instanceUrl =
+    typeof data.instance_url === "string" ? data.instance_url : undefined;
+  const salesforceUrl =
+    provider === "salesforce" && instanceUrl && recordId
+      ? safeSalesforceRecordUrl(`${instanceUrl.replace(/\/$/, "")}/${recordId}`)
       : undefined;
   return {
     status,
-    provider: data.provider === "salesforce" ? "salesforce" : "hubspot",
-    recordId: contactId,
-    recordUrl: providedUrl || built,
-    alreadyExported: Boolean(data.alreadyExported),
+    provider,
+    recordId,
+    recordUrl: providedUrl || hubspotUrl || salesforceUrl,
+    alreadyExported: Boolean(data.alreadyExported ?? data.already_exported),
     exportId,
     companyId,
   };
@@ -247,19 +262,41 @@ function providerRow(
   }
   const row = raw as Record<string, unknown>;
   const connected = Boolean(row.connected);
-  const requiresReconnect = Boolean(row.requiresReconnect);
+  const requiresReconnect = Boolean(
+    row.requiresReconnect ?? row.requires_reconnect,
+  );
   const enabled =
     typeof row.enabled === "boolean"
       ? row.enabled
       : fallbackEnabled && connected && !requiresReconnect;
-  const connection =
+  const rawConnection =
     row.connection && typeof row.connection === "object"
-      ? (row.connection as CrmProviderStatus["connection"])
+      ? (row.connection as Record<string, unknown>)
+      : {};
+  const orgId = [
+    rawConnection.orgId,
+    rawConnection.org_id,
+    rawConnection.salesforceOrgId,
+    rawConnection.salesforce_org_id,
+    row.salesforce_org_id,
+    row.org_id,
+  ].find((value): value is string => typeof value === "string" && Boolean(value));
+  const portalId = [
+    rawConnection.portalId,
+    rawConnection.portal_id,
+    row.portal_id,
+  ].find((value): value is string => typeof value === "string" && Boolean(value));
+  const connection =
+    orgId || portalId
+      ? {
+          ...(orgId ? { orgId } : {}),
+          ...(portalId ? { portalId } : {}),
+        }
       : null;
   return {
     connected,
     enabled,
-    canManage: Boolean(row.canManage),
+    canManage: Boolean(row.canManage ?? row.can_manage),
     requiresReconnect,
     connection,
   };
@@ -276,7 +313,7 @@ export function normalizeCrmStatus(raw: unknown): CrmStatus {
     data.providers && typeof data.providers === "object"
       ? (data.providers as Record<string, unknown>)
       : null;
-  const active = parseActiveCrm(data.active ?? data.activeCrm);
+  const active = parseActiveCrm(data.active ?? data.activeCrm ?? data.active_crm);
   const salesforce = providerRow(
     data.salesforce ?? nested?.salesforce,
     active === "salesforce",
@@ -287,15 +324,21 @@ export function normalizeCrmStatus(raw: unknown): CrmStatus {
   );
   return {
     featureEnabled:
-      data.featureEnabled === undefined ? true : Boolean(data.featureEnabled),
+      data.featureEnabled === undefined && data.feature_enabled === undefined
+        ? true
+        : Boolean(data.featureEnabled ?? data.feature_enabled),
     pilotAdmin:
-      data.pilotAdmin === undefined ? undefined : Boolean(data.pilotAdmin),
+      data.pilotAdmin === undefined && data.pilot_admin === undefined
+        ? undefined
+        : Boolean(data.pilotAdmin ?? data.pilot_admin),
     teamAvailable:
-      data.teamAvailable === undefined ? true : Boolean(data.teamAvailable),
+      data.teamAvailable === undefined && data.team_available === undefined
+        ? true
+        : Boolean(data.teamAvailable ?? data.team_available),
     canManage:
-      data.canManage === undefined
+      data.canManage === undefined && data.can_manage === undefined
         ? Boolean(salesforce.canManage || hubspot.canManage)
-        : Boolean(data.canManage),
+        : Boolean(data.canManage ?? data.can_manage),
     activeCrm: active,
     providers: { salesforce, hubspot },
     export: (data.export as CrmExport | null) ?? null,
@@ -314,6 +357,41 @@ export function providerFromSalesforce(
     connection: status.connection?.salesforceOrgId
       ? { orgId: status.connection.salesforceOrgId }
       : null,
+  };
+}
+
+/** Map the FastAPI snake_case or legacy Next status onto the UI contract. */
+export function normalizeSalesforceStatus(raw: unknown): SalesforceStatus {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const rawConnection =
+    data.connection && typeof data.connection === "object"
+      ? (data.connection as Record<string, unknown>)
+      : {};
+  const salesforceOrgId = [
+    rawConnection.salesforceOrgId,
+    rawConnection.salesforce_org_id,
+    rawConnection.orgId,
+    rawConnection.org_id,
+    data.salesforce_org_id,
+  ].find((value): value is string => typeof value === "string" && Boolean(value));
+  return {
+    featureEnabled: Boolean(data.featureEnabled ?? data.feature_enabled),
+    pilotAdmin:
+      data.pilotAdmin === undefined && data.pilot_admin === undefined
+        ? undefined
+        : Boolean(data.pilotAdmin ?? data.pilot_admin),
+    connected: Boolean(data.connected),
+    canManage: Boolean(data.canManage ?? data.can_manage),
+    teamAvailable: Boolean(data.teamAvailable ?? data.team_available),
+    requiresReconnect: Boolean(
+      data.requiresReconnect ?? data.requires_reconnect,
+    ),
+    connection: salesforceOrgId ? { salesforceOrgId } : null,
+    export:
+      data.export && typeof data.export === "object"
+        ? normalizeCrmExport(data.export, undefined, "salesforce")
+        : null,
   };
 }
 
@@ -361,19 +439,29 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
     const unified = normalizeCrmStatus(raw);
     const record =
       raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-    // Per-lead export receipts stay on Vercel Salesforce status. Unified CRM
-    // status is team-level only (no ?leadId=).
+    // Per-lead export receipts use the provider-specific Salesforce status.
+    // Unified CRM status is team-level only (no ?leadId=). After FM-OS-196
+    // that Salesforce route proxies to FastAPI when CRM_BACKEND_URL is set.
+    const hasExplicitFeatureGate =
+      typeof record.featureEnabled === "boolean" ||
+      typeof record.feature_enabled === "boolean";
     const needsSalesforce =
-      typeof record.featureEnabled !== "boolean" ||
+      !hasExplicitFeatureGate ||
       Boolean(leadId && unified.activeCrm === "salesforce");
     if (!needsSalesforce) return unified;
     try {
       return overlaySalesforceStatus(
         unified,
-        await salesforceRequest<SalesforceStatus>(salesforcePath),
+        normalizeSalesforceStatus(
+          await salesforceRequest<unknown>(salesforcePath),
+        ),
       );
     } catch {
-      return unified;
+      // A slim CRM status must never widen the pilot when the explicit
+      // Salesforce gate cannot be verified.
+      return hasExplicitFeatureGate
+        ? unified
+        : { ...unified, featureEnabled: false };
     }
   } catch (error) {
     if (
@@ -383,8 +471,10 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
       throw error;
     }
   }
-  // Salesforce-only fallback when GET /api/integrations/crm is not deployed.
-  const salesforce = await salesforceRequest<SalesforceStatus>(salesforcePath);
+  // Provider-status fallback when GET /api/integrations/crm is not deployed.
+  const salesforce = normalizeSalesforceStatus(
+    await salesforceRequest<unknown>(salesforcePath),
+  );
   return composeCrmStatus(
     salesforce,
     emptyProvider(),
@@ -395,10 +485,29 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
 export async function connectCrm(
   provider: CrmProvider,
 ): Promise<{ authorizationUrl: string }> {
-  if (provider === "hubspot") {
-    return crmRequest<{ authorizationUrl: string }>("hubspot/connect");
-  }
-  return crmRequest<{ authorizationUrl: string }>("salesforce/connect");
+  return normalizeCrmAuthorization(
+    await crmRequest<unknown>(`${provider}/connect`),
+  );
+}
+
+/** Accept FastAPI snake_case and the legacy Next camelCase response. */
+export function normalizeCrmAuthorization(
+  raw: unknown,
+): { authorizationUrl: string } {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const authorizationUrl =
+    typeof data.authorization_url === "string"
+      ? data.authorization_url
+      : typeof data.authorizationUrl === "string"
+        ? data.authorizationUrl
+        : "";
+  if (!authorizationUrl)
+    throw new CrmRequestError(
+      "CRM returned an invalid authorization response.",
+      "invalid_response",
+    );
+  return { authorizationUrl };
 }
 
 export async function disconnectCrm(provider: CrmProvider): Promise<void> {
@@ -440,14 +549,11 @@ export async function exportCrmLead(
       "Enable a CRM in Settings before exporting leads.",
       "no_active_crm",
     );
-  if (target === "crm/export") {
-    return normalizeCrmExport(
-      await crmRequest<unknown>("crm/export", crmExportBody(leadId)),
-      options?.portalId,
-    );
-  }
-  const result = await salesforceRequest<SalesforceExport>("export", { leadId });
-  return { ...result, provider: "salesforce" };
+  return normalizeCrmExport(
+    await crmRequest<unknown>(target, crmExportBody(leadId)),
+    options?.portalId,
+    active ?? "hubspot",
+  );
 }
 
 export function safeCrmRecordUrl(

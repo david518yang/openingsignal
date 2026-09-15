@@ -6,8 +6,10 @@ import {
   composeCrmStatus,
   crmExportBody,
   crmExportTarget,
+  normalizeCrmAuthorization,
   normalizeCrmExport,
   normalizeCrmStatus,
+  normalizeSalesforceStatus,
   overlaySalesforceStatus,
   safeHubSpotRecordUrl,
   type CrmProviderStatus,
@@ -91,6 +93,32 @@ test("normalizeCrmStatus maps BE #802 slim {salesforce,hubspot,active}", () => {
   assert.equal(normalizeCrmStatus({ ...status, active: "none" }).activeCrm, null);
 });
 
+test("normalizeCrmStatus accepts FastAPI snake_case extensions", () => {
+  const status = normalizeCrmStatus({
+    salesforce: {
+      connected: true,
+      enabled: true,
+      can_manage: true,
+      requires_reconnect: false,
+      connection: { salesforce_org_id: "00D000000000001AAA" },
+    },
+    hubspot: { connected: false, enabled: false },
+    active_crm: "salesforce",
+    feature_enabled: true,
+    pilot_admin: true,
+    team_available: true,
+    can_manage: true,
+  });
+  assert.equal(status.activeCrm, "salesforce");
+  assert.equal(status.featureEnabled, true);
+  assert.equal(status.pilotAdmin, true);
+  assert.equal(status.providers.salesforce.canManage, true);
+  assert.equal(
+    status.providers.salesforce.connection?.orgId,
+    "00D000000000001AAA",
+  );
+});
+
 test("set-active body uses active, not provider", () => {
   assert.deepEqual(activeCrmBody("hubspot"), { active: "hubspot" });
   assert.deepEqual(activeCrmBody("salesforce"), { active: "salesforce" });
@@ -99,10 +127,32 @@ test("set-active body uses active, not provider", () => {
   assert.equal("provider" in activeCrmBody("hubspot"), false);
 });
 
-test("export target is BE /crm/export for HubSpot and FE /salesforce/export for Salesforce", () => {
+test("both active CRMs export through FastAPI /crm/export", () => {
   assert.equal(crmExportTarget("hubspot"), "crm/export");
-  assert.equal(crmExportTarget("salesforce"), "salesforce/export");
+  assert.equal(crmExportTarget("salesforce"), "crm/export");
   assert.equal(crmExportTarget(null), null);
+});
+
+test("connect accepts FastAPI snake_case and legacy Next camelCase", () => {
+  assert.deepEqual(
+    normalizeCrmAuthorization({
+      authorization_url: "https://login.salesforce.com/oauth",
+    }),
+    { authorizationUrl: "https://login.salesforce.com/oauth" },
+  );
+  assert.deepEqual(
+    normalizeCrmAuthorization({
+      authorizationUrl: "https://app.hubspot.com/oauth",
+    }),
+    { authorizationUrl: "https://app.hubspot.com/oauth" },
+  );
+  assert.throws(
+    () => normalizeCrmAuthorization({ ok: true }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "invalid_response",
+  );
 });
 
 test("HubSpot export body prefers Salesforce-shaped { leadId }", () => {
@@ -131,6 +181,53 @@ test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () =>
     result.recordUrl,
     "https://app.hubspot.com/contacts/123/contact/456",
   );
+});
+
+test("normalizeCrmExport maps FastAPI Salesforce snake_case receipts", () => {
+  const result = normalizeCrmExport(
+    {
+      ok: true,
+      provider: "salesforce",
+      status: "exported",
+      export_id: "exp-sf-1",
+      record_id: "00Q000000000001AAA",
+      instance_url: "https://example.my.salesforce.com",
+      already_exported: true,
+    },
+    undefined,
+    "salesforce",
+  );
+  assert.equal(result.provider, "salesforce");
+  assert.equal(result.recordId, "00Q000000000001AAA");
+  assert.equal(
+    result.recordUrl,
+    "https://example.my.salesforce.com/00Q000000000001AAA",
+  );
+  assert.equal(result.exportId, "exp-sf-1");
+  assert.equal(result.alreadyExported, true);
+});
+
+test("normalizeSalesforceStatus preserves FastAPI pilot gates and receipts", () => {
+  const status = normalizeSalesforceStatus({
+    feature_enabled: true,
+    pilot_admin: true,
+    connected: true,
+    can_manage: true,
+    team_available: true,
+    requires_reconnect: false,
+    connection: { salesforce_org_id: "00D000000000001AAA" },
+    export: {
+      provider: "salesforce",
+      status: "exported",
+      record_id: "00Q000000000001AAA",
+    },
+  });
+  assert.equal(status.featureEnabled, true);
+  assert.equal(status.pilotAdmin, true);
+  assert.equal(status.canManage, true);
+  assert.equal(status.teamAvailable, true);
+  assert.equal(status.connection?.salesforceOrgId, "00D000000000001AAA");
+  assert.equal(status.export?.recordId, "00Q000000000001AAA");
 });
 
 test("overlaySalesforceStatus keeps HubSpot active and the FE Salesforce connection", () => {

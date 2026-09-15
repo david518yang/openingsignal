@@ -2,9 +2,16 @@ import { NextResponse } from "next/server";
 
 const FORWARDED = ["authorization", "cookie", "content-type", "accept"] as const;
 
+export type SalesforceBackendAction =
+  | "connect"
+  | "callback"
+  | "status"
+  | "export"
+  | "disconnect";
+
 /**
- * Hetzner openingsignal_backend PR #802 origin.
- * When unset, Next adapters serve CRM/HubSpot locally so Settings stays reviewable.
+ * FastAPI CRM origin. When unset, Next adapters serve CRM providers locally
+ * so Settings and export stay reviewable before backend deployment.
  */
 export function crmBackendOrigin(
   env: Record<string, string | undefined> = process.env,
@@ -23,6 +30,18 @@ export function crmBackendOrigin(
   } catch {
     return null;
   }
+}
+
+/**
+ * FM-OS-196 Salesforce cutover contract. OAuth and status keep their
+ * provider-specific routes; exports are selected by the shared active CRM.
+ */
+export function salesforceBackendPath(
+  action: SalesforceBackendAction,
+): string {
+  return action === "export"
+    ? "/api/integrations/crm/export"
+    : `/api/integrations/salesforce/${action}`;
 }
 
 /** Use the BE response unless the route is missing or the origin is down. */

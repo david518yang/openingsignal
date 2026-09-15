@@ -1,5 +1,9 @@
 # FM-OS-194 — FE ↔ Hetzner BE #802 CRM contract
 
+> Historical HubSpot cutover contract. Do not use its Salesforce routing
+> instructions after FM-OS-196; the Salesforce cutover is documented in
+> `docs/fm-os-196-salesforce-crm-cutover.md`. HubSpot paths remain unchanged.
+
 Canonical routes are **openingsignal_backend PR #802**. This FE does not invent extra unified paths. Salesforce OAuth and Salesforce lead export stay on the existing **Vercel frontend** Salesforce routes. The Hetzner BE refuses a Salesforce-active call to `POST /api/integrations/crm/export` with `salesforce_handled_by_frontend`.
 
 Pilot gate is unchanged: `SALESFORCE_ADMIN_USER_IDS` + `SALESFORCE_PILOT_TEAM_ID`. HubSpot reuses that allowlist. Bearer: `Authorization: Bearer <supabase access_token>`. Same-origin cookies for OAuth browser binding (`os_salesforce_oauth` / `os_hubspot_oauth`).

@@ -11,6 +11,11 @@ import { SalesforceService, connectionMetadata } from "./service";
 import { SupabaseStore } from "./store";
 import { authenticatedTeam } from "./access";
 import { freshSalesforceFetch } from "./fresh-fetch";
+import {
+  proxyCrmBackend,
+  salesforceBackendPath,
+  type SalesforceBackendAction,
+} from "@/lib/crm/backend";
 const createCrmClient = () => createServiceRoleClient(freshSalesforceFetch);
 const COOKIE = "os_salesforce_oauth";
 function json(body: unknown, status = 200) {
@@ -20,9 +25,16 @@ function json(body: unknown, status = 200) {
   });
 }
 export async function handleSalesforce(
-  action: "connect" | "callback" | "status" | "export" | "disconnect",
+  action: SalesforceBackendAction,
   request: NextRequest,
 ) {
+  // CRM_BACKEND_URL is the Salesforce cutover flag. Keep the local handler as
+  // a review/dev fallback until FastAPI parity is deployed.
+  const proxied = await proxyCrmBackend(
+    request.clone(),
+    salesforceBackendPath(action),
+  );
+  if (proxied) return proxied;
   try {
     if (action === "callback") {
       const settings = config(),
