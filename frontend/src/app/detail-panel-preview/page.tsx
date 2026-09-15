@@ -34,6 +34,52 @@ interface Fixture {
 
 const fixtures = (fixtureData.fixtures ?? []) as unknown as Fixture[];
 
+/** Motivating case for press-row rendering (Kaen Teppan and Sushi). */
+const KAEN_PRESS_FIXTURE: Fixture = {
+  key: "kaen-press-coverage",
+  label: "Press coverage — Kaen-shaped articles[]",
+  note: "Restaurant-name titles + liquor JSON must not render as press rows.",
+  evidenceSourceCount: 1,
+  photoCount: 0,
+  restaurant: {
+    id: "kaen-press-preview",
+    restaurant_name: "Kaen Teppan and Sushi",
+    address: "18005 Industrial Circle Unit B, Longmont, CO 80501",
+    city: "Longmont",
+    state: "CO",
+    zip_code: "80501",
+    operational_status: "pre_open",
+    restaurant_type: "Restaurant",
+    evidence: {
+      press_coverage: {
+        articles: [
+          {
+            url: "https://bizwest.com/2026/01/15/kaen-teppan-and-sushi-longmont/",
+            title: "Kaen Teppan and Sushi",
+            article_title: "Kaen Teppan and Sushi to open in Longmont",
+            outlet: "BizWest",
+            summary:
+              "Teppan restaurant replacing Old Chicago at 18005 Industrial Circle.",
+            published_date: "2026-01-15",
+          },
+          {
+            url: "https://www.timescall.com/2026/02/01/longmont-teppan/",
+            title: "Kaen Teppan and Sushi",
+            takeaway:
+              "Liquor license 03-264008 issued to Table 18005 LLC ahead of opening.",
+            published_date: "2026-02-01",
+          },
+          {
+            url: "https://data.colorado.gov/resource/8q3a-xyz1.json",
+            title: "Kaen Teppan and Sushi",
+            note: "Liquor license JSON dump",
+          },
+        ],
+      },
+    },
+  },
+};
+
 function PanelPreview({ fixture }: { fixture: Fixture }) {
   const restaurant = fixture.restaurant;
   const allPeople = useMemo(() => collectAllPeople(restaurant), [restaurant]);
@@ -108,7 +154,7 @@ export default function DetailPanelPreviewPage() {
       </div>
 
       <div className="flex items-start gap-10 overflow-x-auto pb-8">
-        {fixtures.map((fixture) => (
+        {[KAEN_PRESS_FIXTURE, ...fixtures].map((fixture) => (
           <PanelPreview key={fixture.key} fixture={fixture} />
         ))}
       </div>

@@ -4026,7 +4026,10 @@ function SocialPostHeader({
   const iconAlt = kind === "instagram" ? "Instagram" : brand?.label ?? resolvedSource ?? "";
   const defaultActionLabel =
     kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
-  const meta = [resolvedSource, date ? formatDate(date) : null].filter(Boolean);
+  const meta = [
+    resolvedSource && resolvedSource !== title ? resolvedSource : null,
+    date ? formatDate(date) : null,
+  ].filter(Boolean);
   const headerLink = actionUrl
     ? {
         url: actionUrl,
