@@ -3606,7 +3606,8 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
       (source) =>
         !isWhatsOpeningUrl(source.url) &&
         !isWhatsOpeningSourceValue(source.outlet) &&
-        !isWhatsOpeningSourceValue(source.sourceType)
+        !isWhatsOpeningSourceValue(source.sourceType) &&
+        !isGovOpenDataPressUrl(source.url)
     ),
   };
 }

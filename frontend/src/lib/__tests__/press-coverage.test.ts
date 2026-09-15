@@ -169,6 +169,27 @@ describe("presentPressArticles", () => {
     assert.ok(rows[0].faviconSrc?.includes("ocregister.com"));
   });
 
+  test("uses a stored favicon and real headline from the backfill contract", () => {
+    const rows = presentPressArticles(
+      {
+        articles: [
+          {
+            url: "https://bizwest.com/2026/01/15/kaen-teppan-longmont/",
+            title: "Longmont teppan house set for Industrial Circle",
+            summary: "Rebuild of the Old Chicago pad; liquor already issued.",
+            favicon: "https://bizwest.com/favicon.ico",
+            domain: "bizwest.com",
+          },
+        ],
+      },
+      LEAD
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].title, "Longmont teppan house set for Industrial Circle");
+    assert.equal(rows[0].faviconSrc, "https://bizwest.com/favicon.ico");
+    assert.match(rows[0].summary ?? "", /Old Chicago/);
+  });
+
   test("uses parent article_title/summary when a child row only has a url", () => {
     const rows = presentPressArticles(
       {
