@@ -31,7 +31,6 @@ import {
   isWhatsOpeningPayload,
   isWhatsOpeningSourceValue,
   isWhatsOpeningUrl,
-  rejectWhatsOpeningItems,
 } from "@/lib/whatsopening-source";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -53,6 +52,12 @@ import {
   faviconUrlForHost,
   isGenericArticleSourceLabel,
 } from "@/lib/article-source";
+import {
+  isGovOpenDataPressItem,
+  isGovOpenDataPressUrl,
+  presentPressArticles,
+  pressArticleTitle,
+} from "@/lib/press-coverage";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
 import {
@@ -1615,6 +1620,10 @@ const EDITORIAL_EVIDENCE_KEYS: ReadonlySet<string> = new Set([
   "manual_audit",
   "instagram_analysis",
   "instagram_community_feed",
+  // Dedicated press rows own this key: articles[], a top-level url/title
+  // object, or several merged rows. A bucketed dump beside them restates the
+  // restaurant name on every line (Kaen Teppan and Sushi).
+  "press_coverage",
   // `web_presence` carries `results[]` — raw search hits whose snippets are
   // scraped page markdown. The generic fallback renders one card per hit, so
   // whenever the hand-written card draws nothing (no site, no socials, or its
@@ -1694,13 +1703,16 @@ function normalizeBucketedRecord(
 
   const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
   const facts = officialFacts(record);
+  if (bucket === "press_media" && isGovOpenDataPressItem(record)) return null;
   const headline =
-    lookupAlias(fields, aliases.headline) ??
-    official?.dba ??
-    official?.entity ??
-    facts.dba ??
-    facts.entity ??
-    null;
+    bucket === "press_media"
+      ? pressArticleTitle(record, leadName)
+      : lookupAlias(fields, aliases.headline) ??
+        official?.dba ??
+        official?.entity ??
+        facts.dba ??
+        facts.entity ??
+        null;
   const identifier =
     official?.licenseNumber ??
     facts.identifier ??
@@ -3594,7 +3606,8 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
       (source) =>
         !isWhatsOpeningUrl(source.url) &&
         !isWhatsOpeningSourceValue(source.outlet) &&
-        !isWhatsOpeningSourceValue(source.sourceType)
+        !isWhatsOpeningSourceValue(source.sourceType) &&
+        !isGovOpenDataPressUrl(source.url)
     ),
   };
 }
@@ -3621,16 +3634,24 @@ function HeaderIconLink({
   iconClassName: string;
   imageClassName?: string;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(iconSrc) && failedSrc !== iconSrc;
   const content = (
     <>
-      {iconSrc ? (
-        <Image
+      {showImage ? (
+        // Favicons are tiny third-party marks. A blocked/missing file must
+        // fall back to the source glyph — Next/Image's broken-image frame
+        // is the generic mountain placeholder on the Kaen press rows.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
           src={iconSrc}
           alt={iconAlt}
           width={16}
           height={16}
-          unoptimized
           className={imageClassName}
+          onError={() => {
+            if (iconSrc) setFailedSrc(iconSrc);
+          }}
         />
       ) : Icon ? (
         <Icon className={iconClassName} />
@@ -3966,6 +3987,7 @@ function SocialPostHeader({
   date,
   actionUrl,
   actionLabel,
+  faviconSrc,
 }: {
   kind: SocialPostKind;
   title: string;
@@ -3975,6 +3997,7 @@ function SocialPostHeader({
   date?: string | null;
   actionUrl?: string | null;
   actionLabel?: string;
+  faviconSrc?: string | null;
 }) {
   // Runtime payloads can carry kinds this build has never heard of; a missing
   // theme must degrade to the press styling, not throw `undefined.icon` and
@@ -3995,7 +4018,8 @@ function SocialPostHeader({
         }) || source;
   const urlBrand = kind === "instagram" ? null : brandForUrl(actionUrl);
   const brand = isSquareBrand(urlBrand) ? urlBrand : null;
-  const hostFavicon = kind === "instagram" ? null : faviconUrlForArticle(actionUrl);
+  const hostFavicon =
+    kind === "instagram" ? null : faviconSrc || faviconUrlForArticle(actionUrl);
   const iconSrc =
     kind === "instagram"
       ? "/icons/Instagram_icon.webp"
@@ -4003,7 +4027,10 @@ function SocialPostHeader({
   const iconAlt = kind === "instagram" ? "Instagram" : brand?.label ?? resolvedSource ?? "";
   const defaultActionLabel =
     kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
-  const meta = [resolvedSource, date ? formatDate(date) : null].filter(Boolean);
+  const meta = [
+    resolvedSource && resolvedSource !== title ? resolvedSource : null,
+    date ? formatDate(date) : null,
+  ].filter(Boolean);
   const headerLink = actionUrl
     ? {
         url: actionUrl,
@@ -4783,15 +4810,33 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- Press Coverage ---
-  // press_coverage evidence is keyed by `articles[]` and contains rich, hand-
-  // structured fields (concept_summary, key_quotes, anticipated_opening,
-  // operator_name, design_details). These are the strongest qualitative signals
-  // for a lead — render them prominently with their headline image when present.
+  // press_coverage is a single object, an `articles[]` bundle, or several
+  // merged rows. Title + takeaway + favicon come from presentPressArticles
+  // so a restaurant-name title and a liquor Socrata URL never ship.
   const pressCoverage = evidence?.press_coverage;
+  const leadName = firstDisplayValue(restaurant.restaurant_name);
 
-  // Prefer the normalized contract — one card per article, written by
-  // press_extraction.py via attach_normalized.
-  const pressCoverageNormalized = readNormalizedCards(pressCoverage);
+  const pressCoverageNormalized = (
+    Array.isArray(pressCoverage)
+      ? pressCoverage.flatMap((item: unknown) => readNormalizedCards(item))
+      : readNormalizedCards(pressCoverage)
+  )
+    .filter((card) => !isGovOpenDataPressUrl(card.post_url))
+    .map((card) => {
+      const title =
+        pressArticleTitle(
+          { title: card.title, article_title: card.title, url: card.post_url },
+          leadName
+        ) ??
+        articleSourceLabel({
+          url: card.post_url,
+          publication: card.source?.publication,
+          publisher: card.source?.publisher,
+          feedSource: card.source?.feed_source,
+        }) ??
+        card.title;
+      return { ...card, title };
+    });
   if (pressCoverageNormalized.length > 0) {
     cards.push({
       type: "press_coverage",
@@ -4824,162 +4869,88 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
-  const pressCoverageArticles: any[] = pressCoverageNormalized.length > 0
-    ? []
-    : rejectWhatsOpeningItems(
-        Array.isArray(pressCoverage?.articles) ? pressCoverage.articles : []
-      );
-  if (pressCoverageArticles.length > 0) {
-    const sortedArticles = [...pressCoverageArticles].sort((a, b) => {
-      const ta = a?.published_date ? new Date(a.published_date).getTime() : 0;
-      const tb = b?.published_date ? new Date(b.published_date).getTime() : 0;
-      return tb - ta;
-    });
-    const latestDate = sortedArticles[0]?.published_date ?? null;
+  const pressArticles =
+    pressCoverageNormalized.length > 0
+      ? []
+      : presentPressArticles(pressCoverage, leadName).sort((a, b) => {
+          const ta = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
+          const tb = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+          return tb - ta;
+        });
+  if (pressArticles.length > 0) {
+    const latestDate = pressArticles[0]?.publishedAt ?? null;
     cards.push({
       type: "press_coverage",
       date: latestDate,
       sortOrder: 0,
       render: () => (
-        <div key="press-coverage" className="space-y-2.5">
-          {sortedArticles.length > 1 && (
+        <div key="press-coverage" className="space-y-2">
+          {pressArticles.length > 1 && (
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
                 Press coverage
               </span>
               <span className="text-[10px] text-slate-500">
-                {sortedArticles.length} articles
+                {pressArticles.length} articles
               </span>
             </div>
           )}
-          <div className="space-y-2.5">
-            {sortedArticles.map((article: any, idx: number) => {
-              const url = typeof article.url === "string" ? article.url : null;
-              const title = typeof article.title === "string" ? article.title : null;
-              const publication =
-                articlePublicationName(article.publication, article.publisher) ??
-                null;
-              const summary = typeof article.concept_summary === "string"
-                ? article.concept_summary
+          <div className="space-y-1.5">
+            {pressArticles.map((article, idx) => {
+              const raw = article.raw;
+              const operator =
+                typeof raw.operator_name === "string" ? raw.operator_name : null;
+              const anticipatedOpening =
+                typeof raw.anticipated_opening === "string"
+                  ? raw.anticipated_opening
+                  : typeof raw.opening_date === "string"
+                    ? raw.opening_date
+                    : null;
+              const keyQuote = Array.isArray(raw.key_quotes)
+                ? raw.key_quotes.find((s: unknown) => typeof s === "string" && (s as string).trim())
                 : null;
-              const operator = typeof article.operator_name === "string"
-                ? article.operator_name
-                : null;
-              const anticipatedOpening = typeof article.anticipated_opening === "string"
-                ? article.anticipated_opening
-                : null;
-              const designDetails = typeof article.design_details === "string"
-                ? article.design_details
-                : null;
-              const investmentIndicators: string[] = Array.isArray(article.investment_indicators)
-                ? article.investment_indicators
-                    .filter((s: unknown) => typeof s === "string" && (s as string).trim().length > 0)
-                    .slice(0, 1)
-                : [];
-              const menuThemes: string[] = Array.isArray(article.menu_themes)
-                ? article.menu_themes
-                    .filter((s: unknown) => typeof s === "string" && (s as string).trim().length > 0)
-                    .slice(0, 3)
-                : [];
-              const keyQuotes: string[] = Array.isArray(article.key_quotes)
-                ? article.key_quotes.filter((s: unknown) => typeof s === "string").slice(0, 1)
-                : [];
-              const heroImage =
-                Array.isArray(article.ingested_images)
-                  ? (article.ingested_images.find((img: any) => img?.is_hero) ??
-                     article.ingested_images.find((img: any) => img?.public_url))
-                  : null;
+              const sourceMeta = [article.publication, article.host].find(
+                (value) => value && value !== article.title
+              ) ?? null;
 
               return (
                 <div
                   key={`press-article-${idx}`}
-                  className="space-y-2 rounded-md border border-emerald-100 bg-white/70 p-2.5"
+                  className="rounded-md border border-emerald-100 bg-white/70 px-2.5 py-2"
                 >
                   <SocialPostHeader
                     kind="press"
-                    title={title ?? publication ?? "Press article"}
-                    source={publication}
-                    date={article.published_date}
-                    actionUrl={url}
+                    title={article.title}
+                    source={sourceMeta}
+                    date={article.publishedAt}
+                    actionUrl={article.url}
+                    faviconSrc={article.faviconSrc}
                   />
-
-                  <div
-                    className={cn(
-                      "gap-2",
-                      heroImage?.public_url
-                        ? "grid grid-cols-[88px_minmax(0,1fr)] items-start"
-                        : "block",
-                    )}
-                  >
-                    {heroImage?.public_url && (
-                      <a
-                        href={url ?? heroImage.public_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block aspect-square overflow-hidden rounded-lg border border-emerald-100 bg-emerald-50"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={heroImage.public_url}
-                          alt={typeof heroImage.alt === "string" ? heroImage.alt : title ?? "Press image"}
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                        />
-                      </a>
-                    )}
-
-                    <div className="min-w-0 space-y-1">
-                      {summary && (
-                        <p className="text-[11px] leading-relaxed text-slate-700 line-clamp-2">
-                          {summary}
-                        </p>
-                      )}
-                      {keyQuotes.length > 0 && (
-                        <blockquote className="border-l-2 border-emerald-300 pl-2 text-[11px] italic text-slate-600 line-clamp-2">
-                          &ldquo;{keyQuotes[0]}&rdquo;
-                        </blockquote>
-                      )}
-                    </div>
-                  </div>
-
-                  {(operator || anticipatedOpening || menuThemes.length > 0 || investmentIndicators.length > 0) && (
-                    <div className="flex flex-wrap gap-1">
+                  {article.summary && (
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-slate-600">
+                      {article.summary}
+                    </p>
+                  )}
+                  {typeof keyQuote === "string" && (
+                    <blockquote className="mt-1 line-clamp-2 border-l-2 border-emerald-300 pl-2 text-[11px] italic text-slate-600">
+                      &ldquo;{keyQuote}&rdquo;
+                    </blockquote>
+                  )}
+                  {(operator || anticipatedOpening) && (
+                    <div className="mt-1 flex flex-wrap gap-1">
                       {operator && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700 max-w-[160px]">
+                        <span className="inline-flex max-w-[160px] items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700">
                           <User className="h-2.5 w-2.5 shrink-0" />
                           <span className="truncate">{operator}</span>
                         </span>
                       )}
                       {anticipatedOpening && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-700 border border-indigo-100">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-700">
                           <Calendar className="h-2.5 w-2.5" />
                           Opens {anticipatedOpening}
                         </span>
                       )}
-                      {menuThemes.map((theme) => (
-                        <span
-                          key={`menu-${theme}`}
-                          className="inline-flex items-center rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700 border border-emerald-100"
-                        >
-                          {theme}
-                        </span>
-                      ))}
-                      {investmentIndicators.map((ind) => (
-                        <span
-                          key={`inv-${ind}`}
-                          className="inline-flex items-center rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700 border border-amber-100 max-w-[160px]"
-                          title={ind}
-                        >
-                          <span className="truncate">{ind}</span>
-                        </span>
-                      ))}
                     </div>
-                  )}
-
-                  {designDetails && (
-                    <p className="text-[10px] text-slate-500 leading-relaxed line-clamp-2">
-                      {designDetails}
-                    </p>
                   )}
                 </div>
               );

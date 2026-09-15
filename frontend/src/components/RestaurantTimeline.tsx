@@ -28,6 +28,7 @@ import {
   articlePublicationName,
   articleSourcePresentation,
 } from "@/lib/article-source";
+import { presentPressArticles } from "@/lib/press-coverage";
 import { socialPlatformForUrl, socialUrlKind } from "@/lib/social-links";
 import {
   buildTimelineDetail,
@@ -1076,26 +1077,19 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       });
   }
 
-  // Press coverage — render each article on the timeline by its publish date.
-  // Source: press_coverage evidence row's `articles` array.
+  // Press coverage — one timeline event per presented article (gov open-data
+  // and restaurant-name-only titles are already filtered).
   const pressCoverage = (restaurant.evidence as any)?.press_coverage;
-  const pressArticles: any[] = Array.isArray(pressCoverage?.articles)
-    ? pressCoverage.articles
-    : [];
-  pressArticles
-    .filter((a) => a?.source_event_date || a?.published_date)
-    .filter((a) => !isWhatsOpeningPayload(a))
+  presentPressArticles(pressCoverage, restaurant.restaurant_name)
+    .filter((article) => article.publishedAt)
     .slice(0, 4)
     .forEach((article, idx) => {
-      const publishedDate = article.source_event_date || article.published_date;
+      const publishedDate = article.publishedAt as string;
       const ts = new Date(publishedDate).getTime();
       const publication =
-        articlePublicationName(article.publication, article.publisher) ?? null;
-      // Some press_coverage rows actually point at social URLs — show them
-      // as what the reader will find behind the link, not as press. Only
-      // post/story paths get the "Post" label; a profile link is just the
-      // platform.
-      const articleUrl = typeof article.url === "string" ? article.url : undefined;
+        articlePublicationName(article.raw.publication, article.raw.publisher) ??
+        article.publication;
+      const articleUrl = article.url ?? undefined;
       const socialPlatform = socialPlatformForUrl(articleUrl);
       const socialKind = socialPlatform
         ? socialUrlKind(socialPlatform, articleUrl)
@@ -1109,9 +1103,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const source = articleSourcePresentation({
         url: articleUrl,
         publication,
-        publisher: typeof article.publisher === "string" ? article.publisher : undefined,
-        feedSource: typeof article.feed_source === "string" ? article.feed_source : undefined,
-        outlet: typeof article.outlet === "string" ? article.outlet : undefined,
+        publisher: typeof article.raw.publisher === "string" ? article.raw.publisher : undefined,
+        feedSource: typeof article.raw.feed_source === "string" ? article.raw.feed_source : undefined,
+        outlet: typeof article.raw.outlet === "string" ? article.raw.outlet : undefined,
         fallback: "Press",
       });
       events.push({
@@ -1122,13 +1116,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
             : platformName
           : source.label || "Press",
         date: formatTimelineDate(publishedDate),
-        detail: publication
-          ? article.title
-            ? `${publication} · ${article.title}`
-            : publication
-          : article.title,
+        detail: article.title,
         icon: socialPlatform === "instagram" ? Instagram : Newspaper,
-        faviconSrc: socialPlatform ? undefined : source.faviconSrc ?? undefined,
+        faviconSrc: socialPlatform ? undefined : article.faviconSrc ?? source.faviconSrc ?? undefined,
         status: ts <= now ? "completed" : "upcoming",
         href: source.href ?? articleUrl,
       });
@@ -1296,18 +1286,19 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     return s === "ACTIVE";
   });
 
-  const pressCoverageForOpen = (restaurant.evidence as any)?.press_coverage?.articles;
-  const hasPastGrandOpeningPress: boolean =
-    Array.isArray(pressCoverageForOpen) &&
-    pressCoverageForOpen.some((a: any) => {
-      const text = `${a?.title ?? ""} ${a?.concept_summary ?? ""}`.toLowerCase();
-      const mentionsOpening = /\b(now open|grand opening|just opened|recently opened|opens? today)\b/.test(
-        text,
-      );
-      const dateStr = a?.published_date;
-      const dateOk = dateStr ? new Date(dateStr).getTime() <= now : false;
-      return mentionsOpening && dateOk;
-    });
+  const hasPastGrandOpeningPress: boolean = presentPressArticles(
+    (restaurant.evidence as any)?.press_coverage,
+    restaurant.restaurant_name
+  ).some((article) => {
+    const text = `${article.title} ${article.summary ?? ""}`.toLowerCase();
+    const mentionsOpening = /\b(now open|grand opening|just opened|recently opened|opens? today)\b/.test(
+      text
+    );
+    const dateOk = article.publishedAt
+      ? new Date(article.publishedAt).getTime() <= now
+      : false;
+    return mentionsOpening && dateOk;
+  });
 
   const hasVerifiedOpenSignal =
     hasInspectionAtAddress ||
@@ -1515,10 +1506,13 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                       className="h-4 w-4 object-contain"
                       loading="lazy"
                       decoding="async"
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                        event.currentTarget.nextElementSibling?.classList.remove("hidden");
+                      }}
                     />
-                  ) : (
-                    <Icon className="h-4 w-4" />
-                  )}
+                  ) : null}
+                  <Icon className={event.faviconSrc ? "hidden h-4 w-4" : "h-4 w-4"} />
                 </div>
 
                 <div className="min-w-0 flex-1 pt-0.5">

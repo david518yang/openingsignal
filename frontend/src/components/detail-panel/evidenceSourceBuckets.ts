@@ -545,9 +545,9 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     actorLabel: "Listed by",
   },
   press_media: {
-    headline: ["article_title", "title", "headline", "name"],
+    headline: ["article_title", "title", "headline"],
     date: ["article_published_at", "published_at", "source_event_date", "fetched_at"],
-    description: [OPENING_SIGNAL, "summary", "snippet", "description", "narrative"],
+    description: [OPENING_SIGNAL, "summary", "takeaway", "note", "snippet", "description", "narrative"],
     actorLabel: "Published by",
   },
   social: {
