@@ -13,6 +13,11 @@ import { freshSalesforceFetch } from "@/lib/salesforce/fresh-fetch";
 import { proxyCrmBackend } from "@/lib/crm/backend";
 import { hubspotConfig, hubspotRecordUrl } from "./core";
 import { HubSpotService } from "./service";
+import {
+  parseHubSpotSettingsBody,
+  patchTouchesCredentials,
+  redactHubSpotSecret,
+} from "./settings";
 
 const createCrmClient = () => createServiceRoleClient(freshSalesforceFetch);
 const COOKIE = "os_hubspot_oauth";
@@ -22,6 +27,28 @@ function json(body: unknown, status = 200) {
     status,
     headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   });
+}
+
+/**
+ * FM-OS-199: the CRM backend must never echo `client_secret`. Re-serialize a
+ * JSON settings response with every secret key removed so the browser can
+ * only ever observe `client_secret_set`.
+ */
+async function redactSettingsResponse(
+  upstream: NextResponse,
+): Promise<NextResponse> {
+  const contentType = upstream.headers.get("content-type") || "";
+  if (!contentType.includes("json")) return upstream;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await upstream.text());
+  } catch {
+    return json(
+      { error: "HubSpot settings response was invalid.", code: "invalid_response" },
+      502,
+    );
+  }
+  return json(redactHubSpotSecret(parsed), upstream.status);
 }
 
 export async function handleHubSpot(
@@ -38,7 +65,8 @@ export async function handleHubSpot(
           : null;
   if (backendPath) {
     const proxied = await proxyCrmBackend(request.clone(), backendPath);
-    if (proxied) return proxied;
+    if (proxied)
+      return action === "settings" ? redactSettingsResponse(proxied) : proxied;
   }
   try {
     if (action === "callback") {
@@ -155,19 +183,32 @@ export async function handleHubSpot(
           "Only your team owner can change HubSpot settings.",
           403,
         );
-      let settingsBody: { static_list_id?: unknown };
+      let settingsBody: unknown;
       try {
         settingsBody = await request.json();
       } catch {
         throw new CrmError("invalid_request", "Provide HubSpot settings.");
       }
-      const listId = settingsBody.static_list_id;
-      if (listId != null && typeof listId !== "string")
-        throw new CrmError("invalid_request", "static_list_id must be a string.");
-      // Stub: accepted and ignored on export (BE #802).
+      const parsed = parseHubSpotSettingsBody(settingsBody);
+      if ("error" in parsed) throw new CrmError("invalid_request", parsed.error);
+      // FM-OS-199: app credentials live only in the CRM backend (encrypted at
+      // rest via CRM_TOKEN_ENCRYPTION_KEY). The local adapter has no safe
+      // place for them, so it refuses rather than storing or echoing a secret.
+      if (patchTouchesCredentials(parsed.patch))
+        throw new CrmError(
+          "crm_backend_required",
+          "HubSpot app credentials are stored by the CRM backend. Configure CRM_BACKEND_URL to save them.",
+          503,
+        );
+      // Stub: static_list_id accepted and ignored on export (BE #802).
       return json({
-        ok: true,
-        static_list_id: typeof listId === "string" && listId ? listId : null,
+        settings: {
+          client_id: null,
+          client_secret_set: false,
+          redirect_uri: null,
+          static_list_id: parsed.patch.static_list_id ?? null,
+          source: null,
+        },
       });
     }
     let body;
