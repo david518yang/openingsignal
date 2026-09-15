@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
 const FORWARDED = ["authorization", "cookie", "content-type", "accept"] as const;
 
@@ -39,15 +39,16 @@ export function rewriteUpstreamCookie(cookie: string): string {
     .join("; ");
 }
 
+/** Forwards a cloned Fetch `Request` — `clone()` is not a `NextRequest`. */
 export async function proxyCrmBackend(
-  request: NextRequest,
+  request: Request,
   pathname: string,
   options?: { search?: string },
 ): Promise<NextResponse | null> {
   const origin = crmBackendOrigin();
   if (!origin) return null;
   const url = new URL(pathname, origin);
-  url.search = options?.search ?? request.nextUrl.search;
+  url.search = options?.search ?? new URL(request.url).search;
   const headers = new Headers();
   for (const name of FORWARDED) {
     const value = request.headers.get(name);
