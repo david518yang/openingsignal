@@ -1,0 +1,514 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { hash, pkce, pilotAllows } from "@/lib/salesforce/core";
+import type { TeamContext } from "@/lib/salesforce/service";
+import type { ExportRow, SupabaseStore } from "@/lib/salesforce/store";
+import {
+  contactCompanyPayload,
+  CrmError,
+  decryptHubSpot,
+  encryptHubSpot,
+  HUBSPOT_SCOPES,
+  hubspotRecordUrl,
+  type HubSpotConfig,
+} from "./core";
+import { HubSpotClient, type HubSpotTokens } from "./client";
+
+const event = (name: string, fields: Record<string, unknown>) =>
+  console.info(name, fields);
+const noConnection = () =>
+  new CrmError(
+    "no_connection",
+    "Connect HubSpot before exporting leads.",
+    409,
+  );
+
+export class HubSpotService {
+  constructor(
+    private store: SupabaseStore,
+    private settings: HubSpotConfig,
+    private client = new HubSpotClient(settings),
+  ) {}
+  async connect(context: TeamContext) {
+    if (!context.canManage)
+      throw new CrmError(
+        "forbidden",
+        "Only your team owner can connect HubSpot.",
+        403,
+      );
+    const state = randomBytes(32).toString("base64url"),
+      browser = randomBytes(32).toString("base64url"),
+      proof = pkce();
+    await this.store.putState({
+      state_hash: hash(state),
+      team_id: context.teamId,
+      user_id: context.userId,
+      browser_hash: hash(browser),
+      verifier_encrypted: encryptHubSpot(
+        proof.verifier,
+        this.settings.encryptionKey,
+        context.teamId,
+      ),
+      expires_at: new Date(Date.now() + 600000).toISOString(),
+    });
+    const url = new URL(this.settings.authorizeUrl);
+    url.search = new URLSearchParams({
+      client_id: this.settings.clientId,
+      redirect_uri: this.settings.redirectUri,
+      scope: HUBSPOT_SCOPES,
+      state,
+      code_challenge: proof.challenge,
+      code_challenge_method: "S256",
+    }).toString();
+    event("hubspot_connection_started", { teamId: context.teamId });
+    return { authorizationUrl: url.href, browser };
+  }
+  async callback(
+    state: string | null,
+    browser: string | undefined,
+    code: string | null,
+    denied: boolean,
+  ) {
+    if (!state || !browser || state.length > 128 || browser.length > 128)
+      throw new CrmError(
+        "invalid_state",
+        "HubSpot connection expired. Please connect again.",
+      );
+    const saved = await this.store.consumeState(hash(state), hash(browser));
+    if (!saved)
+      throw new CrmError(
+        "invalid_state",
+        "HubSpot connection expired. Please connect again.",
+      );
+    if (!pilotAllows(this.settings.pilot, saved.user_id, saved.team_id))
+      throw new CrmError(
+        "feature_unavailable",
+        "HubSpot is available only to configured pilot admins.",
+        403,
+      );
+    if (!(await this.store.owner(saved.team_id, saved.user_id)))
+      throw new CrmError(
+        "forbidden",
+        "Only your team owner can connect HubSpot.",
+        403,
+      );
+    if (denied || !code || code.length > 4096)
+      throw new CrmError(
+        "authorization_denied",
+        "HubSpot authorization was not completed.",
+      );
+    const tokens = await this.client.exchange(
+      code,
+      decryptHubSpot(
+        saved.verifier_encrypted,
+        this.settings.encryptionKey,
+        saved.team_id,
+      ),
+    );
+    if (!tokens.refresh_token)
+      throw new CrmError(
+        "missing_refresh_token",
+        "Enable HubSpot refresh token access, then reconnect.",
+      );
+    const identity = await this.client.identity(tokens.access_token);
+    const existing = await this.store.providerConnection(saved.team_id, "hubspot");
+    const patch = {
+      provider: "hubspot" as const,
+      hubspot_portal_id: identity.portalId,
+      hubspot_user_id: identity.userId,
+      salesforce_org_id: null,
+      salesforce_user_id: null,
+      instance_url: this.settings.apiBase,
+      access_token_encrypted: encryptHubSpot(
+        tokens.access_token,
+        this.settings.encryptionKey,
+        saved.team_id,
+      ),
+      refresh_token_encrypted: encryptHubSpot(
+        tokens.refresh_token,
+        this.settings.encryptionKey,
+        saved.team_id,
+      ),
+      scopes: HUBSPOT_SCOPES,
+      connected_by_user_id: saved.user_id,
+      status: "connected" as const,
+    };
+    if (existing) {
+      const operationId = randomUUID();
+      const locked = await this.store.lockProvider(
+        saved.team_id,
+        "hubspot",
+        operationId,
+      );
+      if (!locked)
+        throw new CrmError(
+          "busy",
+          "HubSpot is busy exporting. Please reconnect after it finishes.",
+          409,
+        );
+      try {
+        if (locked.hubspot_portal_id && locked.hubspot_portal_id !== identity.portalId)
+          throw new CrmError(
+            "different_hubspot_portal",
+            "Reconnect the same HubSpot portal to preserve export history. Contact support to change portals.",
+            409,
+          );
+        await this.store.updateConnection(locked, patch);
+      } finally {
+        await this.store.release(locked.id, operationId);
+      }
+    } else {
+      await this.store.insertConnection({
+        id: randomUUID(),
+        team_id: saved.team_id,
+        ...patch,
+      });
+    }
+    event("hubspot_connection_succeeded", {
+      teamId: saved.team_id,
+      hubspotPortalId: identity.portalId,
+    });
+    await this.store.activateIfIdle(saved.team_id, "hubspot", saved.user_id);
+  }
+  async disconnect(context: TeamContext) {
+    if (!context.canManage)
+      throw new CrmError(
+        "forbidden",
+        "Only your team owner can disconnect HubSpot.",
+        403,
+      );
+    if (!(await this.store.providerConnection(context.teamId, "hubspot"))) return;
+    const operationId = randomUUID();
+    const connection = await this.store.lockProvider(
+      context.teamId,
+      "hubspot",
+      operationId,
+    );
+    if (!connection)
+      throw new CrmError(
+        "busy",
+        "HubSpot is busy exporting. Try disconnecting after it finishes.",
+        409,
+      );
+    try {
+      await this.store.updateConnection(connection, {
+        status: "disconnected",
+        access_token_encrypted: null,
+        refresh_token_encrypted: null,
+      });
+      const settings = await this.store.settings(context.teamId);
+      if (settings.active_provider === "hubspot")
+        await this.store.setActive(context.teamId, null, context.userId);
+    } finally {
+      await this.store.release(connection.id, operationId);
+    }
+  }
+  async export(
+    context: TeamContext,
+    lead: Record<string, unknown>,
+    options?: { listId?: string },
+  ) {
+    const leadId = String(lead.id);
+    const initial = await this.store.providerConnection(context.teamId, "hubspot");
+    if (!initial) throw noConnection();
+    const prior = await this.store.exported(context.teamId, initial.id, leadId);
+    if (prior && prior.status !== "failed") {
+      event("hubspot_export_already_exists", {
+        teamId: context.teamId,
+        leadId,
+      });
+      return {
+        status: prior.status,
+        provider: "hubspot" as const,
+        alreadyExported: prior.status === "exported",
+        ...(prior.status === "exported"
+          ? {
+              recordId: prior.external_record_id,
+              recordUrl: hubspotRecordUrl(
+                initial.hubspot_portal_id || "",
+                prior.external_record_id || "",
+              ),
+            }
+          : {}),
+      };
+    }
+    if (initial.status === "disconnected") throw noConnection();
+    if (initial.status === "reconnect_required")
+      throw new CrmError(
+        "reconnect_required",
+        "HubSpot authorization expired. Reconnect HubSpot.",
+        409,
+      );
+    // TODO(FM-OS-194-BE): optional static list membership. FE may send listId;
+    // default export is Contact + Company upsert only.
+    if (options?.listId)
+      event("hubspot_export_list_stub", {
+        teamId: context.teamId,
+        leadId,
+        listId: options.listId,
+      });
+    const payload = contactCompanyPayload(lead);
+    const operationId = randomUUID();
+    const connection = await this.store.lockProvider(
+      context.teamId,
+      "hubspot",
+      operationId,
+    );
+    if (!connection)
+      throw new CrmError(
+        "busy",
+        "HubSpot is processing another request. Please try again shortly.",
+        409,
+      );
+    try {
+      if (
+        connection.status !== "connected" ||
+        !connection.access_token_encrypted ||
+        !connection.refresh_token_encrypted
+      )
+        throw noConnection();
+      const session = {
+        accessToken: decryptHubSpot(
+          connection.access_token_encrypted,
+          this.settings.encryptionKey,
+          context.teamId,
+        ),
+        refreshToken: decryptHubSpot(
+          connection.refresh_token_encrypted,
+          this.settings.encryptionKey,
+          context.teamId,
+        ),
+      };
+      const row: ExportRow = {
+        id: randomUUID(),
+        team_id: context.teamId,
+        crm_connection_id: connection.id,
+        opening_signal_lead_id: leadId,
+        exported_by_user_id: context.userId,
+        status: "pending",
+        provider: "hubspot",
+        external_object_type: "Contact",
+      };
+      if (!(await this.store.reserve(row)))
+        return {
+          ok: false as const,
+          provider: "hubspot" as const,
+          status: "pending" as const,
+          export_id: row.id,
+          alreadyExported: false,
+        };
+      event("hubspot_export_started", {
+        teamId: context.teamId,
+        leadId,
+        hubspotPortalId: connection.hubspot_portal_id,
+      });
+      const persist = async (tokens: HubSpotTokens) => {
+        await this.store.updateConnection(connection, {
+          access_token_encrypted: encryptHubSpot(
+            tokens.access_token,
+            this.settings.encryptionKey,
+            context.teamId,
+          ),
+          ...(tokens.refresh_token
+            ? {
+                refresh_token_encrypted: encryptHubSpot(
+                  tokens.refresh_token,
+                  this.settings.encryptionKey,
+                  context.teamId,
+                ),
+              }
+            : {}),
+        });
+      };
+      try {
+        const companyId = await this.upsertCompany(session, payload.company, persist);
+        const contactId = await this.upsertContact(
+          session,
+          payload.contact,
+          companyId,
+          persist,
+        );
+        await this.store.finish(row, {
+          status: "exported",
+          external_record_id: contactId,
+          external_instance_url: `https://app.hubspot.com/contacts/${connection.hubspot_portal_id}`,
+        });
+        event("hubspot_export_succeeded", {
+          teamId: context.teamId,
+          leadId,
+          recordId: contactId,
+        });
+        return {
+          ok: true as const,
+          provider: "hubspot" as const,
+          status: "exported" as const,
+          export_id: row.id,
+          company_id: companyId,
+          contact_id: contactId,
+          alreadyExported: false,
+          recordId: contactId,
+          recordUrl: hubspotRecordUrl(connection.hubspot_portal_id || "", contactId),
+        };
+      } catch (error) {
+        const known = error instanceof CrmError;
+        const safeRetry =
+          known &&
+          ["hubspot_validation", "reconnect_required"].includes(error.code);
+        await this.store.finish(row, {
+          status: safeRetry ? "failed" : "uncertain",
+          error_code: known ? error.code : "export_uncertain",
+        });
+        if (known && error.code === "reconnect_required")
+          await this.store.updateConnection(connection, {
+            status: "reconnect_required",
+          });
+        event("hubspot_export_failed", {
+          teamId: context.teamId,
+          leadId,
+          code: known ? error.code : "export_uncertain",
+        });
+        if (!safeRetry)
+          return { status: "uncertain" as const, provider: "hubspot" as const, alreadyExported: false };
+        throw error;
+      }
+    } finally {
+      await this.store.release(connection.id, operationId);
+    }
+  }
+  private async upsertCompany(
+    session: { accessToken: string; refreshToken: string },
+    properties: Record<string, string>,
+    persist: (tokens: HubSpotTokens) => Promise<void>,
+  ) {
+    const found = await this.search(
+      session,
+      "companies",
+      "name",
+      properties.name,
+      persist,
+    );
+    if (found) {
+      await this.patch(session, "companies", found, properties, persist);
+      return found;
+    }
+    return this.create(session, "companies", properties, persist);
+  }
+  private async upsertContact(
+    session: { accessToken: string; refreshToken: string },
+    properties: Record<string, string>,
+    companyId: string,
+    persist: (tokens: HubSpotTokens) => Promise<void>,
+  ) {
+    const found = properties.email
+      ? await this.search(session, "contacts", "email", properties.email, persist)
+      : null;
+    const contactId = found
+      ? (await this.patch(session, "contacts", found, properties, persist), found)
+      : await this.create(session, "contacts", properties, persist);
+    await this.associate(session, contactId, companyId, persist);
+    return contactId;
+  }
+  private async search(
+    session: { accessToken: string; refreshToken: string },
+    object: "companies" | "contacts",
+    property: string,
+    value: string,
+    persist: (tokens: HubSpotTokens) => Promise<void>,
+  ) {
+    const response = await this.client.api(
+      session,
+      `/crm/v3/objects/${object}/search`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          filterGroups: [
+            { filters: [{ propertyName: property, operator: "EQ", value }] },
+          ],
+          limit: 1,
+        }),
+      },
+      persist,
+    );
+    if (!response.ok) return null;
+    const body = (await response.json().catch(() => null)) as {
+      results?: Array<{ id?: string }>;
+    } | null;
+    return body?.results?.[0]?.id || null;
+  }
+  private async create(
+    session: { accessToken: string; refreshToken: string },
+    object: "companies" | "contacts",
+    properties: Record<string, string>,
+    persist: (tokens: HubSpotTokens) => Promise<void>,
+  ) {
+    const response = await this.client.api(
+      session,
+      `/crm/v3/objects/${object}`,
+      { method: "POST", body: JSON.stringify({ properties }) },
+      persist,
+    );
+    return this.readId(response, object, true);
+  }
+  private async patch(
+    session: { accessToken: string; refreshToken: string },
+    object: "companies" | "contacts",
+    id: string,
+    properties: Record<string, string>,
+    persist: (tokens: HubSpotTokens) => Promise<void>,
+  ) {
+    const response = await this.client.api(
+      session,
+      `/crm/v3/objects/${object}/${id}`,
+      { method: "PATCH", body: JSON.stringify({ properties }) },
+      persist,
+    );
+    await this.readId(response, object, false);
+  }
+  private async associate(
+    session: { accessToken: string; refreshToken: string },
+    contactId: string,
+    companyId: string,
+    persist: (tokens: HubSpotTokens) => Promise<void>,
+  ) {
+    const response = await this.client.api(
+      session,
+      `/crm/v4/objects/contacts/${contactId}/associations/default/companies/${companyId}`,
+      { method: "PUT" },
+      persist,
+    );
+    if (!response.ok && response.status !== 409)
+      throw new CrmError(
+        "hubspot_validation",
+        "HubSpot could not associate the contact with the company.",
+        422,
+      );
+  }
+  private async readId(
+    response: Response,
+    object: string,
+    required: boolean,
+  ) {
+    let body: { id?: string } | null = null;
+    try {
+      body = await response.json();
+    } catch {
+      throw new CrmError(
+        "export_uncertain",
+        "HubSpot returned an unreadable result. Check HubSpot before retrying.",
+        409,
+      );
+    }
+    if (response.ok && body?.id) return body.id;
+    if (!required && response.ok) return "";
+    if (response.status >= 400 && response.status < 500 && response.status !== 401)
+      throw new CrmError(
+        "hubspot_validation",
+        `HubSpot rejected this ${object.slice(0, -1)}. Check the connected portal's required fields.`,
+        422,
+      );
+    throw new CrmError(
+      "export_uncertain",
+      "HubSpot could not confirm this export. Check HubSpot before retrying.",
+      409,
+    );
+  }
+}

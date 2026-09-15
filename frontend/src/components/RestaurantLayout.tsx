@@ -2256,6 +2256,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       {detailPanelRestaurant ? (
         <RestaurantDetailPanel
           salesforceEligible={salesforceEligible}
+          crmEligible={salesforceEligible}
           restaurant={detailPanelRestaurant}
           isOpen={isDetailPanelOpen}
           onClose={() => {

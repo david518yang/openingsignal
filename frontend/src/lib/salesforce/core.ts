@@ -165,10 +165,15 @@ export function pkce() {
     challenge: createHash("sha256").update(verifier).digest("base64url"),
   };
 }
-export function encrypt(value: string, key: Buffer, teamId: string): string {
+export function encrypt(
+  value: string,
+  key: Buffer,
+  teamId: string,
+  namespace = "salesforce",
+): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
-  cipher.setAAD(Buffer.from(`salesforce:${teamId}`));
+  cipher.setAAD(Buffer.from(`${namespace}:${teamId}`));
   const encrypted = Buffer.concat([
     cipher.update(value, "utf8"),
     cipher.final(),
@@ -180,7 +185,12 @@ export function encrypt(value: string, key: Buffer, teamId: string): string {
     encrypted.toString("base64url"),
   ].join(".");
 }
-export function decrypt(value: string, key: Buffer, teamId: string): string {
+export function decrypt(
+  value: string,
+  key: Buffer,
+  teamId: string,
+  namespace = "salesforce",
+): string {
   try {
     const [version, iv, tag, body, extra] = value.split(".");
     if (version !== "v1" || !body || extra) throw new Error();
@@ -189,7 +199,7 @@ export function decrypt(value: string, key: Buffer, teamId: string): string {
       key,
       Buffer.from(iv, "base64url"),
     );
-    cipher.setAAD(Buffer.from(`salesforce:${teamId}`));
+    cipher.setAAD(Buffer.from(`${namespace}:${teamId}`));
     cipher.setAuthTag(Buffer.from(tag, "base64url"));
     return Buffer.concat([
       cipher.update(Buffer.from(body, "base64url")),
@@ -342,4 +352,37 @@ export function exportLeadId(body: unknown): string {
   )
     throw new CrmError("invalid_request", "Provide only a lead ID.");
   return (body as { leadId: string }).leadId;
+}
+
+function exportIdField(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+/**
+ * Unified CRM export. FE sends `{ leadId }` (Salesforce-identical).
+ * BE #802 also accepts `{ restaurant_id }`. Prefer leadId when both are present.
+ */
+export function parseCrmExportBody(body: unknown): {
+  leadId: string;
+  listId?: string;
+} {
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw new CrmError("invalid_request", "Provide a lead ID.");
+  const record = body as Record<string, unknown>;
+  if (
+    Object.keys(record).some(
+      (key) =>
+        key !== "leadId" && key !== "restaurant_id" && key !== "listId",
+    )
+  )
+    throw new CrmError("invalid_request", "Provide only a lead ID.");
+  const leadId =
+    exportIdField(record, "leadId") || exportIdField(record, "restaurant_id");
+  if (!leadId) throw new CrmError("invalid_request", "Provide a lead ID.");
+  const listId = exportIdField(record, "listId");
+  if (listId === undefined) return { leadId };
+  if (listId.length > 64)
+    throw new CrmError("invalid_request", "Provide a HubSpot list id.");
+  return { leadId, listId };
 }

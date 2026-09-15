@@ -12,7 +12,7 @@ import {
   type SalesforceConfig,
 } from "./core";
 import { SalesforceClient } from "./client";
-import type { Connection, ExportRow, Store } from "./store";
+import type { Connection, ExportRow, Store, SupabaseStore } from "./store";
 export type TeamContext = {
   teamId: string;
   userId: string;
@@ -195,6 +195,7 @@ export class SalesforceService {
       await this.store.insertConnection({
         id: randomUUID(),
         team_id: saved.team_id,
+        provider: "salesforce",
         ...patch,
       });
     }
@@ -202,6 +203,13 @@ export class SalesforceService {
       teamId: saved.team_id,
       salesforceOrgId: identity.orgId,
     });
+    if ("activateIfIdle" in this.store) {
+      await (this.store as SupabaseStore).activateIfIdle(
+        saved.team_id,
+        "salesforce",
+        saved.user_id,
+      );
+    }
   }
   async disconnect(context: TeamContext) {
     if (!context.canManage)
@@ -225,6 +233,12 @@ export class SalesforceService {
         access_token_encrypted: null,
         refresh_token_encrypted: null,
       });
+      if ("setActive" in this.store && "settings" in this.store) {
+        const crmStore = this.store as SupabaseStore;
+        const settings = await crmStore.settings(context.teamId);
+        if (settings.active_provider === "salesforce")
+          await crmStore.setActive(context.teamId, null, context.userId);
+      }
     } finally {
       await this.store.release(connection.id, operationId);
     }
