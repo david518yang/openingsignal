@@ -105,12 +105,9 @@ test("export target is BE /crm/export for HubSpot and FE /salesforce/export for 
   assert.equal(crmExportTarget(null), null);
 });
 
-test("HubSpot export body sends restaurant_id and lead_id aliases", () => {
-  assert.deepEqual(crmExportBody("lead-1"), {
-    leadId: "lead-1",
-    lead_id: "lead-1",
-    restaurant_id: "lead-1",
-  });
+test("HubSpot export body prefers Salesforce-shaped { leadId }", () => {
+  assert.deepEqual(crmExportBody("lead-1"), { leadId: "lead-1" });
+  assert.equal("restaurant_id" in crmExportBody("lead-1"), false);
 });
 
 test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () => {

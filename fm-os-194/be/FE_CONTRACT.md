@@ -4,12 +4,12 @@ Do not invent FE-only paths. Match this table exactly.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/integrations/crm` | Status both CRMs + `active` |
+| GET | `/api/integrations/crm` | Team-level status both CRMs + `active` (no `?leadId=`) |
 | POST | `/api/integrations/crm/active` | Body `{ active: "salesforce" \| "hubspot" \| "none" }` (not `{ provider }`) |
 | GET/POST | `/api/integrations/hubspot/connect` | PKCE start + callback |
 | POST | `/api/integrations/hubspot/disconnect` | |
 | PATCH | `/api/integrations/hubspot/settings` | `{ static_list_id }` stub (ignored on export) |
-| POST | `/api/integrations/crm/export` | Lead id (`restaurant_id` / `lead_id` / `leadId`) → HubSpot Company + Contact when `active=hubspot` |
+| POST | `/api/integrations/crm/export` | `{ leadId }` preferred (also accepts `restaurant_id`) → HubSpot Company + Contact when `active=hubspot` |
 
 Salesforce OAuth/export stay on the Vercel frontend (existing SF routes). BE refuses SF-active export with `salesforce_handled_by_frontend`.
 

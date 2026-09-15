@@ -19,13 +19,13 @@ Pilot gate is unchanged: `SALESFORCE_ADMIN_USER_IDS` + `SALESFORCE_PILOT_TEAM_ID
 
 | When | Method | Path | Body |
 | --- | --- | --- | --- |
-| Settings / Export status | GET | `/api/integrations/crm` | optional `?leadId=` |
+| Settings / Export status | GET | `/api/integrations/crm` | team-level; no `?leadId=` |
 | Enable / disable CRM | POST | `/api/integrations/crm/active` | `{ "active": "salesforce" \| "hubspot" \| "none" }` |
 | HubSpot Connect | GET | `/api/integrations/hubspot/connect` | none → `{ authorizationUrl }` |
 | HubSpot OAuth return | GET | `/api/integrations/hubspot/connect` or `/api/integrations/hubspot/callback` | query `code`, `state` (redirect URI may be either; BE #802 uses connect) |
 | HubSpot Disconnect | POST | `/api/integrations/hubspot/disconnect` | `{}` |
 | HubSpot list stub | PATCH | `/api/integrations/hubspot/settings` | `{ "static_list_id": "<id>" }` |
-| Export when `active=hubspot` | POST | `/api/integrations/crm/export` | `{ "leadId" }` (`listId` optional stub) |
+| Export when `active=hubspot` | POST | `/api/integrations/crm/export` | `{ "leadId" }` (BE also accepts `restaurant_id`) |
 | Salesforce Connect | GET | `/api/integrations/salesforce/connect` | none (Vercel FE) |
 | Salesforce callback | GET | `/api/integrations/salesforce/callback` | Vercel FE |
 | Salesforce Disconnect | POST | `/api/integrations/salesforce/disconnect` | `{}` (Vercel FE) |
@@ -43,7 +43,7 @@ Pilot gate is unchanged: `SALESFORCE_ADMIN_USER_IDS` + `SALESFORCE_PILOT_TEAM_ID
 }
 ```
 
-`active` is `"salesforce" | "hubspot" | "none"`. The local Next adapter may also include `featureEnabled`, `canManage`, `requiresReconnect`, `connection`, and `export`. The browser normalizes either the slim BE shape or the extended adapter shape.
+`active` is `"salesforce" | "hubspot" | "none"`. Team-level only — no `?leadId=`. Per-lead Salesforce export receipts stay on `GET /api/integrations/salesforce/status?leadId=`. The local Next adapter may also include `featureEnabled`, `canManage`, `requiresReconnect`, and `connection`. The browser normalizes either the slim BE shape or the extended adapter shape.
 
 ### POST `/api/integrations/crm/active`
 
@@ -83,10 +83,10 @@ Stub only. Export does not require a static list. Default HubSpot write is **Con
 
 ### POST `/api/integrations/crm/export`
 
-Used **only** when `active=hubspot`. Lead id aliases: `leadId`, `lead_id`, `restaurant_id`.
+Used **only** when `active=hubspot`. This FE sends `{ "leadId" }` to match Salesforce. BE #802 also accepts `{ "restaurant_id" }`.
 
 ```json
-{ "leadId": "<restaurant uuid>", "lead_id": "<restaurant uuid>", "restaurant_id": "<restaurant uuid>" }
+{ "leadId": "<restaurant uuid>" }
 ```
 
 Success (BE #802):

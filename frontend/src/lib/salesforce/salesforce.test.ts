@@ -907,7 +907,10 @@ test("unified CRM export allows an optional HubSpot list id stub", () => {
   assert.deepEqual(parseCrmExportBody({ restaurant_id: lead.id }), {
     leadId: lead.id,
   });
-  assert.deepEqual(parseCrmExportBody({ lead_id: lead.id }), { leadId: lead.id });
+  assert.deepEqual(
+    parseCrmExportBody({ leadId: lead.id, restaurant_id: "other" }),
+    { leadId: lead.id },
+  );
   assert.deepEqual(parseCrmExportBody({ leadId: lead.id, listId: "123" }), {
     leadId: lead.id,
     listId: "123",

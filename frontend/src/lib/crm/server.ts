@@ -8,10 +8,9 @@ import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { canonicalLead, leadAccessForContext } from "@/lib/salesforce/lead";
 import { CrmError, parseCrmExportBody } from "@/lib/salesforce/core";
 import { authenticatedTeam } from "@/lib/salesforce/access";
-import { exportMetadata } from "@/lib/salesforce/service";
 import { SupabaseStore, type Connection } from "@/lib/salesforce/store";
 import { freshSalesforceFetch } from "@/lib/salesforce/fresh-fetch";
-import { hubspotConfig, hubspotRecordUrl } from "@/lib/hubspot/core";
+import { hubspotConfig } from "@/lib/hubspot/core";
 import { HubSpotService } from "@/lib/hubspot/service";
 import { resolveActiveCrm } from "@/lib/crm/active";
 import { proxyCrmBackend } from "@/lib/crm/backend";
@@ -50,10 +49,7 @@ function providerStatus(
   };
 }
 
-export async function crmStatusFor(
-  request: NextRequest,
-  leadId?: string | null,
-): Promise<CrmStatus> {
+export async function crmStatusFor(request: NextRequest): Promise<CrmStatus> {
   const context = await authenticatedTeam(request, {
     user: createServerClient,
     service: createCrmClient,
@@ -87,37 +83,6 @@ export async function crmStatusFor(
   const salesforce = byProvider.get("salesforce");
   const hubspot = byProvider.get("hubspot");
   const activeCrm = resolveActiveCrm(settings, { salesforce, hubspot });
-  let leadExport = null;
-  if (leadId && activeCrm) {
-    const connection = byProvider.get(activeCrm);
-    if (connection) {
-      const loaded = await canonicalLead(
-        request,
-        leadId,
-        leadAccessForContext(context, createServerClient, requireRestaurantMapAccess),
-      );
-      if (!loaded.response) {
-        const row = await store.exported(context.teamId, connection.id, leadId);
-        const meta = exportMetadata(row);
-        if (meta) {
-          leadExport = {
-            ...meta,
-            provider: activeCrm,
-            ...(activeCrm === "hubspot" &&
-            meta.status === "exported" &&
-            row?.external_record_id
-              ? {
-                  recordUrl: hubspotRecordUrl(
-                    connection.hubspot_portal_id || "",
-                    row.external_record_id,
-                  ),
-                }
-              : {}),
-          };
-        }
-      }
-    }
-  }
   return {
     featureEnabled: true,
     pilotAdmin: context.pilotAdmin === true,
@@ -132,7 +97,7 @@ export async function crmStatusFor(
       ),
       hubspot: providerStatus(hubspot, activeCrm === "hubspot", context.canManage),
     },
-    export: leadExport,
+    export: null,
   };
 }
 
@@ -172,15 +137,15 @@ export async function handleCrm(
       : action === "active"
         ? "/api/integrations/crm/active"
         : "/api/integrations/crm/export";
-  const proxied = await proxyCrmBackend(request.clone(), backendPath);
+  const proxied = await proxyCrmBackend(
+    request.clone(),
+    backendPath,
+    action === "status" ? { search: "" } : undefined,
+  );
   if (proxied) return proxied;
   try {
     if (action === "status") {
-      return json(
-        toCanonicalCrmStatus(
-          await crmStatusFor(request, request.nextUrl.searchParams.get("leadId")),
-        ),
-      );
+      return json(toCanonicalCrmStatus(await crmStatusFor(request)));
     }
     const context = await authenticatedTeam(request, {
       user: createServerClient,

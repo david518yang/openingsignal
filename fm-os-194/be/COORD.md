@@ -17,8 +17,8 @@ Canonical routes are **openingsignal_backend PR #802**. This FE does not invent 
 
 ## FE call sites
 
-- Status: `GET /api/integrations/crm` (not `/crm/status`)
+- Status: `GET /api/integrations/crm` team-level (not `/crm/status`, no `?leadId=`)
 - Set active: `POST /api/integrations/crm/active` `{ active }` (not `{ provider }`)
 - HubSpot connect / disconnect / settings: `/api/integrations/hubspot/*` only
-- Export: `POST /api/integrations/crm/export` when `active=hubspot` (body `restaurant_id` / `lead_id` / `leadId`; success `{ok, provider, status, export_id, company_id, contact_id}`); `POST /api/integrations/salesforce/export` when `active=salesforce`
+- Export: `POST /api/integrations/crm/export` `{ leadId }` when `active=hubspot` (BE also accepts `restaurant_id`; success `{ok, provider, status, export_id, company_id, contact_id}`); `POST /api/integrations/salesforce/export` when `active=salesforce`
 - Wire via `CRM_BACKEND_URL`. Migration required before connect smoke. See `PR.md`.

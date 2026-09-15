@@ -6,18 +6,18 @@ https://github.com/david518yang/openingsignal_backend/pull/802
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/integrations/crm` | Status both CRMs + `active` |
+| GET | `/api/integrations/crm` | Team-level status both CRMs + `active` (no `?leadId=`) |
 | POST | `/api/integrations/crm/active` | `{ active: "salesforce" \| "hubspot" \| "none" }` |
 | GET/POST | `/api/integrations/hubspot/connect` | PKCE start + callback |
 | POST | `/api/integrations/hubspot/disconnect` | |
 | PATCH | `/api/integrations/hubspot/settings` | `{ static_list_id }` stub (ignored on export) |
-| POST | `/api/integrations/crm/export` | Lead id → HubSpot Company + Contact |
+| POST | `/api/integrations/crm/export` | `{ leadId }` preferred (also accepts `restaurant_id`) |
 
 Salesforce OAuth/export stay on the Vercel frontend. BE refuses Salesforce-active export with `salesforce_handled_by_frontend`.
 
 ## Export
 
-Request lead id aliases: `restaurant_id` / `lead_id` / `leadId`.
+This FE sends `{ "leadId" }` (Salesforce-identical). BE also accepts `{ "restaurant_id" }`.
 
 Success:
 

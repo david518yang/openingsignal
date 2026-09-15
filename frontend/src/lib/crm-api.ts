@@ -84,12 +84,12 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
  * Browser CRM contract — Hetzner BE #802 (do not invent FE-only paths).
  *
  * Canonical:
- *   GET   /api/integrations/crm
+ *   GET   /api/integrations/crm            team-level status (no ?leadId=)
  *   POST  /api/integrations/crm/active     { active: "salesforce" | "hubspot" | "none" }
  *   GET/POST /api/integrations/hubspot/connect   PKCE start; callback when `code`/`error`
  *   POST  /api/integrations/hubspot/disconnect
  *   PATCH /api/integrations/hubspot/settings     { static_list_id } stub (ignored on export)
- *   POST  /api/integrations/crm/export     HubSpot-active only (Company + Contact upsert)
+ *   POST  /api/integrations/crm/export     { leadId } (BE also accepts restaurant_id)
  *
  * Salesforce OAuth/export stay on existing Vercel FE paths:
  *   GET  /api/integrations/salesforce/connect
@@ -165,14 +165,9 @@ export function crmExportTarget(
   return null;
 }
 
-/** BE #802 accepts restaurant_id / lead_id / leadId for HubSpot export. */
-export function crmExportBody(leadId: string, listId?: string) {
-  return {
-    leadId,
-    lead_id: leadId,
-    restaurant_id: leadId,
-    ...(listId ? { listId, static_list_id: listId } : {}),
-  };
+/** Prefer `{ leadId }` to match Salesforce FE. BE also accepts `restaurant_id`. */
+export function crmExportBody(leadId: string): { leadId: string } {
+  return { leadId };
 }
 
 /**
@@ -358,20 +353,20 @@ export function composeCrmStatus(
 }
 
 export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
-  const path = leadId
-    ? `crm?leadId=${encodeURIComponent(leadId)}`
-    : "crm";
   const salesforcePath = leadId
     ? `status?leadId=${encodeURIComponent(leadId)}`
     : "status";
   try {
-    const raw = await crmRequest<unknown>(path);
+    const raw = await crmRequest<unknown>("crm");
     const unified = normalizeCrmStatus(raw);
     const record =
       raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-    // Slim BE #802 omits the FE pilot gate. Overlay Vercel Salesforce status
-    // so Settings Enable stays hidden for non-pilots and SF connected is true.
-    if (typeof record.featureEnabled === "boolean") return unified;
+    // Per-lead export receipts stay on Vercel Salesforce status. Unified CRM
+    // status is team-level only (no ?leadId=).
+    const needsSalesforce =
+      typeof record.featureEnabled !== "boolean" ||
+      Boolean(leadId && unified.activeCrm === "salesforce");
+    if (!needsSalesforce) return unified;
     try {
       return overlaySalesforceStatus(
         unified,
@@ -431,7 +426,6 @@ export async function setActiveCrm(
 export async function exportCrmLead(
   leadId: string,
   options?: {
-    listId?: string;
     activeCrm?: CrmProvider | null;
     portalId?: string;
   },
@@ -448,10 +442,7 @@ export async function exportCrmLead(
     );
   if (target === "crm/export") {
     return normalizeCrmExport(
-      await crmRequest<unknown>(
-        "crm/export",
-        crmExportBody(leadId, options?.listId),
-      ),
+      await crmRequest<unknown>("crm/export", crmExportBody(leadId)),
       options?.portalId,
     );
   }

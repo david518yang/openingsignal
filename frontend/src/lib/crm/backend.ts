@@ -42,11 +42,12 @@ export function rewriteUpstreamCookie(cookie: string): string {
 export async function proxyCrmBackend(
   request: NextRequest,
   pathname: string,
+  options?: { search?: string },
 ): Promise<NextResponse | null> {
   const origin = crmBackendOrigin();
   if (!origin) return null;
   const url = new URL(pathname, origin);
-  url.search = request.nextUrl.search;
+  url.search = options?.search ?? request.nextUrl.search;
   const headers = new Headers();
   for (const name of FORWARDED) {
     const value = request.headers.get(name);
