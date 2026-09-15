@@ -6,10 +6,15 @@ import {
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { canonicalLead, leadAccessForContext } from "@/lib/salesforce/lead";
-import { CrmError, parseCrmExportBody } from "@/lib/salesforce/core";
+import {
+  config as salesforceConfig,
+  CrmError,
+  parseCrmExportBody,
+} from "@/lib/salesforce/core";
 import { authenticatedTeam } from "@/lib/salesforce/access";
 import { SupabaseStore, type Connection } from "@/lib/salesforce/store";
 import { freshSalesforceFetch } from "@/lib/salesforce/fresh-fetch";
+import { SalesforceService } from "@/lib/salesforce/service";
 import { hubspotConfig } from "@/lib/hubspot/core";
 import { HubSpotService } from "@/lib/hubspot/service";
 import { resolveActiveCrm } from "@/lib/crm/active";
@@ -244,10 +249,13 @@ export async function handleCrm(
     );
     if (loaded.response) return loaded.response;
     if (active === "salesforce") {
-      throw new CrmError(
-        "salesforce_handled_by_frontend",
-        "Salesforce export stays on the Vercel frontend.",
-        409,
+      const result = await new SalesforceService(
+        store,
+        salesforceConfig(),
+      ).export(context, loaded.lead!);
+      return json(
+        { ...result, provider: "salesforce" },
+        result.status === "pending" || result.status === "uncertain" ? 202 : 200,
       );
     }
     const result = await new HubSpotService(store, hubspotConfig()).export(

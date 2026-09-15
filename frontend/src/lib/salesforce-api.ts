@@ -32,7 +32,11 @@ export async function salesforceRequest<T>(action: string, body?: object): Promi
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new SalesforceRequestError(data?.error || "Salesforce is unavailable. Please try again.", data?.code || "unavailable");
+  if (!response.ok)
+    throw new SalesforceRequestError(
+      data?.error || "Salesforce is unavailable. Please try again.",
+      data?.code || data?.error_code || "unavailable",
+    );
   return data as T;
 }
 

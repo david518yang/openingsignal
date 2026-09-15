@@ -1,8 +1,10 @@
 /** Run from frontend/: node scripts/test-salesforce-routes.cjs
- * Executes the real NextRequest/NextResponse Salesforce route handler, auth gate,
- * service, encryption, canonical lead mapper and SupabaseStore against in-memory
- * Supabase fixtures and Salesforce HTTP responses. No server or credentials needed.
- * The separate PostgreSQL harness verifies actual SQL policies and uniqueness.
+ * Executes the real NextRequest/NextResponse Salesforce route handler through
+ * both the CRM_BACKEND_URL proxy and the legacy local fallback. The fallback
+ * exercises the auth gate, service, encryption, canonical lead mapper and
+ * SupabaseStore against in-memory fixtures and Salesforce HTTP responses.
+ * No server or credentials needed. The separate PostgreSQL harness verifies
+ * actual SQL policies and uniqueness.
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -93,14 +95,18 @@ function client(token, service = false) {
  Object.assign(process.env, { NEXT_PUBLIC_APP_URL: 'http://localhost:3000', SALESFORCE_REDIRECT_URI: 'http://localhost:3000/api/integrations/salesforce/callback', SALESFORCE_CLIENT_ID: 'fixture-client', SALESFORCE_CLIENT_SECRET: SECRET, SALESFORCE_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), SALESFORCE_LOGIN_BASE_URL: 'https://login.salesforce.com', SALESFORCE_API_VERSION: '67.0', SALESFORCE_ADMIN_USER_IDS: ADMIN, SALESFORCE_PILOT_TEAM_ID: TEAM });
  delete process.env.SALESFORCE_COOKIE_DOMAIN;
  global.__salesforceRouteTest = { user: token => client(token), service: () => client(null, true) };
- await build({ entryPoints: [path.join(base, 'src/lib/salesforce/server.ts')], outfile: path.join(temporary, 'routes.cjs'), bundle: true, platform: 'node', format: 'cjs', tsconfig: path.join(base, 'tsconfig.json'), plugins: [{ name: 'fixture-boundaries', setup(builder) {
+ const fixturePlugin = { name: 'fixture-boundaries', setup(builder) {
   builder.onResolve({ filter: /^server-only$/ }, () => ({ path: 'empty', namespace: 'fixture' }));
   builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: '', loader: 'js' }));
   builder.onResolve({ filter: /^next\/server$/ }, () => ({ path: require.resolve('next/server', { paths: [base] }), external: true }));
   builder.onLoad({ filter: /supabase-server\.ts$/ }, () => ({ contents: 'export const createServerClient = token => globalThis.__salesforceRouteTest.user(token); export const createServiceRoleClient = () => globalThis.__salesforceRouteTest.service();', loader: 'js' }));
   builder.onLoad({ filter: /server-plan-access\.ts$/ }, () => ({ contents: 'export const requireRestaurantMapAccess = () => { throw new Error("Pilot unexpectedly entered billing gate"); };', loader: 'js' }));
- } }] });
- const { handleSalesforce } = require(path.join(temporary, 'routes.cjs'));
+ } };
+ const buildOptions = { bundle: true, platform: 'node', format: 'cjs', tsconfig: path.join(base, 'tsconfig.json'), plugins: [fixturePlugin] };
+ await build({ entryPoints: [path.join(base, 'src/lib/salesforce/server.ts')], outfile: path.join(temporary, 'salesforce-routes.cjs'), ...buildOptions });
+ await build({ entryPoints: [path.join(base, 'src/lib/crm/server.ts')], outfile: path.join(temporary, 'crm-routes.cjs'), ...buildOptions });
+ const { handleSalesforce } = require(path.join(temporary, 'salesforce-routes.cjs'));
+ const { handleCrm } = require(path.join(temporary, 'crm-routes.cjs'));
  const { NextRequest } = require(require.resolve('next/server', { paths: [base] }));
  let tokenPosts = 0, leadPosts = 0, expectedChallenge;
  global.fetch = async (input, init) => {
@@ -129,6 +135,13 @@ function client(token, service = false) {
   for (const secret of [ACCESS, REFRESH, SECRET, 'admin-jwt', 'normal-jwt']) assert.ok(!raw.includes(secret) && !JSON.stringify([...response.headers]).includes(secret), 'secret leaked into HTTP response');
   return { response, body: raw ? JSON.parse(raw) : null };
  }
+ async function callCrmExport(token, body) {
+  const request = new NextRequest('http://localhost:3000/api/integrations/crm/export', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await handleCrm('export', request);
+  const raw = await response.text();
+  for (const secret of [ACCESS, REFRESH, SECRET, 'admin-jwt', 'normal-jwt']) assert.ok(!raw.includes(secret) && !JSON.stringify([...response.headers]).includes(secret), 'secret leaked into CRM response');
+  return { response, body: raw ? JSON.parse(raw) : null };
+ }
  for (const action of ['status', 'connect', 'export', 'disconnect']) assert.equal((await call(action)).response.status, 401);
  pass('all authenticated endpoints reject missing authentication');
  assert.equal((await call('connect', 'invalid-jwt')).response.status, 401); pass('invalid bearer rejected');
@@ -150,10 +163,42 @@ function client(token, service = false) {
  pass('callback validates PKCE exchange and saves encrypted org connection with clean redirect');
  const replay = await call('callback', null, null, callbackQuery, cookie); assert.equal(new URL(replay.response.headers.get('location')).searchParams.get('salesforce'), 'invalid_state'); assert.equal(tokenPosts, 1); pass('callback state single-use');
  assert.equal((await call('export', 'admin-jwt', { leadId: 'invalid' })).response.status, 404); assert.equal((await call('export', 'admin-jwt', { leadId: LEAD, Company: 'Browser spoof' })).response.status, 400); pass('invalid lead and browser field spoof rejected');
- const exported = await call('export', 'admin-jwt', { leadId: LEAD }); assert.equal(exported.response.status, 200); assert.equal(exported.body.recordId, RECORD); assert.equal(exported.body.status, 'exported'); assert.equal(leadPosts, 1); assert.equal(tables.crm_exports.length, 1); assert.equal(tables.crm_exports[0].status, 'exported'); pass('canonical user-visible lead creates one Salesforce Lead and receipt');
+ const exported = await callCrmExport('admin-jwt', { leadId: LEAD }); assert.equal(exported.response.status, 200); assert.equal(exported.body.provider, 'salesforce'); assert.equal(exported.body.recordId, RECORD); assert.equal(exported.body.status, 'exported'); assert.equal(leadPosts, 1); assert.equal(tables.crm_exports.length, 1); assert.equal(tables.crm_exports[0].status, 'exported'); pass('shared CRM fallback creates one Salesforce Lead and receipt');
  const repeated = await call('export', 'admin-jwt', { leadId: LEAD }); assert.equal(repeated.body.recordId, RECORD); assert.equal(repeated.body.alreadyExported, true); assert.equal(leadPosts, 1); assert.equal(tables.crm_exports.length, 1); pass('repeat export reuses persisted receipt with no second Salesforce POST');
  const status = await call('status', 'admin-jwt', null, `?leadId=${LEAD}`); assert.equal(status.body.connected, true); assert.equal(status.body.export.recordId, RECORD); assert.equal(status.response.headers.get('cache-control'), 'no-store'); assert.ok(!JSON.stringify(status.body).includes('encrypted')); pass('status readback contains only safe connected/export metadata');
  assert.equal((await call('status', 'normal-jwt', null, `?leadId=${LEAD}`)).body.export, null); pass('normal user cannot observe pilot export');
  for (const secret of [ACCESS, REFRESH, SECRET, 'fixture-code', 'admin-jwt', 'normal-jwt']) assert.ok(!JSON.stringify(logs).includes(secret), 'secret leaked in telemetry'); pass('HTTP responses and telemetry contain no secrets');
+
+ process.env.CRM_BACKEND_URL = 'https://crm.example.test';
+ const proxyCalls = [];
+ global.fetch = async (input, init) => {
+  const url = new URL(String(input));
+  proxyCalls.push({ url, init, body: init.body ? JSON.parse(init.body) : null });
+  assert.equal(url.origin, 'https://crm.example.test');
+  assert.equal(init.redirect, 'manual');
+  assert.equal(init.cache, 'no-store');
+  if (url.pathname === '/api/integrations/salesforce/callback') return new Response(null, { status: 302, headers: { Location: 'http://localhost:3000/settings/integrations?salesforce=connected' } });
+  return Response.json({ ok: true, proxied: true });
+ };
+ assert.equal((await call('status', 'admin-jwt', null, `?leadId=${LEAD}`)).body.proxied, true);
+ assert.equal((await call('connect', 'admin-jwt')).body.proxied, true);
+ const proxyCallback = await call('callback', null, null, '?code=backend-code&state=backend-state', 'os_salesforce_oauth=backend-cookie');
+ assert.equal(proxyCallback.response.status, 302);
+ assert.equal(proxyCallback.response.headers.get('location'), 'http://localhost:3000/settings/integrations?salesforce=connected');
+ assert.equal((await call('disconnect', 'admin-jwt', {})).body.proxied, true);
+ assert.equal((await call('export', 'admin-jwt', { leadId: LEAD })).body.proxied, true);
+ assert.deepEqual(proxyCalls.map(call => call.url.pathname), [
+  '/api/integrations/salesforce/status',
+  '/api/integrations/salesforce/connect',
+  '/api/integrations/salesforce/callback',
+  '/api/integrations/salesforce/disconnect',
+  '/api/integrations/crm/export',
+ ]);
+ assert.equal(proxyCalls[0].url.searchParams.get('leadId'), LEAD);
+ assert.equal(proxyCalls[0].init.headers.get('authorization'), 'Bearer admin-jwt');
+ assert.equal(proxyCalls[2].init.headers.get('cookie'), 'os_salesforce_oauth=backend-cookie');
+ assert.deepEqual(proxyCalls[3].body, {});
+ assert.deepEqual(proxyCalls[4].body, { leadId: LEAD });
+ pass('CRM_BACKEND_URL proxies Salesforce OAuth, status, disconnect, and shared export paths');
  console.log(`${checks} Salesforce route checks passed (mocked boundaries; no live OAuth or database)`);
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { console.info = originalInfo; global.fetch = originalFetch; delete global.__salesforceRouteTest; for (const key of Object.keys(process.env)) if (!(key in originalEnv)) delete process.env[key]; Object.assign(process.env, originalEnv); fs.rmSync(temporary, { recursive: true, force: true }); });
