@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { CrmLogo } from "./CrmLogo";
+import { HubSpotSettingsForm, type SaveHubSpotSettings } from "./HubSpotSettingsForm";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -13,8 +14,10 @@ import {
   fetchCrmStatus,
   setActiveCrm,
   toCrmRequestError,
+  updateHubSpotSettings,
   type CrmProvider,
   type CrmStatus,
+  type HubSpotSettingsPatch,
 } from "@/lib/crm-api";
 
 const PROVIDERS: CrmProvider[] = ["salesforce", "hubspot"];
@@ -62,6 +65,7 @@ export function CrmIntegrationsView({
   onDisconnect,
   onEnable,
   onReload,
+  onSaveHubSpotSettings,
 }: {
   status: CrmStatus | null;
   loading: boolean;
@@ -73,6 +77,8 @@ export function CrmIntegrationsView({
   onDisconnect: (provider: CrmProvider) => void;
   onEnable: (provider: CrmProvider, enabled: boolean) => void;
   onReload: () => void;
+  /** FM-OS-199: when provided, the HubSpot card shows app credential fields. */
+  onSaveHubSpotSettings?: SaveHubSpotSettings;
 }) {
   if (!status?.featureEnabled) {
     if (!error) return null;
@@ -183,6 +189,16 @@ export function CrmIntegrationsView({
                   {label} authorization expired. Reconnect to export leads.
                 </p>
               )}
+              {provider === "hubspot" &&
+                status.teamAvailable &&
+                status.canManage &&
+                onSaveHubSpotSettings && (
+                  <HubSpotSettingsForm
+                    settings={row.settings ?? null}
+                    disabled={loading || Boolean(busy)}
+                    onSave={onSaveHubSpotSettings}
+                  />
+                )}
             </li>
           );
         })}
@@ -321,6 +337,27 @@ export default function CrmIntegrations() {
     }
   }
 
+  async function saveHubSpotSettings(patch: HubSpotSettingsPatch) {
+    const saved = await updateHubSpotSettings(patch);
+    if (saved) {
+      setStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              providers: {
+                ...prev.providers,
+                hubspot: { ...prev.providers.hubspot, settings: saved },
+              },
+            }
+          : prev,
+      );
+    } else {
+      // Backend acknowledged without a settings body; refresh masked state.
+      void reload();
+    }
+    return saved;
+  }
+
   const confirmed = PROVIDERS.filter((provider) => {
     if (callbackResults[provider] !== "connected") return false;
     const row = status?.providers[provider];
@@ -356,6 +393,7 @@ export default function CrmIntegrations() {
       onDisconnect={(provider) => void perform(provider, "disconnect")}
       onEnable={(provider, enabled) => void enable(provider, enabled)}
       onReload={() => void reload()}
+      onSaveHubSpotSettings={saveHubSpotSettings}
     />
   );
 }
