@@ -156,7 +156,7 @@ export function attributeContacts(input: {
       item,
       namesOf(raw),
       sourceOf(raw),
-      [text(raw.role), text(raw.contact_type), ...array(raw.roles).map(text), ...(text(raw.notes).toLowerCase() === "property_owner" ? ["Property owner"] : [])].filter(Boolean),
+      [text(raw.role), text(raw.contact_type), ...(raw.location_scope === "other_location" ? ["Other location"] : []), ...(raw.is_outreach_contact === false ? ["Not an outreach contact"] : []), ...array(raw.roles).map(text), ...(text(raw.notes).toLowerCase() === "property_owner" ? ["Property owner"] : [])].filter(Boolean),
     );
   }
   // Read each entry separately so deduplication cannot discard its second URL.

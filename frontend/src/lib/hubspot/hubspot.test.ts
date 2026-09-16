@@ -201,3 +201,9 @@ test("HubSpot preserves source-backed names even before direct contact is found"
  assert.match(result.contact.openingsignal_people,/Maria Garcia.*owner.*https:\/\/city.gov\/license\/1/);
  assert.equal(result.contact.phone,undefined);
 });
+
+test("other-location business channels stay attributed but never become local company primary", () => {
+ const result=contactCompanyPayload({restaurant_name:"Miami Cafe",phone_numbers:[{number:"2165550123",contact_type:"business",location_scope:"other_location",source_url:"https://cafe.example/cleveland"}]});
+ assert.equal(result.company.phone,undefined);assert.equal(result.contact.phone,undefined);
+ assert.match(result.contact.openingsignal_phone_numbers,/Other location/);
+});

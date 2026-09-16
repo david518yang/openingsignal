@@ -4,6 +4,8 @@ export type RestaurantEmail = {
   role?: string | null;
   roles?: string[];
   contact_type?: string | null;
+  location_scope?: string | null;
+  is_outreach_contact?: boolean;
   attribution_sources?: {url: string | null; label: string}[];
   address?: string | null;
   source?: string | null;
@@ -18,6 +20,8 @@ export type RestaurantPhoneNumber = {
   role?: string | null;
   roles?: string[];
   contact_type?: string | null;
+  location_scope?: string | null;
+  is_outreach_contact?: boolean;
   attribution_sources?: {url: string | null; label: string}[];
   number: string;
   source?: string | null;
@@ -34,6 +38,8 @@ type RawEmail = {
   role?: unknown;
   roles?: unknown;
   contact_type?: unknown;
+  location_scope?: unknown;
+  is_outreach_contact?: unknown;
   address?: unknown;
   email?: unknown;
   source?: unknown;
@@ -97,6 +103,8 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
     role: asString(r.role),
     roles: normalizeSourceList(r.roles),
     contact_type: asString(r.contact_type),
+    location_scope: asString(r.location_scope),
+    is_outreach_contact: typeof r.is_outreach_contact === "boolean" ? r.is_outreach_contact : undefined,
     attribution_sources: parseArray(r.attribution_sources).flatMap(value => {
       const source = asRecord(value);
       return source ? [{url: asString(source.url), label: asString(source.label) || ""}] : [];
@@ -483,6 +491,8 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
       role: existing?.role || cleanString(record?.role),
       roles: normalizeSourceList(existing?.roles, existing?.role, record?.roles, record?.role),
       contact_type: existing?.contact_type || cleanString(record?.contact_type),
+      location_scope: existing?.location_scope || cleanString(record?.location_scope),
+      is_outreach_contact: existing?.is_outreach_contact === false || record?.is_outreach_contact === false ? false : undefined,
       source: sources[0] || existing?.source || cleanString(record?.source),
       sources: sources.length ? sources : undefined,
       person_name: personName || null,
