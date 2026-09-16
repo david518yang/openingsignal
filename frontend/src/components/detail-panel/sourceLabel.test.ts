@@ -134,7 +134,7 @@ describe("sourceLabel never renders a scraper slug", () => {
   });
 
   test("the hand-written arms still win over the derived label", () => {
-    assert.equal(sourceLabel("abc_licenses", null), "California ABC");
+    assert.equal(sourceLabel("abc_licenses", null), "Alcohol Licensing");
     assert.equal(
       sourceLabel("abc_licenses", {
         source_portal: "indiana_atc_local_board",
