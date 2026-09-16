@@ -1,3 +1,4 @@
+import { hubspotContactFields } from "./fields";
 import {
   CrmError,
   decrypt,
@@ -116,6 +117,8 @@ export const HUBSPOT_SCOPES = [
   "crm.objects.contacts.write",
   "crm.objects.companies.read",
   "crm.objects.companies.write",
+  "crm.schemas.contacts.read",
+  "crm.schemas.contacts.write",
   "oauth",
 ].join(" ");
 
@@ -124,6 +127,7 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
   contact: Record<string, string>;
 } {
   const mapped = leadPayload(lead);
+  const details = hubspotContactFields(lead);
   const lastName = mapped.LastName;
   const firstName = lastName.includes(" ")
     ? lastName.slice(0, lastName.lastIndexOf(" ")).slice(0, 100)
@@ -134,7 +138,8 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
   return {
     company: {
       name: mapped.Company,
-      ...(mapped.Phone ? { phone: mapped.Phone } : {}),
+      ...(details.phone ? { phone: details.phone } : {}),
+      ...(details.website ? { website: details.website } : {}),
       ...(mapped.Street ? { address: mapped.Street } : {}),
       ...(mapped.City ? { city: mapped.City } : {}),
       ...(mapped.StateCode ? { state: mapped.StateCode } : {}),
@@ -144,8 +149,10 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
     contact: {
       lastname: contactLast || lastName,
       ...(firstName ? { firstname: firstName } : {}),
-      ...(mapped.Email ? { email: mapped.Email } : {}),
-      ...(mapped.Phone ? { phone: mapped.Phone } : {}),
+      ...details.fields,
+      ...(details.email ? { email: details.email } : {}),
+      ...(details.phone ? { phone: details.phone } : {}),
+      ...(details.website ? { website: details.website } : {}),
       company: mapped.Company,
     },
   };

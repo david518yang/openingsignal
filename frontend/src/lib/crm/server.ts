@@ -246,6 +246,7 @@ export async function handleCrm(
       request,
       parsed.leadId,
       requireLeadAccess,
+      active === "hubspot",
     );
     if (loaded.response) return loaded.response;
     if (active === "salesforce") {

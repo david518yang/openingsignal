@@ -86,3 +86,103 @@ test("HubSpot token exchange sends the PKCE verifier", async () => {
   assert.equal(body.get("code_verifier"), "verifier-from-state");
   assert.equal(body.get("client_secret"), "hubspot-secret");
 });
+
+test("HubSpot retains all contact channels and uses official web presence", () => {
+  const longEmail = `${"a".repeat(60)}@${"b".repeat(30)}.com`;
+  const payload = contactCompanyPayload({
+    restaurant_name: "Cafe",
+    emails: JSON.stringify([{ email: longEmail }, { address: "owner@example.com", person: "Maria" }]),
+    phone_numbers: [{ number: "(415) 555-1234" }, { number: "+1 510 555 1212", person_name: "Maria" }],
+    instagram_handle: "@Cafe",
+    evidence: { web_presence: {
+      best_website_url: "https://cafe.example/menu",
+      official_website: { url: "https://cafe.example/menu" },
+      best_instagram_url: "https://instagram.com/cafe/?utm_source=search",
+      instagram_candidates: [{ url: "https://instagram.com/unrelated" }],
+    } },
+  });
+  assert.equal(payload.contact.email, longEmail);
+  assert.equal(payload.contact.phone, "(415) 555-1234");
+  assert.equal(payload.contact.website, "https://cafe.example/menu");
+  assert.equal(payload.company.website, payload.contact.website);
+  assert.equal(payload.contact.openingsignal_emails, `${longEmail}\nowner@example.com (Maria)`);
+  assert.match(payload.contact.openingsignal_phone_numbers, /510 555 1212 \(Maria\)/);
+  assert.equal(payload.contact.openingsignal_instagram_accounts, "https://www.instagram.com/cafe/");
+  assert.equal(payload.contact.openingsignal_websites, "https://cafe.example/menu");
+});
+
+test("HubSpot omits blank channels and rejects invalid or unrelated links", () => {
+  const payload = contactCompanyPayload({
+    restaurant_name: "Cafe", emails: [{ address: "unknown" }], phone_numbers: [{ number: "N/A" }],
+    instagram_handle: "unknown", instagram_url: "https://instagram.com/p/post/",
+    evidence: { web_presence: { best_website_url: "javascript:alert(1)", official_website: "https://yelp.com/biz/cafe", best_instagram_url: "https://evil.example/cafe" }, web_research: { results: [{ url: "https://news.example/cafe" }] } },
+  });
+  for (const field of ["email", "phone", "website", "openingsignal_emails", "openingsignal_instagram_accounts"]) assert.equal(payload.contact[field], undefined);
+  assert.equal(payload.company.website, undefined);
+});
+
+import { encryptHubSpot } from "./core";
+import { HUBSPOT_CONTACT_FIELDS } from "./fields";
+
+for (const existing of [false, true]) {
+  test(`export sends all mapped fields on ${existing ? "update" : "create"}`, async () => {
+    const calls: { path: string; init: RequestInit }[] = [];
+    const connection = {
+      id: "connection", status: "connected", hubspot_portal_id: "123",
+      access_token_encrypted: encryptHubSpot("access", hubspotSettings.encryptionKey, TEAM),
+      refresh_token_encrypted: encryptHubSpot("refresh", hubspotSettings.encryptionKey, TEAM),
+    };
+    const finishes: unknown[] = [];
+    const store = {
+      providerConnection: async () => connection, exported: async () => null,
+      lockProvider: async () => connection, reserve: async () => true,
+      release: async () => {}, finish: async (_row: unknown, patch: unknown) => { finishes.push(patch); },
+    };
+    const client = { api: async (_session: unknown, path: string, init: RequestInit) => {
+      calls.push({ path, init });
+      if (path === "/crm/v3/properties/contacts") return Response.json({ results: HUBSPOT_CONTACT_FIELDS.map(f => ({ ...f, type: "string" })) });
+      if (path.endsWith("/search")) return Response.json({ results: existing ? [{ id: path.includes("companies") ? "10" : "20" }] : [] });
+      if (path.includes("associations")) return new Response(null, { status: 204 });
+      return Response.json({ id: path.includes("companies") ? "10" : "20" });
+    } };
+    const service = new HubSpotService(store as never, hubspotSettings, client as never);
+    const result = await service.export({ teamId: TEAM, userId: USER, canManage: true }, {
+      id: "lead", restaurant_name: "Cafe", emails: [{ address: "hello@example.com" }],
+      phone_numbers: [{ number: "4155551234" }], instagram_handle: "cafe",
+      evidence: { web_presence: { best_website_url: "https://cafe.example" } },
+    });
+    assert.equal(result.status, "exported");
+    const write = calls.find(c => c.path === `/crm/v3/objects/contacts${existing ? "/20" : ""}`)!;
+    assert.equal(write.init.method, existing ? "PATCH" : "POST");
+    const properties = JSON.parse(String(write.init.body)).properties;
+    assert.equal(properties.email, "hello@example.com");
+    assert.equal(properties.phone, "4155551234");
+    assert.equal(properties.website, "https://cafe.example/");
+    assert.equal(properties.openingsignal_instagram_accounts, "https://www.instagram.com/cafe/");
+    assert.equal(finishes.length, 1);
+  });
+}
+
+test("field setup failure releases lock without reserving or writing CRM records", async () => {
+  let reserved = false, released = false;
+  const connection = {
+    id: "connection", status: "connected", hubspot_portal_id: "123",
+    access_token_encrypted: encryptHubSpot("access", hubspotSettings.encryptionKey, TEAM),
+    refresh_token_encrypted: encryptHubSpot("refresh", hubspotSettings.encryptionKey, TEAM),
+  };
+  const store = {
+    providerConnection: async () => connection, exported: async () => null,
+    lockProvider: async () => connection, reserve: async () => { reserved = true; return true; },
+    release: async () => { released = true; },
+  };
+  const client = { api: async (_session: unknown, path: string) => {
+    assert.equal(path, "/crm/v3/properties/contacts");
+    return new Response(null, { status: 403 });
+  } };
+  await assert.rejects(new HubSpotService(store as never, hubspotSettings, client as never).export(
+    { teamId: TEAM, userId: USER, canManage: true },
+    { id: "lead", restaurant_name: "Cafe", instagram_handle: "cafe" },
+  ), { code: "hubspot_properties" });
+  assert.equal(reserved, false);
+  assert.equal(released, true);
+});
