@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { evidenceUrlKey, groupEvidenceSources } from "@/components/detail-panel/evidenceConsolidation";
+
+test("tracking variants share a source without merging different posts or records", () => {
+  assert.equal(evidenceUrlKey("http://www.instagram.com/p/AbC/?igsh=tracking#photo"), evidenceUrlKey("https://instagram.com/p/AbC"));
+  assert.notEqual(evidenceUrlKey("https://instagram.com/p/AbC"), evidenceUrlKey("https://instagram.com/p/abc"));
+  assert.notEqual(evidenceUrlKey("https://city.gov/#/record/1"), evidenceUrlKey("https://city.gov/#/record/2"));
+  assert.equal(evidenceUrlKey("https://m.instagram.com/reel/AbC/"), evidenceUrlKey("https://instagram.com/p/AbC/"));
+  assert.notEqual(evidenceUrlKey("https://city.gov/record?id=1"), evidenceUrlKey("https://city.gov/record?id=2"));
+  assert.notEqual(evidenceUrlKey("https://restaurant.com/locations/la"), evidenceUrlKey("https://restaurant.com/locations/sf"));
+});
+
+test("alternate extractions remain available and unlinked records stay distinct", () => {
+  const cards = [
+    { sourceUrl: "https://instagram.com/p/AbC", note: "Opening in May" },
+    { sourceUrl: "https://www.instagram.com/p/AbC/?utm_source=feed", note: "Operator named" },
+    { sourceUrl: "https://instagram.com/p/XyZ", note: "Another post" },
+    { note: "Undated filing" },
+    { note: "Another undated filing" },
+  ];
+  const groups = groupEvidenceSources(cards);
+  assert.equal(groups.length, 4);
+  assert.deepEqual(groups[0], cards.slice(0, 2));
+  assert.equal(groups.flat().length, cards.length);
+});
+
+test("identical extractions collapse while different details survive", () => {
+  const groups = groupEvidenceSources([
+    { sourceUrl: "https://instagram.com/p/AbC", contentKey: "same caption" },
+    { sourceUrl: "https://www.instagram.com/p/AbC/?igsh=abc", contentKey: "same caption" },
+    { sourceUrl: "https://instagram.com/p/AbC", contentKey: "new operator detail" },
+  ]);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].length, 2);
+});

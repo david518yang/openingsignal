@@ -220,3 +220,37 @@ test("retains every legacy stored-image alias", () => {
     assert.equal(ig.posts[0].images.length, 2, prefix);
   }
 });
+
+test("all normalized accounts survive a mixed batch and aliases merge across storage lanes", () => {
+  const cards = [
+    { kind: "ig_community", source: { handle: "news" }, post_url: "https://instagram.com/reel/AbC/", caption: "Opening in fall" },
+    { kind: "ig_official", source: { handle: "restaurant" }, post_url: "https://instagram.com/p/XyZ/", caption: "Hiring now" },
+  ];
+  const result = normalizeInstagramEvidence([
+    { raw_data: JSON.stringify({ normalized: { version: 2, cards } }) },
+    { record: { source_handle: "news", post_url: "https://www.instagram.com/p/AbC/?igsh=abc", summary: "Operator confirmed" } },
+  ]);
+  assert.equal(result.length, 2);
+  assert.deepEqual(result.map((item) => item.handle), ["news", "restaurant"]);
+  assert.equal(result[0].posts.length, 1);
+  assert.equal(result[0].posts[0].caption, "Opening in fall");
+  assert.equal(result[0].posts[0].summary, "Operator confirmed");
+});
+
+test("revoked or rejected envelopes cannot reappear through normalized cards", () => {
+  const normalized = { cards: [
+    {kind: "ig_official", source: {handle: "one"}},
+    {kind: "ig_official", source: {handle: "two"}},
+  ] };
+  assert.deepEqual(normalizeInstagramEvidence({raw_data: {revoked_at: "2026-09-01", normalized}}), []);
+  assert.deepEqual(normalizeInstagramEvidence({resolver_verdict: false, normalized}), []);
+});
+
+test("different saved observations of the same post remain available", () => {
+  const result = normalizeInstagramEvidence([
+    {handle: "cafe", post_url: "https://instagram.com/p/Same/", caption: "Opening in May"},
+    {handle: "cafe", post_url: "https://instagram.com/reel/Same/", caption: "Now opening in June"},
+  ]);
+  assert.equal(result[0].posts.length, 1);
+  assert.ok(result[0].analyses.some((item) => item.text === "Now opening in June"));
+});

@@ -131,6 +131,7 @@ export interface LeadPhoto {
 }
 
 export interface Restaurant {
+  owner_from_filing?: boolean;
   id: string | number; // UUID from Supabase or hash from CSV
   // New schema fields (Supabase)
   restaurant_name?: string;

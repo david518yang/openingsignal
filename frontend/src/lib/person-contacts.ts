@@ -1,4 +1,4 @@
-import { normalizePhoneNumbers, normalizeEmails, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
+import { formatContactProvenance, normalizePhoneNumbers, normalizeEmails, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
 import { contactSourceUrl, type ContactSource } from "@/lib/contact-attribution";
 import { isLikelyEntityName } from "@/lib/entity-detection";
 
@@ -43,6 +43,7 @@ export interface NormalizedPersonContact {
   contact_normalized_at?: string;
   contact_updated_at?: string;
   contact_type?: string | null;
+  location_scope?: string | null;
   is_outreach_contact?: boolean;
 }
 
@@ -350,9 +351,15 @@ export function normalizePersonContact(
 
   return {
     name,
-    attribution_sources: safeJsonArray(raw.attribution_sources).map(source => ({
-      url: contactSourceUrl(source.url), label: compactString(source.label),
-    })).filter(source => source.url || source.label),
+    attribution_sources: [
+      ...safeJsonArray(raw.attribution_sources).map(source => ({
+        url: contactSourceUrl(source.url), label: compactString(source.label),
+      })),
+      ...(contactSourceUrl(raw.source_url) ? [{
+        url: contactSourceUrl(raw.source_url),
+        label: formatContactProvenance({source: compactString(raw.source), source_title: compactString(raw.source_title), source_url: contactSourceUrl(raw.source_url)}) || "Name source",
+      }] : contactSources.length ? contactSources.map(source => ({url:null,label:formatContactProvenance({source}) || source})) : []),
+    ].filter(source => source.url || source.label).filter((source,index,all) => all.findIndex(other => source.url ? other.url === source.url : other.label === source.label && !other.url) === index),
     phone_numbers: normalizePhoneNumbers(raw.phone_numbers),
     emails: normalizeEmails(raw.emails),
     ...(roles ? { roles } : {}),
@@ -385,6 +392,7 @@ export function normalizePersonContact(
     source_url: compactString(raw.source_url) || null,
     source_title: compactString(raw.source_title) || null,
     source_type: compactString(raw.source_type) || null,
+    location_scope: compactString(raw.location_scope) || null,
     verification_status: compactString(raw.verification_status) || null,
     contact_name_quality: issue && !hasOfficialRole ? "unknown_person" : "person",
     raw_name: issue && rawName ? rawName : null,

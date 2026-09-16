@@ -1,4 +1,5 @@
 "use client";
+import { contactQuality } from "@/lib/contact-quality";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { isRetailLead } from "@/lib/lead-kind";
@@ -497,6 +498,8 @@ export function RestaurantCardCompact({
           maxSignals={3}
           className="mt-2"
         />
+
+        <p className={cn("mt-2 text-[11px]", contactQuality(restaurant).tone)}>{contactQuality(restaurant).label}</p>
 
         {/* Row 3: contact — present or honestly absent */}
         <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">

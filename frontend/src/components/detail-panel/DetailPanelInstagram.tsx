@@ -5,6 +5,7 @@ import { resolveLeadInstagram } from "@/lib/web-presence-resolved";
 
 interface DetailPanelInstagramProps {
   restaurant: Restaurant;
+  embedded?: boolean;
 }
 
 /**
@@ -17,7 +18,7 @@ interface DetailPanelInstagramProps {
  * the strongest "this opening is real" signals a rep has, so it gets its own
  * component with the brand's own visual language.
  */
-export function DetailPanelInstagram({ restaurant }: DetailPanelInstagramProps) {
+export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPanelInstagramProps) {
   const account = resolveLeadInstagram(restaurant);
   if (!account) return null;
   const handle = account.handle.replace(/^@/, "");
@@ -31,7 +32,7 @@ export function DetailPanelInstagram({ restaurant }: DetailPanelInstagramProps) 
   const latestCaption = grid.find((photo) => photo.caption?.trim())?.caption?.trim();
 
   return (
-    <div className="px-3.5 md:px-5">
+<div className={embedded ? undefined : "px-3.5 md:px-5"}>
       <h3 className="mb-2 text-xs font-semibold text-gray-700">Instagram</h3>
 
       <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
