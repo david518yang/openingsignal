@@ -169,7 +169,7 @@ describe("food + retail pin union", () => {
     assert.equal(resolveVisibleLeadKind("retail", true), "retail");
     assert.equal(resolveVisibleLeadKind("retail", false), "food");
 
-    const union = mergeNewestLeadRows(
+    const union = mergeNewestLeadRows<PinRow>(
       [{ id: "food-only", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" }],
       [{ id: "retail-only", zip_code: "90003", created_at: "2026-09-08T00:00:00Z" }],
       sortNewestFirst

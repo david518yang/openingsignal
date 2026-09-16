@@ -87,7 +87,7 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
     assert.equal(chip.renewed, null);
     assert.equal(chip.personnel.length, 0);
     assert.equal(isIndianaAtcRecord(CA_GRANTED), false);
-    assert.equal(sourceLabel("abc_licenses", CA_GRANTED), "California ABC");
+    assert.equal(sourceLabel("abc_licenses", { ...CA_GRANTED, state: "CA" }), "California ABC");
   });
 
   it("CA ABC pending: file_number, Pending, applied_date as issued", () => {
