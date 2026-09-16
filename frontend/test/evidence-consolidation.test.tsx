@@ -33,3 +33,19 @@ test("undated official records are visible outside the timeline disclosure", () 
   assert.ok(html.includes("Undated LLC"));
   assert.ok(!html.includes("Timeline details"));
 });
+
+test("account profiles appear once across Instagram and web sources while other accounts remain", () => {
+  const restaurant = {...consolidationFixture, instagram_handle: "cityfood", evidence: {
+    ...(consolidationFixture.evidence as Record<string, unknown>),
+    instagram_analysis: {handle: "cityfood", profile_url: "https://instagram.com/cityfood/", bio: "Local food discoveries"},
+    instagram_community_feed: [],
+    instagram: [{url: "https://instagram.com/cityfood/"}, {url: "https://instagram.com/samplecafe/"}],
+  }} as unknown as Restaurant;
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.equal((html.match(/href="https:\/\/www.instagram.com\/cityfood\/"/g) || []).length, 1);
+  const web = buildEvidenceFeed(restaurant).find((card) => card.type === "web_research");
+  assert.ok(web);
+  const webHtml = renderToStaticMarkup(<>{web.render()}</>);
+  assert.ok(!webHtml.includes("instagram.com/cityfood"));
+  assert.ok(webHtml.includes("instagram.com/samplecafe"));
+});
