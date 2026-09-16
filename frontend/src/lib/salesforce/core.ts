@@ -365,24 +365,18 @@ function exportIdField(record: Record<string, unknown>, key: string) {
  */
 export function parseCrmExportBody(body: unknown): {
   leadId: string;
-  listId?: string;
 } {
   if (!body || typeof body !== "object" || Array.isArray(body))
     throw new CrmError("invalid_request", "Provide a lead ID.");
   const record = body as Record<string, unknown>;
   if (
     Object.keys(record).some(
-      (key) =>
-        key !== "leadId" && key !== "restaurant_id" && key !== "listId",
+      (key) => key !== "leadId" && key !== "restaurant_id",
     )
   )
     throw new CrmError("invalid_request", "Provide only a lead ID.");
   const leadId =
     exportIdField(record, "leadId") || exportIdField(record, "restaurant_id");
   if (!leadId) throw new CrmError("invalid_request", "Provide a lead ID.");
-  const listId = exportIdField(record, "listId");
-  if (listId === undefined) return { leadId };
-  if (listId.length > 64)
-    throw new CrmError("invalid_request", "Provide a HubSpot list id.");
-  return { leadId, listId };
+  return { leadId };
 }

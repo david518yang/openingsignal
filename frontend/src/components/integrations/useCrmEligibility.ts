@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { isCrmAdminTier } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { fetchCrmStatus } from "@/lib/crm-api";
 
@@ -33,17 +34,30 @@ export function CrmSessionProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (!userId) return;
+    const client = getSupabaseClient();
+    if (!client) return;
     let cancelled = false;
-    void fetchCrmStatus()
-      .then((status) => {
-        if (!cancelled)
-          setResult({
-            userId,
-            eligible: status.featureEnabled && status.teamAvailable,
-          });
-      })
-      .catch(() => {
-        /* The lead-specific check still retries when a lead opens. */
+    void client
+      .from("profiles")
+      .select("tier")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(async ({ data, error }) => {
+        if (cancelled) return;
+        if (error || !isCrmAdminTier(data?.tier)) {
+          setResult({ userId, eligible: false });
+          return;
+        }
+        try {
+          const status = await fetchCrmStatus();
+          if (!cancelled)
+            setResult({
+              userId,
+              eligible: status.featureEnabled && status.teamAvailable,
+            });
+        } catch {
+          if (!cancelled) setResult({ userId, eligible: false });
+        }
       });
     return () => {
       cancelled = true;

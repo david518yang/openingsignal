@@ -80,7 +80,8 @@ export function CrmExportView({
   const activeRow = active ? status?.providers[active] : null;
   const label = active ? CRM_LABEL[active] : "CRM";
 
-  if (!status && loading && eligible)
+  if (!eligible) return null;
+  if (!status && loading)
     return (
       <div
         className={
@@ -291,12 +292,13 @@ export default function CrmExportButton({
   }, [leadId]);
 
   useEffect(() => {
+    if (!eligible) return;
     const requests = generation;
     void check();
     return () => {
       requests.current++;
     };
-  }, [check]);
+  }, [check, eligible]);
 
   async function exportLead() {
     const active = status?.activeCrm;
@@ -305,6 +307,7 @@ export default function CrmExportButton({
       locked.current ||
       loading ||
       blocked ||
+      !eligible ||
       !active ||
       !row?.connected ||
       row.requiresReconnect ||

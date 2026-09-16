@@ -902,7 +902,7 @@ test("browser can submit only a lead ID, never payload or organization", () => {
   ])
     assert.throws(() => exportLeadId(body), rejectsCode("invalid_request"));
 });
-test("unified CRM export allows an optional HubSpot list id stub", () => {
+test("unified CRM export accepts only lead identifiers", () => {
   assert.deepEqual(parseCrmExportBody({ leadId: lead.id }), { leadId: lead.id });
   assert.deepEqual(parseCrmExportBody({ restaurant_id: lead.id }), {
     leadId: lead.id,
@@ -911,10 +911,10 @@ test("unified CRM export allows an optional HubSpot list id stub", () => {
     parseCrmExportBody({ leadId: lead.id, restaurant_id: "other" }),
     { leadId: lead.id },
   );
-  assert.deepEqual(parseCrmExportBody({ leadId: lead.id, listId: "123" }), {
-    leadId: lead.id,
-    listId: "123",
-  });
+  assert.throws(
+    () => parseCrmExportBody({ leadId: lead.id, listId: "123" }),
+    /Provide only a lead ID/,
+  );
   assert.throws(
     () => parseCrmExportBody({ leadId: lead.id, Company: "forged" }),
     rejectsCode("invalid_request"),

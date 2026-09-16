@@ -16,7 +16,6 @@ Pilot gate is unchanged: `SALESFORCE_ADMIN_USER_IDS` + `SALESFORCE_PILOT_TEAM_ID
 | POST | `/api/integrations/crm/active` | Body `{ active: "salesforce" \| "hubspot" \| "none" }` (not `{ provider }`) |
 | GET/POST | `/api/integrations/hubspot/connect` | PKCE start + OAuth callback (`code` / `error` query) |
 | POST | `/api/integrations/hubspot/disconnect` | |
-| PATCH | `/api/integrations/hubspot/settings` | `{ static_list_id }` stub (ignored on export) |
 | POST | `/api/integrations/crm/export` | Lead id → HubSpot Company + Contact upsert when `active=hubspot` |
 
 ## What this FE calls
@@ -28,7 +27,6 @@ Pilot gate is unchanged: `SALESFORCE_ADMIN_USER_IDS` + `SALESFORCE_PILOT_TEAM_ID
 | HubSpot Connect | GET | `/api/integrations/hubspot/connect` | none → `{ authorizationUrl }` |
 | HubSpot OAuth return | GET | `/api/integrations/hubspot/connect` or `/api/integrations/hubspot/callback` | query `code`, `state` (redirect URI may be either; BE #802 uses connect) |
 | HubSpot Disconnect | POST | `/api/integrations/hubspot/disconnect` | `{}` |
-| HubSpot list stub | PATCH | `/api/integrations/hubspot/settings` | `{ "static_list_id": "<id>" }` |
 | Export when `active=hubspot` | POST | `/api/integrations/crm/export` | `{ "leadId" }` (BE also accepts `restaurant_id`) |
 | Salesforce Connect | GET | `/api/integrations/salesforce/connect` | none (Vercel FE) |
 | Salesforce callback | GET | `/api/integrations/salesforce/callback` | Vercel FE |
@@ -77,14 +75,6 @@ Exactly one CRM may be enabled. `"salesforce"` / `"hubspot"` must already be con
 
 The same path with `code` or `error` is the OAuth callback (BE #802). The Vercel adapter also keeps `GET /api/integrations/hubspot/callback` because `HUBSPOT_REDIRECT_URI` is already that URL.
 
-### PATCH `/api/integrations/hubspot/settings`
-
-```json
-{ "static_list_id": "<optional hubspot list id>" }
-```
-
-Stub only. Export does not require a static list. Default HubSpot write is **Contact + Company upsert** from restaurant lead fields.
-
 ### POST `/api/integrations/crm/export`
 
 Used **only** when `active=hubspot`. This FE sends `{ "leadId" }` to match Salesforce. BE #802 also accepts `{ "restaurant_id" }`.
@@ -106,7 +96,8 @@ Success (BE #802):
 }
 ```
 
-The FE maps `contact_id` onto the existing export receipt and builds a safe `app.hubspot.com` contact URL when the HubSpot portal id is known.
+The FE uses a returned `record_url` and safely falls back to a HubSpot contact
+or company URL when the portal and object IDs are available.
 
 When `active=salesforce`, this FE calls `POST /api/integrations/salesforce/export` `{ leadId }` instead. The BE (and the matching Next adapter) returns `{ "code": "salesforce_handled_by_frontend" }` if Salesforce-active export hits `/crm/export`.
 
@@ -124,4 +115,4 @@ JSON `{ "error": string, "code": string }`. Codes include Salesforce-style `unau
 
 - `frontend/public/assets/hubspot-logo-orange.svg` — official orange sprocket
 - `frontend/public/assets/hubspot-logo.svg` — same orange mark
-- `frontend/public/assets/hubspot-logo.png` — 256×256 raster of the orange mark (export button)
+- `frontend/public/assets/hubspot-logo-captain.png` — captain mark used in Settings and export
