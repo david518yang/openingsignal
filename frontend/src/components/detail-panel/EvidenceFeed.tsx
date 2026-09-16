@@ -1,5 +1,6 @@
 "use client";
 
+import { savedEvidenceRecords } from "@/lib/saved-evidence";
 import { reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
 import { webResearchSourceRows } from "@/lib/web-research-sources";
 import Image from "next/image";
@@ -60,6 +61,8 @@ import {
 } from "@/lib/press-coverage";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
+import { DetailPanelInstagram } from "./DetailPanelInstagram";
+import { evidenceUrlKey, groupEvidenceSources } from "./evidenceConsolidation";
 import {
   alcoholProgramLabel,
   compactMoney,
@@ -158,18 +161,13 @@ interface EvidenceCard {
    *  Leave it unset and the key falls through — the safe direction, since a
    *  duplicate bucketed card is recoverable and a silent drop is not. */
   evidenceKey?: string;
+  sourceUrl?: string | null;
+  contentKey?: string;
 }
 
 
-// Card types that are dated regulatory/permit events. These are rendered on
-// the RestaurantTimeline (each as a discrete dot/event) and should NOT also
-// appear in the bottom Evidence feed — keep the bottom for content sources
-// (news articles, Instagram, web research, Yelp listing).
-// Dated regulatory events also render on RestaurantTimeline. Keep a small
-// set here for sources that are *only* timeline dots (busy permit noise).
-// Official identity / ABC / planning decision letters stay in the Evidence
-// feed so undated-but-real filings (e.g. pending ABC with no applied_date)
-// still surface as customer-visible cards.
+// Dated event cards belong in a single disclosure beneath the timeline.
+// Undated records remain visible because they may have no timeline event.
 const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
   "building_permit",
   "building_permits",
@@ -299,57 +297,6 @@ const comparableUrl = (value: unknown): string | null => {
 function isInstagramPhoto(photo: LeadPhoto): boolean {
   const source = photo.source?.toLowerCase() ?? "";
   return source.includes("instagram") || source === "ig" || source.startsWith("ig_");
-}
-
-function collectInstagramPostUrls(record: Record<string, unknown>): string[] {
-  const urls = [
-    record.post_url,
-    record.source_url,
-    record.url,
-    record.permalink,
-    record.instagram_url,
-  ]
-    .map(toStringValue)
-    .filter((url): url is string => Boolean(url));
-
-  const sourcePosts = Array.isArray(record.source_posts)
-    ? (record.source_posts as unknown[])
-    : [];
-  sourcePosts.forEach((post) => {
-    if (!post || typeof post !== "object") return;
-    const postUrl = toStringValue((post as Record<string, unknown>).post_url);
-    if (postUrl) urls.push(postUrl);
-  });
-
-  return Array.from(new Set(urls));
-}
-
-function collectPostImageUrls(record: Record<string, unknown>): string[] {
-  const singleUrls = [
-    record.stored_image_url,
-    record.storage_image_url,
-    record.supabase_image_url,
-    record.public_image_url,
-    record.image_public_url,
-    record.image_url,
-  ]
-    .map(toStringValue)
-    .filter((url): url is string => Boolean(url));
-
-  const arrayUrls = [
-    record.stored_image_urls,
-    record.storage_image_urls,
-    record.supabase_image_urls,
-    record.public_image_urls,
-    record.image_public_urls,
-    record.image_urls,
-  ].flatMap((value) =>
-    Array.isArray(value)
-      ? value.map(toStringValue).filter((url): url is string => Boolean(url))
-      : []
-  );
-
-  return Array.from(new Set([...singleUrls, ...arrayUrls]));
 }
 
 function getStoredInstagramPhotos(
@@ -1854,10 +1801,12 @@ function pushBucketedCards(
   cards: EvidenceCard[],
   evidence: Record<string, unknown> | null | undefined,
   leadName?: string | null,
-  leadAddress?: string | null
+  leadAddress?: string | null,
+  consolidatedKeys: string[] = []
 ) {
   if (!isPlainRecord(evidence)) return;
   const alreadyRendered = evidenceKeysWithRenderedCards(cards);
+  consolidatedKeys.forEach((key) => alreadyRendered.add(key));
   for (const [key, payload] of Object.entries(evidence)) {
     if (key.startsWith("_")) continue;
     const base = baseSource(key);
@@ -3219,7 +3168,11 @@ function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string
   )?.[1];
   if (thirdPartyLabel) return thirdPartyLabel;
   if (kind === "press") return websiteDisplayLabel(url);
-  return kind === "official" ? "Official website" : `${websiteDisplayLabel(url)} source`;
+  if (kind === "official") {
+    const path = new URL(url).pathname.replace(/\/$/, "");
+    return path ? `${websiteDisplayLabel(url)}${path}` : "Official website";
+  }
+  return `${websiteDisplayLabel(url)} source`;
 }
 
 function addWebsiteLink(
@@ -3231,7 +3184,8 @@ function addWebsiteLink(
   const domain = canonicalDomainFromValue(url);
   if (!domain) return;
   const kind = websiteLinkKind(url);
-  const key = kind === "official" ? domain : url.replace(/[?#].*$/, "").replace(/\/$/, "");
+  const key = evidenceUrlKey(url);
+  if (!key) return;
   if (links.has(key)) return;
   const { icon } = getSourceIconAndDomain(url);
   links.set(key, {
@@ -3252,7 +3206,7 @@ function addSocialLink(
   const normalizedPlatform = normalizePlatform(platform);
   const rawUrl = toStringValue(urlValue)?.trim();
   let handle = toStringValue(handleValue)?.replace(/^@/, "").trim();
-  const looksLikeHandle = rawUrl && !rawUrl.includes(".") && !/^https?:\/\//i.test(rawUrl);
+  const looksLikeHandle = rawUrl && (rawUrl.startsWith("@") || (!rawUrl.includes(".") && !/^https?:\/\//i.test(rawUrl)));
   let url = looksLikeHandle ? null : normalizeUrl(rawUrl);
 
   if (!handle && looksLikeHandle) {
@@ -3293,18 +3247,17 @@ function collectOnlineWebsiteLinks(
   const links = new Map<string, OnlineEvidenceLink>();
   addWebsiteLink(links, webResearch.website);
 
-  const websiteEvidence = toRecordValue(evidence.website);
-  addWebsiteLink(links, websiteEvidence?.url);
-
-  const webPresence = toRecordValue(evidence.web_presence);
-  const officialWebsite = toRecordValue(webPresence?.official_website);
-  addWebsiteLink(links, officialWebsite?.url);
-  addWebsiteLink(links, webPresence?.website_url);
-  addWebsiteLink(links, webPresence?.website);
-
-  const googleMaps = toRecordValue(evidence.google_maps);
-  if (googleMaps) {
-    addWebsiteLink(links, firstPartyWebsiteFromMapsRecord(googleMaps));
+  for (const record of savedEvidenceRecords(evidence.website)) addWebsiteLink(links, record.url);
+  if (typeof evidence.website === "string" && /^https?:\/\//i.test(evidence.website)) addWebsiteLink(links, evidence.website);
+  for (const record of savedEvidenceRecords(evidence.web_research)) {
+    addWebsiteLink(links, normalizeWebResearchRecord(record).website);
+  }
+  for (const record of savedEvidenceRecords(evidence.web_presence)) {
+    addWebsiteLink(links, toRecordValue(record.official_website)?.url);
+    addWebsiteLink(links, record.website_url);
+    addWebsiteLink(links, toRecordValue(record.website)?.url ?? record.website);
+    addWebsiteLink(links, resolvedWebsiteUrl(record));
+    if (typeof record.has_website === "string") addWebsiteLink(links, record.has_website);
   }
 
   return Array.from(links.values());
@@ -3320,33 +3273,49 @@ function collectOnlineSocialLinks(
     addSocialLink(links, social.platform, social.url, social.handle);
   }
 
-  const instagramEvidence = toRecordValue(evidence.instagram);
-  addSocialLink(links, "instagram", instagramEvidence?.url);
+  for (const record of savedEvidenceRecords(evidence.instagram)) {
+    addSocialLink(links, "instagram", record.url ?? record.profile_url ?? record.instagram_url, record.handle ?? record.instagram_handle);
+  }
 
-  const webPresence = toRecordValue(evidence.web_presence);
-  const socialMedia = toRecordValue(webPresence?.social_media);
-  if (socialMedia) {
-    const claudeAnalysis = toRecordValue(socialMedia.claude_analysis);
-    const accountsFound = claudeAnalysis?.accounts_found;
-    if (Array.isArray(accountsFound)) {
-      for (const account of accountsFound) {
-        const record = toRecordValue(account);
-        if (!record) continue;
-        addSocialLink(links, toStringValue(record.platform) ?? "source", record.url, record.handle);
+  for (const webPresence of savedEvidenceRecords(evidence.web_presence)) {
+    const resolved = resolvedInstagramProfile(webPresence);
+    if (resolved) addSocialLink(links, "instagram", resolved.url, resolved.handle);
+    if (Array.isArray(webPresence?.social_urls_found)) {
+      for (const value of webPresence.social_urls_found) {
+        if (typeof value !== "string") continue;
+        const platform = socialPlatformForUrl(value);
+        if (platform) addSocialLink(links, platform, value);
       }
     }
+    if (Array.isArray(webPresence.social_media)) {
+      for (const value of webPresence.social_media) {
+        const record = toRecordValue(value);
+        if (record) addSocialLink(links, toStringValue(record.platform) ?? "source", record.url, record.handle);
+      }
+    }
+    const socialMedia = toRecordValue(webPresence?.social_media);
+    if (socialMedia) {
+      const claudeAnalysis = toRecordValue(socialMedia.claude_analysis);
+      const accountsFound = claudeAnalysis?.accounts_found;
+      if (Array.isArray(accountsFound)) {
+        for (const account of accountsFound) {
+          const record = toRecordValue(account);
+          if (!record) continue;
+          addSocialLink(links, toStringValue(record.platform) ?? "source", record.url, record.handle);
+        }
+      }
 
-    for (const [platform, value] of Object.entries(socialMedia)) {
-      if (platform === "claude_analysis") continue;
-      const record = toRecordValue(value);
-      if (record) {
-        addSocialLink(links, platform, record.url, record.handle);
-      } else {
-        addSocialLink(links, platform, value);
+      for (const [platform, value] of Object.entries(socialMedia)) {
+        if (platform === "claude_analysis") continue;
+        const record = toRecordValue(value);
+        if (record) {
+          addSocialLink(links, platform, record.url, record.handle);
+        } else {
+          addSocialLink(links, platform, value);
+        }
       }
     }
   }
-
   return Array.from(links.values());
 }
 
@@ -3389,6 +3358,21 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
 }
 
 function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
+  const records = savedEvidenceRecords(raw);
+  const versions = records.map(normalizeWebResearchRecord);
+  const uniqueText = (values: Array<string | undefined>) => Array.from(new Set(values.filter(Boolean))).join("\n\n") || undefined;
+  return {
+    summary: uniqueText(versions.map((v) => v.summary)),
+    openingDateText: uniqueText(versions.map((v) => v.openingDateText)),
+    openingDateMeta: uniqueText(versions.map((v) => v.openingDateMeta)),
+    website: versions.find((v) => v.website)?.website,
+    socialMediaPages: versions.flatMap((v) => v.socialMediaPages),
+    deliveryApps: versions.flatMap((v) => v.deliveryApps),
+    sources: versions.flatMap((v) => v.sources),
+  };
+}
+
+function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
   if (!raw || typeof raw !== "object") {
     return {
       socialMediaPages: [],
@@ -3427,6 +3411,7 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
 
   const ownWebsite = normalizeUrl(
     payload.own_website ??
+      toRecordValue(payload.website)?.url ??
       payload.website ??
       payload.website_url ??
       (payload.official_website as Record<string, unknown>)?.url
@@ -4070,35 +4055,6 @@ function SocialPostHeader({
   );
 }
 
-// Backward-compatible alias used by the IG branches. Keeping the name lets
-// the existing instagram_community_feed and instagram_analysis branches stay
-// untouched while press_coverage and media_feed migrate to SocialPostHeader.
-function InstagramEvidenceHeader({
-  title,
-  handle,
-  date,
-  actionUrl,
-  actionLabel = "Open post",
-}: {
-  title: string;
-  handle?: string | null;
-  date?: string | null;
-  actionUrl?: string | null;
-  actionLabel?: string;
-}) {
-  const normalizedHandle = handle ? handle.replace(/^@/, "") : null;
-  return (
-    <SocialPostHeader
-      kind="instagram"
-      title={title}
-      source={normalizedHandle ? `@${normalizedHandle}` : null}
-      date={date}
-      actionUrl={actionUrl}
-      actionLabel={actionLabel}
-    />
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Unified social-post card — reads the normalized contract written by
 // `scripts/utils/social_post_normalize` (Python). Every IG / press / RSS
@@ -4170,6 +4126,10 @@ const KIND_TO_THEME: Record<SocialPostCardKind, "instagram" | "press" | "rss"> =
 };
 
 function readNormalizedCards(rawData: unknown): SocialPostCardData[] {
+  return savedEvidenceRecords(rawData).flatMap(readNormalizedRecordCards);
+}
+
+function readNormalizedRecordCards(rawData: unknown): SocialPostCardData[] {
   if (!rawData || typeof rawData !== "object") return [];
   const obj = rawData as Record<string, unknown>;
   const block = obj.normalized;
@@ -5776,7 +5736,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     evidence?.web_research
   );
 
+  const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence ?? {}, normalizedWebResearch);
+  const socialLinks = new Map(collectOnlineSocialLinks(evidence ?? {}, normalizedWebResearch).map((link) => [link.key, link]));
+  addSocialLink(socialLinks, "instagram", restaurant.instagram_url, restaurant.instagram_handle);
+  const onlineSocialLinks = Array.from(socialLinks.values());
+  const instagramNote = Array.from(new Set(savedEvidenceRecords(evidence?.instagram).map((record) => toStringValue(record.note)).filter(Boolean))).join(" · ");
   const hasWebResearchContent =
+    onlineWebsiteLinks.length > 0 || onlineSocialLinks.length > 0 || Boolean(instagramNote) ||
     Boolean(normalizedWebResearch.summary) ||
     Boolean(normalizedWebResearch.website) ||
     Boolean(normalizedWebResearch.openingDateText) ||
@@ -5790,32 +5756,29 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       date: normalizedWebResearch.openingDateText ?? null,
       sortOrder: 0,
       render: () => {
-        const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence, normalizedWebResearch);
-        const onlineSocialLinks = collectOnlineSocialLinks(evidence, normalizedWebResearch);
         const pageLinks = [...onlineWebsiteLinks, ...onlineSocialLinks].filter(
           (link, index, all) =>
             index ===
             all.findIndex(
               (other) =>
-                other.url.replace(/[?#].*$/, "").replace(/\/$/, "") ===
-                link.url.replace(/[?#].*$/, "").replace(/\/$/, "")
+                evidenceUrlKey(other.url) === evidenceUrlKey(link.url)
             )
         );
         const officialLinks = pageLinks.filter((link) => link.kind === "official");
         const communityLinks = pageLinks.filter((link) => link.kind !== "official");
         const pageLinkUrls = new Set(
-          pageLinks.map((link) => link.url.replace(/[?#].*$/, "").replace(/\/$/, ""))
+          pageLinks.map((link) => evidenceUrlKey(link.url))
         );
         const sourceGroups = normalizedWebResearch.sources
           .filter((source, index, all) => {
             if (!source.url) return true;
-            const key = source.url.replace(/[?#].*$/, "").replace(/\/$/, "");
+            const key = evidenceUrlKey(source.url);
             return (
               !pageLinkUrls.has(key) &&
               index ===
                 all.findIndex(
                   (other) =>
-                    other.url?.replace(/[?#].*$/, "").replace(/\/$/, "") === key
+                    evidenceUrlKey(other.url) === key
                 )
             );
           })
@@ -5862,14 +5825,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
         return (
           <div key="web-research" className="space-y-2">
-            <CardHeader icon={Search} title="Web Research" />
+            <CardHeader icon={Search} title="Web & social sources" />
+            {instagramNote && <p className="text-[11px] leading-relaxed text-slate-700">{instagramNote}</p>}
 
             {(displayedSummary || officialLinks.length > 0 || communityAndPressCount > 0 || orderingLinks.length > 0) && (
               <div className="space-y-2">
                 {displayedSummary && (
-                  <p className="text-[12px] leading-5 text-slate-700 line-clamp-3">
-                    {displayedSummary}
-                  </p>
+                  <ExpandableDescription text={displayedSummary} />
                 )}
 
                 {officialLinks.length > 0 && (
@@ -5995,196 +5957,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
-  // --- Instagram Community Feed (3rd-party aggregator post that mentions this lead) ---
-  // The post was scraped from accounts like @whatsnewsfv / @sethonthescene that
-  // aggregate restaurant news for a region. raw_data carries the caption,
-  // posted_at, source_handle, signal_type, and (when available) image_urls.
-  const igCommunityRaw = (evidence?.instagram_community_feed ?? null) as unknown;
-
-  // Prefer the normalized contract written by the backend
-  // `social_post_normalize` helper. Falls back to legacy parsing below if a
-  // row predates the normalized backfill.
-  const igCommunityNormalized = readNormalizedCards(igCommunityRaw);
-  if (igCommunityNormalized.length > 0) {
-    igCommunityNormalized.slice(0, 3).forEach((card, idx) => {
-      cards.push({
-        type: "instagram_community_feed",
-        date: card.posted_at,
-        sortOrder: idx,
-        render: () => (
-          <div key={`ig-community-norm-${idx}`}>
-            <SocialPostCardRender card={card} photos={restaurant.photos} cardIndex={idx} />
-          </div>
-        ),
-      });
-    });
-  }
-
-  const igCommunityEntries: Record<string, unknown>[] = igCommunityNormalized.length > 0
-    ? []
-    : Array.isArray(igCommunityRaw)
-    ? igCommunityRaw.filter(
-        (entry): entry is Record<string, unknown> =>
-          Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)
-      )
-    : igCommunityRaw && typeof igCommunityRaw === "object"
-      ? [igCommunityRaw as Record<string, unknown>]
-      : [];
-
-  igCommunityEntries.slice(0, 3).forEach((ig, idx) => {
-    const sourceHandleRaw = toStringValue(ig.source_handle);
-    const sourceHandle = sourceHandleRaw ? sourceHandleRaw.replace(/^@/, "") : null;
-    const postUrl = toStringValue(ig.post_url);
-    const postedAt = toStringValue(ig.posted_at);
-    const captionRaw = toStringValue(ig.caption);
-    const summary = toStringValue(ig.summary);
-    const signalTypeRaw = normalizeMediaFeedSignalType(ig.signal_type);
-    const signalCfg = signalTypeRaw ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[signalTypeRaw] : null;
-    const postImageUrls = collectPostImageUrls(ig);
-    const storedPhotos = getStoredInstagramPhotos(
-      restaurant.photos,
-      collectInstagramPostUrls(ig),
-      idx
-    );
-    const imageCandidates: InstagramPostImageCandidate[] = [
-      ...storedPhotos.map((photo, photoIdx) => ({
-        id: `stored-${photo.id || `${idx}-${photoIdx}`}`,
-        src: photo.public_url,
-        alt: photo.caption || `${sourceHandle ? `@${sourceHandle}` : "Instagram"} post image`,
-        width: photo.width,
-        height: photo.height,
-      })),
-      ...postImageUrls.map((src, imageIdx) => ({
-        id: `post-url-${idx}-${imageIdx}-${src}`,
-        src,
-        alt: `${sourceHandle ? `@${sourceHandle}` : "Instagram"} post image`,
-        width: null,
-        height: null,
-      })),
-    ].filter(
-      (image, imageIdx, allImages) =>
-        image.src && allImages.findIndex((candidate) => candidate.src === image.src) === imageIdx
-    );
-    const hasImages = imageCandidates.length > 0;
-    const signalLabel = signalCfg?.label ?? null;
-
-    if (!postUrl && !captionRaw && !summary && !sourceHandle) return;
-
-    cards.push({
-      type: "instagram_community_feed",
-      date: postedAt,
-      sortOrder: idx,
-      render: () => (
-        <div key={`ig-community-${idx}`} className="space-y-2">
-          <InstagramEvidenceHeader
-            title="Community Instagram mention"
-            handle={sourceHandle}
-            date={postedAt}
-            actionUrl={postUrl}
-          />
-
-          <div className="space-y-1.5">
-            <div
-              className={cn(
-                "gap-2.5",
-                hasImages
-                  ? "grid grid-cols-[94px_minmax(0,1fr)] items-stretch"
-                  : "block"
-              )}
-            >
-              {hasImages && (
-                <InstagramPostImage
-                  images={imageCandidates}
-                  postUrl={null}
-                  fallbackCaption={null}
-                  compact
-                  featured
-                  overlayLabel={signalLabel}
-                />
-              )}
-
-              <div className={cn("min-w-0", hasImages ? "flex h-full flex-col justify-between gap-1" : "space-y-1")}>
-                <div className="space-y-1">
-                  {!hasImages && signalLabel && (
-                    <span className="inline-flex items-center rounded-full bg-pink-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-pink-700 ring-1 ring-pink-100">
-                      {signalLabel}
-                    </span>
-                  )}
-                  {captionRaw ? (
-                    <ExpandableCaption text={captionRaw} lines={hasImages ? 4 : 3} />
-                  ) : summary ? (
-                    <ExpandableCaption text={summary} lines={hasImages ? 4 : 3} />
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ),
-    });
-  });
-
-  // --- Instagram ---
-  const instagramEvidence = evidence?.instagram;
-  if (instagramEvidence) {
-    const igUrl = instagramEvidence.url;
-    const igNote = instagramEvidence.note;
-    const igUrlNormalized = igUrl
-      ? String(igUrl).startsWith("http")
-        ? String(igUrl)
-        : `https://${igUrl}`
-      : null;
-
-    if (igNote || (igUrl && !hasWebResearchContent)) {
-      cards.push({
-        type: "instagram",
-        date: null,
-        sortOrder: 0,
-        render: () => (
-          <div key="instagram" className="space-y-1.5">
-            <InstagramEvidenceHeader
-              title="Official Instagram account"
-              handle={igUrl ? extractSocialHandle("instagram", String(igUrl)) : null}
-              actionUrl={igUrlNormalized}
-              actionLabel="Open profile"
-            />
-            {igNote && (
-              <p className="text-[11px] leading-relaxed text-slate-700">{igNote}</p>
-            )}
-          </div>
-        ),
-      });
-    }
-  }
-
-  // --- Website ---
-  const websiteEvidence = evidence?.website;
-  if (websiteEvidence) {
-    const siteUrl = websiteEvidence.url;
-
-    if (siteUrl && !hasWebResearchContent) {
-      const siteHref = String(siteUrl).startsWith("http") ? String(siteUrl) : `https://${siteUrl}`;
-      const siteDisplay = String(siteUrl).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
-      cards.push({
-        type: "website",
-        date: null,
-        sortOrder: 0,
-        render: () => (
-          <div key="website">
-            <CardHeader
-              icon={Globe2}
-              title="Website"
-              link={{ url: siteHref, label: "Open website" }}
-            />
-            <p className="truncate text-[11px] font-medium text-cyan-800">
-              {siteDisplay}
-            </p>
-          </div>
-        ),
-      });
-    }
-  }
-
   // --- Delivery Menu ---
   // A live ordering menu on a pre-open lead is one of the strongest "opening
   // is imminent" signals we hold, and it carried no card at all: the payload
@@ -6247,8 +6019,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- Web Presence ---
-  const webPresence = evidence?.web_presence;
-  if (webPresence) {
+  for (const webPresence of savedEvidenceRecords(evidence?.web_presence)) {
     // The attribution pass writes its resolved pick to `best_website_url`;
     // earlier revisions wrote `official_website.url` / `website_url` /
     // `website`. Reading only the older spellings left the card empty on
@@ -6264,7 +6035,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       toRecordValue(evidence.google_maps) ?? {}
     );
     const wpWebsiteRaw =
-      webPresence.official_website?.url ??
+      toRecordValue(webPresence.official_website)?.url ??
       webPresence.website_url ??
       webPresence.website ??
       webPresence.best_website_url ??
@@ -6648,11 +6419,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     }
   }
 
-  // One compatibility model for handle-only, analyzed, normalized and post payloads.
-  // Saved photos join by canonical post identity, never by array position.
-  normalizeInstagramEvidence(evidence?.instagram_analysis, restaurant.photos, {city:restaurant.city}).forEach((ig, idx) => {
+  // All Instagram storage lanes share one compatibility model and post identity.
+  normalizeInstagramEvidence([
+    ...savedEvidenceRecords(evidence?.instagram_analysis),
+    ...savedEvidenceRecords(evidence?.instagram_community_feed),
+  ], restaurant.photos, { city: restaurant.city }).forEach((ig, idx) => {
     cards.push({
       type: "instagram_analysis",
+      sourceUrl: ig.posts.length === 1 ? ig.posts[0].url : ig.profileUrl,
+      contentKey: JSON.stringify(ig),
       date: ig.posts[0]?.postedAt || null,
       sortOrder: 5 + idx,
       render: () => <InstagramEvidenceCard key={`instagram-${idx}`} evidence={ig} />,
@@ -6755,9 +6530,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // Prefer the normalized contract written by mcp_server/media_feeds/storage.
   const mediaFeedNormalized = readNormalizedCards(mediaFeedForCards);
   if (mediaFeedNormalized.length > 0) {
-    mediaFeedNormalized.slice(0, 5).forEach((card, idx) => {
+    mediaFeedNormalized.forEach((card, idx) => {
       cards.push({
         type: "media_feed",
+        sourceUrl: card.post_url,
+        contentKey: JSON.stringify({ ...card, post_url: undefined }),
         date: card.posted_at,
         sortOrder: idx,
         render: () => (
@@ -6769,8 +6546,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     });
   }
 
-  const mediaFeedEntries = mediaFeedNormalized.length > 0 ? [] : normalizeMediaFeedPayload(mediaFeedForCards);
-  mediaFeedEntries.slice(0, 5).forEach((entry, idx) => {
+  const mediaFeedEntries = savedEvidenceRecords(mediaFeedForCards).flatMap((record) => readNormalizedCards(record).length ? [] : normalizeMediaFeedPayload(record));
+  mediaFeedEntries.forEach((entry, idx) => {
     const signalConfig = entry.extraction.signalType
       ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[entry.extraction.signalType]
       : null;
@@ -6805,6 +6582,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
     cards.push({
       type: "media_feed",
+      sourceUrl: entry.articleUrl,
       date: entry.articlePublishedAt ?? entry.fetchedAt ?? null,
       sortOrder: idx,
       render: () => (
@@ -7374,6 +7152,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
       cards.push({
         type: key,
+        sourceUrl: href,
         date,
         sortOrder: 0,
         render: () => (
@@ -7707,7 +7486,23 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // Fail open: anything the branches above didn't claim still gets a card,
   // built from its source bucket. Runs last so a hand-written card always
   // wins for the keys it owns.
-  pushBucketedCards(cards, evidence, restaurant.restaurant_name, restaurant.address);
+  pushBucketedCards(cards, evidence, restaurant.restaurant_name, restaurant.address,
+    [...(hasWebResearchContent ? ["website", "instagram", "web_presence"] : []),
+      ...(cards.some((card) => card.type === "instagram_analysis") ? ["instagram_community_feed"] : [])]
+  );
+
+  const webCard = cards.find((card) => card.type === "web_research");
+  const webDetails = cards.filter((card) => card.type === "web_presence");
+  if (webCard && webDetails.length > 0) {
+    for (let index = cards.length - 1; index >= 0; index--) {
+      if (cards[index].type === "web_presence") cards.splice(index, 1);
+    }
+    const renderWeb = webCard.render;
+    webCard.render = () => <>{renderWeb()}<details className="mt-3 border-t border-slate-100 pt-2">
+      <summary className="cursor-pointer text-xs font-medium text-slate-600">Website details</summary>
+      <div className="space-y-3 pt-3">{webDetails.map((card, index) => <div key={index}>{card.render()}</div>)}</div>
+    </details></>;
+  }
 
   // Sort: newest first, null dates last
   cards.sort((a, b) => {
@@ -7722,51 +7517,73 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   return cards;
 }
 
-export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  // Dated regulatory filings render on RestaurantTimeline. This feed is the
-  // remaining content: press, social, listings, and undated official records.
-  const cards = buildEvidenceFeed(restaurant).filter(
-    (card) =>
-      !isTimelineEventCard(card) &&
-      !isWhatsOpeningSourceValue(card.type) &&
-      !isWhatsOpeningSourceValue(card.evidenceKey)
-  );
-
-  if (cards.length === 0) {
-    return null;
-  }
-
+function EvidenceSourceGroup({ cards }: { cards: EvidenceCard[] }) {
+  const [primary, ...additional] = cards;
+  const theme = getEvidenceTheme(primary.type);
   return (
-    <div className="px-3.5 md:px-5">
-      <div className="mb-1.5 flex items-baseline justify-between gap-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-          Evidence
-        </h3>
-        <span className="text-[10px] tabular-nums text-slate-400">
-          {cards.length}
-        </span>
-      </div>
-
-      <div className="divide-y divide-slate-100">
-        {cards.map((card, idx) => {
-          const theme = getEvidenceTheme(card.type);
-          return (
-            <div
-              key={idx}
-              className="py-2.5 first:pt-1"
-              style={
-                {
-                  "--evidence-icon-bg": theme.iconBg,
-                  "--evidence-icon-color": theme.iconColor,
-                } as React.CSSProperties
-              }
-            >
-              {card.render()}
-            </div>
-          );
-        })}
-      </div>
+    <div style={{ "--evidence-icon-bg": theme.iconBg, "--evidence-icon-color": theme.iconColor } as React.CSSProperties}>
+      {primary.render()}
+      {additional.length > 0 && (
+        <details className="mt-2 border-t border-slate-100 pt-2">
+          <summary className="cursor-pointer text-xs font-medium text-slate-600">Additional source details</summary>
+          <div className="mt-3 space-y-3">{additional.map((card, index) => <div key={index}>{card.render()}</div>)}</div>
+        </details>
+      )}
     </div>
   );
 }
-// 1783004241
+
+export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
+  const cards = buildEvidenceFeed(restaurant).filter((card) => !isWhatsOpeningSourceValue(card.type) && !isWhatsOpeningSourceValue(card.evidenceKey));
+  const sourceGroups = groupEvidenceSources(cards);
+  const isInstagramGroup = (group: EvidenceCard[]) => group.some((card) => card.type.startsWith("instagram"));
+  const instagramGroups = sourceGroups.filter(isInstagramGroup);
+  const filingTypes = new Set(["ca_sos", "abc_license", "gov_decision_letter", "business_entity"]);
+  const isFilingGroup = (group: EvidenceCard[]) => group.every((card) => (filingTypes.has(card.type) || isTimelineEventCard(card)) && Boolean(card.date));
+  const filingGroups = sourceGroups.filter(isFilingGroup);
+  const otherGroups = sourceGroups.filter((group) => !isInstagramGroup(group) && !isFilingGroup(group));
+  // The evidence cards already carry post images and captions. Use the account
+  // gallery only when there is no richer Instagram evidence to show.
+  const showInstagramGallery = instagramGroups.length === 0 && Boolean(
+    restaurant.instagram_handle && restaurant.photos?.some((photo) => photo.public_url && isInstagramPhoto(photo))
+  );
+
+  if (cards.length === 0 && !showInstagramGallery) return null;
+
+  return (
+    <div className="space-y-2.5 px-3.5 md:px-5">
+      <h3 className="text-xs font-semibold text-slate-800">Sources & details</h3>
+      {showInstagramGallery && <DetailPanelInstagram restaurant={restaurant} embedded />}
+      {instagramGroups.length > 0 && (
+        <section aria-label="Instagram evidence" className="border-b border-slate-100 py-2.5">
+          <EvidenceSourceGroup cards={instagramGroups[0]} />
+          {instagramGroups.length > 1 && (
+            <details className="mt-3 border-t border-slate-100 pt-2">
+              <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                {instagramGroups.length - 1} more Instagram {instagramGroups.length === 2 ? "source" : "sources"}
+              </summary>
+              <div className="mt-3 divide-y divide-slate-100">
+                {instagramGroups.slice(1).map((group, index) => (
+                  <div key={index} className="py-3 first:pt-0 last:pb-0"><EvidenceSourceGroup cards={group} /></div>
+                ))}
+              </div>
+            </details>
+          )}
+        </section>
+      )}
+      {filingGroups.length > 0 && (
+        <details className="border-b border-slate-100 py-2.5">
+          <summary className="cursor-pointer text-xs font-medium text-slate-700">Timeline details ({filingGroups.length})</summary>
+          <div className="mt-3 divide-y divide-slate-100">
+            {filingGroups.map((group, index) => <div key={index} className="py-3 first:pt-0 last:pb-0"><EvidenceSourceGroup cards={group} /></div>)}
+          </div>
+        </details>
+      )}
+      {otherGroups.map((group, index) => (
+        <div key={index} className="border-b border-slate-100 py-2.5">
+          <EvidenceSourceGroup cards={group} />
+        </div>
+      ))}
+    </div>
+  );
+}

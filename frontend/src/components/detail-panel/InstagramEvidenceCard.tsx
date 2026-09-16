@@ -59,9 +59,13 @@ export function InstagramEvidenceCard({
   const summary = analyses[0]?.text;
   const featuredText = featured?.summary || featured?.caption;
   const body = summary || featuredText || profile.bio;
+  const additionalText = Array.from(new Set([
+    ...analyses.map((item) => item.text), ...evidence.details,
+    featured?.summary, featured?.caption, profile.bio,
+  ].filter((text): text is string => Boolean(text) && text !== body)));
   const imagePost = featured?.images.length
     ? featured
-    : posts.find((p) => p.images.some((i) => i.saved));
+    : null;
   const sourceUrl = featured?.url || evidence.profileUrl;
   return (
     <article
@@ -123,6 +127,24 @@ export function InstagramEvidenceCard({
             </time>
           )}
         </div>
+      )}
+      {(posts.length > 1 || additionalText.length > 0) && (
+        <details className="border-t border-pink-100 px-4 py-3">
+          <summary className="cursor-pointer text-xs font-medium text-slate-600">More posts & details</summary>
+          <div className="mt-3 space-y-3 text-xs leading-relaxed text-slate-700">
+            {additionalText.map((text, index) => <p key={index}>{text}</p>)}
+            {posts.slice(1).map((post) => (
+              <div key={post.url} className="space-y-2 border-t border-slate-100 pt-3">
+                <a href={post.url} target="_blank" rel="noopener noreferrer" className="font-medium text-pink-700 hover:underline">
+                  {post.postedAt ? `Instagram post · ${formatDate(post.postedAt)}` : "Instagram post"}
+                </a>
+                {post.summary && <p>{post.summary}</p>}
+                {post.caption && post.caption !== post.summary && <p>{post.caption}</p>}
+                {post.images.length > 0 && <Thumbnail images={post.images} postUrl={post.url} />}
+              </div>
+            ))}
+          </div>
+        </details>
       )}
     </article>
   );

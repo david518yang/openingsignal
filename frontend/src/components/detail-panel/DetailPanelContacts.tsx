@@ -243,8 +243,8 @@ function BusinessLineRow({ line }: { line: BusinessLine }) {
       {line.names.length > 0 && (
         <p className="mb-0.5 text-xs text-gray-900">{line.names.join(" · ")}</p>
       )}
-      {line.roles.length > 0 && (
-        <p className="mb-0.5 text-[10.5px] text-gray-500">{line.roles.map(role => role.replace(/_/g," ")).join(" · ")}</p>
+      {(
+        <p className="mb-0.5 text-[10.5px] text-gray-500">{line.roles.length ? line.roles.map(role => role.replace(/_/g," ")).join(" · ") : "Contact type unknown"}</p>
       )}
       <a href={line.href} className={cn(
         "block truncate text-xs text-blue-600 hover:underline",
@@ -666,7 +666,7 @@ export function DetailPanelContacts({
                       rep never acts on, and the role note is a pipeline
                       classification, so both stay out of the card. */}
                   <div className="mt-0.5 truncate text-[11px] text-gray-500">
-                    {normalizePersonRole(mergedPerson).join(", ")}
+                    {normalizePersonRole(mergedPerson).map(role => role === "Contact" ? "Contact type unknown" : role).join(", ")}
                   </div>
 
                   {mergedPerson.attribution_sources && mergedPerson.attribution_sources.length > 0 && (
@@ -676,6 +676,10 @@ export function DetailPanelContacts({
                         <a key={index} href={source.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate underline underline-offset-2">{source.label}</a>
                       ) : <span key={index}>{source.label}</span>)}
                     </div>
+                  )}
+
+                  {!mergedPerson.attribution_sources?.length && (
+                    <p className="mt-0.5 text-[10.5px] text-gray-500">Name source unavailable</p>
                   )}
 
                   {/* Contact grid — only when loading or actual contact found */}
@@ -694,6 +698,7 @@ export function DetailPanelContacts({
                                 className="block truncate text-blue-600 hover:underline">
                                 {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
                               </a>
+                              {!contact.sources.length && <span className="block text-[10.5px] text-gray-500">Source unavailable</span>}
                               {contact.sources.map((source,index) => source.url ? (
                                 <a key={index} href={source.url} target="_blank" rel="noopener noreferrer"
                                   className="block truncate text-[10.5px] text-gray-500 underline underline-offset-2">

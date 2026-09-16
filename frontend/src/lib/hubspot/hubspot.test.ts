@@ -13,8 +13,8 @@ test("HubSpot export maps restaurant fields onto Company and Contact", () => {
     city: "Oakland",
     state: "CA",
     zip_code: "94612",
-    phone_numbers: [{ number: "5551234567" }],
-    emails: [{ address: "hello@example.com" }],
+    phone_numbers: [{ number: "5551234567", contact_type: "business" }],
+    emails: [{ address: "hello@example.com", contact_type: "business" }],
     operational_status: "pre_open",
     people: [{ name: "Maria Garcia", role: "owner" }],
   });
@@ -91,8 +91,8 @@ test("HubSpot retains all contact channels and uses official web presence", () =
   const longEmail = `${"a".repeat(60)}@${"b".repeat(30)}.com`;
   const payload = contactCompanyPayload({
     restaurant_name: "Cafe",
-    emails: JSON.stringify([{ email: longEmail }, { address: "owner@example.com", person: "Maria" }]),
-    phone_numbers: [{ number: "(415) 555-1234" }, { number: "+1 510 555 1212", person_name: "Maria" }],
+    emails: JSON.stringify([{ email: longEmail, contact_type: "business" }, { address: "owner@example.com", person: "Maria" }]),
+    phone_numbers: [{ number: "(415) 555-1234", contact_type: "business" }, { number: "+1 510 555 1212", person_name: "Maria" }],
     instagram_handle: "@Cafe",
     evidence: { web_presence: {
       best_website_url: "https://cafe.example/menu",
@@ -105,7 +105,7 @@ test("HubSpot retains all contact channels and uses official web presence", () =
   assert.equal(payload.contact.phone, "(415) 555-1234");
   assert.equal(payload.contact.website, "https://cafe.example/menu");
   assert.equal(payload.company.website, payload.contact.website);
-  assert.equal(payload.contact.openingsignal_emails, `${longEmail}\nowner@example.com (Maria)`);
+  assert.match(payload.contact.openingsignal_emails, /owner@example.com \(Maria\).*Contact type unknown.*Source unknown/);
   assert.match(payload.contact.openingsignal_phone_numbers, /510 555 1212 \(Maria\)/);
   assert.equal(payload.contact.openingsignal_instagram_accounts, "https://www.instagram.com/cafe/");
   assert.equal(payload.contact.openingsignal_websites, "https://cafe.example/menu");
@@ -147,8 +147,8 @@ for (const existing of [false, true]) {
     } };
     const service = new HubSpotService(store as never, hubspotSettings, client as never);
     const result = await service.export({ teamId: TEAM, userId: USER, canManage: true }, {
-      id: "lead", restaurant_name: "Cafe", emails: [{ address: "hello@example.com" }],
-      phone_numbers: [{ number: "4155551234" }], instagram_handle: "cafe",
+      id: "lead", restaurant_name: "Cafe", emails: [{ address: "hello@example.com", contact_type: "business" }],
+      phone_numbers: [{ number: "4155551234", contact_type: "business" }], instagram_handle: "cafe",
       evidence: { web_presence: { best_website_url: "https://cafe.example" } },
     });
     assert.equal(result.status, "exported");
@@ -185,4 +185,19 @@ test("field setup failure releases lock without reserving or writing CRM records
   ), { code: "hubspot_properties" });
   assert.equal(reserved, false);
   assert.equal(released, true);
+});
+
+ test("HubSpot never presents contractor or unknown channels as business contacts", () => {
+ const result = contactCompanyPayload({restaurant_name:"Cafe", phone_numbers:[{number:"4155551234",role:"contractor",person_name:"Maria Garcia", source_url:"https://city.gov/permit/1"}],emails:[{address:"unknown@example.com"}]});
+ assert.equal(result.company.phone,undefined);
+ assert.equal(result.contact.phone,undefined);
+ assert.equal(result.contact.email,undefined);
+ assert.match(result.contact.openingsignal_phone_numbers,/Maria Garcia.*contractor.*https:\/\/city.gov\/permit\/1/);
+ assert.match(result.contact.openingsignal_emails,/Contact type unknown/);
+ });
+
+test("HubSpot preserves source-backed names even before direct contact is found", () => {
+ const result=contactCompanyPayload({restaurant_name:"Cafe",people:[{name:"Maria Garcia",role:"owner",source:"business_license",source_url:"https://city.gov/license/1"}]});
+ assert.match(result.contact.openingsignal_people,/Maria Garcia.*owner.*https:\/\/city.gov\/license\/1/);
+ assert.equal(result.contact.phone,undefined);
 });

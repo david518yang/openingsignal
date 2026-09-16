@@ -1,3 +1,4 @@
+import { contactQuality } from "@/lib/contact-quality";
 import { NextRequest, NextResponse } from "next/server";
 import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
@@ -148,6 +149,7 @@ function normalizeRestaurantRow(
       row.locationStartDate ??
       null,
     people,
+    owner_from_filing: contactQuality({people: row.people}).ownerFromFiling,
     emails: Array.isArray(emails) ? emails : [],
     phone_numbers: phoneNumbers,
     tags,

@@ -1,3 +1,4 @@
+import { attributeContacts, type AttributedContact } from "@/lib/contact-attribution";
 import { normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/lead-links";
@@ -8,6 +9,7 @@ export const HUBSPOT_CONTACT_FIELDS = [
   { name: "openingsignal_phone_numbers", label: "OpeningSignal phone numbers" },
   { name: "openingsignal_websites", label: "OpeningSignal websites" },
   { name: "openingsignal_instagram_accounts", label: "OpeningSignal Instagram accounts" },
+  { name: "openingsignal_people", label: "OpeningSignal people and sources" },
 ] as const;
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -37,14 +39,22 @@ function instagram(value: unknown): string | null {
 
 export function hubspotContactFields(lead: Record<string, unknown>) {
   const people = collectNormalizedPersonContacts({ people: lead.people, phone_numbers: lead.phone_numbers, emails: lead.emails });
-  const emails = normalizeEmails([
-    ...normalizeEmails(lead.emails),
-    ...people.filter(p => p.email).map(p => ({ address: p.email, person_name: p.name })),
-  ]).filter(e => e.address!.trim().length <= 254);
-  const phones = normalizePhoneNumbers([
-    ...normalizePhoneNumbers(lead.phone_numbers),
-    ...people.filter(p => p.phone).map(p => ({ number: p.phone, person_name: p.name })),
-  ]);
+  const contacts = attributeContacts({
+    phone_numbers: [...normalizePhoneNumbers(lead.phone_numbers), ...people.flatMap(p => [
+      ...(p.phone_numbers || []).map(c => ({...c, person_name: p.name, roles: p.roles, role: p.role})),
+      ...(p.phone ? [{number:p.phone, person_name:p.name, roles:p.roles, role:p.role}] : []),
+    ])],
+    emails: [...normalizeEmails(lead.emails), ...people.flatMap(p => [
+      ...(p.emails || []).map(c => ({...c, person_name:p.name, roles:p.roles, role:p.role})),
+      ...(p.email ? [{address:p.email, person_name:p.name, roles:p.roles, role:p.role}] : []),
+    ])],
+  });
+  const emails = contacts.filter(c => c.kind === "email" && c.value.length <= 254);
+  const phones = contacts.filter(c => c.kind === "phone");
+  const business = (c: AttributedContact) => c.names.length === 0 && c.roles.length > 0 && c.roles.every(r => /^(business|business contact|business phone|business email|restaurant|general business)$/i.test(r.replace(/_/g," ")));
+  const describe = (c: AttributedContact) => [c.value + (c.names.length ? ` (${c.names.join("; ")})` : ""),
+    c.roles.length ? c.roles.map(r => r.replace(/_/g," ")).join("; ") : "Contact type unknown",
+    c.sources.length ? "Source: " + c.sources.map(s => s.url ? `${s.label}: ${s.url}` : s.label).join("; ") : "Source unknown"].join(" | ");
   const websites: string[] = [];
   const accounts: string[] = [];
   const addWebsite = (value: unknown) => { const url = website(value); if (url) websites.push(url); };
@@ -64,13 +74,19 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
     }
     if (source.split(":")[0] === "google_maps") addWebsite(firstPartyWebsiteFromMapsRecord(data));
   }
-  const email = (emails.find(e => !e.person_name) || emails[0])?.address?.trim();
-  const phone = (phones.find(p => !p.person_name) || phones[0])?.number;
+  const email = emails.find(business)?.value;
+  const phone = phones.find(business)?.value;
   const fields: Record<string, string> = {};
   const lists = [
-    unique(emails.map(e => `${e.address!.trim()}${e.person_name ? ` (${e.person_name})` : ""}`)),
-    unique(phones.map(p => `${p.number}${p.person_name ? ` (${p.person_name})` : ""}`)),
+    unique(emails.map(describe)),
+    unique(phones.map(describe)),
     unique(websites), unique(accounts),
+    unique(people.map(p => {
+      const roles = [...(p.roles || []), ...(p.role ? [p.role] : [])];
+      const sources = [...(p.attribution_sources || []), ...(p.source_url ? [{url:p.source_url,label:p.source_title || "Name source"}] : [])];
+      const proof = sources.length ? sources.map(s => s.url ? `${s.label}: ${s.url}` : s.label).join("; ") : [...(p.sources || []), ...(p.contact_sources || [])].join("; ");
+      return `${p.name} | ${roles.length ? unique(roles).map(r => r.replace(/_/g," ")).join("; ") : "Contact type unknown"} | Name source: ${proof || "unavailable"}`;
+    })),
   ];
   HUBSPOT_CONTACT_FIELDS.forEach((field, index) => {
     if (lists[index].length) fields[field.name] = lists[index].join("\n");
