@@ -1,3 +1,4 @@
+import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { contactQuality } from "@/lib/contact-quality";
@@ -18,4 +19,10 @@ test("channel role is preserved through list normalization and remains honest wh
 test("owner-from-filing never borrows another record's filing source", () => {
  assert.equal(contactQuality({people:[{name:"Maria Garcia",role:"owner",sources:["website"]},{name:"Maria Garcia",role:"contact",sources:["business_license"]}]}).ownerFromFiling,false);
  assert.equal(contactQuality({people:[{name:"Sample Holdings LLC",role:"owner",sources:["business_license"]}]}).ownerFromFiling,false);
+});
+
+test("legacy person source_url remains a name proof for repaired owners", () => {
+ const [p]=collectNormalizedPersonContacts({people:[{name:"Sara Clay",role:"Owner",source:"press_coverage",source_url:"https://dougcodrop.com/story"}]});
+ assert.ok(p.attribution_sources?.some(s=>s.url==="https://dougcodrop.com/story"));
+ assert.equal(contactQuality({people:[p]}).ownerFromFiling,false);
 });

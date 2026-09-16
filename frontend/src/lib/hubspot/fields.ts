@@ -41,11 +41,11 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
   const people = collectNormalizedPersonContacts({ people: lead.people, phone_numbers: lead.phone_numbers, emails: lead.emails });
   const contacts = attributeContacts({
     phone_numbers: [...normalizePhoneNumbers(lead.phone_numbers), ...people.flatMap(p => [
-      ...(p.phone_numbers || []).map(c => ({...c, person_name: p.name, roles: p.roles, role: p.role})),
+      ...(p.phone_numbers || []).map(c => ({...c, person_name: c.person_name || p.name, roles: c.roles?.length ? c.roles : c.role ? [] : p.roles, role: c.role || (c.roles?.length ? undefined : p.role), location_scope: c.location_scope || p.location_scope})),
       ...(p.phone ? [{number:p.phone, person_name:p.name, roles:p.roles, role:p.role}] : []),
     ])],
     emails: [...normalizeEmails(lead.emails), ...people.flatMap(p => [
-      ...(p.emails || []).map(c => ({...c, person_name:p.name, roles:p.roles, role:p.role})),
+      ...(p.emails || []).map(c => ({...c, person_name:c.person_name || p.name, roles:c.roles?.length ? c.roles : c.role ? [] : p.roles, role:c.role || (c.roles?.length ? undefined : p.role), location_scope:c.location_scope || p.location_scope})),
       ...(p.email ? [{address:p.email, person_name:p.name, roles:p.roles, role:p.role}] : []),
     ])],
   });

@@ -207,3 +207,10 @@ test("other-location business channels stay attributed but never become local co
  assert.equal(result.company.phone,undefined);assert.equal(result.contact.phone,undefined);
  assert.match(result.contact.openingsignal_phone_numbers,/Other location/);
 });
+
+test("explicit channel role is not replaced by the parent owner's role", () => {
+ const result=contactCompanyPayload({restaurant_name:"Cafe",people:[{name:"Maria Garcia",role:"Owner",location_scope:"other_location",phone_numbers:[{number:"4155551234",role:"Contractor",source_url:"https://city.gov/permit/1"}]}]});
+ assert.match(result.contact.openingsignal_phone_numbers,/Contractor/);
+ assert.match(result.contact.openingsignal_phone_numbers,/Other location/);
+ assert.doesNotMatch(result.contact.openingsignal_phone_numbers,/Owner/);
+});
