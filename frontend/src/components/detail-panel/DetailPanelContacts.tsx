@@ -21,6 +21,7 @@ import {
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
+import { contactQuality } from "@/lib/contact-quality";
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
 import { iconForDomain } from "@/lib/lead-links";
 import { cn } from "@/lib/utils";
@@ -551,6 +552,9 @@ export function DetailPanelContacts({
         <Users className="h-3.5 w-3.5" />
         Contacts ({allPeople.length + businessLines.length})
       </h3>
+      {!contactQuality(restaurant).ownerIdentified && (
+        <p className="mb-2 text-[11px] text-gray-500">Owner not yet identified</p>
+      )}
 
       <div className="space-y-1.5">
         {(showAllPeople ? allPeople : allPeople.slice(0, 6)).map((person, idx) => {

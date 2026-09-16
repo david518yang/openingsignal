@@ -19,5 +19,5 @@ export function contactQuality(input: Input) {
   const channels = attributeContacts(input);
   const businessOnly = channels.length > 0 && channels.every(c => c.names.length === 0 && c.roles.length > 0 && c.roles.every(r => /^(business|business contact|business phone|business email|restaurant|general business)$/i.test(r.replace(/_/g, " "))));
   const hasDirect = channels.length > 0 || people.some(p => p.phone || p.email || p.phone_numbers?.length || p.emails?.length);
-  return { ownerFromFiling, label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified" : businessOnly ? "Business contact only" : hasDirect ? "Contact available · check role" : people.length ? "Named contact · no phone/email" : "No direct contact yet", tone: owners.length ? "text-emerald-700" : hasDirect ? "text-sky-700" : "text-gray-500" };
+  return { ownerIdentified: owners.length > 0 || ownerFromFiling, ownerFromFiling, label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified" : businessOnly ? "Business contact only" : hasDirect ? "Contact available · check role" : people.length ? "Named contact · no phone/email" : "No direct contact yet", tone: owners.length ? "text-emerald-700" : hasDirect ? "text-sky-700" : "text-gray-500" };
 }
