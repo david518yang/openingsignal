@@ -20,16 +20,8 @@ import {
   type UserContactEnrichment,
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
-import { articleHostFromUrl, faviconUrlForHost } from "@/lib/article-source";
-import {
-  formatContactProvenance,
-  formatPhoneProvenance,
-  humanizeContactSourceLabel,
-  normalizeEmails,
-  normalizePhoneNumbers,
-  type RestaurantEmail,
-  type RestaurantPhoneNumber,
-} from "@/lib/restaurant-contacts";
+import { faviconUrlForHost } from "@/lib/article-source";
+import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
 import { iconForDomain } from "@/lib/lead-links";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
@@ -229,138 +221,58 @@ interface BusinessLine {
   value: string;
   href: string;
   kind: "phone" | "email";
-  roleLabel?: string | null;
-  sourceLabel: string | null;
-  sourceUrl: string | null;
+  names: string[];
+  roles: string[];
+  sources: ContactSource[];
 }
 
-function normalizedPersonNames(people: Person[]): Set<string> {
-  const names = new Set<string>();
-  for (const person of people) {
-    const key = normalizeEnrichmentName(person.name);
-    if (key) names.add(key);
-  }
-  return names;
-}
-
-function safeHttpUrl(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!/^https?:\/\//i.test(trimmed)) return null;
-  return trimmed;
-}
-
-/** Pull the first URL out of a free-text note, e.g. "agentic_contact_search: https://…". */
-function urlFromText(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const match = value.match(/https?:\/\/[^\s)"']+/i);
-  return match ? match[0] : null;
-}
-
-/**
- * Source labels are stored as pipeline identifiers (`agentic_contact_search`,
- * `google_maps:generic`). Render them as words — a rep should not have to read
- * a scraper's variable name to know where a number came from. `web_check_*`
- * tokens are dropped in favor of a hostname.
- */
-function humanizeSourceLabel(value: string | null | undefined): string | null {
-  return humanizeContactSourceLabel(value);
-}
-
-function getBusinessLines(
-  restaurant: Restaurant,
-  people: Person[]
-): BusinessLine[] {
-  const ownedNames = normalizedPersonNames(people);
-  const lines: BusinessLine[] = [];
-  const seen = new Set<string>();
-
-  const phones: RestaurantPhoneNumber[] = normalizePhoneNumbers(
-    restaurant.phone_numbers
-  );
-  for (const phone of phones) {
-    // A number already shown against a person is not repeated here.
-    const owner = normalizeEnrichmentName(phone.person_name ?? "");
-    if (owner && ownedNames.has(owner)) continue;
-    const display = formatPhoneForDisplay(phone.number) || phone.number;
-    const href = formatPhoneForTel(phone.number);
-    if (!display || !href || seen.has(display)) continue;
-    seen.add(display);
-    lines.push({
-      key: `phone-${display}`,
-      value: display,
-      href: `tel:${href}`,
-      kind: "phone",
-      sourceLabel: humanizeSourceLabel(formatPhoneProvenance(phone)),
-      sourceUrl: safeHttpUrl(phone.source_url) ?? urlFromText(phone.notes),
-    });
-  }
-
-  const emails: RestaurantEmail[] = normalizeEmails(restaurant.emails);
-  for (const email of emails) {
-    const address = email.address?.trim();
-    if (!address || seen.has(address)) continue;
-    const owner = normalizeEnrichmentName(email.person_name ?? "");
-    if (owner && ownedNames.has(owner)) continue;
-    seen.add(address);
-    lines.push({
-      key: `email-${address}`,
-      value: address,
-      href: `mailto:${address}`,
-      kind: "email",
-      roleLabel: email.notes?.trim().toLowerCase() === "property_owner" ? "Property owner" : null,
-      sourceLabel: humanizeSourceLabel(
-        formatContactProvenance(email) ?? email.source_title ?? email.notes
-      ),
-      sourceUrl: safeHttpUrl(email.source_url) ?? urlFromText(email.notes),
-    });
-  }
-
-  return lines;
+function getBusinessLines(restaurant: Restaurant): BusinessLine[] {
+  return attributeContacts(restaurant).flatMap(contact => {
+    const value = contact.kind === "phone"
+      ? formatPhoneForDisplay(contact.value) || contact.value : contact.value;
+    const phone = contact.kind === "phone" ? formatPhoneForTel(contact.value) : null;
+    if (contact.kind === "phone" && !phone) return [];
+    return [{...contact, key: `${contact.kind}-${contact.value}`, value,
+      href: contact.kind === "phone" ? `tel:${phone}` : `mailto:${contact.value}`}];
+  });
 }
 
 function BusinessLineRow({ line }: { line: BusinessLine }) {
-  const host =
-    articleHostFromUrl(line.sourceUrl) ||
-    articleHostFromUrl(line.sourceLabel) ||
-    null;
-  const icon = host
-    ? iconForDomain(host) ?? faviconUrlForHost(host)
-    : null;
-
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
-      <a
-        href={line.href}
-        className={cn(
-          "block truncate text-xs text-blue-600 hover:underline",
-          line.kind === "phone" && "tabular-nums"
-        )}
-      >
-        {line.value}
-      </a>
-      {line.roleLabel && <p className="mt-0.5 text-[10.5px] text-gray-500">{line.roleLabel}</p>}
-      {(line.sourceLabel || host) && (
-        <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[10.5px] text-gray-400">
-          <span aria-hidden>↳</span>
-          {icon ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={icon} alt="" className="h-3 w-3 flex-shrink-0 rounded-[2px] object-contain" />
-          ) : null}
-          {line.sourceUrl ? (
-            <a
-              href={line.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="truncate underline decoration-gray-300 underline-offset-2 hover:text-gray-600"
-            >
-              {line.sourceLabel ?? host}
-            </a>
-          ) : (
-            <span className="truncate">{line.sourceLabel}</span>
-          )}
-        </div>
+      {line.names.length > 0 && (
+        <p className="mb-0.5 text-xs text-gray-900">{line.names.join(" · ")}</p>
       )}
+      {line.roles.length > 0 && (
+        <p className="mb-0.5 text-[10.5px] text-gray-500">{line.roles.map(role => role.replace(/_/g," ")).join(" · ")}</p>
+      )}
+      <a href={line.href} className={cn(
+        "block truncate text-xs text-blue-600 hover:underline",
+        line.kind === "phone" && "tabular-nums"
+      )}>{line.value}</a>
+      {line.sources.length > 0 ? (
+        <div className="mt-1 space-y-0.5">
+          {line.sources.map((source, index) => {
+            const host = source.url ? new URL(source.url).hostname : null;
+            const icon = host ? iconForDomain(host) ?? faviconUrlForHost(host) : null;
+            return (
+              <div key={`${source.url || source.label}-${index}`} className="flex min-w-0 items-center gap-1 text-[10.5px] text-gray-500">
+                <span aria-hidden>↳</span>
+                {icon && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={icon} alt="" className="h-3 w-3 flex-shrink-0 rounded-[2px] object-contain" />
+                )}
+                {source.url ? (
+                  <a href={source.url} target="_blank" rel="noopener noreferrer"
+                    className="truncate underline decoration-gray-300 underline-offset-2 hover:text-gray-700">
+                    {source.label}
+                  </a>
+                ) : <span className="truncate">{source.label}</span>}
+              </div>
+            );
+          })}
+        </div>
+      ) : <p className="mt-0.5 text-[10.5px] text-gray-400">Source unavailable</p>}
     </div>
   );
 }
@@ -429,6 +341,8 @@ function hideProviderContact(person: Person): Person {
     ...person,
     phone: null,
     email: null,
+    phone_numbers: [],
+    emails: [],
     phone_type: null,
     carrier: null,
     carrier_type: null,
@@ -499,6 +413,8 @@ export function DetailPanelContacts({
   contactEnrichmentTier,
 }: DetailPanelContactsProps) {
   const router = useRouter();
+  const [showAllPeople, setShowAllPeople] = useState(false);
+  useEffect(() => setShowAllPeople(false), [restaurant.id]);
   const [searchingContacts, setSearchingContacts] = useState<Set<string>>(
     new Set()
   );
@@ -512,7 +428,7 @@ export function DetailPanelContacts({
     Map<string, ContactEnrichmentResult>
   >(new Map());
   const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
-  const businessLines = getBusinessLines(restaurant, allPeople);
+  const businessLines = getBusinessLines(restaurant);
 
   if (allPeople.length === 0 && businessLines.length === 0) {
     // Hide the section entirely when there is nothing to reach — the empty
@@ -637,7 +553,7 @@ export function DetailPanelContacts({
       </h3>
 
       <div className="space-y-1.5">
-        {allPeople.slice(0, 6).map((person, idx) => {
+        {(showAllPeople ? allPeople : allPeople.slice(0, 6)).map((person, idx) => {
           const personKey = getPersonKey(restaurant.id, person, idx);
           const savedAccess = findSavedAccessForPerson(person, userContactEnrichments);
           const hasSavedAccess = Boolean(savedAccess && hasSavedDirectContact(savedAccess));
@@ -651,9 +567,11 @@ export function DetailPanelContacts({
                 ? { ...accessMergedPerson, ...overrides }
                 : accessMergedPerson;
           const primaryPhone = getPrimaryPhone(mergedPerson);
-          const phoneDisplay = formatPhoneForDisplay(primaryPhone);
-          const phoneHref = formatPhoneForTel(primaryPhone);
           const primaryEmail = getPrimaryEmail(mergedPerson);
+          const personContacts = attributeContacts({
+            phone_numbers: [...(mergedPerson.phone_numbers || []), ...(primaryPhone ? [{number: primaryPhone}] : [])],
+            emails: [...(mergedPerson.emails || []), ...(primaryEmail ? [{address: primaryEmail}] : [])],
+          });
           const confidence = typeof mergedPerson.confidence === "number" ? mergedPerson.confidence : undefined;
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
@@ -666,7 +584,7 @@ export function DetailPanelContacts({
             : null;
           const hasBeenEnriched = Boolean(mergedPerson.retrieved_at);
           const isUserEnriched = hasSavedAccess || hasSessionAccess;
-          const hasDirectContact = Boolean(phoneDisplay || primaryEmail);
+          const hasDirectContact = personContacts.length > 0;
           const isEnriched = isUserEnriched && (hasBeenEnriched || hasDirectContact);
           const noDirectContactFound = isEnriched && !hasDirectContact && !isLoading;
           const hasConfidenceValue =
@@ -751,6 +669,15 @@ export function DetailPanelContacts({
                     {normalizePersonRole(mergedPerson).join(", ")}
                   </div>
 
+                  {mergedPerson.attribution_sources && mergedPerson.attribution_sources.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10.5px] text-gray-500">
+                      <span>Name source:</span>
+                      {mergedPerson.attribution_sources.map((source,index) => source.url ? (
+                        <a key={index} href={source.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate underline underline-offset-2">{source.label}</a>
+                      ) : <span key={index}>{source.label}</span>)}
+                    </div>
+                  )}
+
                   {/* Contact grid — only when loading or actual contact found */}
                   {(isLoading || hasDirectContact) && (
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]">
@@ -761,23 +688,20 @@ export function DetailPanelContacts({
                         </>
                       ) : (
                         <>
-                          {phoneDisplay && phoneHref && (
-                            <a
-                              href={`tel:${phoneHref}`}
-                              className="tabular-nums text-blue-600 hover:underline"
-                              title={`Call ${phoneDisplay}`}
-                            >
-                              {phoneDisplay}
-                            </a>
-                          )}
-                          {primaryEmail && (
-                            <a
-                              href={`mailto:${primaryEmail}`}
-                              className="min-w-0 truncate text-blue-600 hover:underline"
-                            >
-                              {primaryEmail}
-                            </a>
-                          )}
+                          {personContacts.map(contact => (
+                            <div key={`${contact.kind}-${contact.value}`} className="min-w-0">
+                              <a href={contact.kind === "phone" ? `tel:${formatPhoneForTel(contact.value)}` : `mailto:${contact.value}`}
+                                className="block truncate text-blue-600 hover:underline">
+                                {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
+                              </a>
+                              {contact.sources.map((source,index) => source.url ? (
+                                <a key={index} href={source.url} target="_blank" rel="noopener noreferrer"
+                                  className="block truncate text-[10.5px] text-gray-500 underline underline-offset-2">
+                                  {source.label}
+                                </a>
+                              ) : <span key={index} className="block text-[10.5px] text-gray-500">{source.label}</span>)}
+                            </div>
+                          ))}
                           {hasConfidenceValue && (
                             <span
                               className={cn(
@@ -837,9 +761,9 @@ export function DetailPanelContacts({
           );
         })}
         {allPeople.length > 6 && (
-          <p className="text-center text-[11px] text-gray-400">
-            +{allPeople.length - 6} more
-          </p>
+          <button type="button" onClick={() => setShowAllPeople(value => !value)} className="w-full text-center text-[11px] text-blue-600 hover:underline">
+            {showAllPeople ? "Show fewer contacts" : `Show all ${allPeople.length} contacts`}
+          </button>
         )}
 
         {businessLines.map((line) => (

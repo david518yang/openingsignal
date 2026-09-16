@@ -1,8 +1,10 @@
 import { articleHostFromUrl } from "@/lib/article-source";
 
 export type RestaurantEmail = {
+  attribution_sources?: {url: string | null; label: string}[];
   address?: string | null;
   source?: string | null;
+  sources?: string[];
   person_name?: string | null;
   notes?: string | null;
   source_url?: string | null;
@@ -10,6 +12,7 @@ export type RestaurantEmail = {
 };
 
 export type RestaurantPhoneNumber = {
+  attribution_sources?: {url: string | null; label: string}[];
   number: string;
   source?: string | null;
   sources?: string[];
@@ -25,6 +28,10 @@ type RawEmail = {
   address?: unknown;
   email?: unknown;
   source?: unknown;
+  sources?: unknown;
+  attribution_sources?: unknown;
+  name?: unknown;
+  full_name?: unknown;
   person_name?: unknown;
   person?: unknown;
   notes?: unknown;
@@ -71,14 +78,20 @@ export function isPipelineSourceSlug(value: unknown): boolean {
 // Some legacy/hard-locked rows store {email, person, label} or {email, type}.
 // Map either to the canonical {address, person_name, notes, source} shape.
 function coerceEmail(raw: unknown): RestaurantEmail | null {
+  if (typeof raw === "string") raw = {address: raw};
   if (!raw || typeof raw !== "object") return null;
   const r = raw as RawEmail;
   const address = asString(r.address) ?? asString(r.email);
   if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())) return null;
   return {
-    address,
-    person_name: asString(r.person_name) ?? asString(r.person),
+    address: address.trim(),
+    attribution_sources: parseArray(r.attribution_sources).flatMap(value => {
+      const source = asRecord(value);
+      return source ? [{url: asString(source.url), label: asString(source.label) || ""}] : [];
+    }),
+    person_name: asString(r.person_name) ?? asString(r.person) ?? asString(r.name) ?? asString(r.full_name),
     source: asString(r.source),
+    sources: normalizeSourceList(r.sources,r.source),
     notes: asString(r.notes) ?? asString(r.label) ?? asString(r.type),
     source_url: asString(r.source_url),
     source_title: asString(r.source_title),
@@ -438,6 +451,7 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
     const personName =
       existing?.person_name ||
       cleanString(record?.person_name) ||
+      cleanString(record?.person) ||
       cleanString(record?.name) ||
       cleanString(record?.full_name);
     const notes = existing?.notes || cleanString(record?.notes);
@@ -448,6 +462,11 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
       existing?.verification_status || cleanString(record?.verification_status);
 
     merged.set(key, {
+      attribution_sources: [
+        ...(existing?.attribution_sources ?? []),
+        ...(Array.isArray(record?.attribution_sources) ? record.attribution_sources : []),
+        ...(cleanString(record?.source_url) ? [{url:cleanString(record?.source_url)!,label:cleanString(record?.source_title)||""}] : []),
+      ],
       number: existing?.number || number,
       source: sources[0] || existing?.source || cleanString(record?.source),
       sources: sources.length ? sources : undefined,

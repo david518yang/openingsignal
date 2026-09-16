@@ -1,3 +1,5 @@
+import { normalizePhoneNumbers, normalizeEmails, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
+import { contactSourceUrl, type ContactSource } from "@/lib/contact-attribution";
 import { isLikelyEntityName } from "@/lib/entity-detection";
 
 export const UNKNOWN_PERSON_NAME = "Unknown Person";
@@ -14,6 +16,9 @@ export type ContactNormalizationIssue =
 
 export interface NormalizedPersonContact {
   name: string;
+  attribution_sources?: ContactSource[];
+  phone_numbers?: RestaurantPhoneNumber[];
+  emails?: RestaurantEmail[];
   roles?: string[];
   role?: string;
   address?: string;
@@ -345,6 +350,11 @@ export function normalizePersonContact(
 
   return {
     name,
+    attribution_sources: safeJsonArray(raw.attribution_sources).map(source => ({
+      url: contactSourceUrl(source.url), label: compactString(source.label),
+    })).filter(source => source.url || source.label),
+    phone_numbers: normalizePhoneNumbers(raw.phone_numbers),
+    emails: normalizeEmails(raw.emails),
     ...(roles ? { roles } : {}),
     role: firstRoleAlias(raw) || options.defaultRole,
     address: compactString(raw.address) || undefined,
@@ -451,6 +461,9 @@ function mergeContact(
     carrier: preferValue(current.carrier, candidate.carrier) ?? null,
     carrier_type: preferValue(current.carrier_type, candidate.carrier_type) ?? null,
     sources,
+    attribution_sources: [...(current.attribution_sources || []), ...(candidate.attribution_sources || [])].filter((source,index,all) => all.findIndex(other => other.url === source.url && other.label === source.label) === index),
+    phone_numbers: normalizePhoneNumbers([...(current.phone_numbers || []), ...(candidate.phone_numbers || [])]),
+    emails: normalizeEmails([...(current.emails || []), ...(candidate.emails || [])]),
     contact_sources: contactSources,
     roles: normalizeRoles([...(current.roles || []), ...(candidate.roles || [])], current.role),
     confidence:

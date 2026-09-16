@@ -1,3 +1,5 @@
+import type { ContactSource } from "@/lib/contact-attribution";
+import type { RestaurantPhoneNumber, RestaurantEmail } from "@/lib/restaurant-contacts";
 import { articleHostFromUrl, faviconUrlForHost } from "@/lib/article-source";
 import {
   collectNormalizedPersonContacts,
@@ -7,6 +9,9 @@ import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
 
 export interface Person {
   name: string;
+  attribution_sources?: ContactSource[];
+  phone_numbers?: RestaurantPhoneNumber[];
+  emails?: RestaurantEmail[];
   roles?: string[];
   role?: string;
   address?: string;
