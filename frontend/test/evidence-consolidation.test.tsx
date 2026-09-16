@@ -36,7 +36,7 @@ test("undated official records are visible outside the timeline disclosure", () 
 
 test("account profiles appear once across Instagram and web sources while other accounts remain", () => {
   const restaurant = {...consolidationFixture, instagram_handle: "cityfood", evidence: {
-    ...consolidationFixture.evidence,
+    ...(consolidationFixture.evidence as Record<string, unknown>),
     instagram_analysis: {handle: "cityfood", profile_url: "https://instagram.com/cityfood/", bio: "Local food discoveries"},
     instagram_community_feed: [],
     instagram: [{url: "https://instagram.com/cityfood/"}, {url: "https://instagram.com/samplecafe/"}],
