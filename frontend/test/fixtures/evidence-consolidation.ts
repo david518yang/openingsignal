@@ -22,4 +22,3 @@ export const consolidationFixture = {
     ca_sos: {entity_name: "Sample Cafe LLC", initial_filing_date: "2026-08-01", status: "active"},
   },
 } as unknown as Restaurant;
-
