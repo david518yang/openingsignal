@@ -26,7 +26,8 @@
     "test:crm-ui": "node --import tsx --test test/crm-ui.test.tsx test/salesforce-ui.test.tsx",
     "test:salesforce-routes": "node scripts/test-salesforce-routes.cjs",
     "test:salesforce-browser": "node scripts/test-salesforce-browser.cjs",
-    "test:salesforce-callback": "node --test ../deploy/salesforce-callback/worker.test.mjs"
+    "test:salesforce-callback": "node --test ../deploy/salesforce-callback/worker.test.mjs",
+    "test:evidence-consolidation": "tsx --tsconfig test/tsconfig.evidence.json --test test/evidence-consolidation.test.tsx src/lib/instagram-evidence.test.ts src/lib/saved-evidence.test.ts src/components/detail-panel/evidenceConsolidation.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",

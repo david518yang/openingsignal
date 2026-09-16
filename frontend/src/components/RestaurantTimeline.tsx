@@ -1,5 +1,6 @@
 "use client";
 
+import { evidenceUrlKey } from "./detail-panel/evidenceConsolidation";
 import { cn } from "@/lib/utils";
 import { permitTimelineDate, permitTimelineLabel, formatOfficialCalendarDate } from "@/lib/permit-timeline";
 import { Restaurant } from "@/lib/api";
@@ -1445,7 +1446,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     }
   });
 
-  return visible;
+  // Joined evidence can repeat the same event. Keep distinct dates, statuses,
+  // and record details even when they share a portal URL.
+  const seen = new Set<string>();
+  return visible.filter((event) => {
+    const key = JSON.stringify([event.label, event.date, event.detail, event.note, event.status, evidenceUrlKey(event.href)]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
