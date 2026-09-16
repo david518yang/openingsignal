@@ -5736,10 +5736,23 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     evidence?.web_research
   );
 
-  const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence ?? {}, normalizedWebResearch);
+  const instagramEvidence = normalizeInstagramEvidence([
+    ...savedEvidenceRecords(evidence?.instagram_analysis),
+    ...savedEvidenceRecords(evidence?.instagram_community_feed),
+  ], restaurant.photos, { city: restaurant.city });
+  const displayedInstagramProfiles = new Set(instagramEvidence.flatMap((ig) =>
+    ig.profileUrl && ig.posts.length === 0 ? [canonicalSocialKey("instagram", ig.profileUrl)] : []
+  ));
+  const alreadyDisplayedInstagramProfile = (url: string) => {
+    if (!/^(?:www\.|m\.)?instagram\.com$/.test(new URL(url).hostname)) return false;
+    const key = canonicalSocialKey("instagram", url);
+    return key != null && displayedInstagramProfiles.has(key);
+  };
+  const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence ?? {}, normalizedWebResearch)
+    .filter((link) => !alreadyDisplayedInstagramProfile(link.url));
   const socialLinks = new Map(collectOnlineSocialLinks(evidence ?? {}, normalizedWebResearch).map((link) => [link.key, link]));
   addSocialLink(socialLinks, "instagram", restaurant.instagram_url, restaurant.instagram_handle);
-  const onlineSocialLinks = Array.from(socialLinks.values());
+  const onlineSocialLinks = Array.from(socialLinks.values()).filter((link) => !alreadyDisplayedInstagramProfile(link.url));
   const instagramNote = Array.from(new Set(savedEvidenceRecords(evidence?.instagram).map((record) => toStringValue(record.note)).filter(Boolean))).join(" · ");
   const hasWebResearchContent =
     onlineWebsiteLinks.length > 0 || onlineSocialLinks.length > 0 || Boolean(instagramNote) ||
@@ -6420,10 +6433,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // All Instagram storage lanes share one compatibility model and post identity.
-  normalizeInstagramEvidence([
-    ...savedEvidenceRecords(evidence?.instagram_analysis),
-    ...savedEvidenceRecords(evidence?.instagram_community_feed),
-  ], restaurant.photos, { city: restaurant.city }).forEach((ig, idx) => {
+  instagramEvidence.forEach((ig, idx) => {
     cards.push({
       type: "instagram_analysis",
       sourceUrl: ig.posts.length === 1 ? ig.posts[0].url : ig.profileUrl,
