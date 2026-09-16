@@ -11,6 +11,7 @@ export async function canonicalLead(
   ) => Promise<
     { ok: true; supabase: SupabaseClient } | { ok: false; response: Response }
   >,
+  includeWebPresence = false,
 ) {
   if (!UUID.test(id)) throw new CrmError("not_found", "Lead not found.", 404);
   const access = await requireAccess(request);
@@ -18,7 +19,7 @@ export async function canonicalLead(
   const { data, error } = await access.supabase
     .from("restaurants_prod")
     .select(
-      "id,restaurant_name,business_entity_name,address,city,state,zip_code,operational_status,people,phone_numbers,emails,lead_analysis_json",
+      "id,restaurant_name,business_entity_name,address,city,state,zip_code,operational_status,people,phone_numbers,emails,lead_analysis_json,instagram_handle,instagram_url",
     )
     .eq("id", id)
     .eq("display_eligible", true)
@@ -26,6 +27,19 @@ export async function canonicalLead(
   if (error)
     throw new CrmError("lead_unavailable", "Could not load this lead.", 503);
   if (!data) throw new CrmError("not_found", "Lead not found.", 404);
+  if (includeWebPresence) {
+    const { data: evidence, error: evidenceError } = await access.supabase
+      .from("restaurant_evidence_prod")
+      .select("id,restaurant_id,source,raw_data,collected_at")
+      .eq("restaurant_id", id)
+      .is("raw_data->>revoked_at", null)
+      .order("collected_at", { ascending: false, nullsFirst: false })
+      .limit(1000);
+    if (evidenceError || (evidence?.length ?? 0) >= 1000)
+      throw new CrmError("lead_unavailable", "Could not load this lead's contact details.", 503);
+    const { mergeEvidenceRows } = await import("@/lib/restaurant-evidence-server");
+    return { lead: { ...data, evidence: mergeEvidenceRows(evidence || []) } };
+  }
   return { lead: data };
 }
 

@@ -1,3 +1,4 @@
+import { ensureHubSpotContactFields } from "./properties";
 import { randomBytes, randomUUID } from "node:crypto";
 import { hash, pkce, pilotAllows } from "@/lib/salesforce/core";
 import type { TeamContext } from "@/lib/salesforce/service";
@@ -269,6 +270,28 @@ export class HubSpotService {
           context.teamId,
         ),
       };
+      const persist = async (tokens: HubSpotTokens) => {
+        await this.store.updateConnection(connection, {
+          access_token_encrypted: encryptHubSpot(
+            tokens.access_token,
+            this.settings.encryptionKey,
+            context.teamId,
+          ),
+          ...(tokens.refresh_token
+            ? {
+                refresh_token_encrypted: encryptHubSpot(
+                  tokens.refresh_token,
+                  this.settings.encryptionKey,
+                  context.teamId,
+                ),
+              }
+            : {}),
+        });
+      };
+      await ensureHubSpotContactFields(
+        (path, init) => this.client.api(session, path, init, persist),
+        payload.contact,
+      );
       const row: ExportRow = {
         id: randomUUID(),
         team_id: context.teamId,
@@ -292,24 +315,6 @@ export class HubSpotService {
         leadId,
         hubspotPortalId: connection.hubspot_portal_id,
       });
-      const persist = async (tokens: HubSpotTokens) => {
-        await this.store.updateConnection(connection, {
-          access_token_encrypted: encryptHubSpot(
-            tokens.access_token,
-            this.settings.encryptionKey,
-            context.teamId,
-          ),
-          ...(tokens.refresh_token
-            ? {
-                refresh_token_encrypted: encryptHubSpot(
-                  tokens.refresh_token,
-                  this.settings.encryptionKey,
-                  context.teamId,
-                ),
-              }
-            : {}),
-        });
-      };
       try {
         const companyId = await this.upsertCompany(session, payload.company, persist);
         const contactId = await this.upsertContact(

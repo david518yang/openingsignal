@@ -162,6 +162,7 @@ export async function handleHubSpot(
       request,
       parsed.leadId,
       requireLeadAccess,
+      true,
     );
     if (loaded.response) return loaded.response;
     const result = await service.export(context, loaded.lead!);
