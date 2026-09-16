@@ -5,13 +5,6 @@ import {
   SalesforceRequestError,
   type SalesforceStatus,
 } from "@/lib/salesforce-api";
-import {
-  normalizeHubSpotSettings,
-  type HubSpotSettings,
-  type HubSpotSettingsPatch,
-} from "@/lib/hubspot/settings";
-
-export type { HubSpotSettings, HubSpotSettingsPatch };
 
 export type CrmProvider = "salesforce" | "hubspot";
 export type CrmActive = CrmProvider | "none";
@@ -32,8 +25,6 @@ export type CrmProviderStatus = {
   canManage: boolean;
   requiresReconnect: boolean;
   connection?: { orgId?: string; portalId?: string } | null;
-  /** HubSpot only (FM-OS-199): masked app credentials, never the secret. */
-  settings?: HubSpotSettings | null;
 };
 
 export type CrmStatus = {
@@ -65,8 +56,6 @@ export type CanonicalCrmStatus = {
     canManage?: boolean;
     requiresReconnect?: boolean;
     connection?: CrmProviderStatus["connection"];
-    /** FM-OS-199 `{ client_id, client_secret_set, redirect_uri, static_list_id }`. */
-    settings?: Record<string, unknown> | null;
   };
   active: CrmActive | null;
   featureEnabled?: boolean;
@@ -98,8 +87,6 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
  *   POST  /api/integrations/crm/active     { active: "salesforce" | "hubspot" | "none" }
  *   GET/POST /api/integrations/hubspot/connect   PKCE start; callback when `code`/`error`
  *   POST  /api/integrations/hubspot/disconnect
- *   PATCH /api/integrations/hubspot/settings     { client_id?, client_secret?, redirect_uri?, static_list_id? }
- *                                                secret is write-only; reads carry client_secret_set
  *   GET   /api/integrations/salesforce/connect   PKCE start
  *   GET   /api/integrations/salesforce/callback  OAuth callback
  *   GET   /api/integrations/salesforce/status    pilot-safe status/receipt
@@ -195,18 +182,21 @@ export function normalizeCrmExport(
   const provider = isCrmProvider(data.provider)
     ? data.provider
     : fallbackProvider;
-  const recordId =
+  const contactId =
     typeof data.contact_id === "string" && data.contact_id
       ? data.contact_id
-      : typeof data.record_id === "string" && data.record_id
-        ? data.record_id
-        : typeof data.recordId === "string" && data.recordId
-          ? data.recordId
-          : undefined;
+      : undefined;
   const companyId =
     typeof data.company_id === "string" && data.company_id
       ? data.company_id
       : undefined;
+  const recordId =
+    contactId ||
+    (typeof data.record_id === "string" && data.record_id
+      ? data.record_id
+      : typeof data.recordId === "string" && data.recordId
+        ? data.recordId
+        : companyId);
   const exportId =
     typeof data.export_id === "string" && data.export_id
       ? data.export_id
@@ -227,8 +217,12 @@ export function normalizeCrmExport(
         ? data.recordUrl
         : undefined;
   const hubspotUrl =
-    provider === "hubspot" && portalId && recordId
-      ? `https://app.hubspot.com/contacts/${portalId}/contact/${recordId}`
+    provider === "hubspot" && portalId
+      ? contactId
+        ? `https://app.hubspot.com/contacts/${portalId}/contact/${contactId}`
+        : companyId
+          ? `https://app.hubspot.com/contacts/${portalId}/record/0-2/${companyId}`
+          : undefined
       : undefined;
   const instanceUrl =
     typeof data.instance_url === "string" ? data.instance_url : undefined;
@@ -311,7 +305,6 @@ function providerRow(
     canManage: Boolean(row.canManage ?? row.can_manage),
     requiresReconnect,
     connection,
-    settings: normalizeHubSpotSettings(row.settings),
   };
 }
 
@@ -531,19 +524,6 @@ export async function disconnectCrm(provider: CrmProvider): Promise<void> {
   await crmRequest("salesforce/disconnect", {});
 }
 
-/**
- * FM-OS-199: partial upsert of the team's HubSpot app credentials. Send only
- * the fields that changed; `client_secret` is write-only and the response is
- * the masked read model (`client_secret_set`), never the secret.
- */
-export async function updateHubSpotSettings(
-  patch: HubSpotSettingsPatch,
-): Promise<HubSpotSettings | null> {
-  return normalizeHubSpotSettings(
-    await crmRequest<unknown>("hubspot/settings", patch, "PATCH"),
-  );
-}
-
 export async function setActiveCrm(
   provider: CrmProvider | "none" | null,
 ): Promise<CrmStatus> {
@@ -599,7 +579,7 @@ export function safeHubSpotRecordUrl(value?: string): string | undefined {
       return undefined;
     if (url.hostname !== "app.hubspot.com") return undefined;
     if (
-      !/^\/contacts\/\d+\/record\/0-1\/\d+$/.test(url.pathname) &&
+      !/^\/contacts\/\d+\/record\/0-[12]\/\d+$/.test(url.pathname) &&
       !/^\/contacts\/\d+\/contact\/\d+$/.test(url.pathname)
     )
       return undefined;

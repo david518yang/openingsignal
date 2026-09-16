@@ -183,6 +183,25 @@ test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () =>
   );
 });
 
+test("normalizeCrmExport builds a HubSpot company record URL when no contact is returned", () => {
+  const result = normalizeCrmExport(
+    {
+      ok: true,
+      provider: "hubspot",
+      status: "exported",
+      company_id: "111",
+      contact_id: null,
+    },
+    "123",
+  );
+  assert.equal(result.recordId, "111");
+  assert.equal(result.companyId, "111");
+  assert.equal(
+    result.recordUrl,
+    "https://app.hubspot.com/contacts/123/record/0-2/111",
+  );
+});
+
 test("normalizeCrmExport maps FastAPI Salesforce snake_case receipts", () => {
   const result = normalizeCrmExport(
     {
@@ -259,41 +278,11 @@ test("HubSpot record URLs never allow credentials, tokens, arbitrary domains or 
     "https://app.hubspot.com/contacts/123/contact/456",
   );
   assert.equal(
+    safeHubSpotRecordUrl("https://app.hubspot.com/contacts/123/record/0-2/456"),
+    "https://app.hubspot.com/contacts/123/record/0-2/456",
+  );
+  assert.equal(
     safeHubSpotRecordUrl("https://app.hubspot.com/contacts/123/record/0-1/456"),
     "https://app.hubspot.com/contacts/123/record/0-1/456",
   );
-});
-
-test("normalizeCrmStatus carries masked HubSpot app settings and drops the secret", () => {
-  const status = normalizeCrmStatus({
-    salesforce: { connected: false, enabled: false },
-    hubspot: {
-      connected: false,
-      enabled: false,
-      settings: {
-        client_id: "id",
-        client_secret: "LEAK",
-        client_secret_set: true,
-        redirect_uri: "https://api.openingsignal.com/api/integrations/hubspot/connect",
-        static_list_id: null,
-        source: "team",
-      },
-    },
-    active: null,
-  });
-  assert.deepEqual(status.providers.hubspot.settings, {
-    clientId: "id",
-    clientSecretSet: true,
-    redirectUri: "https://api.openingsignal.com/api/integrations/hubspot/connect",
-    staticListId: "",
-    source: "team",
-  });
-  assert.ok(!JSON.stringify(status).includes("LEAK"));
-  assert.equal(status.providers.salesforce.settings, null);
-  const slim = normalizeCrmStatus({
-    salesforce: { connected: false, enabled: false },
-    hubspot: { connected: false, enabled: false },
-    active: "none",
-  });
-  assert.equal(slim.providers.hubspot.settings, null);
 });

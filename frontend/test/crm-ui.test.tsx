@@ -74,6 +74,7 @@ function lead(status: CrmStatus, overrides = {}) {
       status={status}
       loading={false}
       exporting={false}
+      eligible
       onExport={noop}
       onCheck={noop}
       {...overrides}
@@ -93,6 +94,10 @@ test("settings lists Salesforce and HubSpot with Enable toggles", () => {
   assert.match(html, /HubSpot Not connected/);
   assert.match(html, />Connect<\/button>/);
   assert.match(html, /Disconnect/);
+  assert.doesNotMatch(
+    html,
+    /Client ID|Client Secret|Redirect URI|Static list ID|Save HubSpot settings/,
+  );
 });
 
 test("only a connected CRM can be enabled", () => {
@@ -164,6 +169,7 @@ test("ordinary accounts never see CRM controls", () => {
   };
   assert.doesNotMatch(integration(hidden), /Salesforce|HubSpot|Connect|Disconnect/);
   assert.equal(lead(hidden), "");
+  assert.equal(lead(connected, { eligible: false }), "");
 });
 
 test("new tab opens only after a successful HubSpot export with a safe record URL", async () => {
@@ -180,57 +186,11 @@ test("new tab opens only after a successful HubSpot export with a safe record UR
   assert.equal(calls.length, 0);
   openCrmRecord({ status: "exported", recordUrl, provider: "hubspot" }, "hubspot", open);
   assert.deepEqual(calls, [[recordUrl, "_blank", "noopener,noreferrer"]]);
-});
-
-test("HubSpot card shows app credential fields with a masked, write-only secret", () => {
-  const configured: CrmStatus = {
-    ...both,
-    providers: {
-      ...both.providers,
-      hubspot: {
-        ...both.providers.hubspot,
-        settings: {
-          clientId: "11111111-2222-3333-4444-555555555555",
-          clientSecretSet: true,
-          redirectUri: "https://api.openingsignal.com/api/integrations/hubspot/connect",
-          staticListId: "123",
-          source: "team",
-        },
-      },
-    },
-  };
-  const save = async () => null;
-  const html = integration(configured, { onSaveHubSpotSettings: save });
-  assert.match(html, /HubSpot app credentials/);
-  assert.match(html, /id="hubspot-client-id"[^>]*value="11111111-2222-3333-4444-555555555555"/);
-  assert.match(html, /<input[^>]*type="password"[^>]*id="hubspot-client-secret"/);
-  assert.match(html, /autoComplete="new-password"|autocomplete="new-password"/i);
-  assert.match(html, /configured — leave blank to keep/);
-  assert.doesNotMatch(html, /id="hubspot-client-secret"[^>]*value="[^"]+"/);
-  assert.match(
-    html,
-    /id="hubspot-redirect-uri"[^>]*value="https:\/\/api\.openingsignal\.com\/api\/integrations\/hubspot\/connect"/,
+  const companyUrl = "https://app.hubspot.com/contacts/123/record/0-2/789";
+  openCrmRecord(
+    { status: "exported", recordUrl: companyUrl, provider: "hubspot" },
+    "hubspot",
+    open,
   );
-  assert.match(html, /id="hubspot-static-list-id"[^>]*value="123"/);
-  assert.match(html, /Save HubSpot settings/);
-  assert.match(html, /hubspot-logo-captain\.png/);
-});
-
-test("HubSpot credential fields default the redirect URI and hide from non-managers", () => {
-  const save = async () => null;
-  const fresh = integration(connected, { onSaveHubSpotSettings: save });
-  assert.match(
-    fresh,
-    /id="hubspot-redirect-uri"[^>]*value="https:\/\/api\.openingsignal\.com\/api\/integrations\/hubspot\/connect"/,
-  );
-  assert.match(fresh, /id="hubspot-client-id"[^>]*value=""/);
-  assert.match(fresh, /placeholder="Client secret"/);
-  assert.doesNotMatch(fresh, /configured — leave blank/);
-  // Without a save handler (or without manage rights) the fields are absent.
-  assert.doesNotMatch(integration(connected), /hubspot-client-secret/);
-  const viewer: CrmStatus = { ...connected, canManage: false };
-  assert.doesNotMatch(
-    integration(viewer, { onSaveHubSpotSettings: save }),
-    /hubspot-client-secret/,
-  );
+  assert.deepEqual(calls.at(-1), [companyUrl, "_blank", "noopener,noreferrer"]);
 });

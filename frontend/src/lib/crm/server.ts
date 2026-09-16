@@ -261,7 +261,6 @@ export async function handleCrm(
     const result = await new HubSpotService(store, hubspotConfig()).export(
       context,
       loaded.lead!,
-      { listId: parsed.listId },
     );
     return json(
       result,
