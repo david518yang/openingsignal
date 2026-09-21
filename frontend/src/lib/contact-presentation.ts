@@ -7,7 +7,7 @@ const uncertainRole = /\b(likely|inferred|possible|potential|unverified|suspecte
 
 /** Role labels describe the evidence; they never infer ownership from a filing. */
 export function contactRolePresentation(rawRoles: string[]) {
-  const roles = Array.from(new Set(rawRoles.filter(role => !isPipelineSourceSlug(role)).flatMap(role => role.split(/[;,/|]/)).map(role => role.replace(/_/g, " ").replace(/\s+/g, " ").trim())
+  const roles = Array.from(new Set(rawRoles.filter(role => !isPipelineSourceSlug(role)).flatMap(role => uncertainRole.test(role.replace(/_/g, " ")) ? [role] : role.split(/[;,/|]/)).map(role => role.replace(/_/g, " ").replace(/\s+/g, " ").trim())
     .filter(role => role && !unspecified.test(role))));
   const agentOnly = rawRoles.some(role => /^agent$/i.test(role.trim())) && roles.length === 0;
   const operator = roles.some(role => !externalRole.test(role) && !uncertainRole.test(role) && /\b(owner|founder|operator|managing member)\b/i.test(role));
@@ -50,6 +50,10 @@ export function contactSourceLabel(source: ContactSource): string {
   const kind = sourceKind(source);
   if (kind === "directory") return "Business directory";
   if (kind === "Google Maps") return "Google Maps";
+  if (/^(official website|business website|website)$/i.test(source.label.trim())) {
+    try { if (source.url) return new URL(source.url).hostname.replace(/^www\./, ""); } catch { /* neutral fallback */ }
+    return "Website source not verified";
+  }
 
   // Long legal entity titles describe the subject, not the provenance.
   if (/\b(llc|inc\.?|dba)\b/i.test(source.label) && source.url) {

@@ -15,6 +15,7 @@ test("source-based labels do not invent a role or first-party relationship", () 
   assert.equal(contactChannelLabel("email", [{label:"Permit",url:"https://city.gov/permit/42"}]), "Email from public record");
   assert.equal(contactChannelLabel("phone", []), "Number · source not recorded");
   assert.equal(contactChannelLabel("phone", [{label:"Official website",url:"https://bizapedia.com/ca/example.html"}]), "Number listed in source");
+  assert.equal(contactSourceLabel({label:"Official website",url:"https://bizapedia.com/ca/example.html"}), "bizapedia.com");
   assert.equal(contactRolePresentation(["unknown", "contact"]).label, "");
 });
 
@@ -31,5 +32,7 @@ test("operator roles remain specific and external project roles are conspicuous"
   assert.equal(contactRolePresentation(["registered_agent", "founder"]).external, false);
   assert.equal(contactRolePresentation(["Registered Agent / Managing Member"]).external, false);
   assert.equal(contactRolePresentation(["contractor", "likely owner"]).external, true);
+  assert.equal(contactRolePresentation(["contractor", "Owner/Operator (inferred from email and plan review contact)"]).external, true);
+  assert.equal(contactRolePresentation(["registered agent", "possible owner/operator"]).external, true);
   assert.equal(contactRolePresentation(["pipeline:abc"]).label, "");
 });
