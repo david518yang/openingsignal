@@ -13,8 +13,6 @@ const PUBLIC_DATA_DIR = "public/data";
 // NY: New York City | WA: King County | TN: Nashville | KY: Louisville | OH: Cincinnati
 // Added later (not shown as scrape departments): San Mateo, Sonoma, Chicago, Atlanta,
 // Texas metros (Austin, Dallas-Ft Worth, Houston, San Antonio).
-const STATE_ENDPOINT =
-  "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query";
 const COUNTY_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/" +
   "TIGERweb/State_County/MapServer/1/query";
@@ -32,8 +30,6 @@ const stateAbbrByFips = {
   "21": "ky",
   "36": "ny",
   "39": "oh",
-  "38": "nd",
-  "46": "sd",
   "47": "tn",
   "48": "tx",
   "53": "wa",
@@ -76,19 +72,6 @@ const sourceGroups = [
 ];
 
 const areas = [
-  ...[
-    ["North Dakota", "38"],
-    ["South Dakota", "46"],
-  ].map(([name, stateFips]) => ({
-    name,
-    stateFips,
-    market: name,
-    status: "Expanding",
-    coverage: "Statewide discovery; source coverage expanding",
-    refresh: "Rolling verification",
-    countyFips: [],
-    territories: [],
-  })),
   {
     name: "Los Angeles County",
     market: "Los Angeles",
@@ -866,7 +849,6 @@ function stateAbbr(fipsOrState) {
 }
 
 function areaId(area) {
-  if (area.stateFips) return `${stateAbbr(area.stateFips)}-${slugify(area.name)}`;
   if (area.name === "Inland Empire") return "ca-riverside-san-bernardino";
   if (area.name === "Sacramento Valley") return "ca-sacramento-placer-yolo";
   if (area.name === "New York City") return "nyc-borough-counties";
@@ -1363,13 +1345,12 @@ async function getCountyFeature(fips) {
   return data.features?.[0] ?? null;
 }
 
-async function getZctasForGeometry(geometry, simplify = false) {
+async function getZctasForGeometry(geometry) {
   if (!geometry) return [];
 
   const data = await request(
     2,
     {
-      ...(simplify ? { maxAllowableOffset: "0.001" } : {}),
       geometry: JSON.stringify(geometry),
       geometryType: "esriGeometryPolygon",
       inSR: "4326",
@@ -1424,48 +1405,7 @@ async function buildTerritory(area, territory) {
   };
 }
 
-async function buildStateArea(area) {
-  console.log(`Fetching statewide boundary: ${area.name}`);
-  const boundary = await requestBoundaryFeature(
-    STATE_ENDPOINT,
-    `STATE='${area.stateFips}'`,
-    `state:${area.stateFips}`,
-  );
-  const geometry = boundary.geometry;
-  const rings =
-    geometry.type === "Polygon"
-      ? geometry.coordinates
-      : geometry.coordinates.flat();
-  console.log(`Fetching statewide ZIP areas: ${area.name}`);
-  const zipPoints = await getZctasForGeometry(
-    { rings, spatialReference: { wkid: 4326 } },
-    true,
-  );
-  if (!zipPoints.length)
-    throw new Error(`No statewide ZIP geometry for ${area.name}`);
-  const bbox = turfBbox(boundary).map(round);
-  return {
-    id: areaId(area),
-    name: area.name,
-    market: area.market,
-    status: area.status,
-    coverage: area.coverage,
-    refresh: area.refresh,
-    bbox,
-    territories: [
-      {
-        id: `${areaId(area)}--statewide`,
-        name: "Statewide",
-        zips: zipPoints.map((point) => point.zip),
-        bbox,
-      },
-    ],
-    zipPoints,
-  };
-}
-
 async function buildArea(area) {
-  if (area.stateFips) return buildStateArea(area);
   const territories = [];
 
   for (const territory of area.territories) {
@@ -1523,36 +1463,6 @@ async function buildBoundaryAssets(selectedAreas = areas) {
 
   for (const area of selectedAreas) {
     const parentId = areaId(area);
-    if (area.stateFips) {
-      const boundary = await requestBoundaryFeature(
-        STATE_ENDPOINT,
-        `STATE='${area.stateFips}'`,
-        `state:${area.stateFips}`,
-      );
-      const common = {
-        sourceFeatures: [boundary],
-        state: stateAbbr(area.stateFips).toUpperCase(),
-      };
-      coverageFeatures.push(
-        buildBoundaryFeature({
-          ...common,
-          featureId: parentId,
-          label: area.name,
-          level: "coverage",
-        }),
-      );
-      cityFeatures.push(
-        buildBoundaryFeature({
-          ...common,
-          featureId: `${parentId}--statewide`,
-          label: "Statewide",
-          level: "territory",
-          parentId,
-        }),
-      );
-      continue;
-    }
-
     const countyBoundaries = (await Promise.all(area.countyFips.map(getCountyBoundary)))
       .map((feature) => filterFeatureForArea(area.name, feature))
       .filter(Boolean);
@@ -1678,22 +1588,11 @@ async function mergeBounds(filePath, bounds) {
 
 async function mergeCoverageDataTs(newAreas) {
   const src = await fs.readFile(SOURCE_PATH, "utf8");
-  const marker = "export const coverageAreas: CoverageArea[] = ";
-  const start = src.indexOf(marker);
-  if (start < 0) throw new Error("Missing coverageAreas declaration");
-  const existing = Function(
-    `"use strict"; return (${src
-      .slice(start + marker.length)
-      .trim()
-      .replace(/;$/, "")})`,
-  )();
-  const replaceIds = new Set(newAreas.map((area) => area.id));
-  const merged = [
-    ...existing.filter((area) => !replaceIds.has(area.id)),
-    ...newAreas,
-  ];
-  const updated =
-    src.slice(0, start + marker.length) + stringify(merged) + ";\n";
+  const objects = stringify(newAreas).replace(/^\[\n/, "").replace(/\n\]$/, "");
+  if (!src.trimEnd().endsWith("];")) {
+    throw new Error("coverage-data.ts does not end with the coverageAreas array");
+  }
+  const updated = src.replace(/\n\];\s*$/, `,\n${objects}\n];\n`);
   await fs.writeFile(SOURCE_PATH, updated);
 }
 
