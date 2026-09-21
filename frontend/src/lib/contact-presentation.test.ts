@@ -46,3 +46,10 @@ test("DBPR business channels state the source and filing contacts remain qualifi
   assert.equal(contactSourceLabel(source), "Florida DBPR plan review");
   assert.equal(contactRolePresentation(["filing_contact"]).external, true);
 });
+
+
+test("specific contact roles avoid repeated generic labels", () => {
+  assert.equal(contactRolePresentation(["General Contractor / Applicant", "contractor"]).label,"General Contractor · Applicant");
+  assert.equal(contactRolePresentation(["Permit filing contact", "filing_contact"]).label,"Permit filing contact");
+  assert.equal(contactRolePresentation(["MEMBER", "Member"]).label,"Member");
+});
