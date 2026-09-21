@@ -1,6 +1,6 @@
 import { attributeContacts, type AttributedContact } from "@/lib/contact-attribution";
 import { normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
-import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
+import { collectNormalizedPersonContacts, isOrganizationContact } from "@/lib/person-contacts";
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/lead-links";
 import { instagramHandle } from "@/lib/instagram-evidence";
 
@@ -85,7 +85,8 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
       const roles = [...(p.roles || []), ...(p.role ? [p.role] : [])];
       const sources = [...(p.attribution_sources || []), ...(p.source_url ? [{url:p.source_url,label:p.source_title || "Name source"}] : [])];
       const proof = sources.length ? sources.map(s => s.url ? `${s.label}: ${s.url}` : s.label).join("; ") : [...(p.sources || []), ...(p.contact_sources || [])].join("; ");
-      return `${p.name} | ${roles.length ? unique(roles).map(r => r.replace(/_/g," ")).join("; ") : "Contact type unknown"} | Name source: ${proof || "unavailable"}`;
+      const subject = isOrganizationContact(p) ? `Organization: ${p.name}` : p.name;
+      return `${subject} | ${roles.length ? unique(roles).map(r => r.replace(/_/g," ")).join("; ") : "Contact type unknown"} | Name source: ${proof || "unavailable"}`;
     })),
   ];
   HUBSPOT_CONTACT_FIELDS.forEach((field, index) => {

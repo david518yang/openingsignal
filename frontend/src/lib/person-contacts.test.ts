@@ -92,6 +92,24 @@ describe("organization contact classification", () => {
     assert.equal(isOrganizationContact(organization), true);
   });
 
+  it("preserves an explicit short-brand organization through collection and re-normalization", () => {
+    const [storedOrganization] = collectNormalizedPersonContacts({
+      people: [{
+        name: "Two Hands",
+        role: "operator",
+        entity_type: "organization",
+        source_url: "https://city.example/permits/123",
+      }],
+    });
+    const [renormalizedOrganization] = collectNormalizedPersonContacts({ people: [storedOrganization] });
+
+    assert.equal(storedOrganization.entity_type, "organization");
+    assert.equal(storedOrganization.contact_name_quality, "organization");
+    assert.equal(renormalizedOrganization.entity_type, "organization");
+    assert.equal(renormalizedOrganization.contact_name_quality, "organization");
+    assert.equal(isOrganizationContact(renormalizedOrganization), true);
+  });
+
   it("continues to classify a named human as a person", () => {
     const [person] = collectNormalizedPersonContacts({
       people: [{ name: "Maya Chen", role: "owner", source_url: "https://state.example/license/456" }],

@@ -815,14 +815,27 @@ async function insertUsageLogs(
   }
 }
 
-export async function POST(request: NextRequest) {
-  try {
+export interface EnrichmentRouteDependencies {
+  createServerClient?: typeof createServerClient;
+  getMonthlyEnrichmentCount?: typeof getMonthlyEnrichmentCount;
+}
+
+/** Factory keeps the live route and its paid-work boundary testable. */
+export function createEnrichmentPostHandler(
+  dependencies: EnrichmentRouteDependencies = {}
+) {
+  const routeCreateServerClient = dependencies.createServerClient || createServerClient;
+  const routeGetMonthlyEnrichmentCount =
+    dependencies.getMonthlyEnrichmentCount || getMonthlyEnrichmentCount;
+
+  return async function POST(request: NextRequest) {
+    try {
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     if (!token) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const supabase = createServerClient(token);
+    const supabase = routeCreateServerClient(token);
     const {
       data: { user },
     } = await supabase.auth.getUser(token);
@@ -906,7 +919,7 @@ export async function POST(request: NextRequest) {
     // Source of truth: count direct contact unlocks from
     // user_contact_enrichments. Provider matches without a phone/email are
     // logged for cost analytics, but do not consume the user's visible quota.
-    const currentCount = await getMonthlyEnrichmentCount(supabase, user.id);
+    const currentCount = await routeGetMonthlyEnrichmentCount(supabase, user.id);
     const lookupLimit = getLookupLimitForTier(profile as EnrichmentAccessProfile);
     const priorAccess = await getPriorContactAccess(
       supabase,
@@ -1639,11 +1652,14 @@ export async function POST(request: NextRequest) {
       verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
       provider_agreement: providerAgreement,
     });
-  } catch (e) {
+    } catch (e) {
     console.error("Lookup error:", e);
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }
     );
-  }
+    }
+  };
 }
+
+export const POST = createEnrichmentPostHandler();

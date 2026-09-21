@@ -997,3 +997,16 @@ test("nonpilot context cannot bypass existing paid map gate", async () => {
   assert.equal(result.response, denied);
   assert.equal(mapChecks, 1);
 });
+
+test("organization contacts do not populate Salesforce owner names while named humans do", () => {
+  const payload = leadPayload({
+    restaurant_name: "Test",
+    people: [
+      { name: "Two Hands", role: "operator", entity_type: "organization" },
+      { name: "Maya Chen", role: "owner" },
+    ],
+  });
+  assert.equal(payload.Owner_Name__c, "Maya Chen");
+  assert.match(payload.Description, /Maya Chen \(owner\)/);
+  assert.doesNotMatch(payload.Description, /Two Hands/);
+});

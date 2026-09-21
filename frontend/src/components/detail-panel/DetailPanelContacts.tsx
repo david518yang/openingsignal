@@ -24,6 +24,7 @@ import { faviconUrlForHost } from "@/lib/article-source";
 import { contactChannelLabel, contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
 import { isOrganizationContact } from "@/lib/person-contacts";
+import { getContactCardPresentation } from "@/lib/contact-card-presentation";
 import { iconForDomain, firstPartyWebsiteFromMapsRecord } from "@/lib/lead-links";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
@@ -594,7 +595,8 @@ export function DetailPanelContacts({
               : overrides
                 ? { ...accessMergedPerson, ...overrides }
                 : accessMergedPerson;
-          const isOrganization = isOrganizationContact(mergedPerson);
+          const contactPresentation = getContactCardPresentation(mergedPerson);
+          const { isOrganization } = contactPresentation;
           const role = contactRolePresentation([...(mergedPerson.roles || []), mergedPerson.role || ""]);
           const primaryPhone = getPrimaryPhone(mergedPerson);
           const primaryEmail = getPrimaryEmail(mergedPerson);
@@ -673,7 +675,7 @@ export function DetailPanelContacts({
                         </span>
                       )}
                     </div>
-                    {!isOrganization && !isEnriched && (
+                    {contactPresentation.mayEnrich && !isEnriched && (
                       <button
                         onClick={() => handleContactEnrichment(idx, personKey)}
                         disabled={isLoading || !!lookupLimitReached}
@@ -710,7 +712,7 @@ export function DetailPanelContacts({
 
                   {mergedPerson.attribution_sources && mergedPerson.attribution_sources.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10.5px] text-gray-500">
-                      <span>{isOrganization ? "Organization source:" : "Person source:"}</span>
+                      <span>{contactPresentation.sourceLabel}</span>
                       {mergedPerson.attribution_sources.map((source,index) => source.url ? (
                         <a key={index} href={source.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate underline underline-offset-2">{contactSourceLabel(source)}</a>
                       ) : <span key={index}>{contactSourceLabel(source)}</span>)}

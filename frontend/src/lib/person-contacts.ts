@@ -309,6 +309,7 @@ export function normalizePersonContact(
   if (!raw) return null;
 
   const rawName = readRawName(raw);
+  const explicitlyOrganization = raw.entity_type === "organization";
   const existingUnknownPerson =
     rawName.toLowerCase() === UNKNOWN_PERSON_NAME.toLowerCase() &&
     raw.contact_name_quality === "unknown_person";
@@ -336,12 +337,18 @@ export function normalizePersonContact(
   // the card even when the name is an LLC or a single given name. Empty
   // names and emails-as-names still drop.
   if (issue) {
-    if (!hasOfficialRole) return null;
-    if (issue === "empty_name" || issue === "contains_contact_text") return null;
+    if (!hasOfficialRole && !explicitlyOrganization) return null;
+    if (
+      (issue === "empty_name" || issue === "contains_contact_text") &&
+      !explicitlyOrganization
+    ) {
+      return null;
+    }
   }
 
+  const isOrganization = explicitlyOrganization || issue === "entity_name";
   const name =
-    issue === "entity_name"
+    isOrganization
       ? stripRoleSuffix(rawName).replace(/\s+/g, " ").trim()
       : toDisplayName(rawName);
   const normalizedAt =
@@ -396,12 +403,12 @@ export function normalizePersonContact(
     location_scope: compactString(raw.location_scope) || null,
     verification_status: compactString(raw.verification_status) || null,
     contact_name_quality:
-      issue === "entity_name"
+      isOrganization
         ? "organization"
         : issue && !hasOfficialRole
           ? "unknown_person"
           : "person",
-    ...(issue === "entity_name" ? { entity_type: "organization" as const } : {}),
+    ...(isOrganization ? { entity_type: "organization" as const } : {}),
     raw_name: issue && rawName ? rawName : null,
     normalization_warnings: warnings,
     contact_normalized_at: normalizedAt,
@@ -478,6 +485,14 @@ function mergeContact(
   const candidateHasDirect = hasDirectContact(candidate);
   const currentHasDirect = hasDirectContact(current);
 
+  const isOrganization =
+    current.entity_type === "organization" ||
+    candidate.entity_type === "organization" ||
+    current.contact_name_quality === "organization" ||
+    candidate.contact_name_quality === "organization" ||
+    currentWarnings.includes("entity_name") ||
+    candidateWarnings.includes("entity_name");
+
   return {
     ...current,
     ...((candidate.retrieved_at && !current.retrieved_at) || (candidateHasDirect && !currentHasDirect)
@@ -507,6 +522,10 @@ function mergeContact(
     source_type: preferValue(current.source_type, candidate.source_type) ?? null,
     verification_status:
       preferValue(current.verification_status, candidate.verification_status) ?? null,
+    contact_name_quality: isOrganization
+      ? "organization"
+      : candidate.contact_name_quality || current.contact_name_quality,
+    ...(isOrganization ? { entity_type: "organization" as const } : {}),
     raw_name: current.raw_name || candidate.raw_name || null,
     normalization_warnings: warnings.length ? warnings : undefined,
     contact_updated_at: candidate.contact_updated_at || current.contact_updated_at,

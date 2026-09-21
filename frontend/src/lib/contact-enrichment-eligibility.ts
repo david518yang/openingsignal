@@ -15,13 +15,3 @@ export function getContactEnrichmentEligibility(
     ? { allowed: false, code: "CONTACT_ENRICHMENT_ORGANIZATION" }
     : { allowed: true };
 }
-
-/** Lets callers keep paid quota/provider work behind the same guard. */
-export async function runEligibleContactEnrichment<T>(
-  contact: Parameters<typeof isOrganizationContact>[0],
-  work: () => Promise<T>
-): Promise<{ eligibility: ContactEnrichmentEligibility; value?: T }> {
-  const eligibility = getContactEnrichmentEligibility(contact);
-  if (!eligibility.allowed) return { eligibility };
-  return { eligibility, value: await work() };
-}
