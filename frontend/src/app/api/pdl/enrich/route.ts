@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
+import { getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
 import {
   collectNormalizedPersonContacts,
   mergePersonContacts,
@@ -883,6 +884,19 @@ export async function POST(request: NextRequest) {
       people && personIndex >= 0
         ? (people[personIndex] as JsonRecord)
         : ({ name: String(personName).trim() } as JsonRecord);
+
+    // Organizations can be shown with their permit, filing, and channel
+    // provenance, but are not people-provider lookup targets. This is before
+    // every quota read and provider request.
+    if (!getContactEnrichmentEligibility(person).allowed) {
+      return NextResponse.json(
+        {
+          error: "Organization contacts cannot be enriched as people",
+          code: "CONTACT_ENRICHMENT_ORGANIZATION",
+        },
+        { status: 400 }
+      );
+    }
 
     const personContactInfo =
       person.contact_info && typeof person.contact_info === "object"

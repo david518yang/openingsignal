@@ -4,7 +4,7 @@ import { isLikelyEntityName } from "@/lib/entity-detection";
 
 export const UNKNOWN_PERSON_NAME = "Unknown Person";
 
-export type ContactNameQuality = "person" | "unknown_person";
+export type ContactNameQuality = "person" | "organization" | "unknown_person";
 
 export type ContactNormalizationIssue =
   | "empty_name"
@@ -38,6 +38,7 @@ export interface NormalizedPersonContact {
   source_type?: string | null;
   verification_status?: string | null;
   contact_name_quality?: ContactNameQuality;
+  entity_type?: "organization" | "person";
   raw_name?: string | null;
   normalization_warnings?: ContactNormalizationIssue[];
   contact_normalized_at?: string;
@@ -394,7 +395,13 @@ export function normalizePersonContact(
     source_type: compactString(raw.source_type) || null,
     location_scope: compactString(raw.location_scope) || null,
     verification_status: compactString(raw.verification_status) || null,
-    contact_name_quality: issue && !hasOfficialRole ? "unknown_person" : "person",
+    contact_name_quality:
+      issue === "entity_name"
+        ? "organization"
+        : issue && !hasOfficialRole
+          ? "unknown_person"
+          : "person",
+    ...(issue === "entity_name" ? { entity_type: "organization" as const } : {}),
     raw_name: issue && rawName ? rawName : null,
     normalization_warnings: warnings,
     contact_normalized_at: normalizedAt,
@@ -402,6 +409,19 @@ export function normalizePersonContact(
     contact_type: compactString(raw.contact_type) || null,
     is_outreach_contact: raw.is_outreach_contact !== false,
   };
+}
+
+/** True only for contacts explicitly classified as an organization.
+ * Entity warnings are retained for existing normalized records created before
+ * `entity_type` was persisted. */
+export function isOrganizationContact(contact: {
+  contact_name_quality?: ContactNameQuality | string;
+  entity_type?: "organization" | "person" | string;
+  normalization_warnings?: readonly string[];
+}): boolean {
+  return contact.entity_type === "organization" ||
+    contact.contact_name_quality === "organization" ||
+    contact.normalization_warnings?.includes("entity_name") === true;
 }
 
 export function normalizePersonContactCandidates(

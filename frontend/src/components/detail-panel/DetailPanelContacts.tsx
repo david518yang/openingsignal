@@ -23,6 +23,7 @@ import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
 import { contactChannelLabel, contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
+import { isOrganizationContact } from "@/lib/person-contacts";
 import { iconForDomain, firstPartyWebsiteFromMapsRecord } from "@/lib/lead-links";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
@@ -39,7 +40,7 @@ import {
   type ProviderStatus,
   type ProviderIndicator,
 } from "./helpers";
-import { Phone, Mail, Loader2, Users, Check, Minus, ShieldCheck, SearchX } from "lucide-react";
+import { Phone, Mail, Loader2, Users, Building2, Check, Minus, ShieldCheck, SearchX } from "lucide-react";
 
 /* ── Provider progress indicator ── */
 
@@ -465,6 +466,7 @@ export function DetailPanelContacts({
   const handleContactEnrichment = async (personIndex: number, personKey: string) => {
     const person = allPeople[personIndex];
     if (!person || !restaurant || searchingContacts.has(personKey)) return;
+    if (isOrganizationContact(person)) return;
     if (lookupLimitReached) return;
     if (contactEnrichmentTier === "free" || !contactEnrichmentTier) {
       toast({
@@ -592,6 +594,7 @@ export function DetailPanelContacts({
               : overrides
                 ? { ...accessMergedPerson, ...overrides }
                 : accessMergedPerson;
+          const isOrganization = isOrganizationContact(mergedPerson);
           const role = contactRolePresentation([...(mergedPerson.roles || []), mergedPerson.role || ""]);
           const primaryPhone = getPrimaryPhone(mergedPerson);
           const primaryEmail = getPrimaryEmail(mergedPerson);
@@ -634,11 +637,14 @@ export function DetailPanelContacts({
                 {/* Avatar */}
                 <div
                   className={cn(
-                    "mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white",
-                    getAvatarColor(person.name)
+                    "mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center text-[10px] font-semibold",
+                    isOrganization
+                      ? "rounded-md bg-slate-100 text-slate-600"
+                      : `rounded-full text-white ${getAvatarColor(person.name)}`
                   )}
+                  aria-label={isOrganization ? "Organization contact" : "Person contact"}
                 >
-                  {getInitials(person.name)}
+                  {isOrganization ? <Building2 className="h-3.5 w-3.5" /> : getInitials(person.name)}
                 </div>
 
                 {/* Info */}
@@ -648,6 +654,11 @@ export function DetailPanelContacts({
                       <span className="truncate text-xs text-gray-900">
                         {person.name}
                       </span>
+                      {isOrganization && (
+                        <span className="flex-shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          Organization
+                        </span>
+                      )}
                       {noDirectContactFound && (
                         <span
                           className="flex-shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
@@ -662,7 +673,7 @@ export function DetailPanelContacts({
                         </span>
                       )}
                     </div>
-                    {!isEnriched && (
+                    {!isOrganization && !isEnriched && (
                       <button
                         onClick={() => handleContactEnrichment(idx, personKey)}
                         disabled={isLoading || !!lookupLimitReached}
@@ -699,7 +710,7 @@ export function DetailPanelContacts({
 
                   {mergedPerson.attribution_sources && mergedPerson.attribution_sources.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10.5px] text-gray-500">
-                      <span>Person source:</span>
+                      <span>{isOrganization ? "Organization source:" : "Person source:"}</span>
                       {mergedPerson.attribution_sources.map((source,index) => source.url ? (
                         <a key={index} href={source.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate underline underline-offset-2">{contactSourceLabel(source)}</a>
                       ) : <span key={index}>{contactSourceLabel(source)}</span>)}
@@ -707,7 +718,7 @@ export function DetailPanelContacts({
                   )}
 
                   {!mergedPerson.attribution_sources?.length && (
-                    <p className="mt-0.5 text-[10.5px] text-gray-500">Person source not recorded</p>
+                    <p className="mt-0.5 text-[10.5px] text-gray-500">{isOrganization ? "Organization source not recorded" : "Person source not recorded"}</p>
                   )}
 
                   {/* Contact grid — only when loading or actual contact found */}

@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   collectNormalizedPersonContacts,
   isOfficialPersonRole,
+  isOrganizationContact,
 } from "@/lib/person-contacts";
 
 describe("collectNormalizedPersonContacts", () => {
@@ -66,5 +67,38 @@ describe("collectNormalizedPersonContacts", () => {
     assert.equal(byRole.get("contractor"), "Apex Builders LLC");
     assert.equal(isOfficialPersonRole("owner"), true);
     assert.equal(isOfficialPersonRole("atlanta_metro_preopen_sources_v1"), false);
+  });
+});
+
+describe("organization contact classification", () => {
+  it("keeps Picchi Boka Restaurant Group visible with its role and source, without classifying it as a person", () => {
+    const [organization] = collectNormalizedPersonContacts({
+      people: [{
+        name: "Picchi Boka Restaurant Group",
+        role: "operator",
+        phone: "312-555-0101",
+        source_url: "https://city.example/permit/123",
+        source_title: "City permit",
+      }],
+    });
+
+    assert.equal(organization.name, "Picchi Boka Restaurant Group");
+    assert.deepEqual(organization.roles, ["operator"]);
+    assert.equal(organization.phone, "312-555-0101");
+    assert.equal(organization.source_url, "https://city.example/permit/123");
+    assert.equal(organization.contact_name_quality, "organization");
+    assert.equal(organization.entity_type, "organization");
+    assert.deepEqual(organization.normalization_warnings, ["entity_name"]);
+    assert.equal(isOrganizationContact(organization), true);
+  });
+
+  it("continues to classify a named human as a person", () => {
+    const [person] = collectNormalizedPersonContacts({
+      people: [{ name: "Maya Chen", role: "owner", source_url: "https://state.example/license/456" }],
+    });
+
+    assert.equal(person.contact_name_quality, "person");
+    assert.equal(person.entity_type, undefined);
+    assert.equal(isOrganizationContact(person), false);
   });
 });
