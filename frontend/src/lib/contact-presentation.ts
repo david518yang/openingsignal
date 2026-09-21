@@ -1,8 +1,8 @@
 import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
 import type { ContactSource } from "@/lib/contact-attribution";
 
-const unspecified = /^(unknown(?: contact| person)?|contact(?: type unknown)?|agent|n\/?a|none|unassigned)$/i;
-const externalRole = /\b(city|county|municipal|planner|planning|plan review|permit|applicant|licensed professional|consultant|contractor|architect|engineer|landlord|property owner|registered agent|filing agent)\b/i;
+const unspecified = /^(unknown(?: contact| person)?|contact(?: type unknown)?|business|agent|n\/?a|none|unassigned)$/i;
+const externalRole = /\b(city|county|municipal|planner|planning|plan review|permit|applicant|licensed professional|consultant|contractor|architect|engineer|landlord|property owner|registered agent|filing agent|filing contact)\b/i;
 const uncertainRole = /\b(likely|inferred|possible|potential|unverified|suspected)\b/i;
 
 /** Role labels describe the evidence; they never infer ownership from a filing. */
@@ -30,6 +30,7 @@ function sourceKind(source: ContactSource, website?: string | null): string | nu
   if (/chamber|directory/i.test(label)) return "directory";
   if (url && /(^|\.)(google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl)$/i.test(url.hostname)) return "Google Maps";
   if (/google maps|google listing/i.test(label)) return "Google Maps";
+  if (url && /(^|\.)myfloridalicense\.com$/i.test(url.hostname)) return "public record";
   if ((url && /\.(gov|gov\.[a-z]{2})$/i.test(url.hostname)) || /license|licence|permit|filing|secretary of state|public record/i.test(label)) return "public record";
   if (url && website) {
     try {
@@ -47,6 +48,12 @@ export function contactChannelLabel(kind: "phone" | "email", sources: ContactSou
 }
 
 export function contactSourceLabel(source: ContactSource): string {
+  try {
+    const url = source.url ? new URL(source.url) : null;
+    if (url && /(^|\.)myfloridalicense\.com$/i.test(url.hostname)) {
+      return /\/HR_plan_review\.csv$/i.test(url.pathname) ? "Florida DBPR plan review" : "Florida DBPR";
+    }
+  } catch { /* preserve the recorded source below */ }
   const kind = sourceKind(source);
   if (kind === "directory") return "Business directory";
   if (kind === "Google Maps") return "Google Maps";
