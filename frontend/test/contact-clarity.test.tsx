@@ -6,6 +6,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { DetailPanelContacts } from "../src/components/detail-panel/DetailPanelContacts";
 import type { Restaurant } from "../src/lib/api";
 import type { Person } from "../src/components/detail-panel/helpers";
+import { normalizePhoneNumbers, normalizeEmails } from "../src/lib/restaurant-contacts";
 
 function render(phone_numbers: unknown[], people: Person[] = []) {
   const restaurant = {id: "contact-fixture", restaurant_name: "Love Notes Coffee & Wine", phone_numbers, people} as Restaurant;
@@ -23,12 +24,15 @@ test("directory number has usable provenance without an unknown-role label", () 
 });
 
 test("a contractor company remains visible without becoming a person or owner", () => {
-  const html = render([{number:"3525143163", company_name:"Beechwood Contracting, Inc.", contact_type:"contractor", source_title:"Jupiter permit", source_url:"https://city.gov/permit/26-097307"}]);
+  const html = render(normalizePhoneNumbers([{number:"3525143163", company_name:"Beechwood Contracting, Inc.", contact_type:"contractor", source_title:"Jupiter permit", source_url:"https://city.gov/permit/26-097307"}]));
   assert.match(html, /Beechwood Contracting, Inc\./);
   assert.match(html, /Contractor/);
   assert.match(html, /Operator relationship not confirmed/);
   assert.match(html, /https:\/\/city.gov\/permit\/26-097307/);
   assert.doesNotMatch(html, /Person source:|>Enrich</);
+  const email = normalizeEmails([{address:"eric@beechwoodbuilt.com",company_name:"Beechwood Contracting, Inc."}])[0];
+  assert.equal(email.company_name, "Beechwood Contracting, Inc.");
+  assert.ok(!email.person_name);
 });
 
 test("specific operator roles render before clearly qualified project contacts", () => {
