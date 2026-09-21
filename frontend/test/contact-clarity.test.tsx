@@ -42,3 +42,21 @@ test("display changes do not reveal another user's provider lookup", () => {
   assert.doesNotMatch(html, /2125550199|private@example.com/);
   assert.match(html, /Enrich/);
 });
+
+
+test("a named permit phone and its source appear once on the person card", () => {
+  const source_url = "https://city.gov/permit/42";
+  const phone = {number:"5127731527", person_name:"Tsehay Muhe", contact_type:"contractor", source_url, source_title:"Austin permit"};
+  const person = {name:"Tsehay Muhe", role:"General Contractor / Applicant", phone_numbers:[phone], attribution_sources:[{label:"Austin permit",url:source_url}]};
+  const html = render([phone], [person]);
+  assert.equal((html.match(/href="tel:\+15127731527"/g)||[]).length, 1);
+  assert.match(html, /Operator relationship not confirmed/);
+  assert.doesNotMatch(html, /Source unavailable/);
+});
+
+test("distinct business provenance is retained and paid-only person channels cannot hide public channels", () => {
+  const phone = {number:"5127731527", person_name:"Tsehay Muhe", source_url:"https://city.gov/permit/42",source_title:"Permit"};
+  const person = {name:"Tsehay Muhe", role:"contractor",phone_numbers:[{...phone,source_url:"https://city.gov/permit/43"}]};
+  assert.equal((render([phone],[person]).match(/href="tel:\+15127731527"/g)||[]).length,2);
+  assert.equal((render([phone],[{...person,phone_numbers:[phone],sources:["searchbug"],retrieved_at:"2026-09-20"}]).match(/href="tel:\+15127731527"/g)||[]).length,1);
+});

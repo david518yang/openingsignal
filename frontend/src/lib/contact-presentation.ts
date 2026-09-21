@@ -9,11 +9,15 @@ const uncertainRole = /\b(likely|inferred|possible|potential|unverified|suspecte
 export function contactRolePresentation(rawRoles: string[]) {
   const roles = Array.from(new Set(rawRoles.filter(role => !isPipelineSourceSlug(role)).flatMap(role => uncertainRole.test(role.replace(/_/g, " ")) ? [role] : role.split(/[;,/|]/)).map(role => role.replace(/_/g, " ").replace(/\s+/g, " ").trim())
     .filter(role => role && !unspecified.test(role))));
+  const displayRoles = roles.filter((role, index) =>
+    roles.findIndex(candidate => candidate.toLowerCase() === role.toLowerCase()) === index
+    && !(role.toLowerCase() === "contractor" && roles.some(candidate => /^general contractor$/i.test(candidate)))
+    && !(role.toLowerCase() === "filing contact" && roles.some(candidate => /^permit filing contact$/i.test(candidate))));
   const agentOnly = rawRoles.some(role => /^agent$/i.test(role.trim())) && roles.length === 0;
   const operator = roles.some(role => !externalRole.test(role) && !uncertainRole.test(role) && /\b(owner|founder|operator|managing member)\b/i.test(role));
   const external = !operator && (agentOnly || roles.some(role => externalRole.test(role) || /not an outreach contact|other location/i.test(role)));
   return {
-    label: roles.map(role => role === role.toUpperCase() && role.length > 4 ? role.toLowerCase() : role)
+    label: displayRoles.map(role => role === role.toUpperCase() && role.length > 4 ? role.toLowerCase() : role)
       .map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(" · ") || (agentOnly ? "Agent listed in source" : ""),
     external,
     uncertain: roles.some(role => uncertainRole.test(role)),
