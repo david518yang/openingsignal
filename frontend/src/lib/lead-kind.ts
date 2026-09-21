@@ -2,10 +2,11 @@
  * Food vs retail on the map.
  *
  * `restaurants_prod` stays food-only (backend sync `allow_retail=False`).
- * Display-eligible `retail_leads_prod` is unioned at read time for **admin
- * only** and tagged with `lead_kind` / `source_table`. Paid / trial /
- * customers never see retail pins, list rows, detail, or hydrate. Shared
- * UUIDs (same door in both tables) — food wins.
+ * Display-eligible `retail_leads_prod` is merged into the process-wide pin
+ * cache and tagged with `lead_kind` / `source_table`, but every read path is
+ * **food-only unless retail is explicitly selected** (`vertical=retail`,
+ * admin-only). Paid / trial / customers never see retail pins, list rows,
+ * detail, or hydrate. Shared UUIDs (same door in both tables) — food wins.
  */
 
 export type LeadKind = "food" | "retail";
@@ -32,16 +33,16 @@ export function canAccessRetailLeads(tier: string | null | undefined): boolean {
 }
 
 /**
- * Default customer map is food-only. Admin sees the #160 food+retail union
- * unless exclusive `vertical=retail` or `vertical=food` is set.
+ * Retail only shows when retail is selected: `vertical=retail` (admin-only)
+ * is retail-only; everything else — unset, `food`, unknown values, any
+ * non-admin — is food-only. There is no food+retail union view. Never
+ * returns null, so `filterRowsByLeadKind` always narrows the cached union.
  */
 export function resolveVisibleLeadKind(
   vertical: string | null | undefined,
   isAdmin: boolean
-): LeadKind | null {
-  if (vertical === "retail") return isAdmin ? "retail" : "food";
-  if (vertical === "food") return "food";
-  return isAdmin ? null : "food";
+): LeadKind {
+  return vertical === "retail" && isAdmin ? "retail" : "food";
 }
 
 export function filterRowsByLeadKind<T extends { lead_kind?: LeadKind | string | null }>(

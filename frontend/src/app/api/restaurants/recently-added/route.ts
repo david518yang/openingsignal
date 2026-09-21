@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
 
     // Same cached eligible set the pins route serves: one database read per
     // minute per instance instead of three queries on every map load.
-    // Customers only count food; admin keeps the #160 union.
+    // Food-only for everyone: the banner counts the default (non-retail) view.
     const rows = visibleLeadRowsForAccess(await getEligiblePinRows(), {
       isAdmin: canAccessRetailLeads(access.tier),
     });

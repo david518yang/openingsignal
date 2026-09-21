@@ -278,7 +278,7 @@ export interface Restaurant {
   }> | null;
   display_metadata_at?: string | null;
 
-  /** Read-time union tag. Food is `restaurants_prod`; retail is `retail_leads_prod`. */
+  /** Read-time source tag. Food is `restaurants_prod`; retail is `retail_leads_prod`. */
   lead_kind?: "food" | "retail" | null;
   source_table?: "restaurants_prod" | "retail_leads_prod" | null;
 }
@@ -389,7 +389,7 @@ export class RestaurantAPI {
     zip_code?: string[];
     page?: number;
     per_page?: number;
-    /** "retail" returns only retail_leads_prod (admin exclusive). Default: food-only for customers; admin unions food + retail. */
+    /** "retail" returns only retail_leads_prod (admin exclusive). Default (unset): food-only for everyone, admin included. */
     vertical?: string;
     sort_by?: "recently_updated" | "latest_permit_date";
   }, accessToken?: string): Promise<RestaurantsResponse> {
@@ -438,7 +438,7 @@ export class RestaurantAPI {
     zip_code?: string[];
     concept_type?: string[];
     cuisine?: string[];
-    /** "retail" returns only retail_leads_prod (admin exclusive). Default: food-only for customers; admin unions food + retail. */
+    /** "retail" returns only retail_leads_prod (admin exclusive). Default (unset): food-only for everyone, admin included. */
     vertical?: string;
   }, accessToken?: string): Promise<RestaurantPinsResponse> {
     const url = `${this.baseUrl}/api/restaurants/pins`;

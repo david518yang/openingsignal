@@ -12,8 +12,10 @@
  * Food rows are identical for every signed-in user (the RLS policy on
  * `restaurants_prod` is `authenticated -> true`; the only filter is
  * `display_eligible`). `retail_leads_prod` has no authenticated policy, so
- * this cache reads both tables with the service role and unions them for
- * admin. Routes strip retail unless `access.tier === "admin"`. Fetch each
+ * this cache reads both tables with the service role and tags each row with
+ * `lead_kind`. Routes always narrow the cached union via
+ * `resolveVisibleLeadKind`: food-only by default, retail-only for an admin
+ * `vertical=retail` request — never both. Fetch each
  * eligible set once per warm instance, page by primary key (no sort spill),
  * and do zip, category, ordering, and counting in memory. Concurrent cold
  * requests share one fetch, and a failed refresh serves the last good copy

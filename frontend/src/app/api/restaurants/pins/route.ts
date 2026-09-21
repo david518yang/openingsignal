@@ -143,9 +143,10 @@ async function handlePinsRequest(
   vertical: string | null | undefined,
   isAdmin: boolean
 ) {
-  // Eligible rows are cached process-wide. Non-admin responses are food-only
-  // even though the cache still holds the admin union. Exclusive
-  // `vertical=retail` is admin-only (gated above).
+  // Eligible rows are cached process-wide and hold food + retail. Responses
+  // are food-only unless retail is selected: `vertical=retail` is retail-only
+  // and admin-only (gated above). Concept-type / cuisine pills are a separate
+  // axis and never widen lead_kind.
   let rows;
   try {
     rows = await getEligiblePinRows();
