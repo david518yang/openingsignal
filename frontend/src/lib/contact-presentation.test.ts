@@ -22,7 +22,7 @@ test("source-based labels do not invent a role or first-party relationship", () 
 test("operator roles remain specific and external project roles are conspicuous", () => {
   assert.equal(contactRolePresentation(["managing_member"]).label, "Managing member");
   assert.equal(contactRolePresentation(["chef", "owner"]).label, "Chef · Owner");
-  for (const role of ["city planner", "contractor", "architect", "registered_agent", "property_owner", "agent"]) {
+  for (const role of ["city planner", "Plan review contact", "contractor", "architect", "registered_agent", "property_owner", "agent"]) {
     const result = contactRolePresentation([role]);
     assert.equal(result.external, true, role);
     assert.equal(result.note, "Operator relationship not confirmed");
