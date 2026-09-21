@@ -114,9 +114,13 @@ const stateGroups: StateGroup[] = [
     label: "Kentucky",
     areaNames: ["Louisville"],
   },
+  { id: "ND", label: "North Dakota", areaNames: ["North Dakota"] },
+  { id: "SD", label: "South Dakota", areaNames: ["South Dakota"] },
 ];
 
 const stateOutlineIcons: Record<string, string> = {
+  ND: "/icons/states/outline-nd.svg",
+  SD: "/icons/states/outline-sd.svg",
   CA: "/icons/states/outline-ca.svg",
   FL: "/icons/states/outline-fl.svg",
   CO: "/icons/states/outline-co.svg",
@@ -287,6 +291,9 @@ function areaHasOverflowCities(area: CoverageArea) {
 }
 
 function areaDescription(area: CoverageArea) {
+  if (area.id === "nd-north-dakota" || area.id === "sd-south-dakota") {
+    return "Statewide discovery · Early city coverage";
+  }
   return (
     countyNames[area.name] ??
     territoriesForDisplay(area)
@@ -336,6 +343,8 @@ function areasForState(group: StateGroup) {
 }
 
 const stateMetroLines: Record<string, string> = {
+  ND: "Early coverage · Expanding",
+  SD: "Early coverage · Expanding",
   CA: "LA, SF, OC, SD, SJ, East Bay, SM, Sac, IE, Ventura, SB, Sonoma, Kern",
   NY: "NYC, Buffalo, Rochester",
   FL: "Miami, Fort Lauderdale, Palm Beach, Tampa Bay, Orlando and more",

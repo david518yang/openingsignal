@@ -2773,7 +2773,7 @@ export const coverageAreas: CoverageArea[] = [
           34.376471
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-orange-county",
@@ -3799,7 +3799,7 @@ export const coverageAreas: CoverageArea[] = [
           33.91726
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-san-diego-county",
@@ -4933,7 +4933,7 @@ export const coverageAreas: CoverageArea[] = [
           32.778948
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-san-francisco-county",
@@ -5395,7 +5395,7 @@ export const coverageAreas: CoverageArea[] = [
           37.896563
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-alameda-county",
@@ -6085,7 +6085,7 @@ export const coverageAreas: CoverageArea[] = [
           37.469168
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-santa-clara-county",
@@ -6907,7 +6907,7 @@ export const coverageAreas: CoverageArea[] = [
           37.353351
         ]
       }
-    ],
+    ]
   },
   {
     id: "wa-king-county",
@@ -7693,7 +7693,7 @@ export const coverageAreas: CoverageArea[] = [
           47.678899
         ]
       }
-    ],
+    ]
   },
   {
     id: "nyc-borough-counties",
@@ -10747,7 +10747,7 @@ export const coverageAreas: CoverageArea[] = [
           40.568906
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-riverside-san-bernardino",
@@ -11593,7 +11593,7 @@ export const coverageAreas: CoverageArea[] = [
           33.91726
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-ventura-county",
@@ -11947,7 +11947,7 @@ export const coverageAreas: CoverageArea[] = [
           34.339931
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-santa-barbara-county",
@@ -12205,7 +12205,7 @@ export const coverageAreas: CoverageArea[] = [
           34.993155
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-kern-county",
@@ -12523,7 +12523,7 @@ export const coverageAreas: CoverageArea[] = [
           35.123597
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-sacramento-placer-yolo",
@@ -13309,7 +13309,7 @@ export const coverageAreas: CoverageArea[] = [
           38.610365
         ]
       }
-    ],
+    ]
   },
   {
     id: "tn-davidson-county",
@@ -13843,7 +13843,7 @@ export const coverageAreas: CoverageArea[] = [
           36.166343
         ]
       }
-    ],
+    ]
   },
   {
     id: "ky-jefferson-county",
@@ -14485,7 +14485,7 @@ export const coverageAreas: CoverageArea[] = [
           38.378676
         ]
       }
-    ],
+    ]
   },
   {
     id: "oh-hamilton-county",
@@ -15319,7 +15319,7 @@ export const coverageAreas: CoverageArea[] = [
           39.386298
         ]
       }
-    ],
+    ]
   },
   {
     id: "ca-san-mateo-county",
@@ -30899,6 +30899,124 @@ export const coverageAreas: CoverageArea[] = [
           40.491703,
           -104.944099,
           40.57745
+        ]
+      }
+    ]
+  },
+  {
+    id: "nd-north-dakota",
+    name: "North Dakota",
+    market: "North Dakota",
+    status: "Expanding",
+    coverage: "Statewide discovery; verified city coverage expanding",
+    refresh: "Rolling verification",
+    bbox: [
+      -104.049012,
+      45.935072,
+      -96.554411,
+      49.000561
+    ],
+    territories: [
+      {
+        id: "nd-north-dakota--minot",
+        name: "Minot",
+        zips: [],
+        bbox: [
+          -101.376222,
+          48.181618,
+          -101.158069,
+          48.295067
+        ]
+      }
+    ],
+    zipPoints: []
+  },
+  {
+    id: "sd-south-dakota",
+    name: "South Dakota",
+    market: "South Dakota",
+    status: "Expanding",
+    coverage: "Statewide discovery; verified city coverage expanding",
+    refresh: "Rolling verification",
+    bbox: [
+      -104.057879,
+      42.479686,
+      -96.436472,
+      45.945377
+    ],
+    territories: [
+      {
+        id: "sd-south-dakota--aberdeen",
+        name: "Aberdeen",
+        zips: [
+          "57401"
+        ],
+        bbox: [
+          -98.537224,
+          45.416769,
+          -98.38146,
+          45.507986
+        ]
+      },
+      {
+        id: "sd-south-dakota--brookings",
+        name: "Brookings",
+        zips: [
+          "57006"
+        ],
+        bbox: [
+          -96.847022,
+          44.262161,
+          -96.732966,
+          44.34623
+        ]
+      },
+      {
+        id: "sd-south-dakota--sioux-falls",
+        name: "Sioux Falls",
+        zips: [
+          "57110"
+        ],
+        bbox: [
+          -96.881686,
+          43.449808,
+          -96.577096,
+          43.659795
+        ]
+      }
+    ],
+    zipPoints: [
+      {
+        zip: "57006",
+        lat: 44.315769,
+        lon: -96.795186,
+        bbox: [
+          -96.911401,
+          44.15237,
+          -96.706461,
+          44.514509
+        ]
+      },
+      {
+        zip: "57110",
+        lat: 43.544452,
+        lon: -96.638114,
+        bbox: [
+          -96.684734,
+          43.500336,
+          -96.591232,
+          43.600184
+        ]
+      },
+      {
+        zip: "57401",
+        lat: 45.47524,
+        lon: -98.530366,
+        bbox: [
+          -98.725377,
+          45.31503,
+          -98.306938,
+          45.634328
         ]
       }
     ]

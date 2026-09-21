@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-09-10T17:06:32.110Z",
+  "generatedAt": "2026-09-21T23:25:44.818Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -5168,6 +5168,156 @@
       ],
       "geoids": [
         "0827425"
+      ]
+    },
+    "nd-north-dakota": {
+      "label": "North Dakota",
+      "state": "ND",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -104.049012,
+        45.935072,
+        -96.554411,
+        49.000561
+      ],
+      "mapboxBounds": [
+        [
+          -104.049012,
+          45.935072
+        ],
+        [
+          -96.554411,
+          49.000561
+        ]
+      ],
+      "geoids": [
+        "38"
+      ]
+    },
+    "sd-south-dakota": {
+      "label": "South Dakota",
+      "state": "SD",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -104.057879,
+        42.479686,
+        -96.436472,
+        45.945377
+      ],
+      "mapboxBounds": [
+        [
+          -104.057879,
+          42.479686
+        ],
+        [
+          -96.436472,
+          45.945377
+        ]
+      ],
+      "geoids": [
+        "46"
+      ]
+    },
+    "nd-north-dakota--minot": {
+      "label": "Minot",
+      "state": "ND",
+      "level": "territory",
+      "parentId": "nd-north-dakota",
+      "bbox": [
+        -101.361177,
+        48.189442,
+        -101.173114,
+        48.287243
+      ],
+      "mapboxBounds": [
+        [
+          -101.361177,
+          48.189442
+        ],
+        [
+          -101.173114,
+          48.287243
+        ]
+      ],
+      "geoids": [
+        "3853380"
+      ]
+    },
+    "sd-south-dakota--aberdeen": {
+      "label": "Aberdeen",
+      "state": "SD",
+      "level": "territory",
+      "parentId": "sd-south-dakota",
+      "bbox": [
+        -98.526482,
+        45.42306,
+        -98.392202,
+        45.501695
+      ],
+      "mapboxBounds": [
+        [
+          -98.526482,
+          45.42306
+        ],
+        [
+          -98.392202,
+          45.501695
+        ]
+      ],
+      "geoids": [
+        "4600100"
+      ]
+    },
+    "sd-south-dakota--brookings": {
+      "label": "Brookings",
+      "state": "SD",
+      "level": "territory",
+      "parentId": "sd-south-dakota",
+      "bbox": [
+        -96.839156,
+        44.267959,
+        -96.740832,
+        44.340432
+      ],
+      "mapboxBounds": [
+        [
+          -96.839156,
+          44.267959
+        ],
+        [
+          -96.740832,
+          44.340432
+        ]
+      ],
+      "geoids": [
+        "4607580"
+      ]
+    },
+    "sd-south-dakota--sioux-falls": {
+      "label": "Sioux Falls",
+      "state": "SD",
+      "level": "territory",
+      "parentId": "sd-south-dakota",
+      "bbox": [
+        -96.86068,
+        43.46429,
+        -96.598102,
+        43.645313
+      ],
+      "mapboxBounds": [
+        [
+          -96.86068,
+          43.46429
+        ],
+        [
+          -96.598102,
+          43.645313
+        ]
+      ],
+      "geoids": [
+        "4659020"
       ]
     }
   }
