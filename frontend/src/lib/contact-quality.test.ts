@@ -12,7 +12,7 @@ test("channel role is preserved through list normalization and remains honest wh
  const phone = normalizePhoneNumbers([{number:"4155551212",contact_type:"business",role:"business",source:"google_maps"}]);
  assert.equal(contactQuality({phone_numbers:phone}).label,"Business contact only");
  assert.equal(normalizeEmails([{address:"a@example.com",role:"contractor"}])[0].role,"contractor");
- assert.equal(contactQuality({phone_numbers:["4155551212"]}).label,"Contact available · check role");
+ assert.equal(contactQuality({phone_numbers:["4155551212"]}).label,"Number · source not recorded");
  assert.equal(contactQuality({}).label,"No direct contact yet");
 });
 
@@ -25,4 +25,11 @@ test("legacy person source_url remains a name proof for repaired owners", () => 
  const [p]=collectNormalizedPersonContacts({people:[{name:"Sara Clay",role:"Owner",source:"press_coverage",source_url:"https://dougcodrop.com/story"}]});
  assert.ok(p.attribution_sources?.some(s=>s.url==="https://dougcodrop.com/story"));
  assert.equal(contactQuality({people:[p]}).ownerFromFiling,false);
+});
+
+test("role labels never turn companies or placeholders into identified people", () => {
+ for (const name of ["Sample Holdings LLC", "To Be Determined - TBD", "Unknown Person"]) {
+   assert.doesNotMatch(contactQuality({people:[{name,role:"managing_member",sources:["business_license"]}]}).label, /identified/i);
+ }
+ assert.equal(contactQuality({people:[{name:"Maria Garcia",role:"managing_member",sources:["business_license"]}]}).label, "Managing member identified");
 });

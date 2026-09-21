@@ -21,9 +21,9 @@ import {
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
-import { contactQuality } from "@/lib/contact-quality";
+import { contactChannelLabel, contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
-import { iconForDomain } from "@/lib/lead-links";
+import { iconForDomain, firstPartyWebsiteFromMapsRecord } from "@/lib/lead-links";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -33,7 +33,6 @@ import {
   formatPhoneForDisplay,
   formatPhoneForTel,
   formatDate,
-  normalizePersonRole,
   getInitials,
   getAvatarColor,
   getConfidenceLabel,
@@ -238,15 +237,17 @@ function getBusinessLines(restaurant: Restaurant): BusinessLine[] {
   });
 }
 
-function BusinessLineRow({ line }: { line: BusinessLine }) {
+function BusinessLineRow({ line, website }: { line: BusinessLine; website?: string | null }) {
+  const role = contactRolePresentation(line.roles);
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
       {line.names.length > 0 && (
         <p className="mb-0.5 text-xs text-gray-900">{line.names.join(" · ")}</p>
       )}
-      {(
-        <p className="mb-0.5 text-[10.5px] text-gray-500">{line.roles.length ? line.roles.map(role => role.replace(/_/g," ")).join(" · ") : "Contact type unknown"}</p>
-      )}
+      <p className={cn("mb-1 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
+        {role.label || contactChannelLabel(line.kind, line.sources, website)}
+      </p>
+      {role.external && <p className="mb-1 text-[10.5px] text-amber-800">{role.note}</p>}
       <a href={line.href} className={cn(
         "block truncate text-xs text-blue-600 hover:underline",
         line.kind === "phone" && "tabular-nums"
@@ -266,9 +267,9 @@ function BusinessLineRow({ line }: { line: BusinessLine }) {
                 {source.url ? (
                   <a href={source.url} target="_blank" rel="noopener noreferrer"
                     className="truncate underline decoration-gray-300 underline-offset-2 hover:text-gray-700">
-                    {source.label}
+                    {contactSourceLabel(source)}
                   </a>
-                ) : <span className="truncate">{source.label}</span>}
+                ) : <span className="truncate">{contactSourceLabel(source)}</span>}
               </div>
             );
           })}
@@ -430,6 +431,12 @@ export function DetailPanelContacts({
   >(new Map());
   const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
   const businessLines = getBusinessLines(restaurant);
+  const evidence = restaurant.evidence && typeof restaurant.evidence === "object" ? restaurant.evidence as Record<string, unknown> : {};
+  const maps = evidence.google_maps && typeof evidence.google_maps === "object" ? evidence.google_maps as Record<string, unknown> : {};
+  const website = firstPartyWebsiteFromMapsRecord(maps);
+  const orderedPeople = allPeople.map((person, index) => ({person, index})).sort((a, b) =>
+    Number(contactRolePresentation([...(a.person.roles || []), a.person.role || ""]).external) -
+    Number(contactRolePresentation([...(b.person.roles || []), b.person.role || ""]).external));
 
   if (allPeople.length === 0 && businessLines.length === 0) {
     // Hide the section entirely when there is nothing to reach — the empty
@@ -552,12 +559,9 @@ export function DetailPanelContacts({
         <Users className="h-3.5 w-3.5" />
         Contacts ({allPeople.length + businessLines.length})
       </h3>
-      {!contactQuality(restaurant).ownerIdentified && (
-        <p className="mb-2 text-[11px] text-gray-500">Owner not yet identified</p>
-      )}
 
       <div className="space-y-1.5">
-        {(showAllPeople ? allPeople : allPeople.slice(0, 6)).map((person, idx) => {
+        {(showAllPeople ? orderedPeople : orderedPeople.slice(0, 6)).map(({person, index: idx}) => {
           const personKey = getPersonKey(restaurant.id, person, idx);
           const savedAccess = findSavedAccessForPerson(person, userContactEnrichments);
           const hasSavedAccess = Boolean(savedAccess && hasSavedDirectContact(savedAccess));
@@ -570,6 +574,7 @@ export function DetailPanelContacts({
               : overrides
                 ? { ...accessMergedPerson, ...overrides }
                 : accessMergedPerson;
+          const role = contactRolePresentation([...(mergedPerson.roles || []), mergedPerson.role || ""]);
           const primaryPhone = getPrimaryPhone(mergedPerson);
           const primaryEmail = getPrimaryEmail(mergedPerson);
           const personContacts = attributeContacts({
@@ -669,21 +674,22 @@ export function DetailPanelContacts({
                       mailing address from a state filing — personal data that a
                       rep never acts on, and the role note is a pipeline
                       classification, so both stay out of the card. */}
-                  <div className="mt-0.5 truncate text-[11px] text-gray-500">
-                    {normalizePersonRole(mergedPerson).map(role => role === "Contact" ? "Contact type unknown" : role).join(", ")}
+                  <div className={cn("mt-0.5 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
+                    {role.label || "Role not verified"}
                   </div>
+                  {role.external && <p className="mt-0.5 text-[10.5px] text-amber-800">{role.note}</p>}
 
                   {mergedPerson.attribution_sources && mergedPerson.attribution_sources.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10.5px] text-gray-500">
-                      <span>Name source:</span>
+                      <span>Person source:</span>
                       {mergedPerson.attribution_sources.map((source,index) => source.url ? (
-                        <a key={index} href={source.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate underline underline-offset-2">{source.label}</a>
-                      ) : <span key={index}>{source.label}</span>)}
+                        <a key={index} href={source.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate underline underline-offset-2">{contactSourceLabel(source)}</a>
+                      ) : <span key={index}>{contactSourceLabel(source)}</span>)}
                     </div>
                   )}
 
                   {!mergedPerson.attribution_sources?.length && (
-                    <p className="mt-0.5 text-[10.5px] text-gray-500">Name source unavailable</p>
+                    <p className="mt-0.5 text-[10.5px] text-gray-500">Person source not recorded</p>
                   )}
 
                   {/* Contact grid — only when loading or actual contact found */}
@@ -706,9 +712,9 @@ export function DetailPanelContacts({
                               {contact.sources.map((source,index) => source.url ? (
                                 <a key={index} href={source.url} target="_blank" rel="noopener noreferrer"
                                   className="block truncate text-[10.5px] text-gray-500 underline underline-offset-2">
-                                  {source.label}
+                                  {contactSourceLabel(source)}
                                 </a>
-                              ) : <span key={index} className="block text-[10.5px] text-gray-500">{source.label}</span>)}
+                              ) : <span key={index} className="block text-[10.5px] text-gray-500">{contactSourceLabel(source)}</span>)}
                             </div>
                           ))}
                           {hasConfidenceValue && (
@@ -775,8 +781,14 @@ export function DetailPanelContacts({
           </button>
         )}
 
-        {businessLines.map((line) => (
-          <BusinessLineRow key={line.key} line={line} />
+        {businessLines.filter(line => !contactRolePresentation(line.roles).external).map((line) => (
+          <BusinessLineRow key={line.key} line={line} website={website} />
+        ))}
+        {businessLines.some(line => contactRolePresentation(line.roles).external) && (
+          <p className="pt-2 text-[11px] font-semibold text-amber-800">Project & filing contacts</p>
+        )}
+        {businessLines.filter(line => contactRolePresentation(line.roles).external).map((line) => (
+          <BusinessLineRow key={line.key} line={line} website={website} />
         ))}
       </div>
     </div>
