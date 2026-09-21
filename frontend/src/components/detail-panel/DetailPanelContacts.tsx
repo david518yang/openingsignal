@@ -237,6 +237,18 @@ function getBusinessLines(restaurant: Restaurant): BusinessLine[] {
   });
 }
 
+/** Collapse only an explicitly named public channel with all sources visible on its person card. */
+function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]): boolean {
+  if (!line.names.length || !line.sources.length || line.sources.some(source => !source.url)) return false;
+  const channelKey = (kind: string, value: string) => kind === "phone" ? formatPhoneForTel(value) : value.toLowerCase().trim();
+  return visiblePeople.some(person => {
+    if (hasProviderEnrichment(person) || !line.names.some(name => normalizeEnrichmentName(name) === normalizeEnrichmentName(person.name))) return false;
+    const contacts = attributeContacts({phone_numbers: person.phone_numbers || [], emails: person.emails || []});
+    return contacts.some(contact => contact.kind === line.kind && channelKey(contact.kind, contact.value) === channelKey(line.kind, line.value)
+      && line.sources.every(source => contact.sources.some(candidate => candidate.url === source.url)));
+  });
+}
+
 function BusinessLineRow({ line, website }: { line: BusinessLine; website?: string | null }) {
   const role = contactRolePresentation(line.roles);
   return (
@@ -430,13 +442,14 @@ export function DetailPanelContacts({
     Map<string, ContactEnrichmentResult>
   >(new Map());
   const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
-  const businessLines = getBusinessLines(restaurant);
   const evidence = restaurant.evidence && typeof restaurant.evidence === "object" ? restaurant.evidence as Record<string, unknown> : {};
   const maps = evidence.google_maps && typeof evidence.google_maps === "object" ? evidence.google_maps as Record<string, unknown> : {};
   const website = firstPartyWebsiteFromMapsRecord(maps);
   const orderedPeople = allPeople.map((person, index) => ({person, index})).sort((a, b) =>
     Number(contactRolePresentation([...(a.person.roles || []), a.person.role || ""]).external) -
     Number(contactRolePresentation([...(b.person.roles || []), b.person.role || ""]).external));
+  const visiblePeople = (showAllPeople ? orderedPeople : orderedPeople.slice(0, 6)).map(({person}) => person);
+  const businessLines = getBusinessLines(restaurant).filter(line => !isNamedLineAlreadyVisible(line, visiblePeople));
 
   if (allPeople.length === 0 && businessLines.length === 0) {
     // Hide the section entirely when there is nothing to reach — the empty
