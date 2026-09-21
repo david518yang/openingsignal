@@ -222,6 +222,7 @@ interface BusinessLine {
   href: string;
   kind: "phone" | "email";
   names: string[];
+  companies?: string[];
   roles: string[];
   sources: ContactSource[];
 }
@@ -239,6 +240,7 @@ function getBusinessLines(restaurant: Restaurant): BusinessLine[] {
 
 /** Collapse only an explicitly named public channel with all sources visible on its person card. */
 function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]): boolean {
+  if (line.companies?.length) return false;
   if (!line.names.length || !line.sources.length || line.sources.some(source => !source.url)) return false;
   const channelKey = (kind: string, value: string) => kind === "phone" ? formatPhoneForTel(value) : value.toLowerCase().trim();
   return visiblePeople.some(person => {
@@ -255,6 +257,9 @@ function BusinessLineRow({ line, website }: { line: BusinessLine; website?: stri
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
       {line.names.length > 0 && (
         <p className="mb-0.5 text-xs text-gray-900">{line.names.join(" · ")}</p>
+      )}
+      {!!line.companies?.length && (
+        <p className="mb-0.5 text-xs text-gray-900">{line.companies.join(" · ")}</p>
       )}
       <p className={cn("mb-1 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
         {role.label || contactChannelLabel(line.kind, line.sources, website)}
