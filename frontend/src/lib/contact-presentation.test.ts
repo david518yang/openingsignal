@@ -22,7 +22,7 @@ test("source-based labels do not invent a role or first-party relationship", () 
 test("operator roles remain specific and external project roles are conspicuous", () => {
   assert.equal(contactRolePresentation(["managing_member"]).label, "Managing member");
   assert.equal(contactRolePresentation(["chef", "owner"]).label, "Chef · Owner");
-  for (const role of ["city planner", "Plan review contact", "contractor", "architect", "registered_agent", "property_owner", "agent"]) {
+  for (const role of ["city planner", "Plan review contact", "Filing contact", "contractor", "architect", "registered_agent", "property_owner", "agent"]) {
     const result = contactRolePresentation([role]);
     assert.equal(result.external, true, role);
     assert.equal(result.note, "Operator relationship not confirmed");
@@ -35,4 +35,14 @@ test("operator roles remain specific and external project roles are conspicuous"
   assert.equal(contactRolePresentation(["contractor", "Owner/Operator (inferred from email and plan review contact)"]).external, true);
   assert.equal(contactRolePresentation(["registered agent", "possible owner/operator"]).external, true);
   assert.equal(contactRolePresentation(["pipeline:abc"]).label, "");
+});
+
+
+test("DBPR business channels state the source and filing contacts remain qualified", () => {
+  const source = {label:"www2.myfloridalicense.com", url:"https://www2.myfloridalicense.com/sto/file_download/extracts/HR_plan_review.csv"};
+  assert.equal(contactRolePresentation(["business"]).label, "");
+  assert.equal(contactChannelLabel("phone", [source]), "Number from public record");
+  assert.equal(contactChannelLabel("email", [source]), "Email from public record");
+  assert.equal(contactSourceLabel(source), "Florida DBPR plan review");
+  assert.equal(contactRolePresentation(["filing_contact"]).external, true);
 });
