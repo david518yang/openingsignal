@@ -1,6 +1,7 @@
 import { articleHostFromUrl } from "@/lib/article-source";
 
 export type RestaurantEmail = {
+  company_name?: string | null;
   role?: string | null;
   roles?: string[];
   contact_type?: string | null;
@@ -17,6 +18,7 @@ export type RestaurantEmail = {
 };
 
 export type RestaurantPhoneNumber = {
+  company_name?: string | null;
   role?: string | null;
   roles?: string[];
   contact_type?: string | null;
@@ -35,6 +37,7 @@ export type RestaurantPhoneNumber = {
 };
 
 type RawEmail = {
+  company_name?: unknown;
   role?: unknown;
   roles?: unknown;
   contact_type?: unknown;
@@ -100,6 +103,7 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
   if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())) return null;
   return {
     address: address.trim(),
+    ...(asString(r.company_name) ? {company_name: asString(r.company_name)} : {}),
     role: asString(r.role),
     roles: normalizeSourceList(r.roles),
     contact_type: asString(r.contact_type),
@@ -488,6 +492,7 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
         ...(cleanString(record?.source_url) ? [{url:cleanString(record?.source_url)!,label:cleanString(record?.source_title)||""}] : []),
       ],
       number: existing?.number || number,
+      ...((existing?.company_name || cleanString(record?.company_name)) ? {company_name: existing?.company_name || cleanString(record?.company_name)} : {}),
       role: existing?.role || cleanString(record?.role),
       roles: normalizeSourceList(existing?.roles, existing?.role, record?.roles, record?.role),
       contact_type: existing?.contact_type || cleanString(record?.contact_type),
