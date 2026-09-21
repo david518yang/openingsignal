@@ -22,6 +22,15 @@ test("directory number has usable provenance without an unknown-role label", () 
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
 });
 
+test("a contractor company remains visible without becoming a person or owner", () => {
+  const html = render([{number:"3525143163", company_name:"Beechwood Contracting, Inc.", contact_type:"contractor", source_title:"Jupiter permit", source_url:"https://city.gov/permit/26-097307"}]);
+  assert.match(html, /Beechwood Contracting, Inc\./);
+  assert.match(html, /Contractor/);
+  assert.match(html, /Operator relationship not confirmed/);
+  assert.match(html, /https:\/\/city.gov\/permit\/26-097307/);
+  assert.doesNotMatch(html, /Person source:|>Enrich</);
+});
+
 test("specific operator roles render before clearly qualified project contacts", () => {
   const html = render([{number:"2125550100", role:"city planner", source:"permit", source_url:"https://city.gov/permit/10"}], [
     {name:"Pat Planner", role:"city planner", attribution_sources:[{label:"City permit",url:"https://city.gov/permit/10"}]},

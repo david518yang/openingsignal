@@ -9,6 +9,7 @@ export type AttributedContact = {
   kind: "phone" | "email";
   value: string;
   names: string[];
+  companies?: string[];
   roles: string[];
   sources: ContactSource[];
 };
@@ -151,6 +152,11 @@ export function attributeContacts(input: {
     if (!item) {
       item = { kind, value, names: [], roles: [], sources: [] };
       found.set(key, item);
+    }
+    // Company attribution is not a person identity or an owner assertion.
+    const company = text(raw.company_name);
+    if (company && !(item.companies ?? []).some(name => name.toLowerCase() === company.toLowerCase())) {
+      (item.companies ??= []).push(company);
     }
     merge(
       item,
