@@ -389,7 +389,7 @@ async function handleRestaurantsRequest(
 
   const isAdmin = canAccessRetailLeads(access.tier);
 
-  // Exclusive retail mode and the #160 union are both admin-only.
+  // Retail is admin-only and only ever returned for `vertical=retail`.
   if (vertical === "retail" && !isAdmin) {
     return NextResponse.json(
       { error: "Retail leads are admin-only" },

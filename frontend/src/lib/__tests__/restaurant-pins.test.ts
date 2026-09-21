@@ -165,7 +165,6 @@ describe("food + retail pin union", () => {
     assert.equal(canAccessRetailLeads("max"), false);
     assert.equal(canAccessRetailLeads(null), false);
     assert.equal(resolveVisibleLeadKind(null, false), "food");
-    assert.equal(resolveVisibleLeadKind(null, true), null);
     assert.equal(resolveVisibleLeadKind("retail", true), "retail");
     assert.equal(resolveVisibleLeadKind("retail", false), "food");
 
@@ -179,12 +178,56 @@ describe("food + retail pin union", () => {
     assert.equal(customer.some((row) => row.source_table === "retail_leads_prod"), false);
     assert.deepEqual(customer.map((row) => row.id), ["food-only"]);
 
-    const admin = visibleLeadRowsForAccess(union, { isAdmin: true });
-    assert.equal(admin.some((row) => row.lead_kind === "retail"), true);
-    assert.equal(
-      admin.some((row) => row.source_table === "retail_leads_prod"),
-      true
+  });
+
+  test("retail only shows when retail is selected, admin included", () => {
+    // FM-OS-220: the admin default used to be the food+retail union (null),
+    // which leaked retail into every non-retail view.
+    for (const vertical of [null, undefined, "", "food", "all", "RETAIL"]) {
+      assert.equal(resolveVisibleLeadKind(vertical, true), "food");
+      assert.equal(resolveVisibleLeadKind(vertical, false), "food");
+    }
+    assert.equal(resolveVisibleLeadKind("retail", true), "retail");
+
+    const union = mergeNewestLeadRows<PinRow>(
+      [{ id: "food-only", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" }],
+      [{ id: "retail-only", zip_code: "90003", created_at: "2026-09-08T00:00:00Z" }],
+      sortNewestFirst
     );
+
+    const adminDefault = visibleLeadRowsForAccess(union, { isAdmin: true });
+    assert.deepEqual(adminDefault.map((row) => row.id), ["food-only"]);
+    assert.equal(adminDefault.some((row) => row.source_table === "retail_leads_prod"), false);
+
+    const adminRetail = visibleLeadRowsForAccess(union, { vertical: "retail", isAdmin: true });
+    assert.deepEqual(adminRetail.map((row) => row.id), ["retail-only"]);
+    assert.equal(adminRetail.some((row) => row.lead_kind === "food"), false);
+
+    const customerRetail = visibleLeadRowsForAccess(union, { vertical: "retail", isAdmin: false });
+    assert.deepEqual(customerRetail.map((row) => row.id), ["food-only"]);
+  });
+
+  test("concept-type pills never widen lead_kind", () => {
+    // The pins/list routes narrow by lead_kind first, then by category. An
+    // empty category filter means "all concept types" within that lead_kind.
+    const union = mergeNewestLeadRows<PinRow>(
+      [{ id: "food-only", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" }],
+      [{ id: "retail-only", zip_code: "90001", created_at: "2026-09-08T00:00:00Z" }],
+      sortNewestFirst
+    );
+    const pipeline = (vertical: string | null, conceptType: string[]) =>
+      filterRowsByZip(
+        filterRowsByCategory(
+          filterRowsByLeadKind(union, resolveVisibleLeadKind(vertical, true)),
+          conceptType,
+          []
+        ),
+        ["90001"]
+      ).map((row) => row.id);
+
+    assert.deepEqual(pipeline(null, []), ["food-only"]);
+    assert.deepEqual(pipeline("retail", []), ["retail-only"]);
+    assert.equal(pipeline(null, ["Retail"]).includes("retail-only"), false);
   });
 
   test("shared adapter selects only columns that exist on retail_leads_prod", () => {

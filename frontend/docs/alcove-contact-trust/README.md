@@ -1,6 +1,6 @@
 # Contact clarity
 
-The lead list now distinguishes an owner identified in a filing, a named owner, business-only channels, other channels whose role needs checking, and missing direct contact. Color is paired with text. The owner-from-filing filter requires a named person with an explicit decision-maker role and their own filing provenance; property owners, registered agents, applicants, contractors, and company-only names do not qualify.
+The lead list now distinguishes an owner identified in a filing, a named owner, business-only channels, other channels whose role needs checking, and missing direct contact. Color is paired with text. The owner-from-filing label requires a named person with an explicit decision-maker role and their own filing provenance; property owners, registered agents, applicants, contractors, and company-only names do not qualify.
 
 Phone and email roles survive API normalization. Contact detail rows explicitly show unknown roles and missing provenance. HubSpot fallback exports retain per-value roles and source links plus name provenance; only explicitly business channels populate the business's primary fields.
 
@@ -9,7 +9,7 @@ The evidence consolidation from PR169 is included: one Instagram section per acc
 | Before | After |
 | --- | --- |
 | Phone/email without type | Explicit role or Contact type unknown |
-| Contact found treated as owner quality | Distinct contact labels and filing-owner filter |
+| Contact found treated as owner quality | Distinct contact labels (the filing-owner quick filter was removed in FM-OS-220; the label stays) |
 | CRM value/name only | Value, name, role, source and source URL |
 | Contractor phone selected for business | Kept in attributed details; never a business primary |
 
