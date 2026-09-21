@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-09-10T17:06:32.110Z",
+  "generatedAt": "2026-09-21T21:58:33.517Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -5168,6 +5168,106 @@
       ],
       "geoids": [
         "0827425"
+      ]
+    },
+    "nd-north-dakota": {
+      "label": "North Dakota",
+      "state": "ND",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -104.049012,
+        45.935072,
+        -96.554411,
+        49.000561
+      ],
+      "mapboxBounds": [
+        [
+          -104.049012,
+          45.935072
+        ],
+        [
+          -96.554411,
+          49.000561
+        ]
+      ],
+      "geoids": [
+        "38"
+      ]
+    },
+    "sd-south-dakota": {
+      "label": "South Dakota",
+      "state": "SD",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -104.057879,
+        42.479686,
+        -96.436472,
+        45.945377
+      ],
+      "mapboxBounds": [
+        [
+          -104.057879,
+          42.479686
+        ],
+        [
+          -96.436472,
+          45.945377
+        ]
+      ],
+      "geoids": [
+        "46"
+      ]
+    },
+    "nd-north-dakota--statewide": {
+      "label": "Statewide",
+      "state": "ND",
+      "level": "territory",
+      "parentId": "nd-north-dakota",
+      "bbox": [
+        -104.049012,
+        45.935072,
+        -96.554411,
+        49.000561
+      ],
+      "mapboxBounds": [
+        [
+          -104.049012,
+          45.935072
+        ],
+        [
+          -96.554411,
+          49.000561
+        ]
+      ],
+      "geoids": [
+        "38"
+      ]
+    },
+    "sd-south-dakota--statewide": {
+      "label": "Statewide",
+      "state": "SD",
+      "level": "territory",
+      "parentId": "sd-south-dakota",
+      "bbox": [
+        -104.057879,
+        42.479686,
+        -96.436472,
+        45.945377
+      ],
+      "mapboxBounds": [
+        [
+          -104.057879,
+          42.479686
+        ],
+        [
+          -96.436472,
+          45.945377
+        ]
+      ],
+      "geoids": [
+        "46"
       ]
     }
   }
