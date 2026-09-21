@@ -30918,9 +30918,25 @@ export const coverageAreas: CoverageArea[] = [
     ],
     territories: [
       {
+        id: "nd-north-dakota--fargo",
+        name: "Fargo",
+        zips: [
+          "58102",
+          "58103"
+        ],
+        bbox: [
+          -96.915915,
+          46.680915,
+          -96.740561,
+          46.998896
+        ]
+      },
+      {
         id: "nd-north-dakota--minot",
         name: "Minot",
-        zips: [],
+        zips: [
+          "58701"
+        ],
         bbox: [
           -101.376222,
           48.181618,
@@ -30929,7 +30945,41 @@ export const coverageAreas: CoverageArea[] = [
         ]
       }
     ],
-    zipPoints: []
+    zipPoints: [
+      {
+        zip: "58102",
+        lat: 46.920663,
+        lon: -96.83169,
+        bbox: [
+          -96.903915,
+          46.873837,
+          -96.752654,
+          46.977075
+        ]
+      },
+      {
+        zip: "58103",
+        lat: 46.856347,
+        lon: -96.82246,
+        bbox: [
+          -96.872621,
+          46.830528,
+          -96.773247,
+          46.879314
+        ]
+      },
+      {
+        zip: "58701",
+        lat: 48.140256,
+        lon: -101.324155,
+        bbox: [
+          -101.598776,
+          48.022846,
+          -101.063481,
+          48.252128
+        ]
+      }
+    ]
   },
   {
     id: "sd-south-dakota",
@@ -30972,9 +31022,23 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        id: "sd-south-dakota--rapid-city",
+        name: "Rapid City",
+        zips: [
+          "57701"
+        ],
+        bbox: [
+          -103.349412,
+          43.983604,
+          -103.01482,
+          44.148025
+        ]
+      },
+      {
         id: "sd-south-dakota--sioux-falls",
         name: "Sioux Falls",
         zips: [
+          "57105",
           "57110"
         ],
         bbox: [
@@ -30998,6 +31062,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "57105",
+        lat: 43.521246,
+        lon: -96.735883,
+        bbox: [
+          -96.780283,
+          43.500285,
+          -96.696063,
+          43.537765
+        ]
+      },
+      {
         zip: "57110",
         lat: 43.544452,
         lon: -96.638114,
@@ -31017,6 +31092,17 @@ export const coverageAreas: CoverageArea[] = [
           45.31503,
           -98.306938,
           45.634328
+        ]
+      },
+      {
+        zip: "57701",
+        lat: 44.120871,
+        lon: -103.205637,
+        bbox: [
+          -103.272005,
+          44.018324,
+          -103.113774,
+          44.213231
         ]
       }
     ]

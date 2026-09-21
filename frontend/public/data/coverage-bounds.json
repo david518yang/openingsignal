@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-09-21T23:25:44.818Z",
+  "generatedAt": "2026-09-21T23:41:32.011Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -5220,6 +5220,31 @@
         "46"
       ]
     },
+    "nd-north-dakota--fargo": {
+      "label": "Fargo",
+      "state": "ND",
+      "level": "territory",
+      "parentId": "nd-north-dakota",
+      "bbox": [
+        -96.903822,
+        46.702845,
+        -96.752654,
+        46.976966
+      ],
+      "mapboxBounds": [
+        [
+          -96.903822,
+          46.702845
+        ],
+        [
+          -96.752654,
+          46.976966
+        ]
+      ],
+      "geoids": [
+        "3825700"
+      ]
+    },
     "nd-north-dakota--minot": {
       "label": "Minot",
       "state": "ND",
@@ -5293,6 +5318,31 @@
       ],
       "geoids": [
         "4607580"
+      ]
+    },
+    "sd-south-dakota--rapid-city": {
+      "label": "Rapid City",
+      "state": "SD",
+      "level": "territory",
+      "parentId": "sd-south-dakota",
+      "bbox": [
+        -103.326337,
+        43.994943,
+        -103.037895,
+        44.136686
+      ],
+      "mapboxBounds": [
+        [
+          -103.326337,
+          43.994943
+        ],
+        [
+          -103.037895,
+          44.136686
+        ]
+      ],
+      "geoids": [
+        "4652980"
       ]
     },
     "sd-south-dakota--sioux-falls": {
