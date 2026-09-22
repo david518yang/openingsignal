@@ -1,0 +1,15 @@
+{
+  "description": "Eligible production ZIPs that generate-coverage-data.mjs rejects on geography grounds (no Census ZCTA exists for the ZIP, the ZCTA is not inside the city's Census place polygon, or the point is outside the state). Listed here with a reason so coverage:check treats them as explained rather than as drift. Review when regenerating; remove an entry if the generator starts emitting the ZIP.",
+  "zips": {
+    "57056": {
+      "state": "SD",
+      "city": "Sioux Falls",
+      "reason": "No ZCTA 57056 in TIGERweb (Renner is a PO-box-only ZIP); the row (5100 E Arrowhead Parkway) geocodes inside 57110, so the generator has no ZCTA point to emit"
+    },
+    "58122": {
+      "state": "ND",
+      "city": "Fargo",
+      "reason": "No ZCTA 58122 in TIGERweb (unique/PO-box ZIP); the row (5570 32nd Avenue South) lies in ZCTA 58104, so the generator has no ZCTA point to emit"
+    }
+  }
+}
