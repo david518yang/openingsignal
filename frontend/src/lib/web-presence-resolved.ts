@@ -86,14 +86,16 @@ function selectedUrlMatchesCandidate(candidate: Record<string, unknown>, selecte
   const candidateUrl = normalizedUrl(candidate.url ?? candidate.website ?? candidate.website_url);
   if (!selectedUrl || !candidateUrl) return false;
   if (urlDomain(selectedUrl.toString()) !== urlDomain(candidateUrl.toString())) return false;
-  // A selected homepage is a canonical site identity; a selected location page
-  // must retain its meaningful path, query identifiers, and hash route.
-  if (selectedUrl.pathname === "/") return true;
+  // Only a bare homepage is a canonical site identity. Once a homepage URL
+  // carries a location query or hash route, it is as location-specific as a
+  // path and must retain its meaningful identity.
   const meaningfulParams = (url: URL) => Array.from(url.searchParams.entries())
     .filter(([key]) => !/^utm_/i.test(key) && !/^(fbclid|gclid)$/i.test(key))
     .sort(([a], [b]) => a.localeCompare(b));
+  const selectedParams = meaningfulParams(selectedUrl);
+  if (selectedUrl.pathname === "/" && selectedParams.length === 0 && !selectedUrl.hash) return true;
   return selectedUrl.pathname === candidateUrl.pathname &&
-    JSON.stringify(meaningfulParams(selectedUrl)) === JSON.stringify(meaningfulParams(candidateUrl)) &&
+    JSON.stringify(selectedParams) === JSON.stringify(meaningfulParams(candidateUrl)) &&
     selectedUrl.hash === candidateUrl.hash;
 }
 
@@ -138,27 +140,6 @@ export function websitePresentationVetoed(record: Record<string, unknown>): bool
   );
 }
 
-function supportsLeadLocation(record: Record<string, unknown>, selectedUrl: string): boolean {
-  if (websitePresentationVetoed(record)) return false;
-  const selectedDomain = urlDomain(selectedUrl);
-  if (!selectedDomain) return false;
-  let supported = false;
-  const recon = asRecord(record.recon);
-  if (
-    urlDomain(recon?.has_website) === selectedDomain &&
-    selectedUrlMatchesCandidate({ url: recon?.has_website }, selectedUrl) &&
-    recon?.is_same_location === true &&
-    recon?.address_confirmed === true
-  ) {
-    supported = true;
-  }
-  for (const candidate of allWebsiteCandidates(record)) {
-    if (!selectedUrlMatchesCandidate(candidate, selectedUrl)) continue;
-    if (candidateIsAcceptedLocation(candidate)) supported = true;
-  }
-  return supported;
-}
-
 export type WebsitePresentationKind = "official" | "press" | "directory" | "source";
 export type WebsitePresentation = {
   url: string;
@@ -193,9 +174,9 @@ export function resolveWebsitePresentation(record: Record<string, unknown>): Web
     : "source";
   // Missing contact permission is not permission. Press and directories stay
   // useful visible sources regardless of whether they may supply contacts.
-  const maySupplyContacts = official.some(
-    (candidate) => asRecord(candidate.adjudication)?.may_supply_contacts === true
-  );
+  const maySupplyContacts = official.length > 0 &&
+    !official.some((candidate) => asRecord(candidate.adjudication)?.may_supply_contacts === false) &&
+    official.some((candidate) => asRecord(candidate.adjudication)?.may_supply_contacts === true);
   const label = kind === "official" ? "Official website" : kind === "press" ? "Press article" : kind === "directory" ? "Directory or tourism listing" : "Source page";
   return { url: selected, kind, label, maySupplyContacts };
 }

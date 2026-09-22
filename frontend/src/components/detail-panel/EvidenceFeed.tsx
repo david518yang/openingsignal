@@ -3250,24 +3250,21 @@ function collectOnlineWebsiteLinks(
   webResearch: NormalizedWebResearch
 ): OnlineEvidenceLink[] {
   const links = new Map<string, OnlineEvidenceLink>();
-  addWebsiteLink(links, webResearch.website);
 
   for (const record of savedEvidenceRecords(evidence.website)) addWebsiteLink(links, record.url);
   if (typeof evidence.website === "string" && /^https?:\/\//i.test(evidence.website)) addWebsiteLink(links, evidence.website);
-  for (const record of savedEvidenceRecords(evidence.web_research)) {
-    addWebsiteLink(links, normalizeWebResearchRecord(record).website);
-  }
-  for (const record of savedEvidenceRecords(evidence.web_presence)) {
-    // Legacy fields may contain a publisher or a different branch. The shared
-    // resolver accepts only the selected URL's own location evidence and
-    // carries its honest source label through this older evidence panel too.
-    const presentation = resolveWebsitePresentation(record);
-    if (presentation) addWebsiteLink(links, presentation.url, presentation);
+  // Web research and web presence contain the same legacy URL spellings. Both
+  // must pass the selected-record resolver before this panel labels a link
+  // Official, rather than inferring authority from an unfamiliar domain.
+  for (const source of ["web_research", "web_presence"] as const) {
+    for (const record of savedEvidenceRecords(evidence[source])) {
+      const presentation = resolveWebsitePresentation(record);
+      if (presentation) addWebsiteLink(links, presentation.url, presentation);
+    }
   }
 
   return Array.from(links.values());
 }
-
 function collectOnlineSocialLinks(
   evidence: Record<string, unknown>,
   webResearch: NormalizedWebResearch

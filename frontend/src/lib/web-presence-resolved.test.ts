@@ -257,6 +257,19 @@ describe("resolveWebsitePresentation", () => {
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
   });
 
+  test("does not treat homepage query or hash routes as a generic domain match", () => {
+    for (const [selected, candidate] of [
+      ["https://operator.example/?location=tampa", "https://operator.example/?location=miami"],
+      ["https://operator.example/#/tampa", "https://operator.example/#/miami"],
+    ]) {
+      assert.equal(resolveWebsitePresentation({
+        best_website_url: selected,
+        results: [{ url: candidate, kind: "operator_website", same_location: true,
+          adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+      }), null);
+    }
+  });
+
   test("requires explicit contact permission from the selected official candidate", () => {
     const record = {
       best_website_url: "https://business.example/",
@@ -271,6 +284,18 @@ describe("resolveWebsitePresentation", () => {
     assert.deepEqual(resolveWebsitePresentation(record), {
       url: "https://business.example/", kind: "official", label: "Official website", maySupplyContacts: false,
     });
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("an explicit selected official contact veto wins over a competing true value", () => {
+    const record = {
+      best_website_url: "https://business.example/",
+      results: [{ url: "https://business.example/", kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: false } }, {
+        url: "https://business.example/", kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+    };
+    assert.equal(resolveWebsitePresentation(record)?.maySupplyContacts, false);
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
   });
 
