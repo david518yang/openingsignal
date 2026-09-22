@@ -77,7 +77,7 @@ describe("getLeadAnalysisFacts", () => {
     assert.equal(valueFor(facts, "Investment"), "Significant");
     assert.equal(valueFor(facts, "Operator"), "Veteran");
     assert.equal(valueFor(facts, "Alcohol"), "Full Bar");
-    assert.equal(valueFor(facts, "Timing based on"), "Building permit");
+    assert.equal(valueFor(facts, "Timing based on"), "Permit / plan-review estimate");
     assert.equal(
       facts.find((fact) => fact.label === "Alcohol")?.detail,
       "Type 47 on application, filed March 2026"

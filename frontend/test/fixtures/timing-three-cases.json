@@ -1,0 +1,299 @@
+[
+  {
+    "layer": "prod",
+    "id": "9f53deb0-bc3c-4d9d-b002-3f40b92eba22",
+    "restaurant_name": "Bagels With Deli",
+    "operational_status": "pre_open",
+    "opening_estimate_json": {
+      "reasoning": "The strongest signal is a health plan check (New Construction) approved with provisos on 2026-07-28. This is a leading filing typically 3-6 months before opening. No operating evidence (reviews, inspections, ABC) exists at this address. The brand has multiple other locations, but this specific address is pre-open. Estimate based on typical timeline from plan check approval to opening.",
+      "confidence": "moderate",
+      "lead_status": "pre_open_signal",
+      "already_open": false,
+      "risk_factors": [
+        "No business license or ABC application found yet",
+        "No Google Maps listing or customer reviews at this address",
+        "Plan check approval with provisos may require additional steps before construction"
+      ],
+      "primary_basis": "permit-based",
+      "quality_bucket": "address_watchlist",
+      "lifecycle_stage": "pre_open",
+      "review_resolution": {
+        "model": "deepseek-v4-flash",
+        "verdict": "pre_open_signal",
+        "reasoning": "Health plan review approved 2026-07-28 for new construction of 'Bagels With Deli' at this address; Instagram handle exists. Strong signal of an upcoming restaurant, not yet open.",
+        "confidence": "high",
+        "fingerprint": "e02276747a18",
+        "generated_at": "2026-08-12T08:33:18.422325+00:00",
+        "review_flags": [
+          "lead_status_review",
+          "source_intake_hold"
+        ],
+        "prior_lead_status": "review",
+        "cleared_review_tags": 1,
+        "synced_analysis_lead_status": true
+      },
+      "estimate_range_end": "2027-01",
+      "lead_status_reason": "Health plan check (New Construction) approved 2026-07-28 for Bagels With Deli at this address. No evidence of current operation. Brand expansion to a new location.",
+      "estimate_range_start": "2026-10",
+      "quality_bucket_reason": "project/license/permit signal exists but tenant identity or opening window is weak"
+    },
+    "brief": "Bagels With Deli is a bagel and deli chain expanding to Palm Beach Gardens with a new location at 12800 Northlake Blvd Bay 160. The concept surfaced through a Florida health department plan check filed in June 2026 and approved with provisos on July 28, 2026. The brand operates multiple South Florida locations and has an active website and Instagram presence. No opening date has been announced, and the build-out is likely in early stages. The plan review lists wayne@arc1.org and (954) 427-1069 as filing contacts; it does not identify a named person or confirm an operator relationship.",
+    "location_start_date": null,
+    "analysis_generated_at": "2026-09-13 07:19:28.124554+00",
+    "evidence": {
+      "web_presence": {
+        "dba": null,
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": null,
+        "record_type": null,
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": null,
+        "source_record_url": null
+      },
+      "health_plan_check": {
+        "dba": "Bagels With Deli",
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": "fl_state_dbpr_plan_review",
+        "event_date": "2026-07-28",
+        "source_url": null,
+        "record_type": "food_service_plan_review",
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": "New Construction",
+        "business_status": null,
+        "source_record_url": null
+      },
+      "instagram_analysis": {
+        "dba": null,
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": null,
+        "record_type": null,
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": null,
+        "source_record_url": null
+      }
+    }
+  },
+  {
+    "layer": "prod",
+    "id": "ddf6fb2c-e2ef-456f-8e3c-7b60df73f4cc",
+    "restaurant_name": "Mad Arts",
+    "operational_status": "newly_operational",
+    "opening_estimate_json": {
+      "reasoning": "Health plan review filed 2026-09-01 indicates active pre-opening; typical timeline 3-6 months from plan review to opening.",
+      "confidence": "low",
+      "lead_status": "operational",
+      "already_open": false,
+      "risk_factors": [
+        "No other permits or licenses found",
+        "No web presence indicating opening timeline"
+      ],
+      "primary_basis": "permit-based",
+      "quality_bucket": "address_watchlist",
+      "estimate_range_end": "2027-03",
+      "lead_status_reason": "Health plan review filed 2026-09-01 for food service at this address; no evidence of operation yet.",
+      "estimate_range_start": "2026-12",
+      "quality_bucket_reason": "project/license/permit signal exists but tenant identity or opening window is weak",
+      "source_intake_provenance": {
+        "source": "health_plan_check",
+        "input_id": "fl_state_dbpr_plan_review:broward:1878777",
+        "source_key": "fl_state_dbpr_plan_review:broward:1878777",
+        "source_tag": "pipeline:fl_state_dbpr_plan_review",
+        "source_keys": [
+          "fl_state_dbpr_plan_review:broward:1878777"
+        ],
+        "source_portal": "fl_state_dbpr_plan_review",
+        "territory_scope": {
+          "city": "Dania Beach",
+          "metro": "south_florida",
+          "state": "FL",
+          "county": "Broward",
+          "zip_code": "33004",
+          "jurisdiction": "Broward"
+        },
+        "raw_source_identity": {
+          "record_type": "food_service_plan_review",
+          "raw_payload_hash": "b5c6c5d27d633b466b887dad56df3bd8382fe7c8335a7619c544f58392ad8a09",
+          "source_external_id": "1878777"
+        }
+      }
+    },
+    "brief": "A Florida health plan review was filed September 1, 2026 for MAD Arts at 481 S Federal Hwy, Dania Beach. MAD Arts' own website also describes its YARD Bodega food and beverage operation at this address; the filing alone does not establish a first opening. The official site identifies Marc Aptakin as founder and CEO of MAD Arts and Sam Diaz as the in-house chef at YARD Bodega. The scope and timing of the new plan review remain unconfirmed.",
+    "location_start_date": null,
+    "analysis_generated_at": "2026-09-04 10:29:07.005021+00",
+    "evidence": {
+      "health_plan_check": {
+        "dba": "Mad Arts",
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": "fl_state_dbpr_plan_review",
+        "event_date": "2026-09-01",
+        "source_url": null,
+        "record_type": "food_service_plan_review",
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": "plan review",
+        "business_status": null,
+        "source_record_url": null
+      },
+      "web_presence": {
+        "dba": null,
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": "https://www.yeswearemadarts.com/",
+        "record_type": null,
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": null,
+        "source_record_url": null
+      },
+      "google_maps": {
+        "name": "MAD Arts",
+        "category": "Art museum",
+        "address": "481 S Federal Hwy, Dania Beach, FL 33004, United States",
+        "business_status": "OPERATIONAL",
+        "user_rating_count": 482,
+        "rating": 4.6,
+        "google_maps_url": "https://www.google.com/maps/?cid=16419868885037118742",
+        "website": "https://www.yeswearemadarts.com/",
+        "match_type": "exact",
+        "address_matched": true
+      }
+    }
+  },
+  {
+    "layer": "prod",
+    "id": "f1acadc0-5f2d-4ca8-9981-0f71e98f52b9",
+    "restaurant_name": "The Watershed",
+    "operational_status": "newly_operational",
+    "opening_estimate_json": {
+      "reasoning": "credible filing from tx_sales_tax and no verified operating proof. No verified evidence establishes that this venue is trading.",
+      "confidence": "low",
+      "lead_status": "pre_open_signal",
+      "already_open": false,
+      "risk_factors": [
+        "No health inspection on record",
+        "No customer reviews on Google Maps"
+      ],
+      "primary_basis": "routine-inspection",
+      "quality_bucket": "address_watchlist",
+      "_internal_notes": {
+        "rejected_model_operating_reasoning": "Sales tax first sales date of 2026-04-28 and ABC issue date of 2026-05-26 suggest opening in spring 2026; press article from 2026-09-03 confirms grand opening. No specific opening date available, so range covers April to September 2026."
+      },
+      "lifecycle_stage": "pre_open",
+      "estimate_range_end": null,
+      "lead_status_reason": "Press article confirms grand opening; sales tax and ABC records support active operation.",
+      "estimate_range_start": null,
+      "quality_bucket_reason": "project/license/permit signal exists but tenant identity or opening window is weak"
+    },
+    "brief": "The Watershed is preparing its coffee, bar and gathering space at 1004 West 11th Street. September 2026 coverage announces a September 8 opening and a September 5 public coffee preview; the preview schedule does not independently prove that it occurred. The official site confirms the address and venue contacts. Its April sales-tax first-sales entry is a registration date, not proof of service since April. CultureMap identifies Walter Long as the property owner leasing the site, distinct from the hospitality development partners Patrick Gartner, Austin Pfiester and Austin Berry.",
+    "location_start_date": null,
+    "analysis_generated_at": "2026-09-07 21:36:51.959468+00",
+    "evidence": {
+      "tx_sales_tax": {
+        "dba": null,
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": "https://data.texas.gov/resource/jrea-zgmq.json?taxpayer_number=32103838465&outlet_number=1",
+        "record_type": "sales_tax_outlet",
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": null,
+        "source_record_url": "https://data.texas.gov/resource/jrea-zgmq.json?taxpayer_number=32103838465&outlet_number=1"
+      },
+      "google_maps": {
+        "dba": null,
+        "name": "The Watershed",
+        "title": "The Watershed",
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": null,
+        "record_type": null,
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": "UNKNOWN",
+        "source_record_url": null
+      },
+      "media_feed": {
+        "dba": null,
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+        "record_type": null,
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": null,
+        "source_record_url": null
+      },
+      "tx_tabc_license": {
+        "dba": null,
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": "https://data.texas.gov/resource/7hf9-qc9f.json?license_id=200193986",
+        "record_type": "issued_license",
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": null,
+        "source_record_url": "https://data.texas.gov/resource/7hf9-qc9f.json?license_id=200193986"
+      },
+      "instagram_analysis": {
+        "dba": null,
+        "name": null,
+        "title": null,
+        "types": null,
+        "portal": null,
+        "event_date": null,
+        "source_url": null,
+        "record_type": null,
+        "opening_date": null,
+        "primary_type": null,
+        "review_count": null,
+        "record_subtype": null,
+        "business_status": null,
+        "source_record_url": null
+      }
+    }
+  }
+]

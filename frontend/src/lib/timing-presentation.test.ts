@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { timingPresentation } from "./timing-presentation";
+import type { Restaurant } from "./api";
+const now = new Date("2026-09-22T00:00:00Z");
+const base = {id:"fixture",restaurant_name:"Cafe",opening_estimate_json:{primary_basis:"permit-based",estimate_range_start:"2026-12",estimate_range_end:"2027-03"}} as Restaurant;
+test("model window conflicts are suppressed for JSON and precomputed API shapes", () => {
+  for (const fields of [{}, {estimated_opening_start:"2026-12-01",estimated_opening_end:"2027-03-31",opening_estimate_method:"permit_based"}]) {
+    const result=timingPresentation({...base,...fields,operational_status:"newly_operational"},now);
+    assert.equal(result.conflictingFuture,true);
+    assert.equal(result.start,null);
+    assert.equal(result.end,null);
+  }
+  assert.equal(timingPresentation({...base,operational_status:"pre_open"},now).start,"2026-12-01");
+});
+test("source tokens never invent a building permit or borrow unrelated evidence", () => {
+  assert.equal(timingPresentation(base,now).basis,"Permit / plan-review estimate");
+  const r={...base,opening_estimate_json:{primary_basis:"routine-inspection"},evidence:{media_feed:{source_url:"https://example.com"}}} as Restaurant;
+  assert.equal(timingPresentation(r,now).basis,"Basis not verified");
+  assert.equal(timingPresentation({...r,evidence:{health_inspection:{status:"completed"}}} as Restaurant,now).basis,"Inspection-based estimate");
+  assert.equal(timingPresentation({...r,evidence:{health_inspection:{found:false}}} as Restaurant,now).basis,"Basis not verified");
+});
+
+test("presentation never mutates stored timing or lifecycle",()=>{
+ const r={...base,operational_status:"newly_operational"};
+ const before=JSON.stringify(r);
+ timingPresentation(r,now);
+ assert.equal(JSON.stringify(r),before);
+});
