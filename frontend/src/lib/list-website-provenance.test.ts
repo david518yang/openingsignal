@@ -28,6 +28,7 @@ test("list API contract preserves lead fields and returns only verified website 
   assert.deepEqual(response[0].phone_numbers, rows[0].phone_numbers);
   assert.equal(response[0].restaurant_name, rows[0].restaurant_name);
   assert.equal(response[0].verified_website_url, "https://originalchopshop.com/");
+  assert.deepEqual(response[0].verified_website_urls, ["https://originalchopshop.com/"]);
   assert.equal("evidence" in response[0], false);
 });
 
@@ -36,6 +37,7 @@ test("list API leaves foreign or absent evidence neutral", () => {
     web_research: { best_website_url: "https://wrong.example/", verdict: { same_location: false } },
   }]]));
   assert.equal(response[0].verified_website_url, null);
+  assert.deepEqual(response[0].verified_website_urls, []);
 });
 
 test("list provenance fetches complete PostgREST pages, not one query per lead", async () => {

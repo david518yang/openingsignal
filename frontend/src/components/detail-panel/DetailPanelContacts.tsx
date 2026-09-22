@@ -21,8 +21,9 @@ import {
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
-import { contactChannelLabel, contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
+import { contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
+import { contactLineLabel } from "@/lib/lead-phone-selection";
 import { isOrganizationContact } from "@/lib/person-contacts";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
 import { iconForDomain } from "@/lib/lead-links";
@@ -265,7 +266,7 @@ function BusinessLineRow({ line, website }: { line: BusinessLine; website?: stri
         <p className="mb-0.5 text-xs text-gray-900">{line.companies.join(" · ")}</p>
       )}
       <p className={cn("mb-1 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
-        {role.label || contactChannelLabel(line.kind, line.sources, website)}
+        {contactLineLabel(line.kind, line.roles, line.sources, website)}
       </p>
       {role.external && <p className="mb-1 text-[10.5px] text-amber-800">{role.note}</p>}
       <a href={line.href} className={cn(

@@ -131,3 +131,31 @@ test("external and uncertain channels cannot displace a verified business number
   assert.match(card, /\(312\) 555-0100/);
   assert.doesNotMatch(card, /\(312\) 555-0199|\(312\) 555-0188/);
 });
+
+test("Sweetwaters list card labels the selected website phone the way the detail panel does", () => {
+  // Prod shape: the older DBPR filing phone is stored first; the contact page is on a second domain.
+  const sweet: Restaurant = {
+    id: "sweetwaters-prod", restaurant_name: "Sweetwaters", phone_numbers: [
+      { number: "(714) 998-7574", contact_type: "filing_contact", source: "health_plan_check:fl_state_dbpr_plan_review", source_url: "https://www2.myfloridalicense.com/sto/file_download/extracts/newfood.csv" },
+      { number: "(954) 231-7777", contact_type: "business", source: "official_website", source_url: "https://www.sweetwatersrestaurant.com/contact" },
+    ], evidence: {
+      google_maps: { found: true, website: "https://www.sweetwatersfl.com/", address_matched: true },
+      web_research: { found: true, same_location: true, official_website: { url: "https://www.sweetwatersrestaurant.com/contact" }, verdict: { same_location: true }, results: [
+        { url: "https://www.sweetwatersrestaurant.com/contact", kind: "operator_site", source_type: "operator_website", same_location: true, adjudication: { disposition: "public_evidence", may_supply_contacts: true } },
+      ] },
+    },
+  };
+  const card = wrap(<RestaurantCardCompact restaurant={sweet} />);
+  const detail = wrap(<DetailPanelContacts restaurant={sweet} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
+  // The primary phone slot (the footer signal tooltip may still list every number).
+  assert.match(card, /title="\(954\) 231-7777"/);
+  assert.doesNotMatch(card, /title="\(714\) 998-7574"/);
+  assert.match(card, /Number from website/);
+  assert.doesNotMatch(card, /Number from public record/);
+  assert.match(detail, /Number from website/);
+  // The unhydrated list row carries only the compact provenance fields and must agree.
+  const { evidence: _evidence, ...listRow } = sweet;
+  const listCard = wrap(<RestaurantCardCompact restaurant={{ ...listRow, verified_website_url: "https://www.sweetwatersfl.com/", verified_website_urls: ["https://www.sweetwatersfl.com/", "https://www.sweetwatersrestaurant.com/contact"] }} />);
+  assert.match(listCard, /\(954\) 231-7777/);
+  assert.match(listCard, /Number from website/);
+});
