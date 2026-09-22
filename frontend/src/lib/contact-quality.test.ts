@@ -44,3 +44,18 @@ test("organization-only contacts are not presented as named owners", () => {
     "Owner identified"
   );
 });
+
+test("development partners and landlords are project contacts, not restaurant owners", () => {
+  for (const role of ["Development partner (Verified Hospitality)", "Development partner (Lost Herd Enterprises)", "Property owner / landlord", "Project partner"]) {
+    const person = {name:"Walter Long", role, source:"press_coverage", source_url:"https://austin.culturemap.com/story"};
+    const normalized = collectNormalizedPersonContacts({people:[person]});
+    const summary = contactQuality({people:normalized});
+    assert.equal(summary.ownerIdentified, false);
+    assert.equal(summary.ownerFromFiling, false);
+    assert.equal(summary.label, "Project or filing contact");
+    assert.ok(normalized[0].attribution_sources?.some(source => source.url === person.source_url));
+  }
+  for (const role of ["Owner", "Co-owner", "Owner / operator", "Founder", "Operating partner"]) {
+    assert.equal(contactQuality({people:[{name:"Maya Chen",role}]}).ownerIdentified,true);
+  }
+});

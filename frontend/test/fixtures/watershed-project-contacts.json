@@ -1,0 +1,207 @@
+{
+  "id": "f1acadc0-5f2d-4ca8-9981-0f71e98f52b9",
+  "restaurant_name": "The Watershed",
+  "address": "1004 W 11th St",
+  "updated_at": "2026-09-22 00:30:12.798916+00",
+  "people": [
+    {
+      "name": "Patrick Gartner",
+      "role": "Development partner (Verified Hospitality)",
+      "roles": [
+        "Development partner (Verified Hospitality)"
+      ],
+      "source": "analysis_contact_v1:press_coverage",
+      "source_url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+      "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8",
+      "attribution_sources": [
+        {
+          "url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+          "label": "CultureMap",
+          "source": "media_feed",
+          "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8"
+        }
+      ],
+      "is_outreach_contact": true
+    },
+    {
+      "name": "Austin Pfiester",
+      "role": "Development partner (Lost Herd Enterprises)",
+      "roles": [
+        "Development partner (Lost Herd Enterprises)"
+      ],
+      "source": "analysis_contact_v1:press_coverage",
+      "source_url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+      "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8",
+      "attribution_sources": [
+        {
+          "url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+          "label": "CultureMap",
+          "source": "media_feed",
+          "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8"
+        }
+      ],
+      "is_outreach_contact": true
+    },
+    {
+      "name": "Austin Berry",
+      "role": "Development partner (Lost Herd Enterprises)",
+      "roles": [
+        "Development partner (Lost Herd Enterprises)"
+      ],
+      "source": "analysis_contact_v1:press_coverage",
+      "source_url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+      "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8",
+      "attribution_sources": [
+        {
+          "url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+          "label": "CultureMap",
+          "source": "media_feed",
+          "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8"
+        }
+      ],
+      "is_outreach_contact": true
+    },
+    {
+      "name": "Walter Long",
+      "note": "Property owner who leased the site to the hospitality project; not identified as a restaurant operator.",
+      "role": "Property owner / landlord",
+      "roles": [
+        "Property owner / landlord"
+      ],
+      "source": "analysis_contact_v1:press_coverage",
+      "source_url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+      "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8",
+      "attribution_sources": [
+        {
+          "url": "https://austin.culturemap.com/news/restaurants-bars/watershed-opening-muy-yum-thoroughbread/",
+          "label": "CultureMap",
+          "source": "media_feed",
+          "evidence_id": "9d8383e4-b073-490c-b271-50eba48f70b8"
+        }
+      ],
+      "is_outreach_contact": true
+    }
+  ],
+  "lead_analysis_json": {
+    "brief": "The Watershed is preparing its coffee, bar and gathering space at 1004 West 11th Street. September 2026 coverage announces a September 8 opening and a September 5 public coffee preview; the preview schedule does not independently prove that it occurred. The official site confirms the address and venue contacts. Its April sales-tax first-sales entry is a registration date, not proof of service since April. CultureMap identifies Walter Long as the property owner leasing the site, distinct from the hospitality development partners Patrick Gartner, Austin Pfiester and Austin Berry.",
+    "concept": {
+      "basis": "none",
+      "cuisine": [],
+      "sources": [],
+      "version": "concept_v1",
+      "concepts": [],
+      "confidence": "none"
+    },
+    "brief_mode": "manual_source_verified",
+    "lead_status": "pre_open_signal",
+    "scale_scope": "independent",
+    "status_basis": "credible filing from tx_tabc_license and no verified operating proof",
+    "web_presence": "Website at thewatershedatx.com",
+    "notable_flags": [],
+    "alcohol_detail": "TABC BG license (beer and wine on-premise)",
+    "quality_bucket": "address_watchlist",
+    "_internal_notes": {
+      "rejected_evidence_claims": [
+        {
+          "kind": "operating",
+          "source": "tx_sales_tax",
+          "why_rejected": "'tx_sales_tax' cannot prove a venue is trading"
+        },
+        {
+          "kind": "filing",
+          "source": "google_maps",
+          "why_rejected": "'google_maps' is not a filing source"
+        }
+      ]
+    },
+    "alcohol_program": "beer_wine",
+    "investment_level": "unknown",
+    "operator_profile": {
+      "basis": "llm",
+      "version": "concept_v1",
+      "evidence": [
+        "analyzer: independent"
+      ],
+      "confidence": "low",
+      "expansion_kind": "new_brand",
+      "operator_scale": "first_location",
+      "ownership_model": "independent",
+      "other_site_count": 0
+    },
+    "contacts_detected": {
+      "emails": [],
+      "people": [],
+      "phones": [
+        {
+          "label": "Business phone",
+          "number": "(512) 348-8803",
+          "evidence_source": "google_maps"
+        }
+      ]
+    },
+    "development_stage": "pre_open",
+    "entitlement_cases": [],
+    "needs_brief_regen": false,
+    "scale_scope_label": "Independent",
+    "establishment_type": "cafe",
+    "evidence_citations": [
+      {
+        "kind": "filing",
+        "value": null,
+        "detail": "Active BG (beer and wine) license issued 2026-05-26.",
+        "source": "tx_tabc_license"
+      },
+      {
+        "kind": "filing",
+        "value": null,
+        "detail": "Sales tax outlet permit issued 2026-01-29.",
+        "source": "tx_sales_tax"
+      }
+    ],
+    "prior_location_use": "unknown",
+    "operator_experience": "unknown",
+    "quality_bucket_reason": "project/license/permit signal exists but tenant identity or opening window is weak",
+    "establishment_type_label": "Cafe",
+    "source_intake_provenance": {
+      "source": "tx_tabc_license",
+      "source_key": "tx_tabc_license:200193986",
+      "source_tag": "tx_tabc_license",
+      "source_url": "https://data.texas.gov/resource/7hf9-qc9f.json?license_id=200193986",
+      "source_keys": [
+        "tx_tabc_license:200193986"
+      ],
+      "source_urls": [
+        "https://data.texas.gov/resource/7hf9-qc9f.json?license_id=200193986"
+      ],
+      "source_portal": "tx_tabc_license",
+      "territory_scope": {
+        "state": "TX"
+      }
+    }
+  },
+  "phone_numbers": [
+    {
+      "notes": "Google Maps",
+      "digits": "5123488803",
+      "number": "(512) 348-8803",
+      "source": "google_maps",
+      "source_url": "https://www.google.com/maps/?cid=7425627521026943532",
+      "source_type": "google_maps",
+      "source_title": "The Watershed",
+      "corroborating_sources": [
+        "official_website"
+      ]
+    }
+  ],
+  "emails": [
+    {
+      "notes": "General inquiry",
+      "source": "official_website",
+      "address": "hello@thewatershedatx.com",
+      "source_url": "https://www.thewatershedatx.com/about"
+    }
+  ],
+  "lead_status": "pre_open_signal",
+  "operational_status": "newly_operational",
+  "display_eligible": true
+}
