@@ -19,9 +19,9 @@ export function ndFilingAgents(raw: unknown): { name: string; sourceUrl: string;
   return record.contacts.flatMap((value: unknown) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return [];
     const contact = value as Record<string, unknown>;
-    const name = typeof contact.name === "string" ? contact.name.trim() : "";
+    const name = typeof contact.name === "string" ? contact.name.trim().replace(/\s+/g, " ") : "";
     const label = typeof contact.source_label === "string" ? contact.source_label.trim().toLowerCase() : "";
-    const sourceName = typeof contact.source_value === "string" ? contact.source_value.split(/\r?\n/)[0].trim() : "";
+    const sourceName = typeof contact.source_value === "string" ? contact.source_value.split(/\r?\n/)[0].trim().replace(/\s+/g, " ") : "";
     if (contact.role !== "registered_agent" || !["registered agent", "commercial registered agent"].includes(label)
         || contact.entity_id !== record.entity_id || contact.control_number !== record.control_number
         || contact.source_url !== sourceUrl || !name || name.toLowerCase() !== sourceName.toLowerCase()

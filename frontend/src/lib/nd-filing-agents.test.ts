@@ -32,3 +32,11 @@ test("unreviewed, mismatched, revoked and rejected registry payloads do not prod
 test("duplicate agent observations do not repeat names", () => {
   const raw = example(); raw.contacts.push({ ...raw.contacts[0] }); assert.equal(ndFilingAgents(raw).length, 1);
 });
+
+test("registry whitespace is preserved as provenance without hiding the same agent", () => {
+  const raw = example(); raw.contacts[0].name = "DIWASH SHRESTHA";
+  raw.contacts[0].source_value = "DIWASH  SHRESTHA\n2525 14TH ST S";
+  assert.equal(ndFilingAgents(raw)[0].name, "DIWASH SHRESTHA");
+  raw.contacts[0].name = "Diwash Sharma";
+  assert.deepEqual(ndFilingAgents(raw), []);
+});
