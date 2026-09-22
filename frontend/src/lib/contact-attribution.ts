@@ -105,8 +105,10 @@ function sourceOf(
   }
   for (const raw of array(value.attribution_sources)) {
     const r = record(raw),
-      url = contactSourceUrl(r.url),
-      label = text(r.label);
+      // Backend evidence rows retain source_url; older frontend rows use url.
+      // Both are explicit provenance values, so never infer a URL from a slug.
+      url = contactSourceUrl(r.url) ?? contactSourceUrl(r.source_url),
+      label = text(r.label) || text(r.source_title);
     if (url || label)
       output.push({ url, label: label || new URL(url!).hostname });
   }

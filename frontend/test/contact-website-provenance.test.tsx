@@ -15,8 +15,13 @@ import type { Restaurant } from "../src/lib/api";
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 const phone = {
   number: "3466592059",
+  source: "official_website",
   source_url: "https://originalchopshop.com/locations/texas/memorialcity/",
-  source_title: "Official website",
+  source_title: "Original ChopShop Memorial City",
+  attribution_sources: [{
+    source: "official_website",
+    source_url: "https://originalchopshop.com/locations/texas/memorialcity/",
+  }],
 };
 const restaurant: Restaurant = {
   id: "chopshop-fixture",
@@ -28,7 +33,12 @@ const restaurant: Restaurant = {
       found: true,
       best_website_url: "https://originalchopshop.com/locations/texas/memorialcity/",
       verdict: { same_location: true, customer_ready: true },
-      results: [{ url: "https://originalchopshop.com/locations/texas/memorialcity/", same_location: true, adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+      results: [{
+        url: "https://originalchopshop.com/locations/texas/memorialcity/",
+        source_type: "operator_website",
+        same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+      }],
     },
   },
 };
@@ -60,4 +70,27 @@ test("directory provenance still wins over a matching website label", () => {
   };
   assert.match(wrap(<RestaurantCardCompact restaurant={directory} />), /Number from directory/);
   assert.match(wrap(<DetailPanelContacts restaurant={directory} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />), /Number from directory/);
+});
+
+
+test("official_website channel aliases need the selected accepted operator URL", () => {
+  const rejected = {
+    ...restaurant,
+    verified_website_url: null,
+    evidence: { web_research: {
+      ...restaurant.evidence!.web_research,
+      results: [{
+        url: "https://originalchopshop.com/locations/texas/memorialcity/",
+        source_type: "operator_website",
+        same_location: false,
+        adjudication: { disposition: "rejected", may_supply_contacts: false },
+      }],
+    } },
+  };
+  const card = wrap(<RestaurantCardCompact restaurant={rejected} />);
+  const detail = wrap(<DetailPanelContacts restaurant={rejected} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
+  assert.match(card, /Number listed in source/);
+  assert.match(detail, /Number listed in source/);
+  assert.doesNotMatch(card, /Number from website/);
+  assert.doesNotMatch(detail, /Number from website/);
 });
