@@ -1,5 +1,6 @@
 "use client";
 
+import { timingPresentation } from "@/lib/timing-presentation";
 import { evidenceUrlKey } from "./detail-panel/evidenceConsolidation";
 import { cn } from "@/lib/utils";
 import { permitTimelineDate, permitTimelineLabel, formatOfficialCalendarDate } from "@/lib/permit-timeline";
@@ -1360,33 +1361,22 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
-  // Estimated Opening - only if exists
-  if (restaurant.estimated_opening_start || restaurant.estimated_opening_end) {
-    const openingDate = restaurant.estimated_opening_start || restaurant.estimated_opening_end;
-    const openingTs = new Date(openingDate!).getTime();
-
+  // Keep inferred timing separate from independently sourced announcements.
+  const timing = timingPresentation(restaurant);
+  if (timing.start || timing.end) {
+    const openingDate = timing.start || timing.end;
     let dateDisplay = formatTimelineDate(openingDate!);
-    if (restaurant.estimated_opening_start && restaurant.estimated_opening_end &&
-        restaurant.estimated_opening_start !== restaurant.estimated_opening_end) {
-      dateDisplay = `${formatTimelineDate(restaurant.estimated_opening_start)} - ${formatTimelineDate(restaurant.estimated_opening_end)}`;
+    if (timing.start && timing.end && timing.start !== timing.end) {
+      dateDisplay = `${formatTimelineDate(timing.start)} - ${formatTimelineDate(timing.end)}`;
     }
-
-    // opening_estimate_method values look like "review_based", "permit_based",
-    // "filing_based" — strip the redundant "_based" suffix before formatting
-    // so we don't render "Based on review based".
-    const methodLabel = restaurant.opening_estimate_method
-      ? restaurant.opening_estimate_method
-          .replace(/[_-]?based$/i, "")
-          .replace(/[_-]/g, " ")
-          .trim()
-      : null;
     events.push({
       id: "opening",
-      label: "Est. Opening",
+      label: timing.label,
       date: dateDisplay,
-      detail: methodLabel ? `Based on ${methodLabel}` : undefined,
+      detail: timing.detail,
+      href: timing.sourceUrl || undefined,
       icon: Calendar,
-      status: openingTs <= now ? "completed" : "upcoming",
+      status: "pending",
     });
   } else {
     // Render only registration-shaped dates (date-only / midnight). Legacy

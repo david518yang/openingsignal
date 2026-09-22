@@ -23,6 +23,7 @@
  *     it is compared or displayed.
  */
 
+import { timingPresentation } from "@/lib/timing-presentation";
 import type { Restaurant } from "@/lib/api";
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
 
@@ -168,21 +169,10 @@ function getAlcoholFact(analysis: Record<string, unknown>): LeadAnalysisFact | n
  * Which record drove the opening-timing call. `primary_basis` is set on 4,315
  * visible prod leads; the panel used it only to guess whether a permit existed.
  */
-const BASIS_LABELS: Record<string, string> = {
-  permit_based: "Building permit",
-  license_based: "Licence record",
-  routine_inspection: "Health inspection",
-  web_research: "Web and press coverage",
-  press_coverage: "Press coverage",
-  mixed_signals: "Several records",
-};
-
-function getTimingBasisFact(estimate: Record<string, unknown>): LeadAnalysisFact | null {
-  const raw = toCleanString(estimate.primary_basis);
-  if (!raw) return null;
-  const token = factToken(raw);
-  if (UNKNOWN_TOKENS.has(token)) return null;
-  return { label: "Timing based on", value: BASIS_LABELS[token] ?? humanize(raw) };
+function getTimingBasisFact(restaurant: Restaurant): LeadAnalysisFact | null {
+  const timing = timingPresentation(restaurant);
+  if (timing.conflictingFuture) return { label: "Opening timing", value: "Needs review" };
+  return timing.basis ? { label: "Timing based on", value: timing.basis } : null;
 }
 
 /**
@@ -278,7 +268,6 @@ export function getCuisineFact(analysis: Record<string, unknown>): LeadAnalysisF
  */
 export function getLeadAnalysisFacts(restaurant: Restaurant): LeadAnalysisFact[] {
   const analysis = asRecord(restaurant.lead_analysis_json);
-  const estimate = asRecord(restaurant.opening_estimate_json);
   const operatorScale = getOperatorScaleFact(analysis);
 
   const simple: Array<[string, unknown]> = [
@@ -308,7 +297,7 @@ export function getLeadAnalysisFacts(restaurant: Restaurant): LeadAnalysisFact[]
     }
   }
   push(getAlcoholFact(analysis));
-  push(getTimingBasisFact(estimate));
+  push(getTimingBasisFact(restaurant));
   getEntitlementFacts(restaurant).forEach(push);
   getNotableFlagFacts(restaurant).forEach(push);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { timingPresentation } from "@/lib/timing-presentation";
 import { useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { isRetailLead } from "@/lib/lead-kind";
@@ -173,10 +174,11 @@ export function DetailPanelHeader({
   const locationLine = [cityLine, restaurant.zip_code].filter(Boolean).join(" ");
   const zoningMeta = getZoningMeta(restaurant);
 
+  const timing = timingPresentation(restaurant);
   const openingEstimateDisplay = (() => {
     if (isPermanentlyClosed) return null;
-    const start = formatMonthYear(restaurant.estimated_opening_start);
-    const end = formatMonthYear(restaurant.estimated_opening_end);
+    const start = formatMonthYear(timing.start);
+    const end = formatMonthYear(timing.end);
     if (start && end && start !== end) return `${start} - ${end}`;
     return start || end || null;
   })();
@@ -359,7 +361,7 @@ export function DetailPanelHeader({
                     {openingEstimateDisplay && (
                       <span className="font-normal opacity-80">
                         {" · "}
-                        {openingEstimateDisplay}
+                        {timing.label}: {openingEstimateDisplay}
                       </span>
                     )}
                   </span>
