@@ -30918,6 +30918,19 @@ export const coverageAreas: CoverageArea[] = [
     ],
     territories: [
       {
+        id: "nd-north-dakota--bismarck",
+        name: "Bismarck",
+        zips: [
+          "58503"
+        ],
+        bbox: [
+          -100.858163,
+          46.740674,
+          -100.675946,
+          46.891907
+        ]
+      },
+      {
         id: "nd-north-dakota--fargo",
         name: "Fargo",
         zips: [
@@ -30932,6 +30945,45 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        id: "nd-north-dakota--grand-forks",
+        name: "Grand Forks",
+        zips: [
+          "58203"
+        ],
+        bbox: [
+          -97.211776,
+          47.8419,
+          -96.985809,
+          48.002102
+        ]
+      },
+      {
+        id: "nd-north-dakota--lakota",
+        name: "Lakota",
+        zips: [
+          "58344"
+        ],
+        bbox: [
+          -98.360814,
+          48.032425,
+          -98.332782,
+          48.053321
+        ]
+      },
+      {
+        id: "nd-north-dakota--mandan",
+        name: "Mandan",
+        zips: [
+          "58554"
+        ],
+        bbox: [
+          -100.983977,
+          46.775898,
+          -100.809242,
+          46.881158
+        ]
+      },
+      {
         id: "nd-north-dakota--minot",
         name: "Minot",
         zips: [
@@ -30942,6 +30994,19 @@ export const coverageAreas: CoverageArea[] = [
           48.181618,
           -101.158069,
           48.295067
+        ]
+      },
+      {
+        id: "nd-north-dakota--williston",
+        name: "Williston",
+        zips: [
+          "58801"
+        ],
+        bbox: [
+          -103.788428,
+          48.120958,
+          -103.544187,
+          48.289101
         ]
       }
     ],
@@ -30969,6 +31034,50 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "58203",
+        lat: 47.971818,
+        lon: -97.154275,
+        bbox: [
+          -97.282429,
+          47.911119,
+          -97.028467,
+          48.048481
+        ]
+      },
+      {
+        zip: "58344",
+        lat: 48.014667,
+        lon: -98.338583,
+        bbox: [
+          -98.525623,
+          47.831722,
+          -98.16263,
+          48.158663
+        ]
+      },
+      {
+        zip: "58503",
+        lat: 46.905898,
+        lon: -100.752589,
+        bbox: [
+          -100.939209,
+          46.821952,
+          -100.581505,
+          47.02584
+        ]
+      },
+      {
+        zip: "58554",
+        lat: 46.7512,
+        lon: -100.949705,
+        bbox: [
+          -101.219319,
+          46.383006,
+          -100.544136,
+          47.041177
+        ]
+      },
+      {
         zip: "58701",
         lat: 48.140256,
         lon: -101.324155,
@@ -30977,6 +31086,17 @@ export const coverageAreas: CoverageArea[] = [
           48.022846,
           -101.063481,
           48.252128
+        ]
+      },
+      {
+        zip: "58801",
+        lat: 48.23503,
+        lon: -103.767529,
+        bbox: [
+          -104.047169,
+          47.95595,
+          -103.36704,
+          48.488856
         ]
       }
     ]
@@ -31009,6 +31129,19 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        id: "sd-south-dakota--belle-fourche",
+        name: "Belle Fourche",
+        zips: [
+          "57717"
+        ],
+        bbox: [
+          -103.891417,
+          44.593315,
+          -103.816283,
+          44.761096
+        ]
+      },
+      {
         id: "sd-south-dakota--brookings",
         name: "Brookings",
         zips: [
@@ -31019,6 +31152,19 @@ export const coverageAreas: CoverageArea[] = [
           44.262161,
           -96.732966,
           44.34623
+        ]
+      },
+      {
+        id: "sd-south-dakota--garretson",
+        name: "Garretson",
+        zips: [
+          "57030"
+        ],
+        bbox: [
+          -96.522703,
+          43.69938,
+          -96.485863,
+          43.727924
         ]
       },
       {
@@ -31038,7 +31184,10 @@ export const coverageAreas: CoverageArea[] = [
         id: "sd-south-dakota--sioux-falls",
         name: "Sioux Falls",
         zips: [
+          "57104",
           "57105",
+          "57106",
+          "57108",
           "57110"
         ],
         bbox: [
@@ -31062,6 +31211,28 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "57030",
+        lat: 43.734337,
+        lon: -96.535452,
+        bbox: [
+          -96.691315,
+          43.630836,
+          -96.39212,
+          43.849507
+        ]
+      },
+      {
+        zip: "57104",
+        lat: 43.604064,
+        lon: -96.704487,
+        bbox: [
+          -96.774743,
+          43.534937,
+          -96.599025,
+          43.67432
+        ]
+      },
+      {
         zip: "57105",
         lat: 43.521246,
         lon: -96.735883,
@@ -31070,6 +31241,28 @@ export const coverageAreas: CoverageArea[] = [
           43.500285,
           -96.696063,
           43.537765
+        ]
+      },
+      {
+        zip: "57106",
+        lat: 43.50952,
+        lon: -96.839183,
+        bbox: [
+          -96.910301,
+          43.460961,
+          -96.755733,
+          43.546973
+        ]
+      },
+      {
+        zip: "57108",
+        lat: 43.477771,
+        lon: -96.705761,
+        bbox: [
+          -96.797932,
+          43.436797,
+          -96.581082,
+          43.510005
         ]
       },
       {
@@ -31103,6 +31296,17 @@ export const coverageAreas: CoverageArea[] = [
           44.018324,
           -103.113774,
           44.213231
+        ]
+      },
+      {
+        zip: "57717",
+        lat: 44.966162,
+        lon: -103.923855,
+        bbox: [
+          -104.392569,
+          44.539524,
+          -103.548612,
+          45.433265
         ]
       }
     ]
