@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
-import { getEligiblePinRows } from "@/lib/restaurant-pins";
+import { filterRowsByZip, getEligiblePinRows } from "@/lib/restaurant-pins";
 import { computeRecentlyAdded } from "@/lib/recently-added";
-import { canAccessRetailLeads, visibleLeadRowsForAccess } from "@/lib/lead-kind";
+import { visibleLeadRowsForAccess } from "@/lib/lead-kind";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,10 +11,11 @@ export async function GET(request: NextRequest) {
 
     // Same cached eligible set the pins route serves: one database read per
     // minute per instance instead of three queries on every map load.
-    // Food-only for everyone: the banner counts the default (non-retail) view.
-    const rows = visibleLeadRowsForAccess(await getEligiblePinRows(), {
-      isAdmin: canAccessRetailLeads(access.tier),
-    });
+    const params = request.nextUrl.searchParams;
+    const rows = filterRowsByZip(
+      visibleLeadRowsForAccess(await getEligiblePinRows(), { vertical: params.get("vertical") }),
+      params.getAll("zip_code")
+    );
     return NextResponse.json({
       ...computeRecentlyAdded(rows),
       date_column: "created_at",

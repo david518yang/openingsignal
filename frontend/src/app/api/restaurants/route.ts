@@ -28,7 +28,6 @@ import {
   type PinRow,
 } from "@/lib/restaurant-pins";
 import {
-  canAccessRetailLeads,
   resolveVisibleLeadKind,
   tagLeadSource,
   type LeadKind,
@@ -459,15 +458,8 @@ async function handleRestaurantsRequest(
   const access = await requireRestaurantMapAccess(request);
   if (!access.ok) return access.response;
 
-  const isAdmin = canAccessRetailLeads(access.tier);
 
-  // Retail is admin-only and only ever returned for `vertical=retail`.
-  if (vertical === "retail" && !isAdmin) {
-    return NextResponse.json(
-      { error: "Retail leads are admin-only" },
-      { status: 403 }
-    );
-  }
+  // Retail is included only when explicitly requested after map access verification.
 
   if (vertical === "retail" && latestFiling) {
     return NextResponse.json(
@@ -488,7 +480,7 @@ async function handleRestaurantsRequest(
     );
   }
 
-  const leadKind = resolveVisibleLeadKind(vertical, isAdmin);
+  const leadKind = resolveVisibleLeadKind(vertical);
   let matched = filterRowsByZip(
     filterRowsByAlcohol(
       filterRowsByCategory(filterRowsByLeadKind(pinRows, leadKind), conceptType, cuisine),

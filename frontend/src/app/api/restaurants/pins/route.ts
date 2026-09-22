@@ -7,7 +7,7 @@ import {
   filterRowsByZip,
   getEligiblePinRows,
 } from "@/lib/restaurant-pins";
-import { canAccessRetailLeads, resolveVisibleLeadKind } from "@/lib/lead-kind";
+import { resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
@@ -92,12 +92,8 @@ export async function GET(request: NextRequest) {
     const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
-    const isAdmin = canAccessRetailLeads(access.tier);
-    if (vertical === "retail" && !isAdmin) {
-      return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
-    }
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, isAdmin);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -122,12 +118,8 @@ export async function POST(request: NextRequest) {
 
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
-    const isAdmin = canAccessRetailLeads(access.tier);
-    if (vertical === "retail" && !isAdmin) {
-      return NextResponse.json({ error: "Retail leads are admin-only" }, { status: 403 });
-    }
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, isAdmin);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -141,11 +133,10 @@ async function handlePinsRequest(
   conceptType: string[],
   cuisine: string[],
   vertical: string | null | undefined,
-  isAdmin: boolean
 ) {
   // Eligible rows are cached process-wide and hold food + retail. Responses
-  // are food-only unless retail is selected: `vertical=retail` is retail-only
-  // and admin-only (gated above). Concept-type / cuisine pills are a separate
+  // are food-only by default; `vertical=all` includes retail after map access
+  // verification. Concept-type / cuisine pills are a separate
   // axis and never widen lead_kind.
   let rows;
   try {
@@ -156,7 +147,7 @@ async function handlePinsRequest(
       { status: 500 }
     );
   }
-  const leadKind = resolveVisibleLeadKind(vertical, isAdmin);
+  const leadKind = resolveVisibleLeadKind(vertical);
   const matched = filterRowsByZip(
     filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
     zipCode
