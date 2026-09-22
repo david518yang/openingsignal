@@ -7,6 +7,7 @@ import { getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligib
 import {
   collectNormalizedPersonContacts,
   mergePersonContacts,
+  safeJsonArray,
   normalizePersonContact,
 } from "@/lib/person-contacts";
 import {
@@ -582,6 +583,26 @@ async function callSearchBug(params: {
   }
 }
 
+function rawPersonName(value: JsonRecord): string {
+  const firstLast = [value.first_name, value.last_name]
+    .filter((part): part is string => typeof part === "string" && Boolean(part.trim()))
+    .join(" ");
+  for (const candidate of [value.name, value.person_name, value.full_name, firstLast, value.contact_name]) {
+    if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
+  }
+  return "";
+}
+
+/** A held record is only blocked on its exact normalized stored name. */
+function isExactHeldPersonName(people: unknown, requestedName: string): boolean {
+  const requested = normalizeNameForMatch(requestedName);
+  if (!requested) return false;
+  return safeJsonArray(people).some((person) =>
+    person.is_outreach_contact === false &&
+    normalizeNameForMatch(rawPersonName(person)) === requested
+  );
+}
+
 function findPersonInSources(
   sources: { key: string; list: JsonRecord[] }[],
   personName: string
@@ -877,6 +898,16 @@ export function createEnrichmentPostHandler(
 
     if (fetchError || !restaurant) {
       return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    }
+
+    if (isExactHeldPersonName(restaurant.people, String(personName))) {
+      return NextResponse.json(
+        {
+          error: "This contact is held from person enrichment",
+          code: "CONTACT_ENRICHMENT_HELD_CONTACT",
+        },
+        { status: 400 }
+      );
     }
 
     const canonicalPeople = collectNormalizedPersonContacts({
