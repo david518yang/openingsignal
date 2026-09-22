@@ -58,3 +58,16 @@ test("a past inferred window is not represented as a completed opening",()=>{
  assert.match(html,/not an announced opening date/);
  assert.doesNotMatch(html,/Est\. Opening/);
 });
+
+test("raw source-linked announcement timing remains visible beside operating status",()=>{
+ for(const primary_basis of ["web-announcement","grand-opening-announcement","direct-source"]){
+  const r=prepared("Mad Arts");
+  r.opening_estimate_json={...r.opening_estimate_json,primary_basis,estimate_range_start:"2026-12-05",estimate_range_end:"2026-12-05",source_url:"https://restaurant.example/celebration"} as Restaurant["opening_estimate_json"];
+  const preparedRow={...r,...deriveLegacyOpeningEstimate({...r,estimated_opening_start:null,estimated_opening_end:null,opening_estimate_method:null},r.opening_estimate_json)} as unknown as Restaurant;
+  const h=header(preparedRow),t=timeline(preparedRow);
+  assert.match(h,/Dec 2026/);
+  assert.doesNotMatch(h,/Model estimate/);
+  assert.match(t,/https:\/\/restaurant.example\/celebration/);
+  assert.doesNotMatch(t,/not an announced opening date|Model estimate/);
+ }
+});

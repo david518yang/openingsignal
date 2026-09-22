@@ -1373,7 +1373,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       id: "opening",
       label: timing.label,
       date: dateDisplay,
-      detail: "Estimated from available records; not an announced opening date",
+      detail: timing.detail,
+      href: timing.sourceUrl || undefined,
       icon: Calendar,
       status: "pending",
     });

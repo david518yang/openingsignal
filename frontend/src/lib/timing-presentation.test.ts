@@ -27,3 +27,28 @@ test("presentation never mutates stored timing or lifecycle",()=>{
  timingPresentation(r,now);
  assert.equal(JSON.stringify(r),before);
 });
+
+test("a model range crossing today is suppressed for an operating venue",()=>{
+ const r={...base,operational_status:"newly_operational",opening_estimate_json:{primary_basis:"permit-based",estimate_range_start:"2026-08",estimate_range_end:"2026-12"}} as Restaurant;
+ assert.equal(timingPresentation(r,now).conflictingFuture,true);
+});
+test("linked raw announcement and direct-source timing never become model dates",()=>{
+ for (const primary_basis of ["web-announcement","grand-opening-announcement","direct-source"]) {
+  const r={...base,operational_status:"newly_operational",opening_estimate_json:{primary_basis,estimate_range_start:"2026-12-05",estimate_range_end:"2026-12-05",source_url:"https://restaurant.example/opening"}} as unknown as Restaurant;
+  const result=timingPresentation(r,now);
+  assert.equal(result.conflictingFuture,false);
+  assert.equal(result.start,"2026-12-05");
+  assert.doesNotMatch(result.label,/Model/);
+  assert.doesNotMatch(result.detail,/not an announced/);
+  assert.equal(result.sourceUrl,"https://restaurant.example/opening");
+ }
+});
+test("ambiguous review methods and unlinked announcements remain uncertain",()=>{
+ for(const primary_basis of ["web-announcement","grand-opening-announcement","direct-source","review-based","press-coverage","web-research",""]){
+  const r={...base,operational_status:"newly_operational",opening_estimate_method:"review_based",estimated_opening_start:"2026-12-05",opening_estimate_json:{primary_basis}} as Restaurant;
+  const result=timingPresentation(r,now);
+  assert.equal(result.conflictingFuture,false);
+  assert.match(result.label,/unverified/);
+  assert.doesNotMatch(result.detail,/not an announced/);
+ }
+});
