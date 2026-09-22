@@ -226,14 +226,16 @@ export function getOperatorScaleFact(analysis: Record<string, unknown>): LeadAna
   if (!supported) return null;
   const scale = supported.operator_scale;
   const scaleLabel = OPERATOR_SCALE_LABELS[scale];
-  if (!scaleLabel) return null;
   const ownership = OWNERSHIP_LABELS[supported.ownership_model];
+  if (!scaleLabel && !ownership) return null;
   const evidence = asArray(profile.evidence)
     .map((item) => toCleanString(item))
     .filter((item): item is string => Boolean(item));
   return {
     label: "Scale",
-    value: ownership ? `${scaleLabel} · ${ownership}` : scaleLabel,
+    value: scaleLabel
+      ? (ownership ? `${scaleLabel} · ${ownership}` : scaleLabel)
+      : ownership.charAt(0).toUpperCase() + ownership.slice(1),
     detail: evidence.length ? evidence.join("; ").slice(0, 240) : undefined,
   };
 }

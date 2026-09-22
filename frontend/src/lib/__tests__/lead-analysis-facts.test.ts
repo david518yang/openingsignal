@@ -173,6 +173,14 @@ describe("concept and scale axes", () => {
     assert.equal(facts.filter((f) => f.label === "Scale").length, 1);
   });
 
+  test("verified franchise ownership is shown when brand footprint is unknown", () => {
+    const facts = getLeadAnalysisFacts(lead({
+      scale_scope_label: "Independent",
+      operator_profile: { operator_scale: "unknown", ownership_model: "franchisee", expansion_kind: "franchise_expansion", confidence: "high", basis: "source_evidence", evidence: ["https://example.com/opening: franchise owner Jane"] },
+    }));
+    assert.equal(valueFor(facts, "Scale"), "Franchisee");
+  });
+
   test("an LLM-only profile leaves the analyst label in place", () => {
     const facts = getLeadAnalysisFacts(
       lead({
