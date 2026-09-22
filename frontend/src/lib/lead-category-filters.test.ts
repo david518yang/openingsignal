@@ -265,7 +265,7 @@ describe("operator pills", () => {
     const franchise = {
       lead_analysis_json: {
         scale_scope: "independent",
-        operator_profile: { operator_scale: "national_chain", ownership_model: "franchisee", expansion_kind: "franchise_expansion", basis: "brand_registry" },
+        operator_profile: { operator_scale: "national_chain", ownership_model: "franchisee", expansion_kind: "franchise_expansion", basis: "source_evidence" },
       },
     };
     const second = {
@@ -295,5 +295,27 @@ describe("operator pills", () => {
       "chain",
     );
     assert.equal(matchesCategoryFilters({ tags: [] }, [], [], ["independent"]), false);
+  });
+
+  it("does not use a brand-registry licensee guess as franchise ownership", () => {
+    assert.equal(classifyOperator({lead_analysis_json: {operator_profile: {
+      operator_scale: "national_chain", ownership_model: "franchisee", basis: "brand_registry",
+    }}}), "chain");
+  });
+
+  it("normalizes stored classification aliases and skips empty scale tags", () => {
+    assert.equal(classifyOperator({lead_analysis_json: {scale_scope: "Local Expansion"}}), "local_expansion");
+    assert.equal(classifyOperator({lead_analysis_json: {scale_scope: "franchisee"}}), "franchise");
+    assert.equal(classifyOperator({tags: ["scale:unknown"],lead_analysis_json: {scale_scope: "regional-chain"}}), "chain");
+    assert.equal(classifyOperator({lead_analysis_json: {operator_profile: {
+      operator_scale: "National Chain", ownership_model: "Franchisee", basis: "Source Evidence",
+    }}}), "franchise");
+  });
+
+  it("does not treat an arbitrary profile basis or conflicting scale tags as proof", () => {
+    assert.equal(classifyOperator({lead_analysis_json: {operator_profile: {
+      operator_scale: "first_location", basis: "unverified_guess",
+    }}}), null);
+    assert.equal(classifyOperator({tags: ["scale:independent", "scale:franchise"]}), null);
   });
 });
