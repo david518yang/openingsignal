@@ -46,8 +46,21 @@ describe("POST /api/pdl/enrich held contact guard", () => {
     assert.equal(quotaReads, 0);
   });
 
+  it("blocks a held non-Latin name without losing its characters", async () => {
+    let quotaReads = 0;
+    const response = await handlerFor(
+      [{ name: "李 小龍", is_outreach_contact: false }],
+      async () => { quotaReads += 1; return 0; }
+    )(request("李-小龍"));
+
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, "CONTACT_ENRICHMENT_HELD_CONTACT");
+    assert.equal(quotaReads, 0);
+  });
+
   for (const [label, people, personName] of [
     ["an unmatched legacy name", [{ name: "Held Contact", is_outreach_contact: false }], "Legacy Name"],
+    ["a distinct unaccented name", [{ name: "José Álvarez", is_outreach_contact: false }], "Jose Alvarez"],
     ["an unheld named person", [{ name: "Maya Chen", role: "owner" }], "Maya Chen"],
   ] as const) {
     it(`leaves ${label} eligible`, async () => {

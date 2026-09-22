@@ -593,13 +593,26 @@ function rawPersonName(value: JsonRecord): string {
   return "";
 }
 
-/** A held record is only blocked on its exact normalized stored name. */
+/**
+ * This is deliberately separate from the legacy provider matcher: holds need
+ * exact identity comparison without discarding Unicode letters or numbers.
+ */
+function normalizeHeldNameForExactMatch(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLocaleLowerCase()
+    .replace(new RegExp("[^\\p{L}\\p{N}]+", "gu"), " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/** A held record is only blocked on its exact Unicode-aware normalized name. */
 function isExactHeldPersonName(people: unknown, requestedName: string): boolean {
-  const requested = normalizeNameForMatch(requestedName);
+  const requested = normalizeHeldNameForExactMatch(requestedName);
   if (!requested) return false;
   return safeJsonArray(people).some((person) =>
     person.is_outreach_contact === false &&
-    normalizeNameForMatch(rawPersonName(person)) === requested
+    normalizeHeldNameForExactMatch(rawPersonName(person)) === requested
   );
 }
 
