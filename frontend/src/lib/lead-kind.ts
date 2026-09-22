@@ -1,12 +1,5 @@
-/**
- * Food vs retail on the map.
- *
- * `restaurants_prod` stays food-only (backend sync `allow_retail=False`).
- * Display-eligible `retail_leads_prod` is merged into the process-wide pin
- * cache and tagged with `lead_kind` / `source_table`, but every read path is
- * **food-only unless retail is explicitly selected** (`vertical=retail`,
- * admin-only). Paid / trial / customers never see retail pins, list rows,
- * detail, or hydrate. Shared UUIDs (same door in both tables) — food wins.
+/** Food is the default; vertical=all explicitly includes eligible retail.
+ * Route callers must first verify current map access. Shared UUIDs prefer food.
  */
 
 export type LeadKind = "food" | "retail";
@@ -27,22 +20,12 @@ export function isRetailLead(row: { lead_kind?: string | null } | null | undefin
   return row?.lead_kind === "retail";
 }
 
-/** Same admin check as exclusive `vertical=retail`. */
-export function canAccessRetailLeads(tier: string | null | undefined): boolean {
-  return typeof tier === "string" && tier.trim().toLowerCase() === "admin";
-}
-
-/**
- * Retail only shows when retail is selected: `vertical=retail` (admin-only)
- * is retail-only; everything else — unset, `food`, unknown values, any
- * non-admin — is food-only. There is no food+retail union view. Never
- * returns null, so `filterRowsByLeadKind` always narrows the cached union.
- */
+/** Only an explicit selection includes retail in the eligible cached union. */
 export function resolveVisibleLeadKind(
-  vertical: string | null | undefined,
-  isAdmin: boolean
-): LeadKind {
-  return vertical === "retail" && isAdmin ? "retail" : "food";
+  vertical: string | null | undefined
+): LeadKind | null {
+  if (vertical === "all") return null;
+  return vertical === "retail" ? "retail" : "food";
 }
 
 export function filterRowsByLeadKind<T extends { lead_kind?: LeadKind | string | null }>(
@@ -57,11 +40,11 @@ export function visibleLeadRowsForAccess<
   T extends { lead_kind?: LeadKind | string | null },
 >(
   rows: T[],
-  opts: { vertical?: string | null; isAdmin: boolean }
+  opts: { vertical?: string | null }
 ): T[] {
   return filterRowsByLeadKind(
     rows,
-    resolveVisibleLeadKind(opts.vertical, opts.isAdmin)
+    resolveVisibleLeadKind(opts.vertical)
   );
 }
 

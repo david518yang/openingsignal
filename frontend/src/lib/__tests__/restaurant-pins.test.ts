@@ -5,7 +5,6 @@ import { filterRowsByCategory, filterRowsByZip, sortNewestFirst, type PinRow } f
 import { computeRecentlyAdded } from "@/lib/recently-added";
 import {
   PIN_CACHE_PAGE_SIZE,
-  canAccessRetailLeads,
   filterRowsByLeadKind,
   isLastPinPage,
   isRetailLead,
@@ -158,53 +157,28 @@ describe("food + retail pin union", () => {
     assert.deepEqual(filterRowsByLeadKind(rows, "retail").map((r) => r.id), ["r"]);
   });
 
-  test("non-admin default path cannot return retail_leads_prod", () => {
-    assert.equal(canAccessRetailLeads("admin"), true);
-    assert.equal(canAccessRetailLeads("pro"), false);
-    assert.equal(canAccessRetailLeads("trial"), false);
-    assert.equal(canAccessRetailLeads("max"), false);
-    assert.equal(canAccessRetailLeads(null), false);
-    assert.equal(resolveVisibleLeadKind(null, false), "food");
-    assert.equal(resolveVisibleLeadKind("retail", true), "retail");
-    assert.equal(resolveVisibleLeadKind("retail", false), "food");
-
-    const union = mergeNewestLeadRows<PinRow>(
-      [{ id: "food-only", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" }],
-      [{ id: "retail-only", zip_code: "90003", created_at: "2026-09-08T00:00:00Z" }],
-      sortNewestFirst
-    );
-    const customer = visibleLeadRowsForAccess(union, { isAdmin: false });
-    assert.equal(customer.some((row) => row.lead_kind === "retail"), false);
-    assert.equal(customer.some((row) => row.source_table === "retail_leads_prod"), false);
-    assert.deepEqual(customer.map((row) => row.id), ["food-only"]);
-
-  });
-
-  test("retail only shows when retail is selected, admin included", () => {
-    // FM-OS-220: the admin default used to be the food+retail union (null),
-    // which leaked retail into every non-retail view.
-    for (const vertical of [null, undefined, "", "food", "all", "RETAIL"]) {
-      assert.equal(resolveVisibleLeadKind(vertical, true), "food");
-      assert.equal(resolveVisibleLeadKind(vertical, false), "food");
+  test("retail is opt-in for every verified map user and retains ZIP scope", () => {
+    for (const vertical of [null, undefined, "", "food", "unknown"]) {
+      assert.equal(resolveVisibleLeadKind(vertical), "food");
     }
-    assert.equal(resolveVisibleLeadKind("retail", true), "retail");
-
+    assert.equal(resolveVisibleLeadKind("all"), null);
+    assert.equal(resolveVisibleLeadKind("retail"), "retail");
     const union = mergeNewestLeadRows<PinRow>(
-      [{ id: "food-only", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" }],
-      [{ id: "retail-only", zip_code: "90003", created_at: "2026-09-08T00:00:00Z" }],
+      [{ id: "food", zip_code: "90001", created_at: "2026-09-10" }],
+      [
+        { id: "retail-in", zip_code: "90001", created_at: "2026-09-09" },
+        { id: "retail-out", zip_code: "90003", created_at: "2026-09-08" },
+      ],
       sortNewestFirst
     );
-
-    const adminDefault = visibleLeadRowsForAccess(union, { isAdmin: true });
-    assert.deepEqual(adminDefault.map((row) => row.id), ["food-only"]);
-    assert.equal(adminDefault.some((row) => row.source_table === "retail_leads_prod"), false);
-
-    const adminRetail = visibleLeadRowsForAccess(union, { vertical: "retail", isAdmin: true });
-    assert.deepEqual(adminRetail.map((row) => row.id), ["retail-only"]);
-    assert.equal(adminRetail.some((row) => row.lead_kind === "food"), false);
-
-    const customerRetail = visibleLeadRowsForAccess(union, { vertical: "retail", isAdmin: false });
-    assert.deepEqual(customerRetail.map((row) => row.id), ["food-only"]);
+    const scoped = (vertical?: string) => filterRowsByZip(
+      visibleLeadRowsForAccess(union, { vertical }), ["90001"]
+    ).map((row) => row.id);
+    assert.deepEqual(scoped(), ["food"]);
+    assert.deepEqual(scoped("all"), ["food", "retail-in"]);
+    assert.deepEqual(scoped("food"), ["food"]);
+    assert.deepEqual(scoped("retail"), ["retail-in"]);
+    assert.deepEqual(filterRowsByZip(visibleLeadRowsForAccess(union, { vertical: "all" }), ["99999"]), []);
   });
 
   test("concept-type pills never widen lead_kind", () => {
@@ -218,7 +192,7 @@ describe("food + retail pin union", () => {
     const pipeline = (vertical: string | null, conceptType: string[]) =>
       filterRowsByZip(
         filterRowsByCategory(
-          filterRowsByLeadKind(union, resolveVisibleLeadKind(vertical, true)),
+          filterRowsByLeadKind(union, resolveVisibleLeadKind(vertical)),
           conceptType,
           []
         ),

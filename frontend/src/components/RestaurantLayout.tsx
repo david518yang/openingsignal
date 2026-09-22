@@ -77,6 +77,7 @@ import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { matchesCategoryFilters } from "@/lib/lead-category-filters";
+import { RetailLeadToggle } from "@/components/shared/RetailLeadToggle";
 import { isRetailLead } from "@/lib/lead-kind";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
@@ -179,8 +180,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Track if we've loaded initial zip options (don't overwrite with filtered results)
   const [hasLoadedInitialZipOptions, setHasLoadedInitialZipOptions] = useState(false);
 
-  // Admin-only exclusive view. Default list/pins already union food + retail.
-  // Server routes re-verify tier === "admin"; this state only drives the UI.
+  // Retail is opt-in and always uses the selected ZIP codes.
   const [retailMode, setRetailMode] = useState(false);
 
   // Sort state - default to best leads for sales reps
@@ -197,7 +197,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   ];
 
   const usesOfficialFilingSort =
-    !retailMode && isOfficialFilingSort(sortBy);
+    isOfficialFilingSort(sortBy);
   const serverSort = usesOfficialFilingSort ? "recently_updated" : undefined;
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
@@ -207,9 +207,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       value: "recently_updated",
       label: "Recently Updated",
       icon: Clock,
-      tooltip: retailMode
-        ? "Sort by most recently updated leads"
-        : "Newest official filing, application, or permit issue date first",
+      tooltip: "Newest official filing, application, or permit issue date first",
     },
   ];
 
@@ -581,6 +579,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     selectedFilters.cuisine.length > 0 ||
     selectedFilters.operator.length > 0 ||
     showRecentlyAdded ||
+    retailMode ||
     excludeResidential ||
     hasActiveQuickFilters;
   const hasActiveSort = sortBy !== "lead_priority"; // Default sort doesn't count as "active"
@@ -594,7 +593,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     selectedFilters.operator.length +
     activeQuickFilterCount +
     (showRecentlyAdded ? 1 : 0) +
-    (excludeResidential ? 1 : 0);
+    (excludeResidential ? 1 : 0) +
+    (retailMode ? 1 : 0);
 
   useEffect(() => {
     let isCancelled = false;
@@ -616,10 +616,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       setRestaurants([]);
       setTotalRestaurants(0);
 
-      // Retail mode is a whole-coverage admin preview: fetch everything and
-      // ignore the rep zip scoping (retail coverage is sparse; a 5-zip filter
-      // would blank the map).
-      if (selectedFilters.zip_code.length === 0 && !retailMode) {
+      if (selectedFilters.zip_code.length === 0) {
         if (!hasLoadedInitialZipOptions) {
           setFilterOptions({ zip_code_options: profileZipCodes });
           setHasLoadedInitialZipOptions(true);
@@ -632,8 +629,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const supabase = getSupabaseClient();
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
-        const zipFilters = retailMode ? [] : selectedFilters.zip_code;
-        const vertical = retailMode ? "retail" : undefined;
+        const zipFilters = selectedFilters.zip_code;
+        const vertical = retailMode ? "all" : undefined;
 
         // Phase 1: Fetch lightweight pins for ALL restaurants (fast — no evidence)
         // and first page of detailed cards in parallel. Both endpoints need
@@ -715,7 +712,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const hydrated = await api.getRestaurant(
           deepLinkId,
           accessToken,
-          retailMode || isRetailLead(pin) ? "retail" : undefined
+          isRetailLead(pin) ? "retail" : undefined
         );
         const restaurant: Restaurant = {
           ...hydrated,
@@ -757,7 +754,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           per_page: LEADS_PER_PAGE,
           zip_code: selectedFilters.zip_code,
           sort_by: serverSort,
-          vertical: retailMode ? "retail" : undefined,
+          vertical: retailMode ? "all" : undefined,
         },
         accessToken
       );
@@ -782,8 +779,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     }
   };
 
-  // Load recently added restaurants
+  // Keep recently-added IDs in the same territory and retail scope.
   useEffect(() => {
+    let cancelled = false;
     const loadRecentlyAddedRestaurants = async () => {
       try {
         const supabase = getSupabaseClient();
@@ -795,8 +793,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         if (accessToken) {
           headers["Authorization"] = `Bearer ${accessToken}`;
         }
-        const response = await fetch("/api/restaurants/recently-added", { headers });
-        if (response.ok) {
+        const params = new URLSearchParams();
+        if (retailMode) params.set("vertical", "all");
+        selectedFilters.zip_code.forEach((zip) => params.append("zip_code", zip));
+        const response = await fetch(`/api/restaurants/recently-added?${params}`, { headers });
+        if (response.ok && !cancelled) {
           const data = await response.json();
           setRecentlyAddedIds(new Set(data.restaurant_ids));
           setMostRecentDate(data.most_recent_date);
@@ -806,7 +807,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       }
     };
     loadRecentlyAddedRestaurants();
-  }, []);
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retailMode, JSON.stringify(selectedFilters.zip_code)]);
 
   const handleClearAllFilters = () => {
     setSelectedFilters((prev) => ({
@@ -826,6 +829,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       nowOpen: false,
     });
     setSortBy("lead_priority");
+    setRetailMode(false);
     setShowRecentlyAdded(false);
     setExcludeResidential(false);
   };
@@ -947,7 +951,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       const hydrated = await api.getRestaurant(
         restaurant.id,
         accessToken,
-        retailMode || isRetailLead(restaurant) ? "retail" : undefined
+        isRetailLead(restaurant) ? "retail" : undefined
       );
       if (detailHydrationRequestRef.current !== requestId) return;
 
@@ -988,7 +992,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const { restaurants: hydrated } = await api.hydrateRestaurants(
           batch,
           session?.access_token,
-          retailMode ? "retail" : undefined
+          retailMode ? "all" : undefined
         );
         didFetch = true;
         applyHydratedRestaurants(hydrated);
@@ -1701,8 +1705,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           totalZips={totalZips}
           excludeResidential={excludeResidential}
           onExcludeResidentialChange={setExcludeResidential}
-          retailMode={retailMode}
-          onRetailModeChange={setRetailMode}
           showMobileFloatingTrigger={false}
         />
 
@@ -1723,6 +1725,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                 title={tooltip}
               />
             ))}
+            <RetailLeadToggle checked={retailMode} onCheckedChange={setRetailMode} />
             {sortPills.map(({ value, label, icon, tooltip }) => (
               <FilterChip
                 key={value}
@@ -1733,7 +1736,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                 title={tooltip}
               />
             ))}
-            {hasActiveQuickFilters || hasActiveSort ? (
+            {hasActiveQuickFilters || hasActiveSort || retailMode ? (
               <FilterChip
                 label="Clear"
                 icon={X}
@@ -2100,8 +2103,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       totalZips={totalZips}
                       excludeResidential={excludeResidential}
                       onExcludeResidentialChange={setExcludeResidential}
-                      retailMode={retailMode}
-                      onRetailModeChange={setRetailMode}
                       showMobileFloatingTrigger={false}
                     />
                   </PopoverContent>
@@ -2123,6 +2124,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                     title={tooltip}
                   />
                 ))}
+                <RetailLeadToggle checked={retailMode} onCheckedChange={setRetailMode} />
                 {sortPills.map(({ value, label, icon, tooltip }) => (
                   <FilterChip
                     key={value}
@@ -2133,7 +2135,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                     title={tooltip}
                   />
                 ))}
-                {hasActiveQuickFilters || hasActiveSort ? (
+                {hasActiveQuickFilters || hasActiveSort || retailMode ? (
                   <FilterChip
                     label="Clear"
                     icon={X}

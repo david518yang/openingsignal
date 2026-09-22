@@ -1243,7 +1243,7 @@ export async function hydrateRestaurantsByIds(options: {
   supabase: SupabaseClient;
   ids: Array<string | number>;
   isRetail?: boolean;
-  /** Admin-only service-role client for `retail_leads_prod`. Omit for customers. */
+  /** Service-role client for opt-in retail, after verifying map access. */
   retailSupabase?: SupabaseClient;
 }): Promise<HydratedRestaurant[]> {
   const ids = Array.from(

@@ -58,9 +58,6 @@ interface ControlPanelProps {
   onCuisineChange?: (values: string[]) => void;
   operator?: string[];
   onOperatorChange?: (values: string[]) => void;
-  /** Admin-only: list/pins return only retail_leads_prod (default already unions both). */
-  retailMode?: boolean;
-  onRetailModeChange?: (value: boolean) => void;
   showMobileFloatingTrigger?: boolean;
   /** sheet = mobile bottom drawer. inline = desktop popover body. */
   presentation?: "sheet" | "inline";
@@ -364,16 +361,12 @@ export function ControlPanel({
   onCuisineChange,
   operator = [],
   onOperatorChange,
-  retailMode = false,
-  onRetailModeChange,
   showMobileFloatingTrigger = true,
   presentation,
 }: ControlPanelProps) {
   const [isZipSectionExpanded, setIsZipSectionExpanded] = useState(true);
   const { isMobile } = useMobile();
   const isSheet = presentation === "sheet" || (presentation == null && isMobile);
-  const isAdminUser =
-    typeof userTier === "string" && userTier.trim().toLowerCase() === "admin";
 
   useEffect(() => {
     if (!isOpen || !isSheet) return;
@@ -508,31 +501,29 @@ export function ControlPanel({
                 )}
               </div>
 
-              {!retailMode && (
-                <div className="space-y-3 rounded-lg border border-border p-3">
-                  <CategoryPillRow
-                    title="Concept Type"
-                    layout="picker"
-                    options={TYPE_FILTER_OPTIONS}
-                    selected={conceptType}
-                    onChange={(values) => onConceptTypeChange?.(values)}
-                  />
-                  <CategoryPillRow
-                    title="Cuisine"
-                    layout="picker"
-                    options={CUISINE_FILTER_OPTIONS}
-                    selected={cuisine}
-                    onChange={(values) => onCuisineChange?.(values)}
-                  />
-                  <CategoryPillRow
-                    title="Operator"
-                    layout="picker"
-                    options={OPERATOR_FILTER_OPTIONS}
-                    selected={operator}
-                    onChange={(values) => onOperatorChange?.(values)}
-                  />
-                </div>
-              )}
+              <div className="space-y-3 rounded-lg border border-border p-3">
+                <CategoryPillRow
+                  title="Concept Type"
+                  layout="picker"
+                  options={TYPE_FILTER_OPTIONS}
+                  selected={conceptType}
+                  onChange={(values) => onConceptTypeChange?.(values)}
+                />
+                <CategoryPillRow
+                  title="Cuisine"
+                  layout="picker"
+                  options={CUISINE_FILTER_OPTIONS}
+                  selected={cuisine}
+                  onChange={(values) => onCuisineChange?.(values)}
+                />
+                <CategoryPillRow
+                  title="Operator"
+                  layout="picker"
+                  options={OPERATOR_FILTER_OPTIONS}
+                  selected={operator}
+                  onChange={(values) => onOperatorChange?.(values)}
+                />
+              </div>
 
               {/* Exclude Residential Filter - Mobile */}
               <div className="overflow-hidden rounded-lg border border-border">
@@ -553,34 +544,6 @@ export function ControlPanel({
                   </div>
                 </label>
               </div>
-
-              {/* Retail Vertical Toggle (admin-only) - Mobile */}
-              {isAdminUser && (
-                <div className="overflow-hidden rounded-lg border border-amber-300">
-                  <label className="flex w-full cursor-pointer items-center gap-3 bg-amber-50 p-3 transition-colors hover:bg-amber-100">
-                    <Checkbox
-                      checked={retailMode}
-                      onCheckedChange={(checked) =>
-                        onRetailModeChange?.(checked === true)
-                      }
-                    />
-                    <div className="flex-1">
-                      <span className="text-sm font-semibold text-foreground">
-                        Retail Leads
-                        <Badge
-                          variant="secondary"
-                          className="ml-2 rounded-md bg-amber-200 px-1.5 py-0 text-[10px] text-amber-900 hover:bg-amber-200"
-                        >
-                          Admin
-                        </Badge>
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        Show only retail leads (all coverage, ZIP filter ignored)
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              )}
 
               {/* Recently Added Filter Section - Mobile */}
               {recentlyAddedCount > 0 && mostRecentDate && (
@@ -637,28 +600,26 @@ export function ControlPanel({
               />
             </div>
 
-            {!retailMode && (
-              <div className="space-y-3 border-t border-border pt-3">
-                <CategoryPillRow
-                  title="Concept Type"
-                  options={TYPE_FILTER_OPTIONS}
-                  selected={conceptType}
-                  onChange={(values) => onConceptTypeChange?.(values)}
-                />
-                <CategoryPillRow
-                  title="Cuisine"
-                  options={CUISINE_FILTER_OPTIONS}
-                  selected={cuisine}
-                  onChange={(values) => onCuisineChange?.(values)}
-                />
-                <CategoryPillRow
-                  title="Operator"
-                  options={OPERATOR_FILTER_OPTIONS}
-                  selected={operator}
-                  onChange={(values) => onOperatorChange?.(values)}
-                />
-              </div>
-            )}
+            <div className="space-y-3 border-t border-border pt-3">
+              <CategoryPillRow
+                title="Concept Type"
+                options={TYPE_FILTER_OPTIONS}
+                selected={conceptType}
+                onChange={(values) => onConceptTypeChange?.(values)}
+              />
+              <CategoryPillRow
+                title="Cuisine"
+                options={CUISINE_FILTER_OPTIONS}
+                selected={cuisine}
+                onChange={(values) => onCuisineChange?.(values)}
+              />
+              <CategoryPillRow
+                title="Operator"
+                options={OPERATOR_FILTER_OPTIONS}
+                selected={operator}
+                onChange={(values) => onOperatorChange?.(values)}
+              />
+            </div>
 
             {/* Exclude Residential Filter */}
             <div className="space-y-2 border-t border-border pt-3">
@@ -680,35 +641,6 @@ export function ControlPanel({
                 </div>
               </label>
             </div>
-
-            {/* Retail Vertical Toggle (admin-only) */}
-            {isAdminUser && (
-              <div className="space-y-2 border-t border-border pt-3">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <Checkbox
-                    checked={retailMode}
-                    onCheckedChange={(checked) =>
-                      onRetailModeChange?.(checked === true)
-                    }
-                    className="mt-0.5"
-                  />
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">
-                      Retail Leads
-                      <Badge
-                        variant="secondary"
-                        className="ml-2 rounded-md bg-amber-200 px-1.5 py-0 text-[10px] text-amber-900 hover:bg-amber-200"
-                      >
-                        Admin
-                      </Badge>
-                    </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Show only retail leads (all coverage, ZIP filter ignored)
-                    </p>
-                  </div>
-                </label>
-              </div>
-            )}
 
             {/* Recently Added Filter Section */}
             {recentlyAddedCount > 0 && mostRecentDate && (
