@@ -7,6 +7,27 @@ import type { Restaurant } from "../src/lib/api";
 
 import { consolidationFixture } from "./fixtures/evidence-consolidation";
 
+test("ND registry evidence shows registered agents with a working public lookup, without asserting ownership", () => {
+  const raw = {
+    source_portal: "nd_sos_firststop", entity_status: "Active", entity_name: "The Fly Rail LLC",
+    entity_id: 426916, control_number: "0007528971", initial_filing_date: "2026-06-11",
+    source_url: "https://firststop.sos.nd.gov/api/FilingDetail/business/426916/false",
+    legal_entity_match: { reviewed_control_number: "0007528971", official_legal_name: "The Fly Rail LLC",
+      municipal_source_url: "https://download.fargond.gov/0/august_2026.pdf", municipal_source_key: "fargo:reviewed" },
+    contacts: [{ name: "RICHARD LEWIS", role: "registered_agent", source_label: "Registered Agent",
+      source_value: "RICHARD LEWIS\n1531 UNIVERSITY DR S", entity_id: 426916, control_number: "0007528971",
+      source_url: "https://firststop.sos.nd.gov/api/FilingDetail/business/426916/false" }],
+  };
+  const restaurant = { ...consolidationFixture, evidence: { business_entity: raw } } as unknown as Restaurant;
+  const html = buildEvidenceFeed(restaurant).map((card) => renderToStaticMarkup(<>{card.render()}</>)).join("");
+  assert.ok(html.includes("Registered agent:"), html || "No registry cards rendered");
+  assert.ok(html.includes("RICHARD LEWIS"));
+  assert.ok(html.includes("SOS record 0007528971"));
+  assert.ok(html.includes('href="https://firststop.sos.nd.gov/search/business"'));
+  assert.ok(!html.includes('href="https://firststop.sos.nd.gov/api/'));
+  assert.ok(html.includes("ownership is not established by this role"));
+});
+
 test("saved variants consolidate into one online section and one account with every post accessible", () => {
   const cards = buildEvidenceFeed(consolidationFixture);
   assert.equal(cards.filter((card) => card.type === "web_research").length, 1);
