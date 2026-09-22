@@ -32,10 +32,12 @@ const restaurant: Restaurant = {
     web_research: {
       found: true,
       best_website_url: "https://originalchopshop.com/locations/texas/memorialcity/",
+      official_website: { url: "https://originalchopshop.com/locations/texas/memorialcity/" },
       verdict: { same_location: true, customer_ready: true },
       results: [{
         url: "https://originalchopshop.com/locations/texas/memorialcity/",
-        source_type: "operator_website",
+        kind: "other",
+        source_type: "web",
         same_location: true,
         adjudication: { disposition: "public_evidence", may_supply_contacts: true },
       }],
@@ -93,4 +95,39 @@ test("official_website channel aliases need the selected accepted operator URL",
   assert.match(detail, /Number listed in source/);
   assert.doesNotMatch(card, /Number from website/);
   assert.doesNotMatch(detail, /Number from website/);
+});
+
+test("Sweetwaters verified business phone outranks filing and rejected sites do not", () => {
+  const sweet: Restaurant = {
+    id: "sweetwaters", restaurant_name: "Sweetwaters", phone_numbers: [
+      {number:"7145550100", source:"health_plan_check", source_url:"https://permit.example/714", contact_type:"filing contact"},
+      {number:"9542317777", source:"official_website", source_url:"https://www.sweetwatersrestaurant.com/contact"},
+    ], evidence: { web_research: { best_website_url:"https://sweetwatersfl.com/", official_website:{url:"https://www.sweetwatersrestaurant.com/contact"}, results:[
+      {url:"https://www.sweetwatersrestaurant.com/contact", kind:"other", source_type:"web", same_location:true, adjudication:{disposition:"public_evidence",may_supply_contacts:true}},
+      {url:"https://sweetwatersfl.com/", kind:"operator_website", same_location:true, adjudication:{disposition:"public_evidence",may_supply_contacts:true}},
+    ] } },
+  };
+  const card = wrap(<RestaurantCardCompact restaurant={sweet} />);
+  const detail = wrap(<DetailPanelContacts restaurant={sweet} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
+  assert.match(card, /\(954\) 231-7777/);
+  assert.match(detail, /Number from website/);
+  const rejected = {...sweet, evidence:{web_research:{...(sweet.evidence as {web_research:Record<string,unknown>}).web_research, results:[{url:"https://www.sweetwatersrestaurant.com/contact",same_location:false,adjudication:{disposition:"rejected",may_supply_contacts:false}}]}}};
+  assert.doesNotMatch(wrap(<RestaurantCardCompact restaurant={rejected} />), /\(954\) 231-7777/);
+});
+
+test("external and uncertain channels cannot displace a verified business number", () => {
+  const restaurant: Restaurant = {
+    id: "external-veto", restaurant_name: "External veto", phone_numbers: [
+      { number: "3125550100", source_url: "https://operator.example/contact", contact_type: "business phone" },
+      { number: "3125550199", source_url: "https://operator.example/contact", contact_type: "contractor" },
+      { number: "3125550188", source_url: "https://operator.example/contact", contact_type: "inferred operator" },
+    ],
+    evidence: { web_research: { official_website: { url: "https://operator.example/contact" }, results: [{
+      url: "https://operator.example/contact", kind: "other", source_type: "web", same_location: true,
+      adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+    }] } },
+  };
+  const card = wrap(<RestaurantCardCompact restaurant={restaurant} />);
+  assert.match(card, /\(312\) 555-0100/);
+  assert.doesNotMatch(card, /\(312\) 555-0199|\(312\) 555-0188/);
 });

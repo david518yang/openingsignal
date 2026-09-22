@@ -1,5 +1,6 @@
 "use client";
 import { contactQuality } from "@/lib/contact-quality";
+import { contactRolePresentation } from "@/lib/contact-presentation";
 import { attributeContacts } from "@/lib/contact-attribution";
 import { resolveVerifiedLeadWebsites } from "@/lib/web-presence-resolved";
 
@@ -120,13 +121,32 @@ function extractPersonPhone(person: NormalizedPersonContact): string | null {
   return normalizePhoneNumberText(person.phone);
 }
 
+const GENERIC_PERSON_ROLE_LABELS = new Set(["contact", "n a", "na", "unknown"]);
+
 function getBestPhoneSnapshot(restaurant: Restaurant, people: NormalizedPersonContact[] = getNormalizedPeople(restaurant)): { phone: string | null; confidence: number | null } {
   const verified = resolveVerifiedLeadWebsites(restaurant);
   const isBusiness = (url: string | null) => { try { return !!url && verified.some(v => new URL(v).hostname.replace(/^www\./, "") === new URL(url).hostname.replace(/^www\./, "")); } catch { return false; } };
   const channels = attributeContacts(restaurant).filter(c => c.kind === "phone");
-  const business = channels.find(c => c.sources.some(s => isBusiness(s.url)));
+  const business = channels.find(c => {
+    const role = contactRolePresentation(c.roles);
+    return !role.external && !role.uncertain && c.sources.some(s => isBusiness(s.url));
+  });
   if (business) return { phone: business.value, confidence: null };
-  for (const person of people) { const phone = extractPersonPhone(person); if (phone) return { phone, confidence: extractPersonConfidence(person) }; }
+  let bestPerson: { phone: string; confidence: number | null } | null = null;
+  for (const person of people) {
+    const role = contactRolePresentation([
+      ...(Array.isArray(person.roles) ? person.roles : []),
+      person.role ?? "",
+    ]);
+    if (role.external || role.uncertain) continue;
+    const phone = extractPersonPhone(person);
+    if (!phone) continue;
+    const confidence = extractPersonConfidence(person);
+    if (!bestPerson || (confidence ?? -1) > (bestPerson.confidence ?? -1)) {
+      bestPerson = { phone, confidence };
+    }
+  }
+  if (bestPerson) return bestPerson;
   return channels.length ? { phone: channels[0].value, confidence: null } : { phone: null, confidence: null };
 }
 function getKnownPersonRoles(person: NormalizedPersonContact): string[] {
