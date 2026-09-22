@@ -33,3 +33,14 @@ test("role labels never turn companies or placeholders into identified people", 
  }
  assert.equal(contactQuality({people:[{name:"Maria Garcia",role:"managing_member",sources:["business_license"]}]}).label, "Managing member identified");
 });
+
+test("organization-only contacts are not presented as named owners", () => {
+  assert.equal(
+    contactQuality({ people: [{ name: "Picchi Boka Restaurant Group", role: "operator", entity_type: "organization" }] }).label,
+    "Operator organization identified"
+  );
+  assert.equal(
+    contactQuality({ people: [{ name: "Maya Chen", role: "owner" }] }).label,
+    "Owner identified"
+  );
+});

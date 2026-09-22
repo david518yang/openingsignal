@@ -214,3 +214,15 @@ test("explicit channel role is not replaced by the parent owner's role", () => {
  assert.match(result.contact.openingsignal_phone_numbers,/Other location/);
  assert.doesNotMatch(result.contact.openingsignal_phone_numbers,/Owner/);
 });
+
+test("HubSpot preserves organization provenance without presenting it as a person", () => {
+  const payload = contactCompanyPayload({
+    restaurant_name: "Cafe",
+    people: [
+      { name: "Two Hands", role: "operator", entity_type: "organization", source_url: "https://city.example/permit/1" },
+      { name: "Maya Chen", role: "owner", source_url: "https://city.example/license/2" },
+    ],
+  });
+  assert.match(payload.contact.openingsignal_people, /Organization: Two Hands/);
+  assert.match(payload.contact.openingsignal_people, /Maya Chen/);
+});

@@ -2,7 +2,7 @@ import { normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contact
 import { getCuisineFact } from "@/lib/lead-analysis-facts";
 import { evidenceState } from "@/lib/evidence-jurisdiction";
 import { extractStreetAddress, hasStreetAddress } from "@/lib/location-quality";
-import { collectNormalizedPersonContacts, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
+import { collectNormalizedPersonContacts, isOrganizationContact, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
 import {
   createCipheriv,
   createDecipheriv,
@@ -289,6 +289,7 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
   const owners = people.filter(person => {
     const roles = [...(person.roles || []), person.role || ""].join(" ").toLowerCase().replace(/_/g, " ");
     return person.name !== UNKNOWN_PERSON_NAME &&
+      !isOrganizationContact(person) &&
       !/property|landlord|registered agent/.test(roles) &&
       /\b(owner|operator|founder|proprietor|partner)\b/.test(roles);
   });

@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   collectNormalizedPersonContacts,
   isOfficialPersonRole,
+  isOrganizationContact,
 } from "@/lib/person-contacts";
 
 describe("collectNormalizedPersonContacts", () => {
@@ -68,3 +69,76 @@ describe("collectNormalizedPersonContacts", () => {
     assert.equal(isOfficialPersonRole("atlanta_metro_preopen_sources_v1"), false);
   });
 });
+
+describe("organization contact classification", () => {
+  it("keeps Picchi Boka Restaurant Group visible with its role and source, without classifying it as a person", () => {
+    const [organization] = collectNormalizedPersonContacts({
+      people: [{
+        name: "Picchi Boka Restaurant Group",
+        role: "operator",
+        phone: "312-555-0101",
+        source_url: "https://city.example/permit/123",
+        source_title: "City permit",
+      }],
+    });
+
+    assert.equal(organization.name, "Picchi Boka Restaurant Group");
+    assert.deepEqual(organization.roles, ["operator"]);
+    assert.equal(organization.phone, "312-555-0101");
+    assert.equal(organization.source_url, "https://city.example/permit/123");
+    assert.equal(organization.contact_name_quality, "organization");
+    assert.equal(organization.entity_type, "organization");
+    assert.deepEqual(organization.normalization_warnings, ["entity_name"]);
+    assert.equal(isOrganizationContact(organization), true);
+  });
+
+  it("preserves an explicit short-brand organization through collection and re-normalization", () => {
+    const [storedOrganization] = collectNormalizedPersonContacts({
+      people: [{
+        name: "Two Hands",
+        role: "operator",
+        entity_type: "organization",
+        source_url: "https://city.example/permits/123",
+      }],
+    });
+    const [renormalizedOrganization] = collectNormalizedPersonContacts({ people: [storedOrganization] });
+
+    assert.equal(storedOrganization.entity_type, "organization");
+    assert.equal(storedOrganization.contact_name_quality, "organization");
+    assert.equal(renormalizedOrganization.entity_type, "organization");
+    assert.equal(renormalizedOrganization.contact_name_quality, "organization");
+    assert.equal(isOrganizationContact(renormalizedOrganization), true);
+  });
+
+  it("continues to classify a named human as a person", () => {
+    const [person] = collectNormalizedPersonContacts({
+      people: [{ name: "Maya Chen", role: "owner", source_url: "https://state.example/license/456" }],
+    });
+
+    assert.equal(person.contact_name_quality, "person");
+    assert.equal(person.entity_type, undefined);
+    assert.equal(isOrganizationContact(person), false);
+  });
+});
+
+  it("rejects blank or contact-text organization rows", () => {
+    const people = collectNormalizedPersonContacts({
+      people: [
+        { name: "", entity_type: "organization", role: "operator" },
+        { name: "hello@example.com", entity_type: "organization", role: "operator" },
+      ],
+    });
+    assert.equal(people.length, 0);
+  });
+
+  it("does not merge an organization with a same-named human", () => {
+    const people = collectNormalizedPersonContacts({
+      people: [
+        { name: "Morgan Stanley", entity_type: "organization", role: "operator" },
+        { name: "Morgan Stanley", role: "owner", source_url: "https://state.example/license/1" },
+      ],
+    });
+    assert.equal(people.length, 2);
+    assert.equal(people.filter(isOrganizationContact).length, 1);
+    assert.equal(people.filter(person => !isOrganizationContact(person))[0].contact_name_quality, "person");
+  });

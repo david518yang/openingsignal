@@ -73,3 +73,27 @@ test("distinct business provenance is retained and paid-only person channels can
   assert.equal((render([phone],[person]).match(/href="tel:\+15127731527"/g)||[]).length,2);
   assert.equal((render([phone],[{...person,phone_numbers:[phone],sources:["searchbug"],retrieved_at:"2026-09-20"}]).match(/href="tel:\+15127731527"/g)||[]).length,1);
 });
+
+test("organization contacts render provenance without person enrichment while human contacts retain Enrich", () => {
+  const organization = render([], [{
+    name: "Picchi Boka Restaurant Group",
+    role: "operator",
+    entity_type: "organization",
+    contact_name_quality: "organization",
+    attribution_sources: [{ label: "City permit", url: "https://city.gov/permit/123" }],
+  }]);
+  assert.match(organization, /aria-label="Organization contact"/);
+  assert.match(organization, /Picchi Boka Restaurant Group/);
+  assert.match(organization, /Organization/);
+  assert.match(organization, /Organization source:/);
+  assert.doesNotMatch(organization, />Enrich</);
+
+  const person = render([], [{
+    name: "Maya Chen",
+    role: "owner",
+    attribution_sources: [{ label: "State license", url: "https://state.gov/license/456" }],
+  }]);
+  assert.match(person, /aria-label="Person contact"/);
+  assert.match(person, /Person source:/);
+  assert.match(person, />Enrich</);
+});
