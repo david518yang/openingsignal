@@ -14,7 +14,15 @@ export type ContactNormalizationIssue =
   | "name_too_long"
   | "contains_contact_text";
 
+export interface PersonRoleEvidence {
+  roles: string[];
+  sources: ContactSource[];
+  source_kind: "filing" | "web" | "unknown";
+  status: string;
+}
+
 export interface NormalizedPersonContact {
+  role_evidence?: PersonRoleEvidence[];
   name: string;
   attribution_sources?: ContactSource[];
   phone_numbers?: RestaurantPhoneNumber[];
@@ -301,6 +309,26 @@ function hasDirectContact(contact: Pick<NormalizedPersonContact, "phone" | "emai
   return Boolean(contact.phone?.trim() || contact.email?.trim());
 }
 
+const filingSource = /(^|[^a-z])(ca_sos|abc_licenses|abc_key_people|business[ _-]?license|fbn|sos|secretary of state|liquor[ _-]?license|filing|dbpr|comptroller)([^a-z]|$)/i;
+
+function roleEvidence(raw: Record<string, unknown>, roles: string[], inferredSource?: string): PersonRoleEvidence[] {
+  // An existing empty array is intentional: never reconstruct claims from merged fields.
+  if (Array.isArray(raw.role_evidence)) return safeJsonArray(raw.role_evidence).map(claim => ({
+    roles: Array.isArray(claim.roles) ? claim.roles.filter((r): r is string => typeof r === "string") : [],
+    sources: safeJsonArray(claim.sources).map(s => ({label: compactString(s.label), url: contactSourceUrl(s.url)})),
+    source_kind: claim.source_kind === "filing" ? "filing" : claim.source_kind === "web" ? "web" : "unknown",
+    status: compactString(claim.status),
+  }));
+  const sources = safeJsonArray(raw.attribution_sources).map(s => ({label: compactString(s.label), url: contactSourceUrl(s.url)}));
+  const url = contactSourceUrl(raw.source_url);
+  if (url) sources.push({url, label: formatContactProvenance({ source: compactString(raw.source), source_title: compactString(raw.source_title), source_url: url }) || "Name and role source"});
+  // Contact-channel provenance cannot prove where a name or role came from.
+  const markers = [raw.source, raw.source_type, inferredSource, ...normalizeSourceList(raw.sources)].filter(v => typeof v === "string").join(" ");
+  const filing = filingSource.test(markers);
+  const web = /website|press|media|article|news/i.test(markers);
+  return [{roles, sources, source_kind: filing && !web ? "filing" : web && !filing ? "web" : "unknown", status: compactString(raw.verification_status)}];
+}
+
 export function normalizePersonContact(
   rawValue: unknown,
   options: NormalizePersonContactOptions = {}
@@ -355,6 +383,7 @@ export function normalizePersonContact(
 
   return {
     name,
+    role_evidence: roleEvidence(raw, roles || [], inferredSource),
     attribution_sources: [
       ...safeJsonArray(raw.attribution_sources).map(source => ({
         url: contactSourceUrl(source.url), label: compactString(source.label),
@@ -502,6 +531,7 @@ function mergeContact(
     carrier: preferValue(current.carrier, candidate.carrier) ?? null,
     carrier_type: preferValue(current.carrier_type, candidate.carrier_type) ?? null,
     sources,
+    role_evidence: [...(current.role_evidence || []), ...(candidate.role_evidence || [])].filter((claim, index, all) => all.findIndex(other => JSON.stringify(other) === JSON.stringify(claim)) === index),
     attribution_sources: [...(current.attribution_sources || []), ...(candidate.attribution_sources || [])].filter((source,index,all) => all.findIndex(other => other.url === source.url && other.label === source.label) === index),
     phone_numbers: normalizePhoneNumbers([...(current.phone_numbers || []), ...(candidate.phone_numbers || [])]),
     emails: normalizeEmails([...(current.emails || []), ...(candidate.emails || [])]),
@@ -570,6 +600,7 @@ export function collectNormalizedPersonContacts(restaurant: {
     seeds.push({
       raw: {
         ...raw,
+        role_evidence: Array.isArray(raw.role_evidence) ? raw.role_evidence : [],
         name: personName,
         email: raw.email ?? raw.address ?? raw.email_address,
       },
@@ -586,6 +617,7 @@ export function collectNormalizedPersonContacts(restaurant: {
     seeds.push({
       raw: {
         ...raw,
+        role_evidence: Array.isArray(raw.role_evidence) ? raw.role_evidence : [],
         name: personName,
         phone: raw.phone ?? raw.phone_number ?? raw.number,
       },

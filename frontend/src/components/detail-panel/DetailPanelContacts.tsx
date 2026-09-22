@@ -709,6 +709,20 @@ export function DetailPanelContacts({
                   </div>
                   {role.external && <p className="mt-0.5 text-[10.5px] text-amber-800">{role.note}</p>}
 
+                  {!!mergedPerson.role_evidence?.length && (
+                    <div className="mt-1 space-y-1 text-[10.5px] text-gray-500">
+                      {mergedPerson.role_evidence.map((claim, index) => (
+                        <div key={index}>
+                          <span className="font-medium">{contactRolePresentation(claim.roles).label || "Role not recorded"}</span>
+                          <span> · {claim.source_kind === "filing" ? "Filing" : claim.source_kind === "web" ? "Web" : "Source"}: </span>
+                          {claim.sources.some(source => source.url) ? claim.sources.filter(source => source.url).map((source, sourceIndex) => (
+                            <a key={sourceIndex} href={source.url!} target="_blank" rel="noopener noreferrer" className="mr-1 inline-block max-w-full truncate align-bottom underline underline-offset-2">{contactSourceLabel(source) || new URL(source.url!).hostname}</a>
+                          )) : <span>supporting record not linked</span>}
+                          {/rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(claim.status) && <span> · Role needs review</span>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {mergedPerson.attribution_sources && mergedPerson.attribution_sources.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10.5px] text-gray-500">
                       <span>{contactPresentation.sourceLabel}</span>

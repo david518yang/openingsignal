@@ -5,7 +5,7 @@ import { contactQuality } from "@/lib/contact-quality";
 import { normalizePhoneNumbers, normalizeEmails } from "@/lib/restaurant-contacts";
 test("official owner filter excludes property owners, contractors and unnamed records", () => {
   for (const role of ["property_owner", "contractor", "registered_agent", "applicant"]) assert.equal(contactQuality({people:[{name:"Maria Garcia", role, sources:["business_license"]}]}).ownerFromFiling,false);
-  assert.equal(contactQuality({people:[{name:"Maria Garcia", role:"owner", sources:["business_license"]}]}).ownerFromFiling,true);
+  assert.equal(contactQuality({people:[{name:"Maria Garcia", role:"owner", sources:["business_license"], source_url:"https://state.example/license/1"}]}).ownerFromFiling,true);
   assert.equal(contactQuality({people:[{name:"Maria Garcia", role:"owner", sources:["website"]}]}).ownerFromFiling,false);
 });
 test("channel role is preserved through list normalization and remains honest when unknown", () => {
@@ -41,7 +41,7 @@ test("organization-only contacts are not presented as named owners", () => {
   );
   assert.equal(
     contactQuality({ people: [{ name: "Maya Chen", role: "owner" }] }).label,
-    "Owner identified"
+    "Owner listed · source needed"
   );
 });
 
@@ -56,7 +56,7 @@ test("development partners and landlords are project contacts, not restaurant ow
     assert.ok(normalized[0].attribution_sources?.some(source => source.url === person.source_url));
   }
   for (const role of ["Owner", "Co-owner", "Owner / operator"]) {
-    assert.equal(contactQuality({people:[{name:"Maya Chen",role}]}).ownerIdentified,true);
+    assert.equal(contactQuality({people:[{name:"Maya Chen",role, source_url:"https://example.com/team"}]}).ownerIdentified,true);
   }
   for (const role of ["Founder", "Operating partner"]) {
     assert.equal(contactQuality({people:[{name:"Maya Chen",role}]}).ownerIdentified,false);
