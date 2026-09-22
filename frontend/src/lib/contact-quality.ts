@@ -2,7 +2,7 @@ import { contactChannelLabel, contactRolePresentation } from "@/lib/contact-pres
 import { attributeContacts } from "@/lib/contact-attribution";
 import { collectNormalizedPersonContacts, isOrganizationContact, safeJsonArray, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
 
-type Input = { owner_from_filing?: boolean; people?: unknown; phone_numbers?: unknown; emails?: unknown };
+type Input = { owner_from_filing?: boolean; people?: unknown; phone_numbers?: unknown; emails?: unknown; verified_website_url?: string | null };
 const official = /(^|[^a-z])(business[ _-]?license|abc|fbn|sos|secretary of state|liquor[ _-]?license|filing|dbpr|comptroller)([^a-z]|$)/i;
 export function isDecisionMakerRole(roles: string[]): boolean {
   const text = roles.join(" ").replace(/_/g, " ");
@@ -29,7 +29,7 @@ export function contactQuality(input: Input) {
   const externalOnly = (channels.length > 0 || namedRoles.length > 0)
     && channels.every(c => contactRolePresentation(c.roles).external)
     && namedRoles.every(role => role.external);
-  const channelLabel = channels.length ? contactChannelLabel(channels[0].kind, channels[0].sources) : "Contact details available";
+  const channelLabel = channels.length ? contactChannelLabel(channels[0].kind, channels[0].sources, input.verified_website_url) : "Contact details available";
   return { ownerIdentified: owners.length > 0 || ownerFromFiling, ownerFromFiling,
     label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified"
       : organizations.length ? "Operator organization identified"

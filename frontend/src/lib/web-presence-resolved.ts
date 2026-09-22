@@ -15,6 +15,11 @@ import {
   normalizeHandle,
   profileUrlFromHandle,
 } from "@/lib/social-links";
+import {
+  firstPartyWebsiteFromMapsRecord,
+  isFirstPartyWebsiteUrl,
+} from "@/lib/lead-links";
+import { savedEvidenceRecords } from "@/lib/saved-evidence";
 
 export interface ResolvedInstagramProfile {
   /** Canonical profile URL (always instagram.com, never a post/reel). */
@@ -42,6 +47,128 @@ export function resolvedWebsiteUrl(
       if (!candidate || typeof candidate !== "object") continue;
       const url = stringOrNull((candidate as Record<string, unknown>).url);
       if (url && url.includes(".")) return url;
+    }
+  }
+  return null;
+}
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+/**
+ * A resolved URL alone is not enough to label a contact as coming from the
+ * business website. The underlying evidence must also affirm this lead's
+ * location and remain accepted. This deliberately excludes the older bare
+ * `official_website` / `has_website` spellings, which are useful display
+ * hints but do not carry enough identity proof for contact provenance.
+ */
+function urlDomain(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+function rejectedOrForeign(record: Record<string, unknown>): boolean {
+  return record.found === false || record.accepted === false ||
+    record.same_location === false || record.is_same_location === false ||
+    Boolean(record.rejected_at || record.rejected_reason);
+}
+
+function candidateSupportsSelectedWebsite(
+  candidate: Record<string, unknown>,
+  selectedDomain: string,
+): "supported" | "rejected" | "unrelated" {
+  const candidateDomain = urlDomain(candidate.url ?? candidate.website ?? candidate.website_url);
+  if (candidateDomain !== selectedDomain) return "unrelated";
+  if (rejectedOrForeign(candidate)) return "rejected";
+  const adjudication = asRecord(candidate.adjudication);
+  if (adjudication?.disposition !== "public_evidence" || adjudication?.may_supply_contacts === false) {
+    return "rejected";
+  }
+  return candidate.same_location === true ? "supported" : "rejected";
+}
+
+function supportsLeadLocation(record: Record<string, unknown>, selectedUrl: string): boolean {
+  if (
+    rejectedOrForeign(record) ||
+    record.revoked_at
+  ) {
+    return false;
+  }
+
+  const verdict = asRecord(record.verdict);
+  if (verdict?.same_location === false || verdict?.customer_ready === false) {
+    return false;
+  }
+  const selectedDomain = urlDomain(selectedUrl);
+  if (!selectedDomain) return false;
+
+  const recon = asRecord(record.recon);
+  const reconDomain = urlDomain(recon?.has_website);
+  let matchedCandidate = false;
+  if (reconDomain === selectedDomain) {
+    if (recon?.is_same_location !== true || recon?.address_confirmed !== true) return false;
+    matchedCandidate = true;
+  }
+
+  // Scan every observation for the selected domain even when recon is
+  // positive: a later explicit rejection or contact veto is authoritative.
+  for (const result of Array.isArray(record.results) ? record.results : []) {
+    const candidate = asRecord(result);
+    if (!candidate) continue;
+    const status = candidateSupportsSelectedWebsite(candidate, selectedDomain);
+    if (status === "rejected") return false;
+    if (status === "supported") matchedCandidate = true;
+  }
+  for (const candidateValue of Array.isArray(record.website_candidates) ? record.website_candidates : []) {
+    const candidate = asRecord(candidateValue);
+    if (!candidate) continue;
+    const status = candidateSupportsSelectedWebsite(candidate, selectedDomain);
+    if (status === "rejected") return false;
+    if (status === "supported") matchedCandidate = true;
+  }
+  // A record/verdict-wide true is deliberately insufficient: the URL itself
+  // must be the accepted same-location candidate, not a sibling article.
+  return matchedCandidate;
+}
+
+/**
+ * Canonical first-party website suitable for a contact-origin label.
+ *
+ * Only accepted, same-location web evidence may yield a URL. A verified Maps
+ * place remains a valid first choice. Hosts are intentionally compared by the
+ * contact presenter, so a canonical homepage and a location-page source match.
+ */
+export function resolveVerifiedLeadWebsite(restaurant: {
+  evidence?: unknown;
+}): string | null {
+  const evidence = asRecord(restaurant.evidence);
+  if (!evidence) return null;
+
+  for (const maps of savedEvidenceRecords(evidence.google_maps)) {
+    const url = firstPartyWebsiteFromMapsRecord(maps);
+    if (url) return url;
+  }
+
+  for (const source of ["web_research", "web_presence"] as const) {
+    for (const record of savedEvidenceRecords(evidence[source])) {
+      const url = resolvedWebsiteUrl(record);
+      if (!url) continue;
+      try {
+        const parsed = new URL(url);
+        if ((parsed.protocol === "http:" || parsed.protocol === "https:") &&
+          supportsLeadLocation(record, parsed.href) && isFirstPartyWebsiteUrl(parsed.href)) {
+          return parsed.href;
+        }
+      } catch {
+        // A resolved field without a usable HTTP URL is not contact provenance.
+      }
     }
   }
   return null;

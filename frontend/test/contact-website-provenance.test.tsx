@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { TooltipProvider } from "../src/components/ui/tooltip";
+import { RestaurantCardCompact } from "../src/components/RestaurantCardCompact";
+import { DetailPanelContacts } from "../src/components/detail-panel/DetailPanelContacts";
+import type { Restaurant } from "../src/lib/api";
+
+// Several legacy client components still use the classic JSX runtime. The app
+// bundler supplies it; mirror that environment for this SSR contract fixture.
+(globalThis as { React?: typeof React }).React = React;
+
+const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+const phone = {
+  number: "3466592059",
+  source_url: "https://originalchopshop.com/locations/texas/memorialcity/",
+  source_title: "Official website",
+};
+const restaurant: Restaurant = {
+  id: "chopshop-fixture",
+  restaurant_name: "CHOPSHOP MEMORIAL CITY",
+  phone_numbers: [phone],
+  verified_website_url: "https://originalchopshop.com/",
+  evidence: {
+    web_research: {
+      found: true,
+      best_website_url: "https://originalchopshop.com/locations/texas/memorialcity/",
+      verdict: { same_location: true, customer_ready: true },
+      results: [{ url: "https://originalchopshop.com/locations/texas/memorialcity/", same_location: true, adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+    },
+  },
+};
+function wrap(child: React.ReactNode) {
+  return renderToStaticMarkup(
+    <AppRouterContext.Provider value={router}>
+      <TooltipProvider>{child}</TooltipProvider>
+    </AppRouterContext.Provider>,
+  );
+}
+
+test("list and detail both call a verified same-domain website a website channel", () => {
+  const card = wrap(<RestaurantCardCompact restaurant={restaurant} />);
+  const detail = wrap(<DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
+  assert.match(card, /Number from website/);
+  assert.match(detail, /Number from website/);
+  assert.match(detail, /originalchopshop\.com/);
+});
+
+test("directory provenance still wins over a matching website label", () => {
+  const directory = {
+    ...restaurant,
+    phone_numbers: [{
+      number: "9175017567",
+      source_url: "https://business.glaaacc.org/list/member/love-notes-1160",
+      source_title: "Official website",
+    }],
+    verified_website_url: "https://business.glaaacc.org/",
+  };
+  assert.match(wrap(<RestaurantCardCompact restaurant={directory} />), /Number from directory/);
+  assert.match(wrap(<DetailPanelContacts restaurant={directory} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />), /Number from directory/);
+});

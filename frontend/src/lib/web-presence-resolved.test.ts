@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   resolveLeadInstagram,
+  resolveVerifiedLeadWebsite,
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
 } from "@/lib/web-presence-resolved";
@@ -48,6 +49,102 @@ describe("resolvedWebsiteUrl", () => {
     assert.equal(resolvedWebsiteUrl({ website_candidates: [] }), null);
     assert.equal(resolvedWebsiteUrl({ website_candidates: ["nope", null] }), null);
     assert.equal(resolvedWebsiteUrl({ best_website_url: "no-dot" }), null);
+  });
+});
+
+describe("resolveVerifiedLeadWebsite", () => {
+  test("uses accepted same-location research for the ChopShop website", () => {
+    assert.equal(
+      resolveVerifiedLeadWebsite({
+        evidence: {
+          web_research: {
+            found: true,
+            best_website_url: "https://originalchopshop.com/locations/texas/memorialcity/",
+            verdict: { same_location: true, customer_ready: true },
+            results: [{
+              url: "https://originalchopshop.com/locations/texas/memorialcity/",
+              same_location: true,
+              adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+            }],
+          },
+        },
+      }),
+      "https://originalchopshop.com/locations/texas/memorialcity/",
+    );
+  });
+
+  test("rejects unresolved, rejected, and foreign website records", () => {
+    for (const web_research of [
+      { found: false, best_website_url: "https://cafe.example/", verdict: { same_location: true } },
+      { best_website_url: "https://cafe.example/", rejected_reason: "wrong location", verdict: { same_location: true } },
+      { best_website_url: "https://cafe.example/", verdict: { same_location: false } },
+      { best_website_url: "https://cafe.example/" },
+      { best_website_url: "not-a-url", verdict: { same_location: true } },
+    ]) {
+      assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_research } }), null);
+    }
+  });
+
+  test("does not borrow same-location approval from a sibling article", () => {
+    const selected = "https://wrong-cafe.example/";
+    const acceptedArticle = {
+      url: "https://local-news.example/chopshop-opening",
+      same_location: true,
+      adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+    };
+    for (const selectedCandidate of [
+      { url: selected, same_location: false, adjudication: { disposition: "public_evidence", may_supply_contacts: true } },
+      { url: selected, same_location: true, rejected_reason: "foreign website", adjudication: { disposition: "public_evidence", may_supply_contacts: true } },
+      { url: selected, same_location: true, adjudication: { disposition: "public_evidence", may_supply_contacts: false } },
+    ]) {
+      assert.equal(resolveVerifiedLeadWebsite({
+        evidence: { web_research: {
+          best_website_url: selected,
+          verdict: { same_location: true, customer_ready: true },
+          results: [acceptedArticle, selectedCandidate],
+        } },
+      }), null);
+    }
+  });
+
+  test("recon must affirm the selected site and address", () => {
+    for (const recon of [
+      { has_website: "https://cafe.example/", is_same_location: false, address_confirmed: true },
+      { has_website: "https://cafe.example/", is_same_location: true, address_confirmed: false },
+    ]) {
+      assert.equal(resolveVerifiedLeadWebsite({
+        evidence: { web_presence: { best_website_url: "https://cafe.example/", verdict: { same_location: true }, recon } },
+      }), null);
+    }
+  });
+
+  test("a selected-domain rejection vetoes an otherwise positive recon", () => {
+    assert.equal(resolveVerifiedLeadWebsite({
+      evidence: { web_presence: {
+        best_website_url: "https://cafe.example/",
+        verdict: { same_location: true },
+        recon: {
+          has_website: "https://cafe.example/locations/main",
+          is_same_location: true,
+          address_confirmed: true,
+        },
+        website_candidates: [{
+          url: "https://cafe.example/",
+          same_location: true,
+          rejected_reason: "foreign location",
+          adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+        }],
+      } },
+    }), null);
+  });
+
+  test("does not promote a bare official_website field", () => {
+    assert.equal(
+      resolveVerifiedLeadWebsite({
+        evidence: { web_presence: { official_website: { url: "https://directory.example/" }, is_same_location: true } },
+      }),
+      null,
+    );
   });
 });
 
