@@ -261,8 +261,38 @@ const CUISINE_TAGS: Record<string, string[]> = {
 
 const OPERATOR_VALUES = new Set(OPERATOR_FILTER_OPTIONS.map((option) => option.value));
 
-const CHAIN_SCOPES = new Set(["national_chain", "regional_chain"]);
-const EXPANSION_SCOPES = new Set(["multi_location_expansion", "small_chain"]);
+const CHAIN_SCOPES = new Set(["national_chain", "regional_chain", "chain"]);
+const EXPANSION_SCOPES = new Set(["multi_location_expansion", "small_chain", "local_expansion", "second_location", "small_multi"]);
+const PROFILE_BASES = new Set(["brand_registry", "other_sites", "other_sites+llm", "name_ordinal", "web_research", "source_evidence"]);
+
+function operatorToken(value: unknown): string {
+  return normalizeToken(value).replace(/[\s-]+/g, "_");
+}
+
+/** Registry and sibling-site evidence establish footprint, not franchise ownership. */
+export function getSupportedOperatorProfile(profile: {
+  operator_scale?: unknown;
+  ownership_model?: unknown;
+  basis?: unknown;
+} | null | undefined): { operator_scale: string; ownership_model: string; basis: string } | null {
+  if (!profile) return null;
+  const basis = operatorToken(profile.basis);
+  if (!PROFILE_BASES.has(basis)) return null;
+  return {
+    operator_scale: operatorToken(profile.operator_scale),
+    ownership_model: basis === "source_evidence" ? operatorToken(profile.ownership_model) : "unknown",
+    basis,
+  };
+}
+
+function operatorFromScope(value: unknown): "independent" | "local_expansion" | "chain" | "franchise" | null {
+  const scope = operatorToken(value);
+  if (scope === "franchise" || scope === "franchisee" || scope === "franchise_expansion") return "franchise";
+  if (CHAIN_SCOPES.has(scope)) return "chain";
+  if (EXPANSION_SCOPES.has(scope)) return "local_expansion";
+  if (scope === "independent" || scope === "independent_operator" || scope === "first_location") return "independent";
+  return null;
+}
 
 export function sanitizeOperators(values: unknown): string[] {
   if (!Array.isArray(values)) return [];
@@ -280,10 +310,8 @@ export function classifyOperator(
   restaurant: LeadForCategory,
 ): "independent" | "local_expansion" | "chain" | "franchise" | null {
   const analysis = restaurant.lead_analysis_json ?? {};
-  const profile = analysis.operator_profile ?? null;
-  // Only a deterministic basis outranks the row's own scale tag; an "llm"
-  // profile is the same claim as scale_scope and must not override a tag.
-  if (profile && profile.basis && profile.basis !== "none" && profile.basis !== "llm") {
+  const profile = getSupportedOperatorProfile(analysis.operator_profile);
+  if (profile) {
     if (profile.ownership_model === "franchisee") return "franchise";
     if (profile.operator_scale === "national_chain" || profile.operator_scale === "regional_chain") return "chain";
     if (profile.operator_scale === "second_location" || profile.operator_scale === "small_multi") {
@@ -292,14 +320,14 @@ export function classifyOperator(
     if (profile.operator_scale === "first_location") return "independent";
   }
   const tags = Array.isArray(restaurant.tags) ? restaurant.tags : [];
-  const scaleTag = tags.find((tag) => typeof tag === "string" && tag.startsWith("scale:"));
-  const scope = normalizeToken(scaleTag ? scaleTag.slice("scale:".length) : analysis.scale_scope).replace(/ /g, "_");
-  if (!scope || scope === "unknown") return null;
-  if (scope === "franchise") return "franchise";
-  if (CHAIN_SCOPES.has(scope)) return "chain";
-  if (EXPANSION_SCOPES.has(scope)) return "local_expansion";
-  if (scope === "independent" || scope === "pop_up" || scope === "mobile") return "independent";
-  return null;
+  const classes = new Set(tags.flatMap((tag) => {
+    if (typeof tag !== "string" || !/^scale:/i.test(tag)) return [];
+    const category = operatorFromScope(tag.slice("scale:".length));
+    return category ? [category] : [];
+  }));
+  if (classes.size > 1) return null;
+  if (classes.size === 1) return classes.values().next().value ?? null;
+  return operatorFromScope(analysis.scale_scope);
 }
 
 const CUISINE_RESTAURANT_TYPES: Record<string, string[]> = {};

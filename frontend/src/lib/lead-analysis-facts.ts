@@ -25,6 +25,7 @@
 
 import { timingPresentation } from "@/lib/timing-presentation";
 import type { Restaurant } from "@/lib/api";
+import { getSupportedOperatorProfile } from "@/lib/lead-category-filters";
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
 
 export interface LeadAnalysisFact {
@@ -221,12 +222,12 @@ const OWNERSHIP_LABELS: Record<string, string> = {
  */
 export function getOperatorScaleFact(analysis: Record<string, unknown>): LeadAnalysisFact | null {
   const profile = asRecord(analysis.operator_profile);
-  const basis = toCleanString(profile.basis);
-  const scale = toCleanString(profile.operator_scale);
-  if (!basis || basis === "none" || basis === "llm" || !scale) return null;
+  const supported = getSupportedOperatorProfile(profile);
+  if (!supported) return null;
+  const scale = supported.operator_scale;
   const scaleLabel = OPERATOR_SCALE_LABELS[scale];
   if (!scaleLabel) return null;
-  const ownership = OWNERSHIP_LABELS[toCleanString(profile.ownership_model) ?? ""];
+  const ownership = OWNERSHIP_LABELS[supported.ownership_model];
   const evidence = asArray(profile.evidence)
     .map((item) => toCleanString(item))
     .filter((item): item is string => Boolean(item));

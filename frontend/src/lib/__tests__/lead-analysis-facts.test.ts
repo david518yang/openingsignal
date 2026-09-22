@@ -168,7 +168,8 @@ describe("concept and scale axes", () => {
         },
       })
     );
-    assert.equal(valueFor(facts, "Scale"), "Second location · independent");
+    // The entity ordinal supports another location, not its ownership model.
+    assert.equal(valueFor(facts, "Scale"), "Second location");
     assert.equal(facts.filter((f) => f.label === "Scale").length, 1);
   });
 
