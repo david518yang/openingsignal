@@ -118,9 +118,9 @@ test("Sweetwaters verified business phone outranks filing and rejected sites do 
 test("external and uncertain channels cannot displace a verified business number", () => {
   const restaurant: Restaurant = {
     id: "external-veto", restaurant_name: "External veto", phone_numbers: [
-      { number: "3125550100", source_url: "https://operator.example/contact", contact_type: "business phone" },
       { number: "3125550199", source_url: "https://operator.example/contact", contact_type: "contractor" },
       { number: "3125550188", source_url: "https://operator.example/contact", contact_type: "inferred operator" },
+      { number: "3125550100", source_url: "https://operator.example/contact", contact_type: "business phone" },
     ],
     evidence: { web_research: { official_website: { url: "https://operator.example/contact" }, results: [{
       url: "https://operator.example/contact", kind: "other", source_type: "web", same_location: true,
