@@ -787,8 +787,18 @@ export function resolveCustomerMapStatusToken(restaurant: unknown): string {
     return leadStatus;
   }
 
+  // Legacy triage records say only "operational" even when the canonical
+  // lifecycle records recency. Keep that distinction on every map surface.
+  const lifecycle = normalizeToken(r.operational_status);
+  if (
+    OPEN_OPERATIONAL_STATUSES.has(leadStatus) &&
+    (lifecycle === "newly-operational" || lifecycle === "established")
+  ) {
+    return lifecycle;
+  }
+
   if (LEGACY_ESTIMATE_LEAD_STATUS.has(leadStatus)) {
-    return normalizeToken(r.operational_status);
+    return lifecycle;
   }
 
   return leadStatus;

@@ -35,6 +35,34 @@ function assertCustomerSurfacesAgree(lead: unknown) {
 }
 
 describe("Not Open quick filter vs card pill", () => {
+  it("uses the Dakota lifecycle when legacy triage says only operational", () => {
+    const lead = {
+      operational_status: "newly_operational",
+      opening_estimate_json: { lead_status: "operational" },
+    };
+    assert.equal(getRestaurantOperationalStatusPill(lead).label, "Newly Operational");
+    assert.equal(getRestaurantOpeningPill(lead).label, "Newly Operational");
+    assertCustomerSurfacesAgree(lead);
+  });
+
+  it("does not relabel established operation as newly operational", () => {
+    const lead = {
+      operational_status: "established",
+      opening_estimate_json: { lead_status: "operational" },
+    };
+    assert.equal(getRestaurantOperationalStatusPill(lead).label, "Established");
+    assert.equal(getRestaurantOpeningPill(lead).label, "Established");
+    assertCustomerSurfacesAgree(lead);
+  });
+
+  it("retains explicit holds even when the lifecycle says newly operational", () => {
+    const lead = {
+      operational_status: "newly_operational",
+      opening_estimate_json: { lead_status: "hold" },
+    };
+    assert.equal(getRestaurantOperationalStatusPill(lead).label, "Hold");
+  });
+
   it("keeps lifecycle pre_open in Not Open", () => {
     const lead = { opening_estimate_json: { lead_status: "pre_open" } };
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Pre Open");
