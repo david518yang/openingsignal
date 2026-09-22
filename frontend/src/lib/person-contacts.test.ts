@@ -8,6 +8,28 @@ import {
 } from "@/lib/person-contacts";
 
 describe("collectNormalizedPersonContacts", () => {
+  it("does not resurrect a held permit person from channels or older evidence", () => {
+    const restaurant = {
+      people: [{ name: "Eric Wright", role: "permit applicant", is_outreach_contact: false }],
+      emails: [{ address: "ewright@sojournarchitects.com", person_name: "Eric Wright", source: "building_permits" }],
+      phone_numbers: [{ number: "3304137186", person_name: "ERIC WRIGHT", source: "building_permits" }],
+      evidence: { abc_key_people: [{ name: "Eric Wright", role: "owner" }] },
+    };
+    assert.deepEqual(collectNormalizedPersonContacts(restaurant), []);
+    assert.equal(restaurant.emails[0].address, "ewright@sojournarchitects.com");
+  });
+
+  it("excludes explicitly held channel identities while preserving unrelated named contacts", () => {
+    const people = collectNormalizedPersonContacts({
+      emails: [
+        { address: "filing@example.com", person_name: "Filing Person", is_outreach_contact: false },
+        { address: "owner@example.com", person_name: "Maya Chen", role: "owner" },
+      ],
+      phone_numbers: [{ number: "3304137186", person_name: "Other Person", is_outreach_contact: false }],
+    });
+    assert.deepEqual(people.map(person => person.name), ["Maya Chen"]);
+  });
+
   it("reads first_name + last_name from restaurants.people", () => {
     const people = collectNormalizedPersonContacts({
       people: [{ first_name: "Maya", last_name: "Chen", phone: "404-555-0199" }],
