@@ -31,7 +31,7 @@ test("role labels never turn companies or placeholders into identified people", 
  for (const name of ["Sample Holdings LLC", "To Be Determined - TBD", "Unknown Person"]) {
    assert.doesNotMatch(contactQuality({people:[{name,role:"managing_member",sources:["business_license"]}]}).label, /identified/i);
  }
- assert.equal(contactQuality({people:[{name:"Maria Garcia",role:"managing_member",sources:["business_license"]}]}).label, "Managing member identified");
+ assert.equal(contactQuality({people:[{name:"Maria Garcia",role:"managing_member",sources:["business_license"]}]}).label, "Named contact identified");
 });
 
 test("organization-only contacts are not presented as named owners", () => {
@@ -55,7 +55,67 @@ test("development partners and landlords are project contacts, not restaurant ow
     assert.equal(summary.label, "Project or filing contact");
     assert.ok(normalized[0].attribution_sources?.some(source => source.url === person.source_url));
   }
-  for (const role of ["Owner", "Co-owner", "Owner / operator", "Founder", "Operating partner"]) {
+  for (const role of ["Owner", "Co-owner", "Owner / operator"]) {
     assert.equal(contactQuality({people:[{name:"Maya Chen",role}]}).ownerIdentified,true);
   }
+  for (const role of ["Founder", "Operating partner"]) {
+    assert.equal(contactQuality({people:[{name:"Maya Chen",role}]}).ownerIdentified,false);
+  }
+});
+
+test("attributed founders, chefs, and non-owner partners are named contacts, not owners", () => {
+  for (const [name, role] of [
+    ["Kaspar Basse", "Founder, Joe & The Juice"],
+    ["Sam Diaz", "Chef, YARD Bodega at MAD Arts"],
+    ["Avery Park", "Operating partner"],
+  ]) {
+    const summary = contactQuality({ people: [{
+      name,
+      role,
+      source_url: "https://example.com/exact-location",
+      source: "official_website",
+    }] });
+    assert.equal(summary.ownerIdentified, false);
+    assert.equal(summary.ownerFromFiling, false);
+    assert.equal(summary.label, "Named contact identified");
+  }
+});
+
+test("exact ownership remains owner identified", () => {
+  const summary = contactQuality({ people: [{
+    name: "Maya Chen", role: "Owner / operator", source_url: "https://example.com/team", source: "official_website",
+  }] });
+  assert.equal(summary.ownerIdentified, true);
+  assert.equal(summary.label, "Owner identified");
+});
+
+test("negated, historical, and unconfirmed owner wording never produces ownership", () => {
+  for (const role of ["Non-owner partner", "Former owner", "Owner not confirmed"]) {
+    const summary = contactQuality({ people: [{
+      name: "Avery Park", role, source: "business_license", source_url: "https://state.example/license/1",
+    }] });
+    assert.equal(summary.ownerIdentified, false);
+    assert.equal(summary.ownerFromFiling, false);
+  }
+});
+
+test("a stale owner-from-filing flag cannot override current people", () => {
+  for (const people of [
+    [{ name: "Kaspar Basse", role: "Founder, Joe & The Juice", source: "WhatNow", source_url: "https://whatnow.com/exact" }],
+    [],
+    [{ name: "Walter Long", role: "Property owner / landlord", source: "business_license", source_url: "https://state.example/license/2" }],
+  ]) {
+    const summary = contactQuality({ owner_from_filing: true, people });
+    assert.equal(summary.ownerIdentified, false);
+    assert.equal(summary.ownerFromFiling, false);
+    assert.doesNotMatch(summary.label, /^Owner identified/);
+  }
+});
+
+test("an explicit false owner-from-filing override remains respected", () => {
+  const summary = contactQuality({ owner_from_filing: false, people: [{
+    name: "Maya Chen", role: "Owner", source: "business_license", source_url: "https://state.example/license/3",
+  }] });
+  assert.equal(summary.ownerFromFiling, false);
+  assert.equal(summary.label, "Owner identified");
 });
