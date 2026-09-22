@@ -25,7 +25,7 @@ export function contactRolePresentation(rawRoles: string[]) {
   };
 }
 
-function sourceKind(source: ContactSource, website?: string | null): string | null {
+function sourceKind(source: ContactSource, website?: string | string[] | null): string | null {
   let url: URL | null = null;
   try { if (source.url) url = new URL(source.url); } catch { /* no usable link */ }
   const label = source.label.toLowerCase();
@@ -36,15 +36,13 @@ function sourceKind(source: ContactSource, website?: string | null): string | nu
   if (/google maps|google listing/i.test(label)) return "Google Maps";
   if (url && /(^|\.)myfloridalicense\.com$/i.test(url.hostname)) return "public record";
   if ((url && /\.(gov|gov\.[a-z]{2})$/i.test(url.hostname)) || /license|licence|permit|filing|secretary of state|public record/i.test(label)) return "public record";
-  if (url && website) {
-    try {
-      if (url.hostname.replace(/^www\./, "") === new URL(website).hostname.replace(/^www\./, "")) return "website";
-    } catch { /* website is not a verified URL */ }
+  if (url && website) for (const verified of (Array.isArray(website) ? website : [website])) {
+    try { if (url.hostname.replace(/^www\./, "") === new URL(verified).hostname.replace(/^www\./, "")) return "website"; } catch { /* invalid stored URL */ }
   }
   return null;
 }
 
-export function contactChannelLabel(kind: "phone" | "email", sources: ContactSource[], website?: string | null) {
+export function contactChannelLabel(kind: "phone" | "email", sources: ContactSource[], website?: string | string[] | null) {
   const noun = kind === "phone" ? "Number" : "Email";
   const origin = sources.map(source => sourceKind(source, website)).find(Boolean);
   if (origin) return `${noun} from ${origin}`;

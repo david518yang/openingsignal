@@ -1,5 +1,7 @@
 "use client";
 import { contactQuality } from "@/lib/contact-quality";
+import { attributeContacts } from "@/lib/contact-attribution";
+import { resolveVerifiedLeadWebsites } from "@/lib/web-presence-resolved";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { isRetailLead } from "@/lib/lead-kind";
@@ -118,41 +120,15 @@ function extractPersonPhone(person: NormalizedPersonContact): string | null {
   return normalizePhoneNumberText(person.phone);
 }
 
-function getBestPhoneSnapshot(
-  restaurant: Restaurant,
-  people: NormalizedPersonContact[] = getNormalizedPeople(restaurant)
-): { phone: string | null; confidence: number | null } {
-  const candidates: Array<{ phone: string; confidence: number | null }> = [];
-
-  for (const person of people) {
-    const phone = extractPersonPhone(person);
-    if (!phone) continue;
-    candidates.push({ phone, confidence: extractPersonConfidence(person) });
-  }
-
-  if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) {
-    const fallback = extractPhoneNumber(restaurant.phone_numbers[0]);
-    if (fallback) {
-      candidates.push({ phone: fallback, confidence: null });
-    }
-  }
-
-  if (candidates.length === 0) return { phone: null, confidence: null };
-
-  let best = candidates[0];
-  for (const candidate of candidates.slice(1)) {
-    const bestConfidence = best.confidence ?? -1;
-    const candidateConfidence = candidate.confidence ?? -1;
-    if (candidateConfidence > bestConfidence) {
-      best = candidate;
-    }
-  }
-
-  return best;
+function getBestPhoneSnapshot(restaurant: Restaurant, people: NormalizedPersonContact[] = getNormalizedPeople(restaurant)): { phone: string | null; confidence: number | null } {
+  const verified = resolveVerifiedLeadWebsites(restaurant);
+  const isBusiness = (url: string | null) => { try { return !!url && verified.some(v => new URL(v).hostname.replace(/^www\./, "") === new URL(url).hostname.replace(/^www\./, "")); } catch { return false; } };
+  const channels = attributeContacts(restaurant).filter(c => c.kind === "phone");
+  const business = channels.find(c => c.sources.some(s => isBusiness(s.url)));
+  if (business) return { phone: business.value, confidence: null };
+  for (const person of people) { const phone = extractPersonPhone(person); if (phone) return { phone, confidence: extractPersonConfidence(person) }; }
+  return channels.length ? { phone: channels[0].value, confidence: null } : { phone: null, confidence: null };
 }
-
-const GENERIC_PERSON_ROLE_LABELS = new Set(["contact", "n a", "na", "unknown"]);
-
 function getKnownPersonRoles(person: NormalizedPersonContact): string[] {
   const roles = [
     ...(Array.isArray(person.roles) ? person.roles : []),

@@ -19,8 +19,8 @@ const phone = {
   source_url: "https://originalchopshop.com/locations/texas/memorialcity/",
   source_title: "Original ChopShop Memorial City",
   attribution_sources: [{
-    source: "official_website",
-    source_url: "https://originalchopshop.com/locations/texas/memorialcity/",
+    url: "https://originalchopshop.com/locations/texas/memorialcity/",
+    label: "Original ChopShop Memorial City",
   }],
 };
 const restaurant: Restaurant = {
@@ -78,7 +78,7 @@ test("official_website channel aliases need the selected accepted operator URL",
     ...restaurant,
     verified_website_url: null,
     evidence: { web_research: {
-      ...restaurant.evidence!.web_research,
+      ...(restaurant.evidence as { web_research: Record<string, unknown> }).web_research,
       results: [{
         url: "https://originalchopshop.com/locations/texas/memorialcity/",
         source_type: "operator_website",

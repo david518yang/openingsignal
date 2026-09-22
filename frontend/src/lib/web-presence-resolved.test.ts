@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   resolveLeadInstagram,
   resolveVerifiedLeadWebsite,
+  resolveVerifiedLeadWebsites,
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
   resolveWebsitePresentation,
@@ -401,4 +402,13 @@ describe("resolveLeadInstagram", () => {
     });
     assert.equal(profile?.handle, "@bodegabaratl");
   });
+});
+
+
+test("actual ChopShop and multi-domain Sweetwaters contact URLs are independently verified", () => {
+ const candidate=(url:string,kind:string)=>({url,kind,source_type:kind === "other" ? "web" : undefined,same_location:true,adjudication:{disposition:"public_evidence",may_supply_contacts:true}});
+ const chop={web_research:{best_website_url:"https://originalchopshop.com/locations/texas/memorialcity/",official_website:{url:"https://originalchopshop.com/locations/texas/memorialcity/"},results:[candidate("https://originalchopshop.com/locations/texas/memorialcity/","other")]}};
+ const sweet={web_research:{best_website_url:"https://sweetwatersfl.com/",official_website:{url:"https://www.sweetwatersrestaurant.com/contact"},results:[candidate("https://www.sweetwatersrestaurant.com/contact","other"),candidate("https://sweetwatersfl.com/","operator_website")]}};
+ assert.deepEqual(resolveVerifiedLeadWebsites({evidence:chop}),["https://originalchopshop.com/locations/texas/memorialcity/"]);
+ assert.deepEqual(resolveVerifiedLeadWebsites({evidence:sweet}),["https://www.sweetwatersrestaurant.com/contact","https://sweetwatersfl.com/"]);
 });

@@ -26,7 +26,7 @@ import { attributeContacts, type ContactSource } from "@/lib/contact-attribution
 import { isOrganizationContact } from "@/lib/person-contacts";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
 import { iconForDomain } from "@/lib/lead-links";
-import { resolveVerifiedLeadWebsite } from "@/lib/web-presence-resolved";
+import { resolveVerifiedLeadWebsites } from "@/lib/web-presence-resolved";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -254,7 +254,7 @@ function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]):
   });
 }
 
-function BusinessLineRow({ line, website }: { line: BusinessLine; website?: string | null }) {
+function BusinessLineRow({ line, website }: { line: BusinessLine; website?: string | string[] | null }) {
   const role = contactRolePresentation(line.roles);
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
@@ -450,7 +450,7 @@ export function DetailPanelContacts({
     Map<string, ContactEnrichmentResult>
   >(new Map());
   const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
-  const website = resolveVerifiedLeadWebsite(restaurant);
+  const website = resolveVerifiedLeadWebsites(restaurant);
   const orderedPeople = allPeople.map((person, index) => ({person, index})).sort((a, b) =>
     Number(contactRolePresentation([...(a.person.roles || []), a.person.role || ""]).external) -
     Number(contactRolePresentation([...(b.person.roles || []), b.person.role || ""]).external));
