@@ -153,9 +153,9 @@ export type WebsitePresentation = {
  * being the business site. Only an explicitly verified operator-site candidate
  * receives the official label or contact authority.
  */
-export function resolveWebsitePresentation(record: Record<string, unknown>): WebsitePresentation | null {
+export function resolveWebsitePresentation(record: Record<string, unknown>, selectedOverride?: string): WebsitePresentation | null {
   if (websitePresentationVetoed(record)) return null;
-  const selected = resolvedWebsiteUrl(record);
+  const selected = selectedOverride ?? resolvedWebsiteUrl(record);
   if (!selected) return null;
   const selectedCandidates = allWebsiteCandidates(record).filter(
     (candidate) => selectedUrlMatchesCandidate(candidate, selected)
@@ -165,9 +165,12 @@ export function resolveWebsitePresentation(record: Record<string, unknown>): Web
 
   // A selected URL's own result is authoritative. A same-domain record for a
   // different location cannot make a location-page URL official.
-  const official = accepted.filter(
-    (candidate) => presentationKind(candidate) === "official" && isFirstPartyWebsiteUrl(selected)
-  );
+  const explicitOfficial = stringOrNull(asRecord(record.official_website)?.url);
+  const official = accepted.filter((candidate) => isFirstPartyWebsiteUrl(selected) && (
+    presentationKind(candidate) === "official" || Boolean(explicitOfficial
+      && selectedUrlMatchesCandidate(candidate, explicitOfficial)
+      && selectedUrlMatchesCandidate({ url: explicitOfficial }, selected))
+  ));
   const kind = official.length ? "official"
     : accepted.some((candidate) => presentationKind(candidate) === "press") ? "press"
     : accepted.some((candidate) => presentationKind(candidate) === "directory") ? "directory"
@@ -188,26 +191,24 @@ export function resolveWebsitePresentation(record: Record<string, unknown>): Web
  * place remains a valid first choice. Hosts are intentionally compared by the
  * contact presenter, so a canonical homepage and a location-page source match.
  */
-export function resolveVerifiedLeadWebsite(restaurant: {
-  evidence?: unknown;
-}): string | null {
+export function resolveVerifiedLeadWebsites(restaurant: { evidence?: unknown }): string[] {
   const evidence = asRecord(restaurant.evidence);
-  if (!evidence) return null;
-
-  for (const maps of savedEvidenceRecords(evidence.google_maps)) {
-    const url = firstPartyWebsiteFromMapsRecord(maps);
-    if (url) return url;
-  }
-
-  for (const source of ["web_research", "web_presence"] as const) {
-    for (const record of savedEvidenceRecords(evidence[source])) {
-      const url = resolvedWebsiteUrl(record);
-      if (!url) continue;
-      const presentation = resolveWebsitePresentation(record);
-      if (presentation?.kind === "official" && presentation.maySupplyContacts) return presentation.url;
+  if (!evidence) return [];
+  const urls: string[] = [];
+  const add = (url: string | null) => { if (url && !urls.includes(url)) urls.push(url); };
+  for (const maps of savedEvidenceRecords(evidence.google_maps)) add(firstPartyWebsiteFromMapsRecord(maps));
+  for (const source of ["web_research", "web_presence"] as const) for (const record of savedEvidenceRecords(evidence[source])) {
+    const explicit = stringOrNull(asRecord(record.official_website)?.url);
+    for (const selected of [explicit, resolvedWebsiteUrl(record)].filter((url): url is string => Boolean(url))) {
+      const presentation = resolveWebsitePresentation(record, selected);
+      if (presentation?.kind === "official" && presentation.maySupplyContacts) add(presentation.url);
     }
   }
-  return null;
+  return urls;
+}
+
+export function resolveVerifiedLeadWebsite(restaurant: { evidence?: unknown }): string | null {
+  return resolveVerifiedLeadWebsites(restaurant)[0] ?? null;
 }
 
 /**

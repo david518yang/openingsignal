@@ -550,8 +550,14 @@ export function collectNormalizedPersonContacts(restaurant: {
   evidence?: unknown;
 }): NormalizedPersonContact[] {
   const seeds: ContactSeed[] = [];
+  const heldIdentities = new Set<string>();
   for (const raw of safeJsonArray(restaurant.people)) {
-    if (raw.is_outreach_contact === false) continue;
+    if (raw.is_outreach_contact === false) {
+      for (const contact of normalizePersonContactCandidates(raw, { source: "people" })) {
+        heldIdentities.add(contactKey(contact));
+      }
+      continue;
+    }
     seeds.push({ raw, source: "people" });
   }
 
@@ -597,7 +603,7 @@ export function collectNormalizedPersonContacts(restaurant: {
       normalizePersonContactCandidates(seed.raw, {
         defaultRole: seed.defaultRole,
         source: seed.source,
-      })
+      }).filter((contact) => contact.is_outreach_contact !== false && !heldIdentities.has(contactKey(contact)))
     )
   );
 }
