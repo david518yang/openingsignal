@@ -25,7 +25,8 @@ import { contactChannelLabel, contactRolePresentation, contactSourceLabel } from
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
 import { isOrganizationContact } from "@/lib/person-contacts";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
-import { iconForDomain, firstPartyWebsiteFromMapsRecord } from "@/lib/lead-links";
+import { iconForDomain } from "@/lib/lead-links";
+import { resolveVerifiedLeadWebsite } from "@/lib/web-presence-resolved";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -449,9 +450,7 @@ export function DetailPanelContacts({
     Map<string, ContactEnrichmentResult>
   >(new Map());
   const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
-  const evidence = restaurant.evidence && typeof restaurant.evidence === "object" ? restaurant.evidence as Record<string, unknown> : {};
-  const maps = evidence.google_maps && typeof evidence.google_maps === "object" ? evidence.google_maps as Record<string, unknown> : {};
-  const website = firstPartyWebsiteFromMapsRecord(maps);
+  const website = resolveVerifiedLeadWebsite(restaurant);
   const orderedPeople = allPeople.map((person, index) => ({person, index})).sort((a, b) =>
     Number(contactRolePresentation([...(a.person.roles || []), a.person.role || ""]).external) -
     Number(contactRolePresentation([...(b.person.roles || []), b.person.role || ""]).external));

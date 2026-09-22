@@ -29,7 +29,7 @@ import {
 import { MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 import { tagLeadSource, type LeadKind } from "@/lib/lead-kind";
 
-interface RestaurantEvidenceRow extends EvidenceRecordMetadata {
+export interface RestaurantEvidenceRow extends EvidenceRecordMetadata {
   id: string;
   restaurant_id: string;
   source: string | null;
@@ -1399,4 +1399,3 @@ export async function hydrateRestaurantById(options: {
   });
   return restaurant ?? null;
 }
-

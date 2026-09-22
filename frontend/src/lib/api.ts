@@ -147,6 +147,8 @@ export interface Restaurant {
   state?: string;
   location_start_date?: string;
   phone_numbers?: Array<string | PhoneNumberRecord>;
+  /** Accepted, same-location canonical website used only for channel provenance. */
+  verified_website_url?: string | null;
   people?: unknown;
   reasoning?: string | null;
   created_at?: string;
