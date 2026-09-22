@@ -3,6 +3,7 @@
 import { savedEvidenceRecords } from "@/lib/saved-evidence";
 import { reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
 import { webResearchSourceRows } from "@/lib/web-research-sources";
+import { ndFilingAgents } from "@/lib/nd-filing-agents";
 import Image from "next/image";
 import { normalizeInstagramEvidence, instagramPostUrl } from "@/lib/instagram-evidence";
 import { InstagramEvidenceCard } from "./InstagramEvidenceCard";
@@ -1007,6 +1008,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // big the job is, then how big the room is, then what will be served. These
   // used to render last, in grey, at the size of a footnote.
   const rec = isPlainRecord(item.record) ? item.record : {};
+  const filingAgents = ndFilingAgents(rec);
   const valueFacts = compactRegulatoryMetrics([
     {
       label: "job",
@@ -1221,6 +1223,22 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
           </div>
         )}
 
+        {filingAgents.length > 0 && (
+          <div className="mt-1.5 space-y-1 text-[11px] text-slate-600">
+            {filingAgents.map((agent) => (
+              <p key={agent.name}>
+                Registered agent: {" "}
+                <a href={agent.sourceUrl} target="_blank" rel="noopener noreferrer"
+                  title={`North Dakota SOS record ${agent.controlNumber}`}
+                  className="underline decoration-slate-300 underline-offset-2 hover:text-slate-900">
+                  {agent.name}
+                </a>
+              </p>
+            ))}
+            <p className="text-[10px] text-slate-500">SOS record {filingAgents[0].controlNumber}</p>
+            <p className="text-[10px] text-slate-500">Filing contact; ownership is not established by this role.</p>
+          </div>
+        )}
         {links.length > 1 && (
           <div className="mt-1 flex flex-wrap gap-x-2.5 text-[10.5px]">
             {links.slice(1).map((link) => (
@@ -1615,6 +1633,9 @@ function lookupAlias(index: Map<string, unknown>, keys: string[]): string | null
 }
 
 function bucketedRecordUrl(source: string, record: Record<string, unknown>): string | null {
+  if (record.source_portal === "nd_sos_firststop") {
+    return "https://firststop.sos.nd.gov/search/business";
+  }
   return resolvedPublicRecordUrl(baseSource(source), record, [
     record.source_record_url,
     record.detail_url,
@@ -1642,6 +1663,7 @@ function normalizeBucketedRecord(
   const bucket = bucketForRecord(source, recordUrl);
   const aliases = aliasesForBucket(bucket);
   const fields = lowercaseFieldIndex(record);
+  const ndAgents = ndFilingAgents(record);
 
   // The card is titled by department ("Building Permit"), not by city. The
   // jurisdiction belongs on the portal link, where it tells the reader where
@@ -1655,17 +1677,20 @@ function normalizeBucketedRecord(
   const headline =
     bucket === "press_media"
       ? pressArticleTitle(record, leadName)
-      : lookupAlias(fields, aliases.headline) ??
+      : (ndAgents.length ? firstDisplayValue(record.entity_name) : null) ??
+        lookupAlias(fields, aliases.headline) ??
         official?.dba ??
         official?.entity ??
         facts.dba ??
         facts.entity ??
         null;
   const identifier =
+    (ndAgents.length ? firstDisplayValue(record.control_number) : null) ??
     official?.licenseNumber ??
     facts.identifier ??
     lookupAlias(fields, aliases.identifier);
   const status =
+    (ndAgents.length ? firstDisplayValue(record.entity_status) : null) ??
     official?.status ?? facts.status ?? lookupAlias(fields, aliases.status);
   let date = coerceEvidenceDate(
     officialCardDate(record, bucket, official?.issued ?? facts.issued)
