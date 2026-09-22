@@ -1,7 +1,6 @@
 "use client";
 
-import { contactQuality, type ContactFilter } from "@/lib/contact-quality";
-import { ContactFilterSelect } from "@/components/shared/ContactFilterSelect";
+import { contactQuality } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
@@ -57,6 +56,7 @@ import {
   Store,
   RefreshCw,
   Bookmark,
+  UserRound,
   DoorOpen,
   Clock,
 } from "lucide-react";
@@ -212,8 +212,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     },
   ];
 
-  const [contactFilter, setContactFilter] = useState<ContactFilter | "">("");
-
   // Quick Filter State for Sales Reps
   const [quickFilters, setQuickFilters] = useState({
     // Primary filters (visible as buttons)
@@ -221,6 +219,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     openingThisWeek: false,
     openingThisMonth: false,
     openingSoon: false, // 60 days
+    hasContact: false,
     strongSignal: false,
     saved: false,
     nowOpen: false,
@@ -233,6 +232,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const primaryFilters = [
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
     { key: 'nowOpen' as const, label: 'Newly Open', icon: DoorOpen, tooltip: 'Newly opened - may still need vendors' },
+    { key: 'hasContact' as const, label: 'Has Contact', icon: UserRound, tooltip: 'Has a phone number or email address from any source' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
@@ -573,7 +573,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   }, [loading]);
 
   // Helper to check if any filters are active
-  const hasActiveQuickFilters = Boolean(contactFilter) || Object.values(quickFilters).some(Boolean);
+  const hasActiveQuickFilters = Object.values(quickFilters).some(Boolean);
   const hasActiveFilters =
     selectedFilters.zip_code.length > 0 ||
     selectedFilters.concept_type.length > 0 ||
@@ -586,7 +586,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const hasActiveSort = sortBy !== "lead_priority"; // Default sort doesn't count as "active"
 
   // Count active quick filters for badge
-  const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length + Number(Boolean(contactFilter));
+  const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length;
   const activeFilterCount =
     selectedFilters.zip_code.length +
     selectedFilters.concept_type.length +
@@ -819,12 +819,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       cuisine: [],
       operator: [],
     }));
-    setContactFilter("");
     setQuickFilters({
       notOpenYet: false,
       openingThisWeek: false,
       openingThisMonth: false,
       openingSoon: false,
+      hasContact: false,
       strongSignal: false,
       saved: false,
       nowOpen: false,
@@ -1323,7 +1323,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     ).toLowerCase();
   };
 
-  const contactFilterCandidates = restaurants.filter((restaurant) => {
+  const filteredRestaurants = restaurants.filter((restaurant) => {
     // Apply search filter
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase();
@@ -1363,6 +1363,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
     if (quickFilters.openingSoon && !isOpeningWithinDays(restaurant, 60)) return false;
+    if (quickFilters.hasContact && !contactQuality(restaurant).hasPhoneEmail) return false;
     if (quickFilters.strongSignal) {
       const signal = calculateSignalStrength(restaurant);
       if (signal.overall !== "ready") return false;
@@ -1376,16 +1377,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
     return true;
   });
-
-  const contactSummaries = new Map(contactFilterCandidates.map(r => [r.id, contactQuality(r)]));
-  const filteredRestaurants = contactFilterCandidates.filter(r => !contactFilter || contactSummaries.get(r.id)?.[contactFilter]);
-  const contactFilterControl = (
-    <ContactFilterSelect value={contactFilter} summaries={Array.from(contactSummaries.values())}
-      onChange={value => {
-        setContactFilter(value);
-        trackEvent("Filter Applied", { filter_name: "contact", filter_value: value || "all" });
-      }} />
-  );
 
   // Search Performed — debounced on searchTerm changes
   // Placed after filteredRestaurants so result_count is available
@@ -1547,7 +1538,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {
     setVisibleCardCount(CARDS_PER_BATCH);
-  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), contactFilter, showRecentlyAdded, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch more from server when we've scrolled through all client-side cards
   useEffect(() => {
@@ -1723,7 +1714,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                 title={tooltip}
               />
             ))}
-            {contactFilterControl}
             {sortPills.map(({ value, label, icon, tooltip }) => (
               <FilterChip
                 key={value}
@@ -2124,7 +2114,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                     title={tooltip}
                   />
                 ))}
-                {contactFilterControl}
                 {sortPills.map(({ value, label, icon, tooltip }) => (
                   <FilterChip
                     key={value}
