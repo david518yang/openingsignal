@@ -12,9 +12,12 @@
  */
 
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
-import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { isPrivatePressUrl } from "@/lib/private-press";
 import { isWhatsOpeningUrl } from "@/lib/whatsopening-source";
+import { resolveWebsitePresentation } from "@/lib/web-presence-resolved";
+import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/website-source";
+
+export { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/website-source";
 
 export interface LeadLink {
   url: string;
@@ -104,58 +107,6 @@ function isHandledElsewhere(url: string): boolean {
   return HANDLED_ELSEWHERE.some((fragment) => lower.includes(fragment));
 }
 
-/** Listing / directory hosts that must never be promoted as a first-party site. */
-const NON_FIRST_PARTY_HOSTS = [
-  "wanderlog.com",
-  "loopnet.com",
-  "crexi.com",
-  "cityfeet.com",
-  "costar.com",
-  "showcase.com",
-  "yelp.com",
-  "tripadvisor.com",
-  "redfin.com",
-  "zillow.com",
-  "realtor.com",
-  "trulia.com",
-  "homes.com",
-  "google.com",
-  "maps.google.com",
-];
-
-export function isFirstPartyWebsiteUrl(url: string): boolean {
-  const domain = domainOf(url);
-  if (!domain) return false;
-  return !NON_FIRST_PARTY_HOSTS.some(
-    (host) => domain === host || domain.endsWith(`.${host}`)
-  );
-}
-
-/** String URL, or a nested `{ url }` / `{ website }` object. */
-export function websiteUrlFromValue(value: unknown): string | null {
-  const direct = normalizeUrl(value);
-  if (direct) return direct;
-  if (!value || typeof value !== "object") return null;
-  const record = value as Record<string, unknown>;
-  return (
-    normalizeUrl(record.url) ??
-    normalizeUrl(record.website) ??
-    normalizeUrl(record.website_url) ??
-    normalizeUrl(record.href)
-  );
-}
-
-/** Official site on a verified Maps place, when it is first-party. */
-export function firstPartyWebsiteFromMapsRecord(
-  record: Record<string, unknown>
-): string | null {
-  if (!hasVerifiedGoogleMapsPlace(record)) return null;
-  const website =
-    websiteUrlFromValue(record.website) ?? websiteUrlFromValue(record.website_url);
-  if (!website || !isFirstPartyWebsiteUrl(website)) return null;
-  return website;
-}
-
 /**
  * Top links for a lead, best first, capped so the row stays one or two lines.
  */
@@ -186,17 +137,18 @@ export function getLeadTopLinks(
     }
 
     if (base === "web_presence") {
-      const official =
-        websiteUrlFromValue(record.best_website_url) ??
-        websiteUrlFromValue(record.official_website) ??
-        websiteUrlFromValue(record.website_url) ??
-        websiteUrlFromValue(record.website) ??
-        (typeof record.has_website === "string"
-          ? normalizeUrl(record.has_website)
-          : null);
-      if (official) {
-        // The resolved official site outranks anything the search pass kept.
-        candidates.push({ url: official, title: null, score: 1 });
+      // The stored `official_website` field is a legacy hint. Its selected URL
+      // must have its own accepted operator-site observation before the top
+      // row calls it official; a same-domain article or another branch cannot
+      // supply that authority.
+      const presentation = resolveWebsitePresentation(record);
+      if (presentation) {
+        candidates.push({
+          url: presentation.url,
+          title: presentation.kind === "official" ? "Official website" : presentation.label,
+          score: presentation.kind === "official" ? 1 : 0.72,
+          detail: presentation.label,
+        });
       }
     }
 

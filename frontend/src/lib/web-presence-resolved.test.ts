@@ -6,6 +6,8 @@ import {
   resolveVerifiedLeadWebsite,
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
+  resolveWebsitePresentation,
+  websitePresentationVetoed,
 } from "@/lib/web-presence-resolved";
 
 /**
@@ -63,6 +65,7 @@ describe("resolveVerifiedLeadWebsite", () => {
             verdict: { same_location: true, customer_ready: true },
             results: [{
               url: "https://originalchopshop.com/locations/texas/memorialcity/",
+              kind: "operator_site",
               same_location: true,
               adjudication: { disposition: "public_evidence", may_supply_contacts: true },
             }],
@@ -145,6 +148,164 @@ describe("resolveVerifiedLeadWebsite", () => {
       }),
       null,
     );
+  });
+});
+
+
+describe("resolveWebsitePresentation", () => {
+  test("keeps accepted Parma-style press evidence as an article, never official", () => {
+    const presentation = resolveWebsitePresentation({
+      best_website_url: "https://palmbeachnow.com/parma-opening",
+      results: [{ url: "https://palmbeachnow.com/parma-opening", kind: "press", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: false } }],
+    });
+    assert.deepEqual(presentation, { url: "https://palmbeachnow.com/parma-opening", kind: "press", label: "Press article", maySupplyContacts: false });
+  });
+
+  test("keeps accepted Curry tourism evidence as a directory source", () => {
+    const presentation = resolveWebsitePresentation({
+      best_website_url: "https://visitcurry.example/dining/curry-house",
+      website_candidates: [{ url: "https://visitcurry.example/dining/curry-house", kind: "tourism_listing", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: false } }],
+    });
+    assert.equal(presentation?.kind, "directory");
+    assert.equal(presentation?.label, "Directory or tourism listing");
+  });
+
+  test("requires explicit operator-site verification for an official website", () => {
+    const record = { best_website_url: "https://parmacafe.example/locations/palm-beach", results: [{
+      url: "https://parmacafe.example/locations/palm-beach", kind: "operator_site", same_location: true,
+      adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+    }] };
+    assert.equal(resolveWebsitePresentation(record)?.kind, "official");
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_research: record } }), "https://parmacafe.example/locations/palm-beach");
+  });
+
+  test("keeps the stored Curry & Grill directory-only recon off the website path", () => {
+    // Prod source=web_presence, Curry & Grill Indian Cuisine, evidence
+    // 528b18ad-b64d-4270-98e3-bd1ce25c16ae, reviewed 2026-09-22. The
+    // Visit Shenandoah directory is operation evidence, not an operator URL.
+    const record = {
+      recon: {
+        reasoning: "Review on Facebook and official Visit Shenandoah directory listing confirm restaurant is open and serving customers at this address.",
+        has_website: null,
+        is_same_location: true,
+        address_confirmed: true,
+      },
+      maps_found: false,
+      has_website: null,
+      web_results_count: 2,
+    };
+    assert.equal(resolveWebsitePresentation(record), null);
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("keeps the stored Parma press-candidate shape off the official path", () => {
+    // Prod source=web_presence, Parma Palm Beach, reviewed 2026-09-22:
+    // no scored best URL; the retained candidate is a palmbeachnow article
+    // with no accepted-location adjudication.
+    const record = {
+      website_candidates: [{
+        url: "https://www.palmbeachnow.com/parma-palm-beach-opening-fall-2026/",
+        title: "Parma Palm Beach opening fall 2026",
+        from_query: "general",
+        gate_method: "city_distinctive_name",
+      }],
+    };
+    assert.equal(resolveWebsitePresentation(record), null);
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("vetoes an explicit nested verdict before Maps or contact authority", () => {
+    const record = {
+      best_website_url: "https://business.example/",
+      verdict: { same_location: false, customer_ready: false },
+      results: [{ url: "https://business.example/", kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+    };
+    assert.equal(websitePresentationVetoed(record), true);
+    assert.equal(resolveWebsitePresentation(record), null);
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("preserves meaningful query and hash identity while ignoring tracking parameters", () => {
+    const base = {
+      best_website_url: "https://operator.example/location?store=42&utm_source=search#menu",
+      results: [{
+        url: "https://operator.example/location?store=42&utm_campaign=launch#menu",
+        kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+      }],
+    };
+    assert.equal(resolveWebsitePresentation(base)?.kind, "official");
+    assert.equal(resolveWebsitePresentation({ ...base, results: [{
+      ...base.results[0], url: "https://operator.example/location?store=99#menu",
+    }] }), null);
+  });
+
+  test("requires the selected location path, not another branch on the same operator site", () => {
+    const record = {
+      best_website_url: "https://operator.example/locations/palm-beach",
+      results: [{
+        url: "https://operator.example/locations/miami",
+        kind: "operator_site",
+        same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+      }],
+    };
+    assert.equal(resolveWebsitePresentation(record), null);
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("does not treat homepage query or hash routes as a generic domain match", () => {
+    for (const [selected, candidate] of [
+      ["https://operator.example/?location=tampa", "https://operator.example/?location=miami"],
+      ["https://operator.example/#/tampa", "https://operator.example/#/miami"],
+    ]) {
+      assert.equal(resolveWebsitePresentation({
+        best_website_url: selected,
+        results: [{ url: candidate, kind: "operator_website", same_location: true,
+          adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+      }), null);
+    }
+  });
+
+  test("requires explicit contact permission from the selected official candidate", () => {
+    const record = {
+      best_website_url: "https://business.example/",
+      results: [{
+        url: "https://business.example/", kind: "operator_site", same_location: true,
+        adjudication: { disposition: "public_evidence" },
+      }, {
+        url: "https://business.example/coverage", kind: "press", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+      }],
+    };
+    assert.deepEqual(resolveWebsitePresentation(record), {
+      url: "https://business.example/", kind: "official", label: "Official website", maySupplyContacts: false,
+    });
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("an explicit selected official contact veto wins over a competing true value", () => {
+    const record = {
+      best_website_url: "https://business.example/",
+      results: [{ url: "https://business.example/", kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: false } }, {
+        url: "https://business.example/", kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+    };
+    assert.equal(resolveWebsitePresentation(record)?.maySupplyContacts, false);
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("an explicit selected-domain rejection vetoes every presentation and Maps fallback", () => {
+    const record = { best_website_url: "https://parmacafe.example/", results: [{
+      url: "https://parmacafe.example/", kind: "operator_site", same_location: true, rejected_reason: "foreign location",
+      adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+    }] };
+    assert.equal(resolveWebsitePresentation(record), null);
+    assert.equal(websitePresentationVetoed(record), true);
   });
 });
 

@@ -18,6 +18,7 @@ test("list API contract preserves lead fields and returns only verified website 
       verdict: { same_location: true },
       results: [{
         url: "https://originalchopshop.com/locations/texas/memorialcity/",
+        kind: "operator_site",
         same_location: true,
         adjudication: { disposition: "public_evidence", may_supply_contacts: true },
       }],

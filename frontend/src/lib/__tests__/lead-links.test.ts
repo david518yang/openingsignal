@@ -6,7 +6,7 @@ import {
   getLeadTopLinks,
 } from "@/lib/lead-links";
 
-test("ranks the resolved official site above kept search results", () => {
+test("ranks a selected, accepted operator site above kept search results", () => {
   const links = getLeadTopLinks({
     evidence: {
       web_research: {
@@ -14,7 +14,13 @@ test("ranks the resolved official site above kept search results", () => {
           { url: "https://whatnow.com/article", title: "Opening soon", relevance_score: 0.7 },
         ],
       },
-      web_presence: { best_website_url: "https://pacificpearlcafe.com/" },
+      web_presence: {
+        best_website_url: "https://pacificpearlcafe.com/",
+        results: [{
+          url: "https://pacificpearlcafe.com/", kind: "operator_site", same_location: true,
+          adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+        }],
+      },
     },
   });
 
@@ -140,13 +146,13 @@ test("an unverified Maps row is not a website source", () => {
   assert.deepEqual(links, []);
 });
 
-test("reads official_website when it is a nested { url } object", () => {
+test("does not promote a bare legacy official_website hint", () => {
   const links = getLeadTopLinks({
     evidence: {
       web_presence: { official_website: { url: "https://nested-official.example/" } },
     },
   });
-  assert.equal(links[0].domain, "nested-official.example");
+  assert.deepEqual(links, []);
 });
 
 test("copies a verified Maps website onto web_presence.official_website", () => {
@@ -172,10 +178,14 @@ test("does not overwrite an existing official website with the Maps copy", () =>
   assert.equal(official?.official_website?.url, "https://official.example/");
 });
 
-test("web_presence official site still outranks the Maps website", () => {
+test("accepted web_presence official site still outranks the Maps website", () => {
   const links = getLeadTopLinks({
     evidence: {
-      web_presence: { best_website_url: "https://official.example/" },
+      web_presence: {
+        best_website_url: "https://official.example/",
+        results: [{ url: "https://official.example/", kind: "operator_site", same_location: true,
+          adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+      },
       google_maps: {
         place_id: "ChIJexample",
         website: "https://maps-copy.example/",
@@ -183,6 +193,40 @@ test("web_presence official site still outranks the Maps website", () => {
     },
   });
   assert.equal(links[0].domain, "official.example");
+});
+
+
+test("does not call a stored Parma press candidate an official top link", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      web_presence: {
+        website_candidates: [{
+          url: "https://www.palmbeachnow.com/parma-palm-beach-opening-fall-2026/",
+          title: "Parma Palm Beach opening fall 2026",
+          from_query: "general",
+          gate_method: "city_distinctive_name",
+        }],
+      },
+    },
+  });
+  assert.deepEqual(links, []);
+});
+
+test("does not use a rejected selected web presence URL to outrank Maps", () => {
+  const links = getLeadTopLinks({
+    evidence: {
+      web_presence: {
+        best_website_url: "https://wrong.example/",
+        results: [{
+          url: "https://wrong.example/", kind: "operator_site", same_location: true,
+          rejected_reason: "foreign location",
+          adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+        }],
+      },
+      google_maps: { place_id: "ChIJexample", website: "https://maps-copy.example/" },
+    },
+  });
+  assert.deepEqual(links.map((link) => link.domain), ["maps-copy.example"]);
 });
 
 test("drops What’s Opening links from the detail-panel top-link row", () => {

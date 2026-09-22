@@ -61,6 +61,7 @@ import {
 } from "@/lib/press-coverage";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
+import { resolveWebsitePresentation, websitePresentationVetoed } from "@/lib/web-presence-resolved";
 import { DetailPanelInstagram } from "./DetailPanelInstagram";
 import { evidenceUrlKey, groupEvidenceSources } from "./evidenceConsolidation";
 import {
@@ -3177,20 +3178,24 @@ function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string
 
 function addWebsiteLink(
   links: Map<string, OnlineEvidenceLink>,
-  value: unknown
+  value: unknown,
+  presentation?: { kind: "official" | "press" | "directory" | "source"; label: string }
 ) {
   const url = normalizeUrl(value);
   if (!url) return;
   const domain = canonicalDomainFromValue(url);
   if (!domain) return;
-  const kind = websiteLinkKind(url);
+  const kind = presentation?.kind === "official" ? "official"
+    : presentation?.kind === "press" ? "press"
+    : presentation ? "community"
+    : websiteLinkKind(url);
   const key = evidenceUrlKey(url);
   if (!key) return;
   if (links.has(key)) return;
   const { icon } = getSourceIconAndDomain(url);
   links.set(key, {
     key,
-    label: websiteLinkLabel(url, kind),
+    label: presentation?.label ?? websiteLinkLabel(url, kind),
     url,
     iconSrc: icon ?? undefined,
     kind,
@@ -3245,24 +3250,21 @@ function collectOnlineWebsiteLinks(
   webResearch: NormalizedWebResearch
 ): OnlineEvidenceLink[] {
   const links = new Map<string, OnlineEvidenceLink>();
-  addWebsiteLink(links, webResearch.website);
 
   for (const record of savedEvidenceRecords(evidence.website)) addWebsiteLink(links, record.url);
   if (typeof evidence.website === "string" && /^https?:\/\//i.test(evidence.website)) addWebsiteLink(links, evidence.website);
-  for (const record of savedEvidenceRecords(evidence.web_research)) {
-    addWebsiteLink(links, normalizeWebResearchRecord(record).website);
-  }
-  for (const record of savedEvidenceRecords(evidence.web_presence)) {
-    addWebsiteLink(links, toRecordValue(record.official_website)?.url);
-    addWebsiteLink(links, record.website_url);
-    addWebsiteLink(links, toRecordValue(record.website)?.url ?? record.website);
-    addWebsiteLink(links, resolvedWebsiteUrl(record));
-    if (typeof record.has_website === "string") addWebsiteLink(links, record.has_website);
+  // Web research and web presence contain the same legacy URL spellings. Both
+  // must pass the selected-record resolver before this panel labels a link
+  // Official, rather than inferring authority from an unfamiliar domain.
+  for (const source of ["web_research", "web_presence"] as const) {
+    for (const record of savedEvidenceRecords(evidence[source])) {
+      const presentation = resolveWebsitePresentation(record);
+      if (presentation) addWebsiteLink(links, presentation.url, presentation);
+    }
   }
 
   return Array.from(links.values());
 }
-
 function collectOnlineSocialLinks(
   evidence: Record<string, unknown>,
   webResearch: NormalizedWebResearch
@@ -6042,23 +6044,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // `has_website` reads like a boolean but the recon pipeline writes the
     // resolved URL into it, so it is the website on ~2,100 rows where every
     // other spelling is absent.
-    const wpHasWebsite =
-      typeof webPresence.has_website === "string" ? webPresence.has_website : null;
+    const wpPresentation = resolveWebsitePresentation(webPresence);
     const mapsWebsite = firstPartyWebsiteFromMapsRecord(
       toRecordValue(evidence.google_maps) ?? {}
     );
-    const wpWebsiteRaw =
-      toRecordValue(webPresence.official_website)?.url ??
-      webPresence.website_url ??
-      webPresence.website ??
-      webPresence.best_website_url ??
-      wpHasWebsite ??
-      // Search-lane fields (`best_website_url` re-checked plus
-      // `website_candidates`) — the card must not stay silent while the
-      // payload holds an already-resolved website.
-      resolvedWebsiteUrl(webPresence) ??
-      mapsWebsite;
-    const wpWebsite = typeof wpWebsiteRaw === "string" && wpWebsiteRaw.includes(".") ? wpWebsiteRaw : null;
+    // A selected press or directory page remains useful source context, but
+    // cannot be rendered as the business website. Bare legacy URL fields are
+    // not enough to make an authority claim, so they stay off this primary row.
+    const wpRejected = websitePresentationVetoed(webPresence);
+    const wpWebsite = wpPresentation?.url ?? (wpRejected ? null : mapsWebsite);
+    const wpWebsiteLabel = wpPresentation?.label ?? (!wpRejected && mapsWebsite ? "Official website" : null);
     // `social_urls_found` (a flat URL list) is the newer shape; `social_media`
     // (a keyed map) is the older one. Normalize the list into the map the card
     // already knows how to render.
@@ -6271,7 +6266,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             />
             {showWebPresenceBasics && websiteWorthShowing && (
               <p className="truncate text-[11px] font-medium text-emerald-800">
-                {wpWebsiteDisplay}
+                {wpWebsiteLabel ? `${wpWebsiteLabel}: ` : ""}{wpWebsiteDisplay}
               </p>
             )}
             {showWebPresenceBasics && hasSocialEntries && (
