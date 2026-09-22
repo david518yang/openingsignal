@@ -1,4 +1,6 @@
 "use client";
+
+import { RetailLeadToggle } from "@/components/shared/RetailLeadToggle";
 import { useMemo, useState, useEffect } from "react";
 import { ChevronDown, X, Filter, Plus } from "lucide-react";
 import { Badge } from "./ui/badge";
@@ -50,6 +52,8 @@ interface ControlPanelProps {
   unlimitedZipcodes?: boolean;
   /** Lifetime set of unique ZIPs the user has ever added (profiles.total_zips). */
   totalZips?: string[];
+  showRetailLeads?: boolean;
+  onShowRetailLeadsChange?: (value: boolean) => void;
   excludeResidential?: boolean;
   onExcludeResidentialChange?: (value: boolean) => void;
   conceptType?: string[];
@@ -353,6 +357,8 @@ export function ControlPanel({
   userEmail,
   unlimitedZipcodes = false,
   totalZips = [],
+  showRetailLeads = false,
+  onShowRetailLeadsChange,
   excludeResidential = true,
   onExcludeResidentialChange,
   conceptType = [],
@@ -545,6 +551,10 @@ export function ControlPanel({
                 </label>
               </div>
 
+              <div className="overflow-hidden rounded-lg border border-border bg-muted/50 p-3">
+                <RetailLeadToggle checked={showRetailLeads} onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)} />
+              </div>
+
               {/* Recently Added Filter Section - Mobile */}
               {recentlyAddedCount > 0 && mostRecentDate && (
                 <div className="overflow-hidden rounded-lg border border-border">
@@ -640,6 +650,10 @@ export function ControlPanel({
                   </p>
                 </div>
               </label>
+            </div>
+
+            <div className="space-y-2 border-t border-border pt-3">
+              <RetailLeadToggle checked={showRetailLeads} onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)} />
             </div>
 
             {/* Recently Added Filter Section */}
