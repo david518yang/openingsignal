@@ -1,20 +1,12 @@
 # Contact identity, ownership evidence, and filters
 
-This PR unifies the frontend contact summaries, the list contact filter, and per-person role/source presentation. It does not scrape new people, certify historical records, mutate production contacts, or unlock paid enrichment. The strategy below is the contract for subsequent backend discovery and reconciliation.
+The frontend uses normalized contact summaries, a single Has Contact quick filter, and per-person role/source presentation. It does not scrape new people, certify historical records, mutate production contacts, or unlock paid enrichment. The strategy below is the contract for subsequent backend discovery and reconciliation.
 
 ## Product contract
 
-| Choice | Qualifies | Does not promise |
-| --- | --- | --- |
-| Has contact | Normalized named person, supported operator organization, or recorded phone/email | Ownership or a reachable owner |
-| Has phone/email | A recorded business or person channel | Deliverability, a personal number, or enrichment success |
-| Owner identified | Named human, explicit owner/co-owner/proprietor role, linked source record, no held/rejected/conflicting status or other-location scope | Legal verification or that an old source is still current |
-| Owner identified in filing | The same owner claim has a filing source identifier and linked record | A phone/email, or that every person on the filing owns the business |
-| Named contact in filing | A named human with a linked filing record, including applicants, agents, managers, and members | Ownership |
+Quick select has one **Has Contact** button on desktop and mobile. It includes a lead when a phone number OR email address is recorded at the business or person level, from any source. A name alone, ownership evidence alone, or an available enrichment action does not qualify. The button combines with other active filters using AND and Clear resets it. Map pins use the same filtered lead IDs.
 
-The contact selector is one mutually exclusive choice, combined with status, territory, search, and other filters using AND. Each count ignores the current contact choice and includes the other active filters. Counts explicitly describe **loaded leads**; the list's existing pagination loads more records and counts update. Map pins use the same filtered IDs. Clear resets the selector. Missing data never creates an owner match.
-
-Web-enriched contacts must remain in Has contact / Has phone/email even if no owner appears in a filing. An enrichment button is a capability, not evidence that a contact exists. Existing per-user enrichment access controls remain authoritative; this PR does not join private provider results into the shared list.
+The previous multi-option Contacts dropdown and its counts are removed. Ownership and filing provenance remain available in the contact summaries and per-person source display, without separate quick-select options. Existing enrichment access controls remain authoritative; this change does not expose private provider results in the shared list.
 
 ## Discovery order
 

@@ -83,3 +83,16 @@ test("other-location owners and mixed legacy source kinds stay conservative", ()
 test("record-specific hash routes remain usable name and role sources", () => {
   assert.equal(contactQuality({people:[{...filingAgent, role:"Owner", source_url:"https://state.example/#/filing/42"}]}).ownerFromFiling,true);
 });
+
+
+test("Has Contact quick select requires a channel, never a name or filing alone", () => {
+  for (const people of [[webOwner], [filingAgent], [{...filingAgent, role:"Owner"}]]) {
+    assert.equal(contactQuality({people}).hasPhoneEmail, false);
+  }
+  for (const input of [
+    {phone_numbers:["4155551212"]},
+    {emails:[{address:"hello@example.com"}]},
+    {people:[{...webOwner, email:"maya@example.com"}]},
+    {people:[{...filingAgent, phone_number:"4155551212"}]},
+  ]) assert.equal(contactQuality(input).hasPhoneEmail, true);
+});
