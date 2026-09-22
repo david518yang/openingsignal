@@ -216,6 +216,33 @@ describe("resolveWebsitePresentation", () => {
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
   });
 
+  test("vetoes an explicit nested verdict before Maps or contact authority", () => {
+    const record = {
+      best_website_url: "https://business.example/",
+      verdict: { same_location: false, customer_ready: false },
+      results: [{ url: "https://business.example/", kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
+    };
+    assert.equal(websitePresentationVetoed(record), true);
+    assert.equal(resolveWebsitePresentation(record), null);
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
+  test("preserves meaningful query and hash identity while ignoring tracking parameters", () => {
+    const base = {
+      best_website_url: "https://operator.example/location?store=42&utm_source=search#menu",
+      results: [{
+        url: "https://operator.example/location?store=42&utm_campaign=launch#menu",
+        kind: "operator_website", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+      }],
+    };
+    assert.equal(resolveWebsitePresentation(base)?.kind, "official");
+    assert.equal(resolveWebsitePresentation({ ...base, results: [{
+      ...base.results[0], url: "https://operator.example/location?store=99#menu",
+    }] }), null);
+  });
+
   test("requires the selected location path, not another branch on the same operator site", () => {
     const record = {
       best_website_url: "https://operator.example/locations/palm-beach",

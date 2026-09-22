@@ -3178,20 +3178,24 @@ function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string
 
 function addWebsiteLink(
   links: Map<string, OnlineEvidenceLink>,
-  value: unknown
+  value: unknown,
+  presentation?: { kind: "official" | "press" | "directory" | "source"; label: string }
 ) {
   const url = normalizeUrl(value);
   if (!url) return;
   const domain = canonicalDomainFromValue(url);
   if (!domain) return;
-  const kind = websiteLinkKind(url);
+  const kind = presentation?.kind === "official" ? "official"
+    : presentation?.kind === "press" ? "press"
+    : presentation ? "community"
+    : websiteLinkKind(url);
   const key = evidenceUrlKey(url);
   if (!key) return;
   if (links.has(key)) return;
   const { icon } = getSourceIconAndDomain(url);
   links.set(key, {
     key,
-    label: websiteLinkLabel(url, kind),
+    label: presentation?.label ?? websiteLinkLabel(url, kind),
     url,
     iconSrc: icon ?? undefined,
     kind,
@@ -3254,11 +3258,11 @@ function collectOnlineWebsiteLinks(
     addWebsiteLink(links, normalizeWebResearchRecord(record).website);
   }
   for (const record of savedEvidenceRecords(evidence.web_presence)) {
-    addWebsiteLink(links, toRecordValue(record.official_website)?.url);
-    addWebsiteLink(links, record.website_url);
-    addWebsiteLink(links, toRecordValue(record.website)?.url ?? record.website);
-    addWebsiteLink(links, resolvedWebsiteUrl(record));
-    if (typeof record.has_website === "string") addWebsiteLink(links, record.has_website);
+    // Legacy fields may contain a publisher or a different branch. The shared
+    // resolver accepts only the selected URL's own location evidence and
+    // carries its honest source label through this older evidence panel too.
+    const presentation = resolveWebsitePresentation(record);
+    if (presentation) addWebsiteLink(links, presentation.url, presentation);
   }
 
   return Array.from(links.values());

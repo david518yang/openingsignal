@@ -15,7 +15,7 @@ import {
   normalizeHandle,
   profileUrlFromHandle,
 } from "@/lib/social-links";
-import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
+import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl } from "@/lib/website-source";
 import { savedEvidenceRecords } from "@/lib/saved-evidence";
 
 export interface ResolvedInstagramProfile {
@@ -87,41 +87,24 @@ function selectedUrlMatchesCandidate(candidate: Record<string, unknown>, selecte
   if (!selectedUrl || !candidateUrl) return false;
   if (urlDomain(selectedUrl.toString()) !== urlDomain(candidateUrl.toString())) return false;
   // A selected homepage is a canonical site identity; a selected location page
-  // must be backed by that exact location page, not another branch on the site.
-  return selectedUrl.pathname === "/" || selectedUrl.pathname === candidateUrl.pathname;
-}
-
-const NON_FIRST_PARTY_HOSTS = [
-  "wanderlog.com", "loopnet.com", "crexi.com", "cityfeet.com", "costar.com",
-  "showcase.com", "yelp.com", "tripadvisor.com", "redfin.com", "zillow.com",
-  "realtor.com", "trulia.com", "homes.com", "google.com", "maps.google.com",
-];
-
-function isFirstPartyWebsiteUrl(url: string): boolean {
-  const domain = urlDomain(url);
-  return Boolean(domain) && !NON_FIRST_PARTY_HOSTS.some(
-    (host) => domain === host || domain?.endsWith(`.${host}`)
-  );
-}
-
-function websiteUrlFromValue(value: unknown): string | null {
-  const direct = normalizedUrl(value);
-  if (direct) return direct.toString();
-  const record = asRecord(value);
-  if (!record) return null;
-  return websiteUrlFromValue(record.url) ?? websiteUrlFromValue(record.website) ??
-    websiteUrlFromValue(record.website_url) ?? websiteUrlFromValue(record.href);
-}
-
-function firstPartyWebsiteFromMapsRecord(record: Record<string, unknown>): string | null {
-  if (!hasVerifiedGoogleMapsPlace(record)) return null;
-  const website = websiteUrlFromValue(record.website) ?? websiteUrlFromValue(record.website_url);
-  return website && isFirstPartyWebsiteUrl(website) ? website : null;
+  // must retain its meaningful path, query identifiers, and hash route.
+  if (selectedUrl.pathname === "/") return true;
+  const meaningfulParams = (url: URL) => Array.from(url.searchParams.entries())
+    .filter(([key]) => !/^utm_/i.test(key) && !/^(fbclid|gclid)$/i.test(key))
+    .sort(([a], [b]) => a.localeCompare(b));
+  return selectedUrl.pathname === candidateUrl.pathname &&
+    JSON.stringify(meaningfulParams(selectedUrl)) === JSON.stringify(meaningfulParams(candidateUrl)) &&
+    selectedUrl.hash === candidateUrl.hash;
 }
 
 function rejectedOrForeign(record: Record<string, unknown>): boolean {
+  const verdict = asRecord(record.verdict);
+  const adjudication = asRecord(record.adjudication);
+  const disposition = String(adjudication?.disposition ?? "").toLowerCase();
   return record.found === false || record.accepted === false ||
     record.same_location === false || record.is_same_location === false ||
+    verdict?.same_location === false || verdict?.customer_ready === false ||
+    /reject|hold|quarantine|private/.test(disposition) ||
     Boolean(record.rejected_at || record.rejected_reason);
 }
 
@@ -134,7 +117,7 @@ function presentationKind(candidate: Record<string, unknown>): WebsitePresentati
   const kind = String(candidate.kind ?? candidate.source_type ?? candidate.from_query ?? candidate.verification ?? "").toLowerCase();
   if (/press|article|news|media/.test(kind)) return "press";
   if (/directory|listing|tourism|visitor|chamber/.test(kind)) return "directory";
-  if (/operator_site|first_party_website|official_website/.test(kind)) return "official";
+  if (/operator_site|operator_website|first_party_website|official_website/.test(kind)) return "official";
   return "source";
 }
 
