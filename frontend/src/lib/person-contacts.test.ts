@@ -120,3 +120,25 @@ describe("organization contact classification", () => {
     assert.equal(isOrganizationContact(person), false);
   });
 });
+
+  it("rejects blank or contact-text organization rows", () => {
+    const people = collectNormalizedPersonContacts({
+      people: [
+        { name: "", entity_type: "organization", role: "operator" },
+        { name: "hello@example.com", entity_type: "organization", role: "operator" },
+      ],
+    });
+    assert.equal(people.length, 0);
+  });
+
+  it("does not merge an organization with a same-named human", () => {
+    const people = collectNormalizedPersonContacts({
+      people: [
+        { name: "Morgan Stanley", entity_type: "organization", role: "operator" },
+        { name: "Morgan Stanley", role: "owner", source_url: "https://state.example/license/1" },
+      ],
+    });
+    assert.equal(people.length, 2);
+    assert.equal(people.filter(isOrganizationContact).length, 1);
+    assert.equal(people.filter(person => !isOrganizationContact(person))[0].contact_name_quality, "person");
+  });

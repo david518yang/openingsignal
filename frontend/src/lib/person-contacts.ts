@@ -337,13 +337,9 @@ export function normalizePersonContact(
   // the card even when the name is an LLC or a single given name. Empty
   // names and emails-as-names still drop.
   if (issue) {
+    // A stored entity tag never turns a blank value or an email/URL into a card.
+    if (issue === "empty_name" || issue === "contains_contact_text") return null;
     if (!hasOfficialRole && !explicitlyOrganization) return null;
-    if (
-      (issue === "empty_name" || issue === "contains_contact_text") &&
-      !explicitlyOrganization
-    ) {
-      return null;
-    }
   }
 
   const isOrganization = explicitlyOrganization || issue === "entity_name";
@@ -461,7 +457,9 @@ export function normalizePersonContactCandidates(
 
 function contactKey(contact: NormalizedPersonContact): string {
   const normalizedName = contact.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  if (normalizedName !== UNKNOWN_PERSON_NAME.toLowerCase()) return `name:${normalizedName}`;
+  if (normalizedName !== UNKNOWN_PERSON_NAME.toLowerCase()) {
+    return `${isOrganizationContact(contact) ? "organization" : "person"}:${normalizedName}`;
+  }
   const phone = contact.phone?.replace(/\D/g, "");
   if (phone) return `unknown-phone:${phone}`;
   const email = contact.email?.toLowerCase().trim();

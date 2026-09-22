@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
 
-import { createEnrichmentPostHandler } from "./route";
+import { createEnrichmentPostHandler } from "./handler";
 
 function organizationRouteClient() {
   return {
