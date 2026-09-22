@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-09-22T00:56:17.007Z",
+  "generatedAt": "2026-09-22T16:11:57.126Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -5543,6 +5543,56 @@
       ],
       "geoids": [
         "4659020"
+      ]
+    },
+    "sd-south-dakota--sturgis": {
+      "label": "Sturgis",
+      "state": "SD",
+      "level": "territory",
+      "parentId": "sd-south-dakota",
+      "bbox": [
+        -103.564271,
+        44.379055,
+        -103.363197,
+        44.432191
+      ],
+      "mapboxBounds": [
+        [
+          -103.564271,
+          44.379055
+        ],
+        [
+          -103.363197,
+          44.432191
+        ]
+      ],
+      "geoids": [
+        "4662100"
+      ]
+    },
+    "sd-south-dakota--watertown": {
+      "label": "Watertown",
+      "state": "SD",
+      "level": "territory",
+      "parentId": "sd-south-dakota",
+      "bbox": [
+        -97.254772,
+        44.866194,
+        -97.041777,
+        44.953685
+      ],
+      "mapboxBounds": [
+        [
+          -97.254772,
+          44.866194
+        ],
+        [
+          -97.041777,
+          44.953685
+        ]
+      ],
+      "geoids": [
+        "4669300"
       ]
     }
   }
