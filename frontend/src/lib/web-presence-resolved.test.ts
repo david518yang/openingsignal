@@ -181,6 +181,25 @@ describe("resolveWebsitePresentation", () => {
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_research: record } }), "https://parmacafe.example/locations/palm-beach");
   });
 
+  test("keeps the stored Curry & Grill directory-only recon off the website path", () => {
+    // Prod source=web_presence, Curry & Grill Indian Cuisine, evidence
+    // 528b18ad-b64d-4270-98e3-bd1ce25c16ae, reviewed 2026-09-22. The
+    // Visit Shenandoah directory is operation evidence, not an operator URL.
+    const record = {
+      recon: {
+        reasoning: "Review on Facebook and official Visit Shenandoah directory listing confirm restaurant is open and serving customers at this address.",
+        has_website: null,
+        is_same_location: true,
+        address_confirmed: true,
+      },
+      maps_found: false,
+      has_website: null,
+      web_results_count: 2,
+    };
+    assert.equal(resolveWebsitePresentation(record), null);
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
+  });
+
   test("keeps the stored Parma press-candidate shape off the official path", () => {
     // Prod source=web_presence, Parma Palm Beach, reviewed 2026-09-22:
     // no scored best URL; the retained candidate is a palmbeachnow article
