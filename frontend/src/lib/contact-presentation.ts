@@ -2,7 +2,7 @@ import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
 import type { ContactSource } from "@/lib/contact-attribution";
 
 const unspecified = /^(unknown(?: contact| person)?|contact(?: type unknown)?|business|agent|n\/?a|none|unassigned)$/i;
-const externalRole = /\b(city|county|municipal|planner|planning|plan review|permit|applicant|licensed professional|consultant|contractor|architect|engineer|landlord|property owner|registered agent|filing agent|filing contact)\b/i;
+const externalRole = /\b(city|county|municipal|planner|planning|plan review|permit|applicant|licensed professional|consultant|contractor|architect|engineer|landlord|property owner|development partner|project partner|registered agent|filing agent|filing contact)\b/i;
 const uncertainRole = /\b(likely|inferred|possible|potential|unverified|suspected)\b/i;
 
 /** Role labels describe the evidence; they never infer ownership from a filing. */
