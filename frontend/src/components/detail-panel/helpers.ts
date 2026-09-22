@@ -2,12 +2,14 @@ import type { ContactSource } from "@/lib/contact-attribution";
 import type { RestaurantPhoneNumber, RestaurantEmail } from "@/lib/restaurant-contacts";
 import { articleHostFromUrl, faviconUrlForHost } from "@/lib/article-source";
 import {
+  type PersonRoleEvidence,
   collectNormalizedPersonContacts,
   normalizePersonContact,
 } from "@/lib/person-contacts";
 import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
 
 export interface Person {
+  role_evidence?: PersonRoleEvidence[];
   name: string;
   attribution_sources?: ContactSource[];
   phone_numbers?: RestaurantPhoneNumber[];
