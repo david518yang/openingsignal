@@ -15,6 +15,7 @@ import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { isPrivatePressUrl } from "@/lib/private-press";
 import { isWhatsOpeningUrl } from "@/lib/whatsopening-source";
+import { resolveWebsitePresentation } from "@/lib/web-presence-resolved";
 
 export interface LeadLink {
   url: string;
@@ -186,17 +187,18 @@ export function getLeadTopLinks(
     }
 
     if (base === "web_presence") {
-      const official =
-        websiteUrlFromValue(record.best_website_url) ??
-        websiteUrlFromValue(record.official_website) ??
-        websiteUrlFromValue(record.website_url) ??
-        websiteUrlFromValue(record.website) ??
-        (typeof record.has_website === "string"
-          ? normalizeUrl(record.has_website)
-          : null);
-      if (official) {
-        // The resolved official site outranks anything the search pass kept.
-        candidates.push({ url: official, title: null, score: 1 });
+      // The stored `official_website` field is a legacy hint. Its selected URL
+      // must have its own accepted operator-site observation before the top
+      // row calls it official; a same-domain article or another branch cannot
+      // supply that authority.
+      const presentation = resolveWebsitePresentation(record);
+      if (presentation) {
+        candidates.push({
+          url: presentation.url,
+          title: presentation.kind === "official" ? "Official website" : presentation.label,
+          score: presentation.kind === "official" ? 1 : 0.72,
+          detail: presentation.label,
+        });
       }
     }
 

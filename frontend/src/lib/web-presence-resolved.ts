@@ -15,10 +15,7 @@ import {
   normalizeHandle,
   profileUrlFromHandle,
 } from "@/lib/social-links";
-import {
-  firstPartyWebsiteFromMapsRecord,
-  isFirstPartyWebsiteUrl,
-} from "@/lib/lead-links";
+import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { savedEvidenceRecords } from "@/lib/saved-evidence";
 
 export interface ResolvedInstagramProfile {
@@ -74,84 +71,63 @@ function urlDomain(value: unknown): string | null {
   }
 }
 
+function normalizedUrl(value: unknown): URL | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function selectedUrlMatchesCandidate(candidate: Record<string, unknown>, selected: string): boolean {
+  const selectedUrl = normalizedUrl(selected);
+  const candidateUrl = normalizedUrl(candidate.url ?? candidate.website ?? candidate.website_url);
+  if (!selectedUrl || !candidateUrl) return false;
+  if (urlDomain(selectedUrl.toString()) !== urlDomain(candidateUrl.toString())) return false;
+  // A selected homepage is a canonical site identity; a selected location page
+  // must be backed by that exact location page, not another branch on the site.
+  return selectedUrl.pathname === "/" || selectedUrl.pathname === candidateUrl.pathname;
+}
+
+const NON_FIRST_PARTY_HOSTS = [
+  "wanderlog.com", "loopnet.com", "crexi.com", "cityfeet.com", "costar.com",
+  "showcase.com", "yelp.com", "tripadvisor.com", "redfin.com", "zillow.com",
+  "realtor.com", "trulia.com", "homes.com", "google.com", "maps.google.com",
+];
+
+function isFirstPartyWebsiteUrl(url: string): boolean {
+  const domain = urlDomain(url);
+  return Boolean(domain) && !NON_FIRST_PARTY_HOSTS.some(
+    (host) => domain === host || domain?.endsWith(`.${host}`)
+  );
+}
+
+function websiteUrlFromValue(value: unknown): string | null {
+  const direct = normalizedUrl(value);
+  if (direct) return direct.toString();
+  const record = asRecord(value);
+  if (!record) return null;
+  return websiteUrlFromValue(record.url) ?? websiteUrlFromValue(record.website) ??
+    websiteUrlFromValue(record.website_url) ?? websiteUrlFromValue(record.href);
+}
+
+function firstPartyWebsiteFromMapsRecord(record: Record<string, unknown>): string | null {
+  if (!hasVerifiedGoogleMapsPlace(record)) return null;
+  const website = websiteUrlFromValue(record.website) ?? websiteUrlFromValue(record.website_url);
+  return website && isFirstPartyWebsiteUrl(website) ? website : null;
+}
+
 function rejectedOrForeign(record: Record<string, unknown>): boolean {
   return record.found === false || record.accepted === false ||
     record.same_location === false || record.is_same_location === false ||
     Boolean(record.rejected_at || record.rejected_reason);
 }
 
-function candidateSupportsSelectedWebsite(
-  candidate: Record<string, unknown>,
-  selectedDomain: string,
-): "supported" | "rejected" | "unrelated" {
-  const candidateDomain = urlDomain(candidate.url ?? candidate.website ?? candidate.website_url);
-  if (candidateDomain !== selectedDomain) return "unrelated";
-  if (rejectedOrForeign(candidate)) return "rejected";
+function candidateIsAcceptedLocation(candidate: Record<string, unknown>): boolean {
   const adjudication = asRecord(candidate.adjudication);
-  if (adjudication?.disposition !== "public_evidence" || adjudication?.may_supply_contacts === false) {
-    return "rejected";
-  }
-  return candidate.same_location === true ? "supported" : "rejected";
-}
-
-function supportsLeadLocation(record: Record<string, unknown>, selectedUrl: string): boolean {
-  if (
-    rejectedOrForeign(record) ||
-    record.revoked_at
-  ) {
-    return false;
-  }
-
-  const verdict = asRecord(record.verdict);
-  if (verdict?.same_location === false || verdict?.customer_ready === false) {
-    return false;
-  }
-  const selectedDomain = urlDomain(selectedUrl);
-  if (!selectedDomain) return false;
-
-  const recon = asRecord(record.recon);
-  const reconDomain = urlDomain(recon?.has_website);
-  let matchedCandidate = false;
-  if (reconDomain === selectedDomain) {
-    if (recon?.is_same_location !== true || recon?.address_confirmed !== true) return false;
-    matchedCandidate = true;
-  }
-
-  // Scan every observation for the selected domain even when recon is
-  // positive: a later explicit rejection or contact veto is authoritative.
-  for (const result of Array.isArray(record.results) ? record.results : []) {
-    const candidate = asRecord(result);
-    if (!candidate) continue;
-    const status = candidateSupportsSelectedWebsite(candidate, selectedDomain);
-    if (status === "rejected") return false;
-    if (status === "supported") matchedCandidate = true;
-  }
-  for (const candidateValue of Array.isArray(record.website_candidates) ? record.website_candidates : []) {
-    const candidate = asRecord(candidateValue);
-    if (!candidate) continue;
-    const status = candidateSupportsSelectedWebsite(candidate, selectedDomain);
-    if (status === "rejected") return false;
-    if (status === "supported") matchedCandidate = true;
-  }
-  // A record/verdict-wide true is deliberately insufficient: the URL itself
-  // must be the accepted same-location candidate, not a sibling article.
-  return matchedCandidate;
-}
-
-export type WebsitePresentationKind = "official" | "press" | "directory" | "source";
-export type WebsitePresentation = {
-  url: string;
-  kind: WebsitePresentationKind;
-  label: string;
-  maySupplyContacts: boolean;
-};
-
-function matchingWebsiteCandidates(record: Record<string, unknown>, selectedDomain: string) {
-  return [record.results, record.website_candidates, record.links, record.sources]
-    .flatMap((value) => Array.isArray(value) ? value : [])
-    .map(asRecord)
-    .filter((candidate): candidate is Record<string, unknown> => Boolean(candidate))
-    .filter((candidate) => urlDomain(candidate.url ?? candidate.website ?? candidate.website_url) === selectedDomain);
+  return candidate.same_location === true && adjudication?.disposition === "public_evidence";
 }
 
 function presentationKind(candidate: Record<string, unknown>): WebsitePresentationKind {
@@ -162,31 +138,81 @@ function presentationKind(candidate: Record<string, unknown>): WebsitePresentati
   return "source";
 }
 
+function allWebsiteCandidates(record: Record<string, unknown>): Record<string, unknown>[] {
+  return [record.results, record.website_candidates, record.links, record.sources]
+    .flatMap((value) => Array.isArray(value) ? value : [])
+    .map(asRecord)
+    .filter((candidate): candidate is Record<string, unknown> => Boolean(candidate));
+}
+
+/** Explicit rejection of the selected URL takes precedence over Maps fallback. */
+export function websitePresentationVetoed(record: Record<string, unknown>): boolean {
+  if (rejectedOrForeign(record) || record.revoked_at) return true;
+  const selected = resolvedWebsiteUrl(record);
+  if (!selected) return false;
+  return allWebsiteCandidates(record).some(
+    (candidate) => selectedUrlMatchesCandidate(candidate, selected) && rejectedOrForeign(candidate)
+  );
+}
+
+function supportsLeadLocation(record: Record<string, unknown>, selectedUrl: string): boolean {
+  if (websitePresentationVetoed(record)) return false;
+  const selectedDomain = urlDomain(selectedUrl);
+  if (!selectedDomain) return false;
+  let supported = false;
+  const recon = asRecord(record.recon);
+  if (
+    urlDomain(recon?.has_website) === selectedDomain &&
+    selectedUrlMatchesCandidate({ url: recon?.has_website }, selectedUrl) &&
+    recon?.is_same_location === true &&
+    recon?.address_confirmed === true
+  ) {
+    supported = true;
+  }
+  for (const candidate of allWebsiteCandidates(record)) {
+    if (!selectedUrlMatchesCandidate(candidate, selectedUrl)) continue;
+    if (candidateIsAcceptedLocation(candidate)) supported = true;
+  }
+  return supported;
+}
+
+export type WebsitePresentationKind = "official" | "press" | "directory" | "source";
+export type WebsitePresentation = {
+  url: string;
+  kind: WebsitePresentationKind;
+  label: string;
+  maySupplyContacts: boolean;
+};
+
 /**
  * A same-location source can be useful press or directory evidence without
  * being the business site. Only an explicitly verified operator-site candidate
  * receives the official label or contact authority.
  */
 export function resolveWebsitePresentation(record: Record<string, unknown>): WebsitePresentation | null {
-  if (rejectedOrForeign(record) || record.revoked_at) return null;
+  if (websitePresentationVetoed(record)) return null;
   const selected = resolvedWebsiteUrl(record);
-  const selectedDomain = urlDomain(selected);
-  if (!selected || !selectedDomain) return null;
-  const candidates = matchingWebsiteCandidates(record, selectedDomain);
-  if (candidates.some(rejectedOrForeign)) return null;
-  const accepted = candidates.filter((candidate) => {
-    const adjudication = asRecord(candidate.adjudication);
-    return candidate.same_location === true && adjudication?.disposition === "public_evidence";
-  });
+  if (!selected) return null;
+  const selectedCandidates = allWebsiteCandidates(record).filter(
+    (candidate) => selectedUrlMatchesCandidate(candidate, selected)
+  );
+  const accepted = selectedCandidates.filter(candidateIsAcceptedLocation);
   if (!accepted.length) return null;
-  const kind = accepted.some((candidate) => presentationKind(candidate) === "official") && isFirstPartyWebsiteUrl(selected)
-    ? "official"
-    : accepted.some((candidate) => presentationKind(candidate) === "press")
-      ? "press"
-      : accepted.some((candidate) => presentationKind(candidate) === "directory")
-        ? "directory"
-        : "source";
-  const maySupplyContacts = kind === "official" && accepted.some((candidate) => asRecord(candidate.adjudication)?.may_supply_contacts !== false);
+
+  // A selected URL's own result is authoritative. A same-domain record for a
+  // different location cannot make a location-page URL official.
+  const official = accepted.filter(
+    (candidate) => presentationKind(candidate) === "official" && isFirstPartyWebsiteUrl(selected)
+  );
+  const kind = official.length ? "official"
+    : accepted.some((candidate) => presentationKind(candidate) === "press") ? "press"
+    : accepted.some((candidate) => presentationKind(candidate) === "directory") ? "directory"
+    : "source";
+  // Missing contact permission is not permission. Press and directories stay
+  // useful visible sources regardless of whether they may supply contacts.
+  const maySupplyContacts = official.some(
+    (candidate) => asRecord(candidate.adjudication)?.may_supply_contacts === true
+  );
   const label = kind === "official" ? "Official website" : kind === "press" ? "Press article" : kind === "directory" ? "Directory or tourism listing" : "Source page";
   return { url: selected, kind, label, maySupplyContacts };
 }

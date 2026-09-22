@@ -61,7 +61,7 @@ import {
 } from "@/lib/press-coverage";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
-import { resolveWebsitePresentation } from "@/lib/web-presence-resolved";
+import { resolveWebsitePresentation, websitePresentationVetoed } from "@/lib/web-presence-resolved";
 import { DetailPanelInstagram } from "./DetailPanelInstagram";
 import { evidenceUrlKey, groupEvidenceSources } from "./evidenceConsolidation";
 import {
@@ -6050,8 +6050,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // A selected press or directory page remains useful source context, but
     // cannot be rendered as the business website. Bare legacy URL fields are
     // not enough to make an authority claim, so they stay off this primary row.
-    const wpWebsite = wpPresentation?.url ?? mapsWebsite;
-    const wpWebsiteLabel = wpPresentation?.label ?? (mapsWebsite ? "Official website" : null);
+    const wpRejected = websitePresentationVetoed(webPresence);
+    const wpWebsite = wpPresentation?.url ?? (wpRejected ? null : mapsWebsite);
+    const wpWebsiteLabel = wpPresentation?.label ?? (!wpRejected && mapsWebsite ? "Official website" : null);
     // `social_urls_found` (a flat URL list) is the newer shape; `social_media`
     // (a keyed map) is the older one. Normalize the list into the map the card
     // already knows how to render.
