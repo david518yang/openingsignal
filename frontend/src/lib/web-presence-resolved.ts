@@ -138,6 +138,59 @@ function supportsLeadLocation(record: Record<string, unknown>, selectedUrl: stri
   return matchedCandidate;
 }
 
+export type WebsitePresentationKind = "official" | "press" | "directory" | "source";
+export type WebsitePresentation = {
+  url: string;
+  kind: WebsitePresentationKind;
+  label: string;
+  maySupplyContacts: boolean;
+};
+
+function matchingWebsiteCandidates(record: Record<string, unknown>, selectedDomain: string) {
+  return [record.results, record.website_candidates, record.links, record.sources]
+    .flatMap((value) => Array.isArray(value) ? value : [])
+    .map(asRecord)
+    .filter((candidate): candidate is Record<string, unknown> => Boolean(candidate))
+    .filter((candidate) => urlDomain(candidate.url ?? candidate.website ?? candidate.website_url) === selectedDomain);
+}
+
+function presentationKind(candidate: Record<string, unknown>): WebsitePresentationKind {
+  const kind = String(candidate.kind ?? candidate.source_type ?? candidate.from_query ?? candidate.verification ?? "").toLowerCase();
+  if (/press|article|news|media/.test(kind)) return "press";
+  if (/directory|listing|tourism|visitor|chamber/.test(kind)) return "directory";
+  if (/operator_site|first_party_website|official_website/.test(kind)) return "official";
+  return "source";
+}
+
+/**
+ * A same-location source can be useful press or directory evidence without
+ * being the business site. Only an explicitly verified operator-site candidate
+ * receives the official label or contact authority.
+ */
+export function resolveWebsitePresentation(record: Record<string, unknown>): WebsitePresentation | null {
+  if (rejectedOrForeign(record) || record.revoked_at) return null;
+  const selected = resolvedWebsiteUrl(record);
+  const selectedDomain = urlDomain(selected);
+  if (!selected || !selectedDomain) return null;
+  const candidates = matchingWebsiteCandidates(record, selectedDomain);
+  if (candidates.some(rejectedOrForeign)) return null;
+  const accepted = candidates.filter((candidate) => {
+    const adjudication = asRecord(candidate.adjudication);
+    return candidate.same_location === true && adjudication?.disposition === "public_evidence";
+  });
+  if (!accepted.length) return null;
+  const kind = accepted.some((candidate) => presentationKind(candidate) === "official") && isFirstPartyWebsiteUrl(selected)
+    ? "official"
+    : accepted.some((candidate) => presentationKind(candidate) === "press")
+      ? "press"
+      : accepted.some((candidate) => presentationKind(candidate) === "directory")
+        ? "directory"
+        : "source";
+  const maySupplyContacts = kind === "official" && accepted.some((candidate) => asRecord(candidate.adjudication)?.may_supply_contacts !== false);
+  const label = kind === "official" ? "Official website" : kind === "press" ? "Press article" : kind === "directory" ? "Directory or tourism listing" : "Source page";
+  return { url: selected, kind, label, maySupplyContacts };
+}
+
 /**
  * Canonical first-party website suitable for a contact-origin label.
  *
@@ -160,15 +213,8 @@ export function resolveVerifiedLeadWebsite(restaurant: {
     for (const record of savedEvidenceRecords(evidence[source])) {
       const url = resolvedWebsiteUrl(record);
       if (!url) continue;
-      try {
-        const parsed = new URL(url);
-        if ((parsed.protocol === "http:" || parsed.protocol === "https:") &&
-          supportsLeadLocation(record, parsed.href) && isFirstPartyWebsiteUrl(parsed.href)) {
-          return parsed.href;
-        }
-      } catch {
-        // A resolved field without a usable HTTP URL is not contact provenance.
-      }
+      const presentation = resolveWebsitePresentation(record);
+      if (presentation?.kind === "official" && presentation.maySupplyContacts) return presentation.url;
     }
   }
   return null;

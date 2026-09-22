@@ -61,6 +61,7 @@ import {
 } from "@/lib/press-coverage";
 import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brands";
 import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
+import { resolveWebsitePresentation } from "@/lib/web-presence-resolved";
 import { DetailPanelInstagram } from "./DetailPanelInstagram";
 import { evidenceUrlKey, groupEvidenceSources } from "./evidenceConsolidation";
 import {
@@ -6042,23 +6043,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // `has_website` reads like a boolean but the recon pipeline writes the
     // resolved URL into it, so it is the website on ~2,100 rows where every
     // other spelling is absent.
-    const wpHasWebsite =
-      typeof webPresence.has_website === "string" ? webPresence.has_website : null;
+    const wpPresentation = resolveWebsitePresentation(webPresence);
     const mapsWebsite = firstPartyWebsiteFromMapsRecord(
       toRecordValue(evidence.google_maps) ?? {}
     );
-    const wpWebsiteRaw =
-      toRecordValue(webPresence.official_website)?.url ??
-      webPresence.website_url ??
-      webPresence.website ??
-      webPresence.best_website_url ??
-      wpHasWebsite ??
-      // Search-lane fields (`best_website_url` re-checked plus
-      // `website_candidates`) — the card must not stay silent while the
-      // payload holds an already-resolved website.
-      resolvedWebsiteUrl(webPresence) ??
-      mapsWebsite;
-    const wpWebsite = typeof wpWebsiteRaw === "string" && wpWebsiteRaw.includes(".") ? wpWebsiteRaw : null;
+    // A selected press or directory page remains useful source context, but
+    // cannot be rendered as the business website. Bare legacy URL fields are
+    // not enough to make an authority claim, so they stay off this primary row.
+    const wpWebsite = wpPresentation?.url ?? mapsWebsite;
+    const wpWebsiteLabel = wpPresentation?.label ?? (mapsWebsite ? "Official website" : null);
     // `social_urls_found` (a flat URL list) is the newer shape; `social_media`
     // (a keyed map) is the older one. Normalize the list into the map the card
     // already knows how to render.
@@ -6271,7 +6264,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             />
             {showWebPresenceBasics && websiteWorthShowing && (
               <p className="truncate text-[11px] font-medium text-emerald-800">
-                {wpWebsiteDisplay}
+                {wpWebsiteLabel ? `${wpWebsiteLabel}: ` : ""}{wpWebsiteDisplay}
               </p>
             )}
             {showWebPresenceBasics && hasSocialEntries && (

@@ -6,6 +6,7 @@ import {
   resolveVerifiedLeadWebsite,
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
+  resolveWebsitePresentation,
 } from "@/lib/web-presence-resolved";
 
 /**
@@ -63,6 +64,7 @@ describe("resolveVerifiedLeadWebsite", () => {
             verdict: { same_location: true, customer_ready: true },
             results: [{
               url: "https://originalchopshop.com/locations/texas/memorialcity/",
+              kind: "operator_site",
               same_location: true,
               adjudication: { disposition: "public_evidence", may_supply_contacts: true },
             }],
@@ -145,6 +147,44 @@ describe("resolveVerifiedLeadWebsite", () => {
       }),
       null,
     );
+  });
+});
+
+
+describe("resolveWebsitePresentation", () => {
+  test("keeps accepted Parma-style press evidence as an article, never official", () => {
+    const presentation = resolveWebsitePresentation({
+      best_website_url: "https://palmbeachnow.com/parma-opening",
+      results: [{ url: "https://palmbeachnow.com/parma-opening", kind: "press", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: false } }],
+    });
+    assert.deepEqual(presentation, { url: "https://palmbeachnow.com/parma-opening", kind: "press", label: "Press article", maySupplyContacts: false });
+  });
+
+  test("keeps accepted Curry tourism evidence as a directory source", () => {
+    const presentation = resolveWebsitePresentation({
+      best_website_url: "https://visitcurry.example/dining/curry-house",
+      website_candidates: [{ url: "https://visitcurry.example/dining/curry-house", kind: "tourism_listing", same_location: true,
+        adjudication: { disposition: "public_evidence", may_supply_contacts: false } }],
+    });
+    assert.equal(presentation?.kind, "directory");
+    assert.equal(presentation?.label, "Directory or tourism listing");
+  });
+
+  test("requires explicit operator-site verification for an official website", () => {
+    const record = { best_website_url: "https://parmacafe.example/locations/palm-beach", results: [{
+      url: "https://parmacafe.example/locations/palm-beach", kind: "operator_site", same_location: true,
+      adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+    }] };
+    assert.equal(resolveWebsitePresentation(record)?.kind, "official");
+    assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_research: record } }), "https://parmacafe.example/locations/palm-beach");
+  });
+
+  test("an explicit selected-domain rejection vetoes every presentation", () => {
+    assert.equal(resolveWebsitePresentation({ best_website_url: "https://parmacafe.example/", results: [{
+      url: "https://parmacafe.example/", kind: "operator_site", same_location: true, rejected_reason: "foreign location",
+      adjudication: { disposition: "public_evidence", may_supply_contacts: true },
+    }] }), null);
   });
 });
 
