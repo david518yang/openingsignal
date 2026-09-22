@@ -79,7 +79,6 @@ import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { matchesCategoryFilters } from "@/lib/lead-category-filters";
-import { RetailLeadToggle } from "@/components/shared/RetailLeadToggle";
 import { isRetailLead } from "@/lib/lead-kind";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
@@ -1702,6 +1701,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           totalZips={totalZips}
           excludeResidential={excludeResidential}
           onExcludeResidentialChange={setExcludeResidential}
+          showRetailLeads={retailMode}
+          onShowRetailLeadsChange={setRetailMode}
           showMobileFloatingTrigger={false}
         />
 
@@ -1723,7 +1724,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
               />
             ))}
             {contactFilterControl}
-            <RetailLeadToggle checked={retailMode} onCheckedChange={setRetailMode} />
             {sortPills.map(({ value, label, icon, tooltip }) => (
               <FilterChip
                 key={value}
@@ -2101,6 +2101,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       totalZips={totalZips}
                       excludeResidential={excludeResidential}
                       onExcludeResidentialChange={setExcludeResidential}
+                      showRetailLeads={retailMode}
+                      onShowRetailLeadsChange={setRetailMode}
                       showMobileFloatingTrigger={false}
                     />
                   </PopoverContent>
@@ -2123,7 +2125,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                   />
                 ))}
                 {contactFilterControl}
-                <RetailLeadToggle checked={retailMode} onCheckedChange={setRetailMode} />
                 {sortPills.map(({ value, label, icon, tooltip }) => (
                   <FilterChip
                     key={value}

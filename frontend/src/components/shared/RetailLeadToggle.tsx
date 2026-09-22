@@ -7,9 +7,12 @@ export function RetailLeadToggle({ checked, onCheckedChange }: {
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1.5 text-[11px] font-medium text-foreground hover:bg-muted">
-      <Checkbox checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
-      <span>Show retail leads</span>
+    <label className="flex cursor-pointer items-start gap-3">
+      <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
+      <div>
+        <span className="text-sm font-semibold text-foreground">Show retail leads</span>
+        <p className="mt-0.5 text-xs text-muted-foreground">Include retail leads in your selected ZIP codes</p>
+      </div>
     </label>
   );
 }
