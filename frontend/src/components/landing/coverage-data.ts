@@ -30959,6 +30959,19 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        id: "nd-north-dakota--jamestown",
+        name: "Jamestown",
+        zips: [
+          "58401"
+        ],
+        bbox: [
+          -98.772529,
+          46.872169,
+          -98.602993,
+          46.947897
+        ]
+      },
+      {
         id: "nd-north-dakota--lakota",
         name: "Lakota",
         zips: [
@@ -31065,6 +31078,17 @@ export const coverageAreas: CoverageArea[] = [
           47.831722,
           -98.16263,
           48.158663
+        ]
+      },
+      {
+        zip: "58401",
+        lat: 46.881387,
+        lon: -98.768978,
+        bbox: [
+          -99.069181,
+          46.703167,
+          -98.438953,
+          47.082919
         ]
       },
       {

@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-09-22T16:11:57.126Z",
+  "generatedAt": "2026-09-22T23:32:11.761Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -5293,6 +5293,31 @@
       ],
       "geoids": [
         "3832060"
+      ]
+    },
+    "nd-north-dakota--jamestown": {
+      "label": "Jamestown",
+      "state": "ND",
+      "level": "territory",
+      "parentId": "nd-north-dakota",
+      "bbox": [
+        -98.760837,
+        46.877392,
+        -98.614685,
+        46.942674
+      ],
+      "mapboxBounds": [
+        [
+          -98.760837,
+          46.877392
+        ],
+        [
+          -98.614685,
+          46.942674
+        ]
+      ],
+      "geoids": [
+        "3840580"
       ]
     },
     "nd-north-dakota--lakota": {
