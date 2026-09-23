@@ -380,6 +380,13 @@ describe("resolvedInstagramProfile", () => {
 });
 
 describe("resolveLeadInstagram", () => {
+  test("does not show a numeric scraper ID as a profile", () => {
+    assert.equal(resolveLeadInstagram({ instagram_handle: "24130971983184799" }), null);
+    assert.equal(resolvedInstagramProfile({
+      best_instagram_url: "https://instagram.com/24130971983184799/",
+      best_instagram_handle: "24130971983184799",
+    }), null);
+  });
   test("uses the restaurants_prod handle column", () => {
     const profile = resolveLeadInstagram({
       instagram_handle: "bodegabaratl",

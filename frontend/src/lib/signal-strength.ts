@@ -2,7 +2,7 @@ import { Restaurant } from './api';
 import { getGoogleMapsUrl, hasStreetAddress } from './location-quality';
 import {
   extractSocialHandle,
-  normalizeHandle as normalizeSocialHandle,
+  normalizeInstagramHandle as normalizeInstagramSocialHandle,
   socialUrlKind,
 } from './social-links';
 import { isRestaurantOpeningWithinDays } from './opening-estimate';
@@ -176,7 +176,7 @@ function normalizeInstagramHandle(value: unknown): string | null {
     return handle ? `@${handle}` : null;
   }
 
-  const handle = normalizeSocialHandle(trimmed);
+  const handle = normalizeInstagramSocialHandle(trimmed);
   return handle ? `@${handle}` : null;
 }
 
@@ -706,11 +706,15 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
   // than a generic "Found".
   const evidence = restaurant.evidence as Record<string, unknown> | undefined;
   const igCommunityRaw = evidence?.instagram_community_feed;
-  const igCommunity: Record<string, unknown> | null = Array.isArray(igCommunityRaw)
+  const igCommunityCandidate: Record<string, unknown> | null = Array.isArray(igCommunityRaw)
     ? (igCommunityRaw[0] as Record<string, unknown> | undefined) ?? null
     : igCommunityRaw && typeof igCommunityRaw === "object"
       ? (igCommunityRaw as Record<string, unknown>)
       : null;
+  const igCommunity = isString(igCommunityCandidate?.source_handle) &&
+    (igCommunityCandidate.source_handle as string).replace(/^@/, "").toLowerCase() === "whatsnewsfv"
+      ? null
+      : igCommunityCandidate;
   const communitySourceHandle = isString(igCommunity?.source_handle)
     ? `@${(igCommunity!.source_handle as string).replace(/^@/, "")}`
     : null;
@@ -761,7 +765,7 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
   const igKind = igUrl ? socialUrlKind('instagram', igUrl) : 'invalid';
   const explicitHandle =
     isString(instagram.handle) && instagram.handle.trim() !== 'Instagram'
-      ? normalizeSocialHandle(instagram.handle)
+      ? normalizeInstagramSocialHandle(instagram.handle)
       : undefined;
   const igHandle = explicitHandle ?? (igUrl ? extractSocialHandle('instagram', igUrl) : undefined);
   const status = igHandle

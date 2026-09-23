@@ -12,7 +12,7 @@
 
 import {
   extractSocialHandle,
-  normalizeHandle,
+  normalizeInstagramHandle,
   profileUrlFromHandle,
 } from "@/lib/social-links";
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl } from "@/lib/website-source";
@@ -245,7 +245,7 @@ export function resolvedInstagramProfile(
   for (const candidate of candidates) {
     const url = stringOrNull(candidate.url) ?? undefined;
     const handle =
-      extractSocialHandle("instagram", url) ?? normalizeHandle(candidate.handle);
+      extractSocialHandle("instagram", url) ?? normalizeInstagramHandle(candidate.handle);
     if (!handle) continue;
     const profileUrl = profileUrlFromHandle("instagram", handle);
     if (profileUrl) return { url: profileUrl, handle: `@${handle}` };
@@ -259,11 +259,11 @@ export function resolveLeadInstagram(restaurant: {
   instagram_url?: string | null;
   evidence?: unknown;
 }): ResolvedInstagramProfile | null {
-  const handle = restaurant.instagram_handle?.trim().replace(/^@/, "");
+  const handle = normalizeInstagramHandle(restaurant.instagram_handle);
   if (handle) {
     const storedUrl =
       typeof restaurant.instagram_url === "string" &&
-      /^https?:\/\//i.test(restaurant.instagram_url)
+      extractSocialHandle("instagram", restaurant.instagram_url) === handle
         ? restaurant.instagram_url
         : null;
     return {

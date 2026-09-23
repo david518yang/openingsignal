@@ -138,6 +138,21 @@ test("unknown handle never creates an account link or operator attribution", () 
   assert.equal(ig.profileUrl, null);
   assert.equal(ig.relationship, "unspecified");
 });
+
+test("hides WhatsNewsFV evidence and empty numeric Instagram profiles", () => {
+  assert.deepEqual(normalizeInstagramEvidence({
+    source_handle: "whatsnewsfv",
+    post_url: "https://instagram.com/p/ABC123/",
+    caption: "Restaurant mentioned",
+  }), []);
+  assert.deepEqual(normalizeInstagramEvidence({
+    handle: "24130971983184799",
+    profile_url: "https://instagram.com/24130971983184799/",
+    account: { handle: "24130971983184799" },
+    summary: { opening_summary: "No opening information available.", confidence: 0 },
+    normalized: { cards: [{ kind: "ig_official", caption: "No opening information available." }] },
+  }), []);
+});
 test("rejected identity does not render stale normalized cards", () => {
   assert.deepEqual(
     normalizeInstagramEvidence({

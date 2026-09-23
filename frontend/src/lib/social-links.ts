@@ -110,6 +110,12 @@ export function normalizeHandle(value: unknown): string | undefined {
   return bare;
 }
 
+/** Long numeric scraper IDs are not usable Instagram usernames. */
+export function normalizeInstagramHandle(value: unknown): string | undefined {
+  const handle = normalizeHandle(value);
+  return handle && !/^\d{12,}$/.test(handle) ? handle : undefined;
+}
+
 /**
  * Classify a social URL by what it points at. Post/reel/story URLs must
  * never be treated as profiles — their path segment is a content id.
@@ -164,10 +170,12 @@ export function extractSocialHandle(
   if (!first) return undefined;
   if (platform === "yelp") return undefined;
   try {
-    return normalizeHandle(decodeURIComponent(first));
+    return platform === "instagram"
+      ? normalizeInstagramHandle(decodeURIComponent(first))
+      : normalizeHandle(decodeURIComponent(first));
   } catch {
     // Malformed percent-escapes in scraped URLs must not throw.
-    return normalizeHandle(first);
+    return platform === "instagram" ? normalizeInstagramHandle(first) : normalizeHandle(first);
   }
 }
 
@@ -184,7 +192,8 @@ export function socialDisplayLabel(
 ): string {
   const platformLabel = PLATFORM_LABELS[platform];
   const handle =
-    normalizeHandle(explicitHandle) ?? extractSocialHandle(platform, url);
+    (platform === "instagram" ? normalizeInstagramHandle(explicitHandle) : normalizeHandle(explicitHandle)) ??
+    extractSocialHandle(platform, url);
   const kind = socialUrlKind(platform, url);
 
   if (kind === "post" || kind === "story") {
@@ -218,7 +227,7 @@ export function profileUrlFromHandle(
   platform: SocialPlatform,
   handle: string
 ): string | undefined {
-  const bare = normalizeHandle(handle);
+  const bare = platform === "instagram" ? normalizeInstagramHandle(handle) : normalizeHandle(handle);
   if (!bare) return undefined;
   switch (platform) {
     case "instagram":
