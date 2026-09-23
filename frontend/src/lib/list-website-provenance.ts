@@ -1,4 +1,4 @@
-import { resolveVerifiedLeadWebsite } from "@/lib/web-presence-resolved";
+import { resolveVerifiedLeadWebsites } from "@/lib/web-presence-resolved";
 
 /** PostgREST's default maximum response size; keep list hydration complete. */
 export const WEBSITE_EVIDENCE_PAGE_SIZE = 1000;
@@ -20,15 +20,15 @@ export async function collectWebsiteEvidencePages<T>(
   }
 }
 
-/** Add the compact list API field without exposing any evidence payload. */
+/** Add the compact list API fields without exposing any evidence payload. */
 export function withVerifiedWebsiteUrls<T extends { id: string | number }>(
   rows: T[],
   evidenceByLead: Map<string, unknown>,
-): Array<T & { verified_website_url: string | null }> {
-  return rows.map((row) => ({
-    ...row,
-    verified_website_url: resolveVerifiedLeadWebsite({
+): Array<T & { verified_website_url: string | null; verified_website_urls: string[] }> {
+  return rows.map((row) => {
+    const verified_website_urls = resolveVerifiedLeadWebsites({
       evidence: evidenceByLead.get(String(row.id)),
-    }),
-  }));
+    });
+    return { ...row, verified_website_url: verified_website_urls[0] ?? null, verified_website_urls };
+  });
 }

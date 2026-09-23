@@ -1,9 +1,10 @@
 import { contactChannelLabel, contactRolePresentation } from "@/lib/contact-presentation";
 import { attributeContacts } from "@/lib/contact-attribution";
+import { selectLeadPhone, selectedPhoneLabel } from "@/lib/lead-phone-selection";
 import type { PersonRoleEvidence } from "@/lib/person-contacts";
 import { collectNormalizedPersonContacts, isOrganizationContact, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
 
-type Input = { owner_from_filing?: boolean; people?: unknown; phone_numbers?: unknown; emails?: unknown; verified_website_url?: string | null };
+type Input = { owner_from_filing?: boolean; people?: unknown; phone_numbers?: unknown; emails?: unknown; evidence?: unknown; verified_website_url?: string | null; verified_website_urls?: string[] | null };
 export function isDecisionMakerRole(roles: string[]): boolean {
   const text = roles.join(" ").replace(/_/g, " ");
   return !contactRolePresentation(roles).external && !/property|landlord|registered agent|contractor|architect|applicant|likely|inferred|possible|potential|unverified|suspected/i.test(text) && /\b(owner|operator|founder|proprietor|partner)\b/i.test(text);
@@ -68,7 +69,9 @@ export function contactQuality(input: Input) {
   const externalOnly = (channels.length > 0 || namedRoles.length > 0)
     && channels.every(c => contactRolePresentation(c.roles).external)
     && namedRoles.every(role => role.external);
-  const channelLabel = channels.length ? contactChannelLabel(channels[0].kind, channels[0].sources, input.verified_website_url) : "Contact details available";
+  // Label the phone the list card actually shows; any other channel keeps its own provenance.
+  const selectedLabel = selectedPhoneLabel(selectLeadPhone(input, people));
+  const channelLabel = selectedLabel ?? (channels.length ? contactChannelLabel(channels[0].kind, channels[0].sources, input.verified_website_url) : "Contact details available");
   return { hasContact: supportedPeople.length > 0 || organizations.length > 0 || hasDirect, hasPhoneEmail: hasDirect, filingContact, ownerIdentified: owners.length > 0 || ownerFromFiling, ownerFromFiling,
     label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified"
       : supportedPeople.some(p => isOwnershipRole([...(p.roles || []), p.role || ""])) ? "Owner listed · source needed"

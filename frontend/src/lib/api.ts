@@ -149,6 +149,8 @@ export interface Restaurant {
   phone_numbers?: Array<string | PhoneNumberRecord>;
   /** Accepted, same-location canonical website used only for channel provenance. */
   verified_website_url?: string | null;
+  /** Every accepted, same-location operator site; a contact page may live on a second domain. */
+  verified_website_urls?: string[] | null;
   people?: unknown;
   reasoning?: string | null;
   created_at?: string;
