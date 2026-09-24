@@ -51,6 +51,7 @@ export function instagramHandle(value: unknown): string | null {
   const handle = text(value)?.replace(/^@/, "").toLowerCase();
   return handle &&
     /^[a-z0-9._]{1,30}$/.test(handle) &&
+    !/^\d{12,}$/.test(handle) &&
     !new Set([
       "unknown",
       "unverified",
@@ -186,6 +187,7 @@ export function normalizeInstagramEvidence(
       ]
         .map(instagramHandle)
         .find(Boolean) || null;
+    if (handle === "whatsnewsfv") return [];
     const compatibleCards = cards.filter(
       (c) =>
         !instagramHandle(record(c.source).handle) ||
@@ -205,6 +207,7 @@ export function normalizeInstagramEvidence(
       dateLabel: "Analyzed" | "Normalized" = "Analyzed",
     ) {
       const s = text(value);
+      if (s === "No opening information available." || s === "This Instagram account has no visible content or bio.") return;
       if (s && !analyses.some((a) => a.text === s))
         analyses.push({ text: s, date: date(at), dateLabel });
     }

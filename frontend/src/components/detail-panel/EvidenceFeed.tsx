@@ -113,11 +113,13 @@ import {
 import { officialAbcAddressLine, officialAbcFields } from "./officialAbc";
 import { officialCardDate, officialFacts } from "./officialFacts";
 import {
+  resolveLeadInstagram,
   resolvedInstagramProfile,
   resolvedWebsiteUrl,
 } from "@/lib/web-presence-resolved";
 import {
   extractSocialHandle as extractGuardedSocialHandle,
+  normalizeInstagramHandle,
   socialPlatformForUrl,
   socialUrlKind,
 } from "@/lib/social-links";
@@ -3253,6 +3255,11 @@ function addSocialLink(
     }
   }
   if (!url) return;
+  if (
+    normalizedPlatform.includes("instagram") &&
+    getSocialDestinationKind(normalizedPlatform, url) === "profile" &&
+    !normalizeInstagramHandle(extractGuardedSocialHandle("instagram", url))
+  ) return;
 
   const key = canonicalSocialKey(normalizedPlatform, url) ??
     (handle ? `${normalizedPlatform}:${handle.toLowerCase()}` : null);
@@ -7575,7 +7582,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   // The evidence cards already carry post images and captions. Use the account
   // gallery only when there is no richer Instagram evidence to show.
   const showInstagramGallery = instagramGroups.length === 0 && Boolean(
-    restaurant.instagram_handle && restaurant.photos?.some((photo) => photo.public_url && isInstagramPhoto(photo))
+    resolveLeadInstagram(restaurant) && restaurant.photos?.some((photo) => photo.public_url && isInstagramPhoto(photo))
   );
 
   if (cards.length === 0 && !showInstagramGallery) return null;
