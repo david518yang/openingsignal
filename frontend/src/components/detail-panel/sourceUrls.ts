@@ -27,6 +27,7 @@ import {
   isGenericArticleSourceLabel,
 } from "@/lib/article-source";
 import { isPrivatePressUrl } from "@/lib/private-press";
+import { customerSourceUrl } from "@/lib/customer-source-links";
 
 import { evidenceStateName, jurisdictionAllowsUrl } from "@/lib/evidence-jurisdiction";
 
@@ -52,7 +53,7 @@ function resolveAgencyPath(url: string): string {
  * with the evidence; a license number alone cannot establish a public link. */
 export function abcLicenseUrl(license: Json): string | null {
   for (const key of ["source_record_url", "details_url", "detail_url", "url", "source_url", "source_portal_url"]) {
-    const stored = asString(license[key]);
+    const stored = customerSourceUrl(license[key]);
     if (!stored || isPrivatePressUrl(stored) || !jurisdictionAllowsUrl(license, stored)) continue;
     const usable = withHubOmit(stored, license);
     if (usable) return usable;
@@ -86,7 +87,8 @@ function asDigitString(v: unknown): string | null {
 export function googleMapsUrl(record: Json): string | null {
   if (record.found === false || record.found === "false") return null;
   if (asString(record.invalidated_reason)) return null;
-  const stored = asString(record.google_maps_url) ?? asString(record.url) ?? asString(record.maps_url);
+  const stored = [record.google_maps_url, record.url, record.maps_url]
+    .map(customerSourceUrl).find((url): url is string => Boolean(url));
   if (stored) return stored;
   const placeId = asString(record.place_id);
   if (placeId) return `https://www.google.com/maps/place/?q=place_id:${placeId}`;
@@ -102,7 +104,7 @@ export function googleMapsUrl(record: Json): string | null {
 
 /** Yelp — `url` if stored, else build from `slug`. */
 export function yelpListingUrl(record: Json): string | null {
-  const stored = asString(record.url);
+  const stored = customerSourceUrl(record.url);
   if (stored) return stored;
   const slug = asString(record.slug);
   return slug ? `https://www.yelp.com/biz/${encodeURIComponent(slug)}` : null;
@@ -239,13 +241,11 @@ function resolveSourceRecordUrl(source: string, record: Json | null | undefined)
   if (source.split(":")[0] === "abc_licenses") return abcLicenseUrl(record);
 
   // 1) If the record/raw_data carries a self-referential URL field, prefer it.
-  const stored =
-    asString(record.source_record_url) ??
-    asString(record.detail_url) ??
-    asString(record.url) ??
-    asString(record.source_url) ??
-    asString(record.source_portal_url);
-  if (stored && !isPrivatePressUrl(stored) && jurisdictionAllowsUrl(record, resolveAgencyPath(stored))) {
+  for (const candidate of [record.source_record_url, record.detail_url, record.url,
+    record.source_url, record.source_portal_url]) {
+    const stored = asString(candidate);
+    if (!stored || !customerSourceUrl(resolveAgencyPath(stored)) ||
+      isPrivatePressUrl(stored) || !jurisdictionAllowsUrl(record, resolveAgencyPath(stored))) continue;
     const usable = withHubOmit(resolveAgencyPath(stored), record);
     if (usable) return usable;
     // Dead ATC hub, generic MyLicense search, expiring Details GUID, or a
@@ -353,8 +353,9 @@ function resolveSourceRecordUrl(source: string, record: Json | null | undefined)
 export function sourceRecordUrl(source: string, record: Json | null | undefined): string | null {
   if (!record) return null;
   const url = resolveSourceRecordUrl(source, record);
-  if (!url || !jurisdictionAllowsUrl(record, url)) return null;
-  return withHubOmit(url, record);
+  const customerUrl = customerSourceUrl(url);
+  if (!customerUrl || !jurisdictionAllowsUrl(record, customerUrl)) return null;
+  return withHubOmit(customerUrl, record);
 }
 
 /**
@@ -372,7 +373,7 @@ export function resolvedPublicRecordUrl(
   if (primary) return primary;
   for (const extra of extras) {
     const text = asString(extra);
-    if (!text || isPrivatePressUrl(text) || !jurisdictionAllowsUrl(record, resolveAgencyPath(text))) continue;
+    if (!text || !customerSourceUrl(resolveAgencyPath(text)) || isPrivatePressUrl(text) || !jurisdictionAllowsUrl(record, resolveAgencyPath(text))) continue;
     const usable = withHubOmit(resolveAgencyPath(text), record);
     if (usable) return usable;
   }

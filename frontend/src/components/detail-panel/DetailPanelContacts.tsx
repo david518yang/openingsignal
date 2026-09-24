@@ -23,6 +23,7 @@ import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
 import { contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
+import { personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
 import { contactLineLabel } from "@/lib/lead-phone-selection";
 import { isOrganizationContact } from "@/lib/person-contacts";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
@@ -257,6 +258,9 @@ function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]):
 
 function BusinessLineRow({ line, website }: { line: BusinessLine; website?: string | string[] | null }) {
   const role = contactRolePresentation(line.roles);
+  const sources = uniqueDisplaySources(line.sources.map(source => ({
+    label: contactSourceLabel(source), url: source.url,
+  })));
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
       {line.names.length > 0 && (
@@ -273,9 +277,9 @@ function BusinessLineRow({ line, website }: { line: BusinessLine; website?: stri
         "block truncate text-xs text-blue-600 hover:underline",
         line.kind === "phone" && "tabular-nums"
       )}>{line.value}</a>
-      {line.sources.length > 0 ? (
+      {sources.length > 0 ? (
         <div className="mt-1 space-y-0.5">
-          {line.sources.map((source, index) => {
+          {sources.map((source, index) => {
             const host = source.url ? new URL(source.url).hostname : null;
             const icon = host ? iconForDomain(host) ?? faviconUrlForHost(host) : null;
             return (
@@ -288,9 +292,9 @@ function BusinessLineRow({ line, website }: { line: BusinessLine; website?: stri
                 {source.url ? (
                   <a href={source.url} target="_blank" rel="noopener noreferrer"
                     className="truncate underline decoration-gray-300 underline-offset-2 hover:text-gray-700">
-                    {contactSourceLabel(source)}
+                    {source.label}
                   </a>
-                ) : <span className="truncate">{contactSourceLabel(source)}</span>}
+                ) : <span className="truncate">{source.label}</span>}
               </div>
             );
           })}
@@ -604,6 +608,17 @@ export function DetailPanelContacts({
             phone_numbers: [...(mergedPerson.phone_numbers || []), ...(primaryPhone ? [{number: primaryPhone}] : [])],
             emails: [...(mergedPerson.emails || []), ...(primaryEmail ? [{address: primaryEmail}] : [])],
           });
+          const personSources = personDisplaySources(
+            (mergedPerson.attribution_sources || []).map(source => ({ label: contactSourceLabel(source), url: source.url })),
+            personContacts.map(contact => ({
+              kind: contact.kind,
+              sources: contact.sources.map(source => ({ label: contactSourceLabel(source), url: source.url })),
+            })),
+            (mergedPerson.role_evidence || []).map(claim => ({
+              field: `${contactRolePresentation(claim.roles).label || "Role"} role`,
+              sources: claim.sources.map(source => ({ label: contactSourceLabel(source), url: source.url })),
+            })),
+          );
           const confidence = typeof mergedPerson.confidence === "number" ? mergedPerson.confidence : undefined;
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
@@ -715,26 +730,15 @@ export function DetailPanelContacts({
                       {mergedPerson.role_evidence.map((claim, index) => (
                         <div key={index}>
                           <span className="font-medium">{contactRolePresentation(claim.roles).label || "Role not recorded"}</span>
-                          <span> · {claim.source_kind === "filing" ? "Filing" : claim.source_kind === "web" ? "Web" : "Source"}: </span>
-                          {claim.sources.some(source => source.url) ? claim.sources.filter(source => source.url).map((source, sourceIndex) => (
-                            <a key={sourceIndex} href={source.url!} target="_blank" rel="noopener noreferrer" className="mr-1 inline-block max-w-full truncate align-bottom underline underline-offset-2">{contactSourceLabel(source) || new URL(source.url!).hostname}</a>
-                          )) : <span>supporting record not linked</span>}
+                          <span> · {claim.source_kind === "filing" ? "Filing" : claim.source_kind === "web" ? "Web" : "Source"}</span>
+                          {!claim.sources.length && <span> · supporting record not linked</span>}
                           {/rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(claim.status) && <span> · Role needs review</span>}
                         </div>
                       ))}
                     </div>
                   )}
-                  {mergedPerson.attribution_sources && mergedPerson.attribution_sources.length > 0 && (
-                    <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10.5px] text-gray-500">
-                      <span>{contactPresentation.sourceLabel}</span>
-                      {mergedPerson.attribution_sources.map((source,index) => source.url ? (
-                        <a key={index} href={source.url} target="_blank" rel="noopener noreferrer" className="max-w-full truncate underline underline-offset-2">{contactSourceLabel(source)}</a>
-                      ) : <span key={index}>{contactSourceLabel(source)}</span>)}
-                    </div>
-                  )}
-
                   {!mergedPerson.attribution_sources?.length && (
-                    <p className="mt-0.5 text-[10.5px] text-gray-500">{isOrganization ? "Organization source not recorded" : "Person source not recorded"}</p>
+                    <p className="mt-0.5 text-[10.5px] text-gray-500">Name source not recorded</p>
                   )}
 
                   {/* Contact grid — only when loading or actual contact found */}
@@ -754,12 +758,6 @@ export function DetailPanelContacts({
                                 {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
                               </a>
                               {!contact.sources.length && <span className="block text-[10.5px] text-gray-500">Source unavailable</span>}
-                              {contact.sources.map((source,index) => source.url ? (
-                                <a key={index} href={source.url} target="_blank" rel="noopener noreferrer"
-                                  className="block truncate text-[10.5px] text-gray-500 underline underline-offset-2">
-                                  {contactSourceLabel(source)}
-                                </a>
-                              ) : <span key={index} className="block text-[10.5px] text-gray-500">{contactSourceLabel(source)}</span>)}
                             </div>
                           ))}
                           {hasConfidenceValue && (
@@ -776,6 +774,20 @@ export function DetailPanelContacts({
                           )}
                         </>
                       )}
+                    </div>
+                  )}
+
+                  {personSources.length > 0 && (
+                    <div className="mt-1 space-y-0.5 text-[10.5px] text-gray-500">
+                      {personSources.map((source, index) => (
+                        <div key={`${source.url || source.label}-${index}`} className="flex min-w-0 gap-1">
+                          <span className="shrink-0">{source.fields.join(" · ")}:</span>
+                          {source.url ? (
+                            <a href={source.url} target="_blank" rel="noopener noreferrer"
+                              className="truncate underline underline-offset-2">{source.label}</a>
+                          ) : <span className="truncate">{source.label}</span>}
+                        </div>
+                      ))}
                     </div>
                   )}
 

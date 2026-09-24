@@ -338,6 +338,16 @@ describe("ArcGIS issuedDateTime aliases", () => {
 });
 
 describe("aliasesForBucket", () => {
+  test("Colorado business filing uses entity fields rather than scraper status", () => {
+    const fields = lowercaseFieldIndex({
+      legal_name: "Honey Pig Cafe 4 LLC", entityid: "20261043564",
+      entitystatus: "Good Standing", entityformdate: "2026-01-12", status: "success",
+    });
+    const aliases = aliasesForBucket("business_entity");
+    assert.equal(lookupAliasRaw(fields, aliases.identifier), "20261043564");
+    assert.equal(lookupAliasRaw(fields, aliases.status), "Good Standing");
+    assert.equal(lookupAliasRaw(fields, aliases.date), "2026-01-12");
+  });
   test("plan check prefers the approval date over intake", () => {
     const aliases = aliasesForBucket("plan_check");
     assert.equal(aliases.date[0], "date_plan_approved");

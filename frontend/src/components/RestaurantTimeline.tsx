@@ -2,6 +2,7 @@
 
 import { timingPresentation } from "@/lib/timing-presentation";
 import { evidenceUrlKey } from "./detail-panel/evidenceConsolidation";
+import { customerSourceUrl } from "@/lib/customer-source-links";
 import { cn } from "@/lib/utils";
 import { permitTimelineDate, permitTimelineLabel, formatOfficialCalendarDate } from "@/lib/permit-timeline";
 import { Restaurant } from "@/lib/api";
@@ -440,10 +441,13 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     fbn?.signal_date;
   if (fbnFiledDate) {
     const ts = new Date(fbnFiledDate).getTime();
-    const fbnNumber = fbn?.la_county_fbn?.filing_number ?? fbn?.license_number;
+    const coloradoTradeName = fbn?.source_portal === "co_sos_trade_name" ||
+      fbn?.catalog_key === "co_sos_trade_names";
+    const fbnNumber = fbn?.la_county_fbn?.filing_number ??
+      fbn?.mastertradenameid ?? fbn?.license_number;
     events.push({
       id: "fbn_filing",
-      label: "DBA / FBN Filed",
+      label: coloradoTradeName ? "Trade Name Effective" : "DBA / FBN Filed",
       date: formatTimelineDate(fbnFiledDate),
       detail: fbnNumber ? `#${fbnNumber}` : undefined,
       icon: ScrollText,
@@ -1557,10 +1561,11 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
               </>
             );
 
-            return event.href ? (
+            const safeHref = customerSourceUrl(event.href);
+            return safeHref ? (
               <a
                 key={event.id}
-                href={event.href}
+                href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="relative flex items-start gap-3 -mx-1 rounded-md px-1 py-0.5 transition-colors hover:bg-slate-50"

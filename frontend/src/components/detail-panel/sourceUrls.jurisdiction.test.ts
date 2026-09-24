@@ -15,14 +15,15 @@ for (const state of states) {
     }
   });
 }
-test('Colorado bundle keeps its issuer and original stored dataset link', () => {
+test('Colorado bundle keeps its issuer without linking to the raw dataset', () => {
   const url='https://data.colorado.gov/resource/ier5-5ms2.json';
   const [license] = flattenObjectArrayField([{state:'CO',source_portal:'co_dor_liquor',source_url:url,licenses:[{license_number:'03-22452'}]}], 'licenses', ['state','source_portal','source_url']) as Record<string,unknown>[];
-  assert.equal(sourceRecordUrl('abc_licenses',license),url);
+  assert.equal(sourceRecordUrl('abc_licenses',license),null);
   assert.equal(sourceLabel('abc_licenses',license),'Colorado Alcohol Licensing');
 });
-test('reject wrong-state stored links but continue to the correct stored URL', () => {
-  const url='https://data.colorado.gov/resource/ier5-5ms2.json';
+test('reject wrong-state and raw dataset links but continue to a public record URL', () => {
+  const url='https://www.colorado.gov/record/123';
+  assert.equal(abcLicenseUrl({state:'CO',details_url:ca,source_url:'https://data.colorado.gov/resource/ier5-5ms2.json'}),null);
   assert.equal(abcLicenseUrl({state:'CO',details_url:ca,source_url:url}),url);
   assert.equal(abcLicenseUrl({state:'NY',source_url:'https://tabc.texas.gov/record/123'}),null);
   assert.equal(abcLicenseUrl({state:'CA',source_url:ca}),ca);

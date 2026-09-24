@@ -530,6 +530,12 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     ],
     actorLabel: "Owner",
   },
+  business_entity: {
+    identifier: ["entityid", "mastertradenameid", "permit_or_license_number", ...BASE_ALIASES.identifier],
+    status: ["entitystatus", "tradename_status", "filing_status", ...BASE_ALIASES.status],
+    date: ["entityformdate", "effectivedate", ...COMMON_DATE_ALIASES],
+    kind: ["entitytype", ...BASE_ALIASES.kind],
+  },
   economic_program: {
     date: ["first_published_at", "award_year", "source_event_date"],
     actorLabel: "Awarded to",

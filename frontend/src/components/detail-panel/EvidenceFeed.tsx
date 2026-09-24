@@ -45,6 +45,8 @@ import {
   matchesStatusWord,
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel, resolvedPublicRecordUrl } from "./sourceUrls";
+import { customerSourceUrl } from "@/lib/customer-source-links";
+import { fbnFilingDetails } from "./fbnFilingDetails";
 import {
   articleHostFromUrl,
   articlePublicationName,
@@ -960,7 +962,10 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   const rawChips = item.chips?.filter((chip) => chip.label) ?? [];
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
   const meta = item.secondaryMeta?.filter(Boolean) ?? [];
-  const links = item.links?.filter((link) => link.url) ?? [];
+  const links = item.links?.flatMap((link) => {
+    const url = customerSourceUrl(link.url);
+    return url ? [{ ...link, url }] : [];
+  }) ?? [];
   const recordLink = links[0] ?? sourceHeaderLink(item.source, item.record);
 
   const headline = filingHeadline(item.title, item.status);
@@ -2945,7 +2950,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   const [open, setOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brand = getWebSourceBrand(group);
-  const primarySource = group.sources.find((source) => source.url);
+  const primarySource = group.sources.find((source) => customerSourceUrl(source.url));
   const chipLabel = group.sources[0]
     ? formatWebSourceChipLabel(group.sources[0], brand)
     : `${brand.label} source`;
@@ -2995,9 +3000,9 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   return (
     <Popover open={open} onOpenChange={setOpen} modal={false}>
       <PopoverTrigger asChild>
-        {primarySource?.url ? (
+        {primarySource?.url && customerSourceUrl(primarySource.url) ? (
           <a
-            href={primarySource.url}
+            href={customerSourceUrl(primarySource.url)!}
             target="_blank"
             rel="noopener noreferrer"
             onMouseEnter={cancelClose}
@@ -3084,7 +3089,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
                         </span>
                       )}
                     </p>
-                    {source.url && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 text-slate-400" />}
+                    {customerSourceUrl(source.url) && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 text-slate-400" />}
                   </div>
                   {detail && (
                     <p className="truncate text-[10px] leading-4 text-slate-500">
@@ -3095,10 +3100,11 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
               </>
             );
 
-            return source.url ? (
+            const safeUrl = customerSourceUrl(source.url);
+            return safeUrl ? (
               <a
                 key={source.url ?? `${source.title}-${index}`}
-                href={source.url}
+                href={safeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-slate-50"
@@ -3354,14 +3360,8 @@ function collectOnlineSocialLinks(
 }
 
 function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
-  return (
-    <a
-      href={link.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={link.url}
-      aria-label={`Open ${link.label} in a new tab`}
-      className={cn(
+  const safeUrl = customerSourceUrl(link.url);
+  const className = cn(
         EVIDENCE_CHIP_LG,
         link.kind === "official" &&
           "border-sky-200 bg-sky-50 text-sky-800 hover:border-sky-300 hover:bg-sky-100/80",
@@ -3369,8 +3369,8 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
           "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80",
         link.kind === "ordering" &&
           "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-      )}
-    >
+      );
+  const content = <>
       <span className={EVIDENCE_CHIP_ICON_TILE}>
         {link.iconSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -3386,9 +3386,12 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
         )}
       </span>
       <span className="truncate">{link.label}</span>
-      <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-60" />
-    </a>
-  );
+      {safeUrl && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-60" />}
+    </>;
+  return safeUrl ? (
+    <a href={safeUrl} target="_blank" rel="noopener noreferrer" title={safeUrl}
+      aria-label={`Open ${link.label} in a new tab`} className={className}>{content}</a>
+  ) : <span className={className}>{content}</span>;
 }
 
 function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
@@ -3654,6 +3657,7 @@ function HeaderIconLink({
   imageClassName?: string;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const safeUrl = customerSourceUrl(link?.url);
   const showImage = Boolean(iconSrc) && failedSrc !== iconSrc;
   const content = (
     <>
@@ -3675,19 +3679,19 @@ function HeaderIconLink({
       ) : Icon ? (
         <Icon className={iconClassName} />
       ) : null}
-      {link && (
+      {safeUrl && (
         <ExternalLink className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-white p-[1px] text-slate-500 shadow-sm" />
       )}
     </>
   );
 
-  if (!link) {
+  if (!link || !safeUrl) {
     return <span className={className}>{content}</span>;
   }
 
   return (
     <a
-      href={link.url}
+      href={safeUrl}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={link.label}
@@ -4564,7 +4568,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         (record) => record.found !== false && record.found !== "false"
       ) ?? null;
     const fbnRaw = toRecordValue(evidence?.fbn_filing);
-    const fbnRecord = fbnRaw
+    const fbnRecord = fbnRaw && fbnRaw.found !== false
       ? toRecordValue(fbnRaw.la_county_fbn) ?? fbnRaw
       : null;
 
@@ -4718,50 +4722,19 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           </div>
         ),
       });
-    } else {
-      // No registry record explains the name — render a generic registration
-      // card, borrowing FBN detail when that's what produced it.
-      const fbnBusinessName = fbnRecord
-        ? firstDisplayValue(fbnRecord.business_name)
-        : null;
-      const fbnOwner = fbnRecord
-        ? firstDisplayValue(fbnRecord.registered_owner, fbnRecord.owner_name)
-        : null;
-      const fbnNumber = fbnRecord
-        ? firstDisplayValue(fbnRecord.filing_number, fbnRecord.fbn_number)
-        : null;
-      const fbnStatus = fbnRecord ? firstDisplayValue(fbnRecord.status) : null;
-      const fbnFiledDate = fbnRecord
-        ? firstDisplayValue(fbnRecord.filed_date, fbnRecord.filing_date)
-        : null;
-      const registrationDba =
-        fbnBusinessName ?? firstDisplayValue(restaurant.dba_name);
-      // `business_description` is written by whichever source resolved the
-      // entity. On SOS-sourced leads it is the filing purpose; on permit-
-      // sourced leads it is the permit's scope of work, which read as though
-      // the registry had said it. Only show it when a registry record is what
-      // produced this card.
-      const registrationPurpose = fbnRecord
-        ? firstDisplayValue(restaurant.business_description)
-        : null;
-
+    } else if (!fbnRecord) {
+      // The FBN card below owns its filing; show this fallback only when
+      // the resolved entity name has no separate registry record.
+      const registrationDba = firstDisplayValue(restaurant.dba_name);
       cards.push({
         type: "business_entity",
-        date: fbnFiledDate || null,
+        date: null,
         sortOrder: 0,
         render: () => (
           <div key="business-entity-generic">
-            {/* Only an actual county FBN record earns the registry seal and
-                the "Registration" wording. Without one this card is just the
-                entity name the pipeline resolved, so it says that instead of
-                implying a filing nobody fetched. */}
             <CardHeader
-              icon={fbnRecord ? undefined : Building2}
-              iconSrc={fbnRecord ? "/icons/california-sos-seal.png" : undefined}
-              iconAlt={fbnRecord ? "County registry filing" : undefined}
-              title={fbnRecord ? "Business Registration" : "Registered Entity"}
-              date={fbnFiledDate}
-              link={fbnRecord ? sourceHeaderLink("fbn_filing", fbnRecord) : null}
+              icon={Building2}
+              title="Registered Entity"
             />
             <p className="text-sm font-medium text-gray-900 mb-1">
               {entityName}
@@ -4772,31 +4745,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   DBA: {registrationDba}
                 </p>
               )}
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              {fbnStatus && (
-                <StatusBadge
-                  status={fbnStatus}
-                  positiveValues={["active", "filed"]}
-                  warningValues={["expired", "abandoned"]}
-                />
-              )}
-              {fbnNumber && (
-                <span className="text-gray-900 font-medium font-mono">
-                  {fbnNumber}
-                </span>
-              )}
-            </div>
-            {fbnOwner &&
-              fbnOwner.toLowerCase() !== entityName.toLowerCase() && (
-                <p className="text-[11px] text-gray-500 mt-1">
-                  Owner: {fbnOwner}
-                </p>
-              )}
-            {registrationPurpose && (
-              <p className="text-xs text-gray-600 mt-1 line-clamp-2">
-                {registrationPurpose}
-              </p>
-            )}
           </div>
         ),
       });
@@ -5955,49 +5903,53 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- FBN Filing ---
   const fbnFiling = evidence?.fbn_filing;
-  if (fbnFiling) {
+  if (fbnFiling && fbnFiling.found !== false) {
     const fbn = fbnFiling.la_county_fbn ?? fbnFiling;
-    const filingNumber = fbn.filing_number ?? fbn.fbn_number ?? fbnFiling.filing_number;
-    const fbnStatus = fbn.status ?? fbnFiling.status;
-    const businessName = fbn.business_name ?? fbnFiling.business_name;
-    const registeredOwner = fbn.registered_owner ?? fbn.owner_name ?? fbnFiling.registered_owner;
-    const filingType = fbn.filing_type ?? fbnFiling.filing_type;
-    const filedDate = fbn.filed_date ?? fbn.filing_date ?? fbnFiling.filed_date ?? fbnFiling.filing_date;
+    const filing = fbnFilingDetails(fbnFiling);
 
     cards.push({
       type: "fbn_filing",
-      date: filedDate || null,
+      date: filing.date,
       sortOrder: 0,
       render: () => (
         <div key="fbn-filing">
           <CardHeader
             icon={ScrollText}
-            title="FBN Filing"
-            date={filedDate}
+            title={filing.title}
+            date={filing.dateLabel ? null : filing.date}
             link={sourceHeaderLink("fbn_filing", fbn)}
           />
-          {businessName && (
-            <p className="text-sm font-medium text-gray-900 mb-1">{businessName}</p>
+          {filing.date && filing.dateLabel && (
+            <p className="text-[11px] text-gray-500 mb-1">{filing.dateLabel}: {formatDate(filing.date)}</p>
+          )}
+          {filing.businessName && (
+            <p className="text-sm font-medium text-gray-900 mb-1">{filing.businessName}</p>
           )}
           <div className="flex items-center gap-2 flex-wrap text-xs">
-            {filingNumber && (
-              <span className="text-gray-900 font-medium font-mono">{filingNumber}</span>
+            {filing.filingNumber && (
+              <span className="text-gray-900 font-medium font-mono">{filing.identifierLabel}: {filing.filingNumber}</span>
             )}
-            {fbnStatus && (
+            {filing.status && (
               <StatusBadge
-                status={fbnStatus}
+                status={filing.status}
                 positiveValues={["active", "filed"]}
                 warningValues={["expired", "abandoned"]}
               />
             )}
-            {filingType && (
+            {filing.filingType && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-                {filingType}
+                {filing.filingType}
               </span>
             )}
           </div>
-          {registeredOwner && (
-            <p className="text-[11px] text-gray-500 mt-1">Owner: {registeredOwner}</p>
+          {filing.registrant && (
+            <p className="text-[11px] text-gray-500 mt-1">{filing.registrantLabel}: {filing.registrant}</p>
+          )}
+          {filing.entityId && (
+            <p className="text-[11px] text-gray-500 mt-1">Entity ID: {filing.entityId}</p>
+          )}
+          {filing.address && (
+            <p className="text-[11px] text-gray-500 mt-1">Registrant address: {filing.address}</p>
           )}
         </div>
       ),
@@ -6739,7 +6691,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const sourceName = platform
       ? platform.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
       : "Culinary Agents";
-    const sourceUrl = firstStringValue(evidenceJobPostings.url);
+    const sourceUrl = customerSourceUrl(firstStringValue(evidenceJobPostings.url));
     const instagramUrl = firstStringValue(evidenceJobPostings.instagram_url);
     const facebookUrl = firstStringValue(evidenceJobPostings.facebook_url);
     const entityStatusLabel = entityStatus
