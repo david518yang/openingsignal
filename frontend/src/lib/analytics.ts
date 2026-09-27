@@ -1,8 +1,11 @@
 "use client";
 
 import { track as vercelTrack } from "@vercel/analytics";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import { createSessionTracker } from "@/lib/analytics-session";
 import {
+  ANALYTICS_VERSION,
+  analyticsEnabled,
+  safeAnalyticsUrl,
   classifyOutboundHref,
   sanitizeEventProperties,
   shouldPersistEvent,
@@ -11,7 +14,7 @@ import {
 } from "@/lib/analytics-core";
 
 const ANONYMOUS_ID_KEY = "os_anonymous_id";
-const SESSION_ID_KEY = "os_analytics_session";
+const MAX_QUEUE = 200;
 const FLUSH_MS = 700;
 const MAX_BATCH = 8;
 
@@ -21,6 +24,7 @@ type LeadContext = {
 };
 
 type QueuedEvent = {
+  event_id: string;
   event_name: string;
   event_time: string;
   anonymous_id: string;
@@ -34,10 +38,15 @@ type QueuedEvent = {
 
 let authToken: string | null = null;
 let leadContext: LeadContext = {};
-const queue: QueuedEvent[] = [];
+type PendingEvent = { event: QueuedEvent; token: string | null; attempts: number };
+const queue: PendingEvent[] = [];
+let flushing = false;
+let fallbackAnonymousId = "";
+let identity: string | null = null;
+const sessionTracker = createSessionTracker(() => sessionStorage, randomId);
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let linkTrackingAttached = false;
-let persistCountWindow = { startedAt: 0, count: 0 };
+
 
 declare global {
   interface Window {
@@ -46,11 +55,14 @@ declare global {
   }
 }
 
-function randomId() {
+export function randomId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
-  return `os_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const value = Math.floor(Math.random() * 16);
+    return (c === "x" ? value : (value & 3) | 8).toString(16);
+  });
 }
 
 export function getAnonymousId() {
@@ -62,24 +74,24 @@ export function getAnonymousId() {
     localStorage.setItem(ANONYMOUS_ID_KEY, created);
     return created;
   } catch {
-    return randomId();
+    return fallbackAnonymousId ||= randomId();
   }
 }
 
-export function getAnalyticsSessionId() {
-  if (typeof window === "undefined") return "";
-  try {
-    const existing = sessionStorage.getItem(SESSION_ID_KEY);
-    if (existing) return existing;
-    const created = randomId();
-    sessionStorage.setItem(SESSION_ID_KEY, created);
-    return created;
-  } catch {
-    return randomId();
-  }
+export function trackingEnabled() {
+  return typeof window !== "undefined" && analyticsEnabled(window.location.hostname,
+    process.env.NEXT_PUBLIC_VERCEL_ENV, process.env.NEXT_PUBLIC_ANALYTICS_ENABLED);
 }
 
-export function setAnalyticsAuthToken(token: string | null) {
+export function setAnalyticsAuthToken(token: string | null, userId: string | null = null) {
+  // Never assign already queued events to a later login/account.
+  if (identity && identity !== userId) {
+    sessionTracker.reset();
+    fallbackAnonymousId = randomId();
+    try { localStorage.setItem(ANONYMOUS_ID_KEY, fallbackAnonymousId); } catch { /* optional */ }
+    leadContext = {};
+  }
+  identity = userId;
   authToken = token;
 }
 
@@ -118,60 +130,38 @@ function currentPageContext() {
   }
   return {
     page_path: window.location.pathname,
-    page_url: window.location.href,
+    page_url: safeAnalyticsUrl(window.location.href),
   };
 }
 
-function canPersistMore() {
-  const now = Date.now();
-  if (now - persistCountWindow.startedAt > 60_000) {
-    persistCountWindow = { startedAt: now, count: 0 };
+export async function flushQueue() {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  if (flushing || !queue.length) return;
+  flushing = true;
+  // One authentication snapshot per batch, captured when each event happened.
+  const token = queue[0].token;
+  const batch: PendingEvent[] = [];
+  let bytes = 0;
+  while (queue.length && batch.length < MAX_BATCH && queue[0].token === token) {
+    const size = new TextEncoder().encode(JSON.stringify(queue[0].event)).length;
+    if (batch.length && bytes + size > 48_000) break;
+    bytes += size;
+    batch.push(queue.shift()!);
   }
-  if (persistCountWindow.count >= 40) return false;
-  persistCountWindow.count += 1;
-  return true;
-}
-
-async function resolveAuthToken() {
-  if (authToken) return authToken;
+  let retry = false;
   try {
-    const supabase = getSupabaseClient();
-    const session = supabase
-      ? (await supabase.auth.getSession()).data.session
-      : null;
-    authToken = session?.access_token ?? null;
-  } catch {
-    authToken = null;
-  }
-  return authToken;
-}
-
-async function flushQueue() {
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
-  if (queue.length === 0) return;
-  const events = queue.splice(0, MAX_BATCH);
-  const token = await resolveAuthToken();
-
-  try {
-    await fetch("/api/analytics/events", {
+    const response = await fetch("/api/analytics/events", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ events }),
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ events: batch.map((item) => item.event) }),
       keepalive: true,
+      signal: AbortSignal.timeout(8000),
     });
-  } catch (error) {
-    console.warn("Engagement event persist failed:", error);
-  }
-
-  if (queue.length > 0) {
-    scheduleFlush(50);
-  }
+    retry = response.status === 429 || response.status >= 500;
+  } catch { retry = true; }
+  if (retry) queue.unshift(...batch.filter((item) => ++item.attempts < 3));
+  flushing = false;
+  if (queue.length) scheduleFlush(retry ? 2000 : 50);
 }
 
 function scheduleFlush(delay = FLUSH_MS) {
@@ -188,14 +178,15 @@ export function persistEngagementEvent(
   if (typeof window === "undefined") return;
   const merged = sanitizeEventProperties(props);
   if (!shouldPersistEvent(name, merged)) return;
-  if (!canPersistMore()) return;
+  if (queue.length >= MAX_QUEUE) return;
 
   const page = currentPageContext();
-  queue.push({
+  queue.push({ token: authToken, attempts: 0, event: {
+    event_id: String(merged.event_id),
     event_name: name,
     event_time: new Date().toISOString(),
     anonymous_id: getAnonymousId(),
-    session_id: getAnalyticsSessionId(),
+    session_id: String(merged.analytics_session_id),
     page_path:
       typeof merged.page_path === "string" ? merged.page_path : page.page_path,
     page_url:
@@ -209,7 +200,7 @@ export function persistEngagementEvent(
       leadContext.restaurant_name ||
       null,
     properties: merged,
-  });
+  } });
 
   if (queue.length >= MAX_BATCH) {
     void flushQueue();
@@ -218,27 +209,31 @@ export function persistEngagementEvent(
   }
 }
 
-export function fanOutAnalytics(
-  name: string,
-  props?: Record<string, unknown>
-) {
-  const page = currentPageContext();
-  const merged = {
-    anonymous_id: getAnonymousId(),
-    session_id: getAnalyticsSessionId(),
-    page_path: page.page_path,
-    page_url: page.page_url,
-    ...leadContext,
-    ...props,
+export function analyticsContext(props?: Record<string, unknown>) {
+  const session = sessionTracker.touch();
+  return {
+    isNewSession: session.isNew,
+    properties: sanitizeEventProperties({
+      ...props,
+      ...currentPageContext(),
+      ...leadContext,
+      // Explicit lead context wins when ending one view while another is open.
+      ...(props?.restaurant_id ? { restaurant_id: props.restaurant_id, restaurant_name: props.restaurant_name } : {}),
+      event_id: randomId(),
+      anonymous_id: getAnonymousId(),
+      analytics_session_id: session.id,
+      analytics_version: ANALYTICS_VERSION,
+      environment: process.env.NEXT_PUBLIC_ANALYTICS_ENABLED === "true" &&
+        !["openingsignal.com", "www.openingsignal.com"].includes(window.location.hostname) ? "test" : "production",
+      is_authenticated: Boolean(identity),
+    }),
   };
-  sendToGa4(name, merged);
-  sendToVercel(name, merged);
-  persistEngagementEvent(name, merged);
 }
 
-function linkLabel(anchor: HTMLAnchorElement) {
-  const text = anchor.getAttribute("aria-label") || anchor.textContent || "";
-  return text.replace(/\s+/g, " ").trim().slice(0, 120);
+export function fanOutAnalytics(name: string, props: Record<string, unknown>) {
+  sendToGa4(name, props);
+  sendToVercel(name, props);
+  persistEngagementEvent(name, props);
 }
 
 export function attachOutboundLinkTracking(
@@ -270,10 +265,9 @@ export function attachOutboundLinkTracking(
         undefined;
 
       track("Outbound Link Clicked", {
-        url: classified.kind === "phone" || classified.kind === "email" ? href : anchor.href,
+        url: classified.kind === "phone" || classified.kind === "email" ? undefined : safeAnalyticsUrl(anchor.href),
         link_host: classified.host,
         link_kind: classified.kind,
-        link_text: linkLabel(anchor) || undefined,
         link_surface: surface,
         restaurant_id: restaurantId,
         restaurant_name: leadContext.restaurant_name,

@@ -26,6 +26,16 @@ export type AttributionProps = Partial<Record<AttributionKey, string>> & {
 
 export const PERSISTED_EVENT_NAMES = new Set([
   "Session Started",
+  "Page Viewed",
+  "Sort Changed",
+  "Pricing Page Viewed",
+  "Signup Form Viewed",
+  "Pre Signup Survey Completed",
+  "Pre Checkout Survey Completed",
+  "Notification Preferences Completed",
+  "View Map Clicked",
+  "Checkout Started",
+  "Checkout Redirected",
   "Newsletter App Link Opened",
   "Restaurant Deep Link Opened",
   "Google Ads Landing Opened",
@@ -88,8 +98,7 @@ export function isPaidGoogleLanding(props: Record<string, unknown>) {
   return (
     Boolean(props.gclid || props.gbraid || props.wbraid) ||
     (source === "google" &&
-      ["cpc", "paid", "paid_search", "ppc"].includes(medium)) ||
-    ["cpc", "paid", "paid_search", "ppc"].includes(medium)
+      ["cpc", "paid", "paid_search", "ppc"].includes(medium))
   );
 }
 
@@ -109,8 +118,10 @@ export function isOrganicGoogleLanding(props: Record<string, unknown>) {
   ) {
     return true;
   }
-  const referrer = normalized(props.referrer);
-  return referrer.includes("google.") && !props.utm_source;
+  try {
+    const host = new URL(String(props.referrer)).hostname;
+    return /^(www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host) && !props.utm_source;
+  } catch { return false; }
 }
 
 export function hasCampaignAttribution(props: Record<string, unknown>) {
@@ -136,11 +147,10 @@ export function toGa4EventName(name: string) {
 
 export function shouldPersistEvent(
   name: string,
-  props: Record<string, unknown> = {}
+  ..._unused: [Record<string, unknown>?]
 ) {
-  if (PERSISTED_EVENT_NAMES.has(name)) return true;
-  if (name === "Page Viewed" && hasCampaignAttribution(props)) return true;
-  return false;
+  void _unused;
+  return PERSISTED_EVENT_NAMES.has(name);
 }
 
 export function classifyOutboundHref(
@@ -170,6 +180,8 @@ export function classifyOutboundHref(
     return { kind: "website", host: url.hostname, track: false };
   }
 
+  if (!["http:", "https:"].includes(url.protocol)) return null;
+
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
   if (SOCIAL_HOSTS.some((social) => host === social || host.endsWith(`.${social}`))) {
     return { kind: "social", host, track: true };
@@ -178,7 +190,7 @@ export function classifyOutboundHref(
     (host === "google.com" && url.pathname.startsWith("/maps")) ||
     host === "maps.google.com" ||
     host === "goo.gl" ||
-    (host.endsWith("google.com") && url.pathname.includes("/maps"))
+    ((host === "google.com" || host.endsWith(".google.com")) && url.pathname.includes("/maps"))
   ) {
     return { kind: "maps", host, track: true };
   }
@@ -186,6 +198,30 @@ export function classifyOutboundHref(
   return { kind: "website", host, track: true };
 }
 
+export const ANALYTICS_VERSION = 2;
+export const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+
+export function sessionExpired(lastActivity: number, now: number) {
+  return !Number.isFinite(lastActivity) || now < lastActivity || now - lastActivity >= SESSION_TIMEOUT_MS;
+}
+
+// Query strings can contain auth codes, checkout IDs and contact information.
+export function safeAnalyticsUrl(value: string) {
+  try {
+    const url = new URL(value, "https://www.openingsignal.com");
+    if (!["http:", "https:"].includes(url.protocol)) return "";
+    return `${url.origin}${url.pathname}`;
+  } catch { return ""; }
+}
+
+export function analyticsEnabled(hostname: string, environment?: string, override?: string) {
+  if (override === "false") return false;
+  if (override === "true") return true;
+  return environment !== "preview" && environment !== "development" &&
+    ["openingsignal.com", "www.openingsignal.com"].includes(hostname);
+}
+
+const PRIVATE_KEYS = /^(email|\$email|phone|phone_number|password|token|access_token|refresh_token|authorization|search_term|link_text|code)$/i;
 const MAX_PROP_STRING = 500;
 const MAX_PROP_KEYS = 40;
 
@@ -196,18 +232,21 @@ export function sanitizeEventProperties(
   const next: Record<string, unknown> = {};
   const keys = Object.keys(props).slice(0, MAX_PROP_KEYS);
   for (const key of keys) {
+    if (PRIVATE_KEYS.test(key)) continue;
     const value = props[key];
     if (value == null) continue;
     if (typeof value === "string") {
-      next[key] = value.slice(0, MAX_PROP_STRING);
+      next[key] = /url|referrer|^\$initial_referrer$/.test(key)
+        ? safeAnalyticsUrl(value).slice(0, MAX_PROP_STRING)
+        : value.slice(0, MAX_PROP_STRING);
       continue;
     }
     if (typeof value === "number" || typeof value === "boolean") {
-      next[key] = value;
+      if (typeof value !== "number" || Number.isFinite(value)) next[key] = value;
       continue;
     }
     if (Array.isArray(value)) {
-      next[key] = value.slice(0, 20).map((item) =>
+      next[key] = value.filter((item) => typeof item === "string" || typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item))).slice(0, 20).map((item) =>
         typeof item === "string" ? item.slice(0, 120) : item
       );
       continue;
