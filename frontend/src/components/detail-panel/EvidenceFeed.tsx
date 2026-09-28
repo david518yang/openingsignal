@@ -66,7 +66,7 @@ import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brand
 import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
 import { resolveWebsitePresentation, websitePresentationVetoed } from "@/lib/web-presence-resolved";
 import { DetailPanelInstagram } from "./DetailPanelInstagram";
-import { evidenceUrlKey, groupEvidenceSources } from "./evidenceConsolidation";
+import { claimInstagramLink, evidenceUrlKey, groupEvidenceSources, instagramProfileKey, shownInstagram } from "./evidenceConsolidation";
 import {
   alcoholProgramLabel,
   compactMoney,
@@ -5722,19 +5722,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     ...savedEvidenceRecords(evidence?.instagram_analysis),
     ...savedEvidenceRecords(evidence?.instagram_community_feed),
   ], restaurant.photos, { city: restaurant.city });
-  const displayedInstagramProfiles = new Set(instagramEvidence.flatMap((ig) =>
-    ig.profileUrl && ig.posts.length === 0 ? [canonicalSocialKey("instagram", ig.profileUrl)] : []
-  ));
-  const alreadyDisplayedInstagramProfile = (url: string) => {
-    if (!/^(?:www\.|m\.)?instagram\.com$/.test(new URL(url).hostname)) return false;
-    const key = canonicalSocialKey("instagram", url);
-    return key != null && displayedInstagramProfiles.has(key);
-  };
+  // Each Instagram account shows once on the page. Its card names and links the
+  // account, with or without posts, so later link lists claim only what is left:
+  // online links, then Web Presence chips, then the job-postings link.
+  const instagramShown = shownInstagram(instagramEvidence);
   const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence ?? {}, normalizedWebResearch)
-    .filter((link) => !alreadyDisplayedInstagramProfile(link.url));
+    .filter((link) => claimInstagramLink(link.url, instagramShown));
   const socialLinks = new Map(collectOnlineSocialLinks(evidence ?? {}, normalizedWebResearch).map((link) => [link.key, link]));
-  addSocialLink(socialLinks, "instagram", restaurant.instagram_url, restaurant.instagram_handle);
-  const onlineSocialLinks = Array.from(socialLinks.values()).filter((link) => !alreadyDisplayedInstagramProfile(link.url));
+  const leadInstagram = resolveLeadInstagram(restaurant);
+  addSocialLink(socialLinks, "instagram", leadInstagram?.url ?? restaurant.instagram_url, leadInstagram?.handle ?? restaurant.instagram_handle);
+  const onlineSocialLinks = Array.from(socialLinks.values()).filter((link) => claimInstagramLink(link.url, instagramShown));
   const instagramNote = Array.from(new Set(savedEvidenceRecords(evidence?.instagram).map((record) => toStringValue(record.note)).filter(Boolean))).join(" · ");
   const hasWebResearchContent =
     onlineWebsiteLinks.length > 0 || onlineSocialLinks.length > 0 || Boolean(instagramNote) ||
@@ -6169,10 +6166,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // older `social_media` spellings. An explicit `social_media.instagram`
     // entry still wins.
     const wpResolvedInstagram = resolvedInstagramProfile(webPresence);
-    const wpSocial: Record<string, { url?: string; handle?: string }> | null =
+    const wpSocialWithInstagram: Record<string, { url?: string; handle?: string }> | null =
       !wpResolvedInstagram || wpSocialMedia?.instagram
         ? wpSocialMedia
         : { ...(wpSocialMedia ?? {}), instagram: wpResolvedInstagram };
+    const showWebPresenceBasics = !hasWebResearchContent;
+    // Chips render only without the online-links card. An Instagram chip for an
+    // account already shown on the page (or on an earlier record) is dropped.
+    const wpSocial = wpSocialWithInstagram
+      ? Object.fromEntries(Object.entries(wpSocialWithInstagram).filter(([platform, data]) =>
+          !showWebPresenceBasics || platform.toLowerCase() !== "instagram" || !data?.url ||
+          claimInstagramLink(String(data.url).startsWith("http") ? data.url : `https://${data.url}`, instagramShown)))
+      : null;
     const wpVerifiedSources: any[] = (Array.isArray(webPresence.verified_sources)
       ? webPresence.verified_sources
       : []).filter((src: any) => {
@@ -6194,13 +6199,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       ? webPresence.social_platforms
           .filter((p: unknown) => typeof p === "string")
           .filter((p: string) => KNOWN_SOCIAL_PLATFORMS.has(p.toLowerCase()))
+          .filter((p: string) => p.toLowerCase() !== "instagram" || instagramShown.accounts.size === 0)
       : [];
 
     const hasSocialEntries = wpSocial && Object.keys(wpSocial).length > 0;
     const wpTechnologies = Array.isArray((webPresence as any).technologies)
       ? ((webPresence as any).technologies as unknown[])
       : [];
-    const showWebPresenceBasics = !hasWebResearchContent;
     const hasWebPresenceDetails =
       wpVerifiedSources.length > 0 ||
       wpEmails.length > 0 ||
@@ -6280,7 +6285,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                       }`}
                     >
                       {isInstagram && <Instagram className="w-3 h-3" />}
-                      <span className="font-medium capitalize">{platform}</span>
+                      {isInstagram && instagramProfileKey(finalUrl) ? (
+                        <span className="font-medium">@{instagramProfileKey(finalUrl)}</span>
+                      ) : (
+                        <span className="font-medium capitalize">{platform}</span>
+                      )}
                       {!isInstagram && <ExternalLink className="w-2.5 h-2.5 opacity-50" />}
                     </a>
                   );
@@ -6692,7 +6701,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       ? platform.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
       : "Culinary Agents";
     const sourceUrl = customerSourceUrl(firstStringValue(evidenceJobPostings.url));
-    const instagramUrl = firstStringValue(evidenceJobPostings.instagram_url);
+    const jobInstagramUrl = firstStringValue(evidenceJobPostings.instagram_url);
+    const instagramUrl = jobInstagramUrl && claimInstagramLink(jobInstagramUrl, instagramShown) ? jobInstagramUrl : null;
+    const instagramAccount = instagramProfileKey(instagramUrl);
     const facebookUrl = firstStringValue(evidenceJobPostings.facebook_url);
     const entityStatusLabel = entityStatus
       ? formatSnakeCaseLabel(entityStatus) ?? entityStatus
@@ -6796,7 +6807,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                   className="inline-flex items-center gap-1 text-[11px] text-pink-700 hover:underline"
                 >
                   <Instagram className="h-3 w-3" />
-                  Instagram
+                  {instagramAccount ? `@${instagramAccount}` : "Instagram"}
                   <ExternalLink className="h-2.5 w-2.5 opacity-75" />
                 </a>
               )}
