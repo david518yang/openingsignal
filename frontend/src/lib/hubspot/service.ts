@@ -290,7 +290,7 @@ export class HubSpotService {
       };
       await ensureHubSpotContactFields(
         (path, init) => this.client.api(session, path, init, persist),
-        payload.contact,
+        payload.contacts,
       );
       const row: ExportRow = {
         id: randomUUID(),
@@ -317,12 +317,11 @@ export class HubSpotService {
       });
       try {
         const companyId = await this.upsertCompany(session, payload.company, persist);
-        const contactId = await this.upsertContact(
-          session,
-          payload.contact,
-          companyId,
-          persist,
-        );
+        const contactIds: string[] = [];
+        for (const contact of payload.contacts)
+          contactIds.push(await this.upsertContact(session, contact, companyId, persist));
+        // The first contact is the lead's primary person, or the business contact.
+        const contactId = contactIds[0];
         await this.store.finish(row, {
           status: "exported",
           external_record_id: contactId,
@@ -340,6 +339,7 @@ export class HubSpotService {
           export_id: row.id,
           company_id: companyId,
           contact_id: contactId,
+          contact_ids: contactIds,
           alreadyExported: false,
           recordId: contactId,
           recordUrl: hubspotRecordUrl(connection.hubspot_portal_id || "", contactId),
@@ -378,8 +378,7 @@ export class HubSpotService {
     const found = await this.search(
       session,
       "companies",
-      "name",
-      properties.name,
+      [{ propertyName: "name", operator: "EQ", value: properties.name }],
       persist,
     );
     if (found) {
@@ -394,9 +393,31 @@ export class HubSpotService {
     companyId: string,
     persist: (tokens: HubSpotTokens) => Promise<void>,
   ) {
-    const found = properties.email
-      ? await this.search(session, "contacts", "email", properties.email, persist)
-      : null;
+    // Re-pushing a lead must not duplicate people: match by email, else by
+    // the same name already associated with this company.
+    const name = (property: "firstname" | "lastname") =>
+      properties[property]
+        ? { propertyName: property, operator: "EQ", value: properties[property] }
+        : { propertyName: property, operator: "NOT_HAS_PROPERTY" };
+    const found =
+      (properties.email
+        ? await this.search(
+            session,
+            "contacts",
+            [{ propertyName: "email", operator: "EQ", value: properties.email }],
+            persist,
+          )
+        : null) ||
+      (await this.search(
+        session,
+        "contacts",
+        [
+          name("firstname"),
+          name("lastname"),
+          { propertyName: "associations.company", operator: "EQ", value: companyId },
+        ],
+        persist,
+      ));
     const contactId = found
       ? (await this.patch(session, "contacts", found, properties, persist), found)
       : await this.create(session, "contacts", properties, persist);
@@ -406,8 +427,7 @@ export class HubSpotService {
   private async search(
     session: { accessToken: string; refreshToken: string },
     object: "companies" | "contacts",
-    property: string,
-    value: string,
+    filters: Array<{ propertyName: string; operator: string; value?: string }>,
     persist: (tokens: HubSpotTokens) => Promise<void>,
   ) {
     const response = await this.client.api(
@@ -416,9 +436,7 @@ export class HubSpotService {
       {
         method: "POST",
         body: JSON.stringify({
-          filterGroups: [
-            { filters: [{ propertyName: property, operator: "EQ", value }] },
-          ],
+          filterGroups: [{ filters }],
           limit: 1,
         }),
       },

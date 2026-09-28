@@ -122,19 +122,39 @@ export const HUBSPOT_SCOPES = [
   "oauth",
 ].join(" ");
 
+export const BUSINESS_CONTACT_TITLE = "Business contact (owner not identified)";
+
+/** One Company per lead and one Contact per outreach person (at most three).
+ * Without a known person, one clearly labeled business contact stands in. */
 export function contactCompanyPayload(lead: Record<string, unknown>): {
   company: Record<string, string>;
-  contact: Record<string, string>;
+  contacts: Record<string, string>[];
 } {
   const mapped = leadPayload(lead);
   const details = hubspotContactFields(lead);
-  const lastName = mapped.LastName;
-  const firstName = lastName.includes(" ")
-    ? lastName.slice(0, lastName.lastIndexOf(" ")).slice(0, 100)
-    : "";
-  const contactLast = firstName
-    ? lastName.slice(lastName.lastIndexOf(" ") + 1).slice(0, 100)
-    : lastName.slice(0, 100);
+  const shared = {
+    ...details.fields,
+    ...(details.website ? { website: details.website } : {}),
+    company: mapped.Company,
+  };
+  const contacts = details.people.length
+    ? details.people.map(person => ({
+        ...(person.firstname ? { firstname: person.firstname } : {}),
+        ...(person.lastname ? { lastname: person.lastname } : {}),
+        jobtitle: person.jobtitle,
+        ...shared,
+        ...(person.email ? { email: person.email } : {}),
+        ...(person.phone ? { phone: person.phone } : {}),
+        openingsignal_contact_sources: person.sources,
+      }))
+    : [{
+        lastname: mapped.LastName,
+        jobtitle: BUSINESS_CONTACT_TITLE,
+        ...shared,
+        ...(details.email ? { email: details.email } : {}),
+        ...(details.businessPhone ? { phone: details.businessPhone } : {}),
+        ...(details.businessSources ? { openingsignal_contact_sources: details.businessSources } : {}),
+      }];
   return {
     company: {
       name: mapped.Company,
@@ -146,14 +166,6 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
       ...(mapped.PostalCode ? { zip: mapped.PostalCode } : {}),
       ...(mapped.Description ? { description: mapped.Description.slice(0, 65535) } : {}),
     },
-    contact: {
-      lastname: contactLast || lastName,
-      ...(firstName ? { firstname: firstName } : {}),
-      ...details.fields,
-      ...(details.email ? { email: details.email } : {}),
-      ...(details.phone ? { phone: details.phone } : {}),
-      ...(details.website ? { website: details.website } : {}),
-      company: mapped.Company,
-    },
+    contacts,
   };
 }
