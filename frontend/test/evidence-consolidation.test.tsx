@@ -70,3 +70,56 @@ test("account profiles appear once across Instagram and web sources while other 
   assert.ok(!webHtml.includes("instagram.com/cityfood"));
   assert.ok(webHtml.includes("instagram.com/samplecafe"));
 });
+
+const instagramLead = (evidence: Record<string, unknown>) =>
+  ({ id: "instagram-dedupe", restaurant_name: "Sample Cafe", city: "Los Angeles", photos: [], evidence }) as unknown as Restaurant;
+const profileLinks = (html: string, handle: string) =>
+  (html.match(new RegExp(`href="https://(?:www\\.)?instagram\\.com/${handle}/?"`, "g")) || []).length;
+
+test("three records for one Instagram account render one card with every post once, newest first", () => {
+  const restaurant = instagramLead({
+    instagram_analysis: [
+      { handle: "sameacct", posts: [{ post_url: "https://instagram.com/p/Older/", posted_at: "2026-08-01", caption: "Lease signed." }] },
+      { handle: "SameAcct", posts: [{ post_url: "https://www.instagram.com/p/Newest/?igsh=x", posted_at: "2026-09-10", caption: "Opening soon." }] },
+    ],
+    instagram_community_feed: [
+      { source_handle: "sameacct", post_url: "https://instagram.com/reel/Oldest/", posted_at: "2026-07-01", caption: "Buildout started." },
+      { source_handle: "sameacct", post_url: "https://instagram.com/p/Older/", caption: "Lease signed." },
+    ],
+  });
+  const cards = buildEvidenceFeed(restaurant).filter((card) => card.type === "instagram_analysis");
+  assert.equal(cards.length, 1);
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.equal(profileLinks(html, "sameacct"), 1);
+  assert.ok(html.includes('href="https://www.instagram.com/p/Newest/" target="_blank" rel="noopener noreferrer" aria-label="Open Instagram post"'));
+  for (const post of ["Newest", "Older", "Oldest"]) assert.ok(html.includes(`instagram.com/p/${post}/`), post);
+  assert.ok(html.indexOf("instagram.com/p/Older/") < html.indexOf("instagram.com/p/Oldest/"));
+  assert.equal((html.match(/>Instagram post · /g) || []).length, 2);
+});
+
+test("a Web Presence chip and job link for the card's account are dropped so the account shows once", () => {
+  const restaurant = instagramLead({
+    web_presence: { social_media: { instagram: "https://instagram.com/sameacct" } },
+    instagram_analysis: { handle: "sameacct", posts: [{ post_url: "https://instagram.com/p/Post/", caption: "Opening soon." }] },
+    job_postings: { entity_name: "Sample Cafe", url: "https://jobs.example/sample", instagram_url: "https://www.instagram.com/sameacct/" },
+  });
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.equal(profileLinks(html, "sameacct"), 1);
+  assert.ok(html.includes(">@sameacct</a>"), "the card links the account by handle");
+  assert.ok(!html.includes("Web Presence"));
+  assert.ok(html.includes('href="https://jobs.example/sample"'), "the job listing stays");
+});
+
+test("two different Instagram accounts each show once, labeled by handle", () => {
+  const restaurant = instagramLead({
+    instagram_analysis: { handle: "samplecafe", posts: [{ post_url: "https://instagram.com/p/Cafe/", caption: "Opening soon." }] },
+    web_presence: { social_media: { instagram: "https://instagram.com/chefowner" } },
+    job_postings: { entity_name: "Sample Cafe", url: "https://jobs.example/sample", instagram_url: "https://instagram.com/chefowner/" },
+  });
+  assert.equal(buildEvidenceFeed(restaurant).filter((card) => card.type === "instagram_analysis").length, 1);
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.equal(profileLinks(html, "samplecafe"), 1);
+  assert.equal(profileLinks(html, "chefowner"), 1);
+  assert.ok(html.includes("@samplecafe"));
+  assert.ok(html.includes("@chefowner"));
+});

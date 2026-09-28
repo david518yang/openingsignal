@@ -66,7 +66,8 @@ export function InstagramEvidenceCard({
   const imagePost = featured?.images.length
     ? featured
     : null;
-  const sourceUrl = featured?.url || evidence.profileUrl;
+  // The handle links the account; the icon opens the featured post.
+  const profileUrl = handle ? evidence.profileUrl : null;
   return (
     <article
       className="min-w-0 overflow-hidden rounded-xl border border-pink-100 bg-white text-slate-800"
@@ -79,20 +80,28 @@ export function InstagramEvidenceCard({
             className="h-6 w-6 shrink-0 text-white"
             strokeWidth={2}
           />
-          <p className="min-w-0 break-words text-sm font-semibold tracking-tight text-white">
-            {handle ? `@${handle}` : "Instagram"}
-          </p>
+          {profileUrl ? (
+            <a
+              href={profileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open @${handle} on Instagram`}
+              className="min-w-0 break-words text-sm font-semibold tracking-tight text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              @{handle}
+            </a>
+          ) : (
+            <p className="min-w-0 break-words text-sm font-semibold tracking-tight text-white">
+              {handle ? `@${handle}` : "Instagram"}
+            </p>
+          )}
         </div>
-        {sourceUrl && (
+        {featured && (
           <a
-            href={sourceUrl}
+            href={featured.url}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={
-              featured
-                ? "Open Instagram post"
-                : `Open ${handle ? "@" + handle : "Instagram"} profile`
-            }
+            aria-label="Open Instagram post"
             className="shrink-0 rounded-full bg-black/15 p-2 text-white transition-colors hover:bg-black/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <ExternalLink aria-hidden className="h-3.5 w-3.5" />

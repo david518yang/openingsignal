@@ -1,4 +1,5 @@
-import { instagramPostUrl } from "@/lib/instagram-evidence";
+import { instagramHandle, instagramPostUrl, type InstagramEvidence } from "@/lib/instagram-evidence";
+import { extractSocialHandle } from "@/lib/social-links";
 
 /** Compare destinations without erasing record IDs or case-sensitive post IDs. */
 export function evidenceUrlKey(value: string | null | undefined): string | null {
@@ -37,4 +38,33 @@ export function groupEvidenceSources<T extends { sourceUrl?: string | null; cont
     }
   }
   return groups;
+}
+
+/** The account an Instagram profile URL names. Post and non-Instagram URLs name none. */
+export function instagramProfileKey(url: string | null | undefined): string | null {
+  return instagramHandle(extractSocialHandle("instagram", url));
+}
+
+function instagramPostKey(url: string | null | undefined): string | null {
+  return instagramPostUrl(url) ? evidenceUrlKey(url) : null;
+}
+
+/** Instagram accounts and posts the panel already shows, so later links skip repeats. */
+export type ShownInstagram = { accounts: Set<string>; posts: Set<string> };
+
+/** Every Instagram card names its account, with or without posts, and shows its posts. */
+export function shownInstagram(cards: InstagramEvidence[]): ShownInstagram {
+  const accounts = new Set(cards.map((card) => instagramHandle(card.handle)).filter((key): key is string => Boolean(key)));
+  const posts = new Set(cards.flatMap((card) => card.posts.map((post) => instagramPostKey(post.url))).filter((key): key is string => Boolean(key)));
+  return { accounts, posts };
+}
+
+/** Mark a link's Instagram account or post as shown. False when it already was. */
+export function claimInstagramLink(url: string | null | undefined, shown: ShownInstagram): boolean {
+  const account = instagramProfileKey(url);
+  const post = account ? null : instagramPostKey(url);
+  if ((account && shown.accounts.has(account)) || (post && shown.posts.has(post))) return false;
+  if (account) shown.accounts.add(account);
+  if (post) shown.posts.add(post);
+  return true;
 }
