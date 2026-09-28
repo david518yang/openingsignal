@@ -1,6 +1,6 @@
 "use client";
 
-import { contactQuality } from "@/lib/contact-quality";
+import { contactQuality, matchesContactFilter } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
@@ -57,6 +57,7 @@ import {
   RefreshCw,
   Bookmark,
   UserRound,
+  UserCheck,
   DoorOpen,
   Clock,
 } from "lucide-react";
@@ -220,6 +221,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     openingThisMonth: false,
     openingSoon: false, // 60 days
     hasContact: false,
+    ownerFromFiling: false,
     strongSignal: false,
     saved: false,
     nowOpen: false,
@@ -233,6 +235,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
     { key: 'nowOpen' as const, label: 'Newly Open', icon: DoorOpen, tooltip: 'Newly opened - may still need vendors' },
     { key: 'hasContact' as const, label: 'Has Contact', icon: UserRound, tooltip: 'Has a phone number or email address from any source' },
+    { key: 'ownerFromFiling' as const, label: 'Owner from filing', icon: UserCheck, tooltip: 'An owner named in an official filing, with a link to the record. Does not require a phone or email.' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
 
@@ -827,6 +830,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       openingThisMonth: false,
       openingSoon: false,
       hasContact: false,
+      ownerFromFiling: false,
       strongSignal: false,
       saved: false,
       nowOpen: false,
@@ -1367,6 +1371,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
     if (quickFilters.openingSoon && !isOpeningWithinDays(restaurant, 60)) return false;
     if (quickFilters.hasContact && !contactQuality(restaurant).hasPhoneEmail) return false;
+    if (quickFilters.ownerFromFiling && !matchesContactFilter(restaurant, "ownerFromFiling")) return false;
     if (quickFilters.strongSignal) {
       const signal = calculateSignalStrength(restaurant);
       if (signal.overall !== "ready") return false;

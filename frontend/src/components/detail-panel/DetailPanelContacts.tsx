@@ -24,7 +24,8 @@ import { faviconUrlForHost } from "@/lib/article-source";
 import { contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
 import { personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
-import { contactLineLabel } from "@/lib/lead-phone-selection";
+import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
+import { contactQuality, contactTier, leadContactStatus } from "@/lib/contact-quality";
 import { isOrganizationContact } from "@/lib/person-contacts";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
 import { iconForDomain } from "@/lib/lead-links";
@@ -256,8 +257,21 @@ function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]):
   });
 }
 
-function BusinessLineRow({ line, website }: { line: BusinessLine; website?: string | string[] | null }) {
+/** "Owner phone · Source: Business filing": what the line reaches and where it came from. */
+function ContactLineCaption({ parts, className }: { parts: ContactLineParts; className?: string }) {
+  return (
+    <span className={className}>
+      {parts.title}
+      <span className="font-normal text-gray-500">
+        {" · "}{parts.source ? `Source: ${parts.source}` : "Source not recorded"}
+      </span>
+    </span>
+  );
+}
+
+function BusinessLineRow({ line, website, ownerNames }: { line: BusinessLine; website?: string | string[] | null; ownerNames: string[] }) {
   const role = contactRolePresentation(line.roles);
+  const parts = contactLineParts({ ...line, ownerNames, website });
   const sources = uniqueDisplaySources(line.sources.map(source => ({
     label: contactSourceLabel(source), url: source.url,
   })));
@@ -269,15 +283,14 @@ function BusinessLineRow({ line, website }: { line: BusinessLine; website?: stri
       {!!line.companies?.length && (
         <p className="mb-0.5 text-xs text-gray-900">{line.companies.join(" · ")}</p>
       )}
-      <p className={cn("mb-1 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
-        {contactLineLabel(line.kind, line.roles, line.sources, website)}
-      </p>
+      <ContactLineCaption parts={parts}
+        className={cn("mb-1 block text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")} />
       {role.external && <p className="mb-1 text-[10.5px] text-amber-800">{role.note}</p>}
       <a href={line.href} className={cn(
         "block truncate text-xs text-blue-600 hover:underline",
         line.kind === "phone" && "tabular-nums"
       )}>{line.value}</a>
-      {sources.length > 0 ? (
+      {sources.length > 0 && (
         <div className="mt-1 space-y-0.5">
           {sources.map((source, index) => {
             const host = source.url ? new URL(source.url).hostname : null;
@@ -299,7 +312,7 @@ function BusinessLineRow({ line, website }: { line: BusinessLine; website?: stri
             );
           })}
         </div>
-      ) : <p className="mt-0.5 text-[10.5px] text-gray-400">Source unavailable</p>}
+      )}
     </div>
   );
 }
@@ -461,11 +474,37 @@ export function DetailPanelContacts({
     Number(contactRolePresentation([...(b.person.roles || []), b.person.role || ""]).external));
   const visiblePeople = (showAllPeople ? orderedPeople : orderedPeople.slice(0, 6)).map(({person}) => person);
   const businessLines = getBusinessLines(restaurant).filter(line => !isNamedLineAlreadyVisible(line, visiblePeople));
+  const quality = contactQuality(restaurant);
+  const status = leadContactStatus(quality);
+  const tier = contactTier(quality);
+  const contactCount = allPeople.length + businessLines.length;
+  // Say what is known about the owner and how to reach the lead, even when
+  // nothing is reachable yet, so an empty section never reads as a failure.
+  const statusLines = (
+    <div className="mb-2 space-y-0.5 text-[11px] font-medium">
+      {status.owner && (
+        <p className={cn("flex items-center gap-1.5", quality.owner ? tier.text : "text-gray-600")}>
+          {quality.owner && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tier.dot)} />}
+          {status.owner}
+        </p>
+      )}
+      {status.reach && (
+        <p className={cn("flex items-center gap-1.5", tier.text)}>
+          <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tier.dot)} />
+          {status.reach}
+        </p>
+      )}
+    </div>
+  );
+  const header = (
+    <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
+      <Users className="h-3.5 w-3.5" />
+      Contacts{contactCount > 0 ? ` (${contactCount})` : ""}
+    </h3>
+  );
 
-  if (allPeople.length === 0 && businessLines.length === 0) {
-    // Hide the section entirely when there is nothing to reach — the empty
-    // state was reading as a failure to users on every pre-open lead.
-    return null;
+  if (contactCount === 0) {
+    return <div className="px-3.5 md:px-5">{header}{statusLines}</div>;
   }
 
   const handleContactEnrichment = async (personIndex: number, personKey: string) => {
@@ -580,10 +619,8 @@ export function DetailPanelContacts({
 
   return (
     <div className="px-3.5 md:px-5">
-      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-        <Users className="h-3.5 w-3.5" />
-        Contacts ({allPeople.length + businessLines.length})
-      </h3>
+      {header}
+      {statusLines}
 
       <div className="space-y-1.5">
         {(showAllPeople ? orderedPeople : orderedPeople.slice(0, 6)).map(({person, index: idx}) => {
@@ -757,7 +794,17 @@ export function DetailPanelContacts({
                                 className="block truncate text-blue-600 hover:underline">
                                 {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
                               </a>
-                              {!contact.sources.length && <span className="block text-[10.5px] text-gray-500">Source unavailable</span>}
+                              <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" parts={contactLineParts({
+                                kind: contact.kind,
+                                roles: [...(mergedPerson.roles || []), mergedPerson.role || "", ...contact.roles].filter(Boolean),
+                                names: [person.name, ...contact.names],
+                                sources: contact.sources,
+                                // A bare number on the person record came with that record.
+                                origins: contact.sources.length || contact.origins?.length ? contact.origins
+                                  : [...(mergedPerson.sources || []), ...(mergedPerson.contact_sources || [])],
+                                ownerNames: quality.ownerNames,
+                                website,
+                              })} />
                             </div>
                           ))}
                           {hasConfidenceValue && (
@@ -839,13 +886,13 @@ export function DetailPanelContacts({
         )}
 
         {businessLines.filter(line => !contactRolePresentation(line.roles).external).map((line) => (
-          <BusinessLineRow key={line.key} line={line} website={website} />
+          <BusinessLineRow key={line.key} line={line} website={website} ownerNames={quality.ownerNames} />
         ))}
         {businessLines.some(line => contactRolePresentation(line.roles).external) && (
           <p className="pt-2 text-[11px] font-semibold text-amber-800">Project & filing contacts</p>
         )}
         {businessLines.filter(line => contactRolePresentation(line.roles).external).map((line) => (
-          <BusinessLineRow key={line.key} line={line} website={website} />
+          <BusinessLineRow key={line.key} line={line} website={website} ownerNames={quality.ownerNames} />
         ))}
       </div>
     </div>
