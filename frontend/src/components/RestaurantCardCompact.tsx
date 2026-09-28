@@ -1,5 +1,5 @@
 "use client";
-import { contactQuality } from "@/lib/contact-quality";
+import { contactQuality, contactTier } from "@/lib/contact-quality";
 import { contactRolePresentation } from "@/lib/contact-presentation";
 import { selectLeadPhone } from "@/lib/lead-phone-selection";
 
@@ -271,6 +271,8 @@ export function RestaurantCardCompact({
   );
 
   const peopleContacts = getNormalizedPeople(restaurant);
+  const contactSummary = contactQuality(restaurant);
+  const contactStatus = contactTier(contactSummary);
   const phoneSnapshot = selectLeadPhone(restaurant, peopleContacts);
   const phone = phoneSnapshot.phone;
   const phoneDisplay = formatPhoneForDisplay(phone) || phone;
@@ -456,7 +458,14 @@ export function RestaurantCardCompact({
           className="mt-2"
         />
 
-        <p className={cn("mt-2 text-[11px]", contactQuality(restaurant).tone)}>{contactQuality(restaurant).label}</p>
+        {/* Three contact states at a glance; the detailed wording stays in the tooltip. */}
+        <p
+          className={cn("mt-2 flex items-center gap-1.5 text-[11px] font-medium", contactStatus.text)}
+          title={contactSummary.label}
+        >
+          <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", contactStatus.dot)} />
+          {contactStatus.label}
+        </p>
 
         {/* Row 3: contact — present or honestly absent */}
         <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">

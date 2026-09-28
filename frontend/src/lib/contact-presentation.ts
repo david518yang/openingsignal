@@ -70,3 +70,68 @@ export function contactSourceLabel(source: ContactSource): string {
   }
   return source.label;
 }
+
+export type PlainContactSource =
+  | "Secretary of State filing" | "Liquor license" | "Health permit" | "Building permit"
+  | "Business filing" | "Public record" | "Google Maps" | "Instagram" | "Press"
+  | "Business website" | "Web search" | "Contact lookup" | "Public web";
+
+// First match wins, so specific records come before the generic search lanes
+// that found them (`contact_enrichment_v1:ca_sos` is a Secretary of State filing).
+const PLAIN_SOURCE_RULES: [RegExp, PlainContactSource][] = [
+  [/\b(pdl|peopledatalabs|searchbug|trestle|provider lookup|skiptrace|verified contact lookup)\b/, "Contact lookup"],
+  [/\b(ca sos|in sos|sos|secretary of state|bizfile\w*|statement of information)\b/, "Secretary of State filing"],
+  [/\b(abc licen[cs]es?|abc key people|abc\.ca\.gov|tabc|liquor|alcohol|beer permit|sla\.ny\.gov)\b/, "Liquor license"],
+  [/\b(health\w*|dph|deh|dehq|ehs|food plan check|dbpr|plan review|food permit)\b/, "Health permit"],
+  [/\b(building\w*|accela|energov|hansen|trade permits?|permit center)\b/, "Building permit"],
+  [/\b(business licen[cs]es?|business filings?|business registration|registered business|fbn|fictitious business|sales tax|comptroller|hdl|filing)\b/, "Business filing"],
+  [/\b(permits?|licen[cs]es?|public records?|government record|planning|entitlement|trademark|uspto)\b/, "Public record"],
+  [/\b(google maps|google listing|gmaps)\b/, "Google Maps"],
+  [/\binstagram\b/, "Instagram"],
+  [/\b(press|media feed|article|news|eater|whatnow|patch)\b/, "Press"],
+  [/\b(web presence|official website|business website|operator site|website)\b/, "Business website"],
+  [/\b(contact search|contact enrichment|web research|web search|web lookup|serper|gemini)\b/, "Web search"],
+];
+
+function plainSourceFromText(value: string): PlainContactSource | null {
+  const text = value.toLowerCase().replace(/[_:/|-]+/g, " ");
+  return PLAIN_SOURCE_RULES.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+}
+
+function plainSourceFromLink(source: ContactSource, website?: string | string[] | null): PlainContactSource | "directory" | null {
+  const kind = sourceKind(source, website);
+  if (kind === "directory") return "directory";
+  if (kind === "Google Maps") return "Google Maps";
+  if (kind === "website") return "Business website";
+  let host = "";
+  try { if (source.url) host = new URL(source.url).hostname.toLowerCase(); } catch { /* label only */ }
+  // Without a link the label is our own provenance wording ("ABC license").
+  if (!host) return plainSourceFromText(source.label);
+  if (/(^|\.)instagram\.com$/.test(host)) return "Instagram";
+  if (/(^|\.)(eater\.com|whatnow\.com|patch\.com)$/.test(host)) return "Press";
+  // A government page title names the record type; other page titles name the business.
+  if (kind === "public record") return plainSourceFromText(source.label) ?? "Public record";
+  return null;
+}
+
+/**
+ * One plain-word answer to "where did this come from?" for a phone, email or
+ * owner. Recorded links win over stored slugs; a directory page never passes
+ * as the business's own site. Null only when nothing was recorded at all.
+ */
+export function plainContactSource(
+  sources: ContactSource[],
+  origins: string[] = [],
+  website?: string | string[] | null,
+): PlainContactSource | null {
+  const fromLinks = sources.map(source => plainSourceFromLink(source, website));
+  const specific = fromLinks.find((kind): kind is PlainContactSource => !!kind && kind !== "directory" && kind !== "Public record" && kind !== "Public web");
+  if (specific) return specific;
+  if (fromLinks.includes("directory")) return "Public web";
+  const fromOrigins = origins.map(plainSourceFromText).find(Boolean);
+  // A stored "official website" tag is not proof: a linked page must match a verified site.
+  if (fromOrigins === "Business website" && sources.some(source => source.url)) return "Public web";
+  if (fromOrigins) return fromOrigins;
+  if (fromLinks.includes("Public record")) return "Public record";
+  return sources.length || origins.length ? "Public web" : null;
+}

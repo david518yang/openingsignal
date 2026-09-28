@@ -12,6 +12,8 @@ export type AttributedContact = {
   companies?: string[];
   roles: string[];
   sources: ContactSource[];
+  /** Raw source slugs and types recorded on the channel, for plain-word source labels. */
+  origins?: string[];
 };
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v)
@@ -152,8 +154,11 @@ export function attributeContacts(input: {
     const key = `${kind}:${contactKey(kind, value)}`;
     let item = found.get(key);
     if (!item) {
-      item = { kind, value, names: [], roles: [], sources: [] };
+      item = { kind, value, names: [], roles: [], sources: [], origins: [] };
       found.set(key, item);
+    }
+    for (const origin of [text(raw.source), text(raw.source_type), ...array(raw.sources).map(text)]) {
+      if (origin && !item.origins?.includes(origin)) (item.origins ??= []).push(origin);
     }
     // Company attribution is not a person identity or an owner assertion.
     const company = text(raw.company_name);

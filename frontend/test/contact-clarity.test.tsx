@@ -17,7 +17,7 @@ function render(phone_numbers: unknown[], people: Person[] = []) {
 
 test("directory number has usable provenance without an unknown-role label", () => {
   const html = render([{number:"9175017567", source_url:"https://business.glaaacc.org/list/member/love-notes-1160", source_title:"Love Notes Coffee, LLC dba Love Notes Coffee & Wine"}]);
-  assert.match(html, /Number from directory/);
+  assert.match(html, /Phone · contact type not confirmed<span[^>]*> · Source: Public web/);
   assert.match(html, /Business directory/);
   assert.match(html, /tel:\+19175017567/);
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
@@ -96,4 +96,23 @@ test("organization contacts render provenance without person enrichment while hu
   assert.match(person, /aria-label="Person contact"/);
   assert.match(person, /Person source:/);
   assert.match(person, />Enrich</);
+});
+
+test("a filing with no owner and no contact still says so under Contacts", () => {
+  // The Loco Lemon (c77ce626): business-license filing, no people, no phone or email.
+  const restaurant = {id: "loco-lemon", restaurant_name: "THE LOCO LEMON", latest_official_filing_date: "2025-12-01", phone_numbers: [], emails: [], people: [], evidence: {business_license: {}}} as unknown as Restaurant;
+  const html = renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
+    <DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
+  </AppRouterContext.Provider>);
+  assert.match(html, /Contacts<\/h3>/);
+  assert.match(html, /Owner: not found in filing yet/);
+  assert.match(html, /No direct contact yet/);
+});
+
+test("an identified owner's phone reads as the owner's, with its source", () => {
+  const phone = {number: "7145550123", person_name: "Maria Garcia", source: "ca_sos"};
+  const owner = {name: "Maria Garcia", role: "owner", source: "ca_sos", source_url: "https://bizfileonline.sos.ca.gov/search/business/1", phone_numbers: [phone]};
+  const html = render([phone], [owner as Person]);
+  assert.match(html, /Owner identified: Maria Garcia · Source: Secretary of State filing/);
+  assert.match(html, /Owner phone<span[^>]*> · Source: Secretary of State filing/);
 });
