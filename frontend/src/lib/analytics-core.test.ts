@@ -88,10 +88,10 @@ describe("event mapping", () => {
     assert.equal(params.restaurant_id, "abc");
   });
 
-  it("persists engagement and attributed page views, not raw page views", () => {
+  it("persists all page views and key engagement events", () => {
     assert.equal(shouldPersistEvent("Lead Viewed"), true);
     assert.equal(shouldPersistEvent("Outbound Link Clicked"), true);
-    assert.equal(shouldPersistEvent("Page Viewed"), false);
+    assert.equal(shouldPersistEvent("Page Viewed"), true);
     assert.equal(
       shouldPersistEvent("Page Viewed", { utm_source: "newsletter" }),
       true

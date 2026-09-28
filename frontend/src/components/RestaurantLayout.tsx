@@ -279,6 +279,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     trackEvent("Lead View Ended", {
       restaurant_id: current.id,
       dwell_ms: Date.now() - current.at,
+      duration_basis: "elapsed_open_time",
     });
     leadViewStartedAtRef.current = null;
     setLeadTrackingContext({});
@@ -289,6 +290,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     source: "list" | "map" | "deep_link"
   ) => {
     const restaurantId = String(restaurant.id);
+    if (leadViewStartedAtRef.current?.id === restaurantId) return;
     if (leadViewStartedAtRef.current?.id !== restaurantId) {
       endLeadView();
       leadViewStartedAtRef.current = { id: restaurantId, at: Date.now() };
@@ -1125,11 +1127,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
       updateSavedState(restaurant.id, nextSaved, optimisticSavedAt);
 
-    trackEvent(nextSaved ? "Lead Saved" : "Lead Unsaved", {
-      restaurant_id: restaurantId,
-      restaurant_name: restaurantLabel(restaurant),
-    });
-
     try {
       const supabase = getSupabaseClient();
       const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
@@ -1140,6 +1137,11 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         session?.access_token
       );
 
+      trackEvent(result.saved ? "Lead Saved" : "Lead Unsaved", {
+        restaurant_id: restaurantId,
+        restaurant_name: restaurantLabel(restaurant),
+        outcome: "success",
+      });
       updateSavedState(
         restaurant.id,
         result.saved,
@@ -1158,11 +1160,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   };
 
   const handlePipelineChange = async (restaurant: Restaurant, newStage: PipelineStage) => {
-    trackEvent("Pipeline Stage Changed", {
-      restaurant_id: restaurant.id,
-      old_stage: restaurant.pipeline_stage,
-      new_stage: newStage,
-    });
     const updatedAt = new Date().toISOString();
 
     // Optimistically update the restaurant in our local state
@@ -1191,6 +1188,12 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       const supabase = getSupabaseClient();
       const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
       await api.updatePipelineStage(restaurant.id, newStage, session?.access_token);
+      trackEvent("Pipeline Stage Changed", {
+        restaurant_id: restaurant.id,
+        old_stage: restaurant.pipeline_stage,
+        new_stage: newStage,
+        outcome: "success",
+      });
     } catch (err) {
       console.error("Failed to update pipeline stage:", err);
       // Revert optimistic update on error
@@ -1383,7 +1386,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   useEffect(() => {
     if (searchTerm.trim().length > 0) {
       debouncedTrack("Search Performed", {
-        search_term: searchTerm,
+        search_length: searchTerm.trim().length,
         result_count: filteredRestaurants.length,
       });
     }

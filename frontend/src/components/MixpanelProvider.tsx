@@ -11,6 +11,7 @@ import {
 } from "@/lib/analytics";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
+  extractAttributionFromSearch,
   isNewsletterLanding,
   isOrganicGoogleLanding,
   isPaidGoogleLanding,
@@ -18,7 +19,6 @@ import {
 import {
   initMixpanel,
   captureSource,
-  getAttributionProperties,
   identifyUser,
   resetMixpanelIdentity,
   trackEvent,
@@ -33,7 +33,14 @@ export default function MixpanelProvider() {
   useEffect(() => {
     initMixpanel();
     attachOutboundLinkTracking(trackEvent);
-    const attribution = captureSource();
+    captureSource();
+  }, []);
+
+  const landingTracked = useRef(false);
+  useEffect(() => {
+    if (isAuthenticated === null || landingTracked.current) return;
+    landingTracked.current = true;
+    const attribution = extractAttributionFromSearch(window.location.search);
     applyGa4Campaign(attribution);
     const params = new URLSearchParams(window.location.search);
     const restaurantId = params.get("id") || params.get("restaurantId");
@@ -68,7 +75,7 @@ export default function MixpanelProvider() {
     if (window.location.pathname.startsWith("/restaurantmap") && restaurantId) {
       trackEvent("Restaurant Deep Link Opened", landingProps);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -81,11 +88,13 @@ export default function MixpanelProvider() {
     }
 
     let isMounted = true;
+    let latestIdentity: string | null = null;
 
     const syncIdentity = (session: Session | null) => {
       if (!isMounted) return;
 
       if (!session?.user) {
+        latestIdentity = null;
         setIsAuthenticated(false);
         setAnalyticsAuthToken(null);
         resetMixpanelIdentity();
@@ -93,22 +102,30 @@ export default function MixpanelProvider() {
         return;
       }
 
-      setIsAuthenticated(true);
-      setAnalyticsAuthToken(session.access_token);
+      latestIdentity = session.user.id;
+      setAnalyticsAuthToken(session.access_token, session.user.id);
       identifyUser(session.user.id, session.user.email ? { $email: session.user.email } : undefined);
+      void supabase.from("profiles").select("tier,subscription_status").eq("user_id", session.user.id).maybeSingle()
+        .then(({ data }) => {
+          if (!isMounted || latestIdentity !== session.user.id) return;
+          if (data) identifyUser(session.user.id, { tier: data.tier, subscription_status: data.subscription_status });
+          setIsAuthenticated(true);
+        }, () => { if (isMounted && latestIdentity === session.user.id) setIsAuthenticated(true); });
       Sentry.setUser({
         id: session.user.id,
         email: session.user.email ?? undefined,
       });
     };
 
+    let authEventReceived = false;
     supabase.auth.getSession().then(({ data: { session } }) => {
-      syncIdentity(session);
-    });
+      if (!authEventReceived) syncIdentity(session);
+    }).catch(() => { if (!authEventReceived) syncIdentity(null); });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      authEventReceived = true;
       syncIdentity(session);
     });
 
@@ -119,17 +136,16 @@ export default function MixpanelProvider() {
   }, []);
 
   useEffect(() => {
-    if (!pathname) return;
+    if (!pathname || isAuthenticated === null) return;
 
     const queryParams = new URLSearchParams(searchParams?.toString() ?? "");
     const queryKeys = Array.from(new Set(queryParams.keys())).sort();
-    const queryKeySig = queryKeys.join(",");
-    const pageKey = queryKeySig ? `${pathname}?${queryKeySig}` : pathname;
+    const leadId = queryParams.get("id") || queryParams.get("restaurantId") || "";
+    const pageKey = `${pathname}:${leadId}`;
     if (lastTrackedPageRef.current === pageKey) return;
     lastTrackedPageRef.current = pageKey;
 
     const props: Record<string, unknown> = {
-      ...getAttributionProperties(),
       page_path: pathname,
       page_url: window.location.href,
       page_title: document.title,

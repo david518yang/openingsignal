@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { tierFromMetadata, tierFromSubscription } from "@/lib/stripe-plan";
 import Mixpanel from "mixpanel";
+import { trackServerEvent } from "@/lib/mixpanel-server";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
@@ -302,7 +303,9 @@ export async function POST(req: NextRequest) {
 
           // Track Subscription Created server-side
           if (mixpanelServer) {
-            mixpanelServer.track("Subscription Created", {
+            await trackServerEvent(mixpanelServer, "Subscription Created", {
+              $insert_id: `stripe:${event.id}:subscription_created`,
+              time: event.created,
               distinct_id: userId,
               checkout_session_id: session.id,
               stripe_subscription_id: subscriptionId,
@@ -331,7 +334,7 @@ export async function POST(req: NextRequest) {
                   `Webhook: Referral ${referral.referral_token} marked free_trial`
                 );
                 if (mixpanelServer && userId) {
-                  mixpanelServer.track("Referral Free Trial Started", {
+                  await trackServerEvent(mixpanelServer, "Referral Free Trial Started", {
                     distinct_id: userId,
                     referral_token: referral.referral_token,
                   });
@@ -373,7 +376,9 @@ export async function POST(req: NextRequest) {
               .eq("stripe_customer_id", customerId)
               .maybeSingle();
             if (profile?.user_id) {
-              mixpanelServer.track("Subscription Created", {
+              await trackServerEvent(mixpanelServer, "Subscription Created", {
+              $insert_id: `stripe:${event.id}:subscription_created`,
+              time: event.created,
                 distinct_id: profile.user_id,
                 checkout_session_id: session.id,
                 stripe_subscription_id: subscriptionId,
@@ -467,7 +472,7 @@ export async function POST(req: NextRequest) {
               .eq("stripe_customer_id", customerId)
               .maybeSingle();
             if (profile?.user_id) {
-              mixpanelServer.track("Subscription Updated", {
+              await trackServerEvent(mixpanelServer, "Subscription Updated", {
                 distinct_id: profile.user_id,
                 plan_tier: tier,
                 billing_cycle: billingCycle,
@@ -520,7 +525,7 @@ export async function POST(req: NextRequest) {
             if (profile?.user_id) {
               const interval = sub.items.data[0]?.price?.recurring?.interval;
               const billingCycle = interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
-              mixpanelServer.track("Subscription Canceled", {
+              await trackServerEvent(mixpanelServer, "Subscription Canceled", {
                 distinct_id: profile.user_id,
                 plan_tier: tier,
                 billing_cycle: billingCycle,
@@ -639,7 +644,7 @@ export async function POST(req: NextRequest) {
           );
 
           if (mixpanelServer) {
-            mixpanelServer.track("Referral Rewarded", {
+            await trackServerEvent(mixpanelServer, "Referral Rewarded", {
               distinct_id: referral.referrer_user_id,
               referral_token: referral.referral_token,
               referred_customer_id: invoiceCustomerId,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import Mixpanel from "mixpanel";
+import { trackServerEvent } from "@/lib/mixpanel-server";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
@@ -274,7 +275,8 @@ export async function POST(req: NextRequest) {
     const session = await stripe.checkout.sessions.create(baseParams);
 
     if (mixpanelServer) {
-      mixpanelServer.track("Checkout Session Created", {
+      await trackServerEvent(mixpanelServer, "Checkout Session Created", {
+        $insert_id: `checkout:${session.id}`,
         distinct_id: userId,
         checkout_session_id: session.id,
         plan_tier: tier,
