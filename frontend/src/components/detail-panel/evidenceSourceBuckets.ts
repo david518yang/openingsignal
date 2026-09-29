@@ -471,6 +471,8 @@ const BASE_ALIASES: BucketFieldAliases = {
 
 const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>>> = {
   plan_check: {
+    // Show the agency's filing status, not our normalized lead lifecycle.
+    status: [...BASE_ALIASES.status.filter((field) => field !== "normalized_status"), "normalized_status"],
     // A plan check's meaningful date is approval; submission is the fallback.
     date: ["date_plan_approved", "approval_date", "source_event_date", "received_date", "date_received", "submitted_date", "application_date", "issue_date"],
     actor: ["requester", "owner_name", "applicant_name"],
