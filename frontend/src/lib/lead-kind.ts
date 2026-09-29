@@ -34,7 +34,10 @@ type LeadKindRow = {
   tags?: readonly string[] | null;
 };
 
-const RETAIL_FORMAT_TYPES = new Set(["food_market"]);
+/** Store rows (grocery, liquor, market) filed in restaurants_prod. */
+export const RETAIL_FORMAT_RESTAURANT_TYPE = "food_market";
+
+const RETAIL_FORMAT_TYPES = new Set([RETAIL_FORMAT_RESTAURANT_TYPE]);
 const RETAIL_FORMAT_TAGS = new Set(["vertical:retail", "hybrid_retail"]);
 const RETAIL_FORMAT_TAG_PREFIXES = ["pipeline:retail_", "transferred_to_retail:"];
 
@@ -56,6 +59,18 @@ export function isRetailFormatRow(row: LeadKindRow | null | undefined): boolean 
       (RETAIL_FORMAT_TAGS.has(tag) ||
         RETAIL_FORMAT_TAG_PREFIXES.some((prefix) => tag.startsWith(prefix)))
   );
+}
+
+type RetailDisplayRow = LeadKindRow & { retail_format?: boolean | null };
+
+/**
+ * Display only: pin color, legend, and the Retail badge. True for retail
+ * leads and for store-format food rows. Pins drop `tags`, so the pins route
+ * sends `retail_format` instead. Use `isRetailLead` to pick a source table.
+ */
+export function isRetailDisplay(row: RetailDisplayRow | null | undefined): boolean {
+  if (!row) return false;
+  return isRetailLead(row) || row.retail_format === true || isRetailFormatRow(row);
 }
 
 /** Which side of the food/retail toggle a row shows on. */

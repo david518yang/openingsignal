@@ -4,7 +4,7 @@ import { contactRolePresentation } from "@/lib/contact-presentation";
 import { selectLeadPhone } from "@/lib/lead-phone-selection";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
-import { isRetailLead } from "@/lib/lead-kind";
+import { isRetailDisplay } from "@/lib/lead-kind";
 import {
   normalizeEmails,
   normalizePhoneNumberText,
@@ -343,7 +343,7 @@ export function RestaurantCardCompact({
     (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
       ? restaurant.restaurant_type
       : null) ||
-    (isRetailLead(restaurant) ? "Retail" : null);
+    (isRetailDisplay(restaurant) ? "Retail" : null);
   const metaLine = [shortenLabel(cuisineLabel, 24), truncatedAddress]
     .filter(Boolean)
     .join(" · ");
@@ -360,7 +360,7 @@ export function RestaurantCardCompact({
   // (Newly Operational + gray Pre Open).
   const fitTags = (() => {
     const tags: Array<{ label: string; title: string; tone?: "retail" }> = [];
-    if (isRetailLead(restaurant)) {
+    if (isRetailDisplay(restaurant)) {
       tags.push({ label: "Retail", title: "Retail lead", tone: "retail" });
     }
     if (restaurant.has_alcohol_license) {
