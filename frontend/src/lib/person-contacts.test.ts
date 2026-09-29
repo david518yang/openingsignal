@@ -8,6 +8,30 @@ import {
 } from "@/lib/person-contacts";
 
 describe("collectNormalizedPersonContacts", () => {
+  it("keeps source-linked stored founders with given names without inventing surnames or channels", () => {
+    const people = collectNormalizedPersonContacts({ people: ["Sean", "Andreanna"].map(name => ({
+      name, role: "Co-founder", is_outreach_contact: true,
+      source_url: "https://www.eatwildroots.com/about-1",
+    })) });
+    assert.deepEqual(people.map(p => [p.name, p.role, p.contact_name_quality, p.phone, p.email]), [
+      ["Sean", "Co-founder", "person", null, null],
+      ["Andreanna", "Co-founder", "person", null, null],
+    ]);
+  });
+
+  it("does not promote unsourced, held, generic, or channel-only founder first names", () => {
+    const linked = {role:"Co-founder", is_outreach_contact:true, source_url:"https://example.com/about"};
+    for (const person of [
+      {...linked, name:"Sean", source_url:null},
+      {...linked, name:"Sean", source_url:"not a public URL"},
+      {...linked, name:"Sean", is_outreach_contact:false},
+      {...linked, name:"Sean", is_outreach_contact:undefined},
+      {...linked, name:"Sean", role:"unconfirmed"},
+      ...["Founder", "Cofounder", "Co-founder", "Founders", "Owner", "Unknown", "Contact", "None", "TBD", "sean@example.com", "1234"].map(name => ({...linked, name})),
+    ]) assert.deepEqual(collectNormalizedPersonContacts({people:[person]}), []);
+    assert.deepEqual(collectNormalizedPersonContacts({emails:[{...linked, person_name:"Sean", address:"sean@example.com"}]}), []);
+  });
+
   it("does not resurrect a held permit person from channels or older evidence", () => {
     const restaurant = {
       people: [{ name: "Eric Wright", role: "permit applicant", is_outreach_contact: false }],
