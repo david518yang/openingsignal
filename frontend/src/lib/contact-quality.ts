@@ -157,6 +157,9 @@ export function leadContactStatus(quality: ReturnType<typeof contactQuality>): {
     const where = source ? `Source: ${source}${recordLink ? "" : " (no record link)"}` : "Source not recorded";
     return { text: `${linked ? "Owner identified" : "Owner listed"}: ${name} · ${where}`, tone: "text-emerald-700" };
   }
+  if (quality.label === "Named contact identified") {
+    return { text: quality.label, tone: "text-sky-700" };
+  }
   const reach = quality.hasOperatorChannel ? "Business contact only"
     : quality.hasPhoneEmail ? "Project contact only" : "No direct contact yet";
   return {

@@ -1,7 +1,7 @@
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contactQuality } from "@/lib/contact-quality";
+import { contactQuality, leadContactStatus } from "@/lib/contact-quality";
 import { normalizePhoneNumbers, normalizeEmails } from "@/lib/restaurant-contacts";
 test("official owner filter excludes property owners, contractors and unnamed records", () => {
   for (const role of ["property_owner", "contractor", "registered_agent", "applicant"]) assert.equal(contactQuality({people:[{name:"Maria Garcia", role, sources:["business_license"]}]}).ownerFromFiling,false);
@@ -14,6 +14,17 @@ test("channel role is preserved through list normalization and remains honest wh
  assert.equal(normalizeEmails([{address:"a@example.com",role:"contractor"}])[0].role,"contractor");
  assert.equal(contactQuality({phone_numbers:["4155551212"]}).label,"Number · source not recorded");
  assert.equal(contactQuality({}).label,"No direct contact yet");
+});
+
+test("detail summary recognizes sourced founders without claiming ownership or personal channels", () => {
+ const people=["Sean", "Andreanna"].map(name=>({name,role:"Co-founder",is_outreach_contact:true,source_url:"https://www.eatwildroots.com/about-1"}));
+ for(const phone_numbers of [[],[{number:"4243781015",role:"Business phone",contact_type:"business"}]]) {
+   const quality=contactQuality({people,phone_numbers});
+   assert.equal(quality.ownerIdentified,false);
+   assert.equal(leadContactStatus(quality).text,"Named contact identified");
+ }
+ assert.equal(leadContactStatus(contactQuality({people:[{...people[0],is_outreach_contact:false}]})).text,"No direct contact yet");
+ assert.equal(leadContactStatus(contactQuality({people:[{...people[0],source_url:null}]})).text,"No direct contact yet");
 });
 
 test("owner-from-filing never borrows another record's filing source", () => {
