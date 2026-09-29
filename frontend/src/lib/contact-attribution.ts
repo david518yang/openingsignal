@@ -12,7 +12,17 @@ export type AttributedContact = {
   companies?: string[];
   roles: string[];
   sources: ContactSource[];
+  /** Raw source slugs and types recorded on the channel, for plain-word source labels. */
+  origins?: string[];
+  /** Stored `contact_type` values, for the line's contact type. */
+  contactTypes?: string[];
 };
+/** Role marker for a channel stored with `is_outreach_contact: false`. */
+const HELD_ROLE = "Not an outreach contact";
+/** Held back from outreach upstream: shown in the detail panel, never counted as a way to reach the lead. */
+export function isHeldContact(contact: { roles: string[] }): boolean {
+  return contact.roles.includes(HELD_ROLE);
+}
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
@@ -152,9 +162,14 @@ export function attributeContacts(input: {
     const key = `${kind}:${contactKey(kind, value)}`;
     let item = found.get(key);
     if (!item) {
-      item = { kind, value, names: [], roles: [], sources: [] };
+      item = { kind, value, names: [], roles: [], sources: [], origins: [] };
       found.set(key, item);
     }
+    for (const origin of [text(raw.source), text(raw.source_type), ...array(raw.sources).map(text)]) {
+      if (origin && !item.origins?.includes(origin)) (item.origins ??= []).push(origin);
+    }
+    const storedType = text(raw.contact_type);
+    if (storedType && !item.contactTypes?.includes(storedType)) (item.contactTypes ??= []).push(storedType);
     // Company attribution is not a person identity or an owner assertion.
     const company = text(raw.company_name);
     if (company && !(item.companies ?? []).some(name => name.toLowerCase() === company.toLowerCase())) {
@@ -164,7 +179,7 @@ export function attributeContacts(input: {
       item,
       namesOf(raw),
       sourceOf(raw),
-      [text(raw.role), text(raw.contact_type), ...(raw.location_scope === "other_location" ? ["Other location"] : []), ...(raw.is_outreach_contact === false ? ["Not an outreach contact"] : []), ...array(raw.roles).map(text), ...(text(raw.notes).toLowerCase() === "property_owner" ? ["Property owner"] : [])].filter(Boolean),
+      [text(raw.role), text(raw.contact_type), ...(raw.location_scope === "other_location" ? ["Other location"] : []), ...(raw.is_outreach_contact === false ? [HELD_ROLE] : []), ...array(raw.roles).map(text), ...(text(raw.notes).toLowerCase() === "property_owner" ? ["Property owner"] : [])].filter(Boolean),
     );
   }
   // Read each entry separately so deduplication cannot discard its second URL.

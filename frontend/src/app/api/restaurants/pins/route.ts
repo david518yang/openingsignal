@@ -7,7 +7,7 @@ import {
   filterRowsByZip,
   getEligiblePinRows,
 } from "@/lib/restaurant-pins";
-import { resolveVisibleLeadKind } from "@/lib/lead-kind";
+import { isRetailFormatRow, resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
@@ -76,6 +76,7 @@ function normalizePinRow(row: any) {
     signal_website: row.signal_website ?? null,
     address_details: row.address_details ?? null,
     lead_kind: row.lead_kind === "retail" ? "retail" : "food",
+    retail_format: isRetailFormatRow(row),
     source_table:
       row.source_table === "retail_leads_prod" || row.lead_kind === "retail"
         ? "retail_leads_prod"

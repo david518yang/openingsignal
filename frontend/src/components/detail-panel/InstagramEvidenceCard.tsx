@@ -51,8 +51,11 @@ function Thumbnail({
 }
 export function InstagramEvidenceCard({
   evidence,
+  mention = false,
 }: {
   evidence: InstagramEvidence;
+  /** Another account posted about the lead; it is not the lead's own. */
+  mention?: boolean;
 }) {
   const { handle, profile, posts, analyses } = evidence;
   const featured = posts[0];
@@ -66,7 +69,11 @@ export function InstagramEvidenceCard({
   const imagePost = featured?.images.length
     ? featured
     : null;
-  const sourceUrl = featured?.url || evidence.profileUrl;
+  // The handle links the account; the icon opens the featured post.
+  const profileUrl = handle ? evidence.profileUrl : null;
+  // Another account posted about the lead. Say so, so it is not read as the
+  // restaurant's own account.
+  const mentionedBy = (mention || evidence.relationship === "community") && handle;
   return (
     <article
       className="min-w-0 overflow-hidden rounded-xl border border-pink-100 bg-white text-slate-800"
@@ -80,19 +87,26 @@ export function InstagramEvidenceCard({
             strokeWidth={2}
           />
           <p className="min-w-0 break-words text-sm font-semibold tracking-tight text-white">
-            {handle ? `@${handle}` : "Instagram"}
+            {mentionedBy && <span className="font-normal text-white/90">Mentioned by </span>}
+            {profileUrl ? (
+              <a
+                href={profileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open @${handle} on Instagram`}
+                className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                @{handle}
+              </a>
+            ) : handle ? `@${handle}` : "Instagram"}
           </p>
         </div>
-        {sourceUrl && (
+        {featured && (
           <a
-            href={sourceUrl}
+            href={featured.url}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={
-              featured
-                ? "Open Instagram post"
-                : `Open ${handle ? "@" + handle : "Instagram"} profile`
-            }
+            aria-label="Open Instagram post"
             className="shrink-0 rounded-full bg-black/15 p-2 text-white transition-colors hover:bg-black/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <ExternalLink aria-hidden className="h-3.5 w-3.5" />

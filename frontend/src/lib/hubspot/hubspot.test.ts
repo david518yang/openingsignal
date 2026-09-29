@@ -469,6 +469,16 @@ test("filing names, role text in names, landlords and managers get the right con
 });
 
 type SearchReply = (object: string, attempt: number, body: string) => Response;
+test("a published hiring email keeps its purpose when attached to a named owner", () => {
+  const result = contactCompanyPayload({ restaurant_name: "Tilted Trophy", people: [
+    { name: "Michelle Blick", role: "Owner", source: "press_coverage" },
+  ], emails: [{ address: "michelle@luckysgroup.com", role: "Hiring contact", contact_type: "hiring_contact", person_name: "Michelle Blick", source: "press_coverage", source_url: "https://siouxfalls.business/tilted-trophy-opens-first-sioux-falls-location/" }] });
+  assert.equal(result.contacts[0].jobtitle, "Owner");
+  assert.equal(result.contacts[0].email, "michelle@luckysgroup.com");
+  assert.match(result.contacts[0].openingsignal_contact_sources, /^Hiring contact email · michelle@luckysgroup.com/m);
+  assert.doesNotMatch(result.contacts[0].openingsignal_contact_sources, /^Owner email/m);
+});
+
 test("reachable owners survive the three-person cap and explicit holds never become contacts", () => {
   const result = contactCompanyPayload({ restaurant_name: "Cafe", people: [
     { name: "Amy Baker", role: "Owner" },

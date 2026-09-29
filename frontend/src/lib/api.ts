@@ -354,6 +354,8 @@ export interface RestaurantPin {
     } | null;
   } | null;
   lead_kind?: "food" | "retail" | null;
+  /** Store-format food row (grocery, liquor). Display only; see isRetailDisplay. */
+  retail_format?: boolean | null;
   source_table?: "restaurants_prod" | "retail_leads_prod" | null;
 }
 
