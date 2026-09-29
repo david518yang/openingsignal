@@ -361,13 +361,22 @@ export function normalizePersonContact(
     firstRoleAlias(raw) || options.defaultRole
   );
   const hasOfficialRole = Boolean(roles?.some(isOfficialPersonRole));
+  // A reviewed stored founder can be published by given name only. Keep this
+  // exception tied to that person record's source, never a channel or loose text.
+  const sourcedFounderGivenName = options.source === "people"
+    && raw.is_outreach_contact === true
+    && Boolean(contactSourceUrl(raw.source_url))
+    && Boolean(roles?.some(role => ["founder", "co founder", "cofounder"].includes(roleKey(role))))
+    && issue === "non_name_text"
+    && /^[A-Za-z][A-Za-z'’\-]+$/.test(rawName)
+    && !/^(?:co[- ]?)?founders?$|^(none|null|tbd)$/i.test(rawName);
   // Stored official people (owner, licensee, chef, contractor) must reach
   // the card even when the name is an LLC or a single given name. Empty
   // names and emails-as-names still drop.
   if (issue) {
     // A stored entity tag never turns a blank value or an email/URL into a card.
     if (issue === "empty_name" || issue === "contains_contact_text") return null;
-    if (!hasOfficialRole && !explicitlyOrganization) return null;
+    if (!hasOfficialRole && !explicitlyOrganization && !sourcedFounderGivenName) return null;
   }
 
   const isOrganization = explicitlyOrganization || issue === "entity_name";
@@ -430,7 +439,7 @@ export function normalizePersonContact(
     contact_name_quality:
       isOrganization
         ? "organization"
-        : issue && !hasOfficialRole
+        : issue && !hasOfficialRole && !sourcedFounderGivenName
           ? "unknown_person"
           : "person",
     ...(isOrganization ? { entity_type: "organization" as const } : {}),
