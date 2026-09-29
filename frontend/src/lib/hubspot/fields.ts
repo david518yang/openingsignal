@@ -149,6 +149,8 @@ function instagram(value: unknown): string | null {
   return handle ? `https://www.instagram.com/${handle}/` : null;
 }
 
+// An ABC stockholding disclosure is not a human contact or a company owner.
+const STOCK_EXCHANGE_DISCLOSURE = /^publicly\s+traded\s+on\s+(?:the\s+)?(?:NYSE|NASDAQ)(?:\s+stock\s+exchange)?$/i;
 const NON_OUTREACH_NAME = /\b(agent|architect|contractor|engineer|expedit\w*|project manager|director of leasing|advisor|consultant)\b/i;
 const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v|md|phd|esq)\.?$/i;
 /** First and last name; filings often write "LAST, FIRST MIDDLE". */
@@ -166,7 +168,7 @@ export function splitPersonName(name: string): { firstname?: string; lastname?: 
 function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { jobtitle: string; rank: number } | null {
   if (person.name === UNKNOWN_PERSON_NAME || person.contact_name_quality === "unknown_person" || isOrganizationContact(person)) return null;
   // Plan-check rows put the job in the name ("Architect David Wick", "Matt Clark, Agent").
-  if (NON_OUTREACH_NAME.test(person.name)) return null;
+  if (NON_OUTREACH_NAME.test(person.name) || STOCK_EXCHANGE_DISCLOSURE.test(person.name)) return null;
   const roles = unique([...(person.roles || []), ...(person.role ? [person.role] : [])]);
   // A landlord or property owner on the same record is never the restaurant's owner.
   if (roles.some(role => /property|landlord|contractor|architect|engineer|expedit\w*|designer|consultant|broker/i.test(role))) return null;
@@ -182,9 +184,11 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   // Culinary leadership is a restaurant job, not a corporate filing officer.
   const culinaryDirector = usable.find(role => /^(culinary director|director of culinary(?: operations)?)$/i.test(role.replace(/_/g, " ").trim()));
   if (culinaryDirector) return { jobtitle: plainRole(culinaryDirector), rank: 2 };
-  if (has(/^president$/i)) return { jobtitle: "President", rank: 2 };
-  if (has(/\b(officer|director|president|ceo|cfo|coo|chief|secretary|treasurer|member|principal|chair(man|woman)?)\b/i))
-    return { jobtitle: "Officer", rank: 2 };
+  if (has(/\b(officer|director|president|ceo|cfo|coo|chief|secretary|treasurer|member|principal|chair(man|woman)?)\b/i)) {
+    // Eligibility stays the same; the native title retains the recorded job(s).
+    const titles = splitRoles(usable).filter(role => /\b(officer|director|president|ceo|cfo|coo|chief|secretary|treasurer|member|manager|svp|evp|vp|principal|chair(man|woman)?)\b/i.test(role));
+    return { jobtitle: titles.join(", ").slice(0, 100), rank: 2 };
+  }
   // A bare manager may be a restaurant manager, so it is not called an officer.
   if (has(/\bmanager\b/i)) return { jobtitle: "Manager", rank: 2 };
   // An explicit outreach flag keeps its role, but agents and contractors are not outreach people.
@@ -267,7 +271,7 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
     Array.from(accounts, ([url, sources]) => line("Instagram", url, sources.join("; "))),
     unique(people.map(p => {
       const roles = splitRoles([...(p.roles || []), ...(p.role ? [p.role] : [])]).join(", ");
-      const type = isOrganizationContact(p) ? `Organization${roles ? ` (${roles})` : ""}` : roles || "Contact type unknown";
+      const type = STOCK_EXCHANGE_DISCLOSURE.test(p.name) ? "Filing disclosure" : isOrganizationContact(p) ? `Organization${roles ? ` (${roles})` : ""}` : roles || "Contact type unknown";
       return line(type, p.name, personProof(p));
     })),
   ];
