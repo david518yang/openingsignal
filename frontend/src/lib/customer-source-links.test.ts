@@ -1,6 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { customerSourceUrl, personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
+import { isFilingRecordLink } from "@/lib/contact-quality";
+
+test("exact Texas taxpayer/outlet citation is clickable without widening filing proof", () => {
+  const url = "https://data.texas.gov/resource/jrea-zgmq.json?taxpayer_number=32106777736&outlet_number=1";
+  assert.equal(customerSourceUrl(url), url);
+  assert.equal(isFilingRecordLink(url), false);
+  assert.deepEqual(personDisplaySources([{ label: "Government record", url }], [], [
+    { field: "Taxpayer / outlet registrant role", sources: [{ label: "Government record", url }] },
+  ]), [{ label: "Government record", url, fields: ["Name", "Taxpayer / outlet registrant role"] }]);
+  for (const invalid of [
+    url.replace("https:", "http:"), url.replace("data.texas.gov", "data.texas.gov.evil.test"),
+    url.replace("data.texas.gov", "data.texas.gov:443"), url.replace("data.texas.gov", "user@data.texas.gov"),
+    url.replace("jrea-zgmq", "aaaa-bbbb"), url.split("?")[0],
+    url.replace("&outlet_number=1", ""), url.replace("32106777736", "3210677773"),
+    url.replace("outlet_number=1", "outlet_number=one"), url.replace("outlet_number=1", "outlet_number="),
+    `${url}&outlet_number=2`, `${url}&taxpayer_number=32106777736`,
+    `${url}&$limit=100`, `${url}#record`, `${url}&format=json`,
+  ]) assert.equal(customerSourceUrl(invalid), null, invalid);
+});
 
 test("source links keep readable records and suppress raw JSON endpoints", () => {
   assert.equal(customerSourceUrl("https://data.colorado.gov/resource/u7sb-g482.json"), null);
