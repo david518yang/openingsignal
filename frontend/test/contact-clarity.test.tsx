@@ -105,8 +105,18 @@ test("a filing with no owner and no contact still says so under Contacts", () =>
     <DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
   assert.match(html, /Contacts<\/h3>/);
-  assert.match(html, /Owner: not found in filing yet/);
-  assert.match(html, /No direct contact yet/);
+  assert.match(html, /Owner not found in filing yet · No direct contact yet/);
+});
+
+test("a filing owner without a record link is listed, never called missing", () => {
+  // CHOROK (75ee8ef7): LA City business license names a sole proprietor, no detail URL.
+  const owner = {name: "RUTH JANG", role: "Owner (sole proprietor)", source: "business_license:la_city_naics"};
+  const restaurant = {id: "chorok", restaurant_name: "CHOROK", latest_official_filing_date: "2025-11-04", phone_numbers: [], emails: [], people: [owner]} as unknown as Restaurant;
+  const html = renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
+    <DetailPanelContacts restaurant={restaurant} allPeople={[owner as Person]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
+  </AppRouterContext.Provider>);
+  assert.match(html, /Owner listed: Ruth Jang · Source: Business filing \(no record link\)/);
+  assert.doesNotMatch(html, /not found in filing/);
 });
 
 test("an identified owner's phone reads as the owner's, with its source", () => {

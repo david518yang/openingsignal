@@ -32,6 +32,7 @@ export interface Person {
   source_title?: string | null;
   source_type?: string | null;
   verification_status?: string | null;
+  contact_type?: string | null;
   contact_name_quality?: "person" | "organization" | "unknown_person";
   entity_type?: "organization" | "person";
   raw_name?: string | null;

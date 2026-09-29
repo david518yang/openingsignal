@@ -81,10 +81,10 @@ export type PlainContactSource =
 const PLAIN_SOURCE_RULES: [RegExp, PlainContactSource][] = [
   [/\b(pdl|peopledatalabs|searchbug|trestle|provider lookup|skiptrace|verified contact lookup)\b/, "Contact lookup"],
   [/\b(ca sos|in sos|sos|secretary of state|bizfile\w*|statement of information)\b/, "Secretary of State filing"],
-  [/\b(abc licen[cs]es?|abc key people|abc\.ca\.gov|tabc|liquor|alcohol|beer permit|sla\.ny\.gov)\b/, "Liquor license"],
+  [/\b(abc|abc\.ca\.gov|tabc|liquor|alcohol|beer permit|sla\.ny\.gov)\b/, "Liquor license"],
   [/\b(health\w*|dph|deh|dehq|ehs|food plan check|dbpr|plan review|food permit)\b/, "Health permit"],
   [/\b(building\w*|accela|energov|hansen|trade permits?|permit center)\b/, "Building permit"],
-  [/\b(business licen[cs]es?|business filings?|business registration|registered business|fbn|fictitious business|sales tax|comptroller|hdl|filing)\b/, "Business filing"],
+  [/\b(business licen[cs]es?|business filings?|business registration|registered business|business entity|franchise tax|fbn|fictitious business|sales tax|comptroller|hdl|filing)\b/, "Business filing"],
   [/\b(permits?|licen[cs]es?|public records?|government record|planning|entitlement|trademark|uspto)\b/, "Public record"],
   [/\b(google maps|google listing|gmaps)\b/, "Google Maps"],
   [/\binstagram\b/, "Instagram"],
