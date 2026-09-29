@@ -1736,7 +1736,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                 title={tooltip}
               />
             ))}
-            {hasActiveQuickFilters || hasActiveSort || retailMode ? (
+            {hasActiveQuickFilters || hasActiveSort || retailMode || Boolean(filingContactFilter) ? (
               <FilterChip
                 label="Clear"
                 icon={X}
@@ -2058,13 +2058,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                         selectedFilters.concept_type.length > 0 ||
                         selectedFilters.cuisine.length > 0 ||
                         selectedFilters.operator.length > 0 ||
-                        showRecentlyAdded) && (
+                        showRecentlyAdded || Boolean(filingContactFilter)) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
                           {selectedFilters.zip_code.length +
                             selectedFilters.concept_type.length +
                             selectedFilters.cuisine.length +
                             selectedFilters.operator.length +
-                            (showRecentlyAdded ? 1 : 0)}
+                            (showRecentlyAdded ? 1 : 0) +
+                            (filingContactFilter ? 1 : 0)}
                         </span>
                       )}
                     </Button>
@@ -2144,7 +2145,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                     title={tooltip}
                   />
                 ))}
-                {hasActiveQuickFilters || hasActiveSort || retailMode ? (
+                {hasActiveQuickFilters || hasActiveSort || retailMode || Boolean(filingContactFilter) ? (
                   <FilterChip
                     label="Clear"
                     icon={X}
