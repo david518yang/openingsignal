@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { plainContactSource } from "@/lib/contact-presentation";
 import { contactLineParts, contactTypeLabel } from "@/lib/contact-type";
-import { contactQuality, contactTier, leadContactStatus } from "@/lib/contact-quality";
+import { contactQuality, leadContactStatus } from "@/lib/contact-quality";
+import { selectLeadPhone } from "@/lib/lead-phone-selection";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { attributeContacts } from "@/lib/contact-attribution";
 
@@ -14,6 +15,10 @@ test("stored source slugs map to one plain-word source", () => {
     ["contact_enrichment_v1:ca_sos", "Secretary of State filing"],
     ["abc_licenses", "Liquor license"],
     ["tx_tabc_license", "Liquor license"],
+    ["tn_abc_rlps_licenses", "Liquor license"],
+    ["ca_abc", "Liquor license"],
+    ["tx_franchise_tax_status", "Business filing"],
+    ["business_entity", "Business filing"],
     ["health_plan_check:fl_state_dbpr_plan_review", "Health permit"],
     ["san_diego_county_dehq_food_plan_check:cpra", "Health permit"],
     ["building_permits:glendale_energov", "Building permit"],
@@ -56,19 +61,43 @@ test("website sources need a verified site and directories never pass as one", (
 });
 
 test("recorded roles map to a contact type, and unknown stays unknown", () => {
-  assert.equal(contactTypeLabel(["owner"]), "Owner");
   assert.equal(contactTypeLabel(["business"]), "Business");
   assert.equal(contactTypeLabel(["contractor"]), "Contractor");
   assert.equal(contactTypeLabel(["General Contractor / Applicant"]), "Contractor");
+  assert.equal(contactTypeLabel(["Architect"]), "Permit expediter/designer");
   assert.equal(contactTypeLabel(["Agent for Service of Process"]), "Registered agent");
   assert.equal(contactTypeLabel(["registered_agent"]), "Registered agent");
   assert.equal(contactTypeLabel(["filing_contact"]), "Filing contact");
-  assert.equal(contactTypeLabel(["permit contact"]), "Filing contact");
-  assert.equal(contactTypeLabel(["licensee alternate"]), "Filing contact");
+  assert.equal(contactTypeLabel(["permit contact"]), "Permit applicant");
+  assert.equal(contactTypeLabel(["licensee alternate"]), "Licensee");
   assert.equal(contactTypeLabel(["applicant_unverified"]), "Unverified");
   assert.equal(contactTypeLabel(["likely owner"]), "Unverified");
   assert.equal(contactTypeLabel([]), null);
   assert.equal(contactTypeLabel(["founder"]), null);
+  // An owner role alone does not make the line the owner's; the name must match an owner.
+  assert.equal(contactTypeLabel(["owner"]), null);
+});
+
+test("a missing contact_type is inferred from where the line was found", () => {
+  const title = (input: Partial<Parameters<typeof contactLineParts>[0]>) =>
+    contactLineParts({ kind: "phone", roles: [], sources: [], ...input }).title;
+  assert.equal(title({ value: "(714) 555-0100", origins: ["google_maps"] }), "Business phone");
+  assert.equal(title({ value: "7145550100", origins: ["web_research:official_website"] }), "Business phone");
+  assert.equal(title({ value: "1-800-555-0100", origins: ["google_maps"] }), "Brand/HQ line");
+  assert.equal(title({ value: "7145550100", origins: ["google_maps"], sharedNumbers: new Set(["7145550100"]) }), "Brand/HQ line");
+  assert.equal(title({ value: "6195550100", origins: ["san_diego_county_dehq_food_plan_check:cpra_san_diego_county_dehq_food_plan_check"] }), "Permit applicant phone");
+  assert.equal(title({ kind: "email", value: "jo@acme-permits.com", origins: ["business_license:cpra_la_county_dph_food_plan_check"] }), "Permit expediter/designer email");
+  assert.equal(title({ kind: "email", value: "jo@gmail.com", origins: ["business_license:cpra_la_county_dph_food_plan_check"] }), "Permit applicant email");
+  assert.equal(title({ value: "6615550100", origins: ["health_inspection:kern_county_eh"] }), "Permit holder phone");
+  assert.equal(title({ value: "6615550100", origins: ["business_license:bakersfield_pdf"] }), "Owner/registrant phone");
+  assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:ca_sos"] }), "Owner/registrant phone");
+  assert.equal(title({ value: "6615550100", roles: ["Agent for Service of Process"], origins: ["ca_sos"] }), "Registered agent phone");
+  assert.equal(title({ value: "6615550100", names: ["Ruth Jang"], origins: ["agentic_contact_search_v1"], ownerNames: ["RUTH JANG"] }), "Owner phone");
+  assert.equal(title({ value: "6615550100", names: ["Pat Lee"], origins: ["agentic_contact_search_v1"], ownerNames: ["Ruth Jang"] }), "Phone · contact type not confirmed");
+  assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:web_research"] }), "Phone · contact type not confirmed");
+  // A stored contact_type wins over the source.
+  assert.equal(title({ value: "6615550100", contactTypes: ["filing_contact"], origins: ["google_maps"] }), "Filing contact phone");
+  assert.equal(title({ value: "6615550100", roles: ["Other location"], origins: ["google_maps"] }), "Other location phone");
 });
 
 test("every phone and email line names a type and a source", () => {
@@ -84,33 +113,69 @@ test("every phone and email line names a type and a source", () => {
   assert.equal(contactLineParts({ kind: "phone", roles: [], sources: [] }).source, null);
 });
 
-test("attributed channels keep their stored source slug for the line label", () => {
+test("attributed channels keep their stored source slug and contact type", () => {
   const [line] = attributeContacts({ phone_numbers: normalizePhoneNumbers([{ number: "7145550100", source: "google_maps", source_type: "google_maps" }]) });
   assert.deepEqual(line.origins, ["google_maps"]);
   assert.equal(contactLineParts({ ...line, kind: "phone" }).title, "Business phone");
+  const [typed] = attributeContacts({ emails: [{ address: "a@b.com", contact_type: "permit contact", source: "building_permits:atlanta_accela" }] });
+  assert.deepEqual(typed.contactTypes, ["permit contact"]);
+  assert.equal(contactLineParts({ ...typed, kind: "email" }).title, "Permit applicant email");
 });
 
-test("cards collapse contact quality into three tiers", () => {
-  assert.equal(contactTier({ ownerIdentified: true, hasPhoneEmail: false }).tier, "owner");
-  assert.equal(contactTier({ ownerIdentified: true, hasPhoneEmail: false }).label, "Owner identified");
-  assert.equal(contactTier({ ownerIdentified: false, hasPhoneEmail: true }).label, "Business contact only");
-  assert.equal(contactTier({ ownerIdentified: false, hasPhoneEmail: false }).label, "No direct contact yet");
-  assert.equal(contactTier(contactQuality({ phone_numbers: [{ number: "4155551212", source: "google_maps" }] })).tier, "business");
-  assert.equal(contactTier(contactQuality({})).tier, "none");
-  const owner = contactQuality({ people: [{ name: "Maria Garcia", role: "owner", sources: ["business_license"], source_url: "https://state.example/license/1" }] });
-  assert.equal(contactTier(owner).tier, "owner");
+test("the contact filter counts every usable phone or email and nothing else", () => {
+  const has = (lead: Parameters<typeof contactQuality>[0]) => contactQuality(lead).hasPhoneEmail;
+  assert.equal(has({ phone_numbers: [{ number: "4155551212", source: "google_maps" }] }), true);
+  assert.equal(has({ phone_numbers: ["(415) 555-1212"] }), true);
+  assert.equal(has({ phone_numbers: '[{"number":"4155551212"}]' }), true);
+  assert.equal(has({ emails: [{ address: "hi@taco.example" }], phone_numbers: null }), true);
+  assert.equal(has({ emails: '["hi@taco.example"]' }), true);
+  assert.equal(has({ people: [{ name: "Ruth Jang", role: "owner", phone: "2135550100" }] }), true);
+  assert.equal(has({ phone_numbers: [], emails: null, people: [] }), false);
+  assert.equal(has({ phone_numbers: [{ number: "N/A" }], emails: [{ address: "not an email" }] }), false);
+  assert.equal(has({ people: [{ name: "Ruth Jang", role: "owner" }] }), false);
+  // A number held back from outreach upstream is not a way to reach the lead.
+  const held = { phone_numbers: [{ number: "5615550100", contact_type: "filing_contact", is_outreach_contact: false }] };
+  assert.equal(has(held), false);
+  assert.equal(selectLeadPhone(held).phone, null);
+  assert.equal(has({ people: [{ name: "Adam Nguyen", role: "Agent for Service of Process", phone: "5615550100", is_outreach_contact: false }] }), false);
+  const mixed = { phone_numbers: [{ number: "5615550100", is_outreach_contact: false }, { number: "5615550199", source: "google_maps" }] };
+  assert.equal(has(mixed), true);
+  assert.equal(selectLeadPhone(mixed).phone, "5615550199");
 });
 
 test("lead status names the owner and source, or says the filing has none yet", () => {
   const owner = contactQuality({ people: [{ name: "Maria Garcia", role: "owner", source: "ca_sos", source_url: "https://bizfileonline.sos.ca.gov/search/business/1" }] });
-  assert.deepEqual(leadContactStatus(owner), { owner: "Owner identified: Maria Garcia · Source: Secretary of State filing", reach: null });
+  assert.equal(leadContactStatus(owner).text, "Owner identified: Maria Garcia · Source: Secretary of State filing");
 
   // The Loco Lemon: a business-license filing with no owner, and no phone or email.
   const locoLemon = contactQuality({ latest_official_filing_date: "2025-12-01", people: [], phone_numbers: [], emails: [], evidence: { business_license: {}, web_presence: {} } });
-  assert.deepEqual(leadContactStatus(locoLemon), { owner: "Owner: not found in filing yet", reach: "No direct contact yet" });
-  assert.deepEqual(leadContactStatus(contactQuality({ evidence: { business_license: {} } })).owner, "Owner: not found in filing yet");
+  assert.equal(leadContactStatus(locoLemon).text, "Owner not found in filing yet · No direct contact yet");
 
   const business = contactQuality({ phone_numbers: [{ number: "4155551212", source: "google_maps" }] });
-  assert.deepEqual(leadContactStatus(business), { owner: null, reach: "Business contact only" });
-  assert.deepEqual(leadContactStatus(contactQuality({})), { owner: null, reach: "No direct contact yet" });
+  assert.equal(leadContactStatus(business).text, "Business contact only");
+  assert.equal(leadContactStatus(contactQuality({})).text, "No direct contact yet");
+  const contractorOnly = contactQuality({ phone_numbers: [{ number: "4155551212", role: "General Contractor", source: "building_permits" }] });
+  assert.equal(leadContactStatus(contractorOnly).text, "Project contact only");
+});
+
+test("a filing that names an owner without a record link never says the owner is missing", () => {
+  // CHOROK (75ee8ef7): LA City business license, sole proprietor, no detail URL.
+  const chorok = contactQuality({
+    latest_official_filing_date: "2025-11-04",
+    people: [{ name: "RUTH JANG", role: "Owner (sole proprietor)", source: "business_license:la_city_naics" }],
+  });
+  assert.equal(chorok.ownerIdentified, false);
+  assert.equal(leadContactStatus(chorok).text, "Owner listed: Ruth Jang · Source: Business filing (no record link)");
+  assert.doesNotMatch(leadContactStatus(chorok).text, /not found/);
+  // UPDOG CAFE (4711ee83): license owner and FBN registered owner.
+  const updog = contactQuality({ evidence: { business_license: {} }, people: [
+    { name: "JOSEPH SNIPES", role: "license owner", source: "business_license" },
+    { name: "AUSTEN YOUNG", role: "FBN registered owner", source: "fbn" },
+  ] });
+  assert.match(leadContactStatus(updog).text, /^Owner listed: Joseph Snipes · Source: Business filing/);
+  // A web-only owner claim with no link still does not count.
+  const web = contactQuality({ latest_official_filing_date: "2025-11-04", people: [{ name: "Pat Lee", role: "owner", source: "agentic_contact_search_v1" }] });
+  assert.equal(leadContactStatus(web).text, "Owner not found in filing yet · No direct contact yet");
+  // The owner's phone line agrees with the status line.
+  assert.equal(contactLineParts({ kind: "phone", value: "2135550100", roles: [], names: ["RUTH JANG"], sources: [], origins: ["business_license:la_city_naics"], ownerNames: chorok.ownerNames }).title, "Owner phone");
 });

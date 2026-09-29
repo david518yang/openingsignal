@@ -1,4 +1,4 @@
-import { attributeContacts, type AttributedContact, type ContactSource } from "@/lib/contact-attribution";
+import { attributeContacts, isHeldContact, type AttributedContact, type ContactSource } from "@/lib/contact-attribution";
 import { contactChannelLabel, contactRolePresentation } from "@/lib/contact-presentation";
 import { collectNormalizedPersonContacts, type NormalizedPersonContact } from "@/lib/person-contacts";
 import { normalizePhoneNumberText } from "@/lib/restaurant-contacts";
@@ -88,7 +88,8 @@ export function selectLeadPhone(
   }
   if (bestPerson) return { ...bestPerson, channel: null, verifiedWebsites };
 
-  const fallback = channels[0] ?? null;
+  // A number held back from outreach upstream is never the lead's phone.
+  const fallback = channels.find((channel) => !isHeldContact(channel)) ?? null;
   return { phone: fallback?.value ?? null, confidence: null, channel: fallback, verifiedWebsites };
 }
 

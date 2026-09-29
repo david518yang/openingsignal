@@ -25,7 +25,7 @@ import { contactRolePresentation, contactSourceLabel } from "@/lib/contact-prese
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
 import { personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
 import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
-import { contactQuality, contactTier, leadContactStatus } from "@/lib/contact-quality";
+import { contactQuality, leadContactStatus } from "@/lib/contact-quality";
 import { isOrganizationContact } from "@/lib/person-contacts";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
 import { iconForDomain } from "@/lib/lead-links";
@@ -476,26 +476,10 @@ export function DetailPanelContacts({
   const businessLines = getBusinessLines(restaurant).filter(line => !isNamedLineAlreadyVisible(line, visiblePeople));
   const quality = contactQuality(restaurant);
   const status = leadContactStatus(quality);
-  const tier = contactTier(quality);
   const contactCount = allPeople.length + businessLines.length;
-  // Say what is known about the owner and how to reach the lead, even when
-  // nothing is reachable yet, so an empty section never reads as a failure.
-  const statusLines = (
-    <div className="mb-2 space-y-0.5 text-[11px] font-medium">
-      {status.owner && (
-        <p className={cn("flex items-center gap-1.5", quality.owner ? tier.text : "text-gray-600")}>
-          {quality.owner && <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tier.dot)} />}
-          {status.owner}
-        </p>
-      )}
-      {status.reach && (
-        <p className={cn("flex items-center gap-1.5", tier.text)}>
-          <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tier.dot)} />
-          {status.reach}
-        </p>
-      )}
-    </div>
-  );
+  // One line on what is known about the owner and how to reach the lead, even
+  // when nothing is reachable yet, so an empty section never reads as a failure.
+  const statusLine = <p className={cn("mb-2 text-[11px] font-medium", status.tone)}>{status.text}</p>;
   const header = (
     <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
       <Users className="h-3.5 w-3.5" />
@@ -504,7 +488,7 @@ export function DetailPanelContacts({
   );
 
   if (contactCount === 0) {
-    return <div className="px-3.5 md:px-5">{header}{statusLines}</div>;
+    return <div className="px-3.5 md:px-5">{header}{statusLine}</div>;
   }
 
   const handleContactEnrichment = async (personIndex: number, personKey: string) => {
@@ -620,7 +604,7 @@ export function DetailPanelContacts({
   return (
     <div className="px-3.5 md:px-5">
       {header}
-      {statusLines}
+      {statusLine}
 
       <div className="space-y-1.5">
         {(showAllPeople ? orderedPeople : orderedPeople.slice(0, 6)).map(({person, index: idx}) => {
@@ -796,7 +780,9 @@ export function DetailPanelContacts({
                               </a>
                               <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" parts={contactLineParts({
                                 kind: contact.kind,
+                                value: contact.value,
                                 roles: [...(mergedPerson.roles || []), mergedPerson.role || "", ...contact.roles].filter(Boolean),
+                                contactTypes: [mergedPerson.contact_type || "", ...(contact.contactTypes || [])].filter(Boolean),
                                 names: [person.name, ...contact.names],
                                 sources: contact.sources,
                                 // A bare number on the person record came with that record.
