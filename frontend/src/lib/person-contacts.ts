@@ -319,14 +319,32 @@ function roleEvidence(raw: Record<string, unknown>, roles: string[], inferredSou
     source_kind: claim.source_kind === "filing" ? "filing" : claim.source_kind === "web" ? "web" : "unknown",
     status: compactString(claim.status),
   }));
-  const sources = safeJsonArray(raw.attribution_sources).map(s => ({label: compactString(s.label), url: contactSourceUrl(s.url)}));
+  const sourceKind = (source: Record<string, unknown>, fallback?: string): PersonRoleEvidence["source_kind"] => {
+    const markers = [source.source, source.source_type, fallback, ...normalizeSourceList(source.sources)].filter(v => typeof v === "string").join(" ");
+    const filing = filingSource.test(markers);
+    const web = /website|press|media|article|news/i.test(markers);
+    return filing && !web ? "filing" : web && !filing ? "web" : "unknown";
+  };
+  // A citation proves only its own recorded roles, not the merged person's roles.
+  const claims: PersonRoleEvidence[] = safeJsonArray(raw.attribution_sources).flatMap(source => {
+    const sourceRoles = normalizeRoles(source.roles, compactString(source.role));
+    if (!sourceRoles?.length) return [];
+    return [{ roles: sourceRoles, sources: [{label: compactString(source.label), url: contactSourceUrl(source.url)}],
+      source_kind: sourceKind(source), status: compactString(source.verification_status) }];
+  });
   const url = contactSourceUrl(raw.source_url);
-  if (url) sources.push({url, label: formatContactProvenance({ source: compactString(raw.source), source_title: compactString(raw.source_title), source_url: url }) || "Name and role source"});
-  // Contact-channel provenance cannot prove where a name or role came from.
-  const markers = [raw.source, raw.source_type, inferredSource, ...normalizeSourceList(raw.sources)].filter(v => typeof v === "string").join(" ");
-  const filing = filingSource.test(markers);
-  const web = /website|press|media|article|news/i.test(markers);
-  return [{roles, sources, source_kind: filing && !web ? "filing" : web && !filing ? "web" : "unknown", status: compactString(raw.verification_status)}];
+  const primaryRole = compactString(raw.role);
+  if (url && primaryRole) claims.push({
+    roles: [primaryRole],
+    sources: [{url, label: formatContactProvenance({ source: compactString(raw.source), source_title: compactString(raw.source_title), source_url: url }) || "Name and role source"}],
+    source_kind: sourceKind(raw, inferredSource), status: compactString(raw.verification_status),
+  });
+  // Preserve legacy roles without claiming that an unqualified citation proves them.
+  const linkedRoles = new Set(claims.flatMap(claim => claim.roles.map(role => role.toLowerCase())));
+  const unlinkedRoles = roles.filter(role => !linkedRoles.has(role.toLowerCase()));
+  if (unlinkedRoles.length) claims.push({ roles: unlinkedRoles, sources: [],
+    source_kind: sourceKind(raw, inferredSource), status: compactString(raw.verification_status) });
+  return claims;
 }
 
 export function normalizePersonContact(

@@ -6,8 +6,47 @@ import {
   isOfficialPersonRole,
   isOrganizationContact,
 } from "@/lib/person-contacts";
+import { personDisplaySources } from "@/lib/customer-source-links";
 
 describe("collectNormalizedPersonContacts", () => {
+  it("keeps Nick Carrera's Asado roles attached to the source that records each role", () => {
+    const dia = "https://dia.jacksonville.gov/news/asado-life-restaurant-coming-to-jacksonville-shipyards-marina-support-building";
+    const official = "https://www.asadolife.com/blog/asado-life-jax-our-next-chapter-on-the-st-johns-river";
+    // Actual stored Asado Life person shape; the additional citation is a negative control.
+    const [person] = collectNormalizedPersonContacts({ people: [{
+      name: "Nick Carrera", role: "Owner", roles: ["Owner", "Co-founder"],
+      source: "press_coverage", source_url: dia, source_title: "dia.jacksonville.gov",
+      attribution_sources: [
+        { url: dia, label: "dia.jacksonville.gov", source: "press_coverage" },
+        { url: official, role: "Co-founder", label: "Official Asado Life Jacksonville announcement" },
+        { url: "https://example.com/name-only", label: "Additional mention" },
+      ],
+      is_outreach_contact: true,
+    }] });
+    const sources = personDisplaySources(person.attribution_sources || [], [],
+      (person.role_evidence || []).map(claim => ({field: `${claim.roles.join(" · ")} role`, sources: claim.sources})));
+    assert.deepEqual(sources.map(source => [source.url, source.fields]), [
+      [dia, ["Name", "Owner role"]],
+      [official, ["Name", "Co-founder role"]],
+      ["https://example.com/name-only", ["Name"]],
+    ]);
+  });
+
+  it("preserves explicit role evidence and leaves aggregate-only roles unlinked", () => {
+    const claim = {roles: ["Manager"], sources: [{label: "Filing", url: "https://example.com/filing"}], source_kind: "filing", status: "verified"};
+    const [explicit, empty, aggregate] = collectNormalizedPersonContacts({people: [
+      {name: "Maya Chen", role: "Owner", source_url: "https://example.com/other", role_evidence: [claim]},
+      {name: "Sarah Kim", role: "Owner", source_url: "https://example.com/other", role_evidence: []},
+      {name: "John Lee", roles: ["Owner", "Chef"], source_url: "https://example.com/unqualified",
+        attribution_sources: [{url: "https://example.com/filing", label: "Filing", roles: ["Manager", "Member"], source: "ca_sos"}]},
+    ]});
+    assert.deepEqual(explicit.role_evidence, [claim]);
+    assert.deepEqual(empty.role_evidence, []);
+    assert.deepEqual(aggregate.role_evidence?.find(claim => claim.sources.length)?.roles, ["Manager", "Member"]);
+    assert.deepEqual(aggregate.role_evidence?.find(claim => !claim.sources.length)?.roles, ["Owner", "Chef"]);
+    assert.equal(aggregate.role_evidence?.some(claim => claim.sources.some(source => source.url === "https://example.com/unqualified")), false);
+  });
+
   it("keeps source-linked stored founders with given names without inventing surnames or channels", () => {
     const people = collectNormalizedPersonContacts({ people: ["Sean", "Andreanna"].map(name => ({
       name, role: "Co-founder", is_outreach_contact: true,

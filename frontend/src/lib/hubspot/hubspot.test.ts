@@ -5,6 +5,35 @@ import type { HubSpotConfig } from "./core";
 import { HubSpotClient } from "./client";
 import { HubSpotService } from "./service";
 
+test("Asado export keeps each citation's role separate", () => {
+  const dia = "https://dia.jacksonville.gov/news/asado-life";
+  const blog = "https://www.asadolife.com/blog/jacksonville";
+  const payload = contactCompanyPayload({restaurant_name: "Asado Life", people: [{
+    name: "Nick Carrera", role: "Owner", roles: ["Owner", "Co-founder"], is_outreach_contact: true,
+    source: "press_coverage", source_url: dia,
+    attribution_sources: [{url: dia, label: "DIA"}, {url: blog, label: "Official announcement", role: "Co-founder"}],
+  }]});
+  const proof = payload.contacts[0].openingsignal_contact_sources;
+  assert.match(proof, /Name · Owner role: [^;]+dia\.jacksonville\.gov/);
+  assert.match(proof, /Name · Co-founder role: [^;]+asadolife\.com/);
+  assert.doesNotMatch(proof, /Owner, Co-founder role|Owner · Co-founder role/);
+});
+
+test("Asado's culinary director retains the recorded title without changing filing directors", () => {
+  const official = "https://www.asadolife.com/blog/asado-life-jax-our-next-chapter-on-the-st-johns-river";
+  const payload = contactCompanyPayload({restaurant_name: "Asado Life", people: [
+    {name: "Waylon Rivers", role: "Culinary Director", roles: ["Culinary Director"],
+      source_type: "official_website", source_url: official, is_outreach_contact: true,
+      attribution_sources: [{url: official, label: "Official Asado Life Jacksonville announcement", role: "Culinary Director"}]},
+    {name: "Ann Director", role: "DIRECTOR", source: "ca_sos", source_url: "https://example.com/filing"},
+  ]});
+  const waylon = payload.contacts.find(person => person.firstname === "Waylon")!;
+  assert.equal(waylon.jobtitle, "Culinary Director");
+  assert.match(waylon.openingsignal_contact_sources, /^Culinary Director · Waylon Rivers · Source: Name · Culinary Director role:/);
+  assert.doesNotMatch(waylon.openingsignal_contact_sources, /Officer/);
+  assert.equal(payload.contacts.find(person => person.firstname === "Ann")?.jobtitle, "Officer");
+});
+
 test("HubSpot export maps restaurant fields onto Company and Contact", () => {
   const payload = contactCompanyPayload({
     restaurant_name: "Test Restaurant",
@@ -277,7 +306,7 @@ test("an owner with email and phone becomes one attributed person contact", () =
   assert.equal(contact.email, "maria@cafe.example");
   assert.equal(contact.phone, "4155551111");
   assert.equal(contact.company, "Cafe");
-  assert.match(contact.openingsignal_contact_sources, /^Owner · Maria Garcia · Source: Government record: https:\/\/city.gov\/license\/1(;|$)/m);
+  assert.match(contact.openingsignal_contact_sources, /^Owner · Maria Garcia · Source: Name · Owner role: Government record: https:\/\/city.gov\/license\/1(;|$)/m);
   assert.match(contact.openingsignal_contact_sources, /^Owner email · maria@cafe.example · Source: .*https:\/\/cafe.example\/about$/m);
   assert.match(contact.openingsignal_contact_sources, /^Owner phone · 4155551111 · Source: .*https:\/\/city.gov\/license\/1$/m);
   // The company line is the listed business phone, never the owner's own line.
@@ -433,10 +462,10 @@ test("source labels are plain words, never pipeline keys, empty labels or repeat
     const source = row.split(" · Source: ")[1].replace(/https?:\/\/\S+/g, "");
     assert.doesNotMatch(source, /_|\bv\d\b|^: |; : /, row);
   }
-  assert.match(text, /^Owner · Ethan Park · Source: Web research$/m);
-  assert.match(text, /^FBN registered owner · Julian Scharman · Source: FBN filing$/m);
+  assert.match(text, /^Owner · Ethan Park · Source: Name: Web research$/m);
+  assert.match(text, /^FBN registered owner · Julian Scharman · Source: Name: FBN filing$/m);
   // One link is listed once, under a readable label.
-  assert.match(text, /^Operator · Steve Rawlings · Source: Government record: https:\/\/planning.lacity.gov\/case\/1$/m);
+  assert.match(text, /^Operator · Steve Rawlings · Source: Name: Government record: https:\/\/planning.lacity.gov\/case\/1$/m);
   assert.match(text, /· 4155550000 · Source: OpeningSignal review$/m);
   // A multi-line title stays on its own labeled line.
   assert.match(text, /· 4155550001 · Source: Menu 1523 S Bundy Hours; Official website$/m);

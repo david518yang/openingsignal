@@ -10,6 +10,7 @@ import {
 } from "@/lib/person-contacts";
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/lead-links";
 import { instagramHandle } from "@/lib/instagram-evidence";
+import { personDisplaySources } from "@/lib/customer-source-links";
 
 export const HUBSPOT_CONTACT_FIELDS = [
   { name: "openingsignal_emails", label: "OpeningSignal emails" },
@@ -177,6 +178,9 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   if (has(/\bco[ -]?founder\b/i)) return { jobtitle: "Co-founder", rank: 0 };
   if (has(/\bfounder\b/i)) return { jobtitle: "Founder", rank: 0 };
   if (has(/\b(operator|franchisee|licensee)\b/i)) return { jobtitle: "Operator", rank: 1 };
+  // Culinary leadership is a restaurant job, not a corporate filing officer.
+  const culinaryDirector = usable.find(role => /^(culinary director|director of culinary(?: operations)?)$/i.test(role.replace(/_/g, " ").trim()));
+  if (culinaryDirector) return { jobtitle: plainRole(culinaryDirector), rank: 2 };
   if (has(/\b(officer|director|president|ceo|cfo|coo|chief|secretary|treasurer|member|principal|chair(man|woman)?)\b/i))
     return { jobtitle: "Officer", rank: 2 };
   // A bare manager may be a restaurant manager, so it is not called an officer.
@@ -236,7 +240,10 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
   }
   const personProof = (p: NormalizedPersonContact) => {
     const sources = [...(p.attribution_sources || []), ...(p.source_url ? [{url:p.source_url,label:p.source_title || "Name source"}] : [])];
-    return sourceText(sources) ||
+    const claims = personDisplaySources(sources, [], (p.role_evidence || []).map(claim => ({
+      field: `${splitRoles(claim.roles).join(", ") || "Role"} role`, sources: claim.sources,
+    })));
+    return claims.map(source => `${source.fields.join(" · ")}: ${sourceText([source])}`).join("; ") ||
       unique([...(p.sources || []), ...(p.contact_sources || [])].map(source => plainSourceLabel(source))).join("; ");
   };
   const fields: Record<string, string> = {};
