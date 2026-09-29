@@ -123,3 +123,60 @@ test("two different Instagram accounts each show once, labeled by handle", () =>
   assert.ok(html.includes("@samplecafe"));
   assert.ok(html.includes("@chefowner"));
 });
+
+const accountLinks = (html: string, handle: string) =>
+  (html.match(new RegExp(`href="https://(?:www\\.)?instagram\\.com/${handle}(?:/|\\?|")`, "g")) || []).length;
+
+test("every other Instagram path defers to the card: research sources, verified sources, Maps, website, social records and mentions", () => {
+  const restaurant = instagramLead({
+    instagram_analysis: { handle: "sameacct", posts: [{ post_url: "https://instagram.com/p/Post/", caption: "Opening soon." }] },
+    web_research: { summary: "Opening this fall.", sources: [
+      { title: "Same Acct (@sameacct) on Instagram", url: "https://www.instagram.com/sameacct/?hl=en" },
+      { title: "Local news story", url: "https://news.example/story" },
+    ] },
+    web_presence: {
+      best_website_url: "https://instagram.com/sameacct",
+      verified_sources: [{ url: "https://instagram.com/sameacct", title: "@sameacct" }, { url: "https://yelp.com/biz/sample-cafe", title: "Yelp listing" }],
+    },
+    google_maps: { place_id: "sample-place", name: "Sample Cafe", website: "https://www.instagram.com/sameacct/?igsh=abc" },
+    apify_instagram_v1: { profile_url: "https://instagram.com/sameacct", username: "sameacct", full_name: "Same Acct", biography: "Opening soon", followers_count: 120 },
+    instagram_press_post: { url: "https://www.instagram.com/p/Post/", title: "Opening soon", summary: "Doors open in October." },
+  });
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.equal(accountLinks(html, "sameacct"), 1, "the card links the account once");
+  assert.ok(html.includes('href="https://news.example/story"'), "other research sources stay");
+  assert.ok(html.includes('href="https://yelp.com/biz/sample-cafe"'), "other verified sources stay");
+  assert.ok(html.includes("Doors open in October."), "the mention keeps its facts");
+  assert.equal((html.match(/href="https:\/\/(?:www\.)?instagram\.com\/p\/Post\//g) || []).length, 1, "only the card links the post");
+});
+
+test("the account gallery claims the lead's account when there is no Instagram card", () => {
+  const restaurant = { ...instagramLead({ web_research: { summary: "Opening this fall.", sources: [
+    { title: "Same Acct on Instagram", url: "https://instagram.com/sameacct?hl=en" },
+  ] } }), instagram_handle: "sameacct", photos: [
+    { id: "p1", public_url: "https://cdn.example/1.jpg", source: "instagram", source_url: null },
+  ] } as unknown as Restaurant;
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.ok(html.includes("Open profile"), "the gallery renders");
+  assert.equal(accountLinks(html, "sameacct"), 1);
+});
+
+test("an underscore handle and an app link count as the same account", () => {
+  const restaurant = instagramLead({
+    instagram_analysis: { handle: "_sameacct", posts: [{ post_url: "https://instagram.com/p/Post/", caption: "Opening soon." }] },
+    web_presence: { social_media: ["https://www.instagram.com/_sameacct/?hl=en"] },
+    job_postings: { entity_name: "Sample Cafe", url: "https://jobs.example/sample", instagram_url: "https://instagram.com/_u/_sameacct" },
+  });
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.equal(accountLinks(html, "_sameacct"), 1);
+  assert.ok(!html.includes("instagram.com/_u/"));
+});
+
+test("a community account is labeled as a mention, not the lead's own account", () => {
+  const restaurant = instagramLead({
+    instagram_community_feed: [{ source_handle: "cityfood", post_url: "https://instagram.com/p/Mention/", caption: "Sample Cafe opens soon." }],
+  });
+  const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
+  assert.ok(html.includes("Mentioned by "), html.slice(0, 400));
+  assert.ok(html.includes(">@cityfood</a>"));
+});

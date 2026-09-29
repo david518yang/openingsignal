@@ -59,10 +59,23 @@ export function shownInstagram(cards: InstagramEvidence[]): ShownInstagram {
   return { accounts, posts };
 }
 
+/** The Instagram account or post a link names. Links saved without a scheme count. */
+function instagramLinkKeys(url: string | null | undefined): { account: string | null; post: string | null } {
+  const value = url?.trim();
+  const href = value && !/^https?:\/\//i.test(value) ? `https://${value.replace(/^\/+/, "")}` : value;
+  const account = instagramProfileKey(href);
+  return { account, post: account ? null : instagramPostKey(href) };
+}
+
+/** True when the page already shows this link's Instagram account or post. */
+export function instagramLinkShown(url: string | null | undefined, shown: ShownInstagram): boolean {
+  const { account, post } = instagramLinkKeys(url);
+  return Boolean((account && shown.accounts.has(account)) || (post && shown.posts.has(post)));
+}
+
 /** Mark a link's Instagram account or post as shown. False when it already was. */
 export function claimInstagramLink(url: string | null | undefined, shown: ShownInstagram): boolean {
-  const account = instagramProfileKey(url);
-  const post = account ? null : instagramPostKey(url);
+  const { account, post } = instagramLinkKeys(url);
   if ((account && shown.accounts.has(account)) || (post && shown.posts.has(post))) return false;
   if (account) shown.accounts.add(account);
   if (post) shown.posts.add(post);
