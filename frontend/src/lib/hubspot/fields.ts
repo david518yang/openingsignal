@@ -274,6 +274,13 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
       const email = personEmails.find(c => !claimed.has(c.value.toLowerCase()));
       if (email) claimed.add(email.value.toLowerCase());
       const phone = personPhones[0];
+      const channelRole = (contact: AttributedContact) => {
+        const roles = splitRoles(contact.roles);
+        // Normalization may add the person's job alongside a channel's own
+        // purpose. A hiring/business/filing role must stay the channel label.
+        const specific = roles.filter(role => role.toLowerCase() !== title.jobtitle.toLowerCase());
+        return (specific.length ? specific : roles).join(", ") || title.jobtitle;
+      };
       return {
         name: person.name,
         ...splitPersonName(person.name),
@@ -282,8 +289,8 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
         ...(phone ? { phone: phone.value } : {}),
         sources: [
           line(title.jobtitle, person.name, personProof(person)),
-          ...(email ? [line(`${title.jobtitle} email`, email.value, sourceText(email.sources))] : []),
-          ...(phone ? [line(`${title.jobtitle} phone`, phone.value, sourceText(phone.sources))] : []),
+          ...(email ? [line(`${channelRole(email)} email`, email.value, sourceText(email.sources))] : []),
+          ...(phone ? [line(`${channelRole(phone)} phone`, phone.value, sourceText(phone.sources))] : []),
         ].join("\n"),
       };
     });
