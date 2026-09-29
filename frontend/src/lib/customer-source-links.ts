@@ -1,10 +1,22 @@
-/** A data feed is useful provenance, but opening its JSON is not a useful
- * customer-facing record. Keep its extracted facts on the card instead. */
+/** The Comptroller's exact taxpayer + outlet query identifies one public record. */
+function isExactTexasOutletRecord(value: string, url: URL): boolean {
+  if (!/^https:\/\/data\.texas\.gov\/resource\/jrea-zgmq\.json\?/.test(value)
+    || url.hash || url.pathname !== "/resource/jrea-zgmq.json") return false;
+  const params = Array.from(url.searchParams);
+  return params.length === 2
+    && url.searchParams.getAll("taxpayer_number").length === 1
+    && url.searchParams.getAll("outlet_number").length === 1
+    && /^\d{11}$/.test(url.searchParams.get("taxpayer_number") ?? "")
+    && /^\d+$/.test(url.searchParams.get("outlet_number") ?? "");
+}
+
+/** Hide bulk JSON feeds; an exact official outlet record remains useful provenance. */
 export function customerSourceUrl(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
     const url = new URL(value.trim());
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) return null;
+    if (isExactTexasOutletRecord(value.trim(), url)) return url.href;
     if (/\.(?:json|geojson)$/i.test(url.pathname)) return null;
     if (/^\/api\/(?:views|resource)\//i.test(url.pathname) ||
       /^\/resource\/[a-z0-9]{4}-[a-z0-9]{4}(?:\b|\/)/i.test(url.pathname)) return null;
