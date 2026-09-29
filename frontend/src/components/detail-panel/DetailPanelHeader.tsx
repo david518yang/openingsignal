@@ -3,7 +3,7 @@
 import { timingPresentation } from "@/lib/timing-presentation";
 import { useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
-import { isRetailLead } from "@/lib/lead-kind";
+import { isRetailDisplay } from "@/lib/lead-kind";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { PipelineStage } from "@/types/pipeline";
 import { cn } from "@/lib/utils";
@@ -247,7 +247,7 @@ export function DetailPanelHeader({
           >
             {displayName}
           </h2>
-          {isRetailLead(restaurant) && (
+          {isRetailDisplay(restaurant) && (
             <span className="inline-flex shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-700">
               Retail
             </span>

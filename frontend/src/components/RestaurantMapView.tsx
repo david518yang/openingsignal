@@ -8,7 +8,7 @@ import {
   LEAD_STATUS_LABELS,
   LEAD_STATUS_MAP_COLORS,
 } from "../lib/lead-status-style";
-import { isRetailLead, RETAIL_PIN_COLOR } from "@/lib/lead-kind";
+import { isRetailDisplay, RETAIL_PIN_COLOR } from "@/lib/lead-kind";
 import { getRestaurantOperationalStatusPill } from "../lib/opening-estimate";
 import { hasMappableLocation } from "@/lib/location-quality";
 import { cleanEstablishmentType } from "@/lib/lead-summary";
@@ -114,7 +114,7 @@ function buildMapPopupHtml(props: Record<string, unknown>): string {
           <span class="os-map-popup-status-dot"></span>
           ${escapeHtml(props.statusLabel || "Lead")}
         </span>
-        ${props.leadKind === "retail" ? `<span class="os-map-popup-type" title="Retail">Retail</span>` : ""}
+        ${props.displayKind === "retail" ? `<span class="os-map-popup-type" title="Retail">Retail</span>` : ""}
         ${props.restaurantType ? `<span class="os-map-popup-type" title="${escapeHtml(props.restaurantType)}">${escapeHtml(props.restaurantType)}</span>` : ""}
       </div>
       <div class="os-map-popup-name" title="${escapeHtml(props.name || "Unknown Restaurant")}">${escapeHtml(props.name || "Unknown Restaurant")}</div>
@@ -265,12 +265,13 @@ export function RestaurantMapView({
           properties: {
             id: r.id,
             name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
-            restaurantType: r.restaurant_type || (isRetailLead(r) ? "Retail" : ""),
-            leadKind: r.lead_kind === "retail" ? "retail" : "food",
+            restaurantType: r.restaurant_type || (isRetailDisplay(r) ? "Retail" : ""),
+            // Display only. Store-format food rows get the retail color too.
+            displayKind: isRetailDisplay(r) ? "retail" : "food",
             openingDate: formatOpeningDate(r),
             statusTone,
             statusLabel: statusPill.label,
-            statusColor: isRetailLead(r)
+            statusColor: isRetailDisplay(r)
               ? RETAIL_PIN_COLOR
               : LEAD_STATUS_MAP_COLORS[statusTone],
             signalSos: hasSignal(r.signal_sos),
@@ -565,7 +566,7 @@ export function RestaurantMapView({
               "circle-radius": 6,
               "circle-color": [
                 "case",
-                ["==", ["get", "leadKind"], "retail"],
+                ["==", ["get", "displayKind"], "retail"],
                 RETAIL_PIN_COLOR,
                 [
                   "match",
@@ -605,7 +606,7 @@ export function RestaurantMapView({
               "circle-radius": 12,
               "circle-color": [
                 "case",
-                ["==", ["get", "leadKind"], "retail"],
+                ["==", ["get", "displayKind"], "retail"],
                 RETAIL_PIN_COLOR,
                 [
                   "match",
@@ -1145,7 +1146,7 @@ export function RestaurantMapView({
               </span>
             </div>
           ))}
-          {restaurants.some(isRetailLead) && (
+          {restaurants.some((r) => isRetailDisplay(r)) && (
             <div className="flex items-center gap-2">
               <span
                 className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
@@ -1224,7 +1225,7 @@ export function RestaurantMapView({
                                 )
                               : null) ||
                             cleanEstablishmentType(r.restaurant_type) ||
-                            (isRetailLead(r) ? "Retail" : "Restaurant")
+                            (isRetailDisplay(r) ? "Retail" : "Restaurant")
                           }
                         >
                           {/* The analyst's label names the concept; the generic
@@ -1236,7 +1237,7 @@ export function RestaurantMapView({
                               )
                             : null) ||
                             cleanEstablishmentType(r.restaurant_type) ||
-                            (isRetailLead(r) ? "Retail" : "Restaurant")}
+                            (isRetailDisplay(r) ? "Retail" : "Restaurant")}
                         </div>
                       </div>
                     ))}

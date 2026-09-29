@@ -7,6 +7,7 @@ import {
   PIN_CACHE_PAGE_SIZE,
   filterRowsByLeadKind,
   isLastPinPage,
+  isRetailDisplay,
   isRetailFormatRow,
   isRetailLead,
   mergeNewestLeadRows,
@@ -253,6 +254,27 @@ describe("food + retail pin union", () => {
       for (const id of retailFormatIds) {
         assert.equal(union.find((r) => r.id === id)?.source_table, "restaurants_prod");
       }
+    });
+
+    test("isRetailDisplay marks store rows retail but isRetailLead keeps the food table", () => {
+      for (const id of [...retailFormatIds, "retail-lead"]) {
+        assert.equal(isRetailDisplay(union.find((r) => r.id === id)), true, id);
+      }
+      assert.equal(isRetailDisplay(union.find((r) => r.id === "plain-food")), false);
+      for (const id of retailFormatIds) {
+        assert.equal(isRetailLead(union.find((r) => r.id === id)), false, id);
+      }
+      // Pins drop tags; the pins route sends the precomputed flag instead.
+      assert.equal(isRetailDisplay({ lead_kind: "food", restaurant_type: null, retail_format: true }), true);
+      assert.equal(isRetailDisplay({ lead_kind: "food", restaurant_type: "restaurant", retail_format: false }), false);
+      assert.equal(isRetailDisplay(null), false);
+    });
+
+    test("concept tags do not make a row retail-format", () => {
+      // Prod 2026-09-29: concept:convenience also tags real food rows
+      // (Laredo Taco Company, Red 7 bar), and concept:grocery tags Eataly.
+      assert.equal(isRetailFormatRow({ restaurant_type: "restaurant", tags: ["concept:convenience"] }), false);
+      assert.equal(isRetailFormatRow({ restaurant_type: "restaurant", tags: ["concept:grocery"] }), false);
     });
 
     test("pin, list, and recently-added totals agree", () => {
