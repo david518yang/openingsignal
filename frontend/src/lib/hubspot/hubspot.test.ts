@@ -61,7 +61,7 @@ test("HubSpot export maps restaurant fields onto Company and Contact", () => {
   assert.match(payload.company.description || "", /Maria Garcia/);
   // Maria has no email, so the business inbox gets its own labeled contact.
   assert.equal(payload.contacts.length, 2);
-  assert.equal(payload.contacts[1].jobtitle, "Business contact (owner not identified)");
+  assert.equal(payload.contacts[1].jobtitle, "Business contact");
   assert.equal(payload.contacts[1].email, "hello@example.com");
 });
 
@@ -212,7 +212,7 @@ for (const existing of [false, true]) {
     assert.equal(properties.phone, "4155551234");
     assert.equal(properties.website, "https://cafe.example/");
     assert.equal(properties.openingsignal_instagram_accounts, "Instagram · https://www.instagram.com/cafe/ · Source: Lead profile");
-    assert.equal(properties.jobtitle, "Business contact (owner not identified)");
+    assert.equal(properties.jobtitle, "Business contact");
     assert.equal(properties.lastname, "Cafe");
     assert.equal(finishes.length, 1);
   });
@@ -246,7 +246,7 @@ test("field setup failure releases lock without reserving or writing CRM records
  const result = contactCompanyPayload({restaurant_name:"Cafe", phone_numbers:[{number:"4155551234",role:"contractor",person_name:"Maria Garcia", source_url:"https://city.gov/permit/1"}],emails:[{address:"unknown@example.com"}]});
  assert.equal(result.company.phone,undefined);
  assert.equal(result.contacts.length,1);
- assert.equal(result.contacts[0].jobtitle,"Business contact (owner not identified)");
+ assert.equal(result.contacts[0].jobtitle,"Business contact");
  assert.equal(result.contacts[0].phone,undefined);
  assert.equal(result.contacts[0].email,undefined);
  assert.match(result.contacts[0].openingsignal_phone_numbers,/^Contractor \(Maria Garcia\) · 4155551234 · Source: .*https:\/\/city.gov\/permit\/1$/);
@@ -325,7 +325,7 @@ test("without a known person one business contact says the owner is not identifi
   const [contact] = payload.contacts;
   assert.equal(contact.lastname, "Cafe Luna");
   assert.equal(contact.firstname, undefined);
-  assert.equal(contact.jobtitle, "Business contact (owner not identified)");
+  assert.equal(contact.jobtitle, "Business contact");
   assert.equal(contact.email, "hello@cafeluna.example");
   assert.equal(contact.phone, "4155550000");
   assert.equal(payload.company.phone, "4155550000");
@@ -437,7 +437,7 @@ test("re-pushing a lead updates the same HubSpot contacts instead of duplicating
   const business = { id: "lead-2", restaurant_name: "Cafe" };
   await service.export(context, business);
   await service.export(context, business);
-  assert.equal(contacts.filter(c => c.properties.jobtitle === "Business contact (owner not identified)").length, 1);
+  assert.equal(contacts.filter(c => c.properties.jobtitle === "Business contact").length, 1);
 });
 
 test("source labels are plain words, never pipeline keys, empty labels or repeated links", () => {
@@ -604,5 +604,58 @@ test("a failed company search stops the export before anything is created", asyn
     await assert.rejects(h.service.export(CONTEXT, TWO_PEOPLE), { code: "hubspot_search_unavailable" });
     assert.deepEqual(h.created, []);
     assert.equal(h.calls.filter(c => c.endsWith("/search")).length, status === 400 ? 1 : 3);
+  }
+});
+
+
+test("Made Wright and Tacos preserve precise titles without borrowing business channels", () => {
+  for (const [name, role, source] of [
+    ["Jake Wright", "Co-owner", "https://whatnow.com/san-diego/restaurants/made-wright-beer-co-to-debut-in-escondido/"],
+    ["ANGEL ENRIQUE CABRERA VARGAS", "President", "https://comptroller.texas.gov/taxes/franchise/account-status/search/32076115263"],
+  ]) {
+    const result = contactCompanyPayload({restaurant_name: "Restaurant", people: [{
+      name, role, roles: [role], source_url: source, is_outreach_contact: true,
+      attribution_sources: [{url: source, role}],
+    }], emails: [{address: "contact@restaurant.example", role: "Business email"}]});
+    assert.equal(result.contacts[0].jobtitle, role);
+    assert.equal(result.contacts[0].email, undefined);
+    assert.equal(result.contacts[0].phone, undefined);
+    assert.ok(result.contacts[0].openingsignal_contact_sources.includes(source));
+    assert.equal(result.contacts[1].jobtitle, "Business contact");
+    assert.equal(result.contacts[1].email, "contact@restaurant.example");
+  }
+});
+
+test("official general inquiries export separately from founders, with exclusions intact", () => {
+  const source = "https://www.comfortfoodieshtx.com/contact";
+  const inquiry = {address: "info@comfortfoodieshtx.com", role: "General inquiries", contact_type: "business",
+    source_type: "official_website", source_url: source, is_outreach_contact: true};
+  const people = [{name: "Jeff", role: "Co-founder", source_type: "official_website",
+    source_url: "https://www.comfortfoodieshtx.com/aboutus", is_outreach_contact: true}];
+  for (const knownPeople of [people, []]) {
+    const result = contactCompanyPayload({restaurant_name: "Comfort Foodies", people: knownPeople, emails: [inquiry]});
+    const business = result.contacts.find(person => person.jobtitle === "Business contact")!;
+    assert.equal(business.email, inquiry.address);
+    assert.ok(business.openingsignal_contact_sources.includes(source));
+    for (const person of result.contacts.filter(person => person.firstname)) assert.equal(person.email, undefined);
+  }
+  for (const exclusion of [{location_scope: "other_location"}, {is_outreach_contact: false}, {person_name: "Jeff"},
+    {role: "Hiring contact"}, {contact_type: undefined}, {source_url: undefined},
+    {verification_status: "held"}, {verification_status: "rejected"}]) {
+    const result = contactCompanyPayload({restaurant_name: "Comfort Foodies", people, emails: [{...inquiry, ...exclusion}]});
+    assert.ok(result.contacts.filter(person => person.jobtitle === "Business contact").every(person => person.email === undefined), JSON.stringify(exclusion));
+  }
+});
+
+
+test("a held duplicate general-inquiries observation overrides a positive one", () => {
+  const channel = {address: "info@comfortfoodieshtx.com", role: "General inquiries", contact_type: "business",
+    source_type: "official_website", source_url: "https://www.comfortfoodieshtx.com/contact", is_outreach_contact: true};
+  for (const verification_status of ["held", "rejected", "unverified", "conflict", "superseded"]) {
+    for (const emails of [[channel, {...channel, verification_status}], [{...channel, verification_status}, channel]]) {
+      const result = contactCompanyPayload({restaurant_name: "Comfort Foodies", emails});
+      assert.ok(result.contacts.every(person => person.email === undefined), verification_status);
+      assert.match(result.contacts[0].openingsignal_emails, /info@comfortfoodieshtx.com/);
+    }
   }
 });
