@@ -78,21 +78,21 @@ test("recorded roles map to a contact type, and unknown stays unknown", () => {
   assert.equal(contactTypeLabel(["owner"]), null);
 });
 
-test("a missing contact_type is inferred from where the line was found", () => {
+test("sources identify provenance without inventing a recipient role", () => {
   const title = (input: Partial<Parameters<typeof contactLineParts>[0]>) =>
     contactLineParts({ kind: "phone", roles: [], sources: [], ...input }).title;
   assert.equal(title({ value: "(714) 555-0100", origins: ["google_maps"] }), "Business phone");
   assert.equal(title({ value: "7145550100", origins: ["web_research:official_website"] }), "Business phone");
-  assert.equal(title({ value: "1-800-555-0100", origins: ["google_maps"] }), "Brand/HQ line");
-  assert.equal(title({ value: "7145550100", origins: ["google_maps"], sharedNumbers: new Set(["7145550100"]) }), "Brand/HQ line");
-  assert.equal(title({ value: "6195550100", origins: ["san_diego_county_dehq_food_plan_check:cpra_san_diego_county_dehq_food_plan_check"] }), "Permit applicant phone");
-  assert.equal(title({ kind: "email", value: "jo@acme-permits.com", origins: ["business_license:cpra_la_county_dph_food_plan_check"] }), "Permit expediter/designer email");
-  assert.equal(title({ kind: "email", value: "jo@gmail.com", origins: ["business_license:cpra_la_county_dph_food_plan_check"] }), "Permit applicant email");
-  assert.equal(title({ value: "6615550100", origins: ["health_inspection:kern_county_eh"] }), "Permit holder phone");
-  assert.equal(title({ value: "6615550100", origins: ["business_license:bakersfield_pdf"] }), "Owner/registrant phone");
-  assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:ca_sos"] }), "Owner/registrant phone");
+  assert.equal(title({ value: "1-800-555-0100", origins: ["google_maps"] }), "Business phone");
+  assert.equal(title({ value: "7145550100", origins: ["google_maps"], sharedNumbers: new Set(["7145550100"]) }), "Business phone");
+  assert.equal(title({ value: "6195550100", origins: ["san_diego_county_dehq_food_plan_check:cpra_san_diego_county_dehq_food_plan_check"] }), "Filing contact phone");
+  assert.equal(title({ kind: "email", value: "jo@acme-permits.com", origins: ["business_license:cpra_la_county_dph_food_plan_check"] }), "Filing contact email");
+  assert.equal(title({ kind: "email", value: "jo@gmail.com", origins: ["business_license:cpra_la_county_dph_food_plan_check"] }), "Filing contact email");
+  assert.equal(title({ value: "6615550100", origins: ["health_inspection:kern_county_eh"] }), "Filing contact phone");
+  assert.equal(title({ value: "6615550100", origins: ["business_license:bakersfield_pdf"] }), "Filing contact phone");
+  assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:ca_sos"] }), "Filing contact phone");
   assert.equal(title({ value: "6615550100", roles: ["Agent for Service of Process"], origins: ["ca_sos"] }), "Registered agent phone");
-  assert.equal(title({ value: "6615550100", names: ["Ruth Jang"], origins: ["agentic_contact_search_v1"], ownerNames: ["RUTH JANG"] }), "Owner phone");
+  assert.equal(title({ value: "6615550100", names: ["Ruth Jang"], roles: ["Owner"], origins: ["agentic_contact_search_v1"], ownerNames: ["RUTH JANG"] }), "Owner phone");
   assert.equal(title({ value: "6615550100", names: ["Pat Lee"], origins: ["agentic_contact_search_v1"], ownerNames: ["Ruth Jang"] }), "Phone · contact type not confirmed");
   assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:web_research"] }), "Phone · contact type not confirmed");
   // A stored contact_type wins over the source.
@@ -103,7 +103,7 @@ test("a missing contact_type is inferred from where the line was found", () => {
 test("every phone and email line names a type and a source", () => {
   assert.deepEqual(contactLineParts({ kind: "phone", roles: [], sources: [], origins: ["google_maps"] }),
     { type: "Business", title: "Business phone", source: "Google Maps" });
-  assert.deepEqual(contactLineParts({ kind: "email", roles: [], names: ["Maria Garcia"], sources: [], origins: ["ca_sos"], ownerNames: ["Maria Garcia"] }),
+  assert.deepEqual(contactLineParts({ kind: "email", roles: ["Owner"], names: ["Maria Garcia"], sources: [], origins: ["ca_sos"], ownerNames: ["Maria Garcia"] }),
     { type: "Owner", title: "Owner email", source: "Secretary of State filing" });
   assert.deepEqual(contactLineParts({ kind: "phone", roles: [], sources: [], origins: ["agentic_contact_search_v1"] }),
     { type: null, title: "Phone · contact type not confirmed", source: "Web search" });
@@ -177,5 +177,19 @@ test("a filing that names an owner without a record link never says the owner is
   const web = contactQuality({ latest_official_filing_date: "2025-11-04", people: [{ name: "Pat Lee", role: "owner", source: "agentic_contact_search_v1" }] });
   assert.equal(leadContactStatus(web).text, "Owner not found in filing yet · No direct contact yet");
   // The owner's phone line agrees with the status line.
-  assert.equal(contactLineParts({ kind: "phone", value: "2135550100", roles: [], names: ["RUTH JANG"], sources: [], origins: ["business_license:la_city_naics"], ownerNames: chorok.ownerNames }).title, "Owner phone");
+  assert.equal(contactLineParts({ kind: "phone", value: "2135550100", roles: ["Owner"], names: ["RUTH JANG"], sources: [], origins: ["business_license:la_city_naics"], ownerNames: chorok.ownerNames }).title, "Owner phone");
+});
+
+
+test("owner names never override a channel's explicit scope or purpose", () => {
+  const base = { kind: "email" as const, value: "hiring@example.com", names: ["Michelle Larson"], ownerNames: ["Michelle Larson"], sources: [], origins: ["ca_sos"] };
+  assert.equal(contactLineParts({ ...base, roles: ["Hiring contact"] }).title, "Hiring email");
+  assert.equal(contactLineParts({ ...base, roles: ["Owner", "Other location"] }).title, "Other location email");
+  assert.equal(contactLineParts({ ...base, roles: ["Business"] }).title, "Business email");
+  assert.equal(contactLineParts({ ...base, roles: ["Registered agent", "Owner"] }).title, "Registered agent email");
+  assert.equal(contactLineParts({ ...base, roles: ["Owner", "Not an outreach contact"] }).type, "Unverified");
+  assert.equal(contactLineParts({ ...base, roles: [] }).title, "Filing contact email");
+  assert.equal(contactLineParts({ ...base, roles: ["Owner"] }).title, "Owner email");
+  assert.equal(contactLineParts({ ...base, roles: ["Owner"], names: [] }).title, "Filing contact email");
+  assert.equal(contactLineParts({ ...base, roles: [], contactTypes: ["corporate"] }).title, "Brand/HQ email");
 });
