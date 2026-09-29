@@ -173,6 +173,7 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   // Held and unverified roles never make someone the restaurant's owner.
   const usable = roles.filter(role => !/unverified|held/i.test(role));
   const has = (pattern: RegExp) => usable.some(role => pattern.test(role.replace(/_/g, " ")));
+  if (has(/^co[ -]?owner$/i)) return { jobtitle: "Co-owner", rank: 0 };
   if (has(/\b(owner|proprietor|partner|stockholder|shareholder)\b/i)) return { jobtitle: "Owner", rank: 0 };
   // Founding a brand does not establish current ownership of this location.
   if (has(/\bco[ -]?founder\b/i)) return { jobtitle: "Co-founder", rank: 0 };
@@ -181,6 +182,7 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   // Culinary leadership is a restaurant job, not a corporate filing officer.
   const culinaryDirector = usable.find(role => /^(culinary director|director of culinary(?: operations)?)$/i.test(role.replace(/_/g, " ").trim()));
   if (culinaryDirector) return { jobtitle: plainRole(culinaryDirector), rank: 2 };
+  if (has(/^president$/i)) return { jobtitle: "President", rank: 2 };
   if (has(/\b(officer|director|president|ceo|cfo|coo|chief|secretary|treasurer|member|principal|chair(man|woman)?)\b/i))
     return { jobtitle: "Officer", rank: 2 };
   // A bare manager may be a restaurant manager, so it is not called an officer.
@@ -207,7 +209,18 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
   const emails = contacts.filter(c => c.kind === "email" && c.value.length <= 254);
   const phones = contacts.filter(c => c.kind === "phone");
   const local = (c: AttributedContact) => !c.roles.includes("Other location") && !c.roles.includes("Not an outreach contact");
-  const business = (c: AttributedContact) => c.names.length === 0 && c.roles.length > 0 && c.roles.every(r => BUSINESS_ROLE.test(r.replace(/_/g," ")));
+  // Inspect each raw observation before normalization can merge duplicate values.
+  const blockedInquiryChannels = new Set([
+    ...safeJsonArray(lead.emails).filter(raw => /rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(String(raw.verification_status || "")))
+      .flatMap(raw => normalizeEmails([raw]).map(c => `email:${contactKey("email", c.address || "")}`)),
+    ...safeJsonArray(lead.phone_numbers).filter(raw => /rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(String(raw.verification_status || "")))
+      .flatMap(raw => normalizePhoneNumbers([raw]).map(c => `phone:${contactKey("phone", c.number)}`)),
+  ]);
+  // A general-inquiries label alone does not establish a business mailbox.
+  const businessRoles = (c: AttributedContact) => c.roles.every(role => BUSINESS_ROLE.test(role.replace(/_/g, " ")) ||
+    (/^general inquiries$/i.test(role) && !blockedInquiryChannels.has(`${c.kind}:${contactKey(c.kind, c.value)}`) && c.contactTypes?.some(type => BUSINESS_ROLE.test(type.replace(/_/g, " "))) &&
+      c.sources.some(source => source.url)));
+  const business = (c: AttributedContact) => c.names.length === 0 && local(c) && c.roles.length > 0 && businessRoles(c);
   const listed = new Set([
     ...normalizePhoneNumbers(lead.phone_numbers).filter(c => !c.person_name && c.location_scope !== "other_location" &&
       LISTED_SOURCE.test([c.source_type, c.source, ...(c.sources || [])].join(" "))).map(c => contactKey("phone", c.number)),

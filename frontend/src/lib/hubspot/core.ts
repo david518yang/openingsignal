@@ -122,7 +122,7 @@ export const HUBSPOT_SCOPES = [
   "oauth",
 ].join(" ");
 
-export const BUSINESS_CONTACT_TITLE = "Business contact (owner not identified)";
+export const BUSINESS_CONTACT_TITLE = "Business contact";
 
 /** One Company per lead and one Contact per outreach person (at most three).
  * Without a known person, one clearly labeled business contact stands in. It is
