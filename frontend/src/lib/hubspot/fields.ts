@@ -178,6 +178,9 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   if (has(/\bco[ -]?founder\b/i)) return { jobtitle: "Co-founder", rank: 0 };
   if (has(/\bfounder\b/i)) return { jobtitle: "Founder", rank: 0 };
   if (has(/\b(operator|franchisee|licensee)\b/i)) return { jobtitle: "Operator", rank: 1 };
+  // Culinary leadership is a restaurant job, not a corporate filing officer.
+  const culinaryDirector = usable.find(role => /^(culinary director|director of culinary(?: operations)?)$/i.test(role.replace(/_/g, " ").trim()));
+  if (culinaryDirector) return { jobtitle: plainRole(culinaryDirector), rank: 2 };
   if (has(/\b(officer|director|president|ceo|cfo|coo|chief|secretary|treasurer|member|principal|chair(man|woman)?)\b/i))
     return { jobtitle: "Officer", rank: 2 };
   // A bare manager may be a restaurant manager, so it is not called an officer.

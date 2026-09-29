@@ -19,6 +19,21 @@ test("Asado export keeps each citation's role separate", () => {
   assert.doesNotMatch(proof, /Owner, Co-founder role|Owner · Co-founder role/);
 });
 
+test("Asado's culinary director retains the recorded title without changing filing directors", () => {
+  const official = "https://www.asadolife.com/blog/asado-life-jax-our-next-chapter-on-the-st-johns-river";
+  const payload = contactCompanyPayload({restaurant_name: "Asado Life", people: [
+    {name: "Waylon Rivers", role: "Culinary Director", roles: ["Culinary Director"],
+      source_type: "official_website", source_url: official, is_outreach_contact: true,
+      attribution_sources: [{url: official, label: "Official Asado Life Jacksonville announcement", role: "Culinary Director"}]},
+    {name: "Ann Director", role: "DIRECTOR", source: "ca_sos", source_url: "https://example.com/filing"},
+  ]});
+  const waylon = payload.contacts.find(person => person.firstname === "Waylon")!;
+  assert.equal(waylon.jobtitle, "Culinary Director");
+  assert.match(waylon.openingsignal_contact_sources, /^Culinary Director · Waylon Rivers · Source: Name · Culinary Director role:/);
+  assert.doesNotMatch(waylon.openingsignal_contact_sources, /Officer/);
+  assert.equal(payload.contacts.find(person => person.firstname === "Ann")?.jobtitle, "Officer");
+});
+
 test("HubSpot export maps restaurant fields onto Company and Contact", () => {
   const payload = contactCompanyPayload({
     restaurant_name: "Test Restaurant",
