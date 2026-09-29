@@ -1,8 +1,7 @@
 "use client";
 
-import { CONTACT_FILTERS, type ContactFilter } from "@/lib/contact-quality";
 import { RetailLeadToggle } from "@/components/shared/RetailLeadToggle";
-import { useMemo, useState, useEffect, useId } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { ChevronDown, X, Filter, Plus } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -36,8 +35,6 @@ const SELECTED_ZIP_CHIP_CLASS =
 const SELECTED_ZIP_REMOVE_CLASS =
   "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export type FilingContactFilter = Extract<ContactFilter, "ownerFromFiling" | "filingContact"> | "";
-
 interface ControlPanelProps {
   isOpen: boolean;
   onToggle: () => void;
@@ -55,8 +52,6 @@ interface ControlPanelProps {
   unlimitedZipcodes?: boolean;
   /** Lifetime set of unique ZIPs the user has ever added (profiles.total_zips). */
   totalZips?: string[];
-  filingContactFilter?: FilingContactFilter;
-  onFilingContactFilterChange?: (value: FilingContactFilter) => void;
   showRetailLeads?: boolean;
   onShowRetailLeadsChange?: (value: boolean) => void;
   excludeResidential?: boolean;
@@ -70,34 +65,6 @@ interface ControlPanelProps {
   showMobileFloatingTrigger?: boolean;
   /** sheet = mobile bottom drawer. inline = desktop popover body. */
   presentation?: "sheet" | "inline";
-}
-
-function FilingContactOptions({ value, onChange }: {
-  value: FilingContactFilter;
-  onChange?: (value: FilingContactFilter) => void;
-}) {
-  const groupName = useId();
-  const options = CONTACT_FILTERS.filter(option =>
-    option.key === "ownerFromFiling" || option.key === "filingContact");
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold text-foreground">Contacts from filings</legend>
-      <label className="flex cursor-pointer items-center gap-2 text-sm">
-        <input type="radio" name={groupName} checked={value === ""} onChange={() => onChange?.("")} />
-        Any contact source
-      </label>
-      {options.map(option => (
-        <label key={option.key} className="flex cursor-pointer items-start gap-2 text-sm">
-          <input type="radio" name={groupName} className="mt-1" checked={value === option.key}
-            onChange={() => onChange?.(option.key as FilingContactFilter)} />
-          <span>
-            {option.label}
-            <span className="mt-0.5 block text-xs text-muted-foreground">{option.hint}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  );
 }
 
 function resolveTierForZipLimit(
@@ -390,8 +357,6 @@ export function ControlPanel({
   userEmail,
   unlimitedZipcodes = false,
   totalZips = [],
-  filingContactFilter = "",
-  onFilingContactFilterChange,
   showRetailLeads = false,
   onShowRetailLeadsChange,
   excludeResidential = true,
@@ -566,10 +531,6 @@ export function ControlPanel({
                 />
               </div>
 
-              <div className="rounded-lg border border-border p-3">
-                <FilingContactOptions value={filingContactFilter} onChange={onFilingContactFilterChange} />
-              </div>
-
               {/* Exclude Residential Filter - Mobile */}
               <div className="overflow-hidden rounded-lg border border-border">
                 <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
@@ -668,10 +629,6 @@ export function ControlPanel({
                 selected={operator}
                 onChange={(values) => onOperatorChange?.(values)}
               />
-            </div>
-
-            <div className="border-t border-border pt-3">
-              <FilingContactOptions value={filingContactFilter} onChange={onFilingContactFilterChange} />
             </div>
 
             {/* Exclude Residential Filter */}
