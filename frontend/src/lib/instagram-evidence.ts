@@ -436,5 +436,12 @@ export function normalizeInstagramEvidence(
     ] as const)
       existing.capabilities[capability] ||= item.capabilities[capability];
   }
+  // Newest post leads the card; undated posts keep their saved order at the end.
+  for (const account of Array.from(accounts.values()))
+    account.posts.sort((a, b) =>
+      a.postedAt && b.postedAt
+        ? Date.parse(b.postedAt) - Date.parse(a.postedAt)
+        : Number(Boolean(b.postedAt)) - Number(Boolean(a.postedAt)),
+    );
   return Array.from(accounts.values());
 }

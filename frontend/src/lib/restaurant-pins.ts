@@ -15,7 +15,8 @@
  * this cache reads both tables with the service role and tags each row with
  * `lead_kind`. Routes always narrow the cached union via
  * `resolveVisibleLeadKind`: food-only by default, food + retail for explicit
- * `vertical=all`, retail-only for `vertical=retail`. Fetch each
+ * `vertical=all`, retail-only for `vertical=retail`. Store-format food rows
+ * (`isRetailFormatRow`, e.g. grocery) count as retail, not food. Fetch each
  * eligible set once per warm instance, page by primary key (no sort spill),
  * and do zip, category, ordering, and counting in memory. Concurrent cold
  * requests share one fetch, and a failed refresh serves the last good copy

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evidenceUrlKey, groupEvidenceSources } from "@/components/detail-panel/evidenceConsolidation";
+import { claimInstagramLink, evidenceUrlKey, groupEvidenceSources, instagramLinkShown, instagramProfileKey, shownInstagram } from "@/components/detail-panel/evidenceConsolidation";
+import type { InstagramEvidence } from "@/lib/instagram-evidence";
 
 test("tracking variants share a source without merging different posts or records", () => {
   assert.equal(evidenceUrlKey("http://www.instagram.com/p/AbC/?igsh=tracking#photo"), evidenceUrlKey("https://instagram.com/p/AbC"));
@@ -33,4 +34,25 @@ test("identical extractions collapse while different details survive", () => {
   ]);
   assert.equal(groups.length, 1);
   assert.equal(groups[0].length, 2);
+});
+
+test("an Instagram account or post is claimed once, whatever its URL spelling", () => {
+  const card = { handle: "samplecafe", posts: [{ url: "https://www.instagram.com/p/AbC/" }] } as InstagramEvidence;
+  const shown = shownInstagram([card]);
+  assert.equal(claimInstagramLink("https://instagram.com/SampleCafe?igsh=x", shown), false);
+  assert.equal(claimInstagramLink("https://m.instagram.com/reel/AbC/", shown), false);
+  assert.equal(claimInstagramLink("https://instagram.com/chefowner/", shown), true);
+  assert.equal(claimInstagramLink("https://www.instagram.com/chefowner", shown), false);
+  assert.equal(claimInstagramLink("https://samplecafe.example", shown), true);
+  assert.equal(instagramProfileKey("https://instagram.com/p/AbC/"), null);
+});
+
+test("checking a link does not claim it; links saved without a scheme still match", () => {
+  const shown = shownInstagram([{ handle: "samplecafe", posts: [{ url: "https://www.instagram.com/p/AbC/" }] } as InstagramEvidence]);
+  assert.equal(instagramLinkShown("instagram.com/samplecafe", shown), true);
+  assert.equal(instagramLinkShown("www.instagram.com/p/AbC", shown), true);
+  assert.equal(instagramLinkShown("https://instagram.com/chefowner", shown), false);
+  assert.equal(instagramLinkShown("https://instagram.com/chefowner", shown), false);
+  assert.equal(claimInstagramLink("instagram.com/_u/chefowner", shown), true);
+  assert.equal(instagramLinkShown("https://instagram.com/chefowner/", shown), true);
 });

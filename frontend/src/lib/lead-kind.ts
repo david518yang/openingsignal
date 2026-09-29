@@ -28,17 +28,65 @@ export function resolveVisibleLeadKind(
   return vertical === "retail" ? "retail" : "food";
 }
 
-export function filterRowsByLeadKind<T extends { lead_kind?: LeadKind | string | null }>(
+type LeadKindRow = {
+  lead_kind?: LeadKind | string | null;
+  restaurant_type?: string | null;
+  tags?: readonly string[] | null;
+};
+
+/** Store rows (grocery, liquor, market) filed in restaurants_prod. */
+export const RETAIL_FORMAT_RESTAURANT_TYPE = "food_market";
+
+const RETAIL_FORMAT_TYPES = new Set([RETAIL_FORMAT_RESTAURANT_TYPE]);
+const RETAIL_FORMAT_TAGS = new Set(["vertical:retail", "hybrid_retail"]);
+const RETAIL_FORMAT_TAG_PREFIXES = ["pipeline:retail_", "transferred_to_retail:"];
+
+/**
+ * A `restaurants_prod` row that is really a store (grocery, liquor, market)
+ * or was filed by a retail source. It stays food for source-table lookups,
+ * but the food/retail toggle shows it under retail.
+ */
+export function isRetailFormatRow(row: LeadKindRow | null | undefined): boolean {
+  if (!row) return false;
+  const type = typeof row.restaurant_type === "string"
+    ? row.restaurant_type.trim().toLowerCase()
+    : "";
+  if (RETAIL_FORMAT_TYPES.has(type)) return true;
+  if (!Array.isArray(row.tags)) return false;
+  return row.tags.some(
+    (tag) =>
+      typeof tag === "string" &&
+      (RETAIL_FORMAT_TAGS.has(tag) ||
+        RETAIL_FORMAT_TAG_PREFIXES.some((prefix) => tag.startsWith(prefix)))
+  );
+}
+
+type RetailDisplayRow = LeadKindRow & { retail_format?: boolean | null };
+
+/**
+ * Display only: pin color, legend, and the Retail badge. True for retail
+ * leads and for store-format food rows. Pins drop `tags`, so the pins route
+ * sends `retail_format` instead. Use `isRetailLead` to pick a source table.
+ */
+export function isRetailDisplay(row: RetailDisplayRow | null | undefined): boolean {
+  if (!row) return false;
+  return isRetailLead(row) || row.retail_format === true || isRetailFormatRow(row);
+}
+
+/** Which side of the food/retail toggle a row shows on. */
+export function visibleLeadKindOf(row: LeadKindRow): LeadKind {
+  return row.lead_kind === "retail" || isRetailFormatRow(row) ? "retail" : "food";
+}
+
+export function filterRowsByLeadKind<T extends LeadKindRow>(
   rows: T[],
   kind: LeadKind | null | undefined
 ): T[] {
   if (kind !== "food" && kind !== "retail") return rows;
-  return rows.filter((row) => row.lead_kind === kind);
+  return rows.filter((row) => visibleLeadKindOf(row) === kind);
 }
 
-export function visibleLeadRowsForAccess<
-  T extends { lead_kind?: LeadKind | string | null },
->(
+export function visibleLeadRowsForAccess<T extends LeadKindRow>(
   rows: T[],
   opts: { vertical?: string | null }
 ): T[] {

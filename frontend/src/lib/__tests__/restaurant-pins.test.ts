@@ -7,6 +7,8 @@ import {
   PIN_CACHE_PAGE_SIZE,
   filterRowsByLeadKind,
   isLastPinPage,
+  isRetailDisplay,
+  isRetailFormatRow,
   isRetailLead,
   mergeNewestLeadRows,
   resolveVisibleLeadKind,
@@ -202,6 +204,90 @@ describe("food + retail pin union", () => {
     assert.deepEqual(pipeline(null, []), ["food-only"]);
     assert.deepEqual(pipeline("retail", []), ["retail-only"]);
     assert.equal(pipeline(null, ["Retail"]).includes("retail-only"), false);
+  });
+
+  describe("retail-format food rows", () => {
+    // Prod 2026-09-29: 160 display_eligible restaurants_prod rows are
+    // food_market (HEB, Publix, Grocery Outlet) and a few carry retail tags.
+    const union = mergeNewestLeadRows<PinRow>(
+      [
+        { id: "plain-food", zip_code: "90001", created_at: "2026-09-10", restaurant_type: "restaurant", tags: ["cafe-inside-retail"] },
+        { id: "grocery", zip_code: "90001", created_at: "2026-09-09", restaurant_type: "food_market" },
+        { id: "vertical-tag", zip_code: "90001", created_at: "2026-09-08", tags: ["vertical:retail"] },
+        { id: "hybrid-tag", zip_code: "90001", created_at: "2026-09-07", tags: ["hybrid_retail"] },
+        { id: "retail-source", zip_code: "90001", created_at: "2026-09-06", tags: ["pipeline:retail_ca_sos"] },
+        { id: "transferred", zip_code: "90001", created_at: "2026-09-05", tags: ["transferred_to_retail:booth_hygiene_20260821"] },
+      ],
+      [{ id: "retail-lead", zip_code: "90001", created_at: "2026-09-04" }],
+      sortNewestFirst
+    );
+    const retailFormatIds = ["grocery", "vertical-tag", "hybrid-tag", "retail-source", "transferred"];
+    const pinIds = (vertical: string | null) =>
+      filterRowsByZip(
+        filterRowsByCategory(filterRowsByLeadKind(union, resolveVisibleLeadKind(vertical)), [], []),
+        ["90001"]
+      ).map((r) => r.id);
+    const listIds = (vertical: string | null) =>
+      filterRowsByZip(visibleLeadRowsForAccess(union, { vertical }), ["90001"]).map((r) => r.id);
+
+    test("isRetailFormatRow matches store types and retail tags only", () => {
+      for (const id of retailFormatIds) {
+        assert.equal(isRetailFormatRow(union.find((r) => r.id === id)), true, id);
+      }
+      assert.equal(isRetailFormatRow(union.find((r) => r.id === "plain-food")), false);
+      assert.equal(isRetailFormatRow({ restaurant_type: " Food_Market " }), true);
+      assert.equal(isRetailFormatRow({ restaurant_type: null, tags: null }), false);
+    });
+
+    test("vertical unset shows only the plain food row", () => {
+      assert.deepEqual(pinIds(null), ["plain-food"]);
+      assert.deepEqual(listIds(null), ["plain-food"]);
+    });
+
+    test("vertical=all shows every row", () => {
+      assert.deepEqual(pinIds("all"), union.map((r) => r.id));
+    });
+
+    test("vertical=retail shows retail leads plus retail-format food rows", () => {
+      assert.deepEqual(pinIds("retail"), [...retailFormatIds, "retail-lead"]);
+      // Still food rows for source-table lookups; only the toggle moves them.
+      for (const id of retailFormatIds) {
+        assert.equal(union.find((r) => r.id === id)?.source_table, "restaurants_prod");
+      }
+    });
+
+    test("isRetailDisplay marks store rows retail but isRetailLead keeps the food table", () => {
+      for (const id of [...retailFormatIds, "retail-lead"]) {
+        assert.equal(isRetailDisplay(union.find((r) => r.id === id)), true, id);
+      }
+      assert.equal(isRetailDisplay(union.find((r) => r.id === "plain-food")), false);
+      for (const id of retailFormatIds) {
+        assert.equal(isRetailLead(union.find((r) => r.id === id)), false, id);
+      }
+      // Pins drop tags; the pins route sends the precomputed flag instead.
+      assert.equal(isRetailDisplay({ lead_kind: "food", restaurant_type: null, retail_format: true }), true);
+      assert.equal(isRetailDisplay({ lead_kind: "food", restaurant_type: "restaurant", retail_format: false }), false);
+      assert.equal(isRetailDisplay(null), false);
+    });
+
+    test("concept tags do not make a row retail-format", () => {
+      // Prod 2026-09-29: concept:convenience also tags real food rows
+      // (Laredo Taco Company, Red 7 bar), and concept:grocery tags Eataly.
+      assert.equal(isRetailFormatRow({ restaurant_type: "restaurant", tags: ["concept:convenience"] }), false);
+      assert.equal(isRetailFormatRow({ restaurant_type: "restaurant", tags: ["concept:grocery"] }), false);
+    });
+
+    test("pin, list, and recently-added totals agree", () => {
+      for (const vertical of [null, "all", "retail"]) {
+        assert.equal(pinIds(vertical).length, listIds(vertical).length, String(vertical));
+        assert.equal(
+          computeRecentlyAdded(visibleLeadRowsForAccess(union, { vertical })).count,
+          listIds(vertical).length,
+          String(vertical)
+        );
+      }
+      assert.equal(pinIds(null).length + pinIds("retail").length, pinIds("all").length);
+    });
   });
 
   test("shared adapter selects only columns that exist on retail_leads_prod", () => {

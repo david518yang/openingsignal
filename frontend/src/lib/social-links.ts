@@ -110,10 +110,20 @@ export function normalizeHandle(value: unknown): string | undefined {
   return bare;
 }
 
-/** Long numeric scraper IDs are not usable Instagram usernames. */
+/** Long numeric scraper IDs are not usable Instagram usernames. Instagram
+ *  names may start with an underscore, like `_porcellinos`; `_u` is the app
+ *  link path, not a name. */
 export function normalizeInstagramHandle(value: unknown): string | undefined {
-  const handle = normalizeHandle(value);
+  const bare = typeof value === "string" ? value.trim().replace(/^@+/, "") : "";
+  const underscored = /^_[A-Za-z0-9._]{0,29}$/.test(bare) && /[A-Za-z0-9]/.test(bare) && bare.toLowerCase() !== "_u";
+  const handle = normalizeHandle(value) ?? (underscored ? bare : undefined);
   return handle && !/^\d{12,}$/.test(handle) ? handle : undefined;
+}
+
+/** Path segments that name the target. Instagram's `/_u/name` app link names `name`. */
+function targetSegments(platform: SocialPlatform, parsed: URL): string[] {
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  return platform === "instagram" && segments[0]?.toLowerCase() === "_u" ? segments.slice(1) : segments;
 }
 
 /**
@@ -126,7 +136,7 @@ export function socialUrlKind(
 ): SocialUrlKind {
   const parsed = parseUrl(url);
   if (!parsed || !hostMatches(parsed, platform)) return "invalid";
-  const segments = parsed.pathname.split("/").filter(Boolean);
+  const segments = targetSegments(platform, parsed);
   const first = segments[0]?.toLowerCase();
   if (!first) return "system";
 
@@ -166,7 +176,7 @@ export function extractSocialHandle(
   if (socialUrlKind(platform, url) !== "profile") return undefined;
   const parsed = parseUrl(url);
   if (!parsed) return undefined;
-  const first = parsed.pathname.split("/").filter(Boolean)[0];
+  const first = targetSegments(platform, parsed)[0];
   if (!first) return undefined;
   if (platform === "yelp") return undefined;
   try {
