@@ -10,6 +10,7 @@ import {
 } from "@/lib/person-contacts";
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/lead-links";
 import { instagramHandle } from "@/lib/instagram-evidence";
+import { personDisplaySources } from "@/lib/customer-source-links";
 
 export const HUBSPOT_CONTACT_FIELDS = [
   { name: "openingsignal_emails", label: "OpeningSignal emails" },
@@ -236,7 +237,10 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
   }
   const personProof = (p: NormalizedPersonContact) => {
     const sources = [...(p.attribution_sources || []), ...(p.source_url ? [{url:p.source_url,label:p.source_title || "Name source"}] : [])];
-    return sourceText(sources) ||
+    const claims = personDisplaySources(sources, [], (p.role_evidence || []).map(claim => ({
+      field: `${splitRoles(claim.roles).join(", ") || "Role"} role`, sources: claim.sources,
+    })));
+    return claims.map(source => `${source.fields.join(" · ")}: ${sourceText([source])}`).join("; ") ||
       unique([...(p.sources || []), ...(p.contact_sources || [])].map(source => plainSourceLabel(source))).join("; ");
   };
   const fields: Record<string, string> = {};
