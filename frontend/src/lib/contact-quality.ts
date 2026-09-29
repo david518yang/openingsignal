@@ -1,3 +1,4 @@
+import { customerSourceUrl } from "@/lib/customer-source-links";
 import { contactChannelLabel, contactRolePresentation, plainContactSource, type PlainContactSource } from "@/lib/contact-presentation";
 import { attributeContacts, isHeldContact } from "@/lib/contact-attribution";
 import { selectLeadPhone, selectedPhoneLabel, verifiedLeadWebsites } from "@/lib/lead-phone-selection";
@@ -20,9 +21,38 @@ export function isOwnershipRole(roles: string[]): boolean {
     && /\b(owner|co-owner|proprietor)\b/i.test(text);
 }
 
+/** A filing source must open a record, not a bulk feed or an empty lookup. */
+export function isFilingRecordLink(value: unknown): boolean {
+  const href = customerSourceUrl(value);
+  if (!href) return false;
+  const url = new URL(href);
+  // A mislabeled filing origin cannot turn a known news article into a filing.
+  if (plainContactSource([{ url: href, label: "" }], []) === "Press") return false;
+  let path: string;
+  try { path = decodeURIComponent(url.pathname).replace(/\/+$/, ""); } catch { return false; }
+  if (/\.(?:zip|csv|tsv|xlsx?|json|geojson|xml|gz)$/i.test(path)
+    || /(?:^|[\/_-])(?:dailyexport|bulk|datasets?|exports?)(?:[\/_.-]|$)/i.test(path)
+    || /\/api\/(?:views|resource)\//i.test(path)
+    || /\/resource\/[a-z0-9]{4}-[a-z0-9]{4}(?:[/.]|$)/i.test(path)
+    || ((/^data\./i.test(url.hostname) || /(?:^|\.)socrata\.com$/i.test(url.hostname))
+      && /\/[a-z0-9]{4}-[a-z0-9]{4}$/i.test(path)) // Socrata dataset landing page
+    || ["format", "$format", "output"].some(key => /^(?:csv|tsv|xlsx?|zip|json|geojson|xml)$/i.test(url.searchParams.get(key) ?? ""))) return false;
+  // A linked filing PDF can be a meeting packet containing this record.
+  if (/\.pdf$/i.test(path)) return true;
+  const hasRecordId = Array.from(url.searchParams).some(([key, value]) =>
+    /^(?:(?:record|license|licence|permit|entity|business|filing|document|control|case)(?:_?(?:id|number|no))?|capid[123]?|id)$/i.test(key)
+    && /^[a-z0-9][a-z0-9._-]*$/i.test(value) && /[0-9]/.test(value));
+  const hasRecordRoute = /\/(?:permit|license|record|entity|business|filing|case)\/[^/?#]+/i.test(url.hash);
+  if (!path || /\/(?:search(?:\/(?:business|licenses?|permits?))?|lookup|portal|citizenaccess|selfservice|home|index|default)(?:\.(?:aspx?|html?))?$/i.test(path)) {
+    return hasRecordId || hasRecordRoute;
+  }
+  return true;
+}
+
 export function hasSupportedRoleSource(claim: PersonRoleEvidence): boolean {
   if (/rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(claim.status)) return false;
   return claim.sources.some(source => {
+    if (claim.source_kind === "filing") return isFilingRecordLink(source.url);
     try {
       const url = new URL(source.url || "");
       return /https?:/.test(url.protocol) && (url.pathname !== "/" || Boolean(url.search) || url.hash.length > 2);
@@ -99,7 +129,9 @@ export function contactQuality(input: Input) {
   // The status line names a filing owner first, then any other identified owner.
   const leadOwner = owners.find(isFilingOwner) ?? owners[0];
   const listedOwner = listedOwners[0];
-  const filingContact = supportedPeople.some(p => (p.role_evidence || []).some(claim =>
+  const filingContact = supportedPeople.some(p => p.location_scope !== "other_location"
+    && !REVIEW_STATUS.test(p.verification_status || "")
+    && (p.role_evidence || []).some(claim =>
     claim.source_kind === "filing" && hasSupportedRoleSource(claim)));
   const channels = attributeContacts(input);
   const businessOnly = channels.length > 0 && channels.every(c => c.names.length === 0 && c.roles.length > 0 && c.roles.every(r => /^(business|business contact|business phone|business email|restaurant|general business)$/i.test(r.replace(/_/g, " "))));

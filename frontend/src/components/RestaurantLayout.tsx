@@ -1,6 +1,6 @@
 "use client";
 
-import { contactQuality } from "@/lib/contact-quality";
+import { contactQuality, matchesContactFilter } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
@@ -32,7 +32,7 @@ const RestaurantDetailPanel = dynamic(
   }
 );
 import { motion } from "framer-motion";
-import { ControlPanel } from "./ControlPanel";
+import { ControlPanel, type FilingContactFilter } from "./ControlPanel";
 import { Button } from "./ui/button";
 import {
   Select,
@@ -227,6 +227,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   // Exclude residential leads by default (mixed-use, industrial, etc. stay visible)
   const [excludeResidential, setExcludeResidential] = useState(true);
+  const [filingContactFilter, setFilingContactFilter] = useState<FilingContactFilter>("");
 
   // Filter button configuration with explanations
   const primaryFilters = [
@@ -584,7 +585,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     showRecentlyAdded ||
     retailMode ||
     excludeResidential ||
-    hasActiveQuickFilters;
+    hasActiveQuickFilters || Boolean(filingContactFilter);
   const hasActiveSort = sortBy !== "lead_priority"; // Default sort doesn't count as "active"
 
   // Count active quick filters for badge
@@ -597,7 +598,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     activeQuickFilterCount +
     (showRecentlyAdded ? 1 : 0) +
     (excludeResidential ? 1 : 0) +
-    (retailMode ? 1 : 0);
+    (retailMode ? 1 : 0) +
+    (filingContactFilter ? 1 : 0);
 
   useEffect(() => {
     let isCancelled = false;
@@ -835,6 +837,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     setRetailMode(false);
     setShowRecentlyAdded(false);
     setExcludeResidential(false);
+    setFilingContactFilter("");
   };
 
   const rememberHydratedRestaurant = (restaurant: Restaurant) => {
@@ -1367,6 +1370,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
     if (quickFilters.openingSoon && !isOpeningWithinDays(restaurant, 60)) return false;
     if (quickFilters.hasContact && !contactQuality(restaurant).hasPhoneEmail) return false;
+    if (!matchesContactFilter(restaurant, filingContactFilter)) return false;
     if (quickFilters.strongSignal) {
       const signal = calculateSignalStrength(restaurant);
       if (signal.overall !== "ready") return false;
@@ -1492,6 +1496,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     showRecentlyAdded ||
     hasActiveQuickFilters ||
     hasCategoryFilters ||
+    Boolean(filingContactFilter) ||
     excludeResidential;
   const displayedLeadCount = hasClientSideLeadFilters
     ? sortedRestaurants.length
@@ -1504,6 +1509,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   );
   const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
+  const filingResultsIncomplete = Boolean(filingContactFilter) && hasMoreOnServer;
   const visibleRestaurantIds = visibleRestaurants.map((restaurant) =>
     String(restaurant.id)
   );
@@ -1528,6 +1534,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     hasActiveQuickFilters ||
     hasCategoryFilters ||
     showRecentlyAdded ||
+    Boolean(filingContactFilter) ||
     sortBy === "opening_soonest";
   const mapPins = hasActiveClientFilters
     ? (() => {
@@ -1541,7 +1548,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {
     setVisibleCardCount(CARDS_PER_BATCH);
-  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [searchTerm, sortBy, JSON.stringify(selectedFilters), JSON.stringify(quickFilters), showRecentlyAdded, excludeResidential, filingContactFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch more from server when we've scrolled through all client-side cards
   useEffect(() => {
@@ -1693,6 +1700,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           userEmail={userEmail}
           unlimitedZipcodes={unlimitedZipcodes}
           totalZips={totalZips}
+          filingContactFilter={filingContactFilter}
+          onFilingContactFilterChange={setFilingContactFilter}
           excludeResidential={excludeResidential}
           onExcludeResidentialChange={setExcludeResidential}
           showRetailLeads={retailMode}
@@ -1768,10 +1777,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       <span className="truncate text-sm font-medium text-gray-900">
                         {loading
                           ? "Loading leads..."
-                          : `${displayedLeadCount.toLocaleString()} ${
+                          : `${(filingContactFilter ? mapPins.length : displayedLeadCount).toLocaleString()} ${
                               hasClientSideLeadFilters ? "matching " : ""
-                            }restaurant${
-                              displayedLeadCount !== 1 ? "s" : ""
+                            }${filingResultsIncomplete ? "loaded " : ""}restaurant${
+                              (filingContactFilter ? mapPins.length : displayedLeadCount) !== 1 ? "s" : ""
                             } on map`}
                       </span>
                     </div>
@@ -1782,6 +1791,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                     )}
                   </button>
 
+                  {filingResultsIncomplete && (
+                    <p className="px-3 py-1 text-xs text-gray-500">More restaurants load as you scroll the list.</p>
+                  )}
                   {isMobileLeadSheetExpanded && (
                     <div className="max-h-[46vh] space-y-2 overflow-y-auto px-2 pb-2 pt-2">
                       {loading ? (
@@ -1845,7 +1857,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       ? "Loading..."
                       : `${displayedLeadCount.toLocaleString()} ${
                           hasClientSideLeadFilters ? "matching " : ""
-                        }restaurants`}
+                        }${filingResultsIncomplete ? "loaded " : ""}restaurants`}
                   </p>
                   <div className="flex items-center gap-2">
                     {selectedRestaurant && (
@@ -1862,6 +1874,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                 </div>
               </div>
 
+              {filingResultsIncomplete && (
+                <p className="px-4 py-2 text-xs text-gray-500">More restaurants load as you scroll.</p>
+              )}
               {/* Restaurant List */}
               <div className="p-3 space-y-3">
                 {loading ? (
@@ -2092,6 +2107,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       userEmail={userEmail}
                       unlimitedZipcodes={unlimitedZipcodes}
                       totalZips={totalZips}
+                      filingContactFilter={filingContactFilter}
+                      onFilingContactFilterChange={setFilingContactFilter}
                       excludeResidential={excludeResidential}
                       onExcludeResidentialChange={setExcludeResidential}
                       showRetailLeads={retailMode}
@@ -2179,11 +2196,14 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                     >
                       {displayedLeadCount.toLocaleString()}{" "}
                       <span className="text-blue-600">
-                        {hasClientSideLeadFilters ? "matching restaurants" : "restaurants"}
+                        {filingResultsIncomplete ? "matching loaded restaurants" : hasClientSideLeadFilters ? "matching restaurants" : "restaurants"}
                       </span>
                     </p>
                   </div>
 
+                  {filingResultsIncomplete && (
+                    <p className="py-2 text-xs text-gray-500">More restaurants load as you scroll.</p>
+                  )}
                   {/* Restaurant Cards */}
                   <div className="space-y-2">
                     {visibleRestaurants.map((restaurant, index) => {

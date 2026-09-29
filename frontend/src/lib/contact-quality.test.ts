@@ -1,7 +1,7 @@
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contactQuality, leadContactStatus } from "@/lib/contact-quality";
+import { contactQuality, leadContactStatus, isFilingRecordLink } from "@/lib/contact-quality";
 import { normalizePhoneNumbers, normalizeEmails } from "@/lib/restaurant-contacts";
 test("official owner filter excludes property owners, contractors and unnamed records", () => {
   for (const role of ["property_owner", "contractor", "registered_agent", "applicant"]) assert.equal(contactQuality({people:[{name:"Maria Garcia", role, sources:["business_license"]}]}).ownerFromFiling,false);
@@ -129,4 +129,55 @@ test("an explicit false owner-from-filing override remains respected", () => {
   }] });
   assert.equal(summary.ownerFromFiling, false);
   assert.equal(summary.label, "Owner identified");
+});
+
+
+test("filing contact filter excludes held and wrong-location people without promoting agents to owners", () => {
+  const person = {name:"Maria Garcia", role:"Registered agent", source:"business_license", source_url:"https://state.example/license/1"};
+  assert.equal(contactQuality({people:[person]}).filingContact,true);
+  assert.equal(contactQuality({people:[person]}).ownerFromFiling,false);
+  for (const held of [{location_scope:"other_location"}, {verification_status:"unverified"}, {is_outreach_contact:false}]) {
+    assert.equal(contactQuality({people:[{...person,...held}]}).filingContact,false);
+  }
+  assert.equal(contactQuality({people:[{...person,source_url:null}]}).filingContact,false);
+});
+
+
+test("filing filters reject bulk feeds, raw datasets, empty portals and mislabeled press", () => {
+  const urls = [
+    "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+    "https://state.example/records.csv",
+    "https://state.example/records?format=csv",
+    "https://data.sfgov.org/resource/g8m3-pdis.json",
+    "https://data.sfgov.org/Economy-and-Community/Registered-Business-Locations-San-Francisco/g8m3-pdis",
+    "https://bizfileonline.sos.ca.gov/search/business",
+    "https://firststop.sos.nd.gov/search/business?name=Sample",
+    "https://city.example/CitizenAccess/Default.aspx?module=Licenses",
+    "https://state.example/#search",
+    "https://whatnow.com/orange-county/restaurants/sanaa-cafe-expanding-to-garden-grove-with-new-orange-county-location/#modified-2026-07-20",
+  ];
+  for (const source_url of urls) {
+    assert.equal(isFilingRecordLink(source_url), false, source_url);
+    const q=contactQuality({people:[{name:"Sadeq Alaqel",role:"Owner",source:"ca_sos",source_url}]});
+    assert.equal(q.filingContact,false,source_url);
+    assert.equal(q.ownerFromFiling,false,source_url);
+  }
+});
+
+test("exact filing records and PDFs remain usable without inventing owner roles", () => {
+  const urls = [
+    "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/121035025103029001109157027212117015057054125013",
+    "https://state.example/license/123",
+    "https://state.example/license/2026-1234",
+    "https://state.example/search?licenseNumber=12345",
+    "https://city.example/selfservice#/permit/123456",
+    "https://city.example/meetings/2026-07-21-licensing.pdf",
+  ];
+  for (const source_url of urls) {
+    assert.equal(isFilingRecordLink(source_url),true,source_url);
+    const q=contactQuality({people:[{name:"Perla K Hernandez Ramos",role:"Manager, Member",source:"ca_sos",source_url}]});
+    assert.equal(q.filingContact,true,source_url);
+    assert.equal(q.ownerFromFiling,false,source_url);
+  }
+  assert.equal(contactQuality({people:[{name:"Sadeq Alaqel",role:"Owner",source:"press_coverage",source_url:"https://whatnow.com/orange-county/restaurants/sanaa-cafe/"}]}).ownerIdentified,true);
 });
