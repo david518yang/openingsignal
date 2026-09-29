@@ -23,11 +23,8 @@
  */
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
-import {
-  PIN_CACHE_PAGE_SIZE,
-  isLastPinPage,
-  mergeNewestLeadRows,
-} from "@/lib/lead-kind";
+import { mergeNewestLeadRows } from "@/lib/lead-kind";
+import { collectPinPages } from "@/lib/pin-pagination";
 import { sortNewestFirst, type PinRow } from "@/lib/restaurant-pins-filters";
 
 export {
@@ -41,16 +38,15 @@ export { PIN_CACHE_PAGE_SIZE, isLastPinPage, filterRowsByLeadKind } from "@/lib/
 export const PIN_CACHE_TTL_MS = 60_000;
 /** How long a stale copy may be served when a refresh fails. */
 export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
-/**
+/*
  * PostgREST's default `max_rows` is 1000. Asking for more comes back as a
  * silent short page with no error. Prod 2026-09-11: 8,738 display_eligible
  * food rows plus 635 retail; the 16 South Bay zips have 82 DE / 81 with
  * coords; only 8 of those 82 sit in the first 1,000 IDs. A pager that
  * treats a short page as EOF therefore plots a handful of pins while
  * `/api/restaurants` still lists ~73. Page each table at 1000 and advance
- * by rows actually returned so a cap cannot look like the last page.
+ * by the last ID actually returned; only an empty page ends the scan.
  */
-const PAGE_SIZE = PIN_CACHE_PAGE_SIZE;
 
 /** Shared pin columns — all exist on both `restaurants_prod` and
  *  `retail_leads_prod` (id, restaurant_name, address, zip_code, city, state,
@@ -72,24 +68,18 @@ async function fetchEligibleRowsFrom(
   select: string
 ): Promise<PinRow[]> {
   const supabase = createServiceRoleClient();
-  const rows: PinRow[] = [];
-  for (let from = 0; ; ) {
-    const { data, error } = await supabase
+  return collectPinPages<PinRow>(async (afterId, limit) => {
+    let query = supabase
       .from(table)
       .select(select)
       .eq("display_eligible", true)
       .order("id", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
+      .limit(limit);
+    if (afterId !== null) query = query.gt("id", afterId);
+    const { data, error } = await query;
     if (error) throw new Error(error.message);
-    const page = (data ?? []) as unknown as PinRow[];
-    if (page.length === 0) break;
-    rows.push(...page);
-    from += page.length;
-    // Real last page is shorter than a full request. Do not treat a
-    // max_rows-capped page as EOF — that is why PAGE_SIZE must stay <= 1000.
-    if (isLastPinPage(page.length, PAGE_SIZE)) break;
-  }
-  return rows;
+    return (data ?? []) as unknown as PinRow[];
+  });
 }
 
 async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
