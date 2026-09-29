@@ -43,6 +43,19 @@ test("HubSpot record links are portal-scoped contact URLs", () => {
   );
 });
 
+test("HubSpot preserves founder roles without asserting ownership", () => {
+  for (const [role, expected] of [["Founder", "Founder"], ["Co-founder", "Co-founder"], ["owner", "Owner"]]) {
+    const payload = contactCompanyPayload({
+      restaurant_name: "Brand's new location",
+      people: [{ name: "Named Person", role, source_url: "https://example.com/founder-interview" }],
+    });
+    assert.equal(payload.contacts[0].jobtitle, expected);
+    assert.match(payload.contacts[0].openingsignal_contact_sources, new RegExp(`^${expected} ·`));
+    assert.equal(payload.contacts[0].phone, undefined);
+    assert.equal(payload.contacts[0].email, undefined);
+  }
+});
+
 const TEAM = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const USER = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const hubspotSettings: HubSpotConfig = {

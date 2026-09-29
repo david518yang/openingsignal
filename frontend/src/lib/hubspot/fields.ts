@@ -172,7 +172,10 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   // Held and unverified roles never make someone the restaurant's owner.
   const usable = roles.filter(role => !/unverified|held/i.test(role));
   const has = (pattern: RegExp) => usable.some(role => pattern.test(role.replace(/_/g, " ")));
-  if (has(/\b(owner|proprietor|founder|co-?founder|partner|stockholder|shareholder)\b/i)) return { jobtitle: "Owner", rank: 0 };
+  if (has(/\b(owner|proprietor|partner|stockholder|shareholder)\b/i)) return { jobtitle: "Owner", rank: 0 };
+  // Founding a brand does not establish current ownership of this location.
+  if (has(/\bco[ -]?founder\b/i)) return { jobtitle: "Co-founder", rank: 0 };
+  if (has(/\bfounder\b/i)) return { jobtitle: "Founder", rank: 0 };
   if (has(/\b(operator|franchisee|licensee)\b/i)) return { jobtitle: "Operator", rank: 1 };
   if (has(/\b(officer|director|president|ceo|cfo|coo|chief|secretary|treasurer|member|principal|chair(man|woman)?)\b/i))
     return { jobtitle: "Officer", rank: 2 };
