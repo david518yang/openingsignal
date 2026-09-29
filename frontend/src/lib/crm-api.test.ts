@@ -183,6 +183,21 @@ test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () =>
   );
 });
 
+test("normalizeCrmExport reports HubSpot people skipped to avoid duplicates", () => {
+  const result = normalizeCrmExport(
+    {
+      ok: true,
+      provider: "hubspot",
+      status: "exported",
+      contact_id: "456",
+      skipped_contacts: [{ name: "Sam Lee", reason: "search_unavailable" }, { reason: "search_unavailable" }],
+    },
+    "123",
+  );
+  assert.deepEqual(result.skippedContacts, ["Sam Lee"]);
+  assert.equal(normalizeCrmExport({ ok: true, provider: "hubspot", contact_id: "456" }, "123").skippedContacts, undefined);
+});
+
 test("normalizeCrmExport builds a HubSpot company record URL when no contact is returned", () => {
   const result = normalizeCrmExport(
     {

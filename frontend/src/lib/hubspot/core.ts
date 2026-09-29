@@ -125,7 +125,8 @@ export const HUBSPOT_SCOPES = [
 export const BUSINESS_CONTACT_TITLE = "Business contact (owner not identified)";
 
 /** One Company per lead and one Contact per outreach person (at most three).
- * Without a known person, one clearly labeled business contact stands in. */
+ * Without a known person, one clearly labeled business contact stands in. It is
+ * also added when people are known but none has an email and the business does. */
 export function contactCompanyPayload(lead: Record<string, unknown>): {
   company: Record<string, string>;
   contacts: Record<string, string>[];
@@ -137,24 +138,28 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
     ...(details.website ? { website: details.website } : {}),
     company: mapped.Company,
   };
-  const contacts = details.people.length
-    ? details.people.map(person => ({
-        ...(person.firstname ? { firstname: person.firstname } : {}),
-        ...(person.lastname ? { lastname: person.lastname } : {}),
-        jobtitle: person.jobtitle,
-        ...shared,
-        ...(person.email ? { email: person.email } : {}),
-        ...(person.phone ? { phone: person.phone } : {}),
-        openingsignal_contact_sources: person.sources,
-      }))
-    : [{
-        lastname: mapped.LastName,
-        jobtitle: BUSINESS_CONTACT_TITLE,
-        ...shared,
-        ...(details.email ? { email: details.email } : {}),
-        ...(details.businessPhone ? { phone: details.businessPhone } : {}),
-        ...(details.businessSources ? { openingsignal_contact_sources: details.businessSources } : {}),
-      }];
+  const businessContact = {
+    lastname: mapped.LastName,
+    jobtitle: BUSINESS_CONTACT_TITLE,
+    ...shared,
+    ...(details.email ? { email: details.email } : {}),
+    ...(details.businessPhone ? { phone: details.businessPhone } : {}),
+    ...(details.businessSources ? { openingsignal_contact_sources: details.businessSources } : {}),
+  };
+  const people = details.people.map(person => ({
+    ...(person.firstname ? { firstname: person.firstname } : {}),
+    ...(person.lastname ? { lastname: person.lastname } : {}),
+    jobtitle: person.jobtitle,
+    ...shared,
+    ...(person.email ? { email: person.email } : {}),
+    ...(person.phone ? { phone: person.phone } : {}),
+    openingsignal_contact_sources: person.sources,
+  }));
+  // HubSpot companies have no email field. When no person has an email, the
+  // business inbox still needs a contact so the lead can be emailed.
+  const contacts = !people.length ? [businessContact]
+    : details.email && !people.some(person => person.email) ? [...people, businessContact]
+      : people;
   return {
     company: {
       name: mapped.Company,

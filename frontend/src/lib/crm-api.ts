@@ -17,6 +17,8 @@ export type CrmExport = {
   alreadyExported?: boolean;
   exportId?: string;
   companyId?: string;
+  /** HubSpot people not created because HubSpot could not confirm they were new. */
+  skippedContacts?: string[];
 };
 
 export type CrmProviderStatus = {
@@ -226,6 +228,15 @@ export function normalizeCrmExport(
       : undefined;
   const instanceUrl =
     typeof data.instance_url === "string" ? data.instance_url : undefined;
+  const skippedContacts = Array.isArray(data.skipped_contacts)
+    ? data.skipped_contacts.flatMap((item: unknown) => {
+        const name =
+          item && typeof item === "object"
+            ? (item as Record<string, unknown>).name
+            : undefined;
+        return typeof name === "string" && name ? [name] : [];
+      })
+    : [];
   const salesforceUrl =
     provider === "salesforce" && instanceUrl && recordId
       ? safeSalesforceRecordUrl(`${instanceUrl.replace(/\/$/, "")}/${recordId}`)
@@ -238,6 +249,7 @@ export function normalizeCrmExport(
     alreadyExported: Boolean(data.alreadyExported ?? data.already_exported),
     exportId,
     companyId,
+    ...(skippedContacts.length ? { skippedContacts } : {}),
   };
 }
 

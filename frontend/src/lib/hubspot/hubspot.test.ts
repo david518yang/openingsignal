@@ -28,8 +28,12 @@ test("HubSpot export maps restaurant fields onto Company and Contact", () => {
   assert.equal(contact.jobtitle, "Owner");
   // The business inbox is not Maria's address; it stays labeled in the list.
   assert.equal(contact.email, undefined);
-  assert.match(contact.openingsignal_emails, /^Business · hello@example.com · Source: unknown$/);
+  assert.match(contact.openingsignal_emails, /^Business · hello@example.com · Source: not recorded$/);
   assert.match(payload.company.description || "", /Maria Garcia/);
+  // Maria has no email, so the business inbox gets its own labeled contact.
+  assert.equal(payload.contacts.length, 2);
+  assert.equal(payload.contacts[1].jobtitle, "Business contact (owner not identified)");
+  assert.equal(payload.contacts[1].email, "hello@example.com");
 });
 
 test("HubSpot record links are portal-scoped contact URLs", () => {
@@ -112,8 +116,8 @@ test("HubSpot retains all contact channels and uses official web presence", () =
   assert.equal(contact.phone, "(415) 555-1234");
   assert.equal(contact.website, "https://cafe.example/menu");
   assert.equal(payload.company.website, contact.website);
-  assert.match(contact.openingsignal_emails, /Contact type unknown \(Maria\) · owner@example.com · Source: unknown/);
-  assert.match(contact.openingsignal_phone_numbers, /Contact type unknown \(Maria\) · \+1 510 555 1212 · Source: unknown/);
+  assert.match(contact.openingsignal_emails, /Contact type unknown \(Maria\) · owner@example.com · Source: not recorded/);
+  assert.match(contact.openingsignal_phone_numbers, /Contact type unknown \(Maria\) · \+1 510 555 1212 · Source: not recorded/);
   assert.equal(contact.openingsignal_instagram_accounts, "Instagram · https://www.instagram.com/cafe/ · Source: Lead profile; Web search");
   assert.equal(contact.openingsignal_websites, "Website · https://cafe.example/menu · Source: Web search");
 });
@@ -204,7 +208,7 @@ test("field setup failure releases lock without reserving or writing CRM records
  assert.equal(result.contacts[0].phone,undefined);
  assert.equal(result.contacts[0].email,undefined);
  assert.match(result.contacts[0].openingsignal_phone_numbers,/^Contractor \(Maria Garcia\) · 4155551234 · Source: .*https:\/\/city.gov\/permit\/1$/);
- assert.match(result.contacts[0].openingsignal_emails,/^Contact type unknown · unknown@example.com · Source: unknown$/);
+ assert.match(result.contacts[0].openingsignal_emails,/^Contact type unknown · unknown@example.com · Source: not recorded$/);
  });
 
 test("HubSpot preserves source-backed names even before direct contact is found", () => {
@@ -260,7 +264,7 @@ test("an owner with email and phone becomes one attributed person contact", () =
   assert.equal(contact.email, "maria@cafe.example");
   assert.equal(contact.phone, "4155551111");
   assert.equal(contact.company, "Cafe");
-  assert.match(contact.openingsignal_contact_sources, /^Owner · Maria Garcia · Source: .*https:\/\/city.gov\/license\/1$/m);
+  assert.match(contact.openingsignal_contact_sources, /^Owner · Maria Garcia · Source: Government record: https:\/\/city.gov\/license\/1(;|$)/m);
   assert.match(contact.openingsignal_contact_sources, /^Owner email · maria@cafe.example · Source: .*https:\/\/cafe.example\/about$/m);
   assert.match(contact.openingsignal_contact_sources, /^Owner phone · 4155551111 · Source: .*https:\/\/city.gov\/license\/1$/m);
   // The company line is the listed business phone, never the owner's own line.
@@ -392,4 +396,138 @@ test("re-pushing a lead updates the same HubSpot contacts instead of duplicating
   await service.export(context, business);
   await service.export(context, business);
   assert.equal(contacts.filter(c => c.properties.jobtitle === "Business contact (owner not identified)").length, 1);
+});
+
+test("source labels are plain words, never pipeline keys, empty labels or repeated links", () => {
+  const payload = contactCompanyPayload({
+    restaurant_name: "Cafe",
+    people: [
+      { name: "Ethan Park", role: "owner", source: "web_research_owner_v1" },
+      { name: "Julian Scharman", role: "FBN registered owner", source: "analysis_contact_v1:fbn_filing" },
+      {
+        name: "Steve Rawlings", role: "operator",
+        attribution_sources: [{ url: "https://planning.lacity.gov/case/1", label: "" }, { url: "https://planning.lacity.gov/case/1", label: "planning:la_city_planning_case" }],
+      },
+    ],
+    phone_numbers: [
+      { number: "4155550000", attribution_sources: [{ url: null, label: "quality_gate:brea_hdl" }] },
+      { number: "4155550001", source: "web_research:official_website", source_title: "Menu\n      1523 S Bundy - Hours" },
+    ],
+    emails: [{ address: "hi@cafe.example", source: "sd deh permit; sd_deh_permit" }],
+  });
+  const text = HUBSPOT_CONTACT_FIELDS.map(field => payload.contacts[0][field.name] || "").join("\n");
+  for (const row of text.split("\n").filter(Boolean)) {
+    const source = row.split(" · Source: ")[1].replace(/https?:\/\/\S+/g, "");
+    assert.doesNotMatch(source, /_|\bv\d\b|^: |; : /, row);
+  }
+  assert.match(text, /^Owner · Ethan Park · Source: Web research$/m);
+  assert.match(text, /^FBN registered owner · Julian Scharman · Source: FBN filing$/m);
+  // One link is listed once, under a readable label.
+  assert.match(text, /^Operator · Steve Rawlings · Source: Government record: https:\/\/planning.lacity.gov\/case\/1$/m);
+  assert.match(text, /· 4155550000 · Source: OpeningSignal review$/m);
+  // A multi-line title stays on its own labeled line.
+  assert.match(text, /· 4155550001 · Source: Menu 1523 S Bundy Hours; Official website$/m);
+  assert.match(text, /· hi@cafe.example · Source: Health permit$/m);
+});
+
+test("filing names, role text in names, landlords and managers get the right contact treatment", () => {
+  const payload = contactCompanyPayload({
+    restaurant_name: "Cafe",
+    people: [
+      { name: "KIM, EUNJI", role: "owner" },
+      { name: "Architect David Wick", role: "facility owner" },
+      { name: "Doc Tran", roles: ["permit owner", "property_owner"], is_outreach_contact: true },
+      { name: "Lee Chan", role: "Manager" },
+      { name: "Ana Ruiz", role: "SVP GLOBAL EXPERIENCES, Director" },
+    ],
+  });
+  assert.deepEqual(payload.contacts.map(c => `${c.firstname} ${c.lastname}: ${c.jobtitle}`), [
+    "Eunji Kim: Owner", "Lee Chan: Manager", "Ana Ruiz: Officer",
+  ]);
+  const people = payload.contacts[0].openingsignal_people;
+  assert.match(people, /^SVP global experiences, Director · Ana Ruiz · /m);
+  assert.match(people, /^Facility owner · Architect David Wick · /m);
+  const suffixed = contactCompanyPayload({ restaurant_name: "Cafe", people: [{ name: "John Smith, Jr.", role: "owner" }] }).contacts[0];
+  assert.deepEqual([suffixed.firstname, suffixed.lastname], ["John", "Smith"]);
+  const flagged = contactCompanyPayload({ restaurant_name: "Cafe", people: [
+    { name: "Pat Kim", role: "Plan check contact, Kenny Brothers Inc", is_outreach_contact: true },
+  ] });
+  assert.equal(flagged.contacts[0].jobtitle, "Plan check contact");
+});
+
+type SearchReply = (object: string, attempt: number, body: string) => Response;
+function searchHarness(reply: SearchReply) {
+  const calls: string[] = [];
+  const created: string[] = [];
+  const waits: number[] = [];
+  const attempts = new Map<string, number>();
+  const connection = {
+    id: "connection", status: "connected", hubspot_portal_id: "123",
+    access_token_encrypted: encryptHubSpot("access", hubspotSettings.encryptionKey, TEAM),
+    refresh_token_encrypted: encryptHubSpot("refresh", hubspotSettings.encryptionKey, TEAM),
+  };
+  const finishes: Array<Record<string, unknown>> = [];
+  const store = {
+    providerConnection: async () => connection, exported: async () => null,
+    lockProvider: async () => connection, reserve: async () => true,
+    release: async () => {}, finish: async (_row: unknown, patch: Record<string, unknown>) => { finishes.push(patch); },
+  };
+  const client = { api: async (_session: unknown, path: string, init: RequestInit) => {
+    calls.push(`${init.method} ${path}`);
+    if (path === "/crm/v3/properties/contacts") return Response.json({ results: HUBSPOT_CONTACT_FIELDS.map(f => ({ ...f, type: "string" })) });
+    const search = path.match(/^\/crm\/v3\/objects\/(\w+)\/search$/);
+    if (search) {
+      const key = `${search[1]}:${String(init.body)}`;
+      const attempt = (attempts.get(key) || 0) + 1;
+      attempts.set(key, attempt);
+      return reply(search[1], attempt, String(init.body));
+    }
+    if (path.includes("associations")) return new Response(null, { status: 204 });
+    if (init.method === "POST") {
+      const body = JSON.parse(String(init.body));
+      created.push(path.includes("companies") ? "company" : `${body.properties.firstname ?? ""} ${body.properties.lastname}`.trim());
+    }
+    return Response.json({ id: path.includes("companies") ? "10" : String(20 + created.length) });
+  } };
+  const service = new HubSpotService(store as never, hubspotSettings, client as never, async (ms: number) => { waits.push(ms); });
+  return { service, calls, created, waits, finishes };
+}
+const TWO_PEOPLE = { ...OWNER_LEAD, people: [...OWNER_LEAD.people, { name: "Sam Lee", role: "operator" }] };
+const CONTEXT = { teamId: TEAM, userId: USER, canManage: true };
+
+test("a rate-limited search is retried with backoff before deciding to create", async () => {
+  const h = searchHarness((object, attempt) => attempt === 1
+    ? new Response(null, { status: 429, headers: { "Retry-After": "2" } })
+    : Response.json({ results: [{ id: object === "companies" ? "10" : "20" }] }));
+  const result = await h.service.export(CONTEXT, TWO_PEOPLE);
+  assert.equal(result.status, "exported");
+  // Every search found the existing record after one retry, so nothing was created.
+  assert.deepEqual(h.created, []);
+  assert.ok(h.waits.length >= 3 && h.waits.every(ms => ms === 2000), String(h.waits));
+});
+
+test("a contact whose search keeps failing is skipped and reported, never created blindly", async () => {
+  // Contact search down for everyone: nothing that could duplicate a person is created, and the export can be retried.
+  const failing = searchHarness(object => object === "contacts" ? new Response(null, { status: 503 }) : Response.json({ results: [] }));
+  await assert.rejects(failing.service.export(CONTEXT, TWO_PEOPLE), { code: "hubspot_search_unavailable" });
+  assert.deepEqual(failing.created, ["company"]);
+  assert.equal(failing.finishes[0].status, "failed");
+  assert.deepEqual(failing.waits, [1000, 2000, 1000, 2000]);
+  // Only Sam's search fails: Maria is created and Sam is reported.
+  const partial = searchHarness((_object, _attempt, body) =>
+    body.includes("Sam") ? new Response(null, { status: 429 }) : Response.json({ results: [] }));
+  const result = await partial.service.export(CONTEXT, TWO_PEOPLE);
+  assert.equal(result.status, "exported");
+  assert.deepEqual(partial.created, ["company", "Maria Garcia"]);
+  assert.deepEqual("skipped_contacts" in result ? result.skipped_contacts : null, [{ name: "Sam Lee", reason: "search_unavailable" }]);
+  assert.equal(partial.finishes[0].error_code, "hubspot_contacts_skipped");
+});
+
+test("a failed company search stops the export before anything is created", async () => {
+  for (const status of [400, 429, 500]) {
+    const h = searchHarness(() => new Response(null, { status }));
+    await assert.rejects(h.service.export(CONTEXT, TWO_PEOPLE), { code: "hubspot_search_unavailable" });
+    assert.deepEqual(h.created, []);
+    assert.equal(h.calls.filter(c => c.endsWith("/search")).length, status === 400 ? 1 : 3);
+  }
 });
