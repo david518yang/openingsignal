@@ -379,6 +379,20 @@ describe("aliasesForBucket", () => {
     assert.equal(aliases.date.includes("scraped_at"), false);
   });
 
+  test("Muse plan check preserves the literal county status over lead lifecycle", () => {
+    // Actual DEH2025-FFPP-020680 fields: the plan is in review; the lead is pre-open.
+    const fields = lowercaseFieldIndex({
+      permit_number: "DEH2025-FFPP-020680",
+      status: "Plan In-Review",
+      normalized_status: "pre_open",
+    });
+    const aliases = aliasesForBucket(bucketForSource("san_diego_county_dehq_food_plan_check"));
+    assert.equal(lookupAliasRaw(fields, aliases.status), "Plan In-Review");
+    assert.equal(lookupAliasRaw(lowercaseFieldIndex({ normalized_status: "pre_open" }), aliases.status), "pre_open");
+    // The narrower display rule must not change generic lifecycle precedence.
+    assert.equal(lookupAliasRaw(fields, aliasesForBucket("health_permit").status), "pre_open");
+  });
+
   test("health cards headline the DBA and surface the inspection result", () => {
     const aliases = aliasesForBucket("health_permit");
     assert.ok(aliases.headline.includes("dba_name"));
