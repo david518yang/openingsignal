@@ -129,6 +129,9 @@ export function plainContactSource(
   if (specific) return specific;
   if (fromLinks.includes("directory")) return "Public web";
   const fromOrigins = origins.map(plainSourceFromText).find(Boolean);
+  // Research may discover an official record; the linked government record
+  // remains the evidence source, rather than the search that found it.
+  if (fromLinks.includes("Public record") && (!fromOrigins || ["Web search", "Public web", "Contact lookup", "Business website"].includes(fromOrigins))) return "Public record";
   // A stored "official website" tag is not proof: a linked page must match a verified site.
   if (fromOrigins === "Business website" && sources.some(source => source.url)) return "Public web";
   if (fromOrigins) return fromOrigins;

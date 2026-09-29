@@ -46,6 +46,7 @@ test("recorded links decide the source before stored slugs", () => {
   assert.equal(plainContactSource([{ label: "Fountain Valley business license", url: "https://data.fountainvalley.gov/bl/1" }]), "Business filing");
   assert.equal(plainContactSource([{ label: "data.city.gov", url: "https://data.city.gov/x" }], ["business_license"]), "Business filing");
   assert.equal(plainContactSource([{ label: "data.city.gov", url: "https://data.city.gov/x" }]), "Public record");
+  assert.equal(plainContactSource([{ label: "TDLR Vecino project", url: "https://www.tdlr.texas.gov/TABS/Search/Project/TABS2026027562" }], ["web_research:alcove_contacts_batch2_20260929"]), "Public record");
   // A restaurant page title never picks the source category.
   assert.equal(plainContactSource([{ label: "Building 21 Press Bar", url: "https://building21.example/contact" }]), "Public web");
   assert.equal(plainContactSource([{ label: "ABC license", url: null }]), "Liquor license");
@@ -68,7 +69,7 @@ test("recorded roles map to a contact type, and unknown stays unknown", () => {
   assert.equal(contactTypeLabel(["Agent for Service of Process"]), "Registered agent");
   assert.equal(contactTypeLabel(["registered_agent"]), "Registered agent");
   assert.equal(contactTypeLabel(["filing_contact"]), "Filing contact");
-  assert.equal(contactTypeLabel(["permit contact"]), "Permit applicant");
+  assert.equal(contactTypeLabel(["permit contact"]), "Permit contact");
   assert.equal(contactTypeLabel(["licensee alternate"]), "Licensee");
   assert.equal(contactTypeLabel(["applicant_unverified"]), "Unverified");
   assert.equal(contactTypeLabel(["likely owner"]), "Unverified");
@@ -119,7 +120,7 @@ test("attributed channels keep their stored source slug and contact type", () =>
   assert.equal(contactLineParts({ ...line, kind: "phone" }).title, "Business phone");
   const [typed] = attributeContacts({ emails: [{ address: "a@b.com", contact_type: "permit contact", source: "building_permits:atlanta_accela" }] });
   assert.deepEqual(typed.contactTypes, ["permit contact"]);
-  assert.equal(contactLineParts({ ...typed, kind: "email" }).title, "Permit applicant email");
+  assert.equal(contactLineParts({ ...typed, kind: "email" }).title, "Permit contact email");
 });
 
 test("the contact filter counts every usable phone or email and nothing else", () => {

@@ -3,7 +3,7 @@ import type { ContactSource } from "@/lib/contact-attribution";
 
 export type ContactType =
   | "Owner" | "Owner/registrant" | "Business" | "Brand/HQ line" | "Registered agent"
-  | "Permit applicant" | "Permit expediter/designer" | "Permit holder contact"
+  | "Permit applicant" | "Permit contact" | "Permit expediter/designer" | "Permit holder contact"
   | "Licensee" | "Contractor" | "Filing contact" | "Other location" | "Hiring" | "Unverified";
 
 const norm = (value: string) => value.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
@@ -15,7 +15,8 @@ function typeFromStored(values: string[]): ContactType | null {
     if (/^(business|business contact|business phone|business email|restaurant|main line)$/.test(value)) return "Business";
     if (/\b(registered agent|agent service|agent for service|filing agent)\b/.test(value)) return "Registered agent";
     if (/\b(expedit|designer|architect)\w*/.test(value)) return "Permit expediter/designer";
-    if (/\b(permit applicant|permit contact|plan check requester|applicant)\b/.test(value)) return "Permit applicant";
+    if (/\b(permit applicant|applicant)\b/.test(value)) return "Permit applicant";
+    if (/\b(permit contact|plan check requester)\b/.test(value)) return "Permit contact";
     if (/\bpermit holder\b/.test(value)) return "Permit holder contact";
     if (/\b(owner registrant|registrant)\b/.test(value)) return "Owner/registrant";
     if (/^(owner|owner operator|co owner)$/.test(value)) return "Owner";
@@ -41,7 +42,8 @@ export function contactTypeLabel(roles: string[]): ContactType | null {
   if (/\b(contractor|contracting|builder|construction|engineer|licensed professional)\b/i.test(text)) return "Contractor";
   if (roles.some(role => /^(business|business contact|business phone|business email|restaurant|general business|main line)$/i.test(role.replace(/_/g, " ").trim()))) return "Business";
   if (/\b(hiring|recruiting|recruitment|careers)\b/i.test(text)) return "Hiring";
-  if (/\b(permit contact|applicant)\b/i.test(text)) return "Permit applicant";
+  if (/\bapplicant\b/i.test(text)) return "Permit applicant";
+  if (/\bpermit contact\b/i.test(text)) return "Permit contact";
   if (/\blicensee\b/i.test(text)) return "Licensee";
   if (/\b(filing contact|signatory|taxpayer|registrant|business license contact)\b/i.test(text)) return "Filing contact";
   return null;
