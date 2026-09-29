@@ -19,7 +19,7 @@ test("Asado export keeps each citation's role separate", () => {
   assert.doesNotMatch(proof, /Owner, Co-founder role|Owner · Co-founder role/);
 });
 
-test("Asado's culinary director retains the recorded title without changing filing directors", () => {
+test("Asado's culinary director retains the recorded title alongside literal filing director titles", () => {
   const official = "https://www.asadolife.com/blog/asado-life-jax-our-next-chapter-on-the-st-johns-river";
   const payload = contactCompanyPayload({restaurant_name: "Asado Life", people: [
     {name: "Waylon Rivers", role: "Culinary Director", roles: ["Culinary Director"],
@@ -31,7 +31,7 @@ test("Asado's culinary director retains the recorded title without changing fili
   assert.equal(waylon.jobtitle, "Culinary Director");
   assert.match(waylon.openingsignal_contact_sources, /^Culinary Director · Waylon Rivers · Source: Name · Culinary Director role:/);
   assert.doesNotMatch(waylon.openingsignal_contact_sources, /Officer/);
-  assert.equal(payload.contacts.find(person => person.firstname === "Ann")?.jobtitle, "Officer");
+  assert.equal(payload.contacts.find(person => person.firstname === "Ann")?.jobtitle, "Director");
 });
 
 test("HubSpot export maps restaurant fields onto Company and Contact", () => {
@@ -347,7 +347,7 @@ test("people are capped at three, owners first, and agents are never contacts", 
     ],
   });
   assert.deepEqual(payload.contacts.map(c => `${c.firstname} ${c.lastname}: ${c.jobtitle}`), [
-    "Eve Owner: Owner", "Dee Operator: Operator", "Ann Director: Officer",
+    "Eve Owner: Owner", "Dee Operator: Operator", "Ann Director: Director",
   ]);
   // Every person stays in the labeled list even when not a contact.
   assert.match(payload.contacts[0].openingsignal_people, /^Agent for Service of Process · Bob Agent · Source: /m);
@@ -484,7 +484,7 @@ test("filing names, role text in names, landlords and managers get the right con
     ],
   });
   assert.deepEqual(payload.contacts.map(c => `${c.firstname} ${c.lastname}: ${c.jobtitle}`), [
-    "Eunji Kim: Owner", "Lee Chan: Manager", "Ana Ruiz: Officer",
+    "Eunji Kim: Owner", "Lee Chan: Manager", "Ana Ruiz: SVP global experiences, Director",
   ]);
   const people = payload.contacts[0].openingsignal_people;
   assert.match(people, /^SVP global experiences, Director · Ana Ruiz · /m);
@@ -657,5 +657,35 @@ test("a held duplicate general-inquiries observation overrides a positive one", 
       assert.ok(result.contacts.every(person => person.email === undefined), verification_status);
       assert.match(result.contacts[0].openingsignal_emails, /info@comfortfoodieshtx.com/);
     }
+  }
+});
+
+
+test("Chipotle's stock-exchange disclosure never displaces a named filing officer", () => {
+  const result = contactCompanyPayload({restaurant_name: "Chipotle Mexican Grill Store #5256", people: [
+    {name: "ADAM TAYLER RYMER", role: "CHIEF FINANCIAL OFFICER", roles: ["CHIEF FINANCIAL OFFICER", "TREASURER", "VICE PRESIDENT"], source: "abc_licenses"},
+    {name: "JOHN ROBERT HARTUNG", role: "PRESIDENT", source: "abc_licenses"},
+    {name: "HELEN NICOLE KAMINSKI", role: "SECRETARY/ASST SEC", source: "abc_licenses"},
+    {name: "PUBLICLY TRADED ON NYSE", role: "STOCKHOLDER", source: "abc_licenses"},
+  ]});
+  assert.deepEqual(result.contacts.map(person => [person.lastname, person.jobtitle]), [
+    ["Rymer", "Chief financial officer, Treasurer, Vice president"],
+    ["Hartung", "President"], ["Kaminski", "Secretary/asst sec"],
+  ]);
+  assert.match(result.contacts[0].openingsignal_people, /Filing disclosure · Publicly Traded On Nyse/);
+  for (const person of result.contacts) {
+    assert.equal(person.email, undefined);
+    assert.equal(person.phone, undefined);
+  }
+});
+
+test("members keep their filed titles without becoming owners or generic officers", () => {
+  for (const role of ["Manager, Member", "Managing Member", "Secretary", "Treasurer"]) {
+    const result = contactCompanyPayload({restaurant_name: "Filing example", people: [
+      {name: "Giovani D Vidal Valle", role, source: "ca_sos", source_url: "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/121035025103029001109157027212117015057054125013"},
+    ]});
+    assert.equal(result.contacts[0].jobtitle, role);
+    assert.equal(result.contacts[0].email, undefined);
+    assert.equal(result.contacts[0].phone, undefined);
   }
 });
