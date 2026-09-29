@@ -1444,7 +1444,13 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // and record details even when they share a portal URL.
   const seen = new Set<string>();
   return visible.filter((event) => {
-    const key = JSON.stringify([event.label, event.date, event.detail, event.note, event.status, evidenceUrlKey(event.href)]);
+    const articleUrl = evidenceUrlKey(event.href);
+    // A publication event can arrive through press and RSS with different
+    // outlet labels. Keep different dates/titles/notes (including revisions)
+    // and all non-article events even when they share a destination.
+    const article = event.icon === Newspaper && articleUrl &&
+      /^(media-|press-|press_article-|whatnow_press-)/.test(event.id);
+    const key = JSON.stringify([article ? "article" : event.label, event.date, event.detail, event.note, event.status, articleUrl]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

@@ -1,0 +1,150 @@
+{
+  "restaurant_name": "Vatan",
+  "address": "1389 Westwood Blvd",
+  "city": "Los Angeles",
+  "state": "CA",
+  "operational_status": "pre_open",
+  "evidence": {
+    "media_feed": {
+      "source": "toddrickallen_westside",
+      "input_id": "toddrickallen_westside|https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/|Vatan|1389 Westwood Blvd",
+      "feed_type": "rss",
+      "llm_model": "deepseek-v4-flash",
+      "extraction": {
+        "city": "Los Angeles",
+        "state": "CA",
+        "address": "1389 Westwood Blvd",
+        "zip_code": null,
+        "confidence": 0.7,
+        "key_excerpt": "There's a giant banner hanging over the old Persian Gulf Restaurant space at 1389 Westwood Blvd in Westwood.",
+        "signal_type": "coming_soon",
+        "cuisine_type": "Modern Persian",
+        "neighborhood": "Westwood",
+        "chef_or_owner": null,
+        "restaurant_name": "Vatan",
+        "opening_date_estimate": null
+      },
+      "fetched_at": "2026-07-14T22:53:11.017934+00:00",
+      "normalized": {
+        "cards": [
+          {
+            "kind": "rss_article",
+            "meta": {},
+            "chips": [
+              {
+                "kind": "restaurant",
+                "label": "Vatan"
+              },
+              {
+                "kind": "cuisine",
+                "label": "Modern Persian"
+              },
+              {
+                "kind": "neighborhood",
+                "label": "Westwood"
+              }
+            ],
+            "quote": null,
+            "title": "Vatan Bringing Modern Persian Cuisine To Westwood",
+            "images": [],
+            "signal": {
+              "type": "coming_soon",
+              "label": "Coming soon",
+              "confidence": 0.7
+            },
+            "source": {
+              "feed_source": "toddrickallen_westside",
+              "publication": "ToddRickAllen Westside"
+            },
+            "caption": "There's a giant banner hanging over the old Persian Gulf Restaurant space at 1389 Westwood Blvd in Westwood.",
+            "summary": null,
+            "post_url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/",
+            "posted_at": "2026-07-14",
+            "notable_details": [],
+            "pre_open_signal": null
+          }
+        ],
+        "version": 1,
+        "computed_at": "2026-07-14T23:00:58.505803+00:00"
+      },
+      "source_key": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/::vatan",
+      "source_url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/",
+      "article_url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/",
+      "feed_source": "toddrickallen_westside",
+      "jurisdiction": null,
+      "article_title": "Vatan Bringing Modern Persian Cuisine To Westwood",
+      "source_portal": "media_feeds",
+      "source_event_date": "2026-07-14",
+      "article_published_at": "2026-07-14",
+      "source_event_date_type": "publication",
+      "source_event_date_field": "article_published_at",
+      "source_event_date_is_explicit": true
+    },
+    "press_coverage": {
+      "articles": [
+        {
+          "url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/",
+          "city": "Los Angeles",
+          "state": "CA",
+          "title": "Vatan Bringing Modern Persian Cuisine To Westwood",
+          "address": "1389 Westwood Blvd",
+          "summary": "Vatan at 1389 Westwood Blvd, Los Angeles, CA: Reporter observed Vatan banner at former Persian Gulf Restaurant, 1389 Westwood. No service or date claim.",
+          "event_type": "opening_signal",
+          "source_url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/",
+          "article_url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/",
+          "publication": "toddrickallen.com",
+          "source_type": "article",
+          "source_urls": [
+            "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood/"
+          ],
+          "verified_at": "2026-09-16T18:07:38.051957+00:00",
+          "observation_id": "6081960b591a55de06ad482cabfb0d9a9ce495376b3330a270fb533af2d8618b",
+          "published_date": "2026-07-14",
+          "concept_summary": "Reporter observed Vatan banner at former Persian Gulf Restaurant, 1389 Westwood. No service or date claim.",
+          "restaurant_name": "Vatan",
+          "review_required": false,
+          "source_event_date": "2026-07-14",
+          "article_published_at": "2026-07-14",
+          "source_event_date_type": "publication",
+          "current_status_resolved": true,
+          "source_event_date_field": "article_published_at",
+          "source_event_date_is_explicit": true
+        }
+      ],
+      "normalized": {
+        "cards": [
+          {
+            "kind": "press_article",
+            "meta": {},
+            "chips": [],
+            "quote": null,
+            "title": "Vatan",
+            "images": [],
+            "signal": {
+              "type": "press_coverage",
+              "label": "Press coverage"
+            },
+            "source": {
+              "url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood",
+              "hostname": "toddrickallen.com",
+              "post_url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood",
+              "publication": null
+            },
+            "caption": "Reporter observed Vatan banner at former Persian Gulf Restaurant, 1389 Westwood. No service or date claim.",
+            "summary": null,
+            "post_url": "https://toddrickallen.com/2026/07/14/vatan-bringing-modern-persian-cuisine-to-westwood",
+            "posted_at": "2026-07-14",
+            "notable_details": [],
+            "pre_open_signal": null
+          }
+        ],
+        "version": 1,
+        "computed_at": "2026-09-16T18:34:36.760333+00:00"
+      },
+      "source_event_date": "2026-07-14",
+      "source_event_date_type": "publication",
+      "source_event_date_field": "articles[].article_published_at",
+      "source_event_date_is_explicit": true
+    }
+  }
+}

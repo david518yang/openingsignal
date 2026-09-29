@@ -4813,37 +4813,22 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         card.title;
       return { ...card, title };
     });
-  if (pressCoverageNormalized.length > 0) {
+  // Give each article its own destination so the shared source grouping can
+  // combine press/media copies while retaining alternate excerpts in details.
+  pressCoverageNormalized.forEach((card, idx) => {
     cards.push({
       type: "press_coverage",
-      date: pressCoverageNormalized[0]?.posted_at ?? null,
-      sortOrder: 0,
+      sourceUrl: card.post_url,
+      contentKey: JSON.stringify({ ...card, post_url: undefined }),
+      date: card.posted_at ?? null,
+      sortOrder: idx,
       render: () => (
-        <div key="press-coverage-norm" className="space-y-2.5">
-          {pressCoverageNormalized.length > 1 && (
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                Press coverage
-              </span>
-              <span className="text-[10px] text-slate-500">
-                {pressCoverageNormalized.length} articles
-              </span>
-            </div>
-          )}
-          <div className="space-y-2.5">
-            {pressCoverageNormalized.map((card, idx) => (
-              <div
-                key={`press-norm-${idx}`}
-                className="rounded-md border border-emerald-100 bg-white/70 p-2.5"
-              >
-                <SocialPostCardRender card={card} />
-              </div>
-            ))}
-          </div>
+        <div key={`press-coverage-norm-${idx}`}>
+          <SocialPostCardRender card={card} />
         </div>
       ),
     });
-  }
+  });
 
   const pressArticles =
     pressCoverageNormalized.length > 0
