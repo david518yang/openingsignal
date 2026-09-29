@@ -283,7 +283,7 @@ test("an owner with email and phone becomes one attributed person contact", () =
   // The company line is the listed business phone, never the owner's own line.
   assert.equal(payload.company.phone, "4155550000");
   const ownerOnly = contactCompanyPayload({ ...OWNER_LEAD, phone_numbers: OWNER_LEAD.phone_numbers.slice(1) });
-  assert.equal(ownerOnly.company.phone, "4155551111");
+  assert.equal(ownerOnly.company.phone, undefined);
 });
 
 test("without a known person one business contact says the owner is not identified", () => {
@@ -469,6 +469,29 @@ test("filing names, role text in names, landlords and managers get the right con
 });
 
 type SearchReply = (object: string, attempt: number, body: string) => Response;
+test("reachable owners survive the three-person cap and explicit holds never become contacts", () => {
+  const result = contactCompanyPayload({ restaurant_name: "Cafe", people: [
+    { name: "Amy Baker", role: "Owner" },
+    { name: "Beth Clark", role: "Owner" },
+    { name: "Cara Davis", role: "Owner" },
+    { name: "Dina Evans", role: "Owner", email: "dina@example.com" },
+    { name: "Held Owner", role: "Owner", email: "held@example.com", is_outreach_contact: false },
+    { name: "Permit Contractor", roles: ["Owner", "Contractor"], is_outreach_contact: true },
+  ] });
+  assert.deepEqual(result.contacts.map(c => c.firstname), ["Dina", "Amy", "Beth"]);
+  assert.equal(result.contacts[0].email, "dina@example.com");
+  const excluded = contactCompanyPayload({ restaurant_name: "Cafe", people: [
+    { name: "Helen Price", role: "Founder", is_outreach_contact: false },
+    { name: "Peter James", roles: ["Owner", "Contractor"], is_outreach_contact: true },
+  ], phone_numbers: [{ number: "4155551234", person_name: "Helen Price", role: "Founder" }] });
+  assert.ok(excluded.contacts.every(c => c.firstname !== "Helen" && c.firstname !== "Peter"));
+  const personal = contactCompanyPayload({ restaurant_name: "Cafe", people: [
+    { name: "Maria Garcia", role: "Owner", phone: "4155551234" },
+  ] });
+  assert.equal(personal.contacts[0].phone, "4155551234");
+  assert.equal(personal.company.phone, undefined);
+});
+
 function searchHarness(reply: SearchReply) {
   const calls: string[] = [];
   const created: string[] = [];

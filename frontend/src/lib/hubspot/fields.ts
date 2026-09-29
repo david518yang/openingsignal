@@ -168,7 +168,7 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   if (NON_OUTREACH_NAME.test(person.name)) return null;
   const roles = unique([...(person.roles || []), ...(person.role ? [person.role] : [])]);
   // A landlord or property owner on the same record is never the restaurant's owner.
-  if (roles.some(role => /property|landlord/i.test(role))) return null;
+  if (roles.some(role => /property|landlord|contractor|architect|engineer|expedit\w*|designer|consultant|broker/i.test(role))) return null;
   // Held and unverified roles never make someone the restaurant's owner.
   const usable = roles.filter(role => !/unverified|held/i.test(role));
   const has = (pattern: RegExp) => usable.some(role => pattern.test(role.replace(/_/g, " ")));
@@ -267,7 +267,7 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
     })
     // Owners first, then people we can reach, then original order.
     .sort((a, b) => a.title.rank - b.title.rank ||
-      Number(!(b.email.length || b.phone.length)) - Number(!(a.email.length || a.phone.length)) || a.index - b.index)
+      Number(!(a.email.length || a.phone.length)) - Number(!(b.email.length || b.phone.length)) || a.index - b.index)
     .slice(0, MAX_HUBSPOT_PEOPLE)
     .map(({ person, title, email: personEmails, phone: personPhones }): HubSpotPerson => {
       // One email identifies one HubSpot contact; never give two people the same address.
@@ -297,8 +297,8 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
   return {
     email,
     businessPhone,
-    // The company line never uses an owner's personal phone unless nothing else exists.
-    phone: businessPhone || outreach.find(p => p.phone)?.phone,
+    // A person's direct line belongs on that contact, not on the company.
+    phone: businessPhone,
     website: Array.from(websites.keys())[0],
     fields,
     people: outreach,
