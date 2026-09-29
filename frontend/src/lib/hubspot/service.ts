@@ -16,6 +16,21 @@ import { HubSpotClient, type HubSpotTokens } from "./client";
 
 const event = (name: string, fields: Record<string, unknown>) =>
   console.info(name, fields);
+// HubSpot search allows about 5 requests per second per portal. A read-only
+// search is safe to repeat, so 429, 5xx and network errors are retried.
+const SEARCH_ATTEMPTS = 3;
+const MAX_RETRY_AFTER_MS = 10000;
+const searchUnavailable = () =>
+  new CrmError(
+    "hubspot_search_unavailable",
+    "HubSpot search did not respond, so no records were created that could be duplicates. Try again in a minute.",
+    503,
+  );
+/** A contact that was not created because HubSpot could not confirm it was new. */
+export type SkippedHubSpotContact = { name: string; reason: "search_unavailable" };
+const contactName = (properties: Record<string, string>) =>
+  [properties.firstname, properties.lastname].filter(Boolean).join(" ") || properties.email || "Contact";
+
 const noConnection = () =>
   new CrmError(
     "no_connection",
@@ -28,6 +43,7 @@ export class HubSpotService {
     private store: SupabaseStore,
     private settings: HubSpotConfig,
     private client = new HubSpotClient(settings),
+    private sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)),
   ) {}
   async connect(context: TeamContext) {
     if (!context.canManage)
@@ -290,7 +306,7 @@ export class HubSpotService {
       };
       await ensureHubSpotContactFields(
         (path, init) => this.client.api(session, path, init, persist),
-        payload.contact,
+        payload.contacts,
       );
       const row: ExportRow = {
         id: randomUUID(),
@@ -317,16 +333,28 @@ export class HubSpotService {
       });
       try {
         const companyId = await this.upsertCompany(session, payload.company, persist);
-        const contactId = await this.upsertContact(
-          session,
-          payload.contact,
-          companyId,
-          persist,
-        );
+        const contactIds: string[] = [];
+        const skippedContacts: SkippedHubSpotContact[] = [];
+        for (const contact of payload.contacts) {
+          const id = await this.upsertContact(session, contact, companyId, persist);
+          if (id) contactIds.push(id);
+          else skippedContacts.push({ name: contactName(contact), reason: "search_unavailable" });
+        }
+        // No person was created, so a retry cannot duplicate one; the company is matched by name.
+        if (!contactIds.length) throw searchUnavailable();
+        if (skippedContacts.length)
+          event("hubspot_contacts_skipped", {
+            teamId: context.teamId,
+            leadId,
+            count: skippedContacts.length,
+          });
+        // The first contact is the lead's primary person, or the business contact.
+        const contactId = contactIds[0];
         await this.store.finish(row, {
           status: "exported",
           external_record_id: contactId,
           external_instance_url: `https://app.hubspot.com/contacts/${connection.hubspot_portal_id}`,
+          ...(skippedContacts.length ? { error_code: "hubspot_contacts_skipped" } : {}),
         });
         event("hubspot_export_succeeded", {
           teamId: context.teamId,
@@ -340,6 +368,8 @@ export class HubSpotService {
           export_id: row.id,
           company_id: companyId,
           contact_id: contactId,
+          contact_ids: contactIds,
+          skipped_contacts: skippedContacts,
           alreadyExported: false,
           recordId: contactId,
           recordUrl: hubspotRecordUrl(connection.hubspot_portal_id || "", contactId),
@@ -348,7 +378,7 @@ export class HubSpotService {
         const known = error instanceof CrmError;
         const safeRetry =
           known &&
-          ["hubspot_validation", "reconnect_required"].includes(error.code);
+          ["hubspot_validation", "reconnect_required", "hubspot_search_unavailable"].includes(error.code);
         await this.store.finish(row, {
           status: safeRetry ? "failed" : "uncertain",
           error_code: known ? error.code : "export_uncertain",
@@ -378,8 +408,7 @@ export class HubSpotService {
     const found = await this.search(
       session,
       "companies",
-      "name",
-      properties.name,
+      [{ propertyName: "name", operator: "EQ", value: properties.name }],
       persist,
     );
     if (found) {
@@ -393,10 +422,39 @@ export class HubSpotService {
     properties: Record<string, string>,
     companyId: string,
     persist: (tokens: HubSpotTokens) => Promise<void>,
-  ) {
-    const found = properties.email
-      ? await this.search(session, "contacts", "email", properties.email, persist)
-      : null;
+  ): Promise<string | null> {
+    // Re-pushing a lead must not duplicate people: match by email, else by
+    // the same name already associated with this company.
+    const name = (property: "firstname" | "lastname") =>
+      properties[property]
+        ? { propertyName: property, operator: "EQ", value: properties[property] }
+        : { propertyName: property, operator: "NOT_HAS_PROPERTY" };
+    let found: string | null;
+    try {
+      found =
+        (properties.email
+          ? await this.search(
+              session,
+              "contacts",
+              [{ propertyName: "email", operator: "EQ", value: properties.email }],
+              persist,
+            )
+          : null) ||
+        (await this.search(
+          session,
+          "contacts",
+          [
+            name("firstname"),
+            name("lastname"),
+            { propertyName: "associations.company", operator: "EQ", value: companyId },
+          ],
+          persist,
+        ));
+    } catch (error) {
+      // Without a confirmed search, creating could duplicate this person. Skip and report.
+      if (error instanceof CrmError && error.code === "hubspot_search_unavailable") return null;
+      throw error;
+    }
     const contactId = found
       ? (await this.patch(session, "contacts", found, properties, persist), found)
       : await this.create(session, "contacts", properties, persist);
@@ -406,29 +464,47 @@ export class HubSpotService {
   private async search(
     session: { accessToken: string; refreshToken: string },
     object: "companies" | "contacts",
-    property: string,
-    value: string,
+    filters: Array<{ propertyName: string; operator: string; value?: string }>,
     persist: (tokens: HubSpotTokens) => Promise<void>,
-  ) {
-    const response = await this.client.api(
-      session,
-      `/crm/v3/objects/${object}/search`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          filterGroups: [
-            { filters: [{ propertyName: property, operator: "EQ", value }] },
-          ],
-          limit: 1,
-        }),
-      },
-      persist,
-    );
-    if (!response.ok) return null;
-    const body = (await response.json().catch(() => null)) as {
-      results?: Array<{ id?: string }>;
-    } | null;
-    return body?.results?.[0]?.id || null;
+  ): Promise<string | null> {
+    // A failed search never means "not found": callers must not create on it.
+    for (let attempt = 1; ; attempt++) {
+      let response: Response | null = null;
+      try {
+        response = await this.client.api(
+          session,
+          `/crm/v3/objects/${object}/search`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              filterGroups: [{ filters }],
+              limit: 1,
+            }),
+          },
+          persist,
+        );
+      } catch (error) {
+        // Expired authorization is not a search failure; a network error is retried.
+        if (error instanceof CrmError && error.code === "reconnect_required") throw error;
+      }
+      if (response?.ok) {
+        const body = (await response.json().catch(() => null)) as {
+          results?: Array<{ id?: string }>;
+        } | null;
+        if (Array.isArray(body?.results)) return body.results[0]?.id || null;
+      }
+      const retryable = !response || response.ok || response.status === 429 || response.status >= 500;
+      if (!retryable || attempt >= SEARCH_ATTEMPTS) {
+        event("hubspot_search_failed", { object, status: response?.status ?? null, attempts: attempt });
+        throw searchUnavailable();
+      }
+      const retryAfter = Number(response?.headers.get("retry-after"));
+      await this.sleep(
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, MAX_RETRY_AFTER_MS)
+          : 1000 * 2 ** (attempt - 1),
+      );
+    }
   }
   private async create(
     session: { accessToken: string; refreshToken: string },

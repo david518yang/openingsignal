@@ -333,6 +333,12 @@ export default function CrmExportButton({
             description: `Check ${CRM_LABEL[active]} before trying again. The export may already exist.`,
             duration: 8000,
           });
+        else if (result.skippedContacts?.length)
+          toast.error({
+            title: `Some people were not added to ${CRM_LABEL[active]}`,
+            description: `${CRM_LABEL[active]} was busy, so we did not add ${result.skippedContacts.join(", ")}. We skip a person rather than risk a duplicate. Their details are in the "OpeningSignal people and sources" field of the exported contact.`,
+            duration: 12000,
+          });
       }
     } catch (e) {
       if (generation.current !== current) return;

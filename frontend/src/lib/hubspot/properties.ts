@@ -9,8 +9,8 @@ const setupError = () => new CrmError(
 );
 
 /** Preflight before any contact/company writes; never silently drop a field. */
-export async function ensureHubSpotContactFields(api: RequestApi, properties: Record<string, string>) {
-  const required = HUBSPOT_CONTACT_FIELDS.filter(field => properties[field.name]);
+export async function ensureHubSpotContactFields(api: RequestApi, contacts: Record<string, string>[]) {
+  const required = HUBSPOT_CONTACT_FIELDS.filter(field => contacts.some(properties => properties[field.name]));
   if (!required.length) return;
   const response = await api("/crm/v3/properties/contacts", { method: "GET" });
   if (!response.ok) throw setupError();
@@ -20,7 +20,7 @@ export async function ensureHubSpotContactFields(api: RequestApi, properties: Re
     body.results.map((field: { name: string }) => [field.name, field]),
   );
   for (const field of required) {
-    if (properties[field.name].length > 65535)
+    if (contacts.some(properties => (properties[field.name] || "").length > 65535))
       throw new CrmError("hubspot_properties", "This lead's contact details exceed HubSpot's field limit.", 422);
     const current = existing.get(field.name);
     if (current) {
