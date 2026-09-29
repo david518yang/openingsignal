@@ -61,25 +61,31 @@ export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPan
         {grid.length > 0 && (
           <div className="grid grid-cols-3 gap-[2px]">
             {grid.map((photo) => {
-              const postUrl = isInstagramPostUrl(photo.source_url)
-                ? photo.source_url!
-                : profileUrl;
-              return (
+              // A photo links its own post. Without one it is a plain image:
+              // the header already links the profile.
+              const image = (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photo.public_url}
+                  alt={photo.caption ?? "Instagram post"}
+                  className="h-full w-full object-cover transition-transform duration-200 hover:scale-105"
+                  loading="lazy"
+                />
+              );
+              return isInstagramPostUrl(photo.source_url) ? (
                 <a
                   key={photo.id}
-                  href={postUrl}
+                  href={photo.source_url!}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="relative block aspect-square overflow-hidden bg-gray-100"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={photo.public_url}
-                    alt={photo.caption ?? "Instagram post"}
-                    className="h-full w-full object-cover transition-transform duration-200 hover:scale-105"
-                    loading="lazy"
-                  />
+                  {image}
                 </a>
+              ) : (
+                <div key={photo.id} className="relative aspect-square overflow-hidden bg-gray-100">
+                  {image}
+                </div>
               );
             })}
           </div>

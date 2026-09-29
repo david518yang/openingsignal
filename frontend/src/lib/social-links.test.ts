@@ -14,3 +14,12 @@ test("Instagram media IDs cannot become profile handles", () => {
   assert.equal(socialDisplayLabel("instagram", "https://instagram.com/24130971983184799/"), "Instagram");
   assert.equal(normalizeInstagramHandle("@legends_lb"), "legends_lb");
 });
+
+test("Instagram names may start with an underscore, and app links name their account", () => {
+  assert.equal(normalizeInstagramHandle("@_porcellinos"), "_porcellinos");
+  assert.equal(extractSocialHandle("instagram", "https://www.instagram.com/_porcellinos/?hl=en"), "_porcellinos");
+  assert.equal(extractSocialHandle("instagram", "https://instagram.com/_u/feverdream_chicago"), "feverdream_chicago");
+  assert.equal(extractSocialHandle("instagram", "https://www.instagram.com/_u/"), undefined);
+  assert.equal(normalizeInstagramHandle("_u"), undefined);
+  assert.equal(normalizeInstagramHandle("___"), undefined);
+});

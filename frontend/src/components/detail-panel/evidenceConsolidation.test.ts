@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { claimInstagramLink, evidenceUrlKey, groupEvidenceSources, instagramProfileKey, shownInstagram } from "@/components/detail-panel/evidenceConsolidation";
+import { claimInstagramLink, evidenceUrlKey, groupEvidenceSources, instagramLinkShown, instagramProfileKey, shownInstagram } from "@/components/detail-panel/evidenceConsolidation";
 import type { InstagramEvidence } from "@/lib/instagram-evidence";
 
 test("tracking variants share a source without merging different posts or records", () => {
@@ -45,4 +45,14 @@ test("an Instagram account or post is claimed once, whatever its URL spelling", 
   assert.equal(claimInstagramLink("https://www.instagram.com/chefowner", shown), false);
   assert.equal(claimInstagramLink("https://samplecafe.example", shown), true);
   assert.equal(instagramProfileKey("https://instagram.com/p/AbC/"), null);
+});
+
+test("checking a link does not claim it; links saved without a scheme still match", () => {
+  const shown = shownInstagram([{ handle: "samplecafe", posts: [{ url: "https://www.instagram.com/p/AbC/" }] } as InstagramEvidence]);
+  assert.equal(instagramLinkShown("instagram.com/samplecafe", shown), true);
+  assert.equal(instagramLinkShown("www.instagram.com/p/AbC", shown), true);
+  assert.equal(instagramLinkShown("https://instagram.com/chefowner", shown), false);
+  assert.equal(instagramLinkShown("https://instagram.com/chefowner", shown), false);
+  assert.equal(claimInstagramLink("instagram.com/_u/chefowner", shown), true);
+  assert.equal(instagramLinkShown("https://instagram.com/chefowner/", shown), true);
 });
