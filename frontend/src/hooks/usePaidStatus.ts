@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   hasCurrentPlanAccess,
+  hasUnlimitedEnrichmentTier,
   normalizePlanValue,
 } from "@/lib/plan-access";
 
@@ -31,6 +32,7 @@ type ProfilePlanOnly = {
   team_id: string | null;
   billing_cycle: "monthly" | "annual" | null;
   subscription_status: string | null;
+  enrichment_tier: string | null;
 };
 
 function normalizeTier(value: unknown): Tier {
@@ -60,7 +62,9 @@ async function fetchProfilePlanOnly(
 ): Promise<ProfilePlanOnly | null> {
   const response = await supabase
     .from("profiles")
-    .select("tier, team_id, billing_cycle, subscription_status, subscription_cancel_at")
+    .select(
+      "tier, team_id, billing_cycle, subscription_status, subscription_cancel_at, enrichment_tier"
+    )
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -70,6 +74,7 @@ async function fetchProfilePlanOnly(
       team_id: (response.data.team_id as string | null) ?? null,
       billing_cycle: (response.data.billing_cycle as "monthly" | "annual" | null) ?? null,
       subscription_status: (response.data.subscription_status as string | null) ?? null,
+      enrichment_tier: (response.data.enrichment_tier as string | null) ?? null,
     };
   }
 
@@ -108,8 +113,10 @@ export function usePaidStatus() {
     null
   );
   const [lookupCount, setLookupCount] = useState(0);
-  const lookupLimit =
-    userTier === "free" || userTier === null
+  const [unlimitedEnrichments, setUnlimitedEnrichments] = useState(false);
+  const lookupLimit = unlimitedEnrichments
+    ? Infinity
+    : userTier === "free" || userTier === null
       ? 5
       : userTier === "admin"
         ? Infinity
@@ -170,6 +177,7 @@ export function usePaidStatus() {
           setBillingCycle(null);
           setSubscriptionStatus(null);
           setLookupCount(0);
+          setUnlimitedEnrichments(false);
           setIsPaid(false);
           setTeamInfo(null);
           return;
@@ -182,6 +190,7 @@ export function usePaidStatus() {
         setBillingCycle(profile?.billing_cycle ?? null);
         setSubscriptionStatus(profile?.subscription_status ?? null);
         setLookupCount(lookupCount_);
+        setUnlimitedEnrichments(hasUnlimitedEnrichmentTier(profile.enrichment_tier));
 
         setIsPaid(hasCurrentPlanAccess(profile));
 
@@ -217,6 +226,7 @@ export function usePaidStatus() {
         setTeamInfo(null);
         setBillingCycle(null);
         setSubscriptionStatus(null);
+        setUnlimitedEnrichments(false);
         setIsLoaded(true);
       }
     });
@@ -252,6 +262,9 @@ export function usePaidStatus() {
           );
           setSubscriptionStatus(
             (payload.new?.subscription_status as string | null) ?? null
+          );
+          setUnlimitedEnrichments(
+            hasUnlimitedEnrichmentTier(payload.new?.enrichment_tier)
           );
           setIsPaid(
             hasCurrentPlanAccess({

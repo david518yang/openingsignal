@@ -50,3 +50,11 @@ export function hasCurrentPlanAccess(
   if (hasDirectCurrentPlanAccess(profile)) return true;
   return Boolean(normalizePlanValue(profile?.team_id));
 }
+
+// profiles.enrichment_tier is an ops-assigned override of the billing tier's
+// monthly contact-enrichment cap. Only the service role can change it.
+export const UNLIMITED_ENRICHMENT_TIER = "unlimited";
+
+export function hasUnlimitedEnrichmentTier(value: unknown): boolean {
+  return normalizePlanValue(value) === UNLIMITED_ENRICHMENT_TIER;
+}
