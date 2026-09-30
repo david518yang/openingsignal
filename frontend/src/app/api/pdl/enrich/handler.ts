@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
+import { hasUnlimitedEnrichmentTier } from "@/lib/plan-access";
 import { getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
 import {
   collectNormalizedPersonContacts,
@@ -55,6 +56,7 @@ type EnrichmentAccessProfile = {
   tier?: string | null;
   team_id?: string | null;
   subscription_status?: string | null;
+  enrichment_tier?: string | null;
 } | null;
 
 const ADMIN_LOOKUP_LIMIT = Number.MAX_SAFE_INTEGER;
@@ -312,7 +314,9 @@ function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
 function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
   if (!profile) return 5;
   const tier = normalizeTier(profile.tier);
-  if (tier === "admin") return ADMIN_LOOKUP_LIMIT;
+  if (tier === "admin" || hasUnlimitedEnrichmentTier(profile.enrichment_tier)) {
+    return ADMIN_LOOKUP_LIMIT;
+  }
   if (profile.team_id || tier === "team") return 15;
   if (tier === "max") return 30;
   if (tier === "pro" || tier === "basic" || tier === "trial") return 10;
@@ -879,7 +883,7 @@ export function createEnrichmentPostHandler(
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("tier, team_id, subscription_status")
+      .select("tier, team_id, subscription_status, enrichment_tier")
       .eq("user_id", user.id)
       .maybeSingle();
 
