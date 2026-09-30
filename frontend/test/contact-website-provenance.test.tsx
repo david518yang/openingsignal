@@ -93,7 +93,7 @@ test("official_website channel aliases need the selected accepted operator URL",
   };
   const card = wrap(<RestaurantCardCompact restaurant={rejected} />);
   const detail = wrap(<DetailPanelContacts restaurant={rejected} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
-  assert.match(card, /Number listed in source/);
+  assert.match(card, /Phone available/);
   assert.match(detail, /Phone · contact type not confirmed<span[^>]*> · Source: Public web/);
   assert.doesNotMatch(card, /Number from website/);
   assert.doesNotMatch(detail, /Business website/);

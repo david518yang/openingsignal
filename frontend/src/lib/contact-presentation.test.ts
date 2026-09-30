@@ -10,11 +10,11 @@ test("Love Notes directory does not become an official website or a person", () 
 });
 
 test("source-based labels do not invent a role or first-party relationship", () => {
-  assert.equal(contactChannelLabel("phone", [{label:"Example",url:"https://example.com/story"}]), "Number listed in source");
+  assert.equal(contactChannelLabel("phone", [{label:"Example",url:"https://example.com/story"}]), "Phone available");
   assert.equal(contactChannelLabel("phone", [{label:"Venue",url:"https://venue.com/contact"}], "https://www.venue.com/"), "Number from website");
   assert.equal(contactChannelLabel("email", [{label:"Permit",url:"https://city.gov/permit/42"}]), "Email from public record");
   assert.equal(contactChannelLabel("phone", []), "Number · source not recorded");
-  assert.equal(contactChannelLabel("phone", [{label:"Official website",url:"https://bizapedia.com/ca/example.html"}]), "Number listed in source");
+  assert.equal(contactChannelLabel("phone", [{label:"Official website",url:"https://bizapedia.com/ca/example.html"}]), "Phone available");
   assert.equal(contactSourceLabel({label:"Official website",url:"https://bizapedia.com/ca/example.html"}), "bizapedia.com");
   assert.equal(contactRolePresentation(["unknown", "contact"]).label, "");
 });

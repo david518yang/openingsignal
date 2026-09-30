@@ -18,7 +18,8 @@ function wrap(children: React.ReactNode) {
 
 test("retained Watershed list summary does not turn development partners into owners", () => {
   const html = wrap(<RestaurantCardCompact restaurant={restaurant} />);
-  assert.match(html, /Project or filing contact/);
+  assert.match(html, /Development partner \(Verified Hospitality\)/);
+  assert.doesNotMatch(html, /Project or filing contact/);
   assert.doesNotMatch(html, /Owner identified/);
 });
 
@@ -35,6 +36,6 @@ test("retained Watershed detail preserves all names, exact roles and source link
 });
 
 test("a real restaurant owner keeps the owner summary alongside project contacts", () => {
-  const html = wrap(<RestaurantCardCompact restaurant={{...restaurant, people:[...retained.people, {name:"Maya Chen",role:"Owner / operator"}]}} />);
+  const html = wrap(<RestaurantCardCompact restaurant={{...restaurant, people:[...retained.people, {name:"Maya Chen",role:"Owner / operator",source_url:"https://example.com/team"}]}} />);
   assert.match(html, /Owner identified/);
 });
