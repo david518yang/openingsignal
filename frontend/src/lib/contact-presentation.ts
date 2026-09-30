@@ -46,7 +46,7 @@ export function contactChannelLabel(kind: "phone" | "email", sources: ContactSou
   const noun = kind === "phone" ? "Number" : "Email";
   const origin = sources.map(source => sourceKind(source, website)).find(Boolean);
   if (origin) return `${noun} from ${origin}`;
-  return sources.length ? `${noun} listed in source` : `${kind === "phone" ? "Number" : "Email"} · source not recorded`;
+  return sources.length ? `${kind === "phone" ? "Phone" : "Email"} available` : `${kind === "phone" ? "Number" : "Email"} · source not recorded`;
 }
 
 export function contactSourceLabel(source: ContactSource): string {

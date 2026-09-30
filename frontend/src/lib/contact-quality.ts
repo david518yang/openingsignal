@@ -155,6 +155,8 @@ export function contactQuality(input: Input) {
       const role = contactRolePresentation([...(p.roles || []), p.role || ""]);
       return role.label && !role.external && !role.uncertain;
     })());
+  const externalRoleLabel = [...namedRoles, ...channels.map(channel => contactRolePresentation(channel.roles))]
+    .find(role => role.external && role.label)?.label;
   const externalOnly = (channels.length > 0 || namedRoles.length > 0)
     && channels.every(c => contactRolePresentation(c.roles).external)
     && namedRoles.every(role => role.external);
@@ -172,7 +174,7 @@ export function contactQuality(input: Input) {
     label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified"
       : supportedPeople.some(p => isOwnershipRole([...(p.roles || []), p.role || ""])) ? "Owner listed · source needed"
       : organizations.length ? "Operator organization identified"
-      : namedInternalContact ? "Named contact identified" : namedRole ? `${namedRole.label} identified` : externalOnly ? "Project or filing contact"
+      : namedInternalContact ? "Named contact identified" : namedRole ? `${namedRole.label} identified` : externalOnly ? (externalRoleLabel || "Contact available")
       : businessOnly ? "Business contact only" : hasDirect ? channelLabel
       : people.length ? "Named contact · no phone/email" : "No direct contact yet",
     tone: owners.length ? "text-emerald-700" : externalOnly ? "text-amber-800" : hasDirect ? "text-sky-700" : "text-gray-500" };

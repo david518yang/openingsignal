@@ -63,7 +63,7 @@ test("development partners and landlords are project contacts, not restaurant ow
     const summary = contactQuality({people:normalized});
     assert.equal(summary.ownerIdentified, false);
     assert.equal(summary.ownerFromFiling, false);
-    assert.equal(summary.label, "Project or filing contact");
+    assert.equal(summary.label, role === "Property owner / landlord" ? "Property owner · Landlord" : role);
     assert.ok(normalized[0].attribution_sources?.some(source => source.url === person.source_url));
   }
   for (const role of ["Owner", "Co-owner", "Owner / operator"]) {
