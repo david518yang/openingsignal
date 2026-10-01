@@ -22,14 +22,18 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   const sourceUrl = publicSourceUrl(estimate);
   const announced = Boolean(sourceUrl && ["web_announcement", "grand_opening_announcement"].includes(token));
   const sourceReported = Boolean(sourceUrl && token === "direct_source");
+  const start = derived.estimated_opening_start;
+  const end = derived.estimated_opening_end;
+  const hasEstimatedDate = Boolean(start || end);
   // review_based is ambiguous: legacy normalization also uses it for announcements.
   const modelBases = ["permit_based", "license_based", "routine_inspection", "inspection_based", "mixed_signals"];
-  const model = modelBases.includes(token) || (!token && ["permit_based", "license_based", "inspection_based", "weak_signals", "mixed_signals"].includes(derived.opening_estimate_method || ""));
+  const modelMethods = ["permit_based", "license_based", "inspection_based", "weak_signals", "mixed_signals"];
+  const model = hasEstimatedDate && (
+    modelBases.includes(token) || (!token && modelMethods.includes(derived.opening_estimate_method || ""))
+  );
   const status = String(restaurant.operational_status || "").toLowerCase().replace(/-/g, "_");
   const operating = ["newly_operational", "established", "operational", "open"].includes(status)
     || estimate.already_open === true;
-  const start = derived.estimated_opening_start;
-  const end = derived.estimated_opening_end;
   const today = now.toISOString().slice(0, 10);
   const future = [start, end].some(date => date !== null && date > today);
   const conflictingFuture = model && operating && future;
