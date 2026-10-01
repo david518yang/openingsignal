@@ -143,9 +143,9 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const isMax = tier === "max";
   const currentLimit = tier ? ZIP_LIMITS[tier] : ZIP_LIMITS.pro;
-  const additionalOnMax = Number.isFinite(currentLimit)
-    ? ZIP_LIMITS.max - currentLimit
-    : 0;
+  const maxUnlockLabel = Number.isFinite(ZIP_LIMITS.max)
+    ? `${ZIP_LIMITS.max - currentLimit} more ZIP codes`
+    : "unlimited ZIP codes";
 
   const handleUpgradeToMax = async () => {
     setCheckoutError(null);
@@ -215,7 +215,7 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
             >
               {isRedirecting ? "Redirecting…" : "Upgrade to Max"}
             </button>{" "}
-            to unlock {additionalOnMax} more ZIP codes.
+            to unlock {maxUnlockLabel}.
           </>
         )}
       </p>
