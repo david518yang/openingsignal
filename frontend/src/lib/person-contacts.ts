@@ -1,5 +1,6 @@
 import { formatContactProvenance, normalizePhoneNumbers, normalizeEmails, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
 import { contactSourceUrl, type ContactSource } from "@/lib/contact-attribution";
+import type { ContactRoleContext } from "@/lib/contact-presentation";
 import { isLikelyEntityName } from "@/lib/entity-detection";
 
 export const UNKNOWN_PERSON_NAME = "Unknown Person";
@@ -21,7 +22,7 @@ export interface PersonRoleEvidence {
   status: string;
 }
 
-export interface NormalizedPersonContact {
+export interface NormalizedPersonContact extends ContactRoleContext {
   role_evidence?: PersonRoleEvidence[];
   name: string;
   attribution_sources?: ContactSource[];
@@ -424,6 +425,10 @@ export function normalizePersonContact(
     emails: normalizeEmails(raw.emails),
     ...(roles ? { roles } : {}),
     role: firstRoleAlias(raw) || options.defaultRole,
+    role_verified: typeof raw.role_verified === "boolean" ? raw.role_verified : undefined,
+    role_scope: compactString(raw.role_scope) || null,
+    notes: compactString(raw.notes) || null,
+    source_quote: compactString(raw.source_quote) || null,
     address: compactString(raw.address) || undefined,
     phone,
     email,
@@ -558,6 +563,12 @@ function mergeContact(
     carrier: preferValue(current.carrier, candidate.carrier) ?? null,
     carrier_type: preferValue(current.carrier_type, candidate.carrier_type) ?? null,
     sources,
+    // Conflicting observations must not silently promote an unverified role.
+    role_verified: current.role_verified === false || candidate.role_verified === false ? false : current.role_verified ?? candidate.role_verified,
+    role_scope: normalizeSourceList(current.role_scope, candidate.role_scope).join("; ") || null,
+    location_scope: current.location_scope === "other_location" || candidate.location_scope === "other_location" ? "other_location" : normalizeSourceList(current.location_scope, candidate.location_scope).join("; ") || null,
+    notes: normalizeSourceList(current.notes, candidate.notes).join("; ") || null,
+    source_quote: normalizeSourceList(current.source_quote, candidate.source_quote).join("; ") || null,
     role_evidence: [...(current.role_evidence || []), ...(candidate.role_evidence || [])].filter((claim, index, all) => all.findIndex(other => JSON.stringify(other) === JSON.stringify(claim)) === index),
     attribution_sources: [...(current.attribution_sources || []), ...(candidate.attribution_sources || [])].filter((source,index,all) => all.findIndex(other => other.url === source.url && other.label === source.label) === index),
     phone_numbers: normalizePhoneNumbers([...(current.phone_numbers || []), ...(candidate.phone_numbers || [])]),

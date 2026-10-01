@@ -1,5 +1,5 @@
 import { customerSourceUrl } from "@/lib/customer-source-links";
-import { contactChannelLabel, contactRolePresentation, plainContactSource, type PlainContactSource } from "@/lib/contact-presentation";
+import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource, type PlainContactSource } from "@/lib/contact-presentation";
 import { attributeContacts, isHeldContact } from "@/lib/contact-attribution";
 import { selectLeadPhone, selectedPhoneLabel, verifiedLeadWebsites } from "@/lib/lead-phone-selection";
 import type { NormalizedPersonContact, PersonRoleEvidence } from "@/lib/person-contacts";
@@ -108,14 +108,15 @@ export function contactQuality(input: Input) {
   const people = collectNormalizedPersonContacts(input);
   const supportedPeople = people.filter(p => p.name !== UNKNOWN_PERSON_NAME && !isOrganizationContact(p)
     && !/\b(to be determined|tbd|unknown|not available|unassigned)\b/i.test(p.name));
-  const owners = supportedPeople.filter(p => p.location_scope !== "other_location"
+  const qualifiedRole = (p: NormalizedPersonContact) => contactRoleQualification([...(p.roles || []), p.role || ""], p).qualified;
+  const owners = supportedPeople.filter(p => !qualifiedRole(p) && p.location_scope !== "other_location"
     && !REVIEW_STATUS.test(p.verification_status || "")
     && (p.role_evidence || []).some(claim =>
     isOwnershipRole(claim.roles) && hasSupportedRoleSource(claim)));
   // Named as owner by a record, but without a linked record URL (a filing row
   // with no detail page). The owner is known; the link is not. A web-only
   // owner claim still needs its link.
-  const listedOwners = supportedPeople.filter(p => !owners.includes(p)
+  const listedOwners = supportedPeople.filter(p => !qualifiedRole(p) && !owners.includes(p)
     && p.location_scope !== "other_location"
     && !isWebOnlyOwnerClaim(p)
     && !REVIEW_STATUS.test(p.verification_status || "")
@@ -141,18 +142,18 @@ export function contactQuality(input: Input) {
   const hasDirect = usableChannels.length > 0 || people.some(personHasChannel);
   // Reach the operator side, not only a contractor, agent or city contact.
   const hasOperatorChannel = usableChannels.some(c => !contactRolePresentation(c.roles).external)
-    || people.some(p => personHasChannel(p) && !contactRolePresentation([...(p.roles || []), p.role || ""]).external);
+    || people.some(p => personHasChannel(p) && !contactRolePresentation([...(p.roles || []), p.role || ""], p).external);
   const namedRoles = people.filter(p => p.name !== UNKNOWN_PERSON_NAME
     && !isOrganizationContact(p)
     && !/\b(to be determined|tbd|unknown|not available|unassigned)\b/i.test(p.name))
-    .map(p => contactRolePresentation([...(p.roles || []), p.role || ""]));
+    .map(p => contactRolePresentation([...(p.roles || []), p.role || ""], p));
   const namedRole = namedRoles.find(role => role.label && !role.external && !role.uncertain);
   const namedInternalContact = people.some(p => p.name !== UNKNOWN_PERSON_NAME
     && !isOrganizationContact(p)
     && !/\b(to be determined|tbd|unknown|not available|unassigned)\b/i.test(p.name)
     && hasTraceablePersonSource(p)
     && (() => {
-      const role = contactRolePresentation([...(p.roles || []), p.role || ""]);
+      const role = contactRolePresentation([...(p.roles || []), p.role || ""], p);
       return role.label && !role.external && !role.uncertain;
     })());
   const externalRoleLabel = [...namedRoles, ...channels.map(channel => contactRolePresentation(channel.roles))]
@@ -172,7 +173,7 @@ export function contactQuality(input: Input) {
     filingOnRecord: hasFilingOnRecord(input, people),
     hasOperatorChannel,
     label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified"
-      : supportedPeople.some(p => isOwnershipRole([...(p.roles || []), p.role || ""])) ? "Owner listed · source needed"
+      : supportedPeople.some(p => !qualifiedRole(p) && isOwnershipRole([...(p.roles || []), p.role || ""])) ? "Owner listed · source needed"
       : organizations.length ? "Operator organization identified"
       : namedInternalContact ? "Named contact identified" : namedRole ? `${namedRole.label} identified` : externalOnly ? (externalRoleLabel || "Contact available")
       : businessOnly ? "Business contact only" : hasDirect ? channelLabel

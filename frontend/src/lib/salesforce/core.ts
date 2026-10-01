@@ -1,3 +1,4 @@
+import { contactRoleQualification } from "@/lib/contact-presentation";
 import { normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { getCuisineFact } from "@/lib/lead-analysis-facts";
 import { evidenceState } from "@/lib/evidence-jurisdiction";
@@ -301,7 +302,7 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
   const rawStatus = text(lead.operational_status, 100).replace(/_/g, " ");
   const status = /^(unknown|not available|unavailable|none|n\/a)$/i.test(rawStatus) ? "" : rawStatus;
   const picklistStatus = status.toLowerCase().replace(/\s+/g, " ");
-  const ownerNames = ownerNameSummary(owners.map(person => person.name));
+  const ownerNames = ownerNameSummary(owners.filter(person => !contactRoleQualification([...(person.roles || []), person.role || ""], person).qualified).map(person => person.name));
   const seenEmails = new Set<string>();
   const emails = normalizeEmails([
     ...normalizeEmails(lead.emails),

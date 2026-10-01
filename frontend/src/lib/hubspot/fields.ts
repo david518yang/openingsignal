@@ -1,3 +1,4 @@
+import { contactRolePresentation, contactRoleQualification } from "@/lib/contact-presentation";
 import { attributeContacts, contactKey, type AttributedContact, type ContactSource } from "@/lib/contact-attribution";
 import { formatContactProvenance, normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import {
@@ -172,6 +173,14 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   const roles = unique([...(person.roles || []), ...(person.role ? [person.role] : [])]);
   // A landlord or property owner on the same record is never the restaurant's owner.
   if (roles.some(role => /property|landlord|contractor|architect|engineer|expedit\w*|designer|consultant|broker/i.test(role))) return null;
+  const qualification = contactRoleQualification(roles, person);
+  if (qualification.qualified) {
+    if (contactRolePresentation(roles, person).external || roles.some(role => /\b(held|agent)\b/i.test(role))) return null;
+    // Keep the sourced person, without exporting a current ownership assertion.
+    const label = contactRolePresentation(roles, person).label;
+    const title = `${label || "Contact"} (${qualification.note})`;
+    return { jobtitle: title.length <= 100 ? title : qualification.note, rank: 3 };
+  }
   // Held and unverified roles never make someone the restaurant's owner.
   const usable = roles.filter(role => !/unverified|held/i.test(role));
   const has = (pattern: RegExp) => usable.some(role => pattern.test(role.replace(/_/g, " ")));
@@ -313,6 +322,10 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
         ...(phone ? { phone: phone.value } : {}),
         sources: [
           line(title.jobtitle, person.name, personProof(person)),
+          ...(contactRoleQualification([...(person.roles || []), person.role || ""], person).qualified ? [
+            `Recorded role: ${contactRolePresentation([...(person.roles || []), person.role || ""], person).label}`,
+            ...[person.notes, person.source_quote].filter(Boolean).map(note => `Role context: ${clean(note!)}`),
+          ] : []),
           ...(email ? [line(`${channelRole(email)} email`, email.value, sourceText(email.sources))] : []),
           ...(phone ? [line(`${channelRole(phone)} phone`, phone.value, sourceText(phone.sources))] : []),
         ].join("\n"),
