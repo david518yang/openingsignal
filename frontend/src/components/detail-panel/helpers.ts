@@ -1,3 +1,4 @@
+import type { ContactRoleContext } from "@/lib/contact-presentation";
 import type { ContactSource } from "@/lib/contact-attribution";
 import type { RestaurantPhoneNumber, RestaurantEmail } from "@/lib/restaurant-contacts";
 import { articleHostFromUrl, faviconUrlForHost } from "@/lib/article-source";
@@ -8,7 +9,7 @@ import {
 } from "@/lib/person-contacts";
 import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
 
-export interface Person {
+export interface Person extends ContactRoleContext {
   role_evidence?: PersonRoleEvidence[];
   name: string;
   attribution_sources?: ContactSource[];

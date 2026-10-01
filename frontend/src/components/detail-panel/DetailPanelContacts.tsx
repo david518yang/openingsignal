@@ -622,7 +622,7 @@ export function DetailPanelContacts({
                 : accessMergedPerson;
           const contactPresentation = getContactCardPresentation(mergedPerson);
           const { isOrganization } = contactPresentation;
-          const role = contactRolePresentation([...(mergedPerson.roles || []), mergedPerson.role || ""]);
+          const role = contactRolePresentation([...(mergedPerson.roles || []), mergedPerson.role || ""], mergedPerson);
           const primaryPhone = getPrimaryPhone(mergedPerson);
           const primaryEmail = getPrimaryEmail(mergedPerson);
           const personContacts = attributeContacts({
@@ -737,14 +737,11 @@ export function DetailPanelContacts({
                       </button>
                     )}
                   </div>
-                  {/* Role only. The stored `address` is the officer's home or
-                      mailing address from a state filing — personal data that a
-                      rep never acts on, and the role note is a pipeline
-                      classification, so both stay out of the card. */}
+                  {/* Keep evidence limits with the role; omit personal mailing addresses. */}
                   <div className={cn("mt-0.5 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
                     {role.label || "Role not verified"}
                   </div>
-                  {role.external && <p className="mt-0.5 text-[10.5px] text-amber-800">{role.note}</p>}
+                  {role.note && <p className="mt-0.5 text-[10.5px] text-amber-800">{role.note}</p>}
 
                   {!!mergedPerson.role_evidence?.length && (
                     <div className="mt-1 space-y-1 text-[10.5px] text-gray-500">

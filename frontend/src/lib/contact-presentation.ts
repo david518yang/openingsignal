@@ -5,23 +5,45 @@ const unspecified = /^(unknown(?: contact| person)?|contact(?: type unknown)?|bu
 const externalRole = /\b(city|county|municipal|planner|planning|plan review|permit|applicant|licensed professional|consultant|contractor|architect|engineer|landlord|property owner|development partner|project partner|registered agent|agent for service of process|authorized agent employee|filing agent|filing contact)\b/i;
 const uncertainRole = /\b(likely|inferred|possible|potential|unverified|suspected)\b/i;
 
+/** Explicit role limits are evidence, not disposable formatting. */
+export interface ContactRoleContext {
+  role_verified?: boolean;
+  role_scope?: string | null;
+  location_scope?: string | null;
+  notes?: string | null;
+  source_quote?: string | null;
+}
+
+export function contactRoleQualification(roles: string[], context: ContactRoleContext = {}) {
+  const roleText = roles.join(" ").replace(/_/g, " ");
+  const text = [roleText, context.notes, context.source_quote].filter(Boolean).join(" ");
+  const historical = /\b(historical|former|previous|ex[- ](?:owner|founder|operator))\b|\bin\s*(?:19|20)\d{2}\b/i.test(roleText);
+  const brandScope = /\b(brand|group|corporate)[ /-]*(?:level|scope)|\bbrand\/group\b/i.test(roleText)
+    || /\b(brand|group|corporate)\b/i.test([context.role_scope, context.location_scope].join(" ").replace(/_/g, " "));
+  const unconfirmed = uncertainRole.test(roleText) || /\b(?:ownership|owner|role|relationship)\s+(?:is\s+)?(?:unconfirmed|not (?:independently )?(?:confirmed|verified|implied|established))\b/i.test(text);
+  const qualified = context.role_verified === false || historical || brandScope || unconfirmed;
+  const note = [historical ? "Historical role" : "", brandScope ? "Brand/group scope" : "", qualified ? "Current location role unconfirmed" : ""].filter(Boolean).join(" · ");
+  return { qualified, historical, brandScope, note };
+}
+
 /** Role labels describe the evidence; they never infer ownership from a filing. */
-export function contactRolePresentation(rawRoles: string[]) {
-  const roles = Array.from(new Set(rawRoles.filter(role => !isPipelineSourceSlug(role)).flatMap(role => uncertainRole.test(role.replace(/_/g, " ")) ? [role] : role.split(/[;,/|]/)).map(role => role.replace(/_/g, " ").replace(/\s+/g, " ").trim())
+export function contactRolePresentation(rawRoles: string[], context: ContactRoleContext = {}) {
+  const qualification = contactRoleQualification(rawRoles, context);
+  const roles = Array.from(new Set(rawRoles.filter(role => !isPipelineSourceSlug(role)).flatMap(role => (qualification.qualified || uncertainRole.test(role.replace(/_/g, " "))) ? [role] : role.split(/[;,/|]/)).map(role => role.replace(/_/g, " ").replace(/\s+/g, " ").trim())
     .filter(role => role && !unspecified.test(role))));
   const displayRoles = roles.filter((role, index) =>
     roles.findIndex(candidate => candidate.toLowerCase() === role.toLowerCase()) === index
     && !(role.toLowerCase() === "contractor" && roles.some(candidate => /^general contractor$/i.test(candidate)))
     && !(role.toLowerCase() === "filing contact" && roles.some(candidate => /^permit filing contact$/i.test(candidate))));
   const agentOnly = rawRoles.some(role => /^agent$/i.test(role.trim())) && roles.length === 0;
-  const operator = roles.some(role => !externalRole.test(role) && !uncertainRole.test(role) && /\b(owner|founder|operator|managing member)\b/i.test(role));
+  const operator = !qualification.qualified && roles.some(role => !externalRole.test(role) && !uncertainRole.test(role) && /\b(owner|founder|operator|managing member)\b/i.test(role));
   const external = !operator && (agentOnly || roles.some(role => externalRole.test(role) || /not an outreach contact|other location/i.test(role)));
   return {
     label: displayRoles.map(role => role === role.toUpperCase() && role.length > 4 ? role.toLowerCase() : role)
       .map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(" · ") || (agentOnly ? "Agent listed in source" : ""),
     external,
-    uncertain: roles.some(role => uncertainRole.test(role)),
-    note: external ? "Operator relationship not confirmed" : "",
+    uncertain: qualification.qualified,
+    note: external ? "Operator relationship not confirmed" : qualification.note,
   };
 }
 
