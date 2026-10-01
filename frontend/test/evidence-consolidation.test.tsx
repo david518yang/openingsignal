@@ -180,3 +180,43 @@ test("a community account is labeled as a mention, not the lead's own account", 
   assert.ok(html.includes("Mentioned by "), html.slice(0, 400));
   assert.ok(html.includes(">@cityfood</a>"));
 });
+
+test("reviewed official-location suffix keeps its link beside canonical research", () => {
+  const official = {
+    found:true, source_title:"Official Castle Rock coming-soon entry",
+    source_url:"https://lazydogrestaurants.com/pages/locations",
+    source_assertion:{basis:"direct_source_review",reviewed_at:"2026-10-01T12:37:00Z",text:"Castle Rock, 5949 Alpine Vista Circle, CO80108. Opening date unannounced."},
+    evidence_gate:{relevance:"evidence"},
+  };
+  const research={sources:[{title:"Original news",url:"https://news.example/castle-rock"}]};
+  const lead={...consolidationFixture,evidence:{web_research:research,"web_research:official_location":official}} as unknown as Restaurant;
+  const cards=buildEvidenceFeed(lead);
+  const html=cards.map(card=>renderToStaticMarkup(<>{card.render()}</>)).join("");
+  assert.match(html,/href="https:\/\/lazydogrestaurants.com\/pages\/locations"/);
+  assert.match(html,/https:\/\/news.example\/castle-rock/);
+  assert.equal(cards.filter(card=>card.type==="web_research").length,1);
+});
+
+test("reviewed-source aggregation never exposes private, held, rejected or audit payloads", () => {
+  const accepted={found:true,source_title:"Reviewed location",source_url:"https://operator.example/location",source_assertion:{basis:"direct_source_review",reviewed_at:"2026-10-01T12:37:00Z",text:"Coming soon"},evidence_gate:{relevance:"evidence"}};
+  for (const patch of [{revoked_at:"2026-10-01"},{found:false},{rejected:true},{status:"rejected"},{held:true},{requires_review:true},{verification_status:"held"},{evidence_gate:{relevance:"rejected"}},{evidence_gate:{address_match:false}},{source_url:"https://newopeningsnyc.substack.com/p/private"},{source_assertion:{basis:"unreviewed_search"}}]) {
+    for (const canonical of [true,false]) {
+      const evidence={...(canonical?{web_research:{sources:[{title:"Public news",url:"https://news.example/public"}]}}:{}),"web_research:official_location":{...accepted,...patch,internal_review_details:{source_url:"https://private.example/audit"}}};
+      const html=buildEvidenceFeed({...consolidationFixture,evidence} as unknown as Restaurant).map(card=>renderToStaticMarkup(<>{card.render()}</>)).join("");
+      assert.doesNotMatch(html,/operator\.example|newopeningsnyc|private\.example/,JSON.stringify(patch));
+    }
+  }
+});
+
+
+test("accepted reviewed citation never exposes nested audit URLs or unreviewed candidates", () => {
+  const url="https://operator.example/castle-rock";
+  const evidence={web_research:{sources:[{title:"Public news",url:"https://news.example/public"}]},"web_research:official_location":{
+    source_url:url,source_title:"Reviewed operator entry",source_assertion:{basis:"direct_source_review",text:"Exact location is coming soon"},
+    internal_review_details:{source_url:"https://private.example/audit"},
+    results:[{title:"Unreviewed candidate",url:"https://candidate.example/wrong-door"}],
+  }};
+  const html=buildEvidenceFeed({...consolidationFixture,evidence} as unknown as Restaurant).map(card=>renderToStaticMarkup(<>{card.render()}</>)).join("");
+  assert.match(html,/https:\/\/operator.example\/castle-rock/);
+  assert.doesNotMatch(html,/private.example|candidate.example/);
+});
