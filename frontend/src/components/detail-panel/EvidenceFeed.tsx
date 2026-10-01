@@ -1,7 +1,7 @@
 "use client";
 
 import { savedEvidenceRecords } from "@/lib/saved-evidence";
-import { reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
+import { isReviewedLocationWebSource, reviewedLocationWebRecords, reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
 import { webResearchSourceRows } from "@/lib/web-research-sources";
 import { ndFilingAgents } from "@/lib/nd-filing-agents";
 import Image from "next/image";
@@ -1846,6 +1846,9 @@ function pushBucketedCards(
     const base = baseSource(key);
     // A hand-written card that drew something speaks for its key. One that drew
     // nothing does not, whatever the source list says.
+    // Reviewed location citations belong to the web card, including rejected rows
+    // that must never fall back to a generic field dump.
+    if (isReviewedLocationWebSource(key)) continue;
     if (alreadyRendered.has(base)) continue;
     if (EDITORIAL_EVIDENCE_KEYS.has(base)) continue;
     if (isNonDisplaySource(key)) continue;
@@ -5740,9 +5743,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   }
 
   // --- Web Research ---
-  const normalizedWebResearch = normalizeWebResearchPayload(
-    evidence?.web_research
-  );
+  const normalizedWebResearch = normalizeWebResearchPayload([
+    ...savedEvidenceRecords(evidence?.web_research),
+    ...reviewedLocationWebRecords(evidence ?? {}),
+  ]);
 
   const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence ?? {}, normalizedWebResearch)
     .filter((link) => claimInstagramLink(link.url, instagramShown));
