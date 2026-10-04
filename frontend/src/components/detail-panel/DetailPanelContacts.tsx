@@ -745,7 +745,10 @@ export function DetailPanelContacts({
 
                   {!!mergedPerson.role_evidence?.length && (
                     <div className="mt-1 space-y-1 text-[10.5px] text-gray-500">
-                      {mergedPerson.role_evidence.map((claim, index) => (
+                      {mergedPerson.role_evidence.filter(claim =>
+                        !claim.sources.some(source => source.url)
+                        || /rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(claim.status)
+                      ).map((claim, index) => (
                         <div key={index}>
                           <span className="font-medium">{contactRolePresentation(claim.roles).label || "Role not recorded"}</span>
                           <span> · {claim.source_kind === "filing" ? "Filing" : claim.source_kind === "web" ? "Web" : "Source"}</span>
