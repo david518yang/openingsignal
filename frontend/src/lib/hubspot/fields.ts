@@ -185,11 +185,13 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   const usable = roles.filter(role => !/unverified|held/i.test(role));
   const has = (pattern: RegExp) => usable.some(role => pattern.test(role.replace(/_/g, " ")));
   if (has(/^co[ -]?owner$/i)) return { jobtitle: "Co-owner", rank: 0 };
-  if (has(/\b(owner|proprietor|partner|stockholder|shareholder)\b/i)) return { jobtitle: "Owner", rank: 0 };
+  if (has(/\b(owner|proprietor)\b/i)) return { jobtitle: "Owner", rank: 0 };
+  // Partnership or an investment role does not establish restaurant ownership.
+  if (has(/\b(partner|stockholder|shareholder)\b/i)) return { jobtitle: splitRoles(usable).join(", ").slice(0, 100), rank: 1 };
   // Founding a brand does not establish current ownership of this location.
   if (has(/\bco[ -]?founder\b/i)) return { jobtitle: "Co-founder", rank: 0 };
   if (has(/\bfounder\b/i)) return { jobtitle: "Founder", rank: 0 };
-  if (has(/\b(operator|franchisee|licensee)\b/i)) return { jobtitle: "Operator", rank: 1 };
+  if (has(/\b(operator|franchisee|licensee)\b/i)) return { jobtitle: splitRoles(usable).join(", ").slice(0, 100), rank: 1 };
   // Culinary leadership is a restaurant job, not a corporate filing officer.
   const culinaryDirector = usable.find(role => /^(culinary director|director of culinary(?: operations)?)$/i.test(role.replace(/_/g, " ").trim()));
   if (culinaryDirector) return { jobtitle: plainRole(culinaryDirector), rank: 2 };
