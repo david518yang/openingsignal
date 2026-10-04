@@ -801,6 +801,21 @@ export function resolveCustomerMapStatusToken(restaurant: unknown): string {
     return lifecycle;
   }
 
+  // too_early is a backend hold ("not enough evidence yet"), not a door state.
+  // 2026-10-04 audit: 62 visible leads with this verdict rendered as "Status
+  // Pending" and fell out of both the New and Not Open filters. When the door
+  // lifecycle column is set, paint from it; the hold stays internal.
+  if (leadStatus === "too-early" && lifecycle && lifecycle !== "unknown") {
+    return lifecycle;
+  }
+
+  // A pre_open door with an "operational" verdict is a split write, not an
+  // opening. Paint the door lifecycle rather than an "Operational" pill the
+  // door state does not support (33 visible leads on 2026-10-04).
+  if (OPEN_OPERATIONAL_STATUSES.has(leadStatus) && lifecycle && lifecycle !== lifecycle.replace(/^(pre-open|imminent|opening-soon|detected|emerging)$/, "")) {
+    return lifecycle;
+  }
+
   return leadStatus;
 }
 

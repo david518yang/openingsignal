@@ -38,17 +38,25 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   const future = [start, end].some(date => date !== null && date > today);
   const conflictingFuture = model && operating && future;
   const evidence = asRecord(restaurant.evidence);
+  // 2026-10-04 audit: primary_basis has 70+ spellings from older writers
+  // (review_based, web_research, press_announcement, operator_announcement…)
+  // and "routine_inspection" is stamped on leads with no inspection at all
+  // (781 leads, 210 in Texas where no inspection source exists). Those cases
+  // showed a negative "Basis not verified" chip on about 1,800 visible leads.
+  // A chip we cannot explain is better left off than worded as a doubt.
   let basis: string | null = null;
   if (token === "permit_based") basis = "Permit / plan-review estimate";
   else if (["routine_inspection", "inspection_based"].includes(token)) {
     const inspection = asRecord(evidence.health_inspection);
     basis = Object.keys(inspection).length > 0 && inspection.found !== false
-      ? "Inspection-based estimate" : "Basis not verified";
+      ? "Inspection-based estimate" : null;
   } else if (token === "license_based") basis = "Licence-based estimate";
   else if (model) basis = "Model estimate";
   else if (announced) basis = "Source-linked announcement";
   else if (sourceReported) basis = "Source-reported timing";
-  else if (token && !["unknown", "none", "n_a", "insufficient_data"].includes(token)) basis = "Basis not verified";
+  else if (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement") {
+    basis = "Reported in press or by the operator";
+  }
   return {
     start: conflictingFuture ? null : start,
     end: conflictingFuture ? null : end,
