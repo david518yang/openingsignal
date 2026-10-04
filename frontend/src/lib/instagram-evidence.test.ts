@@ -3,7 +3,11 @@ import { test } from "node:test";
 import {
   normalizeInstagramEvidence,
   instagramPostUrl,
+  instagramHandle,
 } from "./instagram-evidence";
+test("Instagram archive and system handles are absent from evidence presentation", () => {
+  for (const handle of ["popular", "direct", "legal", "about", "tv"]) assert.equal(instagramHandle(handle), null);
+});
 
 test("handle detection is not profile collection or analysis", () => {
   const [ig] = normalizeInstagramEvidence({

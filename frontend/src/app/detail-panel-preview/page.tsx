@@ -17,7 +17,6 @@ import { collectAllPeople } from "@/components/detail-panel/helpers";
 import { DetailPanelHeader } from "@/components/detail-panel/DetailPanelHeader";
 import { AiAnalysisSection } from "@/components/detail-panel/AiAnalysisSection";
 import { DetailPanelContacts } from "@/components/detail-panel/DetailPanelContacts";
-import { DetailPanelInstagram } from "@/components/detail-panel/DetailPanelInstagram";
 import { EvidenceFeed } from "@/components/detail-panel/EvidenceFeed";
 import { LeadPhotoHero } from "@/components/detail-panel/LeadPhotoHero";
 import { RestaurantTimeline } from "@/components/RestaurantTimeline";
@@ -88,7 +87,7 @@ function PanelPreview({ fixture }: { fixture: Fixture }) {
   );
 
   return (
-    <section className="flex-shrink-0" style={{ width: 448 }}>
+    <section className="w-full max-w-md flex-shrink-0">
       <header className="mb-3">
         <h2 className="text-sm font-semibold text-gray-900">
           {restaurant.restaurant_name}
@@ -120,7 +119,6 @@ function PanelPreview({ fixture }: { fixture: Fixture }) {
             userContactEnrichments={new Map()}
             contactEnrichmentTier="pro"
           />
-          <DetailPanelInstagram restaurant={restaurant} />
           <div className="px-3.5 md:px-5">
             <RestaurantTimeline restaurant={restaurant} />
           </div>
