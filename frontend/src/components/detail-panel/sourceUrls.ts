@@ -404,6 +404,12 @@ export function sourceLabel(
   record?: Json | null,
   url?: string | null
 ): string {
+  // Historical DBA stamps name the source family, not the issuing state.
+  // Colorado's SOS publishes trade names; it is not a county-clerk record.
+  const portal = (asString(record?.source_portal) ?? "").toLowerCase();
+  if (source.split(":")[0] === "fbn_filing" && (
+    /^co_sos(?:_|$)/.test(portal) || record?.catalog_key === "co_sos_trade_names"
+  )) return "Colorado Secretary of State";
   const stamped = asString(record?.agency);
   if (stamped) return stamped;
 
