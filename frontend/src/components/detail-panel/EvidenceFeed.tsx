@@ -4848,6 +4848,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const latestDate = pressArticles[0]?.publishedAt ?? null;
     cards.push({
       type: "press_coverage",
+      // A singleton legacy copy belongs with the same article's dated media
+      // card. Multi-article bundles keep their separate destinations together.
+      sourceUrl: pressArticles.length === 1 ? pressArticles[0].url : undefined,
       date: latestDate,
       sortOrder: 0,
       render: () => (
