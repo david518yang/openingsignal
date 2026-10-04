@@ -62,3 +62,16 @@ test("a recorded public Colorado entity detail page stays clickable", () => {
   assert.ok(html.includes("Colorado Secretary of State"));
   assert.ok(!html.includes("CA SOS"));
 });
+
+test("Colorado trade-name clickable header identifies the SOS rather than the legacy county stamp", () => {
+  const url = "https://www.coloradosos.gov/biz/TradeNameSummary.do?masterFileId=20268112167";
+  const record = {found: true, source_portal: "co_sos_html", catalog_key: "co_sos_trade_names",
+    agency: "County Clerk (DBA)", source_url: url, trade_name: "Becker's",
+    legal_name: "Beckers Denver LLC", mastertradenameid: "20268112167", effectivedate: "2026-09-02"};
+  const restaurant = { ...consolidationFixture, evidence: {fbn_filing: record} } as unknown as Restaurant;
+  const html = buildEvidenceFeed(restaurant).map((card) => renderToStaticMarkup(<>{card.render()}</>)).join("");
+  assert.ok(html.includes("Colorado Trade Name Filing"));
+  assert.ok(html.includes('aria-label="View on Colorado Secretary of State"'));
+  assert.ok(html.includes(`href="${url}"`));
+  assert.ok(!html.includes("County Clerk"));
+});
