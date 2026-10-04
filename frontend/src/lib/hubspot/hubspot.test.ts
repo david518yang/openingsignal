@@ -655,7 +655,12 @@ test("a held duplicate general-inquiries observation overrides a positive one", 
     for (const emails of [[channel, {...channel, verification_status}], [{...channel, verification_status}, channel]]) {
       const result = contactCompanyPayload({restaurant_name: "Comfort Foodies", emails});
       assert.ok(result.contacts.every(person => person.email === undefined), verification_status);
-      assert.match(result.contacts[0].openingsignal_emails, /info@comfortfoodieshtx.com/);
+      if (verification_status === "unverified") {
+        // Ordinary uncertainty remains recorded; it is not a channel rejection.
+        assert.match(result.contacts[0].openingsignal_emails, /info@comfortfoodieshtx.com/);
+      } else {
+        assert.doesNotMatch(JSON.stringify(result), /info@comfortfoodieshtx.com/);
+      }
     }
   }
 });
