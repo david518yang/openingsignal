@@ -680,6 +680,15 @@ export interface ContactEnrichmentResult {
   verified?: boolean;
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
+  /**
+   * "verified": the people-search hit corroborated the lead (address, filing
+   * or city/state). "unverified_possible_match": it did not — the phone/email
+   * is somebody with this name, not necessarily the lead's owner.
+   */
+  match_status?: "verified" | "unverified_possible_match" | null;
+  match_basis?: string[];
+  match_reasons?: string[];
+  match_provider?: string | null;
 }
 
 export class LookupLimitError extends Error {

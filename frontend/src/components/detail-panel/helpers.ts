@@ -8,6 +8,10 @@ import {
   normalizePersonContact,
 } from "@/lib/person-contacts";
 import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
+import type {
+  ContactMatchProvenance,
+  UnverifiedPossibleMatch,
+} from "@/lib/people-search-match";
 
 export interface Person extends ContactRoleContext {
   role_evidence?: PersonRoleEvidence[];
@@ -38,6 +42,8 @@ export interface Person extends ContactRoleContext {
   entity_type?: "organization" | "person";
   raw_name?: string | null;
   normalization_warnings?: string[];
+  contact_match?: ContactMatchProvenance;
+  unverified_possible_match?: UnverifiedPossibleMatch;
 }
 
 export function formatDate(dateStr: string | null | undefined): string {

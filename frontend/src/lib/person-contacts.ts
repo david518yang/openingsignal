@@ -2,6 +2,12 @@ import { formatContactProvenance, normalizePhoneNumbers, normalizeEmails, type R
 import { contactSourceUrl, type ContactSource } from "@/lib/contact-attribution";
 import type { ContactRoleContext } from "@/lib/contact-presentation";
 import { isLikelyEntityName } from "@/lib/entity-detection";
+import {
+  readContactMatchProvenance,
+  readUnverifiedPossibleMatch,
+  type ContactMatchProvenance,
+  type UnverifiedPossibleMatch,
+} from "@/lib/people-search-match";
 
 export const UNKNOWN_PERSON_NAME = "Unknown Person";
 
@@ -55,6 +61,8 @@ export interface NormalizedPersonContact extends ContactRoleContext {
   contact_type?: string | null;
   location_scope?: string | null;
   is_outreach_contact?: boolean;
+  contact_match?: ContactMatchProvenance;
+  unverified_possible_match?: UnverifiedPossibleMatch;
 }
 
 interface NormalizePersonContactOptions {
@@ -472,6 +480,12 @@ export function normalizePersonContact(
     contact_updated_at: compactString(raw.contact_updated_at) || normalizedAt,
     contact_type: compactString(raw.contact_type) || null,
     is_outreach_contact: raw.is_outreach_contact !== false,
+    ...(readContactMatchProvenance(raw.contact_match)
+      ? { contact_match: readContactMatchProvenance(raw.contact_match) }
+      : {}),
+    ...(readUnverifiedPossibleMatch(raw.unverified_possible_match)
+      ? { unverified_possible_match: readUnverifiedPossibleMatch(raw.unverified_possible_match) }
+      : {}),
   };
 }
 

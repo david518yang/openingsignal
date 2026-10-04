@@ -130,7 +130,10 @@ function useProviderProgress(isLoading: boolean, result: ContactEnrichmentResult
           {
             id: "searchbug",
             label: "SearchBug",
-            status: sources.has("searchbug") ? "found" : "not_found",
+            status:
+              sources.has("searchbug") || sources.has("searchbug_unverified")
+                ? "found"
+                : "not_found",
           },
           {
             id: "verify",
@@ -376,9 +379,37 @@ function hasProviderEnrichment(person: Person): boolean {
   );
 }
 
+/**
+ * Show a stored unverified people-search hit to a user who unlocked this
+ * person, but only when the person has no corroborated contact of their own.
+ * The caller labels the card as an unverified possible match.
+ */
+function withUnverifiedPossibleMatch(person: Person): { person: Person; isPossibleMatch: boolean } {
+  const possible = person.unverified_possible_match;
+  if (!possible || getPrimaryPhone(person) || getPrimaryEmail(person)) {
+    return { person, isPossibleMatch: false };
+  }
+  return {
+    person: {
+      ...person,
+      phone: possible.phone,
+      email: possible.email,
+      phone_type: possible.phone_type,
+      carrier: possible.carrier,
+      carrier_type: possible.carrier_type,
+      sources: ["searchbug_unverified"],
+      confidence: undefined,
+      retrieved_at: possible.retrieved_at || person.retrieved_at,
+      verification_grade: null,
+    },
+    isPossibleMatch: true,
+  };
+}
+
 function hideProviderContact(person: Person): Person {
   return {
     ...person,
+    unverified_possible_match: undefined,
     phone: null,
     email: null,
     phone_numbers: [],
@@ -558,7 +589,12 @@ export function DetailPanelContacts({
         lookup_count: result.lookupCount ?? 0,
       });
       const foundDirectContact = Boolean(result.has_direct_contact || result.phone || result.email);
-      if (foundDirectContact) {
+      if (result.match_status === "unverified_possible_match" && (result.phone || result.email)) {
+        toast({
+          title: "Possible match only",
+          description: `Found a ${person.name} nearby, but it did not match this lead's records. Treat it as unverified.`,
+        });
+      } else if (foundDirectContact) {
         toast.success({
           title: "Contact details found",
           description: `${person.name} now has unlocked phone or email details.`,
@@ -614,12 +650,19 @@ export function DetailPanelContacts({
           const overrides = contactOverrides.get(personKey);
           const hasSessionAccess = Boolean(overrides);
           const accessMergedPerson = mergeSavedAccess(person, savedAccess);
+          const hasAccess = hasSavedAccess || hasSessionAccess;
+          const storedPossible = hasAccess && !overrides
+            ? withUnverifiedPossibleMatch(accessMergedPerson)
+            : { person: accessMergedPerson, isPossibleMatch: false };
           const mergedPerson =
-            hasProviderEnrichment(person) && !hasSavedAccess && !hasSessionAccess
+            hasProviderEnrichment(person) && !hasAccess
               ? hideProviderContact(accessMergedPerson)
               : overrides
                 ? { ...accessMergedPerson, ...overrides }
-                : accessMergedPerson;
+                : storedPossible.person;
+          const isPossibleMatch =
+            storedPossible.isPossibleMatch ||
+            enrichmentResults.get(personKey)?.match_status === "unverified_possible_match";
           const contactPresentation = getContactCardPresentation(mergedPerson);
           const { isOrganization } = contactPresentation;
           const role = contactRolePresentation([...(mergedPerson.roles || []), mergedPerson.role || ""], mergedPerson);
@@ -695,6 +738,14 @@ export function DetailPanelContacts({
                       {isOrganization && (
                         <span className="flex-shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                           Organization
+                        </span>
+                      )}
+                      {isPossibleMatch && hasDirectContact && (
+                        <span
+                          className="flex-shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
+                          title="People-search result for this name that did not match the lead's city, address or filings. It may be a different person."
+                        >
+                          Unverified possible match
                         </span>
                       )}
                       {noDirectContactFound && (
