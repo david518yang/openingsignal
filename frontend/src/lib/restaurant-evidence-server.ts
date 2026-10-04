@@ -14,7 +14,7 @@ import {
   formatRestaurantSignalLabel,
   hasAlcoholLicenseSignal,
 } from "@/lib/restaurant-signals";
-import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
+import { collectHeldPersonContacts, collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
 import { flattenObjectArrayField } from "@/lib/evidence-flatten";
 import { attachEvidenceRecord, EVIDENCE_DETAIL_SELECT, type EvidenceRecordMetadata } from "@/lib/evidence-record";
@@ -1171,6 +1171,9 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
       null,
     evidence,
     people,
+    // Held people (architect, landlord, agent service, prior tenant) are not
+    // outreach contacts, but the panel lists them apart so they do not vanish.
+    held_people: collectHeldPersonContacts({ people: row.people }),
     phone_numbers: phoneNumbers,
     tags,
     lead_source,

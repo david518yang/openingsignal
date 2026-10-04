@@ -8,6 +8,7 @@ import {
   normalizePersonContact,
 } from "@/lib/person-contacts";
 import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
+import type { ContactRoleClass } from "@/lib/contact-roles";
 import type {
   ContactMatchProvenance,
   UnverifiedPossibleMatch,
@@ -44,6 +45,13 @@ export interface Person extends ContactRoleContext {
   normalization_warnings?: string[];
   contact_match?: ContactMatchProvenance;
   unverified_possible_match?: UnverifiedPossibleMatch;
+  is_outreach_contact?: boolean;
+  /** Backend role label (contact_roles.label_lead_contacts); absent on older rows. */
+  role_class?: ContactRoleClass;
+  role_confidence?: number;
+  role_basis?: string;
+  role_filled?: string[];
+  provenance?: Record<string, unknown>;
 }
 
 export function formatDate(dateStr: string | null | undefined): string {

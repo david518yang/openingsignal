@@ -1,5 +1,6 @@
 import { contactRolePresentation, plainContactSource, type PlainContactSource } from "@/lib/contact-presentation";
 import type { ContactSource } from "@/lib/contact-attribution";
+import { contactChannelRoleTitle, isUncertainRole, type ContactRole, type ContactRoleClass } from "@/lib/contact-roles";
 
 export type ContactType =
   | "Owner" | "Owner/registrant" | "Business" | "Brand/HQ line" | "Registered agent"
@@ -68,8 +69,36 @@ export type ContactLineParts = {
   /** "Owner phone", "Business email", "Phone · contact type not confirmed". */
   title: string;
   /** Plain-word source; null when nothing was recorded. */
-  source: PlainContactSource | null;
+  source: PlainContactSource | string | null;
+  /** Link to the record the value came from, when one was stored. */
+  sourceUrl?: string | null;
+  /** Backend role class, when the line was labelled. */
+  roleClass?: ContactRoleClass;
 };
+
+const ROLE_CLASS_TYPES: Partial<Record<ContactRoleClass, ContactType>> = {
+  owner: "Owner", business_line: "Business", unknown: "Unverified", prior_tenant: "Other location",
+  registered_agent: "Registered agent", applicant: "Permit applicant", expediter: "Permit expediter/designer",
+  architect: "Permit expediter/designer", contractor: "Contractor", filer: "Filing contact",
+};
+
+/**
+ * A line the backend labelled (contact_roles.label_channel) says who it reaches
+ * from its role class, ahead of any inference from roles, stored types or the
+ * source: an `unknown` Maps number is "Unverified phone", never "Business".
+ */
+function partsFromRole(role: ContactRole, kind: "phone" | "email", inferredSource: PlainContactSource | null, sources: ContactSource[]): ContactLineParts {
+  const stored = role.provenance?.sourceLabel;
+  const source = stored && stored !== "Public web" ? stored : inferredSource ?? stored ?? null;
+  const title = contactChannelRoleTitle(role, kind) + (isUncertainRole(role) ? " (unconfirmed)" : "");
+  return {
+    type: ROLE_CLASS_TYPES[role.roleClass] ?? null,
+    title,
+    source,
+    sourceUrl: role.provenance?.url ?? sources.find(item => item.url)?.url ?? null,
+    roleClass: role.roleClass,
+  };
+}
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -94,18 +123,23 @@ export function contactLineParts(input: {
   /** Numbers (10 digits) that appear on two or more leads. */
   sharedNumbers?: ReadonlySet<string>;
   website?: string | string[] | null;
+  /** Backend role label of the line, when stored. */
+  contactRole?: ContactRole | null;
 }): ContactLineParts {
   const Noun = input.kind === "phone" ? "Phone" : "Email";
   const source = plainContactSource(input.sources, input.origins, input.website);
+  if (input.contactRole) return partsFromRole(input.contactRole, input.kind, source, input.sources);
+  const firstUrl = input.sources.find(item => item.url)?.url;
+  const linked = firstUrl ? { sourceUrl: firstUrl } : {};
   const names = input.names ?? [];
   const nameIsOwner = names.some(name => (input.ownerNames ?? []).some(owner => sameName(name, owner)));
   const fromRoles = contactTypeLabel(input.roles);
-  if (fromRoles === "Unverified") return { type: fromRoles, title: `${Noun} · role not verified`, source };
+  if (fromRoles === "Unverified") return { type: fromRoles, title: `${Noun} · role not verified`, source, ...linked };
 
   if ([...input.roles, ...(input.contactTypes ?? [])].some(role => /other[ _]location/i.test(role)))
-    return { type: "Other location", title: titleFor("Other location", input.kind), source };
+    return { type: "Other location", title: titleFor("Other location", input.kind), source, ...linked };
   if (input.roles.some(role => /not an outreach contact|held|excluded/i.test(role)))
-    return { type: "Unverified", title: `${Noun} · not an outreach contact`, source };
+    return { type: "Unverified", title: `${Noun} · not an outreach contact`, source, ...linked };
   const stored = typeFromStored(input.contactTypes ?? []);
   // A shared business, recruiting, agent or project channel stays in that role,
   // even when the filing also names a restaurant owner.
@@ -113,8 +147,8 @@ export function contactLineParts(input: {
   const ownerRole = [...input.roles, ...(input.contactTypes ?? [])].some(role => /\b(owner|proprietor|registrant)\b/i.test(role.replace(/_/g, " ")));
   if (!type && nameIsOwner && ownerRole) type = "Owner";
   if (!type) type = typeFromOrigin({ kind: input.kind, value: input.value, origins: input.origins ?? [], source, named: names.length > 0, sharedNumbers: input.sharedNumbers });
-  if (type) return { type, title: titleFor(type, input.kind), source };
+  if (type) return { type, title: titleFor(type, input.kind), source, ...linked };
   // A recorded role that is none of the types above ("Managing member", "Chef") still says who it is.
   const role = contactRolePresentation(input.roles.filter(r => !/^not an outreach contact$/i.test(r) && !/\b(owner|proprietor|registrant)\b/i.test(r))).label;
-  return { type: null, title: role ? `${role} ${input.kind}` : `${Noun} · contact type not confirmed`, source };
+  return { type: null, title: role ? `${role} ${input.kind}` : `${Noun} · contact type not confirmed`, source, ...linked };
 }
