@@ -1698,6 +1698,9 @@ function normalizeBucketedRecord(
     lookupAlias(fields, aliases.identifier);
   const status =
     (ndAgents.length ? firstDisplayValue(record.entity_status) : null) ??
+    // State filing writers also store a fetch status such as "success".
+    // Display the entity's legal standing before that transport metadata.
+    (bucket === "business_entity" ? lookupAlias(fields, aliases.status) : null) ??
     official?.status ?? facts.status ?? lookupAlias(fields, aliases.status);
   let date = coerceEvidenceDate(
     officialCardDate(record, bucket, official?.issued ?? facts.issued)

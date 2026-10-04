@@ -533,9 +533,10 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     actorLabel: "Owner",
   },
   business_entity: {
+    headline: ["entity_name", "business_entity_name", "current_entity_name", ...COMMON_NAME_ALIASES],
     identifier: ["entityid", "mastertradenameid", "permit_or_license_number", ...BASE_ALIASES.identifier],
     status: ["entitystatus", "tradename_status", "filing_status", ...BASE_ALIASES.status],
-    date: ["entityformdate", "effectivedate", ...COMMON_DATE_ALIASES],
+    date: ["entityformdate", "initial_filing_date", "initial_dos_filing_date", "effectivedate", ...COMMON_DATE_ALIASES],
     kind: ["entitytype", ...BASE_ALIASES.kind],
   },
   economic_program: {
@@ -788,6 +789,7 @@ export const BUCKET_LABEL: Record<EvidenceBucket, string> = {
  */
 export function departmentLabelForSource(source: string): string {
   const base = baseSource(source);
+  if (base === "business_filings") return "Secretary of State filing";
   if (base === "tx_sales_tax") return "Sales Tax";
   if (base === "tx_tabc_license" || base === "tx_tabc_pending") {
     return "Liquor License";
@@ -859,6 +861,11 @@ export function portalLabel(
   record?: Record<string, unknown> | null,
   url?: unknown
 ): string {
+  // The canonical filing lane is shared by states; its own portal supplies
+  // the jurisdiction. Never route these records through California's card.
+  if (baseSource(source) === "business_filings" && record?.source_portal === "co_sos") {
+    return "Colorado Secretary of State";
+  }
   // A named platform IS the answer to "where does this record live". Deriving a
   // place name from the lane instead produced "Commercial Real Estate Leasing
   // Directory" over a link to yelp.com (David 2026-08-11, Dojo Sushi).
