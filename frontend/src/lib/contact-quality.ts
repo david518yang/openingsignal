@@ -1,5 +1,5 @@
 import { customerSourceUrl } from "@/lib/customer-source-links";
-import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource, type PlainContactSource } from "@/lib/contact-presentation";
+import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource } from "@/lib/contact-presentation";
 import { attributeContacts, isHeldContact } from "@/lib/contact-attribution";
 import { contactLineParts } from "@/lib/contact-type";
 import { selectLeadPhone, selectedPhoneLabel, verifiedLeadWebsites } from "@/lib/lead-phone-selection";
@@ -80,12 +80,21 @@ const REVIEW_STATUS = /rejected|revoked|held|unverified|conflict|candidate|super
 const namesOwner = (roles: string[]) => roles.some(role => isOwnershipRole([role]));
 
 /** Where an owner's role came from, in plain words. A filing without a record link still names the filing. */
-function ownerSource(person: NormalizedPersonContact, websites: string[]): PlainContactSource | null {
+function ownerSource(person: NormalizedPersonContact, websites: string[]): string | null {
   const claims = (person.role_evidence || []).filter(c => namesOwner(c.roles) && !REVIEW_STATUS.test(c.status));
   const claim = claims.find(hasSupportedRoleSource) ?? claims[0];
   const origins = [...(person.contact_sources || []), ...(person.sources || []), person.source_type || ""].filter(Boolean);
   const source = plainContactSource(claim?.sources || [], origins, websites);
   if (claim?.source_kind === "filing" && (!source || source === "Public web" || source === "Public record")) return "Business filing";
+  // A search lane found the role; its linked page supplied the evidence.
+  // Preserve specific filing/site/source categories, and name only the recorded
+  // host for generic web citations. A host never establishes a role by itself.
+  if ((source === "Web search" || source === "Public web") && claim && hasSupportedRoleSource(claim)) {
+    const href = claim.sources.map(citation =>
+      hasSupportedRoleSource({ ...claim, sources: [citation] }) ? customerSourceUrl(citation.url) : null
+    ).find(Boolean);
+    if (href) return new URL(href).hostname.replace(/^www\./, "");
+  }
   return source;
 }
 

@@ -1,0 +1,148 @@
+{
+  "id": "8cc5a674-8d70-4c24-aa66-550f446d6c6a",
+  "restaurant_name": "Chistā",
+  "address": "44 East Ave Unit 100",
+  "people": [
+    {
+      "name": "Paul Qui",
+      "role": "Co-owner / consulting chef",
+      "roles": [
+        "Co-owner / consulting chef"
+      ],
+      "source": "web_research:chista_roles_20261004",
+      "confidence": 0,
+      "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/",
+      "verified_at": "2026-10-04T19:19:17.383879+00:00",
+      "contact_type": "owner_operator",
+      "source_quote": "Opening this fall at\n44 East Ave.\nnear Rainey Street, the two-story restaurant will be led by Executive Chef Mojdeh Eghbal of Noush, alongside partners Morteza Tohidi, Omid Kalantari and Michael Santoro, consulting chef and co-owner Paul Qui, and Beverage Director Bill Norris.",
+      "source_title": "Chistā Brings Persian Cuisine to Downtown Austin",
+      "role_verified": true,
+      "location_scope": "same_location",
+      "owner_verified": true,
+      "corroborated_by": "web_research:chista_roles_20261004",
+      "attribution_sources": [
+        {
+          "role": "Consulting chef / co-owner",
+          "source": "web_research:chista_roles_20261004",
+          "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/"
+        }
+      ],
+      "is_outreach_contact": true
+    },
+    {
+      "name": "Mojdeh Eghbal",
+      "role": "Executive chef",
+      "roles": [
+        "Executive chef"
+      ],
+      "source": "web_research:chista_roles_20261004",
+      "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/",
+      "verified_at": "2026-10-04T19:19:17.383879+00:00",
+      "contact_type": "venue_team",
+      "source_quote": "Opening this fall at\n44 East Ave.\nnear Rainey Street, the two-story restaurant will be led by Executive Chef Mojdeh Eghbal of Noush, alongside partners Morteza Tohidi, Omid Kalantari and Michael Santoro, consulting chef and co-owner Paul Qui, and Beverage Director Bill Norris.",
+      "source_title": "Chistā Brings Persian Cuisine to Downtown Austin",
+      "role_verified": true,
+      "location_scope": "same_location",
+      "owner_verified": false,
+      "attribution_sources": [
+        {
+          "role": "Executive chef",
+          "source": "web_research:chista_roles_20261004",
+          "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/"
+        }
+      ]
+    },
+    {
+      "name": "Morteza Tohidi",
+      "role": "Partner",
+      "roles": [
+        "Partner"
+      ],
+      "source": "web_research:chista_roles_20261004",
+      "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/",
+      "verified_at": "2026-10-04T19:19:17.383879+00:00",
+      "contact_type": "venue_team",
+      "source_quote": "Opening this fall at\n44 East Ave.\nnear Rainey Street, the two-story restaurant will be led by Executive Chef Mojdeh Eghbal of Noush, alongside partners Morteza Tohidi, Omid Kalantari and Michael Santoro, consulting chef and co-owner Paul Qui, and Beverage Director Bill Norris.",
+      "source_title": "Chistā Brings Persian Cuisine to Downtown Austin",
+      "role_verified": true,
+      "location_scope": "same_location",
+      "owner_verified": false,
+      "attribution_sources": [
+        {
+          "role": "Partner",
+          "source": "web_research:chista_roles_20261004",
+          "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/"
+        }
+      ]
+    },
+    {
+      "name": "Omid Kalantari",
+      "role": "Partner",
+      "roles": [
+        "Partner"
+      ],
+      "source": "web_research:chista_roles_20261004",
+      "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/",
+      "verified_at": "2026-10-04T19:19:17.383879+00:00",
+      "contact_type": "venue_team",
+      "source_quote": "Opening this fall at\n44 East Ave.\nnear Rainey Street, the two-story restaurant will be led by Executive Chef Mojdeh Eghbal of Noush, alongside partners Morteza Tohidi, Omid Kalantari and Michael Santoro, consulting chef and co-owner Paul Qui, and Beverage Director Bill Norris.",
+      "source_title": "Chistā Brings Persian Cuisine to Downtown Austin",
+      "role_verified": true,
+      "location_scope": "same_location",
+      "owner_verified": false,
+      "attribution_sources": [
+        {
+          "role": "Partner",
+          "source": "web_research:chista_roles_20261004",
+          "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/"
+        }
+      ]
+    },
+    {
+      "name": "Michael Santoro",
+      "role": "Partner",
+      "roles": [
+        "Partner"
+      ],
+      "source": "web_research:chista_roles_20261004",
+      "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/",
+      "verified_at": "2026-10-04T19:19:17.383879+00:00",
+      "contact_type": "venue_team",
+      "source_quote": "Opening this fall at\n44 East Ave.\nnear Rainey Street, the two-story restaurant will be led by Executive Chef Mojdeh Eghbal of Noush, alongside partners Morteza Tohidi, Omid Kalantari and Michael Santoro, consulting chef and co-owner Paul Qui, and Beverage Director Bill Norris.",
+      "source_title": "Chistā Brings Persian Cuisine to Downtown Austin",
+      "role_verified": true,
+      "location_scope": "same_location",
+      "owner_verified": false,
+      "attribution_sources": [
+        {
+          "role": "Partner",
+          "source": "web_research:chista_roles_20261004",
+          "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/"
+        }
+      ]
+    },
+    {
+      "name": "Bill Norris",
+      "role": "Beverage director",
+      "roles": [
+        "Beverage director"
+      ],
+      "source": "web_research:chista_roles_20261004",
+      "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/",
+      "verified_at": "2026-10-04T19:19:17.383879+00:00",
+      "contact_type": "venue_team",
+      "source_quote": "Opening this fall at\n44 East Ave.\nnear Rainey Street, the two-story restaurant will be led by Executive Chef Mojdeh Eghbal of Noush, alongside partners Morteza Tohidi, Omid Kalantari and Michael Santoro, consulting chef and co-owner Paul Qui, and Beverage Director Bill Norris.",
+      "source_title": "Chistā Brings Persian Cuisine to Downtown Austin",
+      "role_verified": true,
+      "location_scope": "same_location",
+      "owner_verified": false,
+      "attribution_sources": [
+        {
+          "role": "Beverage director",
+          "source": "web_research:chista_roles_20261004",
+          "source_url": "https://austinfoodmagazine.com/chista-persian-restaurant-austin/"
+        }
+      ]
+    }
+  ]
+}
