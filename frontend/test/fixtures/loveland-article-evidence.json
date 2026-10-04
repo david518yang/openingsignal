@@ -1,0 +1,467 @@
+{
+  "id": "fc4ec9b5-20be-432f-89b1-e6691357b288",
+  "restaurant_name": "Los Dos Potrillos",
+  "address": "6015 Sky Pond Drive",
+  "city": "Loveland",
+  "state": "CO",
+  "operational_status": "pre_open",
+  "evidence": {
+    "media_feed": [
+      {
+        "source": "whatnow_denver_restaurants_wp_search",
+        "articles": [
+          {
+            "hostname": "whatnow.com",
+            "feed_type": "rss",
+            "llm_model": "deepseek-v4-flash",
+            "publisher": "WhatNow Denver",
+            "extraction": {
+              "city": "Loveland",
+              "state": "CO",
+              "address": "6015 Sky Pond Drive",
+              "website": null,
+              "zip_code": null,
+              "instagram": null,
+              "confidence": 0.85,
+              "image_urls": [],
+              "key_excerpt": "The restaurant is planned for 6015 Sky Pond Drive , where it will take approximately 6,897 square feet at the shopping center.",
+              "signal_type": "coming_soon",
+              "cuisine_type": "Mexican",
+              "neighborhood": "Centerra",
+              "chef_or_owner": "Martha Ramírez",
+              "other_web_links": [],
+              "restaurant_name": "Los Dos Potrillos",
+              "opening_date_estimate": null
+            },
+            "fetched_at": "2026-10-02T16:58:49.152925+00:00",
+            "article_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01",
+            "feed_source": "whatnow_denver_restaurants_wp_search",
+            "publication": "WhatNow Denver",
+            "article_title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+            "article_source": {
+              "archive_ref": null,
+              "schema_version": "media_source_provenance_v1",
+              "prompt_input_kind": "full_text",
+              "prompt_input_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+              "prompt_input_char_count": 2205,
+              "retrieved_full_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+              "prompt_input_stored_truncated": false,
+              "retrieved_full_text_available": true,
+              "retrieved_full_text_char_count": 2205,
+              "prompt_input_hash_matches_signal": true,
+              "retrieved_full_text_stored_truncated": false
+            },
+            "published_date": "2026-10-01T15:06:23+00:00",
+            "source_event_date": "2026-10-01T15:06:23+00:00",
+            "article_published_at": "2026-10-01T15:06:23+00:00",
+            "extraction_provenance": {
+              "grounding": {
+                "fields": {
+                  "city": {
+                    "status": "grounded"
+                  },
+                  "state": {
+                    "status": "grounded"
+                  },
+                  "address": {
+                    "status": "grounded"
+                  },
+                  "zip_code": {
+                    "status": "missing"
+                  },
+                  "key_excerpt": {
+                    "status": "grounded"
+                  },
+                  "chef_or_owner": {
+                    "reason": "some_people_not_in_source",
+                    "status": "partial",
+                    "grounded_count": 1,
+                    "withheld_count": 1
+                  },
+                  "opening_date_estimate": {
+                    "reason": "date_not_in_source",
+                    "status": "unresolved"
+                  }
+                },
+                "schema_version": "media_grounding_v1",
+                "article_identity": {
+                  "title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+                  "body_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+                  "canonical_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+                  "schema_version": "whatnow_main_article_v1",
+                  "prompt_input_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+                  "prompt_input_truncated": false,
+                  "prompt_input_char_count": 2205,
+                  "prompt_input_body_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf"
+                },
+                "source_text_kind": "full_text",
+                "source_archive_ref": null,
+                "source_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+                "source_text_truncated": false,
+                "source_text_char_count": 2205,
+                "retrieved_full_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+                "prompt_input_stored_truncated": false,
+                "retrieved_full_text_char_count": 2205,
+                "retrieved_full_text_stored_truncated": false,
+                "private_archive_contains_raw_extraction": false
+              },
+              "source_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf"
+            },
+            "source_event_date_type": "publication",
+            "source_event_date_field": "article_published_at",
+            "source_event_date_is_explicit": true
+          }
+        ],
+        "hostname": "whatnow.com",
+        "input_id": "whatnow_denver_restaurants_wp_search|https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01|Los Dos Potrillos|6015 Sky Pond Drive",
+        "feed_type": "rss",
+        "llm_model": "deepseek-v4-flash",
+        "publisher": "WhatNow Denver",
+        "extraction": {
+          "city": "Loveland",
+          "state": "CO",
+          "address": "6015 Sky Pond Drive",
+          "website": null,
+          "zip_code": null,
+          "instagram": null,
+          "confidence": 0.85,
+          "image_urls": [],
+          "key_excerpt": "The restaurant is planned for 6015 Sky Pond Drive , where it will take approximately 6,897 square feet at the shopping center.",
+          "signal_type": "coming_soon",
+          "cuisine_type": "Mexican",
+          "neighborhood": "Centerra",
+          "chef_or_owner": "Martha Ramírez",
+          "other_web_links": [],
+          "restaurant_name": "Los Dos Potrillos",
+          "opening_date_estimate": null
+        },
+        "fetched_at": "2026-10-02T16:58:49.152925+00:00",
+        "normalized": {
+          "cards": [
+            {
+              "kind": "rss_article",
+              "meta": {},
+              "chips": [
+                {
+                  "kind": "restaurant",
+                  "label": "Los Dos Potrillos"
+                },
+                {
+                  "kind": "cuisine",
+                  "label": "Mexican"
+                },
+                {
+                  "kind": "neighborhood",
+                  "label": "Centerra"
+                },
+                {
+                  "kind": "operator",
+                  "label": "Martha Ramírez"
+                }
+              ],
+              "quote": null,
+              "title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+              "images": [],
+              "signal": {
+                "type": "coming_soon",
+                "label": "Coming soon",
+                "confidence": 0.85
+              },
+              "source": {
+                "url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01",
+                "hostname": "whatnow.com",
+                "post_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01",
+                "feed_source": "whatnow_denver_restaurants_wp_search",
+                "publication": "WhatNow Denver"
+              },
+              "caption": "The restaurant is planned for 6015 Sky Pond Drive , where it will take approximately 6,897 square feet at the shopping center.",
+              "summary": null,
+              "post_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01",
+              "posted_at": "2026-10-01T15:06:23+00:00",
+              "notable_details": [],
+              "pre_open_signal": null
+            }
+          ],
+          "version": 1,
+          "computed_at": "2026-10-02T16:58:59.588619+00:00"
+        },
+        "source_key": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01::los dos potrillos",
+        "source_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01",
+        "article_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01",
+        "feed_source": "whatnow_denver_restaurants_wp_search",
+        "publication": "WhatNow Denver",
+        "jurisdiction": null,
+        "article_count": 1,
+        "article_title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+        "evidence_gate": {
+          "reason": "no contradiction found",
+          "version": "gate_v1_20260904",
+          "relevance": "evidence",
+          "name_match": null,
+          "record_kind": "unknown",
+          "address_match": null,
+          "record_kind_basis": "source has no kind rules"
+        },
+        "source_portal": "media_feeds",
+        "article_source": {
+          "archive_ref": null,
+          "schema_version": "media_source_provenance_v1",
+          "prompt_input_kind": "full_text",
+          "prompt_input_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+          "prompt_input_char_count": 2205,
+          "retrieved_full_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+          "prompt_input_stored_truncated": false,
+          "retrieved_full_text_available": true,
+          "retrieved_full_text_char_count": 2205,
+          "prompt_input_hash_matches_signal": true,
+          "retrieved_full_text_stored_truncated": false
+        },
+        "published_date": "2026-10-01T15:06:23+00:00",
+        "source_event_date": "2026-10-01T15:06:23+00:00",
+        "latest_article_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#modified-2026-10-01",
+        "article_published_at": "2026-10-01T15:06:23+00:00",
+        "extraction_provenance": {
+          "grounding": {
+            "fields": {
+              "city": {
+                "status": "grounded"
+              },
+              "state": {
+                "status": "grounded"
+              },
+              "address": {
+                "status": "grounded"
+              },
+              "zip_code": {
+                "status": "missing"
+              },
+              "key_excerpt": {
+                "status": "grounded"
+              },
+              "chef_or_owner": {
+                "reason": "some_people_not_in_source",
+                "status": "partial",
+                "grounded_count": 1,
+                "withheld_count": 1
+              },
+              "opening_date_estimate": {
+                "reason": "date_not_in_source",
+                "status": "unresolved"
+              }
+            },
+            "schema_version": "media_grounding_v1",
+            "article_identity": {
+              "title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+              "body_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+              "canonical_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+              "schema_version": "whatnow_main_article_v1",
+              "prompt_input_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+              "prompt_input_truncated": false,
+              "prompt_input_char_count": 2205,
+              "prompt_input_body_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf"
+            },
+            "source_text_kind": "full_text",
+            "source_archive_ref": null,
+            "source_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+            "source_text_truncated": false,
+            "source_text_char_count": 2205,
+            "retrieved_full_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+            "prompt_input_stored_truncated": false,
+            "retrieved_full_text_char_count": 2205,
+            "retrieved_full_text_stored_truncated": false,
+            "private_archive_contains_raw_extraction": false
+          },
+          "source_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf"
+        },
+        "source_event_date_type": "publication",
+        "source_event_date_field": "article_published_at",
+        "source_event_date_is_explicit": true
+      },
+      {
+        "source": "whatnow_denver",
+        "hostname": "whatnow.com",
+        "input_id": "whatnow_denver|https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/|Los Dos Potrillos|6015 Sky Pond Drive",
+        "feed_type": "rss",
+        "llm_model": "deepseek-v4-flash",
+        "publisher": "WhatNow Denver",
+        "extraction": {
+          "city": "Loveland",
+          "state": "CO",
+          "address": "6015 Sky Pond Drive",
+          "website": null,
+          "zip_code": null,
+          "instagram": null,
+          "confidence": 0.85,
+          "image_urls": [],
+          "key_excerpt": "The restaurant is planned for 6015 Sky Pond Drive , where it will take approximately 6,897 square feet at the shopping center.",
+          "signal_type": "coming_soon",
+          "cuisine_type": "Mexican",
+          "neighborhood": "Centerra",
+          "chef_or_owner": "Martha Ramírez",
+          "other_web_links": [],
+          "restaurant_name": "Los Dos Potrillos",
+          "opening_date_estimate": null
+        },
+        "fetched_at": "2026-10-02T16:58:49.152925+00:00",
+        "normalized": {
+          "cards": [
+            {
+              "kind": "rss_article",
+              "meta": {},
+              "chips": [
+                {
+                  "kind": "restaurant",
+                  "label": "Los Dos Potrillos"
+                },
+                {
+                  "kind": "cuisine",
+                  "label": "Mexican"
+                },
+                {
+                  "kind": "neighborhood",
+                  "label": "Centerra"
+                },
+                {
+                  "kind": "operator",
+                  "label": "Martha Ramírez"
+                }
+              ],
+              "quote": null,
+              "title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+              "images": [],
+              "signal": {
+                "type": "coming_soon",
+                "label": "Coming soon",
+                "confidence": 0.85
+              },
+              "source": {
+                "url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+                "hostname": "whatnow.com",
+                "post_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+                "feed_source": "whatnow_denver",
+                "publication": "WhatNow Denver"
+              },
+              "caption": "The restaurant is planned for 6015 Sky Pond Drive , where it will take approximately 6,897 square feet at the shopping center.",
+              "summary": null,
+              "post_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+              "posted_at": "2026-10-01T19:06:23+00:00",
+              "notable_details": [],
+              "pre_open_signal": null
+            }
+          ],
+          "version": 1,
+          "computed_at": "2026-10-02T16:58:58.834622+00:00"
+        },
+        "source_key": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/::los dos potrillos",
+        "source_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+        "article_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+        "feed_source": "whatnow_denver",
+        "publication": "WhatNow Denver",
+        "jurisdiction": null,
+        "article_title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+        "evidence_gate": {
+          "reason": "no contradiction found",
+          "version": "gate_v1_20260904",
+          "relevance": "evidence",
+          "name_match": null,
+          "record_kind": "unknown",
+          "address_match": null,
+          "record_kind_basis": "source has no kind rules"
+        },
+        "source_portal": "media_feeds",
+        "article_source": {
+          "archive_ref": null,
+          "schema_version": "media_source_provenance_v1",
+          "prompt_input_kind": "full_text",
+          "prompt_input_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+          "prompt_input_char_count": 2205,
+          "retrieved_full_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+          "prompt_input_stored_truncated": false,
+          "retrieved_full_text_available": true,
+          "retrieved_full_text_char_count": 2205,
+          "prompt_input_hash_matches_signal": true,
+          "retrieved_full_text_stored_truncated": false
+        },
+        "published_date": "2026-10-01T19:06:23+00:00",
+        "source_event_date": "2026-10-01T19:06:23+00:00",
+        "article_published_at": "2026-10-01T19:06:23+00:00",
+        "extraction_provenance": {
+          "grounding": {
+            "fields": {
+              "city": {
+                "status": "grounded"
+              },
+              "state": {
+                "status": "grounded"
+              },
+              "address": {
+                "status": "grounded"
+              },
+              "zip_code": {
+                "status": "missing"
+              },
+              "key_excerpt": {
+                "status": "grounded"
+              },
+              "chef_or_owner": {
+                "reason": "some_people_not_in_source",
+                "status": "partial",
+                "grounded_count": 1,
+                "withheld_count": 1
+              },
+              "opening_date_estimate": {
+                "reason": "date_not_in_source",
+                "status": "unresolved"
+              }
+            },
+            "schema_version": "media_grounding_v1",
+            "article_identity": {
+              "title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland’s Centerra",
+              "body_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+              "canonical_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+              "schema_version": "whatnow_main_article_v1",
+              "prompt_input_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+              "prompt_input_truncated": false,
+              "prompt_input_char_count": 2205,
+              "prompt_input_body_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf"
+            },
+            "source_text_kind": "full_text",
+            "source_archive_ref": null,
+            "source_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+            "source_text_truncated": false,
+            "source_text_char_count": 2205,
+            "retrieved_full_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf",
+            "prompt_input_stored_truncated": false,
+            "retrieved_full_text_char_count": 2205,
+            "retrieved_full_text_stored_truncated": false,
+            "private_archive_contains_raw_extraction": false
+          },
+          "source_text_sha256": "28da4c1b7792fd7eb2552e9f9877a83411f614fb0e436edaf1ff48f814ba3ccf"
+        },
+        "source_event_date_type": "publication",
+        "source_event_date_field": "article_published_at",
+        "source_event_date_is_explicit": true
+      }
+    ],
+    "press_coverage": {
+      "url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+      "title": "Los Dos Potrillos Bringing Mexican Restaurant to Loveland's Centerra",
+      "hostname": "whatnow.com",
+      "publisher": "WhatNow",
+      "article_url": "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/",
+      "publication": "WhatNow",
+      "extracted_at": "2026-10-02T17:01:38.783822+00:00",
+      "evidence_gate": {
+        "reason": "no contradiction found",
+        "version": "gate_v1_20260904",
+        "relevance": "evidence",
+        "name_match": null,
+        "record_kind": "unknown",
+        "address_match": null,
+        "record_kind_basis": "source has no kind rules"
+      },
+      "extracted_via": "broad_enrichment_v1",
+      "freshness_state": "fresh"
+    }
+  }
+}

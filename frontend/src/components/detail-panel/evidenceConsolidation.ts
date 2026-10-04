@@ -15,6 +15,9 @@ export function evidenceUrlKey(value: string | null | undefined): string | null 
       if (/^(utm_.+|fbclid|gclid|igsh|igshid)$/i.test(key)) url.searchParams.delete(key);
     }
     url.searchParams.sort();
+    // Feed refreshes append this synthetic revision marker to the same page.
+    // Preserve other fragments: official portals can route by record in them.
+    if (/^#modified-\d{4}-\d{2}-\d{2}$/.test(url.hash)) url.hash = "";
     return `${url.host}${url.pathname.replace(/\/+$/, "")}${url.search}${url.hash}`;
   } catch {
     return null;

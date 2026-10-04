@@ -26,6 +26,15 @@ test("alternate extractions remain available and unlinked records stay distinct"
   assert.equal(groups.flat().length, cards.length);
 });
 
+test("synthetic dated modification fragments group without erasing routing or distinct articles", () => {
+  const article = "https://whatnow.com/denver/restaurants/los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/";
+  assert.equal(evidenceUrlKey(article), evidenceUrlKey(`${article}#modified-2026-10-01`));
+  assert.notEqual(evidenceUrlKey(article), evidenceUrlKey(`${article}#owner-interview`));
+  assert.notEqual(evidenceUrlKey(article), evidenceUrlKey("https://whatnow.com/denver/restaurants/second-report/"));
+  assert.notEqual(evidenceUrlKey("https://city.gov/#/record/1"), evidenceUrlKey("https://city.gov/#/record/2"));
+  assert.notEqual(evidenceUrlKey("https://city.gov/record?id=1"), evidenceUrlKey("https://city.gov/record?id=2"));
+});
+
 test("identical extractions collapse while different details survive", () => {
   const groups = groupEvidenceSources([
     { sourceUrl: "https://instagram.com/p/AbC", contentKey: "same caption" },
