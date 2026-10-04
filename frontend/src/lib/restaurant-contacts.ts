@@ -7,7 +7,7 @@ export type RestaurantEmail = {
   contact_type?: string | null;
   location_scope?: string | null;
   is_outreach_contact?: boolean;
-  attribution_sources?: {url: string | null; label: string}[];
+  attribution_sources?: (Record<string, unknown> & {url: string | null; label: string})[];
   address?: string | null;
   source?: string | null;
   sources?: string[];
@@ -15,6 +15,11 @@ export type RestaurantEmail = {
   notes?: string | null;
   source_url?: string | null;
   source_title?: string | null;
+  source_type?: string | null;
+  verification_status?: string | null;
+  evidence_id?: string | null;
+  source_field?: string | null;
+  role_evidence?: Record<string, unknown>[];
 };
 
 export type RestaurantPhoneNumber = {
@@ -57,6 +62,11 @@ type RawEmail = {
   type?: unknown;
   source_url?: unknown;
   source_title?: unknown;
+  source_type?: unknown;
+  verification_status?: unknown;
+  evidence_id?: unknown;
+  source_field?: unknown;
+  role_evidence?: unknown;
 };
 
 function asString(value: unknown): string | null {
@@ -102,6 +112,9 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
   const address = asString(r.address) ?? asString(r.email);
   if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())) return null;
   return {
+    // Retain explicit provenance aliases (source_urls, source_record_url,
+    // source_field, citation roles/notes) before canonicalizing known fields.
+    ...(raw as Record<string, unknown>),
     address: address.trim(),
     ...(asString(r.company_name) ? {company_name: asString(r.company_name)} : {}),
     role: asString(r.role),
@@ -111,7 +124,7 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
     is_outreach_contact: typeof r.is_outreach_contact === "boolean" ? r.is_outreach_contact : undefined,
     attribution_sources: parseArray(r.attribution_sources).flatMap(value => {
       const source = asRecord(value);
-      return source ? [{url: asString(source.url), label: asString(source.label) || ""}] : [];
+      return source ? [{...source, url: asString(source.url) ?? asString(source.source_url), label: asString(source.label) || ""}] : [];
     }),
     person_name: asString(r.person_name) ?? asString(r.person) ?? asString(r.name) ?? asString(r.full_name),
     source: asString(r.source),
@@ -119,6 +132,11 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
     notes: asString(r.notes) ?? asString(r.label) ?? asString(r.type),
     source_url: asString(r.source_url),
     source_title: asString(r.source_title),
+    source_type: asString(r.source_type),
+    verification_status: asString(r.verification_status),
+    evidence_id: asString(r.evidence_id),
+    source_field: asString(r.source_field),
+    role_evidence: Array.isArray(r.role_evidence) ? r.role_evidence.filter((claim): claim is Record<string, unknown> => asRecord(claim) !== null) : undefined,
   };
 }
 
@@ -210,6 +228,48 @@ export function normalizeEmails(raw: unknown): RestaurantEmail[] {
   return arr
     .map(coerceEmail)
     .filter((e): e is RestaurantEmail => e !== null);
+}
+
+/** Explicit saved exclusions, never ordinary uncertainty or a mailbox name. */
+export function isExcludedEmail(email: RestaurantEmail): boolean {
+  return email.is_outreach_contact === false
+    || /^other[ _-]location$/i.test(email.location_scope?.trim() || "")
+    || /^(held|rejected|revoked|superseded|candidate|conflict)(?:$|[ _-])/i.test(email.verification_status?.trim() || "");
+}
+
+function emailProofUrls(email: RestaurantEmail): string[] {
+  return [email.source_url, ...(email.attribution_sources || []).map(source => source.url)].flatMap(value => {
+    try {
+      const url = new URL(value || "");
+      if (!/^https?:$/.test(url.protocol) || url.username || url.password) return [];
+      url.hash = "";
+      url.hostname = url.hostname.replace(/^www\./i, "");
+      url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+      return [url.href];
+    } catch { return []; }
+  });
+}
+
+/** A rejection of a person association need not reject a separately proved business inbox. */
+function independentBusinessEmail(email: RestaurantEmail, rejected: RestaurantEmail): boolean {
+  if (!rejected.person_name || email.person_name || email.is_outreach_contact !== true
+    || email.verification_status?.trim().toLowerCase() !== "verified"
+    || !/^(business|business_contact|business_email|brand_hq|brand|corporate)$/i.test(email.contact_type || "")) return false;
+  const roles = [email.role, ...(email.roles || [])].filter((role): role is string => Boolean(role));
+  if (roles.some(role => !/^(business(?:[ _](?:contact|email|inquiries))?|general[ _]inquiries|brand(?:[ _]hq)?|corporate)$/i.test(role))) return false;
+  const rejectedUrls = new Set(emailProofUrls(rejected));
+  // Both observations need their own recorded proof. A new flag on an
+  // untraced duplicate or the same rejected page cannot manufacture clearance.
+  return rejectedUrls.size > 0 && emailProofUrls(email).some(url => !rejectedUrls.has(url));
+}
+
+/** Active channels only; normalization above remains lossless for audit/context. */
+export function normalizeOutreachEmails(raw: unknown): RestaurantEmail[] {
+  const emails = normalizeEmails(raw);
+  const rejected = emails.filter(isExcludedEmail);
+  return emails.filter(email => !isExcludedEmail(email) && rejected
+    .filter(candidate => candidate.address?.trim().toLowerCase() === email.address?.trim().toLowerCase())
+    .every(candidate => independentBusinessEmail(email, candidate)));
 }
 
 const WEBSITE_NOTE_RE = /^website:\s*https?:\/\//i;

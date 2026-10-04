@@ -6,7 +6,7 @@ import { selectLeadPhone } from "@/lib/lead-phone-selection";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { isRetailDisplay } from "@/lib/lead-kind";
 import {
-  normalizeEmails,
+  normalizeOutreachEmails,
   normalizePhoneNumberText,
 } from "@/lib/restaurant-contacts";
 import {
@@ -275,7 +275,7 @@ export function RestaurantCardCompact({
   const phone = phoneSnapshot.phone;
   const phoneDisplay = formatPhoneForDisplay(phone) || phone;
   const personContact = getPersonContactSnapshot(peopleContacts);
-  const restaurantEmails = normalizeEmails(restaurant.emails);
+  const restaurantEmails = normalizeOutreachEmails(restaurant.emails);
   const fallbackEmail = restaurantEmails.find((email) => email.address?.trim())
     ?.address?.trim() ?? null;
   const phoneConfidence =

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { normalizeEmails } from "@/lib/restaurant-contacts";
+import { normalizeOutreachEmails } from "@/lib/restaurant-contacts";
 
 export function RestaurantEmails({
   value,
@@ -10,7 +10,7 @@ export function RestaurantEmails({
   value: unknown;
   className?: string;
 }) {
-  const emails = normalizeEmails(value);
+  const emails = normalizeOutreachEmails(value);
 
   if (!emails.length) {
     return (
