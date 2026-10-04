@@ -243,6 +243,10 @@ function emailProofUrls(email: RestaurantEmail): string[] {
       const url = new URL(value || "");
       if (!/^https?:$/.test(url.protocol) || url.username || url.password) return [];
       url.hash = "";
+      url.protocol = "https:"; // http/https aliases are not independent proof
+      for (const key of Array.from(url.searchParams.keys())) {
+        if (/^utm_|^(gclid|fbclid)$/i.test(key)) url.searchParams.delete(key);
+      }
       url.hostname = url.hostname.replace(/^www\./i, "");
       url.pathname = url.pathname.replace(/\/+$/, "") || "/";
       return [url.href];

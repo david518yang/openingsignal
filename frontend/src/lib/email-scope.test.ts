@@ -119,3 +119,10 @@ test("URL fragments and trailing slashes cannot manufacture independent clearanc
  const rejected={...listed,person_name:"Person",verification_status:"rejected",source_url:"https://losdospotrillos.com/contact#person",attribution_sources:[]};
  assert.deepEqual(attributeContacts(lead([verified,rejected])),[]);
 });
+
+
+test("scheme and tracking aliases cannot manufacture independent clearance",()=>{
+ const verified={...listed,is_outreach_contact:true,verification_status:"verified",source_url:"http://www.losdospotrillos.com/contact/?utm_source=email#business",attribution_sources:[]};
+ const rejected={...listed,person_name:"Person",verification_status:"rejected",source_url:"https://losdospotrillos.com/contact",attribution_sources:[]};
+ assert.deepEqual(attributeContacts(lead([verified,rejected])),[]);
+});
