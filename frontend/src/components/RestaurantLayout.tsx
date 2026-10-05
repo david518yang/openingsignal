@@ -717,11 +717,16 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           accessToken,
           isRetailLead(pin) ? "retail" : undefined
         );
+        // A merged-away id resolves to its surviving lead server-side; select
+        // the survivor (its id matches its pin and saved/pipeline state).
+        const resolvedId = hydrated.id != null ? String(hydrated.id) : deepLinkId;
+        const resolvedPin =
+          resolvedId === deepLinkId ? pin : pins.find((p) => String(p.id) === resolvedId);
         const restaurant: Restaurant = {
           ...hydrated,
-          id: deepLinkId,
-          lat: pin?.lat ?? hydrated.lat,
-          lon: pin?.lon ?? hydrated.lon,
+          id: resolvedId,
+          lat: resolvedPin?.lat ?? hydrated.lat,
+          lon: resolvedPin?.lon ?? hydrated.lon,
         };
 
         setSelectedRestaurant(restaurant);
