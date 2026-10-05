@@ -179,7 +179,7 @@ export function CrmIntegrationsView({
               </div>
               {row.requiresReconnect && (
                 <p className="mt-2 text-amber-700">
-                  {label} authorization expired. Reconnect to export leads.
+                  Reconnect {label} to keep exporting leads.
                 </p>
               )}
             </li>
