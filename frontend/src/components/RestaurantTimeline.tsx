@@ -291,17 +291,21 @@ function bucketedEventStatus(
 }
 
 function toTimelineEvent(event: BucketedTimelineEvent, now: number): TimelineEvent {
+  const detail = buildTimelineDetail({
+    identifier: event.identifier,
+    kind: event.kind,
+    valuation: event.valuation,
+    status: event.status,
+  });
+  const completion = event.completionDate
+    ? `Permit completed ${formatOfficialCalendarDate(event.completionDate)}`
+    : null;
   return {
     id: event.id,
     label: event.label,
     date: formatTimelineDate(event.date),
     isoDate: event.date,
-    detail: buildTimelineDetail({
-      identifier: event.identifier,
-      kind: event.kind,
-      valuation: event.valuation,
-      status: event.status,
-    }),
+    detail: [detail, completion].filter(Boolean).join(" · ") || undefined,
     note: event.note ?? undefined,
     sourceLabel: event.portal ?? undefined,
     icon: BUCKET_TIMELINE_ICONS[event.bucket] ?? ScrollText,
