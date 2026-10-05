@@ -27,3 +27,31 @@ test("Panini Valencia ABC officer stays a filing contact without invented permit
     assert.equal(permit.label, "Permit applicant");
   }
 });
+
+
+test("reviewed current brand founder owner card agrees with the supported owner header", () => {
+  const founder = {
+    name: "Anabelle Lockwood", role: "Founder / Owner", roles: ["Founder / Owner"],
+    role_class: "unknown", role_confidence: 0.4, owner_verified: true, role_verified: true,
+    location_scope: "brand_group", is_outreach_contact: true,
+    role_evidence: [{ roles: ["Founder / Owner"], status: "supported", source_kind: "web",
+      sources: [{ url: "https://thelocolemon.godaddysites.com/", label: "The Loco Lemon operator website" }] }],
+  } as Person;
+  const display = personRoleDisplay(founder);
+  assert.equal(display.label, "Founder · Owner");
+  assert.equal(display.note, "Brand/group scope");
+  assert.equal(display.listedAs, null);
+  assert.equal(display.external, false);
+  for (const patch of [
+    { owner_verified: false }, { role_verified: false }, { location_scope: "other_location" },
+    { is_outreach_contact: false }, { verification_status: "held" },
+    { role: "Founder (historical, 2016)", roles: ["Founder (historical, 2016)"] },
+    { role: "Owner not confirmed", roles: ["Owner not confirmed"] },
+    { role_evidence: [] },
+    { role_evidence: [{ roles: ["Founder / Owner"], status: "rejected", source_kind: "web", sources: [{url: "https://thelocolemon.godaddysites.com/", label: "Operator website"}] }] },
+    { role_evidence: [{ roles: ["Founder / Owner"], status: "supported", source_kind: "web", sources: [{url: "https://directory.example/", label: "Directory"}] }] },
+  ]) {
+    const held = personRoleDisplay({ ...founder, ...patch } as Person);
+    assert.equal(held.label, "Unverified", JSON.stringify(patch));
+  }
+});
