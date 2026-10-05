@@ -21,6 +21,7 @@ import { EvidenceFeed } from "@/components/detail-panel/EvidenceFeed";
 import { LeadPhotoHero } from "@/components/detail-panel/LeadPhotoHero";
 import { RestaurantTimeline } from "@/components/RestaurantTimeline";
 import fixtureData from "./fixtures.json";
+import chistaLead from "../../../test/fixtures/chista-owner-source.json";
 
 interface Fixture {
   key: string;
@@ -32,6 +33,16 @@ interface Fixture {
 }
 
 const fixtures = (fixtureData.fixtures ?? []) as unknown as Fixture[];
+
+/** Press-sourced team (Chistā, Austin): six people cited from one article. */
+const CHISTA_PRESS_TEAM_FIXTURE: Fixture = {
+  key: "chista-press-team",
+  label: "Press-sourced team — six roles from one article",
+  note: "Each person card should cite the article once, not per role.",
+  evidenceSourceCount: 0,
+  photoCount: 0,
+  restaurant: chistaLead as unknown as Restaurant,
+};
 
 /** Motivating case for press-row rendering (Kaen Teppan and Sushi). */
 const KAEN_PRESS_FIXTURE: Fixture = {
@@ -152,7 +163,7 @@ export default function DetailPanelPreviewPage() {
       </div>
 
       <div className="flex items-start gap-10 overflow-x-auto pb-8">
-        {[KAEN_PRESS_FIXTURE, ...fixtures].map((fixture) => (
+        {[CHISTA_PRESS_TEAM_FIXTURE, KAEN_PRESS_FIXTURE, ...fixtures].map((fixture) => (
           <PanelPreview key={fixture.key} fixture={fixture} />
         ))}
       </div>

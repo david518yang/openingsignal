@@ -21,9 +21,10 @@ import {
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
-import { contactRolePresentation, contactSourceLabel } from "@/lib/contact-presentation";
-import { attributeContacts, contactKey } from "@/lib/contact-attribution";
-import { personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
+import { contactRolePresentation, contactSourceLabel, plainContactSource } from "@/lib/contact-presentation";
+import { attributeContacts, contactKey, type ContactSource } from "@/lib/contact-attribution";
+import { customerSourceUrl, personDisplaySources } from "@/lib/customer-source-links";
+import { cardSourceLine, roleNotes, type CardSourceLine } from "@/lib/contact-card-facts";
 import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
 import type { ContactFrom } from "@/lib/contact-roles";
 import { contactQuality, leadContactStatus } from "@/lib/contact-quality";
@@ -228,17 +229,32 @@ function ContactProviderProgress({
   return <ProviderProgressRow providers={providers} visible={visible} />;
 }
 
-/** Collapse only an explicitly named public channel with all sources visible on its person card. */
+/**
+ * Collapse an explicitly named public channel whose every citation is already
+ * visible on its person card, so one number never renders twice under two
+ * different labels. A channel with no citation of its own carries only the
+ * person's provenance, which that card already shows.
+ */
 function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]): boolean {
   if (line.companies?.length) return false;
-  if (!line.names.length || !line.sources.length || line.sources.some(source => !source.url)) return false;
+  if (!line.names.length) return false;
   const channelKey = (kind: string, value: string) => kind === "phone" ? formatPhoneForTel(value) : value.toLowerCase().trim();
+  const sameSource = (a: ContactSource, b: ContactSource) => a.url ? b.url === a.url : !b.url && b.label.trim().toLowerCase() === a.label.trim().toLowerCase();
   return visiblePeople.some(person => {
     if (hasProviderEnrichment(person) || !line.names.some(name => normalizeEnrichmentName(name) === normalizeEnrichmentName(person.name))) return false;
     const contacts = attributeContacts({phone_numbers: person.phone_numbers || [], emails: person.emails || []});
     return contacts.some(contact => contact.kind === line.kind && channelKey(contact.kind, contact.value) === channelKey(line.kind, line.value)
-      && line.sources.every(source => contact.sources.some(candidate => candidate.url === source.url)));
+      && line.sources.every(source => contact.sources.some(candidate => sameSource(source, candidate))));
   });
+}
+
+function SourceFavicon({ url }: { url: string }) {
+  let host: string | null = null;
+  try { host = new URL(url).hostname; } catch { /* unlinked */ }
+  const icon = host ? iconForDomain(host) ?? faviconUrlForHost(host) : null;
+  if (!icon) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={icon} alt="" className="mr-1 inline-block h-3 w-3 flex-shrink-0 rounded-[2px] object-contain align-[-2px]" />;
 }
 
 /**
@@ -251,21 +267,60 @@ function FromSource({ from }: { from: ContactFrom }) {
       {"Source: "}
       {from.url ? (
         <a href={from.url} target="_blank" rel="noopener noreferrer"
-          className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700">{from.label}</a>
+          className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={from.url} />{from.label}</a>
       ) : from.label}
     </>
   );
 }
 
-/** "Owner phone · Source: Business filing": what the line reaches and where it came from. */
-function ContactLineCaption({ parts, className }: { parts: ContactLineParts; className?: string }) {
+/**
+ * "Owner phone · Source: Business filing": what the line reaches and where it
+ * came from, with the source word linked to its record when one was stored.
+ * A caption on a person card whose source line already cites the channel's
+ * page keeps only the title.
+ */
+function ContactLineCaption({ parts, from, className, showSource = true }: {
+  parts: ContactLineParts; from?: ContactFrom | null; className?: string; showSource?: boolean;
+}) {
   return (
     <span className={className}>
       {parts.title}
-      <span className="font-normal text-gray-500">
-        {" · "}{parts.source ? `Source: ${parts.source}` : "Source not recorded"}
-      </span>
+      {showSource && (
+        <span className="font-normal text-gray-500">
+          {" · "}
+          {from ? <FromSource from={from} /> : parts.source ? `Source: ${parts.source}` : "Source not recorded"}
+        </span>
+      )}
     </span>
+  );
+}
+
+/**
+ * The card's one citation line. Each source page appears once with its favicon;
+ * a field name is added only when sources support different facts. Label-only
+ * provenance says it has no link rather than pretending to be one.
+ */
+function SourceLine({ line, className }: { line: CardSourceLine; className?: string }) {
+  if (!line.sources.length) {
+    return <p className={cn("text-[10.5px] text-gray-500", className)}>Source not recorded</p>;
+  }
+  return (
+    <p className={cn("min-w-0 text-[10.5px] text-gray-500", className)}>
+      {line.sources.length > 1 ? "Sources: " : "Source: "}
+      {line.sources.map((source, index) => {
+        const fields = line.showFields && source.fields.length ? ` · ${source.fields.join(" · ")}` : "";
+        return (
+          <React.Fragment key={`${source.url || source.label}-${index}`}>
+            {index > 0 && <span className="mx-1 text-gray-300">|</span>}
+            {source.url ? (
+              <a href={source.url} target="_blank" rel="noopener noreferrer"
+                className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={source.url} />{source.label}{fields}</a>
+            ) : <span>{source.label}{fields}</span>}
+          </React.Fragment>
+        );
+      })}
+      {!line.linked && <span className="ml-1">(no record link)</span>}
+    </p>
   );
 }
 
@@ -288,9 +343,15 @@ function HeldPersonCard({ row }: { row: HeldPersonRow }) {
 function BusinessLineRow({ line, website, ownerNames }: { line: BusinessLine; website?: string | string[] | null; ownerNames: string[] }) {
   const display = businessLineDisplay(line, { website, ownerNames });
   const parts = display.parts;
-  const sources = uniqueDisplaySources(line.sources.map(source => ({
+  const sources = cardSourceLine(line.sources.map(source => ({
     label: contactSourceLabel(source), url: source.url,
   })));
+  // The caption's source word links to the record; only further distinct pages need their own line.
+  const fromUrl = customerSourceUrl(display.from?.url);
+  const from = display.from && !display.from.url && sources.linked
+    ? { ...display.from, url: sources.sources[0].url }
+    : display.from;
+  const more = { ...sources, sources: sources.sources.filter(source => source.url && source.url !== (from?.url ?? fromUrl)) };
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
       {line.names.length > 0 && (
@@ -299,36 +360,14 @@ function BusinessLineRow({ line, website, ownerNames }: { line: BusinessLine; we
       {!!line.companies?.length && (
         <p className="mb-0.5 text-xs text-gray-900">{line.companies.join(" · ")}</p>
       )}
-      <ContactLineCaption parts={parts}
+      <ContactLineCaption parts={parts} from={from}
         className={cn("mb-1 block text-[11px] font-medium", display.external ? "text-amber-800" : "text-gray-700")} />
       {display.note && <p className="mb-1 text-[10.5px] text-amber-800">{display.note}</p>}
       <a href={line.href} className={cn(
         "block truncate text-xs text-blue-600 hover:underline",
         line.kind === "phone" && "tabular-nums"
       )}>{line.value}</a>
-      {sources.length > 0 && (
-        <div className="mt-1 space-y-0.5">
-          {sources.map((source, index) => {
-            const host = source.url ? new URL(source.url).hostname : null;
-            const icon = host ? iconForDomain(host) ?? faviconUrlForHost(host) : null;
-            return (
-              <div key={`${source.url || source.label}-${index}`} className="flex min-w-0 items-center gap-1 text-[10.5px] text-gray-500">
-                <span aria-hidden>↳</span>
-                {icon && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={icon} alt="" className="h-3 w-3 flex-shrink-0 rounded-[2px] object-contain" />
-                )}
-                {source.url ? (
-                  <a href={source.url} target="_blank" rel="noopener noreferrer"
-                    className="truncate underline decoration-gray-300 underline-offset-2 hover:text-gray-700">
-                    {source.label}
-                  </a>
-                ) : <span className="truncate">{source.label}</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {more.sources.length > 0 && <SourceLine line={more} className="mt-1" />}
     </div>
   );
 }
@@ -714,6 +753,22 @@ export function DetailPanelContacts({
               sources: claim.sources.map(source => ({ label: contactSourceLabel(source), url: source.url })),
             })),
           );
+          // The backend's plain source word ("Health permit") names the cited page
+          // when it links; without a link it stands in for label-only provenance.
+          const fromUrl = customerSourceUrl(from?.url);
+          const cited = fromUrl
+            ? personSources.some(source => customerSourceUrl(source.url) === fromUrl)
+              ? personSources.map(source => customerSourceUrl(source.url) === fromUrl ? { ...source, label: from!.label } : source)
+              : [{ label: from!.label, url: fromUrl, fields: ["Name"] }, ...personSources]
+            : personSources;
+          const sourceLine = cardSourceLine(
+            from && !fromUrl && !cited.some(source => customerSourceUrl(source.url))
+              ? [{ label: from.label, url: null, fields: [] }]
+              : cited,
+          );
+          // A bare number on the person record came with that record.
+          const personOrigins = [...(mergedPerson.sources || []), ...(mergedPerson.contact_sources || [])];
+          const notes = roleNotes(mergedPerson.role_evidence, sourceLine.linked);
           const confidence = typeof mergedPerson.confidence === "number" ? mergedPerson.confidence : undefined;
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
@@ -825,26 +880,6 @@ export function DetailPanelContacts({
                   </div>
                   {role.listedAs && <p className="text-[10.5px] text-gray-500">Listed as: {role.listedAs}</p>}
                   {role.note && <p className="mt-0.5 text-[10.5px] text-amber-800">{role.note}</p>}
-                  {from && <p className="mt-0.5 truncate text-[10.5px] text-gray-500"><FromSource from={from} /></p>}
-
-                  {!!mergedPerson.role_evidence?.length && (
-                    <div className="mt-1 space-y-1 text-[10.5px] text-gray-500">
-                      {mergedPerson.role_evidence.filter(claim =>
-                        !claim.sources.some(source => source.url)
-                        || /rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(claim.status)
-                      ).map((claim, index) => (
-                        <div key={index}>
-                          <span className="font-medium">{contactRolePresentation(claim.roles).label || "Role not recorded"}</span>
-                          <span> · {claim.source_kind === "filing" ? "Filing" : claim.source_kind === "web" ? "Web" : "Source"}</span>
-                          {!claim.sources.length && <span> · supporting record not linked</span>}
-                          {/rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(claim.status) && <span> · Role needs review</span>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {!mergedPerson.attribution_sources?.length && (
-                    <p className="mt-0.5 text-[10.5px] text-gray-500">Name source not recorded</p>
-                  )}
 
                   {/* Contact grid — only when loading or actual contact found */}
                   {(isLoading || hasDirectContact) && (
@@ -856,28 +891,39 @@ export function DetailPanelContacts({
                         </>
                       ) : (
                         <>
-                          {personContacts.map(contact => (
-                            <div key={`${contact.kind}-${contact.value}`} className="min-w-0">
-                              <a href={contact.kind === "phone" ? `tel:${formatPhoneForTel(contact.value)}` : `mailto:${contact.value}`}
-                                className="block truncate text-blue-600 hover:underline">
-                                {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
-                              </a>
-                              <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" parts={contactLineParts({
-                                kind: contact.kind,
-                                value: contact.value,
-                                roles: [...(mergedPerson.roles || []), mergedPerson.role || "", ...contact.roles].filter(Boolean),
-                                contactTypes: [mergedPerson.contact_type || "", ...(contact.contactTypes || [])].filter(Boolean),
-                                contactRole: contact.contactRole ?? lineRoles.get(`${contact.kind}:${contactKey(contact.kind, contact.value)}`),
-                                names: [person.name, ...contact.names],
-                                sources: contact.sources,
-                                // A bare number on the person record came with that record.
-                                origins: contact.sources.length || contact.origins?.length ? contact.origins
-                                  : [...(mergedPerson.sources || []), ...(mergedPerson.contact_sources || [])],
-                                ownerNames: quality.ownerNames,
-                                website,
-                              })} />
-                            </div>
-                          ))}
+                          {personContacts.map(contact => {
+                            const parts = contactLineParts({
+                              kind: contact.kind,
+                              value: contact.value,
+                              roles: [...(mergedPerson.roles || []), mergedPerson.role || "", ...contact.roles].filter(Boolean),
+                              contactTypes: [mergedPerson.contact_type || "", ...(contact.contactTypes || [])].filter(Boolean),
+                              contactRole: contact.contactRole ?? lineRoles.get(`${contact.kind}:${contactKey(contact.kind, contact.value)}`),
+                              names: [person.name, ...contact.names],
+                              sources: contact.sources,
+                              origins: contact.sources.length || contact.origins?.length ? contact.origins : personOrigins,
+                              ownerNames: quality.ownerNames,
+                              website,
+                            });
+                            // The card's source line already cites every recorded page. The
+                            // caption names a source only when the channel's own record differs
+                            // from the person's: a labelled channel with its own provenance, or a
+                            // bare origin that is not the person's.
+                            const lineSourceUrl = customerSourceUrl(parts.sourceUrl);
+                            const ownOrigin = lineSourceUrl
+                              ? !sourceLine.sources.some(source => source.url === lineSourceUrl)
+                              : !contact.sources.length && Boolean(contact.origins?.length)
+                                && parts.source !== plainContactSource([], personOrigins, website);
+                            return (
+                              <div key={`${contact.kind}-${contact.value}`} className="min-w-0">
+                                <a href={contact.kind === "phone" ? `tel:${formatPhoneForTel(contact.value)}` : `mailto:${contact.value}`}
+                                  className="block truncate text-blue-600 hover:underline">
+                                  {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
+                                </a>
+                                <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" showSource={ownOrigin}
+                                  from={lineSourceUrl && parts.source ? { label: String(parts.source), url: lineSourceUrl } : null} parts={parts} />
+                              </div>
+                            );
+                          })}
                           {hasConfidenceValue && (
                             <span
                               className={cn(
@@ -895,16 +941,14 @@ export function DetailPanelContacts({
                     </div>
                   )}
 
-                  {personSources.filter(source => !from?.url || source.url !== from.url).length > 0 && (
-                    <div className="mt-1 space-y-0.5 text-[10.5px] text-gray-500">
-                      {personSources.filter(source => !from?.url || source.url !== from.url).map((source, index) => (
-                        <div key={`${source.url || source.label}-${index}`} className="flex min-w-0 gap-1">
-                          <span className="shrink-0">{source.fields.join(" · ")}:</span>
-                          {source.url ? (
-                            <a href={source.url} target="_blank" rel="noopener noreferrer"
-                              className="truncate underline underline-offset-2">{source.label}</a>
-                          ) : <span className="truncate">{source.label}</span>}
-                        </div>
+                  <SourceLine line={sourceLine} className="mt-1" />
+                  {notes.length > 0 && (
+                    <div className="mt-0.5 space-y-0.5 text-[10.5px] text-gray-500">
+                      {notes.map(note => (
+                        <p key={`${note.kind}:${note.label}`}>
+                          <span className="font-medium">{note.label}</span>
+                          {note.kind === "review" ? " · role needs review" : " · no linked record"}
+                        </p>
                       ))}
                     </div>
                   )}

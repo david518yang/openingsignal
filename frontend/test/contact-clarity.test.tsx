@@ -17,8 +17,9 @@ function render(phone_numbers: unknown[], people: Person[] = []) {
 
 test("directory number has usable provenance without an unknown-role label", () => {
   const html = render([{number:"9175017567", source_url:"https://business.glaaacc.org/list/member/love-notes-1160", source_title:"Love Notes Coffee, LLC dba Love Notes Coffee & Wine"}]);
-  assert.match(html, /Phone · contact type not confirmed<span[^>]*> · Source: Public web/);
-  assert.match(html, /Business directory/);
+  // One caption: the plain source word, linked to the directory page itself.
+  assert.match(html, /Phone · contact type not confirmed<span[^>]*> · Source: <a href="https:\/\/business.glaaacc.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?Public web<\/a>/);
+  assert.equal((html.match(/love-notes-1160/g) || []).length, 1, "the directory page is cited once");
   assert.match(html, /tel:\+19175017567/);
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
   assert.match(html, /Contact type not confirmed<\/p>/);
@@ -56,7 +57,8 @@ test("specific operator roles render before clearly qualified project contacts",
   assert.match(html, /City planner/);
   assert.match(html, /Operator relationship not confirmed/);
   assert.match(html, /Project &amp; filing contacts/);
-  assert.match(html, /Name:<\/span><a href="https:\/\/whatnow.com\/story"/);
+  assert.match(html, /Source: <a href="https:\/\/whatnow.com\/story"/);
+  assert.equal((html.match(/whatnow\.com\/story/g) || []).length, 1, "one article is cited once per card");
 });
 
 test("display changes do not reveal another user's provider lookup", () => {
@@ -94,7 +96,7 @@ test("organization contacts render provenance without person enrichment while hu
   assert.match(organization, /aria-label="Organization contact"/);
   assert.match(organization, /Picchi Boka Restaurant Group/);
   assert.match(organization, /Organization/);
-  assert.match(organization, /Name:<\/span><a href="https:\/\/city.gov\/permit\/123"/);
+  assert.match(organization, /Source: <a href="https:\/\/city.gov\/permit\/123"/);
   assert.doesNotMatch(organization, />Enrich</);
 
   const person = render([], [{
@@ -103,7 +105,7 @@ test("organization contacts render provenance without person enrichment while hu
     attribution_sources: [{ label: "State license", url: "https://state.gov/license/456" }],
   }]);
   assert.match(person, /aria-label="Person contact"/);
-  assert.match(person, /Name:<\/span><a href="https:\/\/state.gov\/license\/456"/);
+  assert.match(person, /Source: <a href="https:\/\/state.gov\/license\/456"/);
   assert.match(person, />Enrich</);
 });
 
@@ -133,5 +135,9 @@ test("an identified owner's phone reads as the owner's, with its source", () => 
   const owner = {name: "Maria Garcia", role: "owner", source: "ca_sos", source_url: "https://bizfileonline.sos.ca.gov/search/business/1", phone_numbers: [phone]};
   const html = render([phone], [owner as Person]);
   assert.match(html, /Owner identified: Maria Garcia · Source: Secretary of State filing/);
-  assert.match(html, /Owner phone<span[^>]*> · Source: Secretary of State filing/);
+  // The phone row names the recipient; the card's one source line carries the filing.
+  assert.match(html, /Owner phone<\/span>/);
+  assert.doesNotMatch(html, /Owner phone<span[^>]*> · Source/);
+  assert.match(html, /Source: <span>CA Secretary of State<\/span><span[^>]*>\(no record link\)/);
+  assert.equal((html.match(/Secretary of State/g) || []).length, 2, "status line and card cite the filing once each");
 });
