@@ -189,3 +189,28 @@ test("exact filing records and PDFs remain usable without inventing owner roles"
   }
   assert.equal(contactQuality({people:[{name:"Sadeq Alaqel",role:"Owner",source:"press_coverage",source_url:"https://whatnow.com/orange-county/restaurants/sanaa-cafe/"}]}).ownerIdentified,true);
 });
+
+
+test("reviewed Loco operator homepage identifies the brand founder/owner without a local-opening claim", () => {
+ const person = {name:"Anabelle Lockwood", role:"Founder / Owner", roles:["Founder / Owner"],
+   owner_verified:true, role_verified:true, location_scope:"brand_group", is_outreach_contact:true,
+   source_url:"https://thelocolemon.godaddysites.com/", source:"manual_audit:named_coverage_20261005",
+   role_evidence:[{roles:["Founder / Owner"], source_kind:"web", status:"supported", sources:[{
+     url:"https://thelocolemon.godaddysites.com/", label:"The Loco Lemon operator website — checked October 5, 2026",
+   }]}],
+ };
+ for (const role of ["Founder / Owner", "Owner", "Founder"]) {
+   const quality=contactQuality({people:[{...person,role,roles:[role],role_evidence:[{...person.role_evidence[0],roles:[role]}]}],latest_official_filing_date:"2026-09-29"});
+   assert.equal(quality.ownerIdentified,true);
+   assert.equal(quality.ownerFromFiling,false);
+   assert.match(leadContactStatus(quality).text,/^Brand owner identified: Anabelle Lockwood/);
+   assert.equal(quality.hasPhoneEmail,false);
+ }
+ const legacy={...person,role_evidence:undefined,attribution_sources:[{url:person.source_url,label:"The Loco Lemon operator website",role:"Founder / Owner"}]};
+ assert.match(leadContactStatus(contactQuality({people:[legacy]})).text,/^Brand owner identified: Anabelle Lockwood/);
+ for (const limit of [{role_verified:false},{owner_verified:false},{location_scope:"other_location"},{is_outreach_contact:false},{role:"Former owner",roles:["Former owner"]}]) {
+   assert.equal(contactQuality({people:[{...person,...limit}]}).ownerIdentified,false);
+ }
+ const unrelatedHomepage={...person,role_evidence:[{...person.role_evidence[0],sources:[{url:"https://example.com/",label:"Public web"}]}]};
+ assert.equal(contactQuality({people:[unrelatedHomepage]}).ownerIdentified,false);
+});
