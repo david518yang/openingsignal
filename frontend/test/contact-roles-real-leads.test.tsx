@@ -54,10 +54,10 @@ test("1428 W Glenoaks: the landlord and the design firm are on file, labelled, s
   assert.doesNotMatch(after, /\bEnrich\b/);
 });
 
-test("the old Rambla Sushi address: an unprovable Maps number reads Unverified, not Business", () => {
+test("the old Rambla Sushi address: an unprovable Maps number reads as a plain phone, not Business", () => {
   assert.match(text(contacts(served("ezo_omakase_rambla", "stored"))), /Business phone · Source: Google Maps/);
   const after = text(contacts(served("ezo_omakase_rambla", "labelled")));
-  assert.match(after, /Unverified phone · Source: Google Maps/);
+  assert.match(after, /Phone · Source: Google Maps/);
   assert.doesNotMatch(after, /Business phone/);
 });
 

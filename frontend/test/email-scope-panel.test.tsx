@@ -39,7 +39,7 @@ test("actual unflagged Loveland mailbox remains a business email with its origin
 test("unverified metadata qualifies the role without hiding an otherwise usable inbox",()=>{
  const html=render([{...inbox,verification_status:"unverified"}]);
  assert.match(html,/mailto:castlerock@ramirezhg.com/);
- assert.match(html,/role not verified/);
+ assert.doesNotMatch(html,/Business email|Unverified|role not verified/);
  assert.match(html,/Contact type not confirmed/);
 });
 

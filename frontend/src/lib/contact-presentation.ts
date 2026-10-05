@@ -22,14 +22,17 @@ export function contactRoleQualification(roles: string[], context: ContactRoleCo
   const brandScope = /\b(brand|group|corporate)[ /-]*(?:level|scope)|\bbrand\/group\b/i.test(roleText)
     || /\b(brand|group|corporate)\b/i.test([context.role_scope, context.location_scope].join(" ").replace(/_/g, " "));
   const unconfirmed = uncertainRole.test(roleText) || /\b(?:ownership|owner|role|relationship)\s+(?:is\s+)?(?:unconfirmed|not (?:independently )?(?:confirmed|verified|implied|established))\b/i.test(text);
-  // A reviewed owner/founder can be verified for the brand without proving
-  // that a particular door is operating. Keep the brand qualifier visible.
-  const verifiedBrandPrincipal = brandScope && context.role_verified === true
-    && context.owner_verified === true && !historical && !unconfirmed
+  // A reviewed owner/founder is the owner, including one verified for the
+  // brand rather than a particular door. No scope caveats for them.
+  const reviewedOwner = context.role_verified === true && context.owner_verified === true
+    && !historical && !unconfirmed
     && !externalRole.test(roleText) && /\b(owner|founder|operator|proprietor)\b/i.test(roleText);
-  const qualified = context.role_verified === false || historical || (brandScope && !verifiedBrandPrincipal) || unconfirmed;
-  const note = [historical ? "Historical role" : "", brandScope ? "Brand/group scope" : "", qualified ? "Current location role unconfirmed" : ""].filter(Boolean).join(" · ");
-  return { qualified, historical, brandScope, note };
+  const qualified = context.role_verified === false || historical || (brandScope && !reviewedOwner) || unconfirmed;
+  const note = reviewedOwner ? ""
+    : [historical ? "Historical role" : "", brandScope ? "Brand/group scope" : "", qualified ? "Current location role unconfirmed" : ""].filter(Boolean).join(" · ");
+  // What the contact card says: stated limits only, never "unconfirmed" hedges.
+  const displayNote = [historical ? "Historical role" : "", brandScope && !reviewedOwner ? "Brand-level role" : ""].filter(Boolean).join(" · ");
+  return { qualified, historical, brandScope, reviewedOwner, note, displayNote };
 }
 
 /** Role labels describe the evidence; they never infer ownership from a filing. */
@@ -77,6 +80,15 @@ export function contactChannelLabel(kind: "phone" | "email", sources: ContactSou
   return sources.length ? `${kind === "phone" ? "Phone" : "Email"} available` : `${kind === "phone" ? "Number" : "Email"} · source not recorded`;
 }
 
+function siteHost(url: string | null | undefined): string | null {
+  try { return url ? new URL(url).hostname.replace(/^www\./, "") : null; } catch { return null; }
+}
+
+/**
+ * The words for a cited source. A government record keeps its record title and
+ * Google Maps its name; any other linked page is just its site ("thelocolemon.com"),
+ * not a page title or a generic "Public web".
+ */
 export function contactSourceLabel(source: ContactSource): string {
   try {
     const url = source.url ? new URL(source.url) : null;
@@ -85,18 +97,17 @@ export function contactSourceLabel(source: ContactSource): string {
     }
   } catch { /* preserve the recorded source below */ }
   const kind = sourceKind(source);
-  if (kind === "directory") return "Business directory";
   if (kind === "Google Maps") return "Google Maps";
-  if (/^(official website|business website|website)$/i.test(source.label.trim())) {
-    try { if (source.url) return new URL(source.url).hostname.replace(/^www\./, ""); } catch { /* neutral fallback */ }
-    return "Website source not verified";
-  }
-
-  // Long legal entity titles describe the subject, not the provenance.
-  if (/\b(llc|inc\.?|dba)\b/i.test(source.label) && source.url) {
-    try { return new URL(source.url).hostname.replace(/^www\./, ""); } catch { /* preserve label */ }
-  }
+  const host = siteHost(source.url);
+  if (host && kind !== "public record") return host;
+  if (kind === "directory") return "Business directory";
+  if (/^(official website|business website|website)$/i.test(source.label.trim())) return "Website source not verified";
   return source.label;
+}
+
+/** A generic source word ("Public web", "Web search") names its site when one is linked. */
+export function sourceWord(label: string, url?: string | null): string {
+  return /^(public web|web search)$/i.test(label.trim()) ? siteHost(url) ?? label : label;
 }
 
 export type PlainContactSource =

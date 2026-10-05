@@ -21,7 +21,7 @@ import {
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
-import { contactRolePresentation, contactSourceLabel, plainContactSource } from "@/lib/contact-presentation";
+import { contactRolePresentation, contactSourceLabel, plainContactSource, sourceWord } from "@/lib/contact-presentation";
 import { attributeContacts, contactKey, type ContactSource } from "@/lib/contact-attribution";
 import { customerSourceUrl, personDisplaySources } from "@/lib/customer-source-links";
 import { cardSourceLine, roleNotes, type CardSourceLine } from "@/lib/contact-card-facts";
@@ -288,7 +288,7 @@ function ContactLineCaption({ parts, from, className, showSource = true }: {
       {showSource && (
         <span className="font-normal text-gray-500">
           {" · "}
-          {from ? <FromSource from={from} /> : parts.source ? `Source: ${parts.source}` : "Source not recorded"}
+          {from ? <FromSource from={from} /> : parts.source ? `Source: ${sourceWord(String(parts.source), parts.sourceUrl)}` : "Source not recorded"}
         </span>
       )}
     </span>
@@ -296,9 +296,8 @@ function ContactLineCaption({ parts, from, className, showSource = true }: {
 }
 
 /**
- * The card's one citation line. Each source page appears once with its favicon;
- * a field name is added only when sources support different facts. Label-only
- * provenance says it has no link rather than pretending to be one.
+ * The card's one citation line: each source page once, with its favicon and
+ * site name. Label-only provenance shows as plain text.
  */
 function SourceLine({ line, className }: { line: CardSourceLine; className?: string }) {
   if (!line.sources.length) {
@@ -307,19 +306,15 @@ function SourceLine({ line, className }: { line: CardSourceLine; className?: str
   return (
     <p className={cn("min-w-0 text-[10.5px] text-gray-500", className)}>
       {line.sources.length > 1 ? "Sources: " : "Source: "}
-      {line.sources.map((source, index) => {
-        const fields = line.showFields && source.fields.length ? ` · ${source.fields.join(" · ")}` : "";
-        return (
-          <React.Fragment key={`${source.url || source.label}-${index}`}>
-            {index > 0 && <span className="mx-1 text-gray-300">|</span>}
-            {source.url ? (
-              <a href={source.url} target="_blank" rel="noopener noreferrer"
-                className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={source.url} />{source.label}{fields}</a>
-            ) : <span>{source.label}{fields}</span>}
-          </React.Fragment>
-        );
-      })}
-      {!line.linked && <span className="ml-1">(no record link)</span>}
+      {line.sources.map((source, index) => (
+        <React.Fragment key={`${source.url || source.label}-${index}`}>
+          {index > 0 && <span className="mx-1 text-gray-300">|</span>}
+          {source.url ? (
+            <a href={source.url} target="_blank" rel="noopener noreferrer"
+              className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={source.url} />{source.label}</a>
+          ) : <span>{source.label}</span>}
+        </React.Fragment>
+      ))}
     </p>
   );
 }
@@ -875,9 +870,11 @@ export function DetailPanelContacts({
                     )}
                   </div>
                   {/* Keep evidence limits with the role; omit personal mailing addresses. */}
-                  <div className={cn("mt-0.5 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
-                    {role.label}
-                  </div>
+                  {role.label && (
+                    <div className={cn("mt-0.5 text-[11px] font-medium", role.external ? "text-amber-800" : "text-gray-700")}>
+                      {role.label}
+                    </div>
+                  )}
                   {role.listedAs && <p className="text-[10.5px] text-gray-500">Listed as: {role.listedAs}</p>}
                   {role.note && <p className="mt-0.5 text-[10.5px] text-amber-800">{role.note}</p>}
 
@@ -920,7 +917,7 @@ export function DetailPanelContacts({
                                   {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
                                 </a>
                                 <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" showSource={ownOrigin}
-                                  from={lineSourceUrl && parts.source ? { label: String(parts.source), url: lineSourceUrl } : null} parts={parts} />
+                                  from={lineSourceUrl && parts.source ? { label: sourceWord(String(parts.source), lineSourceUrl), url: lineSourceUrl } : null} parts={parts} />
                               </div>
                             );
                           })}

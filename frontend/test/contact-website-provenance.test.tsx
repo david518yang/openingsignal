@@ -71,7 +71,7 @@ test("directory provenance still wins over a matching website label", () => {
   };
   assert.match(wrap(<RestaurantCardCompact restaurant={directory} />), /Number from directory/);
   const detail = wrap(<DetailPanelContacts restaurant={directory} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
-  assert.match(detail, /Phone · contact type not confirmed<span[^>]*> · Source: <a href="https:\/\/business\.glaaacc\.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?Public web/);
+  assert.match(detail, /Phone<span[^>]*> · Source: <a href="https:\/\/business\.glaaacc\.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?business\.glaaacc\.org<\/a>/);
   assert.doesNotMatch(detail, /Business website|Business phone/);
 });
 
@@ -93,7 +93,7 @@ test("official_website channel aliases need the selected accepted operator URL",
   const card = wrap(<RestaurantCardCompact restaurant={rejected} />);
   const detail = wrap(<DetailPanelContacts restaurant={rejected} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(card, /Phone available/);
-  assert.match(detail, /Phone · contact type not confirmed<span[^>]*> · Source: <a href="https:\/\/originalchopshop\.com[^"]*"[^>]*>(?:<img[^>]*>)?Public web/);
+  assert.match(detail, /Phone<span[^>]*> · Source: <a href="https:\/\/originalchopshop\.com[^"]*"[^>]*>(?:<img[^>]*>)?originalchopshop\.com<\/a>/);
   assert.doesNotMatch(card, /Number from website/);
   assert.doesNotMatch(detail, /Business website/);
 });

@@ -162,7 +162,7 @@ export function contactRoleLabel(role: Pick<ContactRole, "roleClass">): string {
 
 /**
  * Title for a phone or email: "Owner phone", "Business email", "Shared/expediter
- * line", "Unverified phone". A line on several unrelated leads
+ * line", or plain "Phone" when the recipient is not settled. A line on several unrelated leads
  * (`role_basis = shared_line`) is said to be shared, whatever its class.
  */
 export function contactChannelRoleTitle(role: Pick<ContactRole, "roleClass" | "basis">, kind: "phone" | "email"): string {
@@ -170,7 +170,7 @@ export function contactChannelRoleTitle(role: Pick<ContactRole, "roleClass" | "b
   if (role.roleClass === "expediter" || (role.basis === "shared_line" && role.roleClass !== "business_line"))
     return kind === "phone" ? "Shared/expediter line" : "Shared/expediter email";
   if (role.basis === "shared_line") return kind === "phone" ? "Shared line (several businesses)" : "Shared email (several businesses)";
-  if (role.roleClass === "unknown") return `Unverified ${noun}`;
+  if (role.roleClass === "unknown") return kind === "phone" ? "Phone" : "Email";
   if (role.roleClass === "prior_tenant") return `Prior tenant / other business ${noun}`;
   return `${PERSON_LABELS[role.roleClass]} ${noun}`;
 }
@@ -183,11 +183,9 @@ export type ContactFrom = { label: string; url: string | null };
  */
 export function contactFrom(provenance: ContactProvenance | null, fallback?: ContactFrom | null): ContactFrom | null {
   if (provenance) {
-    const label = provenance.sourceLabel && provenance.sourceLabel !== "Public web"
-      ? provenance.sourceLabel
-      : provenance.url
-        ? hostLabel(provenance.url)
-        : provenance.sourceLabel;
+    // A generic web word names the site it links to.
+    const generic = !provenance.sourceLabel || /^(public web|web search)$/i.test(provenance.sourceLabel.trim());
+    const label = (generic && provenance.url ? hostLabel(provenance.url) : null) ?? provenance.sourceLabel;
     if (label) return { label, url: provenance.url ?? fallback?.url ?? null };
   }
   return fallback ?? null;

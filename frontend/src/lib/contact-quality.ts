@@ -1,5 +1,5 @@
 import { customerSourceUrl } from "@/lib/customer-source-links";
-import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource, type ContactRoleContext } from "@/lib/contact-presentation";
+import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource, sourceWord, type ContactRoleContext } from "@/lib/contact-presentation";
 import { attributeContacts, isHeldContact } from "@/lib/contact-attribution";
 import { contactLineParts } from "@/lib/contact-type";
 import { selectLeadPhone, selectedPhoneLabel, verifiedLeadWebsites } from "@/lib/lead-phone-selection";
@@ -98,7 +98,10 @@ function ownerSource(person: NormalizedPersonContact, websites: string[]): strin
     ).find(Boolean);
     if (href) return new URL(href).hostname.replace(/^www\./, "");
   }
-  return source;
+  // Any other generic web word names the site it links to.
+  const linked = [...(claim?.sources || []), ...(person.attribution_sources || [])]
+    .map(citation => customerSourceUrl(citation.url)).find(Boolean) ?? customerSourceUrl(person.source_url);
+  return source && sourceWord(source, linked);
 }
 
 const WEB_RESEARCH = /agentic|web[ _]?research|web[ _]?search|serper|gemini|contact[ _]?enrichment|web[ _]?presence/i;
@@ -184,10 +187,8 @@ export function contactQuality(input: Input) {
   const selectedLabel = selectedPhoneLabel(selectLeadPhone(input, people));
   const channelLabel = selectedLabel ?? (channels.length ? contactChannelLabel(channels[0].kind, channels[0].sources, input.verified_website_url) : "Contact details available");
   return { hasContact: supportedPeople.length > 0 || organizations.length > 0 || hasDirect, hasPhoneEmail: hasDirect, filingContact, ownerIdentified: owners.length > 0 || ownerFromFiling, ownerFromFiling,
-    owner: leadOwner ? { name: leadOwner.name, source: ownerSource(leadOwner, verifiedLeadWebsites(input)), linked: true, recordLink: true, brandScope: contactRoleQualification([...(leadOwner.roles || []), leadOwner.role || ""], leadOwner).brandScope }
-      : listedOwner ? { name: listedOwner.name, source: ownerSource(listedOwner, verifiedLeadWebsites(input)), linked: false, brandScope: contactRoleQualification([...(listedOwner.roles || []), listedOwner.role || ""], listedOwner).brandScope,
-        recordLink: Boolean(listedOwner.source_url || listedOwner.attribution_sources?.some(source => source.url)
-          || listedOwner.role_evidence?.some(claim => claim.sources.some(source => source.url))) } : null,
+    owner: leadOwner ? { name: leadOwner.name, source: ownerSource(leadOwner, verifiedLeadWebsites(input)), linked: true }
+      : listedOwner ? { name: listedOwner.name, source: ownerSource(listedOwner, verifiedLeadWebsites(input)), linked: false } : null,
     ownerNames: [...owners, ...listedOwners].map(p => p.name),
     filingOnRecord: hasFilingOnRecord(input, people),
     hasOperatorChannel, hasUnconfirmedChannel, hasFilingChannel,
@@ -207,9 +208,9 @@ export function contactQuality(input: Input) {
  */
 export function leadContactStatus(quality: ReturnType<typeof contactQuality>): { text: string; tone: string } {
   if (quality.owner) {
-    const { name, source, linked, recordLink, brandScope } = quality.owner;
-    const where = source ? `Source: ${source}${recordLink ? "" : " (no record link)"}` : "Source not recorded";
-    return { text: `${brandScope ? (linked ? "Brand owner identified" : "Brand owner listed") : (linked ? "Owner identified" : "Owner listed")}: ${name} · ${where}`, tone: "text-emerald-700" };
+    const { name, source, linked } = quality.owner;
+    const where = source ? `Source: ${source}` : "Source not recorded";
+    return { text: `${linked ? "Owner identified" : "Owner listed"}: ${name} · ${where}`, tone: "text-emerald-700" };
   }
   if (quality.label === "Named contact identified") {
     return { text: quality.label, tone: "text-sky-700" };
