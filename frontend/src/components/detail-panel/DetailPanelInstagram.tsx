@@ -2,6 +2,7 @@
 
 import type { LeadPhoto, Restaurant } from "@/lib/api";
 import { resolveLeadInstagram } from "@/lib/web-presence-resolved";
+import { instagramVerification } from "@/lib/instagram-verification";
 
 interface DetailPanelInstagramProps {
   restaurant: Restaurant;
@@ -23,6 +24,9 @@ export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPan
   if (!account) return null;
   const handle = account.handle.replace(/^@/, "");
   const profileUrl = account.url;
+  // Without a column handle the account is a web-search candidate: shown, but
+  // labelled unless an Instagram evidence row verified it.
+  const unverified = !instagramVerification(restaurant).isVerified(handle);
 
   const photos = (restaurant.photos ?? []).filter(
     (photo): photo is LeadPhoto =>
@@ -53,6 +57,14 @@ export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPan
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-white drop-shadow-sm">
             @{handle}
           </span>
+          {unverified && (
+            <span
+              className="flex-shrink-0 rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+              title="Not confirmed as this restaurant's Instagram account"
+            >
+              Unverified
+            </span>
+          )}
           <span className="flex-shrink-0 text-[11px] font-medium text-white/95">
             Open profile ↗
           </span>

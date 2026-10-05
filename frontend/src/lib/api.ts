@@ -152,6 +152,8 @@ export interface Restaurant {
   /** Every accepted, same-location operator site; a contact page may live on a second domain. */
   verified_website_urls?: string[] | null;
   people?: unknown;
+  /** People held from outreach (architect, landlord, agent service, prior tenant), shown apart from `people`. */
+  held_people?: unknown;
   reasoning?: string | null;
   created_at?: string;
   updated_at?: string;
@@ -680,6 +682,15 @@ export interface ContactEnrichmentResult {
   verified?: boolean;
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source";
+  /**
+   * "verified": the people-search hit corroborated the lead (address, filing
+   * or city/state). "unverified_possible_match": it did not — the phone/email
+   * is somebody with this name, not necessarily the lead's owner.
+   */
+  match_status?: "verified" | "unverified_possible_match" | null;
+  match_basis?: string[];
+  match_reasons?: string[];
+  match_provider?: string | null;
 }
 
 export class LookupLimitError extends Error {

@@ -2,6 +2,13 @@ import { formatContactProvenance, normalizePhoneNumbers, normalizeOutreachEmails
 import { contactSourceUrl, type ContactSource } from "@/lib/contact-attribution";
 import type { ContactRoleContext } from "@/lib/contact-presentation";
 import { isLikelyEntityName } from "@/lib/entity-detection";
+import {
+  readContactMatchProvenance,
+  readUnverifiedPossibleMatch,
+  type ContactMatchProvenance,
+  type UnverifiedPossibleMatch,
+} from "@/lib/people-search-match";
+import { contactRoleFields, type ContactRoleClass } from "@/lib/contact-roles";
 
 export const UNKNOWN_PERSON_NAME = "Unknown Person";
 
@@ -55,6 +62,15 @@ export interface NormalizedPersonContact extends ContactRoleContext {
   contact_type?: string | null;
   location_scope?: string | null;
   is_outreach_contact?: boolean;
+  contact_match?: ContactMatchProvenance;
+  unverified_possible_match?: UnverifiedPossibleMatch;
+  /** Backend role label (contact_roles.label_lead_contacts); absent on older rows. */
+  role_class?: ContactRoleClass;
+  role_confidence?: number;
+  role_basis?: string;
+  /** Keys the backend filled from its own label ("role", "contact_type"). */
+  role_filled?: string[];
+  provenance?: Record<string, unknown>;
 }
 
 interface NormalizePersonContactOptions {
@@ -478,6 +494,13 @@ export function normalizePersonContact(
     contact_updated_at: compactString(raw.contact_updated_at) || normalizedAt,
     contact_type: compactString(raw.contact_type) || null,
     is_outreach_contact: raw.is_outreach_contact !== false,
+    ...contactRoleFields(raw),
+    ...(readContactMatchProvenance(raw.contact_match)
+      ? { contact_match: readContactMatchProvenance(raw.contact_match) }
+      : {}),
+    ...(readUnverifiedPossibleMatch(raw.unverified_possible_match)
+      ? { unverified_possible_match: readUnverifiedPossibleMatch(raw.unverified_possible_match) }
+      : {}),
   };
 }
 
@@ -601,6 +624,7 @@ function mergeContact(
     raw_name: current.raw_name || candidate.raw_name || null,
     normalization_warnings: warnings.length ? warnings : undefined,
     contact_updated_at: candidate.contact_updated_at || current.contact_updated_at,
+    ...(current.role_class ? contactRoleFields(current as unknown as Record<string, unknown>) : contactRoleFields(candidate as unknown as Record<string, unknown>)),
   };
 }
 
@@ -617,14 +641,44 @@ export function mergePersonContacts(
   return Array.from(merged.values());
 }
 
+/**
+ * People the backend held from outreach (`is_outreach_contact=false`): the
+ * architect who filed the plans, the landlord on the permit, the agent
+ * service, the prior tenant. They are not ways to reach the owner, but a rep
+ * still needs to see who they are and why they are not the owner, so they are
+ * returned separately instead of vanishing. Never merged into the outreach list.
+ */
+export function collectHeldPersonContacts(restaurant: { people?: unknown }): NormalizedPersonContact[] {
+  const outreach = new Set<string>();
+  const held: NormalizedPersonContact[] = [];
+  for (const raw of safeJsonArray(restaurant.people)) {
+    const contacts = normalizePersonContactCandidates(raw, { source: "people" });
+    if (raw.is_outreach_contact !== false) {
+      for (const contact of contacts) outreach.add(contactKey(contact));
+      continue;
+    }
+    held.push(...contacts.map(contact => ({ ...contact, is_outreach_contact: false })));
+  }
+  // An identity that is also stored as an outreach entry is shown there only.
+  return mergePersonContacts(held.filter(contact => !outreach.has(contactKey(contact))))
+    .map(contact => ({ ...contact, is_outreach_contact: false }));
+}
+
 export function collectNormalizedPersonContacts(restaurant: {
   people?: unknown;
+  /** Already-normalized held people (detail API); keeps them from re-entering via a channel's person_name. */
+  held_people?: unknown;
   emails?: unknown;
   phone_numbers?: unknown;
   evidence?: unknown;
 }): NormalizedPersonContact[] {
   const seeds: ContactSeed[] = [];
   const heldIdentities = new Set<string>();
+  for (const raw of safeJsonArray(restaurant.held_people)) {
+    for (const contact of normalizePersonContactCandidates(raw, { source: "people" })) {
+      heldIdentities.add(contactKey(contact));
+    }
+  }
   for (const raw of safeJsonArray(restaurant.people)) {
     if (raw.is_outreach_contact === false) {
       for (const contact of normalizePersonContactCandidates(raw, { source: "people" })) {

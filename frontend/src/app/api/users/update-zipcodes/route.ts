@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
-import { resolveZipLimit } from "@/lib/zip-limits";
+import { checkZipCap, resolveZipLimitPolicy } from "@/lib/zip-limits";
 
 interface ExistingProfileRow {
   email: string | null;
@@ -8,6 +8,7 @@ interface ExistingProfileRow {
   team_id: string | null;
   subscription_status: string | null;
   unlimited_zipcodes: boolean | null;
+  zipcodes: string[] | null;
   total_zips: string[] | null;
 }
 
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
     let { data: existingProfile, error: fetchError } = await supabase
       .from("profiles")
       .select(
-        "email, tier, team_id, subscription_status, unlimited_zipcodes, total_zips"
+        "email, tier, team_id, subscription_status, unlimited_zipcodes, zipcodes, total_zips"
       )
       .eq("user_id", user.id)
       .maybeSingle();
@@ -97,7 +98,9 @@ export async function POST(req: NextRequest) {
       totalZipsColumnExists = false;
       const fallback = await supabase
         .from("profiles")
-        .select("email, tier, team_id, subscription_status, unlimited_zipcodes")
+        .select(
+          "email, tier, team_id, subscription_status, unlimited_zipcodes, zipcodes"
+        )
         .eq("user_id", user.id)
         .maybeSingle();
       existingProfile = fallback.data as typeof existingProfile;
@@ -115,7 +118,7 @@ export async function POST(req: NextRequest) {
     // Use existing email or auth user email, but don't set null
     const existing = existingProfile as ExistingProfileRow | null;
     const email = user.email || existing?.email || null;
-    const zipLimit = resolveZipLimit({
+    const { limit: zipLimit, basis: zipLimitBasis } = resolveZipLimitPolicy({
       tier: existing?.tier,
       hasTeam: Boolean(existing?.team_id),
       subscriptionStatus: existing?.subscription_status,
@@ -123,21 +126,32 @@ export async function POST(req: NextRequest) {
       unlimitedZipcodes: existing?.unlimited_zipcodes,
     });
 
-    // Lifetime unique ZIP tracking: every unique ZIP the user has ever added
-    // counts toward the tier limit. Editing/removing the active list is free —
-    // only NEW unique ZIPs grow the lifetime set.
-    const priorTotalZips = normalizeZipcodes(existing?.total_zips);
-    const totalZipsSet = new Set(priorTotalZips);
-    for (const zip of zipcodes) totalZipsSet.add(zip);
-    const totalZips = Array.from(totalZipsSet);
+    // total_zips keeps the lifetime set of unique ZIPs (prior lifetime ∪
+    // currently held ∪ this request) for every account. Whether the cap is
+    // counted against that lifetime set (Pro/Basic/trial) or only against the
+    // ZIPs held at once (Max) depends on the tier — see ZIP_LIMIT_BASIS. A
+    // save is only refused when it grows the counted set past the cap, so
+    // removing ZIPs always works.
+    const cap = checkZipCap({
+      limit: zipLimit,
+      basis: zipLimitBasis,
+      currentZips: normalizeZipcodes(existing?.zipcodes),
+      priorTotalZips: normalizeZipcodes(existing?.total_zips),
+      requestedZips: zipcodes,
+    });
+    const totalZips = cap.totalZips;
 
-    if (Number.isFinite(zipLimit) && totalZips.length > zipLimit) {
+    if (!cap.allowed) {
       return NextResponse.json(
         {
-          error: `Your account can use up to ${zipLimit} unique ZIP codes.`,
+          error:
+            zipLimitBasis === "current"
+              ? `Your account can hold up to ${zipLimit} ZIP codes at a time.`
+              : `Your account can use up to ${zipLimit} unique ZIP codes.`,
           code: "ZIP_LIMIT_REACHED",
-          totalZipCount: priorTotalZips.length,
+          totalZipCount: cap.countedBefore,
           zipLimit,
+          zipLimitBasis,
         },
         { status: 400 }
       );

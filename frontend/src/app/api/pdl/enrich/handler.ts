@@ -4,10 +4,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import { hasUnlimitedEnrichmentTier } from "@/lib/plan-access";
-import { getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
+import { contactEnrichmentRefusal, getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
 import {
   collectNormalizedPersonContacts,
-  mergePersonContacts,
   safeJsonArray,
   normalizePersonContact,
 } from "@/lib/person-contacts";
@@ -21,6 +20,18 @@ import {
   type PDLEnrichmentSummary,
   type TrestleContactGrade,
 } from "./providers";
+import {
+  assessPeopleSearchMatch,
+  parseSearchbugPeople,
+  type ContactMatchProvenance,
+  type LeadIdentityContext,
+  type PeopleSearchCandidate,
+  type PeopleSearchMatchAssessment,
+  type UnverifiedPossibleMatch,
+  readContactMatchProvenance,
+  readUnverifiedPossibleMatch,
+  parsePersonNameForSearch,
+} from "@/lib/people-search-match";
 
 type JsonRecord = Record<string, unknown>;
 type ProviderName = "pdl" | "searchbug" | "trestle";
@@ -36,6 +47,9 @@ interface SearchbugPhone {
 interface SearchbugResult {
   phones: SearchbugPhone[];
   emails: string[];
+  /** Every person SearchBug returned (raw) and their parsed identity fields. */
+  people: JsonRecord[];
+  candidates: PeopleSearchCandidate[];
   attempt: {
     strategy: string;
     endpoint: string;
@@ -335,22 +349,6 @@ function normalizePhoneE164(raw: string): string {
   return `+${digits}`;
 }
 
-function parseName(fullName: string): {
-  fname: string;
-  mname: string;
-  lname: string;
-} {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return { fname: "", mname: "", lname: "" };
-  if (parts.length === 1) return { fname: parts[0], mname: "", lname: "" };
-  if (parts.length === 2) return { fname: parts[0], mname: "", lname: parts[1] };
-  return {
-    fname: parts[0],
-    mname: parts.slice(1, -1).join(" "),
-    lname: parts[parts.length - 1],
-  };
-}
-
 function buildUnavailablePDLSummary(reason: string | null): PDLEnrichmentSummary {
   return {
     provider: "peopledatalabs",
@@ -403,6 +401,58 @@ function buildUnavailablePDLSummary(reason: string | null): PDLEnrichmentSummary
   };
 }
 
+function searchbugContactsFor(person: unknown): {
+  phones: SearchbugPhone[];
+  emails: string[];
+} {
+  const firstResult = person && typeof person === "object" ? (person as JsonRecord) : null;
+  const rawPhones = firstResult
+    ? ((firstResult.phones as JsonRecord | undefined)?.phone as unknown)
+    : null;
+  const phoneRows = Array.isArray(rawPhones) ? rawPhones : rawPhones ? [rawPhones] : [];
+
+  const phones: SearchbugPhone[] = [];
+  const phoneSeen = new Set<string>();
+  for (const row of phoneRows) {
+    if (!row || typeof row !== "object") continue;
+    const item = row as JsonRecord;
+    const normalized = normalizePhoneE164(String(item.phoneNumber || ""));
+    if (!normalized || phoneSeen.has(normalized)) continue;
+    phoneSeen.add(normalized);
+    phones.push({
+      number: normalized,
+      type:
+        (typeof item.phoneType === "string" && item.phoneType) ||
+        (typeof item.listingType === "string" && item.listingType) ||
+        "unknown",
+      carrier_type: typeof item.carrierType === "string" ? item.carrierType : "",
+      carrier: typeof item.carrier === "string" ? item.carrier : "",
+      is_subject_phone: item.possibleSubjectPhone === "Yes",
+    });
+  }
+
+  const emailRecords = firstResult
+    ? ((firstResult.emailRecords as JsonRecord | undefined)?.emailRecord as unknown)
+    : null;
+  const emailRows = Array.isArray(emailRecords) ? emailRecords : emailRecords ? [emailRecords] : [];
+
+  const emails: string[] = [];
+  const emailSeen = new Set<string>();
+  for (const rec of emailRows) {
+    if (!rec || typeof rec !== "object") continue;
+    const item = rec as JsonRecord;
+    const emailObj =
+      item.email && typeof item.email === "object" ? (item.email as JsonRecord) : null;
+    const address = typeof emailObj?.emailAddress === "string" ? emailObj.emailAddress.trim() : "";
+    if (!address) continue;
+    const key = address.toLowerCase();
+    if (emailSeen.has(key)) continue;
+    emailSeen.add(key);
+    emails.push(address);
+  }
+  return { phones, emails };
+}
+
 async function callSearchBug(params: {
   fname: string;
   lname: string;
@@ -425,6 +475,8 @@ async function callSearchBug(params: {
     return {
       phones: [],
       emails: [],
+      people: [],
+      candidates: [],
       attempt: {
         strategy: "fname_lname_city_state",
         endpoint,
@@ -465,6 +517,8 @@ async function callSearchBug(params: {
       return {
         phones: [],
         emails: [],
+        people: [],
+        candidates: [],
         attempt: {
           strategy: "fname_lname_city_state",
           endpoint,
@@ -482,77 +536,22 @@ async function callSearchBug(params: {
 
     const data = (await response.json().catch(() => null)) as JsonRecord | null;
     const rowCount = Number.parseInt(String(data?.rows || "0"), 10) || 0;
-    const people =
+    const peopleNode =
       data && typeof data.people === "object" && data.people
         ? ((data.people as JsonRecord).person as unknown)
         : null;
-    const firstResult = Array.isArray(people)
-      ? people[0]
-      : people && typeof people === "object"
-      ? people
-      : null;
-
-    const rawPhones =
-      firstResult && typeof firstResult === "object"
-        ? ((firstResult as JsonRecord).phones as JsonRecord | undefined)?.phone
-        : null;
-    const phoneRows = Array.isArray(rawPhones)
-      ? rawPhones
-      : rawPhones
-      ? [rawPhones]
-      : [];
-
-    const phones: SearchbugPhone[] = [];
-    const phoneSeen = new Set<string>();
-    for (const row of phoneRows) {
-      if (!row || typeof row !== "object") continue;
-      const item = row as JsonRecord;
-      const normalized = normalizePhoneE164(String(item.phoneNumber || ""));
-      if (!normalized || phoneSeen.has(normalized)) continue;
-      phoneSeen.add(normalized);
-      phones.push({
-        number: normalized,
-        type:
-          (typeof item.phoneType === "string" && item.phoneType) ||
-          (typeof item.listingType === "string" && item.listingType) ||
-          "unknown",
-        carrier_type: typeof item.carrierType === "string" ? item.carrierType : "",
-        carrier: typeof item.carrier === "string" ? item.carrier : "",
-        is_subject_phone: item.possibleSubjectPhone === "Yes",
-      });
-    }
-
-    const emailRecords =
-      firstResult && typeof firstResult === "object"
-        ? ((firstResult as JsonRecord).emailRecords as JsonRecord | undefined)
-            ?.emailRecord
-        : null;
-    const emailRows = Array.isArray(emailRecords)
-      ? emailRecords
-      : emailRecords
-      ? [emailRecords]
-      : [];
-
-    const emails: string[] = [];
-    const emailSeen = new Set<string>();
-    for (const rec of emailRows) {
-      if (!rec || typeof rec !== "object") continue;
-      const item = rec as JsonRecord;
-      const emailObj =
-        item.email && typeof item.email === "object"
-          ? (item.email as JsonRecord)
-          : null;
-      const address = typeof emailObj?.emailAddress === "string" ? emailObj.emailAddress.trim() : "";
-      if (!address) continue;
-      const key = address.toLowerCase();
-      if (emailSeen.has(key)) continue;
-      emailSeen.add(key);
-      emails.push(address);
-    }
+    const people = (
+      Array.isArray(peopleNode) ? peopleNode : peopleNode ? [peopleNode] : []
+    ).filter((row): row is JsonRecord => Boolean(row) && typeof row === "object");
+    // Contacts of the first person are the legacy default; the handler
+    // re-selects after the identity check (see assessPeopleSearchMatch).
+    const { phones, emails } = searchbugContactsFor(people[0]);
 
     return {
       phones,
       emails,
+      people,
+      candidates: parseSearchbugPeople(data),
       attempt: {
         strategy: "fname_lname_city_state",
         endpoint,
@@ -571,6 +570,8 @@ async function callSearchBug(params: {
     return {
       phones: [],
       emails: [],
+      people: [],
+      candidates: [],
       attempt: {
         strategy: "fname_lname_city_state",
         endpoint,
@@ -618,6 +619,136 @@ function isExactHeldPersonName(people: unknown, requestedName: string): boolean 
     person.is_outreach_contact === false &&
     normalizeHeldNameForExactMatch(rawPersonName(person)) === requested
   );
+}
+
+export function isPdlContactEnrichmentEnabled(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return /^(1|true|yes|on)$/i.test(String(env.CONTACT_ENRICHMENT_PDL_ENABLED || "").trim());
+}
+
+function contactDigits(value: unknown): string[] {
+  const out: string[] = [];
+  for (const row of Array.isArray(value) ? value : [value]) {
+    const raw =
+      row && typeof row === "object"
+        ? (row as JsonRecord).number ?? (row as JsonRecord).digits ?? (row as JsonRecord).phone
+        : row;
+    const digits = normalizeDigits(String(raw ?? ""));
+    if (digits.length >= 10) out.push(digits.slice(-10));
+  }
+  return out;
+}
+
+function contactEmails(value: unknown): string[] {
+  const out: string[] = [];
+  for (const row of Array.isArray(value) ? value : [value]) {
+    const raw =
+      row && typeof row === "object"
+        ? (row as JsonRecord).address ?? (row as JsonRecord).email ?? (row as JsonRecord).email_address
+        : row;
+    const email = String(raw ?? "").trim().toLowerCase();
+    if (email.includes("@")) out.push(email);
+  }
+  return out;
+}
+
+/**
+ * What the lead already says about this person, for the people-search
+ * identity check: the person's own filing/license addresses and every phone
+ * or email on the lead's records.
+ */
+export function buildLeadIdentityContext(params: {
+  restaurant: JsonRecord;
+  person: JsonRecord;
+  personName: string;
+  personOnLead: boolean;
+}): LeadIdentityContext {
+  const { restaurant, person, personName } = params;
+  const personAddresses = new Set<string>();
+  const knownPhones = new Set<string>();
+  const knownEmails = new Set<string>();
+  const add = (set: Set<string>, values: string[]) => values.forEach((v) => set.add(v));
+
+  const stored = safeJsonArray(restaurant.people).filter((row) =>
+    namesLikelyMatch(rawPersonName(row), personName)
+  );
+  for (const row of [person, ...stored]) {
+    for (const key of ["address", "mailing_address", "business_address", "residence_address"]) {
+      const value = row[key];
+      if (typeof value === "string" && value.trim()) personAddresses.add(value.trim());
+    }
+    add(knownPhones, contactDigits(row.phone));
+    add(knownPhones, contactDigits(row.phone_numbers));
+    add(knownEmails, contactEmails(row.email));
+    add(knownEmails, contactEmails(row.emails));
+  }
+  add(knownPhones, contactDigits(restaurant.phone_numbers));
+  add(knownEmails, contactEmails(restaurant.emails));
+
+  return {
+    requestedName: personName,
+    personOnLead: params.personOnLead,
+    leadCity: typeof restaurant.city === "string" ? restaurant.city : null,
+    leadState: typeof restaurant.state === "string" ? restaurant.state : null,
+    leadZip:
+      typeof restaurant.zip_code === "string" || typeof restaurant.zip_code === "number"
+        ? String(restaurant.zip_code)
+        : null,
+    leadAddress: typeof restaurant.address === "string" ? restaurant.address : null,
+    personAddresses: Array.from(personAddresses),
+    knownPhones: Array.from(knownPhones),
+    knownEmails: Array.from(knownEmails),
+  };
+}
+
+/**
+ * Apply a lookup result to ONE stored person entry, leaving every other entry
+ * (including held people) byte-for-byte as stored. Appends `appendIfMissing`
+ * when the person is not stored in `people` yet (e.g. a name that only
+ * appears on a phone/email row).
+ */
+export function patchStoredPerson(
+  storedPeople: unknown,
+  personName: string,
+  patch: JsonRecord,
+  appendIfMissing: JsonRecord
+): unknown[] {
+  const rows = Array.isArray(storedPeople) ? [...storedPeople] : [];
+  const target = normalizeNameForMatch(personName);
+  let index = rows.findIndex(
+    (row) =>
+      row && typeof row === "object" &&
+      (row as JsonRecord).is_outreach_contact !== false &&
+      normalizeNameForMatch(rawPersonName(row as JsonRecord)) === target
+  );
+  if (index === -1) {
+    index = rows.findIndex(
+      (row) =>
+        row && typeof row === "object" &&
+        (row as JsonRecord).is_outreach_contact !== false &&
+        namesLikelyMatch(rawPersonName(row as JsonRecord), personName)
+    );
+  }
+  if (index === -1) {
+    rows.push(appendIfMissing);
+    return rows;
+  }
+  const current = rows[index] as JsonRecord;
+  const contactSources = Array.isArray(patch.contact_sources)
+    ? Array.from(
+        new Set([
+          ...(Array.isArray(current.contact_sources) ? current.contact_sources : []),
+          ...patch.contact_sources,
+        ])
+      )
+    : current.contact_sources;
+  rows[index] = {
+    ...current,
+    ...patch,
+    ...(contactSources !== undefined ? { contact_sources: contactSources } : {}),
+  };
+  return rows;
 }
 
 function findPersonInSources(
@@ -935,7 +1066,12 @@ export function createEnrichmentPostHandler(
       { key: "people", list: canonicalPeople },
     ];
 
-    const found = findPersonInSources(sources, String(personName));
+    const searchName = parsePersonNameForSearch(String(personName)).display;
+    const found =
+      findPersonInSources(sources, String(personName)) ||
+      (searchName && searchName !== String(personName).trim()
+        ? findPersonInSources(sources, searchName)
+        : null);
     const sourceColumn = "people";
     const people = canonicalPeople;
     const personIndex = found?.index ?? -1;
@@ -946,15 +1082,14 @@ export function createEnrichmentPostHandler(
         ? (people[personIndex] as JsonRecord)
         : ({ name: String(personName).trim() } as JsonRecord);
 
-    // Organizations can be shown with their permit, filing, and channel
-    // provenance, but are not people-provider lookup targets. This is before
-    // every quota read and provider request.
-    if (!getContactEnrichmentEligibility(person).allowed) {
+    // Organizations and people the backend labelled clear non-owners
+    // (architect, agent service, expediter, landlord, prior tenant ...) are
+    // shown with their provenance but are not people-provider lookup targets.
+    // This is before every quota read and provider request.
+    const eligibility = getContactEnrichmentEligibility(person);
+    if (!eligibility.allowed) {
       return NextResponse.json(
-        {
-          error: "Organization contacts cannot be enriched as people",
-          code: "CONTACT_ENRICHMENT_ORGANIZATION",
-        },
+        { error: contactEnrichmentRefusal(eligibility), code: eligibility.code },
         { status: 400 }
       );
     }
@@ -1089,6 +1224,74 @@ export function createEnrichmentPostHandler(
           cachedVerificationGrade === "B",
         verification_grade: cachedVerificationGrade,
         provider_agreement: cachedProviderAgreement,
+        match_status:
+          readContactMatchProvenance(person.contact_match)?.status ?? null,
+        match_basis: readContactMatchProvenance(person.contact_match)?.basis ?? [],
+        match_reasons: readContactMatchProvenance(person.contact_match)?.reasons ?? [],
+        match_provider: readContactMatchProvenance(person.contact_match)?.provider ?? null,
+      });
+    }
+
+    // A previous lookup found only an unverified possible match. Reveal that
+    // (labelled) instead of paying for the same people search again.
+    const cachedPossibleMatch = readUnverifiedPossibleMatch(person.unverified_possible_match);
+    if (person.retrieved_at && !cachedHasDirectContact && cachedPossibleMatch) {
+      let nextLookupCount = currentCount;
+      const shouldBill = !priorAccess.hasDirectContact;
+      if (shouldBill && currentCount >= lookupLimit) {
+        return NextResponse.json(
+          {
+            error: "Monthly enrichment limit reached",
+            code: "LOOKUP_LIMIT_REACHED",
+            lookupCount: currentCount,
+            lookupLimit,
+          },
+          { status: 429 }
+        );
+      }
+      await upsertUserContactAccess(
+        supabase,
+        buildUserContactAccessRow({
+          userId: user.id,
+          restaurantId,
+          personName: accessPersonName,
+          phone: cachedPossibleMatch.phone,
+          email: cachedPossibleMatch.email,
+          phoneType: cachedPossibleMatch.phone_type,
+          carrier: cachedPossibleMatch.carrier,
+          carrierType: cachedPossibleMatch.carrier_type,
+          sources: ["searchbug_unverified"],
+          confidence: 0,
+          retrievedAt: cachedPossibleMatch.retrieved_at || String(person.retrieved_at),
+          verificationGrade: null,
+          providerAgreement: null,
+          ...(shouldBill ? { unlockedAt: new Date().toISOString() } : {}),
+        })
+      );
+      if (shouldBill) {
+        nextLookupCount = currentCount + 1;
+        await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+      }
+      return NextResponse.json({
+        cached: true,
+        matched: true,
+        has_direct_contact: false,
+        phone: cachedPossibleMatch.phone,
+        email: cachedPossibleMatch.email,
+        phone_type: cachedPossibleMatch.phone_type,
+        carrier: cachedPossibleMatch.carrier,
+        carrier_type: cachedPossibleMatch.carrier_type,
+        sources: ["searchbug_unverified"],
+        confidence: 0,
+        retrieved_at: cachedPossibleMatch.retrieved_at || String(person.retrieved_at),
+        lookupCount: nextLookupCount,
+        lookupLimit,
+        verified: false,
+        verification_grade: null,
+        match_status: "unverified_possible_match",
+        match_basis: cachedPossibleMatch.basis,
+        match_reasons: cachedPossibleMatch.reasons,
+        match_provider: cachedPossibleMatch.provider,
       });
     }
 
@@ -1116,11 +1319,16 @@ export function createEnrichmentPostHandler(
       restaurant.llc_name ||
       null;
 
-    const { fname, mname, lname } = parseName(String(personName));
+    const { fname, mname, lname } = parsePersonNameForSearch(String(personName));
     const city = String(restaurant.city || "");
     const state = String(restaurant.state || "");
 
-    const shouldCallPDL = Boolean(process.env.PEOPLEDATALABS_API_KEY?.trim());
+    // PDL person/enrich returned 0 phones and 0 emails across all 154 prod
+    // lookups (May 26 - Oct 1 2026) while billing $0.28 per match, so it is
+    // off unless explicitly re-enabled.
+    const shouldCallPDL =
+      isPdlContactEnrichmentEnabled() &&
+      Boolean(process.env.PEOPLEDATALABS_API_KEY?.trim());
     const shouldCallSearchbug = Boolean(process.env.SEARCHBUG_API_KEY && process.env.SEARCHBUG_CO_CODE);
     if (!shouldCallPDL && !shouldCallSearchbug) {
       return NextResponse.json(
@@ -1234,9 +1442,39 @@ export function createEnrichmentPostHandler(
           searchbugResult.phones.length > 0 ||
           searchbugResult.emails.length > 0)
     );
+
+    // ── Identity check: a people-search hit is only the owner's contact when
+    // it corroborates the lead (address / filing / city-state). ──
+    let searchbugAssessment: PeopleSearchMatchAssessment | null = null;
+    let searchbugSelected: { phones: SearchbugPhone[]; emails: string[] } = {
+      phones: [],
+      emails: [],
+    };
+    if (searchbugResult && searchbugResult.people.length > 0) {
+      searchbugAssessment = assessPeopleSearchMatch(
+        searchbugResult.candidates,
+        buildLeadIdentityContext({
+          restaurant: restaurant as JsonRecord,
+          person,
+          personName: searchName || String(personName),
+          personOnLead: Boolean(found),
+        })
+      );
+      searchbugSelected = searchbugContactsFor(
+        searchbugResult.people[searchbugAssessment.candidateIndex ?? 0]
+      );
+    }
+    const searchbugVerified = searchbugAssessment?.status === "verified";
+    const acceptedSearchbug = searchbugVerified
+      ? searchbugSelected
+      : { phones: [] as SearchbugPhone[], emails: [] as string[] };
+    const possibleSearchbug =
+      searchbugAssessment && !searchbugVerified &&
+      (searchbugSelected.phones.length > 0 || searchbugSelected.emails.length > 0)
+        ? searchbugSelected
+        : null;
     const searchbugReturnedDirectContact = Boolean(
-      searchbugResult &&
-        (searchbugResult.phones.length > 0 || searchbugResult.emails.length > 0)
+      acceptedSearchbug.phones.length > 0 || acceptedSearchbug.emails.length > 0
     );
 
     // ── Merge phones from all providers ──
@@ -1252,14 +1490,14 @@ export function createEnrichmentPostHandler(
         is_subject_phone: Boolean(p.is_subject_phone),
       });
     }
-    for (const p of searchbugResult?.phones || []) {
+    for (const p of acceptedSearchbug.phones) {
       const key = normalizeDigits(p.number);
       if (!key || mergedPhoneMap.has(key)) continue;
       mergedPhoneMap.set(key, p);
     }
     const mergedEmailSeen = new Set<string>();
     const mergedEmails: string[] = [];
-    for (const email of [...effectivePdlResult.emails, ...(searchbugResult?.emails || [])]) {
+    for (const email of [...effectivePdlResult.emails, ...acceptedSearchbug.emails]) {
       const cleaned = String(email || "").trim();
       if (!cleaned) continue;
       const k = cleaned.toLowerCase();
@@ -1273,7 +1511,7 @@ export function createEnrichmentPostHandler(
       effectivePdlResult.scored_phones.map((p) => normalizeDigits(String(p.number || "")))
     );
     const searchbugPhoneKeys = new Set(
-      (searchbugResult?.phones || []).map((p) => normalizeDigits(p.number))
+      acceptedSearchbug.phones.map((p) => normalizeDigits(p.number))
     );
 
     const scoredMap = new Map<string, { number: string; confidence: number; type: string; sources: string[]; isSubjectPhone: boolean }>();
@@ -1290,7 +1528,7 @@ export function createEnrichmentPostHandler(
     }
 
     // Enhanced SearchBug scoring (replaces flat 0.52)
-    for (const phone of searchbugResult?.phones || []) {
+    for (const phone of acceptedSearchbug.phones) {
       const key = normalizeDigits(phone.number);
       if (!key) continue;
 
@@ -1312,7 +1550,7 @@ export function createEnrichmentPostHandler(
       if (isMobile) sbConfidence += 0.15;
       if (phone.is_subject_phone) sbConfidence += 0.10;
       // Fewer total results = more confident in each
-      const totalSbPhones = searchbugResult?.phones.length || 1;
+      const totalSbPhones = acceptedSearchbug.phones.length || 1;
       if (totalSbPhones === 1) sbConfidence += 0.10;
       else if (totalSbPhones <= 3) sbConfidence += 0.05;
 
@@ -1476,7 +1714,8 @@ export function createEnrichmentPostHandler(
     };
 
     const pdlCost = estimatedCost("pdl", pdlAttempt.matched);
-    const usageRows: Array<Record<string, unknown>> = [
+    const usageRows: Array<Record<string, unknown>> = [];
+    if (shouldCallPDL) usageRows.push(
       {
         ...baseLog,
         provider: "pdl",
@@ -1500,7 +1739,7 @@ export function createEnrichmentPostHandler(
           summary: summaryWithLocalDiagnostics,
         },
       },
-    ];
+    );
 
     if (searchbugResult) {
       // SearchBug is only treated as billable when it returns a match.
@@ -1517,16 +1756,22 @@ export function createEnrichmentPostHandler(
         provider_status: searchbugResult.attempt.provider_status,
         matched: searchbugMatched,
         likelihood: null,
-        phone_count: searchbugResult.phones.length,
-        email_count: searchbugResult.emails.length,
+        phone_count: searchbugSelected.phones.length,
+        email_count: searchbugSelected.emails.length,
         latency_ms: searchbugResult.attempt.latency_ms || searchbugLatency,
         is_billable: sbCost > 0,
         estimated_cost_usd: Number(sbCost.toFixed(4)),
         error: searchbugResult.attempt.error,
         response_summary: {
           escalation_level: 2,
-          escalated_from_provider: "pdl",
-          matched_fields: searchbugResult.attempt.matched_fields,
+          escalated_from_provider: shouldCallPDL ? "pdl" : null,
+          matched_fields: searchbugAssessment?.basis ?? [],
+          match_status: searchbugAssessment?.status ?? null,
+          match_basis: searchbugAssessment?.basis ?? [],
+          match_reasons: searchbugAssessment?.reasons ?? [],
+          candidate_count: searchbugResult.people.length,
+          candidate_address_count:
+            searchbugResult.candidates.reduce((n, c) => n + c.addresses.length, 0),
         },
       });
     }
@@ -1584,6 +1829,34 @@ export function createEnrichmentPostHandler(
       bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0;
     const foundDirectContact = hasDirectContact(bestPhone, bestEmail);
 
+    // Provenance of a people-search answer: which provider, whether it
+    // corroborated the lead, and on what basis.
+    const contactMatch: ContactMatchProvenance | null = searchbugAssessment
+      ? {
+          status: searchbugAssessment.status,
+          provider: "searchbug",
+          basis: searchbugAssessment.basis,
+          reasons: searchbugAssessment.reasons,
+          candidate_count: searchbugAssessment.candidateCount,
+          checked_at: lookedUpAt,
+        }
+      : null;
+    const possibleMatch: UnverifiedPossibleMatch | null =
+      possibleSearchbug && searchbugAssessment && !foundDirectContact
+        ? {
+            phone: possibleSearchbug.phones[0]?.number || null,
+            email: possibleSearchbug.emails[0] || null,
+            phone_type: possibleSearchbug.phones[0]?.type || null,
+            carrier: possibleSearchbug.phones[0]?.carrier || null,
+            carrier_type: possibleSearchbug.phones[0]?.carrier_type || null,
+            provider: "searchbug",
+            basis: searchbugAssessment.basis,
+            reasons: searchbugAssessment.reasons,
+            candidate_count: searchbugAssessment.candidateCount,
+            retrieved_at: lookedUpAt,
+          }
+        : null;
+
     const normalizedEnrichedContact = normalizePersonContact(
       {
         ...person,
@@ -1599,18 +1872,47 @@ export function createEnrichmentPostHandler(
         verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
         provider_agreement: providerAgreement,
         contact_sources: [...responseSources, "provider_lookup"],
+        ...(contactMatch ? { contact_match: contactMatch } : {}),
+        ...(possibleMatch ? { unverified_possible_match: possibleMatch } : {}),
       },
       { source: "provider_lookup", normalizedAt: lookedUpAt }
     );
 
+    // An unverified hit is only stored on a person who is already on the
+    // lead; it never creates a new person on the shared record.
     const shouldPersistContact = Boolean(found || foundDirectContact);
-    if (sourceColumn && people && normalizedEnrichedContact && shouldPersistContact) {
-      const nextPeople = mergePersonContacts([
-        ...(people as Array<JsonRecord>).map((row) =>
-          normalizePersonContact(row, { source: "people", normalizedAt: lookedUpAt })
-        ),
-        normalizedEnrichedContact,
-      ]);
+    if (sourceColumn && normalizedEnrichedContact && shouldPersistContact) {
+      // Patch only the looked-up person's entry in the stored array. The old
+      // code rewrote the whole column from the normalized view, which dropped
+      // held (is_outreach_contact=false) people and backend-only fields
+      // (source, contact_role_note, owner_verified, ...) from every other
+      // person on the lead.
+      const lookupPatch: JsonRecord = {
+        retrieved_at: lookedUpAt,
+        ...(contactMatch ? { contact_match: contactMatch } : {}),
+        ...(foundDirectContact
+          ? {
+              phone: bestPhone || null,
+              email: bestEmail || null,
+              phone_type: bestPhoneType || null,
+              carrier: responseBestPhoneEntry?.carrier || null,
+              carrier_type: responseBestPhoneEntry?.carrier_type || null,
+              sources: responseSources,
+              confidence: responseConfidence,
+              verification_grade:
+                verificationGrade !== "unknown" ? verificationGrade : null,
+              provider_agreement: providerAgreement,
+              contact_sources: [...responseSources, "provider_lookup"],
+            }
+          : {}),
+        ...(possibleMatch ? { unverified_possible_match: possibleMatch } : {}),
+      };
+      const nextPeople = patchStoredPerson(
+        (restaurant as JsonRecord).people,
+        readName(person) || String(personName),
+        lookupPatch,
+        normalizedEnrichedContact as unknown as JsonRecord
+      );
 
       const { error: updateError } = await supabase
         .from("restaurants_prod")
@@ -1620,27 +1922,45 @@ export function createEnrichmentPostHandler(
       if (updateError) {
         console.error("Supabase update error:", updateError);
       } else {
-        const logPayload = {
+        console.info("[ContactEnrichment] Persisted provider lookup", {
           restaurantId,
           personName,
           savedName: normalizedEnrichedContact.name,
-          contactNameQuality: normalizedEnrichedContact.contact_name_quality,
-          contactSources: normalizedEnrichedContact.contact_sources,
-          warnings: normalizedEnrichedContact.normalization_warnings,
-          rawName: normalizedEnrichedContact.raw_name,
-        };
-        if (normalizedEnrichedContact.normalization_warnings?.length) {
-          console.warn("[ContactNormalization] Enriched contact normalized with warnings", logPayload);
-        } else {
-          console.info("[ContactNormalization] Persisted normalized contact", logPayload);
-        }
+          matchStatus: contactMatch?.status ?? null,
+          matchBasis: contactMatch?.basis ?? [],
+          storedDirectContact: foundDirectContact,
+          storedPossibleMatch: Boolean(possibleMatch),
+        });
       }
     }
 
-    // Only record access and count against quota when we actually found contact info.
+    // Only record access and count against quota when the user received
+    // contact info: a corroborated contact, or a clearly-labelled unverified
+    // possible match (the paid lookup was spent on it either way).
     // Provider-only matches and availability-only responses are logged above,
     // but do not consume the user's visible enrichment allowance.
-    const didMatch = foundDirectContact;
+    const deliveredPhone = foundDirectContact ? bestPhone || null : possibleMatch?.phone ?? null;
+    const deliveredEmail = foundDirectContact ? bestEmail || null : possibleMatch?.email ?? null;
+    const didMatch = hasDirectContact(deliveredPhone, deliveredEmail);
+    const matchStatus = foundDirectContact
+      ? searchbugReturnedDirectContact
+        ? "verified"
+        : null
+      : possibleMatch
+        ? "unverified_possible_match"
+        : null;
+    const deliveredPhoneType = foundDirectContact ? bestPhoneType || null : possibleMatch?.phone_type ?? null;
+    const deliveredCarrier = foundDirectContact
+      ? responseBestPhoneEntry?.carrier || null
+      : possibleMatch?.carrier ?? null;
+    const deliveredCarrierType = foundDirectContact
+      ? responseBestPhoneEntry?.carrier_type || null
+      : possibleMatch?.carrier_type ?? null;
+    const deliveredSources = foundDirectContact
+      ? responseSources
+      : possibleMatch
+        ? ["searchbug_unverified"]
+        : responseSources;
     let nextLookupCount = currentCount;
     if (didMatch) {
       const shouldCountDirectUnlock = !priorAccess.hasDirectContact;
@@ -1664,16 +1984,17 @@ export function createEnrichmentPostHandler(
           userId: user.id,
           restaurantId,
           personName: accessPersonName,
-          phone: bestPhone || null,
-          email: bestEmail || null,
-          phoneType: bestPhoneType || null,
-          carrier: responseBestPhoneEntry?.carrier || null,
-          carrierType: responseBestPhoneEntry?.carrier_type || null,
-          sources: responseSources,
-          confidence: responseConfidence,
+          phone: deliveredPhone,
+          email: deliveredEmail,
+          phoneType: deliveredPhoneType,
+          carrier: deliveredCarrier,
+          carrierType: deliveredCarrierType,
+          sources: deliveredSources,
+          confidence: foundDirectContact ? responseConfidence : 0,
           retrievedAt: lookedUpAt,
-          verificationGrade: verificationGrade !== "unknown" ? verificationGrade : null,
-          providerAgreement,
+          verificationGrade:
+            foundDirectContact && verificationGrade !== "unknown" ? verificationGrade : null,
+          providerAgreement: foundDirectContact ? providerAgreement : null,
           unlockedAt: shouldCountDirectUnlock ? lookedUpAt : undefined,
         })
       );
@@ -1686,19 +2007,24 @@ export function createEnrichmentPostHandler(
       cached: false,
       matched: didMatch,
       has_direct_contact: foundDirectContact,
-      phone: bestPhone || null,
-      email: bestEmail || null,
-      phone_type: bestPhoneType || null,
-      carrier: responseBestPhoneEntry?.carrier || null,
-      carrier_type: responseBestPhoneEntry?.carrier_type || null,
-      sources: responseSources,
-      confidence: responseConfidence,
+      phone: deliveredPhone,
+      email: deliveredEmail,
+      phone_type: deliveredPhoneType,
+      carrier: deliveredCarrier,
+      carrier_type: deliveredCarrierType,
+      sources: deliveredSources,
+      confidence: foundDirectContact ? responseConfidence : 0,
       retrieved_at: lookedUpAt,
       lookupCount: nextLookupCount,
       lookupLimit,
-      verified: isVerified,
-      verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
+      verified: foundDirectContact && isVerified,
+      verification_grade:
+        foundDirectContact && verificationGrade !== "unknown" ? verificationGrade : null,
       provider_agreement: providerAgreement,
+      match_status: matchStatus,
+      match_basis: contactMatch?.basis ?? [],
+      match_reasons: contactMatch?.reasons ?? [],
+      match_provider: contactMatch?.provider ?? null,
     });
     } catch (e) {
     console.error("Lookup error:", e);

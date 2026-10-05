@@ -3,6 +3,7 @@ import {
   normalizeOutreachEmails,
   normalizePhoneNumbers,
 } from "@/lib/restaurant-contacts";
+import { readContactRole, type ContactRole } from "@/lib/contact-roles";
 
 export type ContactSource = { label: string; url: string | null };
 export type AttributedContact = {
@@ -16,6 +17,8 @@ export type AttributedContact = {
   origins?: string[];
   /** Stored `contact_type` values, for the line's contact type. */
   contactTypes?: string[];
+  /** Backend role class, confidence and provenance of the first labelled entry. */
+  contactRole?: ContactRole;
 };
 /** Role marker for a channel stored with `is_outreach_contact: false`. */
 const HELD_ROLE = "Not an outreach contact";
@@ -168,6 +171,8 @@ export function attributeContacts(input: {
     for (const origin of [text(raw.source), text(raw.source_type), ...array(raw.sources).map(text)]) {
       if (origin && !item.origins?.includes(origin)) (item.origins ??= []).push(origin);
     }
+    const role = readContactRole(raw);
+    if (role && !item.contactRole) item.contactRole = role;
     const storedType = text(raw.contact_type);
     if (storedType && !item.contactTypes?.includes(storedType)) (item.contactTypes ??= []).push(storedType);
     // Company attribution is not a person identity or an owner assertion.
