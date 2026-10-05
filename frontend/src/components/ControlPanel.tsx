@@ -24,7 +24,12 @@ import {
   OPERATOR_FILTER_OPTIONS,
   TYPE_FILTER_OPTIONS,
 } from "@/lib/lead-category-filters";
-import { resolveZipLimit, ZIP_LIMITS, type ZipLimitTier } from "@/lib/zip-limits";
+import {
+  resolveZipLimit,
+  ZIP_LIMIT_BASIS,
+  ZIP_LIMITS,
+  type ZipLimitTier,
+} from "@/lib/zip-limits";
 
 const SELECTED_ZIP_GRID_CLASS =
   "grid grid-cols-5 gap-1.5 min-[420px]:grid-cols-6";
@@ -229,10 +234,11 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
 /**
  * ZIP entry + selected list, shared by the mobile sheet and desktop popover.
  *
- * The tier limit applies to the LIFETIME set of unique ZIPs (totalZips ∪
- * current selection), not the current selection — removing a ZIP frees the
- * list but never refunds the lifetime count. Re-adding a ZIP already in the
- * lifetime set is always allowed.
+ * For "lifetime" tiers (Pro/Basic/trial) the limit applies to the LIFETIME
+ * set of unique ZIPs (totalZips ∪ current selection) — removing a ZIP frees
+ * the list but never refunds the lifetime count, and re-adding a ZIP already
+ * in the lifetime set is always allowed. For "current" tiers (Max) the limit
+ * only applies to the ZIPs selected at once. See ZIP_LIMIT_BASIS.
  */
 function ZipCodeSection({
   zipCode,
@@ -256,7 +262,11 @@ function ZipCodeSection({
     return set;
   }, [totalZips, zipCode]);
 
-  const totalUniqueCount = lifetimeSet.size;
+  const countedSet =
+    effectiveTier && ZIP_LIMIT_BASIS[effectiveTier] === "current"
+      ? new Set(zipCode)
+      : lifetimeSet;
+  const totalUniqueCount = countedSet.size;
   const hasFiniteLimit = Number.isFinite(zipLimit);
   const isAtLimit = hasFiniteLimit && totalUniqueCount >= zipLimit;
 
@@ -275,7 +285,7 @@ function ZipCodeSection({
 
     for (const zip of pasted) {
       if (selected.has(zip)) continue;
-      if (lifetimeSet.has(zip)) {
+      if (countedSet.has(zip)) {
         selected.add(zip);
         continue;
       }
@@ -396,9 +406,11 @@ export function ControlPanel({
     for (const zip of zipCode) set.add(zip);
     return set.size;
   }, [totalZips, zipCode]);
-  const zipCountLabel = Number.isFinite(zipLimit)
-    ? `${zipCode.length} selected · ${uniqueZipCount}/${zipLimit} unique`
-    : `${zipCode.length} selected · ${uniqueZipCount} unique`;
+  const zipCountLabel = !Number.isFinite(zipLimit)
+    ? `${zipCode.length} selected · ${uniqueZipCount} unique`
+    : effectiveTier && ZIP_LIMIT_BASIS[effectiveTier] === "current"
+      ? `${zipCode.length}/${zipLimit} selected`
+      : `${zipCode.length} selected · ${uniqueZipCount}/${zipLimit} unique`;
 
   return (
     <div className="relative">

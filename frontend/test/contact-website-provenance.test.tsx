@@ -56,8 +56,7 @@ test("list and detail both call a verified same-domain website a website channel
   const card = wrap(<RestaurantCardCompact restaurant={restaurant} />);
   const detail = wrap(<DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(card, /Number from website/);
-  assert.match(detail, /Business phone<\/span>/);
-  assert.match(detail, /Source:<\/span><a href="https:\/\/originalchopshop\.com\/locations\/texas\/memorialcity\/"/);
+  assert.match(detail, /Business phone<span[^>]*> · Source: <a href="https:\/\/originalchopshop\.com\/locations\/texas\/memorialcity\/"[^>]*>(?:<img[^>]*>)?Business website/);
 });
 
 test("directory provenance still wins over a matching website label", () => {
@@ -72,8 +71,7 @@ test("directory provenance still wins over a matching website label", () => {
   };
   assert.match(wrap(<RestaurantCardCompact restaurant={directory} />), /Number from directory/);
   const detail = wrap(<DetailPanelContacts restaurant={directory} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
-  assert.match(detail, /Phone · contact type not confirmed<\/span>/);
-  assert.match(detail, /Business directory/);
+  assert.match(detail, /Phone · contact type not confirmed<span[^>]*> · Source: <a href="https:\/\/business\.glaaacc\.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?Public web/);
   assert.doesNotMatch(detail, /Business website|Business phone/);
 });
 
@@ -95,7 +93,7 @@ test("official_website channel aliases need the selected accepted operator URL",
   const card = wrap(<RestaurantCardCompact restaurant={rejected} />);
   const detail = wrap(<DetailPanelContacts restaurant={rejected} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(card, /Phone available/);
-  assert.match(detail, /Phone · contact type not confirmed<\/span>/);
+  assert.match(detail, /Phone · contact type not confirmed<span[^>]*> · Source: <a href="https:\/\/originalchopshop\.com[^"]*"[^>]*>(?:<img[^>]*>)?Public web/);
   assert.doesNotMatch(card, /Number from website/);
   assert.doesNotMatch(detail, /Business website/);
 });
@@ -113,10 +111,8 @@ test("Sweetwaters verified business phone outranks filing and rejected sites do 
   const card = wrap(<RestaurantCardCompact restaurant={sweet} />);
   const detail = wrap(<DetailPanelContacts restaurant={sweet} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(card, /\(954\) 231-7777/);
-  assert.match(detail, /Business phone<\/span>/);
-  assert.match(detail, /Source:<\/span><a href="https:\/\/www\.sweetwatersrestaurant\.com\/contact"/);
-  assert.match(detail, /Filing contact phone<\/span>/);
-  assert.match(detail, /Source:<\/span><a href="https:\/\/permit\.example\/714"/);
+  assert.match(detail, /Business phone<span[^>]*> · Source: <a href="https:\/\/www\.sweetwatersrestaurant\.com\/contact"[^>]*>(?:<img[^>]*>)?Business website/);
+  assert.match(detail, /Filing contact phone<span[^>]*> · Source: <a href="https:\/\/permit\.example\/714"[^>]*>(?:<img[^>]*>)?Health permit/);
   const rejected = {...sweet, evidence:{web_research:{...(sweet.evidence as {web_research:Record<string,unknown>}).web_research, results:[{url:"https://www.sweetwatersrestaurant.com/contact",same_location:false,adjudication:{disposition:"rejected",may_supply_contacts:false}}]}}};
   assert.doesNotMatch(wrap(<RestaurantCardCompact restaurant={rejected} />), /\(954\) 231-7777/);
 });
@@ -158,8 +154,7 @@ test("Sweetwaters list card labels the selected website phone the way the detail
   assert.doesNotMatch(card, /title="\(714\) 998-7574"/);
   assert.match(card, /Number from website/);
   assert.doesNotMatch(card, /Number from public record/);
-  assert.match(detail, /Business phone<\/span>/);
-  assert.match(detail, /Source:<\/span><a href="https:\/\/www\.sweetwatersrestaurant\.com\/contact"/);
+  assert.match(detail, /Business phone<span[^>]*> · Source: <a href="https:\/\/www\.sweetwatersrestaurant\.com\/contact"[^>]*>(?:<img[^>]*>)?Business website/);
   // The unhydrated list row carries only the compact provenance fields and must agree.
   const { evidence: _evidence, ...listRow } = sweet;
   const listCard = wrap(<RestaurantCardCompact restaurant={{ ...listRow, verified_website_url: "https://www.sweetwatersfl.com/", verified_website_urls: ["https://www.sweetwatersfl.com/", "https://www.sweetwatersrestaurant.com/contact"] }} />);

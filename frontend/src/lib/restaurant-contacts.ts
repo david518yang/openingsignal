@@ -1,6 +1,16 @@
 import { articleHostFromUrl } from "@/lib/article-source";
+import { contactRoleFields, type ContactRoleClass } from "@/lib/contact-roles";
 
-export type RestaurantEmail = {
+/** Backend role label carried on a channel (contact_roles.label_channel); absent on older rows. */
+type ChannelRoleFields = {
+  role_class?: ContactRoleClass;
+  role_confidence?: number;
+  role_basis?: string;
+  role_filled?: string[];
+  provenance?: Record<string, unknown>;
+};
+
+export type RestaurantEmail = ChannelRoleFields & {
   company_name?: string | null;
   role?: string | null;
   roles?: string[];
@@ -22,7 +32,7 @@ export type RestaurantEmail = {
   role_evidence?: Record<string, unknown>[];
 };
 
-export type RestaurantPhoneNumber = {
+export type RestaurantPhoneNumber = ChannelRoleFields & {
   company_name?: string | null;
   role?: string | null;
   roles?: string[];
@@ -132,6 +142,7 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
     notes: asString(r.notes) ?? asString(r.label) ?? asString(r.type),
     source_url: asString(r.source_url),
     source_title: asString(r.source_title),
+    ...contactRoleFields(asRecord(raw)),
     source_type: asString(r.source_type),
     verification_status: asString(r.verification_status),
     evidence_id: asString(r.evidence_id),
@@ -570,6 +581,8 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
       source_title: sourceTitle || null,
       source_type: sourceType || null,
       verification_status: verificationStatus || null,
+      // The first labelled observation of a number keeps its role and provenance.
+      ...(existing?.role_class ? contactRoleFields(existing as unknown as Record<string, unknown>) : contactRoleFields(record)),
     });
   }
 
