@@ -22,6 +22,7 @@ import { LeadPhotoHero } from "@/components/detail-panel/LeadPhotoHero";
 import { RestaurantTimeline } from "@/components/RestaurantTimeline";
 import fixtureData from "./fixtures.json";
 import chistaLead from "../../../test/fixtures/chista-owner-source.json";
+import locoLemonLead from "../../../test/fixtures/loco-lemon-brand-owner.json";
 
 interface Fixture {
   key: string;
@@ -33,6 +34,16 @@ interface Fixture {
 }
 
 const fixtures = (fixtureData.fixtures ?? []) as unknown as Fixture[];
+
+/** Reviewed brand founder/owner (The Loco Lemon): shown as the owner, no hedges. */
+const LOCO_BRAND_OWNER_FIXTURE: Fixture = {
+  key: "loco-brand-owner",
+  label: "Reviewed brand owner — The Loco Lemon",
+  note: "Owner identified with the site it came from; no Unverified or scope caveats.",
+  evidenceSourceCount: 0,
+  photoCount: 0,
+  restaurant: locoLemonLead as unknown as Restaurant,
+};
 
 /** Press-sourced team (Chistā, Austin): six people cited from one article. */
 const CHISTA_PRESS_TEAM_FIXTURE: Fixture = {
@@ -163,7 +174,7 @@ export default function DetailPanelPreviewPage() {
       </div>
 
       <div className="flex items-start gap-10 overflow-x-auto pb-8">
-        {[CHISTA_PRESS_TEAM_FIXTURE, KAEN_PRESS_FIXTURE, ...fixtures].map((fixture) => (
+        {[LOCO_BRAND_OWNER_FIXTURE, CHISTA_PRESS_TEAM_FIXTURE, KAEN_PRESS_FIXTURE, ...fixtures].map((fixture) => (
           <PanelPreview key={fixture.key} fixture={fixture} />
         ))}
       </div>

@@ -66,7 +66,7 @@ function typeFromOrigin(input: {
 
 export type ContactLineParts = {
   type: ContactType | null;
-  /** "Owner phone", "Business email", "Phone · contact type not confirmed". */
+  /** "Owner phone", "Business email", or plain "Phone" when the recipient is not known. */
   title: string;
   /** Plain-word source; null when nothing was recorded. */
   source: PlainContactSource | string | null;
@@ -85,7 +85,7 @@ const ROLE_CLASS_TYPES: Partial<Record<ContactRoleClass, ContactType>> = {
 /**
  * A line the backend labelled (contact_roles.label_channel) says who it reaches
  * from its role class, ahead of any inference from roles, stored types or the
- * source: an `unknown` Maps number is "Unverified phone", never "Business".
+ * source: an `unknown` Maps number is a plain "Phone", never "Business".
  */
 function partsFromRole(role: ContactRole, kind: "phone" | "email", inferredSource: PlainContactSource | null, sources: ContactSource[]): ContactLineParts {
   const stored = role.provenance?.sourceLabel;
@@ -134,7 +134,7 @@ export function contactLineParts(input: {
   const names = input.names ?? [];
   const nameIsOwner = names.some(name => (input.ownerNames ?? []).some(owner => sameName(name, owner)));
   const fromRoles = contactTypeLabel(input.roles);
-  if (fromRoles === "Unverified") return { type: fromRoles, title: `${Noun} · role not verified`, source, ...linked };
+  if (fromRoles === "Unverified") return { type: fromRoles, title: Noun, source, ...linked };
 
   if ([...input.roles, ...(input.contactTypes ?? [])].some(role => /other[ _]location/i.test(role)))
     return { type: "Other location", title: titleFor("Other location", input.kind), source, ...linked };
@@ -150,5 +150,5 @@ export function contactLineParts(input: {
   if (type) return { type, title: titleFor(type, input.kind), source, ...linked };
   // A recorded role that is none of the types above ("Managing member", "Chef") still says who it is.
   const role = contactRolePresentation(input.roles.filter(r => !/^not an outreach contact$/i.test(r) && !/\b(owner|proprietor|registrant)\b/i.test(r))).label;
-  return { type: null, title: role ? `${role} ${input.kind}` : `${Noun} · contact type not confirmed`, source, ...linked };
+  return { type: null, title: role ? `${role} ${input.kind}` : Noun, source, ...linked };
 }

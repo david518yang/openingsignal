@@ -53,7 +53,7 @@ test("explicit role verification and scope survive normalization and same-name m
     const person = {...historical, role:"Owner", notes:undefined, source_quote:undefined, role_verified:undefined, ...qualification};
     const people = collectNormalizedPersonContacts({people:[person, {name:person.name, role:"Owner", source_url:person.source_url}]});
     assert.equal(contactQuality({people}).ownerIdentified, false, JSON.stringify(qualification));
-    assert.match(render(people), /unverified|unconfirmed|scope/i);
+    assert.match(render(people), /Listed as: Owner|Brand-level role/);
     assert.notEqual(contactCompanyPayload({restaurant_name:"Flyrite Chicken",people}).contacts[0]?.jobtitle, "Owner");
   }
 });

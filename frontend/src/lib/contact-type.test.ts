@@ -94,8 +94,8 @@ test("sources identify provenance without inventing a recipient role", () => {
   assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:ca_sos"] }), "Filing contact phone");
   assert.equal(title({ value: "6615550100", roles: ["Agent for Service of Process"], origins: ["ca_sos"] }), "Registered agent phone");
   assert.equal(title({ value: "6615550100", names: ["Ruth Jang"], roles: ["Owner"], origins: ["agentic_contact_search_v1"], ownerNames: ["RUTH JANG"] }), "Owner phone");
-  assert.equal(title({ value: "6615550100", names: ["Pat Lee"], origins: ["agentic_contact_search_v1"], ownerNames: ["Ruth Jang"] }), "Phone · contact type not confirmed");
-  assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:web_research"] }), "Phone · contact type not confirmed");
+  assert.equal(title({ value: "6615550100", names: ["Pat Lee"], origins: ["agentic_contact_search_v1"], ownerNames: ["Ruth Jang"] }), "Phone");
+  assert.equal(title({ value: "6615550100", origins: ["contact_enrichment_v1:web_research"] }), "Phone");
   // A stored contact_type wins over the source.
   assert.equal(title({ value: "6615550100", contactTypes: ["filing_contact"], origins: ["google_maps"] }), "Filing contact phone");
   assert.equal(title({ value: "6615550100", roles: ["Other location"], origins: ["google_maps"] }), "Other location phone");
@@ -107,9 +107,9 @@ test("every phone and email line names a type and a source", () => {
   assert.deepEqual(contactLineParts({ kind: "email", roles: ["Owner"], names: ["Maria Garcia"], sources: [], origins: ["ca_sos"], ownerNames: ["Maria Garcia"] }),
     { type: "Owner", title: "Owner email", source: "Secretary of State filing" });
   assert.deepEqual(contactLineParts({ kind: "phone", roles: [], sources: [], origins: ["agentic_contact_search_v1"] }),
-    { type: null, title: "Phone · contact type not confirmed", source: "Web search" });
+    { type: null, title: "Phone", source: "Web search" });
   assert.deepEqual(contactLineParts({ kind: "phone", roles: ["applicant_unverified"], sources: [], origins: ["building_permits"] }),
-    { type: "Unverified", title: "Phone · role not verified", source: "Building permit" });
+    { type: "Unverified", title: "Phone", source: "Building permit" });
   assert.equal(contactLineParts({ kind: "email", roles: ["city planner"], sources: [] }).title, "City planner email");
   assert.equal(contactLineParts({ kind: "phone", roles: [], sources: [] }).source, null);
 });
@@ -166,7 +166,7 @@ test("a filing that names an owner without a record link never says the owner is
     people: [{ name: "RUTH JANG", role: "Owner (sole proprietor)", source: "business_license:la_city_naics" }],
   });
   assert.equal(chorok.ownerIdentified, false);
-  assert.equal(leadContactStatus(chorok).text, "Owner listed: Ruth Jang · Source: Business filing (no record link)");
+  assert.equal(leadContactStatus(chorok).text, "Owner listed: Ruth Jang · Source: Business filing");
   assert.doesNotMatch(leadContactStatus(chorok).text, /not found/);
   // UPDOG CAFE (4711ee83): license owner and FBN registered owner.
   const updog = contactQuality({ evidence: { business_license: {} }, people: [

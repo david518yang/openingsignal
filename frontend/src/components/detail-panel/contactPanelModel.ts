@@ -1,5 +1,5 @@
 import { attributeContacts, type ContactSource } from "@/lib/contact-attribution";
-import { contactRolePresentation, contactRoleQualification, contactSourceLabel, plainContactSource } from "@/lib/contact-presentation";
+import { contactRolePresentation, contactRoleQualification, contactSourceLabel, plainContactSource, sourceWord } from "@/lib/contact-presentation";
 import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
 import {
   contactFrom,
@@ -22,7 +22,7 @@ import { formatPhoneForDisplay, formatPhoneForTel, type Person } from "./helpers
  */
 
 export interface PersonRoleDisplay {
-  /** "Owner", "Permit applicant", "Landlord", "Unverified", or the legacy role text. */
+  /** "Owner", "Permit applicant", "Landlord", or the source's own role text. */
   label: string;
   /** Not the owner: shown in amber and grouped after owners. */
   external: boolean;
@@ -48,25 +48,35 @@ const NON_OWNER_NOTES: Partial<Record<ContactRoleClass, string>> = {
 export function personRoleDisplay(person: Person): PersonRoleDisplay {
   const roleTexts = [...(person.roles || []), person.role || ""];
   const legacy = contactRolePresentation(roleTexts, person);
+  const qualification = contactRoleQualification(roleTexts, person);
   const role = readContactRole(person);
-  if (!role) {
-    return { label: legacy.label || "Role not verified", external: legacy.external, note: legacy.note, listedAs: null, roleClass: null };
+  // A reviewed owner/founder is the owner even when the backend held the class
+  // back as scope-limited (a brand founder); show the source's own role words.
+  if ((!role || role.roleClass === "unknown") && qualification.reviewedOwner) {
+    return { label: legacy.label, external: false, note: "", listedAs: null, roleClass: "owner" };
+  }
+  // No class, or one the backend could not settle: the source's own role words,
+  // no hedge. An ownership word the evidence does not back is what the source listed.
+  if (!role || role.roleClass === "unknown") {
+    const listedOnly = qualification.qualified && !legacy.external && /\b(owner|founder|operator|proprietor|partner)\b/i.test(legacy.label);
+    return { label: listedOnly ? "" : legacy.label, external: legacy.external, note: legacy.external ? legacy.note : qualification.displayNote,
+      listedAs: listedOnly ? legacy.label : null, roleClass: role ? "unknown" : null };
   }
   const label = contactRoleLabel(role) + (isUncertainRole(role) ? " (unconfirmed)" : "");
   // The backend writes its own label into an empty `role`; that is not the source's wording.
+  // Source words that only restate the class ("Founder · Owner" for Owner) are not repeated.
   const sourceWords = person.role_filled?.includes("role") ? "" : legacy.label;
-  const listedAs = sourceWords && sourceWords.toLowerCase() !== contactRoleLabel(role).toLowerCase() ? sourceWords : null;
+  const classWord = contactRoleLabel(role).toLowerCase();
+  const listedAs = sourceWords && !sourceWords.toLowerCase().split(/\s*·\s*/).includes(classWord) ? sourceWords : null;
   const owner = isOwnerRoleClass(role.roleClass);
-  const external = !owner && role.roleClass !== "unknown" && role.roleClass !== "press_mention";
+  const external = !owner && role.roleClass !== "press_mention";
   const note = external
     ? NON_OWNER_NOTES[role.roleClass] ?? "Not the owner"
-    : role.roleClass === "unknown"
-      ? "Role not verified"
-      : role.roleClass === "press_mention"
-        ? "Named in an article; role not stated"
-        // The class already says owner / principal; only a stated limit on the
-        // role (historical, brand-level, "likely") still needs saying.
-        : [contactRoleQualification(roleTexts, person).note, isUncertainRole(role) ? "Role unconfirmed" : ""].filter(Boolean).join(" · ");
+    : role.roleClass === "press_mention"
+      ? "Named in an article; role not stated"
+      // The class already says owner / principal; only a stated limit on the
+      // role (historical, brand-level) still needs saying.
+      : qualification.displayNote;
   return { label, external, note, listedAs, roleClass: role.roleClass };
 }
 
@@ -129,8 +139,8 @@ export function businessLineDisplay(line: BusinessLine, context: { website?: str
       parts,
       external,
       note: external ? NON_OWNER_NOTES[role.roleClass] ?? "Not the owner's line"
-        : role.roleClass === "unknown" ? "Not confirmed as the business's or the owner's line" : "",
-      from: parts.source ? { label: String(parts.source), url: parts.sourceUrl ?? null } : null,
+        : "",
+      from: parts.source ? { label: sourceWord(String(parts.source), parts.sourceUrl), url: parts.sourceUrl ?? null } : null,
     };
   }
   const legacy = contactRolePresentation(line.roles);
@@ -138,7 +148,7 @@ export function businessLineDisplay(line: BusinessLine, context: { website?: str
     parts,
     external: legacy.external,
     note: legacy.external ? legacy.note : "",
-    from: parts.source ? { label: String(parts.source), url: parts.sourceUrl ?? null } : null,
+    from: parts.source ? { label: sourceWord(String(parts.source), parts.sourceUrl), url: parts.sourceUrl ?? null } : null,
   };
 }
 
@@ -154,7 +164,8 @@ function recordedPersonSource(person: Person): ContactFrom | null {
   const sources = person.attribution_sources || [];
   const label = plainContactSource(sources, [person.source_type || "", ...(person.contact_sources || []), ...(person.sources || [])].filter(Boolean));
   if (!label) return null;
-  return { label, url: sources.find(source => source.url)?.url ?? null };
+  const url = sources.find(source => source.url)?.url ?? null;
+  return { label: sourceWord(label, url), url };
 }
 
 /** Held people for the collapsed "Other people on file (not the owner)" section. */
@@ -174,7 +185,7 @@ export function heldPeopleRows(restaurant: { held_people?: unknown; people?: unk
       const heldRole: PersonRoleDisplay = role.external ? role : {
         ...role,
         label: ownerish ? "Owner not confirmed" : role.label,
-        listedAs: role.listedAs ?? (ownerish && role.label !== "Role not verified" ? role.label : null),
+        listedAs: role.listedAs ?? (ownerish && role.label ? role.label : null),
         external: true,
         note: ownerish ? "Held from outreach: not confirmed as this restaurant's owner" : "Held from outreach: not the owner",
       };

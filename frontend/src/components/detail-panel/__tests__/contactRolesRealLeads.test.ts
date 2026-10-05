@@ -97,7 +97,7 @@ describe("rows the backend labelled (post-deploy shape)", () => {
       const before = line(panel(lead(key), "stored"), digits);
       const after = line(panel(lead(key), "labelled"), digits);
       assert.equal(before.title, "Business phone", key);
-      assert.equal(after.title, "Unverified phone", key);
+      assert.equal(after.title, "Phone", key);
       assert.equal(after.from?.label, "Google Maps", key);
     }
   });
@@ -193,7 +193,7 @@ describe("Instagram accounts", () => {
   it("HubSpot lines name the backend role class of a labelled line", () => {
     const item = lead("avo_ocha_20260924");
     const fields = hubspotContactFields({ ...item.lead, ...item.labelled, evidence: item.evidence }).fields;
-    assert.match(fields.openingsignal_phone_numbers ?? "", /^Unverified phone · \(619\) 555-0101/);
+    assert.match(fields.openingsignal_phone_numbers ?? "", /^Phone · \(619\) 555-0101/);
     const stored = hubspotContactFields({ ...item.lead, evidence: item.evidence }).fields;
     assert.doesNotMatch(stored.openingsignal_phone_numbers ?? "", /Unverified phone/);
   });

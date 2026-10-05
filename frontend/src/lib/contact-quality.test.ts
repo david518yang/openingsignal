@@ -203,11 +203,11 @@ test("reviewed Loco operator homepage identifies the brand founder/owner without
    const quality=contactQuality({people:[{...person,role,roles:[role],role_evidence:[{...person.role_evidence[0],roles:[role]}]}],latest_official_filing_date:"2026-09-29"});
    assert.equal(quality.ownerIdentified,true);
    assert.equal(quality.ownerFromFiling,false);
-   assert.match(leadContactStatus(quality).text,/^Brand owner identified: Anabelle Lockwood/);
+   assert.match(leadContactStatus(quality).text,/^Owner identified: Anabelle Lockwood · Source: thelocolemon\.godaddysites\.com$/);
    assert.equal(quality.hasPhoneEmail,false);
  }
  const legacy={...person,role_evidence:undefined,attribution_sources:[{url:person.source_url,label:"The Loco Lemon operator website",role:"Founder / Owner"}]};
- assert.match(leadContactStatus(contactQuality({people:[legacy]})).text,/^Brand owner identified: Anabelle Lockwood/);
+ assert.match(leadContactStatus(contactQuality({people:[legacy]})).text,/^Owner identified: Anabelle Lockwood · Source: thelocolemon\.godaddysites\.com$/);
  for (const limit of [{role_verified:false},{owner_verified:false},{location_scope:"other_location"},{is_outreach_contact:false},{role:"Former owner",roles:["Former owner"]}]) {
    assert.equal(contactQuality({people:[{...person,...limit}]}).ownerIdentified,false);
  }

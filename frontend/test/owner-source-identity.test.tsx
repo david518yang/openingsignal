@@ -56,7 +56,7 @@ test("unsupported and unsafe role URLs do not create an owner or an official sit
 test("a linked named chef and an unlinked legacy filing preserve existing non-owner and filing fallbacks", () => {
   assert.equal(contactQuality({people:[{name:"Maya Chen",role:"Chef",source:"web_research",source_url:"https://news.example/story/"}]}).owner,null);
   const quality=contactQuality({people:[{name:"Maya Chen",role:"Owner",source:"business_license"}]});
-  assert.equal(leadContactStatus(quality).text,"Owner listed: Maya Chen · Source: Business filing (no record link)");
+  assert.equal(leadContactStatus(quality).text,"Owner listed: Maya Chen · Source: Business filing");
 });
 
 test("summary host comes from a supported role citation instead of an earlier generic homepage", () => {

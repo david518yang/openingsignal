@@ -18,7 +18,7 @@ function render(phone_numbers: unknown[], people: Person[] = []) {
 test("directory number has usable provenance without an unknown-role label", () => {
   const html = render([{number:"9175017567", source_url:"https://business.glaaacc.org/list/member/love-notes-1160", source_title:"Love Notes Coffee, LLC dba Love Notes Coffee & Wine"}]);
   // One caption: the plain source word, linked to the directory page itself.
-  assert.match(html, /Phone · contact type not confirmed<span[^>]*> · Source: <a href="https:\/\/business.glaaacc.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?Public web<\/a>/);
+  assert.match(html, /Phone<span[^>]*> · Source: <a href="https:\/\/business.glaaacc.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?business\.glaaacc\.org<\/a>/);
   assert.equal((html.match(/love-notes-1160/g) || []).length, 1, "the directory page is cited once");
   assert.match(html, /tel:\+19175017567/);
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
@@ -126,7 +126,7 @@ test("a filing owner without a record link is listed, never called missing", () 
   const html = renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
     <DetailPanelContacts restaurant={restaurant} allPeople={[owner as Person]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
-  assert.match(html, /Owner listed: Ruth Jang · Source: Business filing \(no record link\)/);
+  assert.match(html, /Owner listed: Ruth Jang · Source: Business filing/);
   assert.doesNotMatch(html, /not found in filing/);
 });
 
@@ -138,6 +138,6 @@ test("an identified owner's phone reads as the owner's, with its source", () => 
   // The phone row names the recipient; the card's one source line carries the filing.
   assert.match(html, /Owner phone<\/span>/);
   assert.doesNotMatch(html, /Owner phone<span[^>]*> · Source/);
-  assert.match(html, /Source: <span>CA Secretary of State<\/span><span[^>]*>\(no record link\)/);
+  assert.match(html, /Source: <span>CA Secretary of State<\/span>(?!<span[^>]*>\(no record link)/);
   assert.equal((html.match(/Secretary of State/g) || []).length, 2, "status line and card cite the filing once each");
 });

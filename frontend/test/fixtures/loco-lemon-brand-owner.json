@@ -1,0 +1,145 @@
+{
+ "id": "c77ce626-125a-496d-9eb4-305ed27ed558",
+ "restaurant_name": "THE LOCO LEMON",
+ "address": "17210 Newhope St #1102C",
+ "city": "Fountain Valley",
+ "state": "CA",
+ "zip_code": "92708",
+ "operational_status": "pre_open",
+ "restaurant_type": "beverage",
+ "people": [
+  {
+   "name": "Anabelle Lockwood",
+   "role": "Founder / Owner",
+   "notes": "Operator website identifies Anabelle as owner and founder of The Loco Lemon. ABC7 original September 2016 report corroborates her full surname and founding identity. Role verified for the brand; exact-door activity at 17210 Newhope #1102C is pending verification. Booking channels remain brand-wide business contacts.",
+   "roles": [
+    "Founder / Owner"
+   ],
+   "source": "web_research:locolemon_operator_review_20261005",
+   "provenance": {
+    "source": "web_research:locolemon_operator_review_20261005",
+    "source_url": "https://thelocolemon.godaddysites.com/",
+    "source_type": "web_research",
+    "source_label": "Web search"
+   },
+   "role_basis": "historical_or_scope_limited_owner_role",
+   "role_class": "unknown",
+   "source_url": "https://thelocolemon.godaddysites.com/",
+   "verified_at": "2026-10-05T19:55:49.414864+00:00",
+   "contact_type": "brand_group",
+   "source_quote": "Hey guys it's Anabelle the owner and founder of The Loco Lemon.",
+   "source_title": "The Loco Lemon operator website — checked October 5, 2026",
+   "role_evidence": [
+    {
+     "roles": [
+      "Founder / Owner"
+     ],
+     "status": "supported",
+     "sources": [
+      {
+       "url": "https://thelocolemon.godaddysites.com/",
+       "label": "The Loco Lemon operator website — checked October 5, 2026"
+      }
+     ],
+     "source_kind": "web"
+    }
+   ],
+   "role_verified": true,
+   "location_scope": "brand_group",
+   "owner_verified": true,
+   "role_confidence": 0.4,
+   "attribution_sources": [
+    {
+     "url": "https://thelocolemon.godaddysites.com/",
+     "label": "The Loco Lemon operator website",
+     "source": "web_research:locolemon_operator_review_20261005",
+     "source_url": "https://thelocolemon.godaddysites.com/",
+     "source_title": "The Loco Lemon operator website — checked October 5, 2026"
+    },
+    {
+     "url": "https://abc7.com/post/oc-girl-is-getting-permits-to-expand-successful-lemonade-stand/1493490/",
+     "label": "ABC7 — September 1, 2016",
+     "source": "web_research:locolemon_operator_review_20261005",
+     "source_url": "https://abc7.com/post/oc-girl-is-getting-permits-to-expand-successful-lemonade-stand/1493490/",
+     "source_title": "ABC7 original report — September 1, 2016"
+    }
+   ],
+   "is_outreach_contact": true
+  }
+ ],
+ "phone_numbers": [
+  {
+   "notes": "Business booking channel; brand-wide contact, separate from personal owner channels.",
+   "digits": "7142772458",
+   "number": "(714) 277-2458",
+   "source": "web_research:locolemon_operator_review_20261005",
+   "provenance": {
+    "source": "web_research:locolemon_operator_review_20261005",
+    "source_url": "https://thelocolemon.godaddysites.com/",
+    "source_type": "web_research",
+    "source_label": "Business website"
+   },
+   "role_basis": "writer_called_it_business",
+   "role_class": "business_line",
+   "source_url": "https://thelocolemon.godaddysites.com/",
+   "source_type": "official_website",
+   "verified_at": "2026-10-05T20:00:47.903160+00:00",
+   "contact_type": "business",
+   "source_label": "The Loco Lemon operator website",
+   "source_quote": "For booking inquiries: Text 714-277-2458 or email Thelocolemon@gmail.com",
+   "source_title": "The Loco Lemon operator website — booking contact checked October 5, 2026",
+   "location_scope": "brand_wide",
+   "role_confidence": 0.75,
+   "attribution_sources": [
+    {
+     "url": "https://thelocolemon.godaddysites.com/",
+     "role": "Business booking channel",
+     "label": "The Loco Lemon operator website — booking contact",
+     "source": "web_research:locolemon_operator_review_20261005",
+     "source_url": "https://thelocolemon.godaddysites.com/",
+     "source_type": "official_website",
+     "verified_at": "2026-10-05T20:00:47.903160+00:00",
+     "contact_type": "business",
+     "source_title": "The Loco Lemon operator website — booking contact checked October 5, 2026"
+    }
+   ]
+  }
+ ],
+ "emails": [
+  {
+   "notes": "Business booking channel; brand-wide contact, separate from personal owner channels.",
+   "source": "web_research:locolemon_operator_review_20261005",
+   "address": "thelocolemon@gmail.com",
+   "provenance": {
+    "source": "web_research:locolemon_operator_review_20261005",
+    "source_url": "https://thelocolemon.godaddysites.com/",
+    "source_type": "web_research",
+    "source_label": "Business website"
+   },
+   "role_basis": "writer_called_it_business",
+   "role_class": "business_line",
+   "source_url": "https://thelocolemon.godaddysites.com/",
+   "source_type": "official_website",
+   "verified_at": "2026-10-05T20:00:47.903160+00:00",
+   "contact_type": "business",
+   "source_label": "The Loco Lemon operator website",
+   "source_quote": "For booking inquiries: Text 714-277-2458 or email Thelocolemon@gmail.com",
+   "source_title": "The Loco Lemon operator website — booking contact checked October 5, 2026",
+   "location_scope": "brand_wide",
+   "role_confidence": 0.75,
+   "attribution_sources": [
+    {
+     "url": "https://thelocolemon.godaddysites.com/",
+     "role": "Business booking channel",
+     "label": "The Loco Lemon operator website — booking contact",
+     "source": "web_research:locolemon_operator_review_20261005",
+     "source_url": "https://thelocolemon.godaddysites.com/",
+     "source_type": "official_website",
+     "verified_at": "2026-10-05T20:00:47.903160+00:00",
+     "contact_type": "business",
+     "source_title": "The Loco Lemon operator website — booking contact checked October 5, 2026"
+    }
+   ]
+  }
+ ]
+}

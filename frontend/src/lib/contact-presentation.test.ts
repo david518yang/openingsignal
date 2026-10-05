@@ -5,7 +5,7 @@ import { contactChannelLabel, contactRolePresentation, contactSourceLabel } from
 test("Love Notes directory does not become an official website or a person", () => {
   const source = {label: "Love Notes Coffee, LLC dba Love Notes Coffee & Wine", url: "https://business.glaaacc.org/list/member/love-notes-coffee-llc-dba-love-notes-coffee-wine-1160"};
   assert.equal(contactChannelLabel("phone", [source]), "Number from directory");
-  assert.equal(contactSourceLabel(source), "Business directory");
+  assert.equal(contactSourceLabel(source), "business.glaaacc.org");
   assert.equal(contactChannelLabel("phone", [{...source, label: "Official website"}]), "Number from directory");
 });
 
