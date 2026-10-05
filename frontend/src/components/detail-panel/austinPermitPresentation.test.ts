@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { collectBucketRecords } from "@/components/detail-panel/evidenceSourceBuckets";
+import { collectBucketedTimelineEvents } from "@/components/detail-panel/evidenceTimeline";
+import { RestaurantTimeline } from "@/components/RestaurantTimeline";
 import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { filingHeadline } from "@/lib/evidence-phrasing";
 import { austinPermitEventPresentation } from "@/components/detail-panel/austinPermitPresentation";
@@ -13,6 +15,9 @@ import type { Restaurant } from "@/lib/api";
 const fixture = JSON.parse(
   readFileSync(new URL("./__fixtures__/austinBuildingPermit.json", import.meta.url), "utf8")
 ) as { source: string; raw_data: Record<string, unknown> };
+const chuanbei = JSON.parse(
+  readFileSync(new URL("./__fixtures__/chuanbeiPermitActual.json", import.meta.url), "utf8")
+) as { restaurant: Restaurant };
 const EXPECTED_DETAIL_URL =
   "https://abc.austintexas.gov/web/permit/public-search-other?t_detail=1&t_selected_folderrsn=13718765";
 
@@ -62,4 +67,32 @@ test("the customer evidence card keeps issue, current status, completion, and ex
   assert.match(html, /abc\.austintexas\.gov\/web\/permit\/public-search-other/);
   assert.doesNotMatch(html, /data\.austintexas\.gov\/resource\/3syk-w9eu\.json/);
   assert.doesNotMatch(html, /finaled.*Jun 11, 2026/i);
+});
+
+test("actual Chuanbei production-shaped row keeps issue and completion dates distinct in timeline and source card", () => {
+  Object.assign(globalThis, { React });
+  const restaurant = chuanbei.restaurant;
+  const permitEvent = collectBucketedTimelineEvents(restaurant.evidence as Record<string, unknown>)
+    .find((event) => event.source === "tx_austin_building_permit");
+
+  assert.ok(permitEvent);
+  assert.equal(permitEvent.label, "Building permit issued");
+  assert.equal(permitEvent.status, "Final");
+  assert.equal(permitEvent.completionDate, "2026-10-01T00:00:00.000");
+
+  const timelineHtml = renderToStaticMarkup(
+    React.createElement(RestaurantTimeline, { restaurant })
+  );
+  const evidenceHtml = renderToStaticMarkup(
+    React.createElement(EvidenceFeed, { restaurant })
+  );
+  assert.match(timelineHtml, /Building permit issued/);
+  assert.match(timelineHtml, /Permit completed Oct 1, 2026/);
+  assert.match(timelineHtml, /dateTime="2026-06-11T00:00:00\+00:00"/);
+  assert.match(timelineHtml, /Final/);
+  assert.doesNotMatch(timelineHtml, /Building permit finaled/);
+  assert.match(evidenceHtml, /Current Permit Status: Final/);
+  assert.match(evidenceHtml, /Permit Completed Oct 1, 2026/);
+  assert.match(evidenceHtml, /abc\.austintexas\.gov\/web\/permit\/public-search-other/);
+  assert.doesNotMatch(evidenceHtml, /data\.austintexas\.gov\/resource\/3syk-w9eu\.json/);
 });

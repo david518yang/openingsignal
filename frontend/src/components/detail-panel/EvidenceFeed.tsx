@@ -1742,17 +1742,17 @@ function normalizeBucketedRecord(
     official?.licenseType ?? facts.kind ?? lookupAlias(fields, aliases.kind);
   const kindIsDisposition = Boolean(kind && indianaAtcDispositionLabel(kind));
   const chips = compactRegulatoryChips([
-    kind && !kindIsDisposition
-      ? { label: formatSnakeCaseLabel(kind) ?? kind, tone: "slate" }
-      : null,
-    record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
-    record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
     permitPresentation?.statusFact
       ? { label: permitPresentation.statusFact, tone: "slate" }
       : null,
     permitPresentation?.completionDate
       ? { label: `Permit completed ${formatDate(permitPresentation.completionDate)}`, tone: "slate" }
       : null,
+    kind && !kindIsDisposition
+      ? { label: formatSnakeCaseLabel(kind) ?? kind, tone: "slate" }
+      : null,
+    record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
+    record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
   ]);
 
   // Quantities the hand-written LA permit path already shows. A long-tail

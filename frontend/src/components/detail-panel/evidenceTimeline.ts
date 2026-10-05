@@ -15,6 +15,7 @@
 import { compactMoney, filingHeadline } from "@/lib/evidence-phrasing";
 import { isWhatsOpeningPayload } from "@/lib/whatsopening-source";
 import { resolvedPublicRecordUrl } from "@/components/detail-panel/sourceUrls";
+import { austinPermitEventPresentation } from "@/components/detail-panel/austinPermitPresentation";
 import {
   aliasesForBucket,
   baseSource,
@@ -115,6 +116,8 @@ export interface BucketedTimelineEvent {
   status?: string | null;
   /** Permit / licence / case type as the portal named it. */
   kind?: string | null;
+  /** Explicit later completion date for an Austin permit issued earlier. */
+  completionDate?: string | null;
   /** Job cost, when the filing carries one. */
   valuation?: string | null;
   /** Issuing portal / agency, for the source line. */
@@ -243,14 +246,17 @@ export function collectBucketedTimelineEvents(
       if (!Number.isFinite(parsed.getTime())) return;
 
       const status = lookupDisplay(fields, aliases.status);
+      const permitPresentation = austinPermitEventPresentation(key, record, status);
       const identifier = lookupDisplay(fields, aliases.identifier);
       const description = lookupDisplay(fields, aliases.description);
       const kind = humanizeKind(lookupDisplay(fields, aliases.kind));
       const valuation = compactMoney(lookupAliasRaw(fields, aliases.valuation));
       // The date can be a filing date even when the record is now issued.
       const dateType = String(record.source_event_date_type ?? record.event_type ?? '').toLowerCase();
-      const datedStatus = /^(filing|application|submitted)$/.test(dateType) ? 'filed'
-        : dateType === 'registration' ? 'registered' : status;
+      const datedStatus = permitPresentation?.headlineStatus ?? (
+        /^(filing|application|submitted)$/.test(dateType) ? 'filed'
+          : dateType === 'registration' ? 'registered' : status
+      );
       const headline = filingHeadline(BUCKET_LABEL[bucket], datedStatus);
       const portal = portalLabel(key, record, url);
 
@@ -263,6 +269,7 @@ export function collectBucketedTimelineEvents(
         identifier,
         status: datedStatus !== status ? status : headline.residualStatus,
         kind,
+        completionDate: permitPresentation?.completionDate,
         valuation,
         portal: portal && portal !== headline.text ? portal : null,
         note: description && description.length > 8 ? description : null,
