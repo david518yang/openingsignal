@@ -74,6 +74,7 @@ import {
   evidenceAge,
   filingHeadline,
 } from "@/lib/evidence-phrasing";
+import { austinPermitEventPresentation } from "./austinPermitPresentation";
 import {
   alcoholRecordIdentifier,
   evidenceRecordIdentifier,
@@ -1703,6 +1704,8 @@ function normalizeBucketedRecord(
     // Display the entity's legal standing before that transport metadata.
     (bucket === "business_entity" ? lookupAlias(fields, aliases.status) : null) ??
     official?.status ?? facts.status ?? lookupAlias(fields, aliases.status);
+  const permitPresentation = austinPermitEventPresentation(source, record, status);
+  const displayStatus = permitPresentation?.headlineStatus ?? status;
   let date = coerceEvidenceDate(
     officialCardDate(record, bucket, official?.issued ?? facts.issued)
   );
@@ -1744,6 +1747,12 @@ function normalizeBucketedRecord(
       : null,
     record.menu_live === true ? { label: "Ordering live", tone: "green" } : null,
     record.has_alcohol === true ? { label: "Alcohol", tone: "violet" } : null,
+    permitPresentation?.statusFact
+      ? { label: permitPresentation.statusFact, tone: "slate" }
+      : null,
+    permitPresentation?.completionDate
+      ? { label: `Permit completed ${formatDate(permitPresentation.completionDate)}`, tone: "slate" }
+      : null,
   ]);
 
   // Quantities the hand-written LA permit path already shows. A long-tail
@@ -1793,7 +1802,7 @@ function normalizeBucketedRecord(
     date,
     record,
     identifier,
-    status,
+    status: displayStatus,
     statusPositiveValues: ["approved", "issued", "active", "complete", "final"],
     statusWarningValues: [
       "pending",

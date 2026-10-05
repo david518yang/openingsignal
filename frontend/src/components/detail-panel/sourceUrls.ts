@@ -240,6 +240,28 @@ function resolveSourceRecordUrl(source: string, record: Json | null | undefined)
   if (!record) return null;
   if (source.split(":")[0] === "abc_licenses") return abcLicenseUrl(record);
 
+  // Austin's source_url is the public-data feed. Prefer the direct ABC page
+  // that is nested in the exact permit record when one is present.
+  if (source.split(":", 1)[0].trim().toLowerCase() === "tx_austin_building_permit") {
+    const nestedPermit = toRecordValue(record.record);
+    const link = toRecordValue(record.link) ?? toRecordValue(nestedPermit?.link);
+    const direct = customerSourceUrl(asString(link?.url));
+    if (direct) {
+      try {
+        const parsed = new URL(direct);
+        if (
+          parsed.protocol === "https:" &&
+          parsed.hostname.toLowerCase() === "abc.austintexas.gov" &&
+          parsed.pathname.startsWith("/web/permit/")
+        ) {
+          return direct;
+        }
+      } catch {
+        // Continue to the stored official data URL when the direct link is malformed.
+      }
+    }
+  }
+
   // 1) If the record/raw_data carries a self-referential URL field, prefer it.
   for (const candidate of [record.source_record_url, record.detail_url, record.url,
     record.source_url, record.source_portal_url]) {

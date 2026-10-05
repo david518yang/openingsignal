@@ -1,0 +1,24 @@
+{
+  "source": "tx_austin_building_permit",
+  "raw_data": {
+    "found": true,
+    "agency": "City of Austin",
+    "record": {
+      "link": {
+        "url": "https://abc.austintexas.gov/web/permit/public-search-other?t_detail=1&t_selected_folderrsn=13718765"
+      },
+      "issue_date": "2026-06-11T00:00:00.000",
+      "completed_date": "2026-10-01T00:00:00.000",
+      "source_event_date": "2026-06-11T00:00:00+00:00",
+      "source_event_date_type": "issue",
+      "source_event_date_field": "issue_date",
+      "original_zip": "78749",
+      "permit_location": "8106 BRODIE LN UNIT 109",
+      "permit_number": "2026-073914 BP",
+      "description": "Interior remodel of existing restaurant. No change of use or occupancy no increase in square footage."
+    },
+    "status": "Final",
+    "source_url": "https://data.austintexas.gov/resource/3syk-w9eu.json?permit_number=2026-073914%20BP",
+    "source_record_url": "https://data.austintexas.gov/resource/3syk-w9eu.json?permit_number=2026-073914%20BP"
+  }
+}
