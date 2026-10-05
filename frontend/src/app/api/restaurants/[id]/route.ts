@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { hydrateRestaurantById } from "@/lib/restaurant-evidence-server";
+import { resolveMergedLeadId } from "@/lib/merged-lead-alias";
 
 // Lead repairs and withdrawn evidence must be visible on the next request.
 export const dynamic = "force-dynamic";
@@ -25,12 +26,22 @@ export async function GET(
     const retailSupabase = vertical === "retail" || vertical === "all"
       ? createServiceRoleClient()
       : undefined;
-    const restaurant = await hydrateRestaurantById({
-      supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
-      id,
-      isRetail,
-      retailSupabase,
-    });
+    const hydrate = (leadId: string) =>
+      hydrateRestaurantById({
+        supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
+        id: leadId,
+        isRetail,
+        retailSupabase,
+      });
+    let restaurant = await hydrate(id);
+
+    // A newsletter link may point at a lead that duplicate cleanup merged
+    // into a sibling. Follow the merge pointer (service role reads only the
+    // pointer) and hydrate the survivor through the viewer's own access.
+    if (!restaurant && !isRetail) {
+      const survivorId = await resolveMergedLeadId(createServiceRoleClient(), id);
+      if (survivorId) restaurant = await hydrate(survivorId);
+    }
 
     if (!restaurant) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
