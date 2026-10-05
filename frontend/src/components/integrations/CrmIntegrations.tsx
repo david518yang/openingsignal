@@ -92,93 +92,91 @@ export function CrmIntegrationsView({
       aria-labelledby="integrations-heading"
       className="space-y-4 py-6 text-sm"
     >
-      <div className="space-y-1">
-        <h2 id="integrations-heading" className="font-semibold text-slate-900">
-          Integrations
-        </h2>
-        <p className="text-xs text-slate-500">
-          Connect Salesforce or HubSpot. Only one CRM can be enabled for export
-          at a time.
-        </p>
-      </div>
-      <ul className="space-y-3">
+      <h2 id="integrations-heading" className="font-semibold text-slate-900">
+        CRM integration
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2">
         {PROVIDERS.map((provider) => {
           const row = status.providers[provider];
           const label = CRM_LABEL[provider];
           const connected = row.connected && !row.requiresReconnect;
           const enabled = status.activeCrm === provider;
+          // One CRM exports at a time: the other card is inert until this one is off.
+          const locked = Boolean(status.activeCrm) && !enabled;
+          const idle = loading || Boolean(busy) || locked;
           return (
             <li
               key={provider}
-              className="rounded-lg border border-slate-200 px-3 py-3"
+              data-locked={locked || undefined}
+              title={
+                locked
+                  ? `Turn off ${CRM_LABEL[status.activeCrm!]} to use ${label}.`
+                  : undefined
+              }
+              className={
+                locked
+                  ? "space-y-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 opacity-50"
+                  : "space-y-3 rounded-lg border border-slate-200 px-3 py-3"
+              }
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <CrmLogo
-                    provider={provider}
-                    className={
-                      provider === "hubspot" ? "h-7 w-7" : "h-auto w-9"
-                    }
-                  />
-                  <span className="font-medium text-slate-900">{label}</span>
-                  {statusPill(label, connected, loading)}
-                </div>
-                {status.teamAvailable && status.canManage && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        checked={enabled}
-                        disabled={
-                          loading ||
-                          Boolean(busy) ||
-                          Boolean(enabling) ||
-                          !connected
-                        }
-                        onCheckedChange={(checked) => onEnable(provider, checked)}
-                        aria-label={`Enable ${label}`}
-                        className={enabled ? "bg-emerald-600" : undefined}
-                      />
-                      <span className="text-xs font-medium text-slate-600">
-                        {enabling === provider ? "Updating..." : "Enable"}
-                      </span>
-                    </div>
-                    {!connected && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={loading || Boolean(busy)}
-                        onClick={() => onConnect(provider)}
-                      >
-                        {busy === `${provider}:connect` ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />{" "}
-                            Connecting...
-                          </>
-                        ) : row.requiresReconnect ? (
-                          "Reconnect"
-                        ) : (
-                          "Connect"
-                        )}
-                      </Button>
-                    )}
-                    {row.connected && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-slate-500"
-                        disabled={loading || Boolean(busy)}
-                        onClick={() => onDisconnect(provider)}
-                      >
-                        {busy === `${provider}:disconnect`
-                          ? "Disconnecting..."
-                          : "Disconnect"}
-                      </Button>
-                    )}
-                  </div>
-                )}
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                <CrmLogo
+                  provider={provider}
+                  className={provider === "hubspot" ? "h-7 w-7" : "h-auto w-9"}
+                />
+                <span className="font-medium text-slate-900">{label}</span>
+                {statusPill(label, connected, loading)}
               </div>
-              {row.requiresReconnect && (
-                <p className="mt-2 text-amber-700">
+              {status.teamAvailable && status.canManage && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      checked={enabled}
+                      disabled={idle || Boolean(enabling) || !connected}
+                      onCheckedChange={(checked) => onEnable(provider, checked)}
+                      aria-label={`Enable ${label}`}
+                      className={enabled ? "bg-emerald-600" : undefined}
+                    />
+                    <span className="text-xs font-medium text-slate-600">
+                      {enabling === provider ? "Updating..." : "Enable"}
+                    </span>
+                  </div>
+                  {!connected && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={idle}
+                      onClick={() => onConnect(provider)}
+                    >
+                      {busy === `${provider}:connect` ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />{" "}
+                          Connecting...
+                        </>
+                      ) : row.requiresReconnect ? (
+                        "Reconnect"
+                      ) : (
+                        "Connect"
+                      )}
+                    </Button>
+                  )}
+                  {row.connected && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-slate-500"
+                      disabled={idle}
+                      onClick={() => onDisconnect(provider)}
+                    >
+                      {busy === `${provider}:disconnect`
+                        ? "Disconnecting..."
+                        : "Disconnect"}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {row.requiresReconnect && !locked && (
+                <p className="text-amber-700">
                   Reconnect {label} to keep exporting leads.
                 </p>
               )}
