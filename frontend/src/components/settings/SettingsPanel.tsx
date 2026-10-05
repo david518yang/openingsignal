@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import CrmIntegrations from "@/components/integrations/CrmIntegrations";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
-import { isCrmAdminTier } from "@/lib/crm-access";
+import { isCrmCandidate } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { Button } from "@/components/ui/button";
 
@@ -247,7 +247,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
           {error && <p role="alert" className="text-red-700">{error}</p>}
         </section>
 
-        {user && isCrmAdminTier(directProfile?.tier) && (
+        {user && isCrmCandidate(directProfile) && (
           <CrmIntegrations key={user.id} />
         )}
 

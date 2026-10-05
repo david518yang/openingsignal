@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { isCrmAdminTier } from "@/lib/crm-access";
+import { isCrmCandidate } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { fetchCrmStatus } from "@/lib/crm-api";
 
@@ -39,12 +39,12 @@ export function CrmSessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void client
       .from("profiles")
-      .select("tier")
+      .select("tier, team_id")
       .eq("user_id", userId)
       .maybeSingle()
       .then(async ({ data, error }) => {
         if (cancelled) return;
-        if (error || !isCrmAdminTier(data?.tier)) {
+        if (error || !isCrmCandidate(data)) {
           setResult({ userId, eligible: false });
           return;
         }
