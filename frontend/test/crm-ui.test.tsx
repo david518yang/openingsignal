@@ -100,6 +100,25 @@ test("settings lists Salesforce and HubSpot with Enable toggles", () => {
   );
 });
 
+test("settings shows one CRM integration heading with no explainer copy", () => {
+  const html = integration(none);
+  assert.match(html, />CRM integration<\/h2>/);
+  assert.doesNotMatch(html, /Only one CRM can be enabled/);
+  assert.match(html, /sm:grid-cols-2/);
+  assert.doesNotMatch(html, /data-locked/);
+});
+
+test("enabling one CRM grays out and disables the other card", () => {
+  const html = integration(both);
+  const [salesforce, hubspot] = html.split("</li>");
+  assert.match(salesforce, /<li data-locked="true"[^>]*class="[^"]*bg-slate-50 px-3 py-3 opacity-50"/);
+  assert.match(salesforce, /title="Turn off HubSpot to use Salesforce\."/);
+  assert.match(salesforce, /role="switch"[^>]*disabled=""[^>]*aria-label="Enable Salesforce"/);
+  assert.match(salesforce, /<button[^>]*disabled=""[^>]*>Disconnect<\/button>/);
+  assert.match(hubspot, /<li class="space-y-3 rounded-lg border border-slate-200 px-3 py-3">/);
+  assert.doesNotMatch(hubspot, /role="switch"[^>]*disabled=""[^>]*aria-label="Enable HubSpot"/);
+});
+
 test("only a connected CRM can be enabled", () => {
   const html = integration(connected);
   assert.match(html, /role="switch"[^>]*disabled=""[^>]*aria-label="Enable HubSpot"/);
