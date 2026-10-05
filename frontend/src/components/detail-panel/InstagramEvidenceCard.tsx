@@ -52,10 +52,16 @@ function Thumbnail({
 export function InstagramEvidenceCard({
   evidence,
   mention = false,
+  unverified = false,
 }: {
   evidence: InstagramEvidence;
   /** Another account posted about the lead; it is not the lead's own. */
   mention?: boolean;
+  /**
+   * Neither the lead's own handle nor an account the verifier attached with a
+   * street/zip/official-link match: shown, but never as the lead's account.
+   */
+  unverified?: boolean;
 }) {
   const { handle, profile, posts, analyses } = evidence;
   const featured = posts[0];
@@ -101,6 +107,14 @@ export function InstagramEvidenceCard({
             ) : handle ? `@${handle}` : "Instagram"}
           </p>
         </div>
+        {unverified && !mentionedBy && (
+          <span
+            className="shrink-0 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+            title="Not confirmed as this restaurant's Instagram account"
+          >
+            Unverified
+          </span>
+        )}
         {featured && (
           <a
             href={featured.url}
@@ -113,6 +127,11 @@ export function InstagramEvidenceCard({
           </a>
         )}
       </header>
+      {unverified && !mentionedBy && (
+        <p className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-[11px] text-amber-900">
+          Not confirmed as this restaurant&apos;s account. It may belong to a different business.
+        </p>
+      )}
       {(body || imagePost) && (
         <div className="px-4 pb-4 pt-1">
           {body && (

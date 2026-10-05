@@ -12,6 +12,8 @@ import {
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/lead-links";
 import { instagramHandle } from "@/lib/instagram-evidence";
 import { personDisplaySources } from "@/lib/customer-source-links";
+import { instagramVerification } from "@/lib/instagram-verification";
+import { contactChannelRoleTitle, contactRoleLabel, isUncertainRole, readContactRole } from "@/lib/contact-roles";
 
 export const HUBSPOT_CONTACT_FIELDS = [
   { name: "openingsignal_emails", label: "OpeningSignal emails" },
@@ -244,14 +246,21 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
   const listedBusiness = (c: AttributedContact) => c.names.length === 0 && local(c) &&
     listed.has(contactKey(c.kind, c.value)) && c.roles.every(r => BUSINESS_ROLE.test(r.replace(/_/g," ")));
   const bestBusiness = (items: AttributedContact[]) => (items.find(business) || items.find(listedBusiness))?.value;
+  // A labelled line says whose it is from the backend role class ("Unverified phone",
+  // "Permit applicant email"), never from a guess on its source.
   const channelType = (c: AttributedContact) =>
-    (c.roles.length ? splitRoles(c.roles).join(", ") : "Contact type unknown") + (c.names.length ? ` (${c.names.join("; ")})` : "");
+    (c.contactRole ? contactChannelRoleTitle(c.contactRole, c.kind) + (isUncertainRole(c.contactRole) ? " (unconfirmed)" : "")
+      : c.roles.length ? splitRoles(c.roles).join(", ") : "Contact type unknown") + (c.names.length ? ` (${c.names.join("; ")})` : "");
   const describe = (c: AttributedContact) => line(channelType(c), c.value, sourceText(c.sources));
   const websites = new Map<string, string[]>();
   const accounts = new Map<string, string[]>();
   const add = (list: Map<string, string[]>, url: string | null, source: string) => {
     if (url) list.set(url, unique([...(list.get(url) || []), source]));
   };
+  // Same rule as the detail panel: only the lead's own handle, or an account an
+  // Instagram evidence row verified (street/zip/official link), goes out as the
+  // lead's account. Any other candidate is exported marked unverified.
+  const igVerification = instagramVerification(lead);
   add(accounts, instagram(lead.instagram_handle), "Lead profile");
   add(accounts, instagram(lead.instagram_url), "Lead profile");
   for (const [source, payload] of Object.entries(record(lead.evidence))) {
@@ -277,10 +286,17 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
     unique(emails.map(describe)),
     unique(phones.map(describe)),
     Array.from(websites, ([url, sources]) => line("Website", url, sources.join("; "))),
-    Array.from(accounts, ([url, sources]) => line("Instagram", url, sources.join("; "))),
+    Array.from(accounts, ([url, sources]) => line(
+      // `instagram()` returns https://www.instagram.com/<handle>/
+      igVerification.isVerified(url.split("/")[3]) ? "Instagram" : "Instagram (unverified)", url, sources.join("; "))),
     unique(people.map(p => {
       const roles = splitRoles([...(p.roles || []), ...(p.role ? [p.role] : [])]).join(", ");
-      const type = STOCK_EXCHANGE_DISCLOSURE.test(p.name) ? "Filing disclosure" : isOrganizationContact(p) ? `Organization${roles ? ` (${roles})` : ""}` : roles || "Contact type unknown";
+      const labelled = readContactRole(p);
+      const classLabel = labelled ? contactRoleLabel(labelled) + (isUncertainRole(labelled) ? " (unconfirmed)" : "") : "";
+      const type = STOCK_EXCHANGE_DISCLOSURE.test(p.name) ? "Filing disclosure"
+        : isOrganizationContact(p) ? `Organization${classLabel || roles ? ` (${classLabel || roles})` : ""}`
+        : classLabel ? (roles && roles.toLowerCase() !== classLabel.toLowerCase() ? `${classLabel} (listed as ${roles})` : classLabel)
+        : roles || "Contact type unknown";
       return line(type, p.name, personProof(p));
     })),
   ];

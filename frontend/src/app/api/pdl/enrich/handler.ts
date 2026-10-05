@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import { hasUnlimitedEnrichmentTier } from "@/lib/plan-access";
-import { getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
+import { contactEnrichmentRefusal, getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
 import {
   collectNormalizedPersonContacts,
   safeJsonArray,
@@ -1082,15 +1082,14 @@ export function createEnrichmentPostHandler(
         ? (people[personIndex] as JsonRecord)
         : ({ name: String(personName).trim() } as JsonRecord);
 
-    // Organizations can be shown with their permit, filing, and channel
-    // provenance, but are not people-provider lookup targets. This is before
-    // every quota read and provider request.
-    if (!getContactEnrichmentEligibility(person).allowed) {
+    // Organizations and people the backend labelled clear non-owners
+    // (architect, agent service, expediter, landlord, prior tenant ...) are
+    // shown with their provenance but are not people-provider lookup targets.
+    // This is before every quota read and provider request.
+    const eligibility = getContactEnrichmentEligibility(person);
+    if (!eligibility.allowed) {
       return NextResponse.json(
-        {
-          error: "Organization contacts cannot be enriched as people",
-          code: "CONTACT_ENRICHMENT_ORGANIZATION",
-        },
+        { error: contactEnrichmentRefusal(eligibility), code: eligibility.code },
         { status: 400 }
       );
     }

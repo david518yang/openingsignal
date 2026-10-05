@@ -152,6 +152,8 @@ export interface Restaurant {
   /** Every accepted, same-location operator site; a contact page may live on a second domain. */
   verified_website_urls?: string[] | null;
   people?: unknown;
+  /** People held from outreach (architect, landlord, agent service, prior tenant), shown apart from `people`. */
+  held_people?: unknown;
   reasoning?: string | null;
   created_at?: string;
   updated_at?: string;

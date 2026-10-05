@@ -1,0 +1,2079 @@
+{
+ "captured": "2026-10-04 restaurants_prod + restaurant_evidence_prod (read-only); labelled = backend openingsignal_backend PR #1093 (ce748e2) dry run of lead_contacts._compute_update with label_context",
+ "sanitized": "person names pseudonymized, phone subscriber digits and personal mailboxes replaced; businesses, sources, URLs and role fields kept",
+ "leads": [
+  {
+   "key": "ironwood_la",
+   "case": "Ironwood LA",
+   "lead": {
+    "id": "7ff2be04-6077-46ce-92b6-42ca33f24bcb",
+    "restaurant_name": "Ironwood",
+    "address": "650 N La Cienega Blvd",
+    "city": "Los Angeles",
+    "state": "CA",
+    "instagram_handle": "ironwoodlagunahills",
+    "instagram_url": "https://www.instagram.com/ironwoodlagunahills/",
+    "instagram_handle_source": "instagram_handle_search_verified",
+    "people": [
+     {
+      "name": "Emerson Lane",
+      "role": "Manager, Member",
+      "roles": [
+       "Manager, Member"
+      ],
+      "source": "ca_sos:statement_of_information",
+      "address": "1901 AVENUE OF THE STARS SUITE 630 LOS ANGELES, CA 90067",
+      "contact_sources": [
+       "ca_sos"
+      ],
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "ca sos",
+        "source": "ca_sos",
+        "evidence_id": "15809e65-34a1-4235-9401-d4f2bd92fc79",
+        "collected_at": "2026-07-30T16:17:35.5843+00:00"
+       }
+      ]
+     },
+     {
+      "name": "Quinn Avery",
+      "role": "Signatory",
+      "roles": [
+       "Signatory"
+      ],
+      "source": "ca_sos:statement_of_information",
+      "contact_sources": [
+       "ca_sos"
+      ],
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "ca sos",
+        "source": "ca_sos",
+        "evidence_id": "15809e65-34a1-4235-9401-d4f2bd92fc79",
+        "collected_at": "2026-07-30T16:17:35.5843+00:00"
+       }
+      ]
+     },
+     {
+      "name": "SKYLER FORD",
+      "role": "MANAGER",
+      "roles": [
+       "MANAGER"
+      ],
+      "source": "abc_licenses",
+      "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+      "source_title": "www.abc.ca.gov",
+      "contact_sources": [
+       "abc_licenses"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+        "label": "www.abc.ca.gov",
+        "source": "abc_licenses",
+        "evidence_id": "f2f3a7ed-3665-4821-9dee-a1149e850b31",
+        "collected_at": "2026-09-15T15:46:14.615698+00:00"
+       }
+      ]
+     }
+    ],
+    "phone_numbers": [
+     {
+      "notes": "Official website · https://www.ironwoodlagunahills.com/menu",
+      "digits": "9495550100",
+      "number": "(949) 555-0100",
+      "source": "web_research",
+      "source_url": "https://www.ironwoodlagunahills.com/menu",
+      "contact_type": "unverified",
+      "source_label": "Web search",
+      "source_title": "ironwoodlagunahills.com",
+      "attribution_sources": [
+       {
+        "url": "https://www.ironwoodlagunahills.com/menu",
+        "label": "ironwoodlagunahills.com"
+       }
+      ]
+     }
+    ],
+    "emails": null
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "Emerson Lane",
+      "role": "Manager, Member",
+      "roles": [
+       "Manager, Member",
+       "Manager"
+      ],
+      "source": "ca_sos:statement_of_information",
+      "address": "1901 AVENUE OF THE STARS SUITE 630 LOS ANGELES, CA 90067",
+      "contact_sources": [
+       "ca_sos"
+      ],
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "ca sos",
+        "source": "ca_sos",
+        "evidence_id": "15809e65-34a1-4235-9401-d4f2bd92fc79",
+        "collected_at": "2026-07-30T16:17:35.5843+00:00"
+       },
+       {
+        "source": "ca_sos",
+        "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_0.pdf",
+        "role": "Manager, Member"
+       },
+       {
+        "source": "ca_sos",
+        "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_1.pdf",
+        "role": "Manager"
+       },
+       {
+        "source": "ca_sos:statement_of_information",
+        "role": "Manager, Member",
+        "roles": [
+         "Manager, Member",
+         "Manager"
+        ]
+       },
+       {
+        "source": "ca_sos",
+        "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_0.pdf",
+        "evidence_id": "02512fb8-788e-4d37-8604-4b8727add6db",
+        "role": "Manager, Member",
+        "roles": [
+         "Manager, Member",
+         "Manager"
+        ]
+       }
+      ],
+      "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_0.pdf",
+      "source_document_type": "Statement of Information",
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "ca_sos",
+       "source_label": "Secretary of State filing",
+       "source": "ca_sos:statement_of_information",
+       "record_id": "15809e65-34a1-4235-9401-d4f2bd92fc79"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     },
+     {
+      "name": "Quinn Avery",
+      "role": "Signatory",
+      "roles": [
+       "Signatory"
+      ],
+      "source": "ca_sos:statement_of_information",
+      "contact_sources": [
+       "ca_sos"
+      ],
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "ca sos",
+        "source": "ca_sos",
+        "evidence_id": "15809e65-34a1-4235-9401-d4f2bd92fc79",
+        "collected_at": "2026-07-30T16:17:35.5843+00:00"
+       },
+       {
+        "source": "ca_sos",
+        "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_0.pdf",
+        "role": "Signatory"
+       },
+       {
+        "source": "ca_sos",
+        "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_1.pdf",
+        "role": "Signatory"
+       },
+       {
+        "source": "ca_sos:statement_of_information",
+        "role": "Signatory",
+        "roles": [
+         "Signatory"
+        ]
+       },
+       {
+        "source": "ca_sos",
+        "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_0.pdf",
+        "evidence_id": "02512fb8-788e-4d37-8604-4b8727add6db",
+        "role": "Signatory",
+        "roles": [
+         "Signatory"
+        ]
+       }
+      ],
+      "source_url": "/home/clawd/worktrees/sos-si-20260729/data/ca_sos_pdf_cache/7ff2be04-6077-46ce-92b6-42ca33f24bcb_0.pdf",
+      "source_document_type": "Statement of Information",
+      "role_class": "filer",
+      "role_confidence": 0.75,
+      "role_basis": "filing_signer_or_contact",
+      "provenance": {
+       "source_type": "ca_sos",
+       "source_label": "Secretary of State filing",
+       "source": "ca_sos:statement_of_information",
+       "record_id": "15809e65-34a1-4235-9401-d4f2bd92fc79"
+      },
+      "contact_type": "filing_contact",
+      "role_filled": [
+       "contact_type"
+      ],
+      "is_outreach_contact": false
+     },
+     {
+      "name": "SKYLER FORD",
+      "role": "MANAGER",
+      "roles": [
+       "MANAGER"
+      ],
+      "source": "abc_licenses",
+      "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+      "source_title": "www.abc.ca.gov",
+      "contact_sources": [
+       "abc_licenses"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+        "label": "www.abc.ca.gov",
+        "source": "abc_licenses",
+        "evidence_id": "f2f3a7ed-3665-4821-9dee-a1149e850b31",
+        "collected_at": "2026-09-15T15:46:14.615698+00:00"
+       }
+      ],
+      "role_class": "owner",
+      "role_confidence": 0.85,
+      "role_basis": "llc_manager",
+      "provenance": {
+       "source_type": "abc_licenses",
+       "source_label": "Liquor license",
+       "source": "abc_licenses",
+       "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+       "record_id": "f2f3a7ed-3665-4821-9dee-a1149e850b31"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     }
+    ],
+    "phone_numbers": [
+     {
+      "notes": "Official website · https://www.ironwoodlagunahills.com/menu",
+      "digits": "9495550100",
+      "number": "(949) 555-0100",
+      "source": "web_research",
+      "source_url": "https://www.ironwoodlagunahills.com/menu",
+      "contact_type": "business",
+      "source_label": "Web search",
+      "source_title": "ironwoodlagunahills.com",
+      "attribution_sources": [
+       {
+        "url": "https://www.ironwoodlagunahills.com/menu",
+        "label": "ironwoodlagunahills.com"
+       }
+      ],
+      "role_class": "business_line",
+      "role_confidence": 0.75,
+      "role_basis": "writer_called_it_business",
+      "provenance": {
+       "source_type": "web_research",
+       "source_label": "Web search",
+       "source": "web_research",
+       "source_url": "https://www.ironwoodlagunahills.com/menu"
+      }
+     }
+    ],
+    "emails": []
+   },
+   "evidence": {
+    "instagram_analysis": {
+     "instagram_handle": "ironwoodcafe",
+     "profile_url": "https://www.instagram.com/ironwoodcafe/",
+     "resolver_verdict": true,
+     "resolver_reason": "profile exists and does not contradict the lead",
+     "account": {
+      "handle": "ironwoodcafe",
+      "biography": "The West Side's Favorite Hangout!\nWestlake, OH 📍\nDelicious Food • Beer & Spirits Selection • Craft Cocktails",
+      "followers": 2786,
+      "posts_count": 957
+     }
+    },
+    "web_presence": {
+     "found": true,
+     "best_instagram_url": "https://www.instagram.com/ironwoodlagunahills/?hl=en",
+     "best_instagram_handle": "ironwoodlagunahills",
+     "instagram_candidates": [
+      {
+       "url": "https://www.instagram.com/ironwoodlagunahills/?hl=en",
+       "handle": "ironwoodlagunahills",
+       "confidence": "high",
+       "from_query": "general"
+      }
+     ],
+     "social_urls_found": []
+    }
+   }
+  },
+  {
+   "key": "ask_jeeves",
+   "case": "Ask Jeeves",
+   "lead": {
+    "id": "aa5404cc-3598-476f-82ca-18c8c69d18e4",
+    "restaurant_name": "Ask Jeeves",
+    "address": "9300 Venice Blvd",
+    "city": "Los Angeles",
+    "state": "CA",
+    "instagram_handle": null,
+    "instagram_url": null,
+    "instagram_handle_source": "cleared_false_positive_matt_20260904",
+    "people": [
+     {
+      "name": "ARDEN PRICE",
+      "role": "MEMBER",
+      "roles": [
+       "MEMBER",
+       "Agent for Service of Process",
+       "Agent for Service of Process, Organizer"
+      ],
+      "source": "abc_licenses",
+      "address": "1263 S REDONDO BLVD, LOS ANGELES, CA 90019",
+      "contact_type": "filing_agent",
+      "is_outreach_contact": true
+     }
+    ],
+    "phone_numbers": null,
+    "emails": null
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "ARDEN PRICE",
+      "role": "MEMBER",
+      "roles": [
+       "MEMBER",
+       "Agent for Service of Process",
+       "Agent for Service of Process, Organizer"
+      ],
+      "source": "abc_licenses",
+      "address": "1263 S REDONDO BLVD, LOS ANGELES, CA 90019",
+      "contact_type": "filing_agent",
+      "is_outreach_contact": true,
+      "attribution_sources": [
+       {
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/097152032078095150251119232012213087025015019022",
+        "url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/097152032078095150251119232012213087025015019022",
+        "evidence_id": "2d536f1a-1d17-4895-8f94-4597b70a955d"
+       },
+       {
+        "source": "abc_licenses",
+        "role": "MEMBER",
+        "roles": [
+         "MEMBER",
+         "Agent for Service of Process",
+         "Agent for Service of Process, Organizer"
+        ],
+        "contact_type": "filing_agent"
+       },
+       {
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/097152032078095150251119232012213087025015019022",
+        "evidence_id": "2d536f1a-1d17-4895-8f94-4597b70a955d",
+        "role": "Agent for Service of Process, Organizer",
+        "roles": [
+         "Agent for Service of Process, Organizer"
+        ]
+       }
+      ],
+      "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/097152032078095150251119232012213087025015019022",
+      "source_document_type": "Initial Filing",
+      "role_class": "owner",
+      "role_confidence": 0.9,
+      "role_basis": "agent_is_sole_principal",
+      "provenance": {
+       "source_type": "abc_licenses",
+       "source_label": "Liquor license",
+       "source": "abc_licenses",
+       "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/097152032078095150251119232012213087025015019022",
+       "record_id": "2d536f1a-1d17-4895-8f94-4597b70a955d"
+      }
+     }
+    ],
+    "phone_numbers": [],
+    "emails": []
+   },
+   "evidence": {
+    "instagram_analysis": {
+     "instagram_handle": "askjeeves_esq",
+     "profile_url": "https://www.instagram.com/askjeeves_esq/",
+     "resolver_verdict": true,
+     "resolver_reason": "profile exists and does not contradict the lead",
+     "account": {
+      "handle": "askjeeves_esq",
+      "biography": "Write Funny, Eat Good, Pray Strong✌🏽\nFull-time Father, Sometimes Lawyer, Lover of Good Vibes 😄\n\"Go placidly amid the noise and haste... \"",
+      "followers": 1567,
+      "posts_count": 590
+     }
+    }
+   }
+  },
+  {
+   "key": "avo_ocha_20260924",
+   "case": "AVO & OCHA (as stored 2026-09-24)",
+   "lead": {
+    "id": "5366f6ce-ca6d-4cbb-a4f1-51b4874e8f69",
+    "restaurant_name": "AVO & OCHA",
+    "address": "7007 Friars Rd",
+    "city": "San Diego",
+    "state": "CA",
+    "instagram_handle": "avo_and_ocha",
+    "instagram_url": "https://instagram.com/avo_and_ocha",
+    "instagram_handle_source": "instagram_handle_resolver",
+    "people": [
+     {
+      "name": "Harper Reyes",
+      "role": "Agent for Service of Process",
+      "roles": [
+       "Agent for Service of Process",
+       "Agent for service"
+      ],
+      "source": "ca_sos",
+      "contact_type": "filing_agent",
+      "contact_sources": [
+       "ca_sos"
+      ],
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "ca sos",
+        "source": "ca_sos",
+        "evidence_id": "aaf0c00b-6f78-4974-ad85-3f2a5a36a7ca",
+        "collected_at": "2026-05-08T23:28:24.220491+00:00"
+       }
+      ],
+      "is_outreach_contact": true
+     }
+    ],
+    "phone_numbers": [
+     {
+      "notes": "google_maps",
+      "digits": "6195550101",
+      "number": "(619) 555-0101",
+      "source": "google_maps"
+     }
+    ],
+    "emails": [
+     {
+      "notes": "From their Instagram bio (@avo_and_ocha); DM for pop-up/catering/private events",
+      "source": "instagram_bio",
+      "address": "person1@gmail.com",
+      "contact_type": "unverified",
+      "source_label": "Instagram"
+     }
+    ]
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "Harper Reyes",
+      "role": "Agent for Service of Process",
+      "roles": [
+       "Agent for Service of Process",
+       "Agent for service"
+      ],
+      "source": "ca_sos",
+      "contact_type": "filing_agent",
+      "contact_sources": [
+       "ca_sos"
+      ],
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "ca sos",
+        "source": "ca_sos",
+        "evidence_id": "aaf0c00b-6f78-4974-ad85-3f2a5a36a7ca",
+        "collected_at": "2026-05-08T23:28:24.220491+00:00"
+       }
+      ],
+      "is_outreach_contact": false,
+      "role_class": "registered_agent",
+      "role_confidence": 0.9,
+      "role_basis": "registered_agent_not_principal",
+      "provenance": {
+       "source_type": "ca_sos",
+       "source_label": "Secretary of State filing",
+       "source": "ca_sos",
+       "record_id": "aaf0c00b-6f78-4974-ad85-3f2a5a36a7ca"
+      }
+     }
+    ],
+    "phone_numbers": [
+     {
+      "number": "(619) 555-0101",
+      "digits": "6195550101",
+      "notes": "google_maps",
+      "source": "google_maps",
+      "contact_type": "business",
+      "source_label": "Google Maps",
+      "role_class": "unknown",
+      "role_confidence": 0.3,
+      "role_basis": "not_in_source_record",
+      "provenance": {
+       "source_type": "google_maps",
+       "source_label": "Google Maps",
+       "source": "google_maps"
+      }
+     }
+    ],
+    "emails": [
+     {
+      "notes": "From their Instagram bio (@avo_and_ocha); DM for pop-up/catering/private events",
+      "source": "instagram_bio",
+      "address": "person1@gmail.com",
+      "contact_type": "unverified",
+      "source_label": "Instagram",
+      "role_class": "unknown",
+      "role_confidence": 0.3,
+      "role_basis": "contact_type:unverified",
+      "provenance": {
+       "source_type": "instagram_bio",
+       "source_label": "Instagram",
+       "source": "instagram_bio"
+      }
+     }
+    ]
+   },
+   "evidence": {
+    "google_maps": {
+     "found": true,
+     "cid": "6081439173091326748",
+     "name": "Avo & Ocha",
+     "address": "7007 Friars Rd, San Diego, CA 92108",
+     "website": "https://www.instagram.com/avo_and_ocha",
+     "google_maps_url": "https://www.google.com/maps/?cid=6081439173091326748",
+     "business_status": "OPERATIONAL",
+     "address_matched": true,
+     "match_type": "exact",
+     "relevance_decision": {
+      "reason": "Google Maps listing matches lead name/address",
+      "source": "google_maps",
+      "relation": "same_business",
+      "age_reason": null,
+      "age_signal": false,
+      "address_match": true,
+      "evidence_name": "Avo & Ocha",
+      "should_persist": true,
+      "evidence_status": "OPERATIONAL",
+      "name_similarity": 0.92,
+      "evidence_address": "7007 Friars Rd, San Diego, CA 92108",
+      "evidence_verdict": null,
+      "same_street_number": true
+     },
+     "is_multi_tenant_location": false
+    },
+    "instagram_analysis": {
+     "handle": "avo_and_ocha",
+     "profile_url": "https://www.instagram.com/avo_and_ocha/",
+     "account": {
+      "handle": "avo_and_ocha",
+      "followers": 754,
+      "posts_count": 145
+     }
+    }
+   }
+  },
+  {
+   "key": "glenoaks_1428",
+   "case": "1428 W Glenoaks (Casey Morgan)",
+   "lead": {
+    "id": "3cfe0a67-77a5-4a0f-9d50-6a0c344ab3b3",
+    "restaurant_name": "New Restaurant — permit in review, ",
+    "address": "1428 W Glenoaks Boulevard",
+    "city": "Glendale",
+    "state": "CA",
+    "instagram_handle": null,
+    "instagram_url": null,
+    "instagram_handle_source": null,
+    "people": [
+     {
+      "name": "CASEY MORGAN",
+      "role": "permit owner",
+      "roles": [
+       "permit owner"
+      ],
+      "source": "building_permits:glendale_energov"
+     },
+     {
+      "name": "SPACE CONCEPTS AND DESIGN",
+      "role": "permit applicant",
+      "roles": [
+       "permit applicant"
+      ],
+      "source": "building_permits:glendale_energov"
+     }
+    ],
+    "phone_numbers": [
+     {
+      "notes": "permit primary contact — listed by applicant SPACE CONCEPTS AND DESIGN; owner: CASEY MORGAN",
+      "digits": "2135550102",
+      "number": "(213) 555-0102",
+      "source": "newsletter_correction",
+      "person_name": "SPACE CONCEPTS AND DESIGN",
+      "verification_status": "verified"
+     }
+    ],
+    "emails": [
+     {
+      "notes": "permit primary contact — listed by applicant SPACE CONCEPTS AND DESIGN; owner: CASEY MORGAN",
+      "source": "building_permits:glendale_energov",
+      "address": "info@scdesignla.com",
+      "person_name": "SPACE CONCEPTS AND DESIGN"
+     }
+    ]
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "CASEY MORGAN",
+      "role": "permit owner",
+      "roles": [
+       "permit owner"
+      ],
+      "source": "building_permits:glendale_energov",
+      "role_class": "landlord",
+      "role_confidence": 0.85,
+      "role_basis": "property_owner_or_landlord",
+      "provenance": {
+       "source_type": "building_permits",
+       "source_label": "Building permit",
+       "source": "building_permits:glendale_energov"
+      },
+      "contact_type": "landlord",
+      "role_filled": [
+       "contact_type"
+      ],
+      "is_outreach_contact": false
+     },
+     {
+      "name": "SPACE CONCEPTS AND DESIGN",
+      "role": "permit applicant",
+      "roles": [
+       "permit applicant"
+      ],
+      "source": "building_permits:glendale_energov",
+      "role_class": "architect",
+      "role_confidence": 0.9,
+      "role_basis": "architect_designer_title_or_firm",
+      "provenance": {
+       "source_type": "building_permits",
+       "source_label": "Building permit",
+       "source": "building_permits:glendale_energov"
+      },
+      "contact_type": "architect_designer",
+      "role_filled": [
+       "contact_type"
+      ],
+      "is_outreach_contact": false
+     }
+    ],
+    "phone_numbers": [
+     {
+      "number": "(213) 555-0102",
+      "digits": "2135550102",
+      "notes": "permit primary contact — listed by applicant SPACE CONCEPTS AND DESIGN; owner: CASEY MORGAN",
+      "source": "newsletter_correction",
+      "verification_status": "verified",
+      "contact_type": "business",
+      "source_label": "Public web",
+      "role_class": "architect",
+      "role_confidence": 0.9,
+      "role_basis": "named_on_line:architect_designer_title_or_firm",
+      "provenance": {
+       "source_type": "newsletter_correction",
+       "source_label": "Public web",
+       "source": "newsletter_correction"
+      }
+     }
+    ],
+    "emails": [
+     {
+      "address": "info@scdesignla.com",
+      "notes": "permit primary contact — listed by applicant SPACE CONCEPTS AND DESIGN; owner: CASEY MORGAN",
+      "person_name": "SPACE CONCEPTS AND DESIGN",
+      "source": "building_permits:glendale_energov",
+      "contact_type": "permit_expediter",
+      "source_label": "Building permit",
+      "role_class": "architect",
+      "role_confidence": 0.9,
+      "role_basis": "attributed_to_person",
+      "provenance": {
+       "source_type": "building_permits",
+       "source_label": "Building permit",
+       "source": "building_permits:glendale_energov"
+      }
+     }
+    ]
+   },
+   "evidence": {}
+  },
+  {
+   "key": "la_pizza",
+   "case": "LA Pizza",
+   "lead": {
+    "id": "614d7429-606e-4b0c-9546-b666ef8a5b48",
+    "restaurant_name": "la pizza",
+    "address": "107 W 9th St",
+    "city": "LOS ANGELES",
+    "state": "CA",
+    "instagram_handle": "lapizza_la",
+    "instagram_url": "https://instagram.com/lapizza_la",
+    "instagram_handle_source": "instagram_handle_search",
+    "people": [
+     {
+      "name": "Reese Lowe",
+      "role": "owner",
+      "roles": [
+       "owner",
+       "FBN registered owner"
+      ],
+      "source": "whatnow:lapizza_to_replace_woodspoon",
+      "contact_sources": [
+       "fbn_filing"
+      ],
+      "contact_role_note": "operator_contact",
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "fbn filing",
+        "source": "fbn_filing",
+        "evidence_id": "7d064572-bd2c-436d-ae1a-10ec12104c82",
+        "collected_at": "2026-08-06T01:20:07.16233+00:00"
+       }
+      ],
+      "is_outreach_contact": true
+     },
+     {
+      "name": "Morgan Tate",
+      "role": "executive chef",
+      "roles": [
+       "executive chef"
+      ],
+      "source": "whatnow:lapizza_to_replace_woodspoon"
+     },
+     {
+      "name": "Jordan Ellis",
+      "role": "pizza advisor / partner",
+      "roles": [
+       "pizza advisor / partner"
+      ],
+      "source": "whatnow:lapizza_to_replace_woodspoon"
+     },
+     {
+      "name": "RILEY STONE",
+      "role": "FBN registered owner (Individual)",
+      "roles": [
+       "FBN registered owner (Individual)"
+      ],
+      "source": "contact_enrichment_v1:fbn_filing"
+     }
+    ],
+    "phone_numbers": [
+     {
+      "notes": "lapizza.la site",
+      "digits": "3105550103",
+      "number": "(310) 555-0103",
+      "source": "manual_verify:david_2026_08_06",
+      "contact_type": "business",
+      "source_label": "Public web"
+     }
+    ],
+    "emails": [
+     {
+      "notes": "lapizza.la site",
+      "source": "manual_verify:david_2026_08_06",
+      "address": "hello@lapizza.la",
+      "contact_type": "business",
+      "source_label": "Public web"
+     }
+    ]
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "Reese Lowe",
+      "role": "owner",
+      "roles": [
+       "owner",
+       "FBN registered owner"
+      ],
+      "source": "whatnow:lapizza_to_replace_woodspoon",
+      "contact_sources": [
+       "fbn_filing"
+      ],
+      "contact_role_note": "operator_contact",
+      "attribution_sources": [
+       {
+        "url": null,
+        "label": "fbn filing",
+        "source": "fbn_filing",
+        "evidence_id": "7d064572-bd2c-436d-ae1a-10ec12104c82",
+        "collected_at": "2026-08-06T01:20:07.16233+00:00"
+       }
+      ],
+      "is_outreach_contact": true,
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "whatnow",
+       "source_label": "Public web",
+       "source": "whatnow:lapizza_to_replace_woodspoon",
+       "record_id": "7d064572-bd2c-436d-ae1a-10ec12104c82"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     },
+     {
+      "name": "Morgan Tate",
+      "role": "executive chef",
+      "roles": [
+       "executive chef"
+      ],
+      "source": "whatnow:lapizza_to_replace_woodspoon",
+      "role_class": "unknown",
+      "role_confidence": 0.6,
+      "role_basis": "restaurant_staff_title",
+      "provenance": {
+       "source_type": "whatnow",
+       "source_label": "Public web",
+       "source": "whatnow:lapizza_to_replace_woodspoon"
+      },
+      "contact_type": "unverified",
+      "role_filled": [
+       "contact_type"
+      ]
+     },
+     {
+      "name": "Jordan Ellis",
+      "role": "pizza advisor / partner",
+      "roles": [
+       "pizza advisor / partner"
+      ],
+      "source": "whatnow:lapizza_to_replace_woodspoon",
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "whatnow",
+       "source_label": "Public web",
+       "source": "whatnow:lapizza_to_replace_woodspoon"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     },
+     {
+      "name": "RILEY STONE",
+      "role": "FBN registered owner (Individual)",
+      "roles": [
+       "FBN registered owner (Individual)"
+      ],
+      "source": "contact_enrichment_v1:fbn_filing",
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "contact_enrichment_v1",
+       "source_label": "Business filing",
+       "source": "contact_enrichment_v1:fbn_filing"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     }
+    ],
+    "phone_numbers": [
+     {
+      "number": "(310) 555-0103",
+      "digits": "3105550103",
+      "notes": "lapizza.la site",
+      "source": "manual_verify:david_2026_08_06",
+      "contact_type": "business",
+      "source_label": "Public web",
+      "evidence_id": "48262ab2-2a6d-457e-9234-06f96c3e07a2",
+      "role_class": "business_line",
+      "role_confidence": 0.9,
+      "role_basis": "contact_type:business",
+      "provenance": {
+       "source_type": "manual_verify",
+       "source_label": "Public web",
+       "source": "manual_verify:david_2026_08_06",
+       "record_id": "48262ab2-2a6d-457e-9234-06f96c3e07a2"
+      }
+     }
+    ],
+    "emails": [
+     {
+      "address": "hello@lapizza.la",
+      "notes": "lapizza.la site",
+      "source": "manual_verify:david_2026_08_06",
+      "contact_type": "business",
+      "source_label": "Public web",
+      "evidence_id": "48262ab2-2a6d-457e-9234-06f96c3e07a2",
+      "role_class": "business_line",
+      "role_confidence": 0.9,
+      "role_basis": "contact_type:business",
+      "provenance": {
+       "source_type": "manual_verify",
+       "source_label": "Public web",
+       "source": "manual_verify:david_2026_08_06",
+       "record_id": "48262ab2-2a6d-457e-9234-06f96c3e07a2"
+      }
+     }
+    ]
+   },
+   "evidence": {
+    "web_presence": {
+     "social_media": []
+    }
+   }
+  },
+  {
+   "key": "ezo_omakase_rambla",
+   "case": "Rambla Sushi -> Ezo Omakase (3540 La Rambla)",
+   "lead": {
+    "id": "661d57bf-7929-4dde-9002-d8f819b0b2a5",
+    "restaurant_name": "Ezo Omakase",
+    "address": "3540 La Rambla Av., Ste 106",
+    "city": "Santa Clara",
+    "state": "CA",
+    "instagram_handle": null,
+    "instagram_url": null,
+    "instagram_handle_source": null,
+    "people": [
+     {
+      "name": "Devon Hart",
+      "role": "chef / co-owner",
+      "roles": [
+       "chef / co-owner"
+      ],
+      "source": "contact_enrichment_v1:google_maps",
+      "is_outreach_contact": true
+     },
+     {
+      "name": "Parker Cole",
+      "role": "co-owner",
+      "roles": [
+       "co-owner"
+      ],
+      "is_outreach_contact": true
+     }
+    ],
+    "phone_numbers": [
+     {
+      "digits": "4085550104",
+      "number": "(408) 555-0104",
+      "source": "bay_area_preopen_sources_v1",
+      "corroborating_sources": [
+       "google_maps"
+      ]
+     }
+    ],
+    "emails": null
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "Devon Hart",
+      "role": "chef / co-owner",
+      "roles": [
+       "chef / co-owner"
+      ],
+      "source": "contact_enrichment_v1:google_maps",
+      "is_outreach_contact": true,
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "contact_enrichment_v1",
+       "source_label": "Google Maps",
+       "source": "contact_enrichment_v1:google_maps"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     },
+     {
+      "name": "Parker Cole",
+      "role": "co-owner",
+      "roles": [
+       "co-owner"
+      ],
+      "is_outreach_contact": true,
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     }
+    ],
+    "phone_numbers": [
+     {
+      "number": "(408) 555-0104",
+      "digits": "4085550104",
+      "source": "bay_area_preopen_sources_v1",
+      "corroborating_sources": [
+       "contact_enrichment_v1:contact_enrichment_v1:google_maps",
+       "google_maps"
+      ],
+      "attribution_sources": [
+       {
+        "source": "google_maps",
+        "source_url": "https://www.google.com/maps/?cid=6757498285182465828",
+        "url": "https://www.google.com/maps/?cid=6757498285182465828",
+        "evidence_id": "c5a0cf67-8d0a-4561-8fb4-78cdf69a6eff"
+       },
+       {
+        "source": "bay_area_preopen_sources_v1"
+       },
+       {
+        "source": "google_maps",
+        "source_url": "https://www.google.com/maps/?cid=6757498285182465828",
+        "source_title": "Ezo Omakase",
+        "evidence_id": "c5a0cf67-8d0a-4561-8fb4-78cdf69a6eff"
+       }
+      ],
+      "contact_type": "unverified",
+      "source_label": "Public web",
+      "role_class": "unknown",
+      "role_confidence": 0.3,
+      "role_basis": "contact_type:unverified",
+      "provenance": {
+       "source_type": "bay_area_preopen_sources_v1",
+       "source_label": "Public web",
+       "source": "bay_area_preopen_sources_v1",
+       "source_url": "https://www.google.com/maps/?cid=6757498285182465828",
+       "record_id": "c5a0cf67-8d0a-4561-8fb4-78cdf69a6eff"
+      }
+     }
+    ],
+    "emails": []
+   },
+   "evidence": {
+    "web_presence": {
+     "found": true,
+     "instagram_candidates": [],
+     "social_urls_found": []
+    },
+    "google_maps": {
+     "found": true,
+     "cid": "6757498285182465828",
+     "name": "Ezo Omakase",
+     "address": "3540 La Rambla Ave, Santa Clara, CA 95050, United States",
+     "website": "https://www.exploretock.com/ezo-santa-clara/",
+     "phone_number": "+1 408-555-0104",
+     "google_maps_url": "https://www.google.com/maps/?cid=6757498285182465828",
+     "business_status": "UNKNOWN",
+     "address_matched": true,
+     "match_type": "exact",
+     "relevance_decision": {
+      "reason": "Google Maps listing matches lead name/address",
+      "source": "google_maps",
+      "relation": "same_business",
+      "age_reason": null,
+      "age_signal": false,
+      "address_match": false,
+      "evidence_name": "Ezo Omakase",
+      "should_persist": true,
+      "evidence_status": "UNKNOWN",
+      "name_similarity": 0.92,
+      "evidence_address": "3540 La Rambla Ave, Santa Clara, CA 95050, United States",
+      "evidence_verdict": null,
+      "same_street_number": true
+     },
+     "is_multi_tenant_location": false
+    }
+   }
+  },
+  {
+   "key": "magnolia_bakery",
+   "case": "random",
+   "lead": {
+    "id": "4dee4d5b-0000-4000-8000-000000000001",
+    "restaurant_name": "MAGNOLIA BAKERY",
+    "address": "3310 Truxtun Ave Ste 100",
+    "city": "Bakersfield",
+    "state": "CA",
+    "instagram_handle": null,
+    "instagram_url": null,
+    "instagram_handle_source": null,
+    "people": [
+     {
+      "name": "FINLEY BROOKS",
+      "role": "applicant",
+      "email": "person2@pdaarchitect.com",
+      "phone": "6615550105",
+      "roles": [
+       "applicant"
+      ],
+      "emails": [
+       {
+        "address": "person2@pdaarchitect.com",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "source": "health_inspection:kern_county_eh",
+      "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+      "source_title": "health inspection",
+      "phone_numbers": [
+       {
+        "number": "6615550105",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "contact_sources": [
+       "health_inspection"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "label": "health inspection",
+        "source": "health_inspection",
+        "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+        "collected_at": "2026-04-25T17:30:45.651612+00:00"
+       }
+      ]
+     },
+     {
+      "name": "LOGAN PIERCE",
+      "role": "facility_owner",
+      "email": "person3@gmail.com",
+      "phone": "6615550106",
+      "roles": [
+       "facility_owner",
+       "accounts_payable"
+      ],
+      "emails": [
+       {
+        "address": "person3@gmail.com",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "source": "health_inspection:kern_county_eh",
+      "address": "3310 TRUXTUN AVE",
+      "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+      "source_title": "health inspection",
+      "phone_numbers": [
+       {
+        "number": "6615550106",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "contact_sources": [
+       "health_inspection"
+      ],
+      "contact_role_note": "operator_contact",
+      "attribution_sources": [
+       {
+        "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "label": "health inspection",
+        "source": "health_inspection",
+        "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+        "collected_at": "2026-04-25T17:30:45.651612+00:00"
+       }
+      ],
+      "is_outreach_contact": true
+     }
+    ],
+    "phone_numbers": [
+     {
+      "notes": "facility_owner",
+      "digits": "6615550106",
+      "number": "(661) 555-0106",
+      "source": "health_inspection:kern_county_eh",
+      "person_name": "LOGAN PIERCE"
+     },
+     {
+      "notes": "applicant",
+      "digits": "6615550105",
+      "number": "(661) 555-0105",
+      "source": "health_inspection:kern_county_eh",
+      "person_name": "FINLEY BROOKS"
+     }
+    ],
+    "emails": [
+     {
+      "notes": "applicant",
+      "source": "health_inspection:kern_county_eh",
+      "address": "person2@pdaarchitect.com",
+      "person_name": "FINLEY BROOKS"
+     },
+     {
+      "notes": "facility_owner",
+      "source": "health_inspection:kern_county_eh",
+      "address": "person3@gmail.com",
+      "person_name": "LOGAN PIERCE"
+     }
+    ]
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "FINLEY BROOKS",
+      "role": "applicant",
+      "email": "person2@pdaarchitect.com",
+      "phone": "6615550105",
+      "roles": [
+       "applicant"
+      ],
+      "emails": [
+       {
+        "address": "person2@pdaarchitect.com",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "source": "health_inspection:kern_county_eh",
+      "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+      "source_title": "health inspection",
+      "phone_numbers": [
+       {
+        "number": "6615550105",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "contact_sources": [
+       "health_inspection"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "label": "health inspection",
+        "source": "health_inspection",
+        "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+        "collected_at": "2026-04-25T17:30:45.651612+00:00"
+       }
+      ],
+      "role_class": "applicant",
+      "role_confidence": 0.75,
+      "role_basis": "permit_filer_unverified",
+      "provenance": {
+       "source_type": "health_inspection",
+       "source_label": "Health permit",
+       "source": "health_inspection:kern_county_eh",
+       "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+       "record_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a"
+      },
+      "contact_type": "permit_applicant",
+      "role_filled": [
+       "contact_type"
+      ],
+      "is_outreach_contact": false
+     },
+     {
+      "name": "LOGAN PIERCE",
+      "role": "facility_owner",
+      "email": "person3@gmail.com",
+      "phone": "6615550106",
+      "roles": [
+       "facility_owner",
+       "accounts_payable"
+      ],
+      "emails": [
+       {
+        "address": "person3@gmail.com",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "source": "health_inspection:kern_county_eh",
+      "address": "3310 TRUXTUN AVE",
+      "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+      "source_title": "health inspection",
+      "phone_numbers": [
+       {
+        "number": "6615550106",
+        "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "source_title": "health inspection",
+        "attribution_sources": [
+         {
+          "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+          "label": "health inspection",
+          "source": "health_inspection",
+          "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+          "collected_at": "2026-04-25T17:30:45.651612+00:00"
+         }
+        ]
+       }
+      ],
+      "contact_sources": [
+       "health_inspection"
+      ],
+      "contact_role_note": "operator_contact",
+      "attribution_sources": [
+       {
+        "url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+        "label": "health inspection",
+        "source": "health_inspection",
+        "evidence_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a",
+        "collected_at": "2026-04-25T17:30:45.651612+00:00"
+       }
+      ],
+      "is_outreach_contact": true,
+      "role_class": "owner",
+      "role_confidence": 0.75,
+      "role_basis": "health_permit_owner_field",
+      "provenance": {
+       "source_type": "health_inspection",
+       "source_label": "Health permit",
+       "source": "health_inspection:kern_county_eh",
+       "source_url": "https://aca-prod.accela.com/KERNCOEH/Cap/CapDetail.aspx?Module=EnvHealth&TabName=EnvHealth&capID1=26EST&capID2=00000&capID3=00020&agencyCode=KERNCOEH&IsToShowInspection=",
+       "record_id": "5186deb1-2fef-492f-a627-36ad78fb3b6a"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     }
+    ],
+    "phone_numbers": [
+     {
+      "number": "(661) 555-0106",
+      "digits": "6615550106",
+      "notes": "facility_owner",
+      "source": "health_inspection:kern_county_eh",
+      "person_name": "LOGAN PIERCE",
+      "evidence_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6",
+      "contact_type": "permit_holder",
+      "source_label": "Health permit",
+      "role_class": "owner",
+      "role_confidence": 0.75,
+      "role_basis": "attributed_to_person",
+      "provenance": {
+       "source_type": "health_inspection",
+       "source_label": "Health permit",
+       "source": "health_inspection:kern_county_eh",
+       "record_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6"
+      }
+     },
+     {
+      "number": "(661) 555-0105",
+      "digits": "6615550105",
+      "notes": "applicant",
+      "source": "health_inspection:kern_county_eh",
+      "person_name": "FINLEY BROOKS",
+      "evidence_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6",
+      "contact_type": "permit_holder",
+      "source_label": "Health permit",
+      "role_class": "applicant",
+      "role_confidence": 0.75,
+      "role_basis": "attributed_to_person",
+      "provenance": {
+       "source_type": "health_inspection",
+       "source_label": "Health permit",
+       "source": "health_inspection:kern_county_eh",
+       "record_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6"
+      }
+     }
+    ],
+    "emails": [
+     {
+      "address": "person2@pdaarchitect.com",
+      "notes": "applicant",
+      "person_name": "FINLEY BROOKS",
+      "source": "health_inspection:kern_county_eh",
+      "evidence_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6",
+      "contact_type": "permit_expediter",
+      "source_label": "Health permit",
+      "role_class": "applicant",
+      "role_confidence": 0.75,
+      "role_basis": "attributed_to_person",
+      "provenance": {
+       "source_type": "health_inspection",
+       "source_label": "Health permit",
+       "source": "health_inspection:kern_county_eh",
+       "record_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6"
+      }
+     },
+     {
+      "address": "person3@gmail.com",
+      "notes": "facility_owner",
+      "person_name": "LOGAN PIERCE",
+      "source": "health_inspection:kern_county_eh",
+      "evidence_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6",
+      "contact_type": "permit_holder",
+      "source_label": "Health permit",
+      "role_class": "owner",
+      "role_confidence": 0.75,
+      "role_basis": "attributed_to_person",
+      "provenance": {
+       "source_type": "health_inspection",
+       "source_label": "Health permit",
+       "source": "health_inspection:kern_county_eh",
+       "record_id": "c79c1171-26a8-46d1-aeb7-5522d6d4edb6"
+      }
+     }
+    ]
+   },
+   "evidence": {
+    "web_presence": {
+     "found": true,
+     "instagram_candidates": [],
+     "social_urls_found": []
+    }
+   }
+  },
+  {
+   "key": "rounders_coffee",
+   "case": "random",
+   "lead": {
+    "id": "7ce6ca47-2271-4fa8-b392-46bcaa2e3005",
+    "restaurant_name": "ROUNDERS COFFEE CO.",
+    "address": "1553 Victory Blvd",
+    "city": "Glendale",
+    "state": "CA",
+    "instagram_handle": "rounderscoffee",
+    "instagram_url": "https://instagram.com/rounderscoffee",
+    "instagram_handle_source": "newsletter_manual_harvest_20260811",
+    "people": [
+     {
+      "name": "BLAKE RIVERA",
+      "role": "ABC primary owner",
+      "roles": [
+       "ABC primary owner"
+      ],
+      "source": "abc_licenses",
+      "confidence": "medium",
+      "contact_role_note": "Role 'ABC primary owner' has no supporting ABC evidence row on this lead (signal_abc_license null; SOS names filing agent Kendall Shaw). Possible cross-busines",
+      "is_outreach_contact": false
+     },
+     {
+      "name": "KENDALL SHAW",
+      "role": "Agent for Service of Process",
+      "notes": "owner stage: registered_agent (registered_agent_not_principal); not an outreach contact",
+      "roles": [
+       "Agent for Service of Process",
+       "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process"
+      ],
+      "source": "ca_sos",
+      "address": "1553 VICTORY BLVD, GLENDALE, CA 91201",
+      "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104",
+      "contact_type": "filing_agent",
+      "attribution_sources": [
+       {
+        "role": "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process",
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104"
+       },
+       {
+        "role": "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process",
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/115108196129015233040025102053134053023244034133"
+       },
+       {
+        "url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104",
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104"
+       },
+       {
+        "role": "Agent for Service of Process",
+        "roles": [
+         "Agent for Service of Process",
+         "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process"
+        ],
+        "source": "ca_sos",
+        "contact_type": "filing_agent"
+       },
+       {
+        "role": "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process",
+        "roles": [
+         "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process"
+        ],
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104"
+       }
+      ],
+      "is_outreach_contact": false,
+      "source_document_type": "Statement of Information"
+     }
+    ],
+    "phone_numbers": [],
+    "emails": []
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "BLAKE RIVERA",
+      "role": "ABC primary owner",
+      "roles": [
+       "ABC primary owner"
+      ],
+      "source": "abc_licenses",
+      "confidence": "medium",
+      "contact_role_note": "Role 'ABC primary owner' has no supporting ABC evidence row on this lead (signal_abc_license null; SOS names filing agent Kendall Shaw). Possible cross-busines",
+      "is_outreach_contact": false,
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "abc_licenses",
+       "source_label": "Liquor license",
+       "source": "abc_licenses"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     },
+     {
+      "name": "KENDALL SHAW",
+      "role": "Agent for Service of Process",
+      "notes": "owner stage: registered_agent (registered_agent_not_principal); not an outreach contact",
+      "roles": [
+       "Agent for Service of Process",
+       "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process"
+      ],
+      "source": "ca_sos",
+      "address": "1553 VICTORY BLVD, GLENDALE, CA 91201",
+      "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104",
+      "contact_type": "filing_agent",
+      "attribution_sources": [
+       {
+        "role": "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process",
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104"
+       },
+       {
+        "role": "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process",
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/115108196129015233040025102053134053023244034133"
+       },
+       {
+        "url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104",
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104"
+       },
+       {
+        "role": "Agent for Service of Process",
+        "roles": [
+         "Agent for Service of Process",
+         "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process"
+        ],
+        "source": "ca_sos",
+        "contact_type": "filing_agent"
+       },
+       {
+        "role": "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process",
+        "roles": [
+         "Chief Executive Officer, Chief Financial Officer, Secretary, Director, Agent for Service of Process"
+        ],
+        "source": "ca_sos",
+        "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104"
+       }
+      ],
+      "is_outreach_contact": false,
+      "source_document_type": "Statement of Information",
+      "role_class": "principal",
+      "role_confidence": 0.85,
+      "role_basis": "agent_is_principal",
+      "provenance": {
+       "source_type": "ca_sos",
+       "source_label": "Secretary of State filing",
+       "source": "ca_sos",
+       "source_url": "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/071172135041067186082099247081080085198215171104"
+      }
+     }
+    ],
+    "phone_numbers": [],
+    "emails": []
+   },
+   "evidence": {}
+  },
+  {
+   "key": "la_donita",
+   "case": "random",
+   "lead": {
+    "id": "700a6449-539c-4fc0-8557-feec1ca38f13",
+    "restaurant_name": "La Donita",
+    "address": "326 E Pico Blvd",
+    "city": "Los Angeles",
+    "state": "CA",
+    "instagram_handle": null,
+    "instagram_url": null,
+    "instagram_handle_source": null,
+    "people": [],
+    "phone_numbers": null,
+    "emails": null
+   },
+   "labelled": {
+    "people": [],
+    "phone_numbers": [],
+    "emails": []
+   },
+   "evidence": {
+    "web_presence": {
+     "found": true,
+     "best_instagram_url": "https://www.instagram.com/ladonita20/",
+     "best_instagram_handle": "ladonita20",
+     "instagram_candidates": [
+      {
+       "url": "https://www.instagram.com/ladonita20/",
+       "handle": "ladonita20",
+       "confidence": "high",
+       "from_query": "general"
+      }
+     ],
+     "social_urls_found": []
+    }
+   }
+  },
+  {
+   "key": "wellas_soul_food",
+   "case": "verified IG strength (street)",
+   "lead": {
+    "id": "94b099d7-87f1-4b66-9b6d-84dc70318ddc",
+    "restaurant_name": "Wella’s Soul Food",
+    "address": "318 Milpas Street",
+    "city": "Santa Barbara",
+    "state": "CA",
+    "instagram_handle": "wellassoulfood",
+    "instagram_url": "https://instagram.com/wellassoulfood",
+    "instagram_handle_source": "instagram_handle_search_verified",
+    "people": [
+     {
+      "name": "Avery Quinn",
+      "role": "owner",
+      "roles": [
+       "owner",
+       "chef/owner",
+       "Named in article"
+      ],
+      "source": "media_feed:the_restaurant_guy_sb",
+      "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/wellas-grand-opening/",
+      "source_title": "WELLA’S GRAND OPENING",
+      "contact_sources": [
+       "media_feed:the_restaurant_guy_sb"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://www.santabarbara.com/dining/news/2026/08/08/wellas-grand-opening/",
+        "label": "WELLA’S GRAND OPENING",
+        "source": "media_feed:the_restaurant_guy_sb"
+       },
+       {
+        "url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "label": "HAPPY CAT EATS EXPANDING",
+        "source": "media_feed:the_restaurant_guy_sb",
+        "evidence_id": "5e063eda-c038-4ca9-a9ec-e88c9b278520",
+        "collected_at": "2026-09-13T17:37:15.08101+00:00"
+       },
+       {
+        "url": "https://www.santabarbara.com/dining/news/category/restaurant-news/",
+        "source": "media_feed",
+        "source_url": "https://www.santabarbara.com/dining/news/category/restaurant-news/"
+       },
+       {
+        "role": "owner",
+        "roles": [
+         "owner",
+         "chef/owner",
+         "Named in article"
+        ],
+        "source": "media_feed:the_restaurant_guy_sb",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/wellas-grand-opening/",
+        "source_title": "WELLA’S GRAND OPENING"
+       },
+       {
+        "role": "Named in article",
+        "roles": [
+         "Named in article"
+        ],
+        "source": "media_feed:discovery_replay_49a4bd0b468c9d14",
+        "source_url": "https://www.santabarbara.com/dining/news/category/restaurant-news/",
+        "source_title": "RESTAURANT GUY"
+       },
+       {
+        "url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "source": "media_feed",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/"
+       },
+       {
+        "role": "Named in article",
+        "roles": [
+         "Named in article"
+        ],
+        "source": "media_feed:the_restaurant_guy_sb",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "source_title": "HAPPY CAT EATS EXPANDING"
+       }
+      ]
+     },
+     {
+      "name": "ROWAN HALE",
+      "role": "MANAGING MEMBER",
+      "roles": [
+       "MANAGING MEMBER",
+       "MEMBER"
+      ],
+      "source": "abc_licenses",
+      "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+      "source_title": "www.abc.ca.gov",
+      "contact_sources": [
+       "abc_licenses"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+        "label": "www.abc.ca.gov",
+        "source": "abc_licenses",
+        "evidence_id": "74ece617-7ed0-4613-8017-dec2490d0950",
+        "collected_at": "2026-08-29T16:05:45.798995+00:00"
+       }
+      ]
+     }
+    ],
+    "phone_numbers": [
+     {
+      "notes": "Google Maps",
+      "digits": "8055550107",
+      "number": "(805) 555-0107",
+      "source": "google_maps",
+      "source_url": "https://www.google.com/maps/?cid=2908076062598887091",
+      "source_type": "google_maps",
+      "contact_type": "business",
+      "source_label": "Google Maps",
+      "source_title": "Wella’s Soul Food and Barbecue",
+      "attribution_sources": [
+       {
+        "url": "https://www.google.com/maps/?cid=2908076062598887091",
+        "source": "google_maps",
+        "source_url": "https://www.google.com/maps/?cid=2908076062598887091"
+       }
+      ]
+     }
+    ],
+    "emails": null
+   },
+   "labelled": {
+    "people": [
+     {
+      "name": "Avery Quinn",
+      "role": "owner",
+      "roles": [
+       "owner",
+       "chef/owner",
+       "Named in article"
+      ],
+      "source": "media_feed:the_restaurant_guy_sb",
+      "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/wellas-grand-opening/",
+      "source_title": "WELLA’S GRAND OPENING",
+      "contact_sources": [
+       "media_feed:the_restaurant_guy_sb"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://www.santabarbara.com/dining/news/2026/08/08/wellas-grand-opening/",
+        "label": "WELLA’S GRAND OPENING",
+        "source": "media_feed:the_restaurant_guy_sb"
+       },
+       {
+        "url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "label": "HAPPY CAT EATS EXPANDING",
+        "source": "media_feed:the_restaurant_guy_sb",
+        "evidence_id": "5e063eda-c038-4ca9-a9ec-e88c9b278520",
+        "collected_at": "2026-09-13T17:37:15.08101+00:00"
+       },
+       {
+        "url": "https://www.santabarbara.com/dining/news/category/restaurant-news/",
+        "source": "media_feed",
+        "source_url": "https://www.santabarbara.com/dining/news/category/restaurant-news/"
+       },
+       {
+        "role": "owner",
+        "roles": [
+         "owner",
+         "chef/owner",
+         "Named in article"
+        ],
+        "source": "media_feed:the_restaurant_guy_sb",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/wellas-grand-opening/",
+        "source_title": "WELLA’S GRAND OPENING"
+       },
+       {
+        "role": "Named in article",
+        "roles": [
+         "Named in article"
+        ],
+        "source": "media_feed:discovery_replay_49a4bd0b468c9d14",
+        "source_url": "https://www.santabarbara.com/dining/news/category/restaurant-news/",
+        "source_title": "RESTAURANT GUY"
+       },
+       {
+        "url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "source": "media_feed",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/"
+       },
+       {
+        "role": "Named in article",
+        "roles": [
+         "Named in article"
+        ],
+        "source": "media_feed:the_restaurant_guy_sb",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "source_title": "HAPPY CAT EATS EXPANDING"
+       },
+       {
+        "source": "media_feed",
+        "source_url": "https://www.santabarbara.com/dining/news/category/restaurant-news/",
+        "url": "https://www.santabarbara.com/dining/news/category/restaurant-news/",
+        "evidence_id": "efc22729-01cb-4c0c-b28a-09739137f358"
+       },
+       {
+        "source": "media_feed:discovery_replay_49a4bd0b468c9d14",
+        "source_url": "https://www.santabarbara.com/dining/news/category/restaurant-news/",
+        "source_title": "RESTAURANT GUY",
+        "evidence_id": "efc22729-01cb-4c0c-b28a-09739137f358",
+        "role": "Named in article",
+        "roles": [
+         "Named in article"
+        ]
+       },
+       {
+        "source": "media_feed",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "evidence_id": "33c23c45-d1d5-40b1-bedd-d0c431bf1f41"
+       },
+       {
+        "source": "media_feed:the_restaurant_guy_sb",
+        "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/happy-cat-eats-expanding/",
+        "source_title": "HAPPY CAT EATS EXPANDING",
+        "evidence_id": "33c23c45-d1d5-40b1-bedd-d0c431bf1f41",
+        "role": "Named in article",
+        "roles": [
+         "Named in article"
+        ]
+       }
+      ],
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "media_feed",
+       "source_label": "Press",
+       "source": "media_feed:the_restaurant_guy_sb",
+       "source_url": "https://www.santabarbara.com/dining/news/2026/08/08/wellas-grand-opening/"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     },
+     {
+      "name": "ROWAN HALE",
+      "role": "MANAGING MEMBER",
+      "roles": [
+       "MANAGING MEMBER",
+       "MEMBER"
+      ],
+      "source": "abc_licenses",
+      "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+      "source_title": "www.abc.ca.gov",
+      "contact_sources": [
+       "abc_licenses"
+      ],
+      "attribution_sources": [
+       {
+        "url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+        "label": "www.abc.ca.gov",
+        "source": "abc_licenses",
+        "evidence_id": "74ece617-7ed0-4613-8017-dec2490d0950",
+        "collected_at": "2026-08-29T16:05:45.798995+00:00"
+       }
+      ],
+      "role_class": "owner",
+      "role_confidence": 0.8,
+      "role_basis": "owner_title",
+      "provenance": {
+       "source_type": "abc_licenses",
+       "source_label": "Liquor license",
+       "source": "abc_licenses",
+       "source_url": "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip",
+       "record_id": "74ece617-7ed0-4613-8017-dec2490d0950"
+      },
+      "contact_type": "owner",
+      "role_filled": [
+       "contact_type"
+      ]
+     }
+    ],
+    "phone_numbers": [
+     {
+      "number": "(805) 555-0107",
+      "digits": "8055550107",
+      "notes": "Google Maps",
+      "source": "google_maps",
+      "source_url": "https://www.google.com/maps/?cid=2908076062598887091",
+      "source_title": "Wella’s Soul Food and Barbecue",
+      "source_type": "google_maps",
+      "contact_type": "business",
+      "attribution_sources": [
+       {
+        "url": "https://www.google.com/maps/?cid=2908076062598887091",
+        "source": "google_maps",
+        "source_url": "https://www.google.com/maps/?cid=2908076062598887091"
+       },
+       {
+        "source": "google_maps",
+        "source_url": "https://www.google.com/maps/?cid=2908076062598887091",
+        "url": "https://www.google.com/maps/?cid=2908076062598887091",
+        "evidence_id": "d8b13207-3713-4641-a8e6-bce7afa2cea1"
+       }
+      ],
+      "source_label": "Google Maps",
+      "evidence_id": "d8b13207-3713-4641-a8e6-bce7afa2cea1",
+      "role_class": "business_line",
+      "role_confidence": 0.8,
+      "role_basis": "contact_type:business",
+      "provenance": {
+       "source_type": "google_maps",
+       "source_label": "Google Maps",
+       "source": "google_maps",
+       "source_url": "https://www.google.com/maps/?cid=2908076062598887091",
+       "record_id": "d8b13207-3713-4641-a8e6-bce7afa2cea1"
+      }
+     }
+    ],
+    "emails": []
+   },
+   "evidence": {
+    "google_maps": {
+     "found": true,
+     "cid": "2908076062598887091",
+     "name": "Wella’s Soul Food and Barbecue",
+     "address": "318 N Milpas St, Santa Barbara, CA 93103",
+     "website": "https://www.wellassoulfood.com/",
+     "phone_number": "(805) 555-0107",
+     "google_maps_url": "https://www.google.com/maps/?cid=2908076062598887091",
+     "business_status": "OPERATIONAL",
+     "address_matched": true,
+     "match_type": "exact",
+     "relevance_decision": {
+      "reason": "Google Maps listing matches lead name/address",
+      "source": "google_maps",
+      "relation": "same_business",
+      "age_reason": null,
+      "age_signal": false,
+      "address_match": true,
+      "evidence_name": "Wella’s Soul Food and Barbecue",
+      "should_persist": true,
+      "evidence_status": "OPERATIONAL",
+      "name_similarity": 0.92,
+      "evidence_address": "318 N Milpas St, Santa Barbara, CA 93103",
+      "evidence_verdict": null,
+      "same_street_number": true
+     },
+     "is_multi_tenant_location": false
+    },
+    "instagram_analysis": {
+     "instagram_handle": "wellassoulfood",
+     "profile_url": "https://www.instagram.com/wellassoulfood/",
+     "match_strength": "street",
+     "resolver_verdict": true,
+     "resolver_reason": "profile names the lead's street",
+     "relevance_verdict": "right_door",
+     "account": {
+      "handle": "wellassoulfood",
+      "biography": "✨NOW OPEN!\n🌱318 N. Milpas St. Santa Barbara, CA",
+      "followers": 2125,
+      "posts_count": 4
+     }
+    }
+   }
+  }
+ ]
+}

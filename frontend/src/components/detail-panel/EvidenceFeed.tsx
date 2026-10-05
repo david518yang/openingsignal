@@ -66,6 +66,7 @@ import { brandForSource, brandForUrl, isSquareBrand } from "@/lib/evidence-brand
 import { firstPartyWebsiteFromMapsRecord, getLeadTopLinks } from "@/lib/lead-links";
 import { resolveWebsitePresentation, websitePresentationVetoed } from "@/lib/web-presence-resolved";
 import { DetailPanelInstagram } from "./DetailPanelInstagram";
+import { instagramVerification } from "@/lib/instagram-verification";
 import { claimInstagramLink, evidenceUrlKey, groupEvidenceSources, instagramLinkShown, instagramProfileKey, shownInstagram, type ShownInstagram } from "./evidenceConsolidation";
 import {
   alcoholProgramLabel,
@@ -3153,6 +3154,8 @@ type OnlineEvidenceLink = {
   url: string;
   iconSrc?: string;
   kind: "official" | "community" | "press" | "ordering";
+  /** An Instagram account that is neither the lead's column handle nor verified by evidence. */
+  unverified?: boolean;
 };
 
 function websiteDisplayLabel(url: string): string {
@@ -4429,6 +4432,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     ...savedEvidenceRecords(evidence?.instagram_community_feed),
   ], restaurant.photos, { city: restaurant.city });
   const instagramShown = shownInstagram(instagramEvidence);
+  // Only the lead's own column handle, or an account the verifier attached with
+  // a street/zip/official-link match, is shown as the lead's account. Other
+  // accounts (a resolver pick with no match strength, a cleared handle's old
+  // evidence, a web-search candidate) are labelled Unverified.
+  const igVerification = instagramVerification({ ...restaurant, evidence });
   // With no Instagram evidence card, the lead's own account and its stored
   // photos stand in as a gallery card. It claims the account the same way.
   const leadInstagram = resolveLeadInstagram(restaurant);
@@ -5752,7 +5760,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     .filter((link) => claimInstagramLink(link.url, instagramShown));
   const socialLinks = new Map(collectOnlineSocialLinks(evidence ?? {}, normalizedWebResearch).map((link) => [link.key, link]));
   addSocialLink(socialLinks, "instagram", leadInstagram?.url ?? restaurant.instagram_url, leadInstagram?.handle ?? restaurant.instagram_handle);
-  const onlineSocialLinks = Array.from(socialLinks.values()).filter((link) => claimInstagramLink(link.url, instagramShown));
+  const onlineSocialLinks = Array.from(socialLinks.values())
+    .filter((link) => claimInstagramLink(link.url, instagramShown))
+    .map((link) => {
+      const handle = /instagram\.com/i.test(link.url) ? instagramProfileKey(link.url) : null;
+      return handle && !igVerification.isVerified(handle) ? { ...link, unverified: true } : link;
+    });
   // Research sources render as "Community & press" chips. One that points at an
   // Instagram account or post already on the page is a repeat. Filter here, not
   // in render(), so rendering twice cannot drop the survivors.
@@ -5783,8 +5796,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 evidenceUrlKey(other.url) === evidenceUrlKey(link.url)
             )
         );
-        const officialLinks = pageLinks.filter((link) => link.kind === "official");
-        const communityLinks = pageLinks.filter((link) => link.kind !== "official");
+        const officialLinks = pageLinks.filter((link) => link.kind === "official" && !link.unverified);
+        const unverifiedLinks = pageLinks.filter((link) => link.unverified);
+        const communityLinks = pageLinks.filter((link) => link.kind !== "official" && !link.unverified);
         const pageLinkUrls = new Set(
           pageLinks.map((link) => evidenceUrlKey(link.url))
         );
@@ -5847,7 +5861,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             <CardHeader icon={Search} title="Web & social sources" />
             {instagramNote && <p className="text-[11px] leading-relaxed text-slate-700">{instagramNote}</p>}
 
-            {(displayedSummary || officialLinks.length > 0 || communityAndPressCount > 0 || orderingLinks.length > 0) && (
+            {(displayedSummary || officialLinks.length > 0 || unverifiedLinks.length > 0 || communityAndPressCount > 0 || orderingLinks.length > 0) && (
               <div className="space-y-2">
                 {displayedSummary && (
                   <ExpandableDescription text={displayedSummary} />
@@ -5866,6 +5880,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         +{officialLinks.length - 8} more
                       </span>
                     )}
+                  </div>
+                )}
+
+                {unverifiedLinks.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-amber-800"
+                      title="Not confirmed as this restaurant's account"
+                    >
+                      Unverified
+                    </span>
+                    {unverifiedLinks.slice(0, 4).map((link) => (
+                      <OnlineEvidenceChip key={link.key} link={link} />
+                    ))}
                   </div>
                 )}
 
@@ -6322,7 +6350,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                     >
                       {isInstagram && <Instagram className="w-3 h-3" />}
                       {isInstagram && instagramProfileKey(finalUrl) ? (
-                        <span className="font-medium">@{instagramProfileKey(finalUrl)}</span>
+                        <span className="font-medium">
+                          @{instagramProfileKey(finalUrl)}
+                          {!igVerification.isVerified(instagramProfileKey(finalUrl)) && (
+                            <span className="ml-1 font-normal opacity-90">· Unverified</span>
+                          )}
+                        </span>
                       ) : (
                         <span className="font-medium capitalize">{platform}</span>
                       )}
@@ -6478,7 +6511,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       contentKey: JSON.stringify(ig),
       date: ig.posts[0]?.postedAt || null,
       sortOrder: 5 + idx,
-      render: () => <InstagramEvidenceCard key={`instagram-${idx}`} evidence={ig} mention={isInstagramMention(ig)} />,
+      render: () => <InstagramEvidenceCard key={`instagram-${idx}`} evidence={ig} mention={isInstagramMention(ig)}
+        unverified={!isInstagramMention(ig) && !igVerification.isVerified(ig.handle)} />,
     });
   });
   if (instagramGallery) {
