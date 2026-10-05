@@ -52,14 +52,24 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
   if (!role) {
     return { label: legacy.label || "Role not verified", external: legacy.external, note: legacy.note, listedAs: null, roleClass: null };
   }
-  const label = contactRoleLabel(role) + (isUncertainRole(role) ? " (unconfirmed)" : "");
+  // The generic applicant class also covers liquor filings. A cited ABC
+  // record does not say this person submitted a building permit.
+  let liquorApplicant = false;
+  try {
+    liquorApplicant = role.roleClass === "applicant"
+      && /(^|\.)abc\.ca\.gov$/i.test(new URL(role.provenance?.url || "").hostname);
+  } catch { /* retain the recorded class */ }
+  const classLabel = liquorApplicant ? "Filing contact" : contactRoleLabel(role);
+  const label = classLabel + (isUncertainRole(role) ? " (unconfirmed)" : "");
   // The backend writes its own label into an empty `role`; that is not the source's wording.
   const sourceWords = person.role_filled?.includes("role") ? "" : legacy.label;
-  const listedAs = sourceWords && sourceWords.toLowerCase() !== contactRoleLabel(role).toLowerCase() ? sourceWords : null;
+  const listedAs = sourceWords && sourceWords.toLowerCase() !== classLabel.toLowerCase() ? sourceWords : null;
   const owner = isOwnerRoleClass(role.roleClass);
   const external = !owner && role.roleClass !== "unknown" && role.roleClass !== "press_mention";
   const note = external
-    ? NON_OWNER_NOTES[role.roleClass] ?? "Not the owner"
+    ? (liquorApplicant
+      ? "Named in the liquor-licence application; ownership not confirmed"
+      : NON_OWNER_NOTES[role.roleClass] ?? "Not the owner")
     : role.roleClass === "unknown"
       ? "Role not verified"
       : role.roleClass === "press_mention"
