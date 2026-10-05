@@ -8,6 +8,7 @@ const uncertainRole = /\b(likely|inferred|possible|potential|unverified|suspecte
 /** Explicit role limits are evidence, not disposable formatting. */
 export interface ContactRoleContext {
   role_verified?: boolean;
+  owner_verified?: boolean;
   role_scope?: string | null;
   location_scope?: string | null;
   notes?: string | null;
@@ -21,7 +22,12 @@ export function contactRoleQualification(roles: string[], context: ContactRoleCo
   const brandScope = /\b(brand|group|corporate)[ /-]*(?:level|scope)|\bbrand\/group\b/i.test(roleText)
     || /\b(brand|group|corporate)\b/i.test([context.role_scope, context.location_scope].join(" ").replace(/_/g, " "));
   const unconfirmed = uncertainRole.test(roleText) || /\b(?:ownership|owner|role|relationship)\s+(?:is\s+)?(?:unconfirmed|not (?:independently )?(?:confirmed|verified|implied|established))\b/i.test(text);
-  const qualified = context.role_verified === false || historical || brandScope || unconfirmed;
+  // A reviewed owner/founder can be verified for the brand without proving
+  // that a particular door is operating. Keep the brand qualifier visible.
+  const verifiedBrandPrincipal = brandScope && context.role_verified === true
+    && context.owner_verified === true && !historical && !unconfirmed
+    && !externalRole.test(roleText) && /\b(owner|founder|operator|proprietor)\b/i.test(roleText);
+  const qualified = context.role_verified === false || historical || (brandScope && !verifiedBrandPrincipal) || unconfirmed;
   const note = [historical ? "Historical role" : "", brandScope ? "Brand/group scope" : "", qualified ? "Current location role unconfirmed" : ""].filter(Boolean).join(" · ");
   return { qualified, historical, brandScope, note };
 }

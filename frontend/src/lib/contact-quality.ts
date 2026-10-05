@@ -1,5 +1,5 @@
 import { customerSourceUrl } from "@/lib/customer-source-links";
-import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource } from "@/lib/contact-presentation";
+import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource, type ContactRoleContext } from "@/lib/contact-presentation";
 import { attributeContacts, isHeldContact } from "@/lib/contact-attribution";
 import { contactLineParts } from "@/lib/contact-type";
 import { selectLeadPhone, selectedPhoneLabel, verifiedLeadWebsites } from "@/lib/lead-phone-selection";
@@ -13,13 +13,14 @@ export function isDecisionMakerRole(roles: string[]): boolean {
 }
 
 /** A named founder or chef is useful, but does not prove local ownership. */
-export function isOwnershipRole(roles: string[]): boolean {
+export function isOwnershipRole(roles: string[], context: ContactRoleContext = {}): boolean {
   const text = roles.join(" ").replace(/_/g, " ");
-  const presentation = contactRolePresentation(roles);
+  const presentation = contactRolePresentation(roles, context);
   return !/property|landlord|representative|on behalf|agent for|service of process|authorized agent/i.test(text)
     && !presentation.external && !presentation.uncertain
     && !/\b(non[-\s]?owner|not (?:an? )?owner|former owner|ex[-\s]?owner|owner\s+(?:not\s+|un)confirmed|ownership\s+(?:not\s+|un)confirmed)\b/i.test(text)
-    && /\b(owner|co-owner|proprietor)\b/i.test(text);
+    && (/\b(owner|co-owner|proprietor)\b/i.test(text)
+      || (context.owner_verified === true && context.role_verified === true && /\b(?:co-)?founder\b/i.test(text)));
 }
 
 /** A filing source must open a record, not a bulk feed or an empty lookup. */
@@ -50,13 +51,15 @@ export function isFilingRecordLink(value: unknown): boolean {
   return true;
 }
 
-export function hasSupportedRoleSource(claim: PersonRoleEvidence): boolean {
+export function hasSupportedRoleSource(claim: PersonRoleEvidence, context: ContactRoleContext = {}): boolean {
   if (/rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(claim.status)) return false;
   return claim.sources.some(source => {
     if (claim.source_kind === "filing") return isFilingRecordLink(source.url);
     try {
       const url = new URL(source.url || "");
-      return /https?:/.test(url.protocol) && (url.pathname !== "/" || Boolean(url.search) || url.hash.length > 2);
+      const reviewedOperatorHomepage = context.owner_verified === true && context.role_verified === true
+        && (!claim.status || claim.status === "supported") && /(?:operator|official|business) website/i.test(source.label || "");
+      return /https?:/.test(url.protocol) && (url.pathname !== "/" || Boolean(url.search) || url.hash.length > 2 || reviewedOperatorHomepage);
     } catch { return false; }
   });
 }
@@ -77,21 +80,21 @@ const REVIEW_STATUS = /rejected|revoked|held|unverified|conflict|candidate|super
  * Any one role names an owner. Checked role by role because a filer is often
  * both ("Owner", "Agent for service"), and the joined text reads as an agent.
  */
-const namesOwner = (roles: string[]) => roles.some(role => isOwnershipRole([role]));
+const namesOwner = (roles: string[], context: ContactRoleContext = {}) => roles.some(role => isOwnershipRole([role], context));
 
 /** Where an owner's role came from, in plain words. A filing without a record link still names the filing. */
 function ownerSource(person: NormalizedPersonContact, websites: string[]): string | null {
-  const claims = (person.role_evidence || []).filter(c => namesOwner(c.roles) && !REVIEW_STATUS.test(c.status));
-  const claim = claims.find(hasSupportedRoleSource) ?? claims[0];
+  const claims = (person.role_evidence || []).filter(c => namesOwner(c.roles, person) && !REVIEW_STATUS.test(c.status));
+  const claim = claims.find(claim => hasSupportedRoleSource(claim, person)) ?? claims[0];
   const origins = [...(person.contact_sources || []), ...(person.sources || []), person.source_type || ""].filter(Boolean);
   const source = plainContactSource(claim?.sources || [], origins, websites);
   if (claim?.source_kind === "filing" && (!source || source === "Public web" || source === "Public record")) return "Business filing";
   // A search lane found the role; its linked page supplied the evidence.
   // Preserve specific filing/site/source categories, and name only the recorded
   // host for generic web citations. A host never establishes a role by itself.
-  if ((source === "Web search" || source === "Public web") && claim && hasSupportedRoleSource(claim)) {
+  if ((source === "Web search" || source === "Public web") && claim && hasSupportedRoleSource(claim, person)) {
     const href = claim.sources.map(citation =>
-      hasSupportedRoleSource({ ...claim, sources: [citation] }) ? customerSourceUrl(citation.url) : null
+      hasSupportedRoleSource({ ...claim, sources: [citation] }, person) ? customerSourceUrl(citation.url) : null
     ).find(Boolean);
     if (href) return new URL(href).hostname.replace(/^www\./, "");
   }
@@ -122,7 +125,7 @@ export function contactQuality(input: Input) {
   const owners = supportedPeople.filter(p => !qualifiedRole(p) && p.location_scope !== "other_location"
     && !REVIEW_STATUS.test(p.verification_status || "")
     && (p.role_evidence || []).some(claim =>
-    isOwnershipRole(claim.roles) && hasSupportedRoleSource(claim)));
+    isOwnershipRole(claim.roles, p) && hasSupportedRoleSource(claim, p)));
   // Named as owner by a record, but without a linked record URL (a filing row
   // with no detail page). The owner is known; the link is not. A web-only
   // owner claim still needs its link.
@@ -130,8 +133,8 @@ export function contactQuality(input: Input) {
     && p.location_scope !== "other_location"
     && !isWebOnlyOwnerClaim(p)
     && !REVIEW_STATUS.test(p.verification_status || "")
-    && (namesOwner([...(p.roles || []), p.role || ""])
-      || (p.role_evidence || []).some(claim => namesOwner(claim.roles) && !REVIEW_STATUS.test(claim.status))));
+    && (namesOwner([...(p.roles || []), p.role || ""], p)
+      || (p.role_evidence || []).some(claim => namesOwner(claim.roles, p) && !REVIEW_STATUS.test(claim.status))));
   const organizations = people.filter(p => p.name !== UNKNOWN_PERSON_NAME && isOrganizationContact(p) && isDecisionMakerRole([...(p.roles || []), p.role || ""]));
   const isFilingOwner = (p: NormalizedPersonContact) => (p.role_evidence || []).some(claim =>
     claim.source_kind === "filing" && isOwnershipRole(claim.roles) && hasSupportedRoleSource(claim));
@@ -181,8 +184,8 @@ export function contactQuality(input: Input) {
   const selectedLabel = selectedPhoneLabel(selectLeadPhone(input, people));
   const channelLabel = selectedLabel ?? (channels.length ? contactChannelLabel(channels[0].kind, channels[0].sources, input.verified_website_url) : "Contact details available");
   return { hasContact: supportedPeople.length > 0 || organizations.length > 0 || hasDirect, hasPhoneEmail: hasDirect, filingContact, ownerIdentified: owners.length > 0 || ownerFromFiling, ownerFromFiling,
-    owner: leadOwner ? { name: leadOwner.name, source: ownerSource(leadOwner, verifiedLeadWebsites(input)), linked: true, recordLink: true }
-      : listedOwner ? { name: listedOwner.name, source: ownerSource(listedOwner, verifiedLeadWebsites(input)), linked: false,
+    owner: leadOwner ? { name: leadOwner.name, source: ownerSource(leadOwner, verifiedLeadWebsites(input)), linked: true, recordLink: true, brandScope: contactRoleQualification([...(leadOwner.roles || []), leadOwner.role || ""], leadOwner).brandScope }
+      : listedOwner ? { name: listedOwner.name, source: ownerSource(listedOwner, verifiedLeadWebsites(input)), linked: false, brandScope: contactRoleQualification([...(listedOwner.roles || []), listedOwner.role || ""], listedOwner).brandScope,
         recordLink: Boolean(listedOwner.source_url || listedOwner.attribution_sources?.some(source => source.url)
           || listedOwner.role_evidence?.some(claim => claim.sources.some(source => source.url))) } : null,
     ownerNames: [...owners, ...listedOwners].map(p => p.name),
@@ -204,9 +207,9 @@ export function contactQuality(input: Input) {
  */
 export function leadContactStatus(quality: ReturnType<typeof contactQuality>): { text: string; tone: string } {
   if (quality.owner) {
-    const { name, source, linked, recordLink } = quality.owner;
+    const { name, source, linked, recordLink, brandScope } = quality.owner;
     const where = source ? `Source: ${source}${recordLink ? "" : " (no record link)"}` : "Source not recorded";
-    return { text: `${linked ? "Owner identified" : "Owner listed"}: ${name} · ${where}`, tone: "text-emerald-700" };
+    return { text: `${brandScope ? (linked ? "Brand owner identified" : "Brand owner listed") : (linked ? "Owner identified" : "Owner listed")}: ${name} · ${where}`, tone: "text-emerald-700" };
   }
   if (quality.label === "Named contact identified") {
     return { text: quality.label, tone: "text-sky-700" };

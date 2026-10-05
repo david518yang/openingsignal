@@ -447,6 +447,7 @@ export function normalizePersonContact(
     emails: normalizeOutreachEmails(raw.emails),
     ...(roles ? { roles } : {}),
     role: firstRoleAlias(raw) || options.defaultRole,
+    owner_verified: typeof raw.owner_verified === "boolean" ? raw.owner_verified : undefined,
     role_verified: typeof raw.role_verified === "boolean" ? raw.role_verified : undefined,
     role_scope: compactString(raw.role_scope) || null,
     notes: compactString(raw.notes) || null,
@@ -593,6 +594,7 @@ function mergeContact(
     carrier_type: preferValue(current.carrier_type, candidate.carrier_type) ?? null,
     sources,
     // Conflicting observations must not silently promote an unverified role.
+    owner_verified: current.owner_verified === false || candidate.owner_verified === false ? false : current.owner_verified ?? candidate.owner_verified,
     role_verified: current.role_verified === false || candidate.role_verified === false ? false : current.role_verified ?? candidate.role_verified,
     role_scope: normalizeSourceList(current.role_scope, candidate.role_scope).join("; ") || null,
     location_scope: current.location_scope === "other_location" || candidate.location_scope === "other_location" ? "other_location" : normalizeSourceList(current.location_scope, candidate.location_scope).join("; ") || null,
