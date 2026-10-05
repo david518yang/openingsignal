@@ -1,4 +1,4 @@
-import { formatContactProvenance, normalizePhoneNumbers, normalizeEmails, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
+import { formatContactProvenance, normalizePhoneNumbers, normalizeOutreachEmails, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
 import { contactSourceUrl, type ContactSource } from "@/lib/contact-attribution";
 import type { ContactRoleContext } from "@/lib/contact-presentation";
 import { isLikelyEntityName } from "@/lib/entity-detection";
@@ -383,7 +383,13 @@ export function normalizePersonContact(
         : "non_name_text")
     : nameIssue(rawName);
   const phone = normalizePhoneText(raw.phone ?? raw.phone_number ?? raw.number);
-  const email = normalizeEmailText(raw.email ?? raw.email_address);
+  const directEmail = normalizeEmailText(raw.email ?? raw.email_address);
+  // A bare scalar copied beside an explicitly held nested observation must
+  // not revive it or attach a separately proved business inbox to this person.
+  const email = directEmail && normalizeOutreachEmails([
+    ...safeJsonArray(raw.emails), {...raw, address: directEmail, person_name: rawName},
+  ]).some(candidate => candidate.address?.toLowerCase() === directEmail.toLowerCase()
+    && candidate.person_name === rawName) ? directEmail : null;
   const inferredSource = options.source === "people" ? undefined : options.source;
   const contactSources = normalizeSourceList(
     raw.contact_sources,
@@ -438,7 +444,7 @@ export function normalizePersonContact(
       }] : contactSources.length ? contactSources.map(source => ({url:null,label:formatContactProvenance({source}) || source})) : []),
     ].filter(source => source.url || source.label).filter((source,index,all) => all.findIndex(other => source.url ? other.url === source.url : other.label === source.label && !other.url) === index),
     phone_numbers: normalizePhoneNumbers(raw.phone_numbers),
-    emails: normalizeEmails(raw.emails),
+    emails: normalizeOutreachEmails(raw.emails),
     ...(roles ? { roles } : {}),
     role: firstRoleAlias(raw) || options.defaultRole,
     role_verified: typeof raw.role_verified === "boolean" ? raw.role_verified : undefined,
@@ -595,7 +601,7 @@ function mergeContact(
     role_evidence: [...(current.role_evidence || []), ...(candidate.role_evidence || [])].filter((claim, index, all) => all.findIndex(other => JSON.stringify(other) === JSON.stringify(claim)) === index),
     attribution_sources: [...(current.attribution_sources || []), ...(candidate.attribution_sources || [])].filter((source,index,all) => all.findIndex(other => other.url === source.url && other.label === source.label) === index),
     phone_numbers: normalizePhoneNumbers([...(current.phone_numbers || []), ...(candidate.phone_numbers || [])]),
-    emails: normalizeEmails([...(current.emails || []), ...(candidate.emails || [])]),
+    emails: normalizeOutreachEmails([...(current.emails || []), ...(candidate.emails || [])]),
     contact_sources: contactSources,
     roles: normalizeRoles([...(current.roles || []), ...(candidate.roles || [])], current.role),
     confidence:
@@ -683,18 +689,15 @@ export function collectNormalizedPersonContacts(restaurant: {
     seeds.push({ raw, source: "people" });
   }
 
-  for (const raw of safeJsonArray(restaurant.emails)) {
-    const personName =
-      compactString(raw.person_name) ||
-      compactString(raw.person) ||
-      compactString(raw.name);
+  for (const raw of normalizeOutreachEmails(restaurant.emails)) {
+    const personName = compactString(raw.person_name);
     if (!personName) continue;
     seeds.push({
       raw: {
         ...raw,
         role_evidence: Array.isArray(raw.role_evidence) ? raw.role_evidence : [],
         name: personName,
-        email: raw.email ?? raw.address ?? raw.email_address,
+        email: raw.address,
       },
       source: compactString(raw.source) || "emails",
     });

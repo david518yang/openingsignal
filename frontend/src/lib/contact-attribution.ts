@@ -1,6 +1,6 @@
 import {
   formatPhoneProvenance,
-  normalizeEmails,
+  normalizeOutreachEmails,
   normalizePhoneNumbers,
 } from "@/lib/restaurant-contacts";
 import { readContactRole, type ContactRole } from "@/lib/contact-roles";
@@ -184,17 +184,16 @@ export function attributeContacts(input: {
       item,
       namesOf(raw),
       sourceOf(raw),
-      [text(raw.role), text(raw.contact_type), ...(raw.location_scope === "other_location" ? ["Other location"] : []), ...(raw.is_outreach_contact === false ? [HELD_ROLE] : []), ...array(raw.roles).map(text), ...(text(raw.notes).toLowerCase() === "property_owner" ? ["Property owner"] : [])].filter(Boolean),
+      [text(raw.role), text(raw.contact_type), ...(raw.location_scope === "other_location" ? ["Other location"] : []), ...(raw.is_outreach_contact === false ? [HELD_ROLE] : []), ...(kind === "email" && text(raw.verification_status).toLowerCase() === "unverified" ? ["Unverified"] : []), ...array(raw.roles).map(text), ...(text(raw.notes).toLowerCase() === "property_owner" ? ["Property owner"] : [])].filter(Boolean),
     );
   }
   // Read each entry separately so deduplication cannot discard its second URL.
   for (const raw of array(input.phone_numbers))
     for (const phone of normalizePhoneNumbers([raw]))
       attached("phone", phone.number, { ...record(raw), ...phone });
-  for (const raw of array(input.emails))
-    for (const email of normalizeEmails([raw]))
-      if (email.address)
-        attached("email", email.address, { ...record(raw), ...email });
+  for (const email of normalizeOutreachEmails(input.emails))
+    if (email.address)
+      attached("email", email.address, email as Record<string, unknown>);
 
   const contactFields: Record<string, "phone" | "email"> = {
     phone: "phone",

@@ -1,5 +1,5 @@
 import { contactRoleQualification } from "@/lib/contact-presentation";
-import { normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { normalizeOutreachEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { getCuisineFact } from "@/lib/lead-analysis-facts";
 import { evidenceState } from "@/lib/evidence-jurisdiction";
 import { extractStreetAddress, hasStreetAddress } from "@/lib/location-quality";
@@ -304,8 +304,8 @@ export function leadPayload(lead: Record<string, unknown>): Record<string, strin
   const picklistStatus = status.toLowerCase().replace(/\s+/g, " ");
   const ownerNames = ownerNameSummary(owners.filter(person => !contactRoleQualification([...(person.roles || []), person.role || ""], person).qualified).map(person => person.name));
   const seenEmails = new Set<string>();
-  const emails = normalizeEmails([
-    ...normalizeEmails(lead.emails),
+  const emails = normalizeOutreachEmails([
+    ...normalizeOutreachEmails(lead.emails),
     ...people.filter(person => person.email).map(person => ({ address: person.email, person_name: person.name })),
   ]).map(email => ({ ...email, address: email.address!.trim() })).filter(email => {
     const key = email.address.toLowerCase();

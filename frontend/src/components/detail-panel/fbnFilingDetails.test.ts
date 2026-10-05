@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fbnFilingDetails } from "@/components/detail-panel/fbnFilingDetails";
-import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
+import { sourceRecordUrl, sourceLabel } from "@/components/detail-panel/sourceUrls";
 
 test("Colorado trade-name evidence shows the matched lead's filing fields without linking the feed", () => {
   const raw = {
@@ -40,4 +40,13 @@ test("raw feed URLs do not displace a usable per-record destination", () => {
     source_url: "https://data.example.gov/resource/abcd-1234.json",
     source_portal_url: "https://city.gov/records/123",
   }), "https://city.gov/records/123");
+});
+
+test("Colorado trade-name issuer overrides the legacy County Clerk DBA stamp", () => {
+  for (const source_portal of ["co_sos", "co_sos_html", "co_sos_trade_name"]) {
+    assert.equal(sourceLabel("fbn_filing", {source_portal, agency: "County Clerk (DBA)"}), "Colorado Secretary of State");
+  }
+  assert.equal(sourceLabel("fbn_filing", {catalog_key: "co_sos_trade_names", agency: "County Clerk (DBA)"}), "Colorado Secretary of State");
+  assert.equal(sourceLabel("fbn_filing", {source_portal: "la_county_fbn", agency: "County Clerk (DBA)"}), "County Clerk (DBA)");
+  assert.equal(sourceLabel("fbn_filing", {}), "LA County FBN");
 });

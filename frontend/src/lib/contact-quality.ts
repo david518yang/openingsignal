@@ -1,6 +1,7 @@
 import { customerSourceUrl } from "@/lib/customer-source-links";
-import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource, type PlainContactSource } from "@/lib/contact-presentation";
+import { contactChannelLabel, contactRoleQualification, contactRolePresentation, plainContactSource } from "@/lib/contact-presentation";
 import { attributeContacts, isHeldContact } from "@/lib/contact-attribution";
+import { contactLineParts } from "@/lib/contact-type";
 import { selectLeadPhone, selectedPhoneLabel, verifiedLeadWebsites } from "@/lib/lead-phone-selection";
 import type { NormalizedPersonContact, PersonRoleEvidence } from "@/lib/person-contacts";
 import { collectNormalizedPersonContacts, isOrganizationContact, UNKNOWN_PERSON_NAME } from "@/lib/person-contacts";
@@ -79,12 +80,21 @@ const REVIEW_STATUS = /rejected|revoked|held|unverified|conflict|candidate|super
 const namesOwner = (roles: string[]) => roles.some(role => isOwnershipRole([role]));
 
 /** Where an owner's role came from, in plain words. A filing without a record link still names the filing. */
-function ownerSource(person: NormalizedPersonContact, websites: string[]): PlainContactSource | null {
+function ownerSource(person: NormalizedPersonContact, websites: string[]): string | null {
   const claims = (person.role_evidence || []).filter(c => namesOwner(c.roles) && !REVIEW_STATUS.test(c.status));
   const claim = claims.find(hasSupportedRoleSource) ?? claims[0];
   const origins = [...(person.contact_sources || []), ...(person.sources || []), person.source_type || ""].filter(Boolean);
   const source = plainContactSource(claim?.sources || [], origins, websites);
   if (claim?.source_kind === "filing" && (!source || source === "Public web" || source === "Public record")) return "Business filing";
+  // A search lane found the role; its linked page supplied the evidence.
+  // Preserve specific filing/site/source categories, and name only the recorded
+  // host for generic web citations. A host never establishes a role by itself.
+  if ((source === "Web search" || source === "Public web") && claim && hasSupportedRoleSource(claim)) {
+    const href = claim.sources.map(citation =>
+      hasSupportedRoleSource({ ...claim, sources: [citation] }) ? customerSourceUrl(citation.url) : null
+    ).find(Boolean);
+    if (href) return new URL(href).hostname.replace(/^www\./, "");
+  }
   return source;
 }
 
@@ -140,9 +150,15 @@ export function contactQuality(input: Input) {
   const usableChannels = channels.filter(c => !isHeldContact(c));
   const personHasChannel = (p: NormalizedPersonContact) => Boolean(p.phone || p.email || p.phone_numbers?.length || p.emails?.length);
   const hasDirect = usableChannels.length > 0 || people.some(personHasChannel);
-  // Reach the operator side, not only a contractor, agent or city contact.
-  const hasOperatorChannel = usableChannels.some(c => !contactRolePresentation(c.roles).external)
-    || people.some(p => personHasChannel(p) && !contactRolePresentation([...(p.roles || []), p.role || ""], p).external);
+  // Use the same recipient classification as each contact row. An unknown
+  // recipient or a licensee number is not automatically the business line.
+  const channelTypes = usableChannels.map(channel => contactLineParts({
+    ...channel, ownerNames: [...owners, ...listedOwners].map(person => person.name),
+    website: verifiedLeadWebsites(input),
+  }).type);
+  const hasOperatorChannel = channelTypes.some(type => type === "Business" || type === "Brand/HQ line");
+  const hasUnconfirmedChannel = channelTypes.some(type => type === null || type === "Unverified" || type === "Other location");
+  const hasFilingChannel = channelTypes.some(type => type === "Licensee" || type === "Filing contact" || type === "Permit holder contact");
   const namedRoles = people.filter(p => p.name !== UNKNOWN_PERSON_NAME
     && !isOrganizationContact(p)
     && !/\b(to be determined|tbd|unknown|not available|unassigned)\b/i.test(p.name))
@@ -171,7 +187,7 @@ export function contactQuality(input: Input) {
           || listedOwner.role_evidence?.some(claim => claim.sources.some(source => source.url))) } : null,
     ownerNames: [...owners, ...listedOwners].map(p => p.name),
     filingOnRecord: hasFilingOnRecord(input, people),
-    hasOperatorChannel,
+    hasOperatorChannel, hasUnconfirmedChannel, hasFilingChannel,
     label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified"
       : supportedPeople.some(p => !qualifiedRole(p) && isOwnershipRole([...(p.roles || []), p.role || ""])) ? "Owner listed · source needed"
       : organizations.length ? "Operator organization identified"
@@ -196,6 +212,8 @@ export function leadContactStatus(quality: ReturnType<typeof contactQuality>): {
     return { text: quality.label, tone: "text-sky-700" };
   }
   const reach = quality.hasOperatorChannel ? "Business contact only"
+    : quality.hasUnconfirmedChannel ? "Contact type not confirmed"
+    : quality.hasFilingChannel ? "Filing contact only"
     : quality.hasPhoneEmail ? "Project contact only" : "No direct contact yet";
   return {
     text: quality.filingOnRecord ? `Owner not found in filing yet · ${reach}` : reach,

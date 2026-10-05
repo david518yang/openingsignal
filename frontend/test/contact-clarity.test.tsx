@@ -21,6 +21,15 @@ test("directory number has usable provenance without an unknown-role label", () 
   assert.match(html, /Business directory/);
   assert.match(html, /tel:\+19175017567/);
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
+  assert.match(html, /Contact type not confirmed<\/p>/);
+  assert.doesNotMatch(html, /Business contact only/);
+});
+
+test("a Florida licensee channel keeps its filing scope in the summary and row", () => {
+  const html = render([{number: "8135057619", contact_type: "licensee", source: "health_permit:fl_state_dbpr_new_food_establishment", source_url: "https://www2.myfloridalicense.com/sto/file_download/extracts/newfood.csv"}]);
+  assert.match(html, /Filing contact only/);
+  assert.match(html, /Licensee phone/);
+  assert.doesNotMatch(html, /Business contact only|Owner phone/);
 });
 
 test("a contractor company remains visible without becoming a person or owner", () => {
@@ -47,7 +56,7 @@ test("specific operator roles render before clearly qualified project contacts",
   assert.match(html, /City planner/);
   assert.match(html, /Operator relationship not confirmed/);
   assert.match(html, /Project &amp; filing contacts/);
-  assert.match(html, /Person source:/);
+  assert.match(html, /Name:<\/span><a href="https:\/\/whatnow.com\/story"/);
 });
 
 test("display changes do not reveal another user's provider lookup", () => {
@@ -85,7 +94,7 @@ test("organization contacts render provenance without person enrichment while hu
   assert.match(organization, /aria-label="Organization contact"/);
   assert.match(organization, /Picchi Boka Restaurant Group/);
   assert.match(organization, /Organization/);
-  assert.match(organization, /Organization source:/);
+  assert.match(organization, /Name:<\/span><a href="https:\/\/city.gov\/permit\/123"/);
   assert.doesNotMatch(organization, />Enrich</);
 
   const person = render([], [{
@@ -94,7 +103,7 @@ test("organization contacts render provenance without person enrichment while hu
     attribution_sources: [{ label: "State license", url: "https://state.gov/license/456" }],
   }]);
   assert.match(person, /aria-label="Person contact"/);
-  assert.match(person, /Person source:/);
+  assert.match(person, /Name:<\/span><a href="https:\/\/state.gov\/license\/456"/);
   assert.match(person, />Enrich</);
 });
 

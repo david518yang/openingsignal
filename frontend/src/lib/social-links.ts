@@ -22,6 +22,7 @@ export type SocialUrlKind = "profile" | "post" | "story" | "system" | "invalid";
 const INSTAGRAM_POST_SEGMENTS = new Set(["p", "reel", "reels", "tv"]);
 const INSTAGRAM_SYSTEM_SEGMENTS = new Set([
   "explore",
+  "popular",
   "accounts",
   "direct",
   "share",
@@ -117,7 +118,9 @@ export function normalizeInstagramHandle(value: unknown): string | undefined {
   const bare = typeof value === "string" ? value.trim().replace(/^@+/, "") : "";
   const underscored = /^_[A-Za-z0-9._]{0,29}$/.test(bare) && /[A-Za-z0-9]/.test(bare) && bare.toLowerCase() !== "_u";
   const handle = normalizeHandle(value) ?? (underscored ? bare : undefined);
-  return handle && !/^\d{12,}$/.test(handle) ? handle : undefined;
+  return handle && !/^\d{12,}$/.test(handle)
+    && !INSTAGRAM_SYSTEM_SEGMENTS.has(handle.toLowerCase())
+    && !INSTAGRAM_POST_SEGMENTS.has(handle.toLowerCase()) ? handle : undefined;
 }
 
 /** Path segments that name the target. Instagram's `/_u/name` app link names `name`. */

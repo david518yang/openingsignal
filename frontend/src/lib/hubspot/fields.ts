@@ -1,6 +1,6 @@
 import { contactRolePresentation, contactRoleQualification } from "@/lib/contact-presentation";
 import { attributeContacts, contactKey, type AttributedContact, type ContactSource } from "@/lib/contact-attribution";
-import { formatContactProvenance, normalizeEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { formatContactProvenance, normalizeEmails, normalizeOutreachEmails, normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import {
   collectNormalizedPersonContacts,
   isOrganizationContact,
@@ -187,11 +187,13 @@ function outreachTitle(person: NormalizedPersonContact, flagged: boolean): { job
   const usable = roles.filter(role => !/unverified|held/i.test(role));
   const has = (pattern: RegExp) => usable.some(role => pattern.test(role.replace(/_/g, " ")));
   if (has(/^co[ -]?owner$/i)) return { jobtitle: "Co-owner", rank: 0 };
-  if (has(/\b(owner|proprietor|partner|stockholder|shareholder)\b/i)) return { jobtitle: "Owner", rank: 0 };
+  if (has(/\b(owner|proprietor)\b/i)) return { jobtitle: "Owner", rank: 0 };
+  // Partnership or an investment role does not establish restaurant ownership.
+  if (has(/\b(partner|stockholder|shareholder)\b/i)) return { jobtitle: splitRoles(usable).join(", ").slice(0, 100), rank: 1 };
   // Founding a brand does not establish current ownership of this location.
   if (has(/\bco[ -]?founder\b/i)) return { jobtitle: "Co-founder", rank: 0 };
   if (has(/\bfounder\b/i)) return { jobtitle: "Founder", rank: 0 };
-  if (has(/\b(operator|franchisee|licensee)\b/i)) return { jobtitle: "Operator", rank: 1 };
+  if (has(/\b(operator|franchisee|licensee)\b/i)) return { jobtitle: splitRoles(usable).join(", ").slice(0, 100), rank: 1 };
   // Culinary leadership is a restaurant job, not a corporate filing officer.
   const culinaryDirector = usable.find(role => /^(culinary director|director of culinary(?: operations)?)$/i.test(role.replace(/_/g, " ").trim()));
   if (culinaryDirector) return { jobtitle: plainRole(culinaryDirector), rank: 2 };
@@ -216,7 +218,7 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
       ...(p.phone_numbers || []).map(c => ({...c, person_name: c.person_name || p.name, roles: c.roles?.length ? c.roles : c.role ? [] : p.roles, role: c.role || (c.roles?.length ? undefined : p.role), location_scope: c.location_scope || p.location_scope})),
       ...(p.phone ? [{number:p.phone, person_name:p.name, roles:p.roles, role:p.role}] : []),
     ])],
-    emails: [...normalizeEmails(lead.emails), ...people.flatMap(p => [
+    emails: [...normalizeOutreachEmails(lead.emails), ...people.flatMap(p => [
       ...(p.emails || []).map(c => ({...c, person_name:c.person_name || p.name, roles:c.roles?.length ? c.roles : c.role ? [] : p.roles, role:c.role || (c.roles?.length ? undefined : p.role), location_scope:c.location_scope || p.location_scope})),
       ...(p.email ? [{address:p.email, person_name:p.name, roles:p.roles, role:p.role}] : []),
     ])],
@@ -226,7 +228,7 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
   const local = (c: AttributedContact) => !c.roles.includes("Other location") && !c.roles.includes("Not an outreach contact");
   // Inspect each raw observation before normalization can merge duplicate values.
   const blockedInquiryChannels = new Set([
-    ...safeJsonArray(lead.emails).filter(raw => /rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(String(raw.verification_status || "")))
+    ...normalizeOutreachEmails(lead.emails).filter(raw => /rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(String(raw.verification_status || "")))
       .flatMap(raw => normalizeEmails([raw]).map(c => `email:${contactKey("email", c.address || "")}`)),
     ...safeJsonArray(lead.phone_numbers).filter(raw => /rejected|revoked|held|unverified|conflict|candidate|superseded/i.test(String(raw.verification_status || "")))
       .flatMap(raw => normalizePhoneNumbers([raw]).map(c => `phone:${contactKey("phone", c.number)}`)),

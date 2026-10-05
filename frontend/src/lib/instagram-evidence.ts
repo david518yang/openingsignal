@@ -1,4 +1,5 @@
 import { savedEvidenceRecords } from "./saved-evidence";
+import { normalizeInstagramHandle } from "./social-links";
 /** Compatibility reader for saved Instagram evidence. Never infers ownership or
  * analysis completion from a handle, a provider count, or a source label. */
 type RecordValue = Record<string, unknown>;
@@ -50,6 +51,7 @@ const number = (value: unknown): number | null =>
 export function instagramHandle(value: unknown): string | null {
   const handle = text(value)?.replace(/^@/, "").toLowerCase();
   return handle &&
+    normalizeInstagramHandle(handle) &&
     /^[a-z0-9._]{1,30}$/.test(handle) &&
     !/^\d{12,}$/.test(handle) &&
     !new Set([
