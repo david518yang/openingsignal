@@ -11,6 +11,7 @@ import {
   type ContactRole,
   type ContactRoleClass,
 } from "@/lib/contact-roles";
+import { contactQuality } from "@/lib/contact-quality";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
 import { collectHeldPersonContacts, isOrganizationContact } from "@/lib/person-contacts";
 import { formatPhoneForDisplay, formatPhoneForTel, type Person } from "./helpers";
@@ -62,7 +63,24 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
     return { label: listedOnly ? "" : legacy.label, external: legacy.external, note: legacy.external ? legacy.note : qualification.displayNote,
       listedAs: listedOnly ? legacy.label : null, roleClass: role ? "unknown" : null };
   }
-  const label = contactRoleLabel(role) + (isUncertainRole(role) ? " (unconfirmed)" : "");
+  // The backend's unknown class also holds brand scope apart from a local
+  // owner. Use the same reviewed-source gates as the header for a brand owner.
+  if (role.roleClass === "unknown" && person.owner_verified === true && person.role_verified === true) {
+    const owner = contactQuality({ people: [person] }).owner;
+    if (owner?.linked && owner.brandScope) {
+      return { label: legacy.label, external: false, note: contactRoleQualification(roleTexts, person).note,
+        listedAs: null, roleClass: role.roleClass };
+    }
+  }
+  // The generic applicant class also covers liquor filings. A cited ABC
+  // record does not say this person submitted a building permit.
+  let liquorApplicant = false;
+  try {
+    liquorApplicant = role.roleClass === "applicant"
+      && /(^|\.)abc\.ca\.gov$/i.test(new URL(role.provenance?.url || "").hostname);
+  } catch { /* retain the recorded class */ }
+  const classLabel = liquorApplicant ? "Filing contact" : contactRoleLabel(role);
+  const label = classLabel + (isUncertainRole(role) ? " (unconfirmed)" : "");
   // The backend writes its own label into an empty `role`; that is not the source's wording.
   // Source words that only restate the class ("Founder · Owner" for Owner) are not repeated.
   const sourceWords = person.role_filled?.includes("role") ? "" : legacy.label;
