@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Repo-owned PR check. Run from the repo root before every push.
+# The VPS verifier runs this at the PR head SHA and posts `verify/vps`.
+# No secrets and no network beyond `npm ci`. `next build` stays on Vercel.
+#
+#   VERIFY_SKIP_INSTALL=1  skip `npm ci` (dependencies already installed)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT/frontend"
+
+# Unit tests never launch a browser; do not fetch puppeteer's Chrome on install.
+export PUPPETEER_SKIP_DOWNLOAD=1
+export NEXT_TELEMETRY_DISABLED=1
+
+step() { printf '\n==> %s\n' "$1"; }
+START=$SECONDS
+
+if [[ "${VERIFY_SKIP_INSTALL:-}" == "1" ]]; then
+  step "install (skipped: VERIFY_SKIP_INSTALL=1)"
+else
+  step "install: npm ci"
+  npm ci --no-audit --no-fund
+fi
+
+step "typecheck: npm run typecheck"
+npm run typecheck
+
+step "lint (errors only): eslint --quiet"
+npx --no-install eslint . --ext .js,.jsx,.ts,.tsx --quiet
+
+step "unit tests: npm test"
+npm test
+
+printf '\n==> verify passed in %ss\n' "$((SECONDS - START))"

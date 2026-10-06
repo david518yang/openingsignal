@@ -79,7 +79,9 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
   const owner = isOwnerRoleClass(role.roleClass);
   const external = !owner && role.roleClass !== "press_mention";
   const note = external
-    ? NON_OWNER_NOTES[role.roleClass] ?? "Not the owner"
+    ? (liquorApplicant
+      ? "Named in the liquor-licence application; ownership not confirmed"
+      : NON_OWNER_NOTES[role.roleClass] ?? "Not the owner")
     : role.roleClass === "press_mention"
       ? "Named in an article; role not stated"
       // The class already says owner / principal; only a stated limit on the

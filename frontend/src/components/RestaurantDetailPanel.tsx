@@ -139,6 +139,7 @@ export function RestaurantDetailPanel({
         showCloseButton={false}
         showOverlay={false}
         data-analytics-surface="lead_detail"
+        data-testid="lead-detail-panel"
         data-analytics-lead-id={String(restaurant.id)}
         // Don't auto-close when the user clicks the map or lead list behind
         // the panel — those clicks are meant to interact with the map, not
