@@ -11,7 +11,6 @@ import {
   type ContactRole,
   type ContactRoleClass,
 } from "@/lib/contact-roles";
-import { contactQuality } from "@/lib/contact-quality";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
 import { collectHeldPersonContacts, isOrganizationContact } from "@/lib/person-contacts";
 import { formatPhoneForDisplay, formatPhoneForTel, type Person } from "./helpers";
@@ -62,15 +61,6 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
     const listedOnly = qualification.qualified && !legacy.external && /\b(owner|founder|operator|proprietor|partner)\b/i.test(legacy.label);
     return { label: listedOnly ? "" : legacy.label, external: legacy.external, note: legacy.external ? legacy.note : qualification.displayNote,
       listedAs: listedOnly ? legacy.label : null, roleClass: role ? "unknown" : null };
-  }
-  // The backend's unknown class also holds brand scope apart from a local
-  // owner. Use the same reviewed-source gates as the header for a brand owner.
-  if (role.roleClass === "unknown" && person.owner_verified === true && person.role_verified === true) {
-    const owner = contactQuality({ people: [person] }).owner;
-    if (owner?.linked && owner.brandScope) {
-      return { label: legacy.label, external: false, note: contactRoleQualification(roleTexts, person).note,
-        listedAs: null, roleClass: role.roleClass };
-    }
   }
   // The generic applicant class also covers liquor filings. A cited ABC
   // record does not say this person submitted a building permit.
