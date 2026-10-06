@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Read-only Playwright smoke against a deployed URL. The VPS runs this against
+# the PR's Vercel preview and posts `e2e/vps`.
+#
+#   E2E_BASE_URL                     required, e.g. https://<preview>.vercel.app
+#   VERCEL_AUTOMATION_BYPASS_SECRET  optional, passes Vercel deployment protection
+#   E2E_EMAIL / E2E_PASSWORD         optional, enables the logged-in checks
+#   CHROMIUM_EXECUTABLE              optional, use this browser instead of Playwright's
+#   E2E_ARTIFACT_DIR                 optional, screenshot + console log per failed check
+#   E2E_SKIP_INSTALL=1               optional, skip `npm ci` / browser install
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT/frontend"
+
+if [[ -z "${E2E_BASE_URL:-}" ]]; then
+  echo "E2E_BASE_URL is required" >&2
+  exit 2
+fi
+
+if [[ "${E2E_SKIP_INSTALL:-}" != "1" ]]; then
+  if [[ ! -d node_modules/playwright ]]; then
+    echo "==> install: npm ci"
+    PUPPETEER_SKIP_DOWNLOAD=1 npm ci --no-audit --no-fund
+  fi
+  if [[ -z "${CHROMIUM_EXECUTABLE:-}" ]]; then
+    echo "==> browser: playwright install chromium"
+    npx --no-install playwright install chromium
+  fi
+fi
+
+echo "==> e2e smoke: $E2E_BASE_URL"
+exec npx --no-install tsx scripts/e2e-smoke.ts

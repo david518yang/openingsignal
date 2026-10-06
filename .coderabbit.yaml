@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit reviews a PR only when it carries the `coderabbit` label.
+# Per https://docs.coderabbit.ai/configuration/auto-review: with `enabled: false`,
+# a positive label match opts the PR in; no other PR is reviewed automatically.
+# Pushes after the first review do not trigger a new review; comment
+# `@coderabbitai review` on the PR to request another pass.
+reviews:
+  auto_review:
+    enabled: false
+    labels: ["coderabbit"]
+    auto_incremental_review: false
+    drafts: false

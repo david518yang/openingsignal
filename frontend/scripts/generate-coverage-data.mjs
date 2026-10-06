@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { bbox as turfBbox } from "@turf/bbox";
 
 const TIGER_BASE =
@@ -7,12 +8,17 @@ const TIGER_BASE =
 
 const SOURCE_PATH = "src/components/landing/coverage-data.ts";
 const PUBLIC_DATA_DIR = "public/data";
-// Original June 2026 coverage page markets:
-// CA: LA, Orange, Inland Empire, San Diego, Ventura, Santa Barbara, Kern,
-//     San Francisco, Alameda, Santa Clara, Sacramento Valley
-// NY: New York City | WA: King County | TN: Nashville | KY: Louisville | OH: Cincinnati
-// Added later (not shown as scrape departments): San Mateo, Sonoma, Chicago, Atlanta,
-// Texas metros (Austin, Dallas-Ft Worth, Houston, San Antonio).
+// Area list and labels follow the 2026-10-06 coverage review: each area is
+// labelled Live / Expanding / Early from production counts inside its own page
+// ZIPs (scripts/coverage-area-counts.mjs), and areas under 10 visible leads are
+// folded into a neighbour rather than listed.
+//
+// Usage:
+//   node scripts/generate-coverage-data.mjs --only=<Area,Area>   rebuild areas
+//   node scripts/generate-coverage-data.mjs --labels-only        relabel, no fetch
+// Merge runs keep committed geometry for areas not rebuilt (the Dakota areas
+// need a reviewed --dakota-production snapshot) and drop areas no longer in
+// this config.
 const STATE_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query";
 const COUNTY_ENDPOINT =
@@ -21,6 +27,12 @@ const COUNTY_ENDPOINT =
 const PLACE_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/" +
   "TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query";
+const CDP_ENDPOINT =
+  "https://tigerweb.geo.census.gov/arcgis/rest/services/" +
+  "TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/5/query";
+// tigerWMS_Current layer ids used by the ZCTA lookup path.
+const WMS_INCORPORATED_PLACES_LAYER = 28;
+const WMS_CENSUS_DESIGNATED_PLACES_LAYER = 30;
 
 const stateAbbrByFips = {
   "06": "ca",
@@ -30,6 +42,7 @@ const stateAbbrByFips = {
   "13": "ga",
   "17": "il",
   "21": "ky",
+  "22": "la",
   "36": "ny",
   "39": "oh",
   "38": "nd",
@@ -38,6 +51,42 @@ const stateAbbrByFips = {
   "48": "tx",
   "53": "wa",
 };
+
+// USPS 3-digit ZIP prefixes per state. ZCTAs are selected by polygon
+// intersection, so an area whose boundary follows a state line (NYC's Hudson
+// shoreline, Hamilton County OH on the Ohio River, Jefferson County KY) picks
+// up neighbouring-state ZIPs that the area's leads can never be in. Every
+// emitted ZIP must belong to the state of the territory that produced it.
+const zipPrefixRangesByStateFips = {
+  "06": [["900", "961"]],
+  "08": [["800", "816"]],
+  "12": [["320", "349"]],
+  "13": [["300", "319"], ["398", "399"]],
+  "17": [["600", "629"]],
+  "18": [["460", "479"]],
+  "21": [["400", "427"]],
+  "22": [["700", "714"]],
+  "36": [["005", "005"], ["063", "063"], ["100", "149"]],
+  "38": [["580", "588"]],
+  "39": [["430", "459"]],
+  "46": [["570", "577"]],
+  "47": [["370", "385"]],
+  "48": [["733", "733"], ["750", "799"], ["885", "885"]],
+  "53": [["980", "994"]],
+};
+
+export function zipBelongsToState(zip, stateFips) {
+  const ranges = zipPrefixRangesByStateFips[String(stateFips).padStart(2, "0")];
+  if (!ranges) {
+    throw new Error(`No ZIP prefix ranges configured for state FIPS ${stateFips}`);
+  }
+  const prefix = String(zip).slice(0, 3);
+  return ranges.some(([low, high]) => prefix >= low && prefix <= high);
+}
+
+function territoryStateFips(territory) {
+  return territory.kind === "county" ? territory.fips.slice(0, 2) : territory.state;
+}
 
 const sourceGroups = [
   {
@@ -75,7 +124,7 @@ const sourceGroups = [
   },
 ];
 
-const areas = [
+export const areas = [
   ...[
     ["North Dakota", "38"],
     ["South Dakota", "46"],
@@ -83,7 +132,7 @@ const areas = [
     name,
     stateFips,
     market: name,
-    status: "Expanding",
+    status: "Early",
     coverage: "Statewide discovery; verified city coverage expanding",
     refresh: "Rolling verification",
     countyFips: [],
@@ -107,6 +156,31 @@ const areas = [
       "Inglewood",
       "Whittier",
       "Lakewood",
+      // South Bay
+      "Torrance",
+      "Redondo Beach",
+      "Hermosa Beach",
+      "Manhattan Beach",
+      "El Segundo",
+      "Gardena",
+      "Hawthorne",
+      // San Gabriel Valley and Pomona Valley
+      "Alhambra",
+      "San Gabriel",
+      "Rosemead",
+      "Arcadia",
+      "Monrovia",
+      "El Monte",
+      "West Covina",
+      "Pomona",
+      "Claremont",
+      // Santa Clarita Valley
+      "Santa Clarita",
+      // Gateway Cities
+      "Downey",
+      "Norwalk",
+      "Compton",
+      "Bellflower",
     ]),
     departments: [
       "LA County Public Health",
@@ -148,6 +222,12 @@ const areas = [
       "Fullerton",
       "Garden Grove",
       "Orange",
+      // South Orange County
+      "Mission Viejo",
+      "Laguna Niguel",
+      "Aliso Viejo",
+      "Dana Point",
+      "Rancho Santa Margarita",
     ]),
     departments: [
       "OC Health Care Agency",
@@ -185,6 +265,14 @@ const areas = [
       "Encinitas",
       "La Mesa",
       "National City",
+      // East County
+      "El Cajon",
+      "Santee",
+      { name: "Spring Valley", cdp: true, geoid: "0673696" },
+      // North County inland
+      "Escondido",
+      "San Marcos",
+      "Vista",
     ]),
     departments: [
       "San Diego County DEH",
@@ -229,12 +317,12 @@ const areas = [
     ],
   },
   {
-    name: "Alameda County",
+    name: "East Bay",
     market: "Oakland / East Bay",
     status: "Live",
     coverage: "Bay Area coverage",
     refresh: "Daily",
-    countyFips: ["06001"],
+    countyFips: ["06001", "06013"],
     territories: places("06", [
       "Oakland",
       "Alameda",
@@ -242,6 +330,12 @@ const areas = [
       "Fremont",
       "Hayward",
       "San Leandro",
+      // Contra Costa
+      "Richmond",
+      "Concord",
+      "Walnut Creek",
+      "Pleasant Hill",
+      "Antioch",
     ]),
     departments: [
       "Alameda County Environmental Health",
@@ -276,6 +370,8 @@ const areas = [
       "Mountain View",
       "Cupertino",
       "Campbell",
+      "Los Gatos",
+      "Gilroy",
     ]),
     departments: [
       "Santa Clara County DEH",
@@ -323,9 +419,9 @@ const areas = [
   {
     name: "New York City",
     market: "NYC",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Weekly",
+    status: "Live",
+    coverage: "Five-borough coverage",
+    refresh: "Daily",
     countyFips: ["36061", "36047", "36081", "36005", "36085"],
     territories: [
       county("Manhattan", "36061"),
@@ -364,6 +460,11 @@ const areas = [
       "Corona",
       "Rancho Cucamonga",
       "Palm Springs",
+      "Chino",
+      // Temecula Valley
+      "Temecula",
+      "Murrieta",
+      "Menifee",
     ]),
     departments: [
       "Riverside Building",
@@ -385,9 +486,9 @@ const areas = [
   {
     name: "Ventura County",
     market: "Ventura",
-    status: "Live",
+    status: "Expanding",
     coverage: "Coastal coverage",
-    refresh: "Daily",
+    refresh: "Ongoing",
     countyFips: ["06111"],
     territories: places("06", [
       { name: "Ventura", censusName: "San Buenaventura (Ventura)" },
@@ -413,13 +514,24 @@ const areas = [
     ],
   },
   {
-    name: "Santa Barbara County",
-    market: "Santa Barbara",
-    status: "Live",
+    name: "Central Coast",
+    market: "Santa Barbara / San Luis Obispo",
+    // 75 visible, only 8 newly visible in 30 days (2026-10-06).
+    status: "Early",
     coverage: "Central Coast coverage",
-    refresh: "Daily",
-    countyFips: ["06083"],
-    territories: places("06", ["Santa Barbara", "Goleta", "Carpinteria", "Santa Maria", "Lompoc"]),
+    refresh: "Rolling verification",
+    countyFips: ["06083", "06079"],
+    territories: places("06", [
+      "Santa Barbara",
+      "Goleta",
+      "Carpinteria",
+      "Santa Maria",
+      "Lompoc",
+      "San Luis Obispo",
+      { name: "Paso Robles", censusName: "El Paso de Robles (Paso Robles)" },
+      "Atascadero",
+      "Arroyo Grande",
+    ]),
     departments: [
       "Santa Barbara Environmental Health",
       "Santa Barbara Planning",
@@ -437,13 +549,22 @@ const areas = [
     ],
   },
   {
-    name: "Kern County",
-    market: "Bakersfield",
-    status: "Live",
+    name: "Kern & South Valley",
+    market: "Bakersfield / Visalia",
+    status: "Expanding",
     coverage: "Central Valley coverage",
-    refresh: "Daily",
-    countyFips: ["06029"],
-    territories: places("06", ["Bakersfield", "Delano", "Wasco", "Tehachapi", "Ridgecrest"]),
+    refresh: "Ongoing",
+    countyFips: ["06029", "06107"],
+    territories: places("06", [
+      "Bakersfield",
+      "Delano",
+      "Wasco",
+      "Tehachapi",
+      "Ridgecrest",
+      "Visalia",
+      "Tulare",
+      "Porterville",
+    ]),
     departments: [
       "Kern Environmental Health",
       "Bakersfield Building",
@@ -463,9 +584,9 @@ const areas = [
   {
     name: "Sacramento Valley",
     market: "Sacramento",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Weekly",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     countyFips: ["06067", "06061", "06113"],
     territories: places("06", ["Sacramento", "Roseville", "Folsom", "Elk Grove", "Davis"]),
     departments: [
@@ -487,9 +608,9 @@ const areas = [
   {
     name: "Nashville",
     market: "Davidson County",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Weekly",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     countyFips: ["47037"],
     territories: [county("Davidson County", "47037")],
     departments: [
@@ -509,9 +630,9 @@ const areas = [
   {
     name: "Louisville",
     market: "Jefferson County",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Weekly",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     countyFips: ["21111"],
     territories: [county("Jefferson County", "21111")],
     departments: [
@@ -531,9 +652,9 @@ const areas = [
   {
     name: "Cincinnati",
     market: "Hamilton County",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Weekly",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     countyFips: ["39061"],
     territories: [county("Hamilton County", "39061")],
     departments: [
@@ -554,9 +675,10 @@ const areas = [
   {
     name: "San Mateo County",
     market: "Peninsula",
-    status: "Live",
+    // 101 visible but 26 newly visible in 30 days (2026-10-06): under Live.
+    status: "Expanding",
     coverage: "Bay Area coverage",
-    refresh: "Daily",
+    refresh: "Ongoing",
     countyFips: ["06081"],
     territories: places("06", [
       "Daly City",
@@ -567,13 +689,21 @@ const areas = [
     ]),
   },
   {
-    name: "Sonoma County",
-    market: "Wine Country",
-    status: "Live",
-    coverage: "North Bay coverage",
-    refresh: "Daily",
-    countyFips: ["06097"],
-    territories: places("06", ["Santa Rosa", "Petaluma", "Sonoma", "Rohnert Park"]),
+    name: "North Bay",
+    market: "Sonoma / Marin",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
+    countyFips: ["06097", "06041"],
+    territories: places("06", [
+      "Santa Rosa",
+      "Petaluma",
+      "Sonoma",
+      "Rohnert Park",
+      "San Rafael",
+      "Novato",
+      "Mill Valley",
+    ]),
   },
   {
     name: "Chicago",
@@ -581,8 +711,18 @@ const areas = [
     status: "Live",
     coverage: "Live coverage",
     refresh: "Daily",
-    countyFips: ["17031"],
-    territories: places("17", ["Chicago", "Evanston", "Oak Park", "Skokie", "Cicero"]),
+    countyFips: ["17031", "17043"],
+    territories: places("17", [
+      "Chicago",
+      "Evanston",
+      "Oak Park",
+      "Skokie",
+      "Cicero",
+      // DuPage
+      "Elmhurst",
+      "Lombard",
+      "Naperville",
+    ]),
   },
   {
     name: "Atlanta",
@@ -590,8 +730,15 @@ const areas = [
     status: "Live",
     coverage: "Live coverage",
     refresh: "Daily",
-    countyFips: ["13121", "13089"],
-    territories: places("13", ["Atlanta", "Decatur", "Sandy Springs"]),
+    countyFips: ["13121", "13089", "13067"],
+    territories: places("13", [
+      "Atlanta",
+      "Decatur",
+      "Sandy Springs",
+      "Alpharetta",
+      "Marietta",
+      "Chamblee",
+    ]),
   },
   {
     name: "Austin Metro",
@@ -603,13 +750,23 @@ const areas = [
     territories: places("48", ["Austin", "Round Rock", "Georgetown", "Cedar Park"]),
   },
   {
-    name: "Dallas-Ft Worth",
+    name: "Dallas-Fort Worth",
     market: "Dallas-Fort Worth",
     status: "Live",
     coverage: "Live coverage",
     refresh: "Daily",
-    countyFips: ["48113", "48439", "48085"],
-    territories: places("48", ["Dallas", "Fort Worth", "Arlington", "Plano", "Irving"]),
+    countyFips: ["48113", "48439", "48085", "48121"],
+    territories: places("48", [
+      "Dallas",
+      "Fort Worth",
+      "Arlington",
+      "Plano",
+      "Irving",
+      "Frisco",
+      "McKinney",
+      "Denton",
+      "Celina",
+    ]),
   },
   {
     name: "Houston",
@@ -617,8 +774,14 @@ const areas = [
     status: "Live",
     coverage: "Live coverage",
     refresh: "Daily",
-    countyFips: ["48201", "48157"],
-    territories: places("48", ["Houston", "Pasadena", "Sugar Land"]),
+    countyFips: ["48201", "48157", "48339"],
+    territories: places("48", [
+      "Houston",
+      "Pasadena",
+      "Sugar Land",
+      { name: "The Woodlands", cdp: true },
+      "Conroe",
+    ]),
   },
   {
     name: "San Antonio",
@@ -632,141 +795,130 @@ const areas = [
   {
     name: "Miami-Dade County",
     market: "Miami",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
     countyFips: ["12086"],
-    territories: places("12", ["Miami", "Miami Beach", "Coral Gables", "Hialeah", "Homestead"]),
+    territories: places("12", [
+      "Miami",
+      "Miami Beach",
+      "Coral Gables",
+      "Hialeah",
+      "Homestead",
+      "Doral",
+      "Aventura",
+      "North Miami",
+    ]),
   },
   {
     name: "Broward County",
     market: "Fort Lauderdale",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
     countyFips: ["12011"],
     territories: places("12", ["Fort Lauderdale", "Pompano Beach", "Davie", "Oakland Park", "Hollywood", "Coral Springs"]),
   },
   {
     name: "Palm Beach County",
-    market: "West Palm Beach",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    market: "Palm Beach",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
     countyFips: ["12099"],
     territories: places("12", ["West Palm Beach", "Palm Beach Gardens", "Boca Raton", "Delray Beach", "Boynton Beach", "Wellington"]),
   },
   {
-    name: "Hillsborough County",
-    market: "Tampa",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12057"],
-    territories: places("12", ["Tampa"]),
+    name: "Tampa Bay",
+    market: "Tampa / St. Petersburg",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
+    // Hillsborough, Pinellas, Pasco
+    countyFips: ["12057", "12103", "12101"],
+    territories: places("12", [
+      "Tampa",
+      { name: "Brandon", cdp: true },
+      "Plant City",
+      "St. Petersburg",
+      "Clearwater",
+      "Largo",
+      "Port Richey",
+      "Zephyrhills",
+      { name: "Wesley Chapel", cdp: true },
+    ]),
   },
   {
-    name: "Pinellas County",
-    market: "St. Petersburg / Clearwater",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12103"],
-    territories: places("12", ["St. Petersburg", "Clearwater", "Largo"]),
-  },
-  {
-    name: "Orange County (Orlando)",
+    name: "Orlando / Central Florida",
     market: "Orlando",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12095"],
-    territories: places("12", ["Orlando", "Winter Garden"]),
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
+    // Orange, Osceola, Seminole, Lake
+    countyFips: ["12095", "12097", "12117", "12069"],
+    territories: places("12", [
+      "Orlando",
+      "Winter Garden",
+      "Winter Park",
+      "Kissimmee",
+      "St. Cloud",
+      "Sanford",
+      "Oviedo",
+      "Clermont",
+    ]),
   },
   {
-    name: "Osceola County",
-    market: "Kissimmee",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12097"],
-    territories: places("12", ["Kissimmee", "St. Cloud"]),
+    name: "Southwest & First Coast",
+    market: "Jacksonville / Sarasota / Naples",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
+    // Duval, Sarasota, Manatee, Collier, Martin
+    countyFips: ["12031", "12115", "12081", "12021", "12085"],
+    territories: places("12", ["Jacksonville", "Sarasota", "Bradenton", "Naples", "Stuart"]),
   },
   {
-    name: "Seminole County",
-    market: "Sanford",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12117"],
-    territories: places("12", ["Sanford"]),
-  },
-  {
-    name: "Sarasota County",
-    market: "Sarasota",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12115"],
-    territories: places("12", ["Sarasota"]),
-  },
-  {
-    name: "Manatee County",
-    market: "Bradenton",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12081"],
-    territories: places("12", ["Bradenton"]),
-  },
-  {
-    name: "Martin County",
-    market: "Stuart",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12085"],
-    territories: places("12", ["Stuart"]),
-  },
-  {
-    name: "Duval County",
-    market: "Jacksonville",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12031"],
-    territories: places("12", ["Jacksonville"]),
-  },
-  {
-    name: "Collier County",
-    market: "Naples",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12021"],
-    territories: places("12", ["Naples"]),
-  },
-  {
-    name: "Pasco County",
-    market: "Port Richey / Zephyrhills",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["12101"],
-    territories: places("12", ["Port Richey", "Zephyrhills"]),
-  },
-  {
-    name: "Denver",
+    name: "Denver Metro",
     market: "Denver",
     status: "Expanding",
     coverage: "Expanding coverage",
     refresh: "Ongoing",
-    countyFips: ["08031"],
-    territories: places("08", ["Denver"]),
+    // Denver, Arapahoe, Jefferson, Douglas, Adams
+    countyFips: ["08031", "08005", "08059", "08035", "08001"],
+    territories: places("08", [
+      "Denver",
+      "Aurora",
+      "Lakewood",
+      "Englewood",
+      "Littleton",
+      "Centennial",
+      "Castle Rock",
+      "Arvada",
+      "Westminster",
+    ]),
+  },
+  {
+    name: "Colorado Springs",
+    market: "Colorado Springs",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    countyFips: ["08041"],
+    territories: places("08", ["Colorado Springs", "Fountain"]),
+  },
+  {
+    name: "Front Range North",
+    market: "Boulder / Fort Collins",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    // Boulder, Larimer, Weld
+    countyFips: ["08013", "08069", "08123"],
+    territories: places("08", ["Boulder", "Longmont", "Fort Collins", "Loveland", "Greeley"]),
   },
   {
     name: "Indianapolis Metro",
-    market: "Indianapolis / Fishers",
+    market: "Indianapolis",
     status: "Expanding",
     coverage: "Expanding coverage",
     refresh: "Ongoing",
@@ -783,58 +935,66 @@ const areas = [
     territories: places("18", ["Fort Wayne"]),
   },
   {
-    name: "Lafayette",
-    market: "Lafayette / West Lafayette",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["18157"],
-    territories: places("18", ["Lafayette", "West Lafayette"]),
+    name: "Other Indiana Cities",
+    market: "Lafayette / Evansville / South Bend",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
+    // Tippecanoe, Vanderburgh, St. Joseph
+    countyFips: ["18157", "18163", "18141"],
+    territories: places("18", ["Lafayette", "West Lafayette", "Evansville", "South Bend"]),
   },
   {
-    name: "South Bend",
-    market: "South Bend",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["18141"],
-    territories: places("18", ["South Bend"]),
+    name: "Long Island & Hudson Valley",
+    market: "Nassau / Suffolk / Westchester / Rockland",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
+    countyFips: ["36059", "36103", "36119", "36087"],
+    territories: [
+      county("Nassau County", "36059"),
+      county("Suffolk County", "36103"),
+      county("Westchester County", "36119"),
+      county("Rockland County", "36087"),
+    ],
   },
   {
-    name: "Evansville",
-    market: "Evansville",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["18163"],
-    territories: places("18", ["Evansville"]),
+    name: "Upstate New York",
+    market: "Buffalo / Rochester / Albany / Syracuse",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
+    // Erie, Monroe, Albany, Onondaga
+    countyFips: ["36029", "36055", "36001", "36067"],
+    territories: places("36", ["Buffalo", "Rochester", "Albany", "Syracuse"]),
   },
   {
-    name: "Buffalo",
-    market: "Buffalo",
+    name: "New Orleans",
+    market: "New Orleans",
     status: "Expanding",
     coverage: "Expanding coverage",
     refresh: "Ongoing",
-    countyFips: ["36029"],
-    territories: places("36", ["Buffalo"]),
+    // Orleans, Jefferson, Lafayette parishes
+    countyFips: ["22071", "22051", "22055"],
+    territories: places("22", [
+      "New Orleans",
+      { name: "Metairie", cdp: true },
+      "Kenner",
+      "Lafayette",
+    ]),
   },
   {
-    name: "Rochester",
-    market: "Rochester",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["36055"],
-    territories: places("36", ["Rochester"]),
-  },
-  {
-    name: "Fort Collins",
-    market: "Fort Collins",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
-    countyFips: ["08069"],
-    territories: places("08", ["Fort Collins"]),
+    name: "Antelope Valley",
+    market: "Lancaster / Palmdale",
+    // 22 visible, 2 newly visible in 30 days (2026-10-06).
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
+    countyFips: ["06037"],
+    // Shares LA County with "Los Angeles County"; outline the two cities, not
+    // the county, so the tile does not claim the whole county twice.
+    boundaryFromTerritories: true,
+    territories: places("06", ["Lancaster", "Palmdale"]),
   },
 ];
 
@@ -865,7 +1025,7 @@ function stateAbbr(fipsOrState) {
   return stateAbbrByFips[value.padStart(2, "0")] ?? value;
 }
 
-function areaId(area) {
+export function areaId(area) {
   if (area.stateFips) return `${stateAbbr(area.stateFips)}-${slugify(area.name)}`;
   if (area.name === "Inland Empire") return "ca-riverside-san-bernardino";
   if (area.name === "Sacramento Valley") return "ca-sacramento-placer-yolo";
@@ -876,7 +1036,7 @@ function areaId(area) {
   if (area.name === "Atlanta") return "ga-fulton-dekalb";
   if (area.name === "Chicago") return "il-cook-county";
   if (area.name === "Austin Metro") return "tx-travis-williamson";
-  if (area.name === "Dallas-Ft Worth") return "tx-dallas-tarrant";
+  if (area.name === "Dallas-Fort Worth") return "tx-dallas-tarrant";
   if (area.name === "Houston") return "tx-harris-fort-bend";
   if (area.name === "San Antonio") return "tx-bexar-comal";
   return `${stateAbbr(area.countyFips[0].slice(0, 2))}-${slugify(area.name)}`;
@@ -893,11 +1053,11 @@ function boundaryLabelForArea(area) {
   if (area.name === "Nashville") return "Davidson County";
   if (area.name === "Louisville") return "Jefferson County";
   if (area.name === "Cincinnati") return "Hamilton County";
-  if (area.name === "Atlanta") return "Fulton / DeKalb";
-  if (area.name === "Chicago") return "Cook County";
+  if (area.name === "Atlanta") return "Fulton / DeKalb / Cobb";
+  if (area.name === "Chicago") return "Cook / DuPage";
   if (area.name === "Austin Metro") return "Travis / Williamson";
-  if (area.name === "Dallas-Ft Worth") return "Dallas / Tarrant / Collin";
-  if (area.name === "Houston") return "Harris / Fort Bend";
+  if (area.name === "Dallas-Fort Worth") return "Dallas / Tarrant / Collin / Denton";
+  if (area.name === "Houston") return "Harris / Fort Bend / Montgomery";
   if (area.name === "San Antonio") return "Bexar / Comal";
   return area.name;
 }
@@ -1010,12 +1170,23 @@ function getCountyBoundary(fips) {
   );
 }
 
-function getPlaceBoundary(territory) {
+// Place names are not unique within a state (California has two Spring
+// Valley CDPs), so a territory can pin its Census GEOID.
+function placeWhere(territory) {
+  if (territory.geoid) return `GEOID='${territory.geoid}'`;
   const censusName = territory.censusName ?? territory.name;
+  return `STATE='${territory.state}' AND BASENAME='${escapeCensusLiteral(censusName)}'`;
+}
+
+function getPlaceBoundary(territory) {
+  const censusName = territory.geoid ?? territory.censusName ?? territory.name;
+  // Unincorporated communities (The Woodlands TX, Metairie LA, Spring Valley
+  // CA, Brandon FL) are Census Designated Places, a separate TIGER layer.
+  const endpoint = territory.cdp ? CDP_ENDPOINT : PLACE_ENDPOINT;
   return requestBoundaryFeature(
-    PLACE_ENDPOINT,
-    `STATE='${territory.state}' AND BASENAME='${escapeCensusLiteral(censusName)}'`,
-    `place:${territory.state}:${censusName}`,
+    endpoint,
+    placeWhere(territory),
+    `${territory.cdp ? "cdp" : "place"}:${territory.state}:${censusName}`,
   );
 }
 
@@ -1336,17 +1507,26 @@ async function getPolygonForTerritory(territory) {
   }
 
   const censusName = territory.censusName ?? territory.name;
-  const data = await request(28, {
-    where: `STATE='${territory.state}' AND BASENAME='${censusName.replaceAll("'", "''")}'`,
+  const layer = territory.cdp
+    ? WMS_CENSUS_DESIGNATED_PLACES_LAYER
+    : WMS_INCORPORATED_PLACES_LAYER;
+  const data = await request(layer, {
+    where: placeWhere(territory),
     outFields: "GEOID,NAME,BASENAME,CENTLAT,CENTLON",
     returnGeometry: "true",
     outSR: "4326",
   });
 
+  if ((data.features?.length ?? 0) > 1) {
+    throw new Error(
+      `Ambiguous Census place ${territory.state}:${censusName} (${data.features.length} matches); set censusName or geoid`,
+    );
+  }
   const feature = data.features?.[0];
   if (!feature) {
-    console.warn(`No Census place polygon found for ${territory.name}`);
-    return null;
+    // Fail closed: a territory that silently resolves to nothing would ship a
+    // tile with no ZIPs (or, before areaForName failed closed, another area).
+    throw new Error(`No Census place polygon found for ${territory.state}:${censusName}`);
   }
 
   return feature.geometry;
@@ -1404,7 +1584,15 @@ async function buildTerritory(area, territory) {
     area.name,
     await getPolygonForTerritory(territory),
   );
-  const zctas = await getZctasForGeometry(polygon);
+  const stateFips = territoryStateFips(territory);
+  const zctas = (await getZctasForGeometry(polygon)).filter(
+    (zip) =>
+      zipBelongsToState(zip.zip, stateFips) &&
+      // Whole-county territories border other listed counties (the Bronx and
+      // Westchester, Queens and Nassau). Intersection would put a border ZIP in
+      // both areas, so a county keeps only ZIPs whose centroid it contains.
+      (territory.kind !== "county" || centroidInEsriPolygon([zip.lon, zip.lat], polygon)),
+  );
   const zctaBbox = mergeBbox(zctas.map((zip) => zip.bbox));
   const territoryBbox =
     bboxFromGeometry(polygon) ??
@@ -1435,6 +1623,12 @@ function insideRing([x, y], ring) {
       inside = !inside;
   }
   return inside;
+}
+
+// Esri polygons list outer rings and holes together; even-odd over all rings.
+function centroidInEsriPolygon(point, geometry) {
+  if (!Array.isArray(geometry?.rings)) return true;
+  return geometry.rings.reduce((inside, ring) => (insideRing(point, ring) ? !inside : inside), false);
 }
 
 function insideState(point, geometry) {
@@ -1511,16 +1705,20 @@ async function buildArea(area) {
     territories.push(await buildTerritory(area, territory));
   }
 
-  const countyFeatures = (await Promise.all(area.countyFips.map(getCountyFeature)))
-    .map((feature) => {
-      if (!feature?.geometry) return null;
-      const geometry = filterEsriGeometryForArea(area.name, feature.geometry);
-      return geometry ? { ...feature, geometry } : null;
-    })
-    .filter(Boolean);
-  const countyBbox = mergeBbox(
-    countyFeatures.map((feature) => bboxFromGeometry(feature?.geometry ?? {})),
-  );
+  // Sub-county areas (Antelope Valley inside LA County) frame the camera on
+  // their own cities, not on the whole county they share with another area.
+  const countyBbox = area.boundaryFromTerritories
+    ? mergeBbox(territories.map((territory) => territory.polygonBbox))
+    : mergeBbox(
+        (await Promise.all(area.countyFips.map(getCountyFeature)))
+          .map((feature) => {
+            if (!feature?.geometry) return null;
+            const geometry = filterEsriGeometryForArea(area.name, feature.geometry);
+            return geometry ? { ...feature, geometry } : null;
+          })
+          .filter(Boolean)
+          .map((feature) => bboxFromGeometry(feature?.geometry ?? {})),
+      );
   const meceTerritories = assignZipsOncePerArea(territories);
   const zipByCode = new Map();
   for (const territory of meceTerritories) {
@@ -1590,7 +1788,13 @@ async function buildBoundaryAssets(selectedAreas = areas) {
       continue;
     }
 
-    const countyBoundaries = (await Promise.all(area.countyFips.map(getCountyBoundary)))
+    const countyBoundaries = (
+      await Promise.all(
+        area.boundaryFromTerritories
+          ? area.territories.map(getBoundaryForTerritory)
+          : area.countyFips.map(getCountyBoundary),
+      )
+    )
       .map((feature) => filterFeatureForArea(area.name, feature))
       .filter(Boolean);
 
@@ -1657,7 +1861,7 @@ function stringify(value) {
 }
 
 function coverageDataTemplate(builtAreas) {
-  return `export type CoverageStatus = "Live" | "Expanding";
+  return `export type CoverageStatus = "Live" | "Expanding" | "Early";
 
 export interface CoverageSourceGroup {
   label: string;
@@ -1696,51 +1900,132 @@ export const coverageAreas: CoverageArea[] = ${stringify(builtAreas)};
 `;
 }
 
+// TIGERweb returns ~14 decimal places; 5 (about 1 m) is far finer than the
+// map ever renders and roughly halves the boundary files the page downloads.
+const BOUNDARY_COORDINATE_DECIMALS = 5;
+
+function roundCoordinates(value) {
+  if (typeof value === "number") return Number(value.toFixed(BOUNDARY_COORDINATE_DECIMALS));
+  return value.map(roundCoordinates);
+}
+
+export function compactBoundaryFeature(feature) {
+  if (!feature.geometry?.coordinates) return feature;
+  return {
+    ...feature,
+    geometry: {
+      ...feature.geometry,
+      coordinates: roundCoordinates(feature.geometry.coordinates),
+    },
+  };
+}
+
+// Areas present in the committed assets but no longer configured here were
+// removed or folded into another area (e.g. Manatee County into Southwest &
+// First Coast). Merge runs drop them so a stale tile can never linger.
+function configuredAreaIds() {
+  return new Set(areas.map(areaId));
+}
+
+function isConfiguredFeature(feature, configuredIds) {
+  const { id, level, parentId } = feature.properties;
+  return level === "territory" ? configuredIds.has(parentId) : configuredIds.has(id);
+}
+
 async function mergeJsonCollection(filePath, newFeatures) {
   const existing = JSON.parse(await fs.readFile(filePath, "utf8"));
+  const configuredIds = configuredAreaIds();
   const replaceIds = new Set(newFeatures.map((feature) => feature.properties.id));
-  const refreshedStates = new Set(newFeatures.map((feature) => feature.properties.parentId)
-    .filter((id) => id === "nd-north-dakota" || id === "sd-south-dakota"));
+  // A rebuilt area replaces all of its territory features, so renamed or
+  // dropped cities do not survive as orphans.
+  const rebuiltParents = new Set(
+    newFeatures
+      .filter((feature) => feature.properties.level === "coverage")
+      .map((feature) => feature.properties.id),
+  );
   existing.features = [
-    ...existing.features.filter((feature) => !replaceIds.has(feature.properties.id) &&
-      !refreshedStates.has(feature.properties.parentId)),
+    ...existing.features.filter(
+      (feature) =>
+        isConfiguredFeature(feature, configuredIds) &&
+        !replaceIds.has(feature.properties.id) &&
+        !rebuiltParents.has(feature.properties.parentId),
+    ),
     ...newFeatures,
-  ];
+  ].map(compactBoundaryFeature);
   await fs.writeFile(filePath, JSON.stringify(existing));
 }
 
 async function mergeBounds(filePath, bounds) {
   const existing = JSON.parse(await fs.readFile(filePath, "utf8"));
+  const configuredIds = configuredAreaIds();
   existing.generatedAt = new Date().toISOString();
-  const refreshedStates = new Set(Object.keys(bounds)
-    .filter((id) => id === "nd-north-dakota" || id === "sd-south-dakota"));
+  const rebuiltParents = new Set(
+    Object.entries(bounds)
+      .filter(([, entry]) => entry.level === "coverage")
+      .map(([id]) => id),
+  );
   existing.areas = {
-    ...Object.fromEntries(Object.entries(existing.areas)
-      .filter(([, area]) => !refreshedStates.has(area.parentId))),
+    ...Object.fromEntries(
+      Object.entries(existing.areas).filter(([id, entry]) =>
+        (entry.level === "territory"
+          ? configuredIds.has(entry.parentId)
+          : configuredIds.has(id)) && !rebuiltParents.has(entry.parentId),
+      ),
+    ),
     ...bounds,
   };
   await fs.writeFile(filePath, JSON.stringify(existing, null, 2));
 }
 
-async function mergeCoverageDataTs(newAreas) {
+async function readCommittedCoverageAreas() {
   const src = await fs.readFile(SOURCE_PATH, "utf8");
   const marker = "export const coverageAreas: CoverageArea[] = ";
   const start = src.indexOf(marker);
   if (start < 0) throw new Error("Missing coverageAreas declaration");
-  const existing = Function(
+  return Function(
     `"use strict"; return (${src
       .slice(start + marker.length)
       .trim()
       .replace(/;$/, "")})`,
   )();
-  const replaceIds = new Set(newAreas.map((area) => area.id));
-  const merged = [
-    ...existing.filter((area) => !replaceIds.has(area.id)),
-    ...newAreas,
-  ];
-  const updated =
-    src.slice(0, start + marker.length) + stringify(merged) + ";\n";
-  await fs.writeFile(SOURCE_PATH, updated);
+}
+
+// Labels (name, market, status, coverage, refresh) come from this file's
+// config even for areas that were not rebuilt, so a status change (Live ->
+// Expanding -> Early) never needs a Census refetch. Output follows config
+// order; geometry for areas not rebuilt is kept as committed.
+export function mergeCoverageAreas(existingAreas, newAreas, configuredAreas = areas) {
+  const byId = new Map(existingAreas.map((area) => [area.id, area]));
+  for (const area of newAreas) byId.set(area.id, area);
+  return configuredAreas
+    .map((config) => {
+      const built = byId.get(areaId(config));
+      if (!built) return null;
+      return {
+        ...built,
+        name: config.name,
+        market: config.market,
+        status: config.status,
+        coverage: config.coverage,
+        refresh: config.refresh,
+      };
+    })
+    .filter(Boolean);
+}
+
+async function mergeCoverageDataTs(newAreas) {
+  const merged = mergeCoverageAreas(await readCommittedCoverageAreas(), newAreas);
+  const missing = areas.filter(
+    (config) => !merged.some((area) => area.id === areaId(config)),
+  );
+  if (missing.length) {
+    throw new Error(
+      `Configured area(s) have no generated geometry yet; include them in --only: ${missing
+        .map((area) => area.name)
+        .join(", ")}`,
+    );
+  }
+  await fs.writeFile(SOURCE_PATH, coverageDataTemplate(merged));
 }
 
 function selectedAreaNames() {
@@ -1754,6 +2039,18 @@ function selectedAreaNames() {
 }
 
 async function main() {
+  if (process.argv.includes("--labels-only")) {
+    // Rewrite status/labels from config and drop unconfigured areas without
+    // touching geometry or calling TIGERweb.
+    await mergeCoverageDataTs([]);
+    const outputDirectory = path.resolve(PUBLIC_DATA_DIR);
+    await mergeJsonCollection(path.join(outputDirectory, "coverage-areas.geojson"), []);
+    await mergeJsonCollection(path.join(outputDirectory, "city-areas.geojson"), []);
+    await mergeBounds(path.join(outputDirectory, "coverage-bounds.json"), {});
+    console.log(`Rewrote labels in ${SOURCE_PATH}`);
+    return;
+  }
+
   const onlyNames = selectedAreaNames();
   const selectedAreas = onlyNames
     ? areas.filter((area) => onlyNames.includes(area.name))
@@ -1794,14 +2091,14 @@ async function main() {
         path.join(outputDirectory, "coverage-areas.geojson"),
         JSON.stringify({
           type: "FeatureCollection",
-          features: coverageFeatures,
+          features: coverageFeatures.map(compactBoundaryFeature),
         }),
       ),
       fs.writeFile(
         path.join(outputDirectory, "city-areas.geojson"),
         JSON.stringify({
           type: "FeatureCollection",
-          features: cityFeatures,
+          features: cityFeatures.map(compactBoundaryFeature),
         }),
       ),
       fs.writeFile(
@@ -1825,7 +2122,9 @@ async function main() {
   console.log(`Wrote ${SOURCE_PATH}`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

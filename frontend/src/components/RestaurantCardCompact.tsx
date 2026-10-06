@@ -387,6 +387,7 @@ export function RestaurantCardCompact({
       role="button"
       tabIndex={0}
       aria-pressed={isSelected}
+      data-testid="lead-list-item"
       className={cn(
         "group relative overflow-hidden rounded-lg border transition-all duration-200 cursor-pointer bg-white hover:shadow-md active:scale-[0.995] active:shadow-sm",
         isSelected
