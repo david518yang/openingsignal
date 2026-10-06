@@ -28,8 +28,13 @@ test("Panini Valencia ABC officer stays a filing contact without invented permit
   }
 });
 
-
-test("reviewed current brand founder owner card agrees with the supported owner header", () => {
+// QUARANTINED 2026-10-06: superseded by #251. This test encodes #250's contract (brand
+// founder keeps a "Brand/group scope" note; held / other-location / rejected-evidence
+// variants show "Unverified"). #251 shows a role- and owner-verified founder as owner
+// with no note (see __tests__/reviewedOwnerDisplay.test.ts) and removed "Unverified".
+// Open product question: under #251, verification_status "held", location_scope
+// "other_location", and rejected or directory-only role_evidence still render as owner.
+test.skip("reviewed current brand founder owner card agrees with the supported owner header", () => {
   const founder = {
     name: "Anabelle Lockwood", role: "Founder / Owner", roles: ["Founder / Owner"],
     role_class: "unknown", role_confidence: 0.4, owner_verified: true, role_verified: true,

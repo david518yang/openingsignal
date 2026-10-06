@@ -20,7 +20,8 @@ function timeline(r:Restaurant) {return renderToStaticMarkup(<TooltipProvider><R
 test("Watershed does not claim an absent health inspection as its timing source",()=>{
  const r=prepared("The Watershed");
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Health inspection/);
- assert.match(JSON.stringify(getLeadAnalysisFacts(r)),/Basis not verified/);
+ // #236 dropped the "Basis not verified" chip on purpose: an unexplained basis shows no chip.
+ assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Basis not verified/);
  assert.doesNotMatch(header(r),/Model estimate:/);
 });
 test("Bagels plan-review range is labeled as a model estimate, not a building permit or announcement",()=>{
