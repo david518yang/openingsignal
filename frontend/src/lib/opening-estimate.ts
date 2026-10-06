@@ -158,6 +158,37 @@ const ALREADY_OPEN_PATHS = [
   ["is_operational"],
 ];
 
+const NESTED_ESTIMATE_KEYS = [
+  "opening_estimate",
+  "openingEstimate",
+  "estimate",
+  "opening_date",
+  "date_range",
+  "window",
+  "range",
+];
+
+/**
+ * Every top-level `opening_estimate_json` key the helpers in this file read,
+ * derived from the path tables. The list and pin routes project a subset of
+ * these (LIST_OPENING_ESTIMATE_KEYS in restaurant-db.ts); a test keeps that
+ * subset inside this set.
+ */
+export const OPENING_ESTIMATE_READ_KEYS: readonly string[] = Array.from(
+  new Set([
+    "lead_status",
+    ...[
+      START_PATHS,
+      END_PATHS,
+      EXACT_DATE_PATHS,
+      PRIMARY_BASIS_PATHS,
+      CONFIDENCE_PATHS,
+      ALREADY_OPEN_PATHS,
+    ].flatMap((paths) => paths.map((path) => path[0])),
+    ...NESTED_ESTIMATE_KEYS,
+  ])
+);
+
 function firstValueByPath(candidates: JsonRecord[], paths: string[][]): unknown {
   for (const candidate of candidates) {
     for (const path of paths) {
@@ -175,17 +206,7 @@ function collectEstimateCandidates(payload: unknown): JsonRecord[] {
   if (!isRecord(root)) return [];
 
   const out: JsonRecord[] = [root];
-  const nestedKeys = [
-    "opening_estimate",
-    "openingEstimate",
-    "estimate",
-    "opening_date",
-    "date_range",
-    "window",
-    "range",
-  ];
-
-  for (const key of nestedKeys) {
+  for (const key of NESTED_ESTIMATE_KEYS) {
     const nested = parseJsonSafe(root[key]);
     if (isRecord(nested)) out.push(nested);
   }

@@ -2,7 +2,11 @@ import { contactQuality } from "@/lib/contact-quality";
 import { NextRequest, NextResponse } from "next/server";
 import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
-import { RESTAURANT_LIST_SELECT } from "@/lib/restaurant-db";
+import {
+  LIST_JSON_PROJECTIONS,
+  RESTAURANT_LIST_SELECT,
+  reassembleProjectedJson,
+} from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
 import { formatDisplayAddress } from "@/lib/location-quality";
@@ -13,12 +17,6 @@ import {
 import { collectHeldPersonContacts, collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
-import { mergeEvidenceRows, type RestaurantEvidenceRow } from "@/lib/restaurant-evidence-server";
-import { EVIDENCE_DETAIL_SELECT } from "@/lib/evidence-record";
-import {
-  collectWebsiteEvidencePages,
-  withVerifiedWebsiteUrls,
-} from "@/lib/list-website-provenance";
 import {
   filterRowsByCategory,
   filterRowsByLeadKind,
@@ -249,72 +247,6 @@ function buildConfidenceOr(confidenceFilters: string[]): string | null {
 }
 
 const LIST_ID_CHUNK = 200;
-const WEBSITE_EVIDENCE_SOURCES = ["web_research", "web_presence", "google_maps"];
-
-/**
- * Hydrate one compact, page-bounded field for the card's contact label. This
- * uses the same evidence merge path as the detail route, but never sends raw
- * evidence to the list response.
- */
-async function addVerifiedWebsiteUrls(
-  rows: Array<Record<string, unknown> & { id: string | number; lead_kind?: LeadKind }>,
-  token: string,
-): Promise<Array<Record<string, unknown> & { id: string | number; lead_kind?: LeadKind }>> {
-  const byKind = {
-    food: rows.filter((row) => row.lead_kind !== "retail").map((row) => String(row.id)),
-    retail: rows.filter((row) => row.lead_kind === "retail").map((row) => String(row.id)),
-  };
-  const evidenceByLead = new Map<string, RestaurantEvidenceRow[]>();
-
-  const load = async (
-    client: ReturnType<typeof createServerClient>,
-    table: "restaurant_evidence_prod" | "retail_evidence_prod",
-    ids: string[],
-  ) => {
-    for (let index = 0; index < ids.length; index += LIST_ID_CHUNK) {
-      const pages = await collectWebsiteEvidencePages(async (from, to) => {
-        const { data, error } = await client
-          .from(table)
-          .select(EVIDENCE_DETAIL_SELECT)
-          .in("restaurant_id", ids.slice(index, index + LIST_ID_CHUNK))
-          .in("source", WEBSITE_EVIDENCE_SOURCES)
-          .is("raw_data->>revoked_at", null)
-          .order("collected_at", { ascending: false, nullsFirst: false })
-          .order("id", { ascending: true })
-          .range(from, to);
-        if (error) throw new Error(error.message);
-        return (data ?? []) as unknown as RestaurantEvidenceRow[];
-      });
-      for (const row of pages) {
-        const id = String(row.restaurant_id ?? "");
-        if (!id) continue;
-        const values = evidenceByLead.get(id) ?? [];
-        values.push(row);
-        evidenceByLead.set(id, values);
-      }
-    }
-  };
-
-  try {
-    await Promise.all([
-      byKind.food.length
-        ? load(createServerClient(token), "restaurant_evidence_prod", byKind.food)
-        : Promise.resolve(),
-      byKind.retail.length
-        ? load(createServiceRoleClient(), "retail_evidence_prod", byKind.retail)
-        : Promise.resolve(),
-    ]);
-  } catch (error) {
-    // Contact display remains neutral when optional provenance hydration fails.
-    console.warn("[restaurants] Failed to load verified website provenance", error);
-    return rows;
-  }
-
-  const mergedEvidenceByLead = new Map(
-    Array.from(evidenceByLead, ([id, evidence]) => [id, mergeEvidenceRows(evidence)]),
-  );
-  return withVerifiedWebsiteUrls(rows, mergedEvidenceByLead);
-}
 
 function filterRowsByAlcohol<T extends PinRow>(rows: T[], alcoholStatus: string[]): T[] {
   if (!alcoholStatus.length) return rows;
@@ -340,18 +272,23 @@ async function fetchListRowsByIds(opts: {
     select: string,
     ids: string[]
   ) => {
-    const rows: Array<Record<string, unknown> & { id: string | number }> = [];
+    const chunks: string[][] = [];
     for (let i = 0; i < ids.length; i += LIST_ID_CHUNK) {
-      const chunk = ids.slice(i, i + LIST_ID_CHUNK);
-      const { data, error } = await client
-        .from(table)
-        .select(select)
-        .in("id", chunk)
-        .eq("display_eligible", true);
-      if (error) throw new Error(error.message);
-      rows.push(...(((data ?? []) as unknown) as typeof rows));
+      chunks.push(ids.slice(i, i + LIST_ID_CHUNK));
     }
-    return rows;
+    // Chunks are independent; run them together instead of one after another.
+    const pages = await Promise.all(
+      chunks.map(async (chunk) => {
+        const { data, error } = await client
+          .from(table)
+          .select(select)
+          .in("id", chunk)
+          .eq("display_eligible", true);
+        if (error) throw new Error(error.message);
+        return ((data ?? []) as unknown) as Array<Record<string, unknown> & { id: string | number }>;
+      })
+    );
+    return pages.flat().map((row) => reassembleProjectedJson(row, LIST_JSON_PROJECTIONS));
   };
 
   const [food, retail] = await Promise.all([
@@ -473,6 +410,21 @@ async function handleRestaurantsRequest(
 
   const token = access.token;
 
+  // The user's saved/pipeline state does not depend on the lead rows; start
+  // it now so it overlaps the pin and row loads. The access check already
+  // resolved the user, so reuse it instead of calling auth.getUser again.
+  const supabaseAuth = createServerClient(token);
+  const userStatePromise = Promise.all([
+    supabaseAuth
+      .from("user_restaurant_pipeline")
+      .select("restaurant_id, pipeline_stage, updated_at")
+      .eq("user_id", access.user.id),
+    supabaseAuth
+      .from("user_saved_restaurants")
+      .select("restaurant_id, created_at")
+      .eq("user_id", access.user.id),
+  ]);
+
   let pinRows: PinRow[];
   try {
     pinRows = await getEligiblePinRows();
@@ -527,46 +479,27 @@ async function handleRestaurantsRequest(
     );
   }
 
-  // Reuse the already-extracted token to fetch user's pipeline statuses.
   let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();
   let savedMap = new Map<string, string>();
+  const [{ data: pipelineData }, { data: savedData }] = await userStatePromise;
 
-  if (token) {
-    const supabaseAuth = createServerClient(token);
-    const { data: { user } } = await supabaseAuth.auth.getUser(token);
-    if (user) {
-      const [{ data: pipelineData }, { data: savedData }] = await Promise.all([
-        supabaseAuth
-          .from('user_restaurant_pipeline')
-          .select('restaurant_id, pipeline_stage, updated_at')
-          .eq('user_id', user.id),
-        supabaseAuth
-          .from('user_saved_restaurants')
-          .select('restaurant_id, created_at')
-          .eq('user_id', user.id),
-      ]);
-
-      if (pipelineData) {
-        pipelineMap = new Map(
-          pipelineData.map(p => [p.restaurant_id, { pipeline_stage: p.pipeline_stage, updated_at: p.updated_at }])
-        );
-      }
-
-      if (savedData) {
-        savedMap = new Map(
-          savedData.flatMap((s: any) => {
-            const restaurantId = String(s?.restaurant_id ?? "");
-            const createdAt =
-              typeof s?.created_at === "string" ? s.created_at : null;
-            if (!restaurantId || !createdAt) return [];
-            return [[restaurantId, createdAt] as [string, string]];
-          })
-        );
-      }
-    }
+  if (pipelineData) {
+    pipelineMap = new Map(
+      pipelineData.map(p => [p.restaurant_id, { pipeline_stage: p.pipeline_stage, updated_at: p.updated_at }])
+    );
   }
 
-  restaurants = await addVerifiedWebsiteUrls(restaurants, token);
+  if (savedData) {
+    savedMap = new Map(
+      savedData.flatMap((s: any) => {
+        const restaurantId = String(s?.restaurant_id ?? "");
+        const createdAt =
+          typeof s?.created_at === "string" ? s.created_at : null;
+        if (!restaurantId || !createdAt) return [];
+        return [[restaurantId, createdAt] as [string, string]];
+      })
+    );
+  }
 
   const normalizedRestaurants = (restaurants || []).map((row) =>
     normalizeRestaurantRow(row, pipelineMap, savedMap)

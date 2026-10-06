@@ -67,7 +67,145 @@ export const RESTAURANT_DETAIL_COLUMNS = [
   ...RESTAURANT_DETAIL_EXTRA_COLUMNS,
 ];
 
-export const RESTAURANT_LIST_SELECT = RESTAURANT_LIST_COLUMNS.join(", ");
+/**
+ * A JSON column fetched as a few paths instead of the whole object.
+ * PostgREST returns each path as its own aliased column; call
+ * `reassembleProjectedJson` to rebuild the object the UI expects.
+ */
+export type JsonProjection = { column: string; paths: readonly (readonly string[])[] };
+
+function projectionAlias(column: string, path: readonly string[]): string {
+  return `${column}__${path.join("__")}`;
+}
+
+export function projectedJsonSelect({ column, paths }: JsonProjection): string {
+  return paths
+    .map((path) => `${projectionAlias(column, path)}:${column}->${path.join("->")}`)
+    .join(", ");
+}
+
+/** Rebuild each projected column in place and drop the alias columns. A
+ *  column with no non-null path comes back as null. */
+export function reassembleProjectedJson<T extends Record<string, unknown>>(
+  row: T,
+  projections: readonly JsonProjection[]
+): T {
+  const out: Record<string, unknown> = { ...row };
+  for (const { column, paths } of projections) {
+    let rebuilt: Record<string, unknown> | null = null;
+    for (const path of paths) {
+      const alias = projectionAlias(column, path);
+      const value = out[alias];
+      delete out[alias];
+      if (value === null || value === undefined) continue;
+      rebuilt ??= {};
+      let node = rebuilt;
+      path.forEach((segment, index) => {
+        if (index === path.length - 1) {
+          node[segment] = value;
+          return;
+        }
+        const next = node[segment];
+        node[segment] =
+          next && typeof next === "object" ? next : {};
+        node = node[segment] as Record<string, unknown>;
+      });
+    }
+    out[column] = rebuilt;
+  }
+  return out as T;
+}
+
+/** Backend-only keys in `lead_analysis_json` / `opening_estimate_json`. No UI
+ *  code reads them, and together they are most of each column's size. */
+const INTERNAL_ANALYSIS_KEYS = ["_internal_notes", "business_license_web_admission"];
+
+export function withoutInternalAnalysisKeys<T>(json: T): T {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return json;
+  const record = json as Record<string, unknown>;
+  if (!INTERNAL_ANALYSIS_KEYS.some((key) => key in record)) return json;
+  const out = { ...record };
+  for (const key of INTERNAL_ANALYSIS_KEYS) delete out[key];
+  return out as T;
+}
+
+/** `lead_analysis_json` keys the list card, filters and sort read
+ *  (lead-category-filters, signal-strength, RestaurantCardCompact). The full
+ *  column is mostly `_internal_notes` (LLM input), which the UI never reads.
+ *  Hydrate and detail return the whole object. */
+export const LIST_LEAD_ANALYSIS_KEYS = [
+  "establishment_type_label",
+  "establishment_type",
+  "alcohol_program",
+  "alcohol_detail",
+  "scale_scope",
+  "operator_profile",
+  "instagram",
+  "facebook",
+  "yelp",
+  "website",
+] as const;
+
+const keyPaths = (keys: readonly string[]) => keys.map((key) => [key]);
+
+/**
+ * The `opening_estimate_json` keys the backend writes today, out of the
+ * wider set the date helpers accept (OPENING_ESTIMATE_READ_KEYS). Each `->`
+ * path makes Postgres decompress the whole value again, so projecting all
+ * ~40 accepted aliases timed out the pin scan. Prod check, 2026-10-05:
+ *
+ *   select key, count(*) from restaurants_prod,
+ *     jsonb_object_keys(opening_estimate_json) key
+ *   where display_eligible group by key;
+ *
+ * Add a key here when the backend starts writing another alias.
+ */
+export const LIST_OPENING_ESTIMATE_KEYS = [
+  "lead_status",
+  "already_open",
+  "confidence",
+  "primary_basis",
+  "estimate_range_start",
+  "estimate_range_end",
+  "opening_date",
+  "estimated_opening_start",
+  "estimated_opening_end",
+  "opening_window",
+  "source",
+  "date",
+  "signal",
+] as const;
+
+export const OPENING_ESTIMATE_PROJECTION: JsonProjection = {
+  column: "opening_estimate_json",
+  paths: keyPaths(LIST_OPENING_ESTIMATE_KEYS),
+};
+
+export const LIST_JSON_PROJECTIONS: readonly JsonProjection[] = [
+  { column: "lead_analysis_json", paths: keyPaths(LIST_LEAD_ANALYSIS_KEYS) },
+  OPENING_ESTIMATE_PROJECTION,
+];
+
+/** The two fields `isResidentialLead` reads. The full `zoning` and
+ *  `land_use` blocks are about 600 bytes per lead. */
+export const PIN_JSON_PROJECTIONS: readonly JsonProjection[] = [
+  OPENING_ESTIMATE_PROJECTION,
+  {
+    column: "address_details",
+    paths: [
+      ["land_use", "verdict", "site_kind"],
+      ["zoning", "is_residential"],
+      ["zoning", "classification"],
+    ],
+  },
+];
+
+const PROJECTED_LIST_COLUMNS = new Set(LIST_JSON_PROJECTIONS.map((p) => p.column));
+
+export const RESTAURANT_LIST_SELECT = [
+  ...RESTAURANT_LIST_COLUMNS.filter((column) => !PROJECTED_LIST_COLUMNS.has(column)),
+  ...LIST_JSON_PROJECTIONS.map(projectedJsonSelect),
+].join(", ");
 
 export const RESTAURANT_PIN_SELECT = [
   "id",
@@ -94,11 +232,11 @@ export const RESTAURANT_PIN_SELECT = [
   "signal_facebook",
   "signal_yelp",
   "signal_website",
-  "opening_estimate_json",
   // Needed by the residential filter, which is on by default. Without it a
   // pin carries no zoning and every residential lead stays on the map even
-  // when the list has correctly hidden it.
-  "address_details",
+  // when the list has correctly hidden it. `address_details` and
+  // `opening_estimate_json` arrive projected; see PIN_JSON_PROJECTIONS.
+  ...PIN_JSON_PROJECTIONS.map(projectedJsonSelect),
 ].join(", ");
 
 export const RESTAURANT_DETAIL_SELECT = RESTAURANT_DETAIL_COLUMNS.join(", ");

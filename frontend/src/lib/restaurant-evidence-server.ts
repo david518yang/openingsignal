@@ -2,7 +2,7 @@ import "server-only";
 import { reviewedWebEvidenceSource } from "@/lib/reviewed-web-evidence";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RESTAURANT_DETAIL_SELECT } from "@/lib/restaurant-db";
+import { RESTAURANT_DETAIL_SELECT, withoutInternalAnalysisKeys } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
 import {
@@ -1119,8 +1119,12 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
         })()
       : null;
 
-  const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
-  const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
+  const openingEstimateJson = withoutInternalAnalysisKeys(
+    parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null
+  );
+  const leadAnalysisJson = withoutInternalAnalysisKeys(
+    parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null
+  );
   const industryOpportunitiesJson = parseJsonSafe(row.industry_opportunities_json) ?? row.industry_opportunities_json ?? null;
   const legacyEstimate = deriveLegacyOpeningEstimate(row, openingEstimateJson);
 

@@ -313,7 +313,9 @@ describe("food + retail pin union", () => {
       ...RESTAURANT_PIN_SELECT.split(","),
       ...RESTAURANT_LIST_SELECT.split(","),
       ...RESTAURANT_DETAIL_SELECT.split(","),
-    ].map((col) => col.trim());
+    ]
+      // "alias:column->path" selects one JSON path; check its base column.
+      .map((col) => col.trim().replace(/^[^:]+:/, "").split("->")[0]);
     for (const col of selected) {
       assert.equal(retailColumns.has(col), true, `invented retail column: ${col}`);
     }

@@ -23,9 +23,13 @@
  * for a bounded window rather than a 500.
  */
 import { createServiceRoleClient } from "@/lib/supabase-server";
-import { RESTAURANT_PIN_SELECT } from "@/lib/restaurant-db";
+import {
+  PIN_JSON_PROJECTIONS,
+  RESTAURANT_PIN_SELECT,
+  reassembleProjectedJson,
+} from "@/lib/restaurant-db";
 import { mergeNewestLeadRows } from "@/lib/lead-kind";
-import { collectPinPages } from "@/lib/pin-pagination";
+import { collectPinPagesByIdRange } from "@/lib/pin-pagination";
 import { sortNewestFirst, type PinRow } from "@/lib/restaurant-pins-filters";
 
 export {
@@ -69,7 +73,7 @@ async function fetchEligibleRowsFrom(
   select: string
 ): Promise<PinRow[]> {
   const supabase = createServiceRoleClient();
-  return collectPinPages<PinRow>(async (afterId, limit) => {
+  const rows = await collectPinPagesByIdRange<PinRow>(async (afterId, limit, range) => {
     let query = supabase
       .from(table)
       .select(select)
@@ -77,10 +81,13 @@ async function fetchEligibleRowsFrom(
       .order("id", { ascending: true })
       .limit(limit);
     if (afterId !== null) query = query.gt("id", afterId);
+    else if (range.gte !== null) query = query.gte("id", range.gte);
+    if (range.lt !== null) query = query.lt("id", range.lt);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
     return (data ?? []) as unknown as PinRow[];
   });
+  return rows.map((row) => reassembleProjectedJson(row, PIN_JSON_PROJECTIONS));
 }
 
 async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
