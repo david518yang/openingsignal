@@ -1,4 +1,5 @@
 import type { RestaurantEmail, RestaurantPhoneNumber } from "@/lib/restaurant-contacts";
+import { InactiveLeadError, parseInactiveLeadNotice } from "@/lib/inactive-lead";
 
 // The app no longer depends on an external backend base URL.
 // All API calls should target Next.js Route Handlers (same-origin).
@@ -519,6 +520,10 @@ export class RestaurantAPI {
     const response = await fetch(`${this.baseUrl}/api/restaurants/${id}${query}`, {
       headers,
     });
+    if (response.status === 410) {
+      const notice = parseInactiveLeadNotice(await response.json().catch(() => null));
+      if (notice) throw new InactiveLeadError(notice);
+    }
     if (!response.ok) {
       throw new Error(`Failed to fetch restaurant: ${response.statusText}`);
     }

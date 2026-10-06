@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { hydrateRestaurantById } from "@/lib/restaurant-evidence-server";
 import { resolveMergedLeadId } from "@/lib/merged-lead-alias";
+import { findInactiveLead } from "@/lib/inactive-lead";
 
 // Lead repairs and withdrawn evidence must be visible on the next request.
 export const dynamic = "force-dynamic";
@@ -39,8 +40,17 @@ export async function GET(
     // into a sibling. Follow the merge pointer (service role reads only the
     // pointer) and hydrate the survivor through the viewer's own access.
     if (!restaurant && !isRetail) {
-      const survivorId = await resolveMergedLeadId(createServiceRoleClient(), id);
+      const serviceRole = createServiceRoleClient();
+      const survivorId = await resolveMergedLeadId(serviceRole, id);
       if (survivorId) restaurant = await hydrate(survivorId);
+
+      // A sent lead that was retired (lead_ops retire) or hidden still has its
+      // prod row. Say so instead of a bare 404, with only the name and a
+      // plain reason. Ids with no prod row stay 404 and reveal nothing.
+      if (!restaurant) {
+        const inactive = await findInactiveLead(serviceRole, id);
+        if (inactive) return NextResponse.json(inactive, { status: 410 });
+      }
     }
 
     if (!restaurant) {
