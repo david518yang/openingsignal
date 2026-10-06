@@ -14,21 +14,22 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
 import {
-  coverageAreas,
   type CoverageArea,
   type CoverageTerritory,
 } from "@/components/landing/coverage-data";
+import {
+  areaForName,
+  areasForState,
+  coverageStatusCopy,
+  metroLine,
+  resolvedStateGroups,
+  type StateGroup,
+} from "./coverage-groups";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import styles from "./coverage.module.css";
 
 type BBox = [number, number, number, number];
 type Point = [number, number];
-
-type StateGroup = {
-  id: string;
-  label: string;
-  areaNames: string[];
-};
 
 type CoverageRequestStatus = "idle" | "submitting" | "sent";
 type CoverageRequestStep = "area" | "email";
@@ -39,84 +40,8 @@ const MAPBOX_TOKEN =
   process.env.NEXT_PUBLIC_MAPBOX_TOKEN ||
   "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
 
-const stateGroups: StateGroup[] = [
-  {
-    id: "CA",
-    label: "California",
-    areaNames: [
-      "Los Angeles County",
-      "San Francisco County",
-      "Orange County",
-      "San Diego County",
-      "Santa Clara County",
-      "Alameda County",
-      "San Mateo County",
-      "Sacramento Valley",
-      "Inland Empire",
-      "Ventura County",
-      "Santa Barbara County",
-      "Sonoma County",
-      "Kern County",
-    ],
-  },
-  {
-    id: "NY",
-    label: "New York",
-    areaNames: ["New York City", "Buffalo", "Rochester"],
-  },
-  {
-    id: "FL",
-    label: "Florida",
-    areaNames: ["Miami-Dade County", "Broward County", "Palm Beach County", "Hillsborough County", "Pinellas County", "Orange County (Orlando)", "Osceola County", "Seminole County", "Sarasota County", "Manatee County", "Martin County", "Duval County", "Collier County", "Pasco County"],
-  },
-  {
-    id: "TX",
-    label: "Texas",
-    areaNames: ["Dallas-Ft Worth", "Houston", "San Antonio", "Austin Metro"],
-  },
-  {
-    id: "IL",
-    label: "Illinois",
-    areaNames: ["Chicago"],
-  },
-  {
-    id: "GA",
-    label: "Georgia",
-    areaNames: ["Atlanta"],
-  },
-  {
-    id: "WA",
-    label: "Washington",
-    areaNames: ["King County"],
-  },
-  {
-    id: "CO",
-    label: "Colorado",
-    areaNames: ["Denver", "Fort Collins"],
-  },
-  {
-    id: "TN",
-    label: "Tennessee",
-    areaNames: ["Nashville"],
-  },
-  {
-    id: "IN",
-    label: "Indiana",
-    areaNames: ["Indianapolis Metro", "Fort Wayne", "Lafayette", "South Bend", "Evansville"],
-  },
-  {
-    id: "OH",
-    label: "Ohio",
-    areaNames: ["Cincinnati"],
-  },
-  {
-    id: "KY",
-    label: "Kentucky",
-    areaNames: ["Louisville"],
-  },
-  { id: "ND", label: "North Dakota", areaNames: ["North Dakota"] },
-  { id: "SD", label: "South Dakota", areaNames: ["South Dakota"] },
-];
+// Only states whose areas exist in coverage-data.ts get a tab.
+const stateGroups: StateGroup[] = resolvedStateGroups();
 
 const stateOutlineIcons: Record<string, string> = {
   ND: "/icons/states/outline-nd.svg",
@@ -133,46 +58,77 @@ const stateOutlineIcons: Record<string, string> = {
   TN: "/icons/states/outline-tn.svg",
   OH: "/icons/states/outline-oh.svg",
   KY: "/icons/states/outline-ky.svg",
+  LA: "/icons/states/outline-la.svg",
 };
 
 const countyNames: Record<string, string> = {
   "Orange County (Orlando)": "Orange County",
-  Denver: "Denver County",
-  "Fort Collins": "Larimer County",
+  "Denver Metro": "Denver, Arapahoe, Jefferson, Douglas, Adams counties",
+  "Colorado Springs": "El Paso County",
+  "Front Range North": "Boulder, Larimer, Weld counties",
   "Indianapolis Metro": "Marion County, Hamilton County, Hendricks County",
   "Fort Wayne": "Allen County",
-  Lafayette: "Tippecanoe County",
-  "South Bend": "St. Joseph County",
-  Evansville: "Vanderburgh County",
-  Buffalo: "Erie County",
-  Rochester: "Monroe County",
+  "Other Indiana Cities": "Lafayette, Evansville, South Bend",
+  "Upstate New York": "Buffalo, Rochester, Albany, Syracuse",
+  "Long Island & Hudson Valley": "Nassau, Suffolk, Westchester, Rockland counties",
   "Inland Empire": "Riverside County, San Bernardino County",
   "Sacramento Valley": "Sacramento County, Placer County, Yolo County",
-  Atlanta: "Fulton County, DeKalb County",
+  "East Bay": "Alameda County, Contra Costa County",
+  "Central Coast": "Santa Barbara County, San Luis Obispo County",
+  "Kern & South Valley": "Kern County, Tulare County",
+  "North Bay": "Sonoma County, Marin County",
+  "Antelope Valley": "Lancaster, Palmdale",
+  Atlanta: "Fulton, DeKalb, Cobb counties",
   "Austin Metro": "Travis County, Williamson County",
-  Chicago: "Cook County",
-  "Dallas-Ft Worth": "Dallas County, Tarrant County, Collin County",
-  Houston: "Harris County, Fort Bend County",
+  Chicago: "Cook County, DuPage County",
+  "Dallas-Fort Worth": "Dallas, Tarrant, Collin, Denton counties",
+  Houston: "Harris, Fort Bend, Montgomery counties",
   Nashville: "Davidson County",
   Louisville: "Jefferson County",
   Cincinnati: "Hamilton County",
   "New York City":
     "New York County, Kings County, Queens County, Bronx County, Richmond County",
   "San Antonio": "Bexar County, Comal County",
+  "Tampa Bay": "Hillsborough, Pinellas, Pasco counties",
+  "Orlando / Central Florida": "Orange, Osceola, Seminole, Lake counties",
+  "Southwest & First Coast": "Jacksonville, Sarasota, Bradenton, Naples, Stuart",
+  "New Orleans": "Orleans, Jefferson, Lafayette parishes",
 };
 
+// Largest cities first (2020 Census population); unlisted cities sort by name.
 const citySizeOrder: Record<string, string[]> = {
   "Los Angeles County": [
     "Los Angeles",
     "Long Beach",
+    "Santa Clarita",
     "Glendale",
-    "Inglewood",
+    "Pomona",
+    "Torrance",
     "Pasadena",
+    "Downey",
+    "West Covina",
+    "Norwalk",
     "Burbank",
+    "Inglewood",
+    "El Monte",
+    "Compton",
     "Whittier",
+    "Alhambra",
     "Lakewood",
+    "Hawthorne",
+    "Bellflower",
     "Santa Monica",
+    "Redondo Beach",
+    "Gardena",
+    "Arcadia",
+    "Rosemead",
     "Culver City",
+    "Claremont",
+    "Monrovia",
+    "San Gabriel",
+    "Manhattan Beach",
+    "Hermosa Beach",
+    "El Segundo",
   ],
   "Orange County": [
     "Anaheim",
@@ -183,24 +139,40 @@ const citySizeOrder: Record<string, string[]> = {
     "Fullerton",
     "Orange",
     "Costa Mesa",
+    "Mission Viejo",
     "Newport Beach",
+    "Laguna Niguel",
+    "Rancho Santa Margarita",
+    "Aliso Viejo",
+    "Dana Point",
   ],
   "San Diego County": [
     "San Diego",
     "Chula Vista",
     "Oceanside",
+    "Escondido",
     "Carlsbad",
+    "El Cajon",
+    "Vista",
+    "San Marcos",
     "Encinitas",
     "National City",
     "La Mesa",
+    "Santee",
+    "Spring Valley",
   ],
-  "Alameda County": [
+  "East Bay": [
     "Oakland",
     "Fremont",
     "Hayward",
+    "Concord",
     "Berkeley",
+    "Antioch",
+    "Richmond",
     "San Leandro",
     "Alameda",
+    "Walnut Creek",
+    "Pleasant Hill",
   ],
   "Santa Clara County": [
     "San Jose",
@@ -209,7 +181,9 @@ const citySizeOrder: Record<string, string[]> = {
     "Mountain View",
     "Palo Alto",
     "Cupertino",
+    "Gilroy",
     "Campbell",
+    "Los Gatos",
   ],
   "San Mateo County": [
     "Daly City",
@@ -218,6 +192,18 @@ const citySizeOrder: Record<string, string[]> = {
     "South San Francisco",
     "San Bruno",
   ],
+  "Inland Empire": [
+    "Riverside",
+    "San Bernardino",
+    "Rancho Cucamonga",
+    "Ontario",
+    "Corona",
+    "Temecula",
+    "Murrieta",
+    "Menifee",
+    "Chino",
+    "Palm Springs",
+  ],
   "Ventura County": [
     "Oxnard",
     "Thousand Oaks",
@@ -225,32 +211,119 @@ const citySizeOrder: Record<string, string[]> = {
     "Ventura",
     "Camarillo",
   ],
-  "Santa Barbara County": [
+  "Central Coast": [
     "Santa Maria",
     "Santa Barbara",
+    "San Luis Obispo",
     "Lompoc",
     "Goleta",
+    "Paso Robles",
+    "Atascadero",
+    "Arroyo Grande",
     "Carpinteria",
   ],
-  "Sonoma County": ["Santa Rosa", "Petaluma", "Rohnert Park", "Sonoma"],
-  "Kern County": ["Bakersfield", "Delano", "Wasco", "Ridgecrest", "Tehachapi"],
-  "Sacramento Valley": ["Sacramento", "Elk Grove", "Roseville", "Folsom", "Davis"],
-  "Inland Empire": [
-    "Riverside",
-    "San Bernardino",
-    "Rancho Cucamonga",
-    "Ontario",
-    "Corona",
-    "Palm Springs",
+  "Kern & South Valley": [
+    "Bakersfield",
+    "Visalia",
+    "Tulare",
+    "Porterville",
+    "Delano",
+    "Ridgecrest",
+    "Wasco",
+    "Tehachapi",
   ],
-  "Dallas-Ft Worth": ["Dallas", "Fort Worth", "Arlington", "Plano", "Irving"],
-  Houston: ["Houston", "Pasadena", "Sugar Land"],
+  "Antelope Valley": ["Lancaster", "Palmdale"],
+  "North Bay": [
+    "Santa Rosa",
+    "San Rafael",
+    "Petaluma",
+    "Novato",
+    "Rohnert Park",
+    "Mill Valley",
+    "Sonoma",
+  ],
+  "Sacramento Valley": ["Sacramento", "Elk Grove", "Roseville", "Folsom", "Davis"],
+  "Dallas-Fort Worth": [
+    "Dallas",
+    "Fort Worth",
+    "Arlington",
+    "Plano",
+    "Irving",
+    "Frisco",
+    "McKinney",
+    "Denton",
+    "Celina",
+  ],
+  Houston: ["Houston", "Pasadena", "The Woodlands", "Sugar Land", "Conroe"],
   "Austin Metro": ["Austin", "Round Rock", "Cedar Park", "Georgetown"],
   "San Antonio": ["San Antonio", "New Braunfels"],
+  "Miami-Dade County": [
+    "Miami",
+    "Hialeah",
+    "Miami Beach",
+    "Homestead",
+    "North Miami",
+    "Doral",
+    "Coral Gables",
+    "Aventura",
+  ],
+  "Tampa Bay": [
+    "Tampa",
+    "St. Petersburg",
+    "Clearwater",
+    "Brandon",
+    "Largo",
+    "Wesley Chapel",
+    "Plant City",
+    "Zephyrhills",
+    "Port Richey",
+  ],
+  "Orlando / Central Florida": [
+    "Orlando",
+    "Kissimmee",
+    "Sanford",
+    "Clermont",
+    "Winter Garden",
+    "St. Cloud",
+    "Oviedo",
+    "Winter Park",
+  ],
+  "Southwest & First Coast": ["Jacksonville", "Sarasota", "Bradenton", "Naples", "Stuart"],
   "New York City": ["Brooklyn", "Queens", "Manhattan", "Bronx", "Staten Island"],
-  Chicago: ["Chicago", "Cicero", "Evanston", "Skokie", "Oak Park"],
-  Atlanta: ["Atlanta", "Sandy Springs", "Decatur"],
+  "Long Island & Hudson Valley": [
+    "Suffolk County",
+    "Nassau County",
+    "Westchester County",
+    "Rockland County",
+  ],
+  "Upstate New York": ["Buffalo", "Rochester", "Syracuse", "Albany"],
+  Chicago: [
+    "Chicago",
+    "Naperville",
+    "Cicero",
+    "Evanston",
+    "Skokie",
+    "Oak Park",
+    "Lombard",
+    "Elmhurst",
+  ],
+  Atlanta: ["Atlanta", "Sandy Springs", "Alpharetta", "Marietta", "Chamblee", "Decatur"],
   "King County": ["Seattle", "Bellevue", "Renton", "Kirkland", "Redmond"],
+  "Denver Metro": [
+    "Denver",
+    "Aurora",
+    "Lakewood",
+    "Centennial",
+    "Arvada",
+    "Westminster",
+    "Castle Rock",
+    "Littleton",
+    "Englewood",
+  ],
+  "Colorado Springs": ["Colorado Springs", "Fountain"],
+  "Front Range North": ["Fort Collins", "Boulder", "Greeley", "Longmont", "Loveland"],
+  "New Orleans": ["New Orleans", "Metairie", "Lafayette", "Kenner"],
+  "Other Indiana Cities": ["Evansville", "South Bend", "Lafayette", "West Lafayette"],
 };
 
 const PREVIEW_TERRITORY_COUNT = 4;
@@ -334,35 +407,6 @@ function previewZipsForTerritory(
     : visibleZips.join(" · ");
 }
 
-function areaForName(name: string) {
-  return coverageAreas.find((area) => area.name === name) ?? coverageAreas[0];
-}
-
-function areasForState(group: StateGroup) {
-  return group.areaNames.map(areaForName);
-}
-
-const stateMetroLines: Record<string, string> = {
-  ND: "Early coverage · Expanding",
-  SD: "Early coverage · Expanding",
-  CA: "LA, SF, OC, SD, SJ, East Bay, SM, Sac, IE, Ventura, SB, Sonoma, Kern",
-  NY: "NYC, Buffalo, Rochester",
-  FL: "Miami, Fort Lauderdale, Palm Beach, Tampa Bay, Orlando and more",
-  CO: "Denver, Fort Collins",
-  IN: "Indianapolis, Fort Wayne, Lafayette, South Bend, Evansville",
-  IL: "Chicago",
-  TX: "Dallas, Houston, San Antonio, Austin",
-  GA: "Atlanta",
-  WA: "Seattle",
-  TN: "Nashville",
-  OH: "Cincinnati",
-  KY: "Louisville",
-};
-
-function metroLine(group: StateGroup) {
-  return stateMetroLines[group.id] ?? group.areaNames.join(", ");
-}
-
 function makePointFeatures(area: CoverageArea, activeZips: Set<string>) {
   const hasActive = activeZips.size > 0;
 
@@ -435,9 +479,10 @@ export default function CoverageMarketingPage() {
     stateGroups.find((group) => group.id === selectedStateId) ?? stateGroups[0];
   const stateAreas = useMemo(() => areasForState(selectedState), [selectedState]);
   const [selectedAreaName, setSelectedAreaName] = useState(stateAreas[0].name);
-  const selectedArea = stateAreas.some((area) => area.name === selectedAreaName)
-    ? areaForName(selectedAreaName)
-    : stateAreas[0];
+  const selectedArea =
+    (stateAreas.some((area) => area.name === selectedAreaName)
+      ? areaForName(selectedAreaName)
+      : undefined) ?? stateAreas[0];
   const [activeTerritoryName, setActiveTerritoryName] = useState<string | null>(null);
 
   const activeTerritory = selectedArea.territories.find(
@@ -920,6 +965,13 @@ function CoverageAreaGrid({
           <span title={area.name}>{area.name}</span>
           <strong title={description}>{description}</strong>
         </span>
+        <span
+          className={styles.statusBadge}
+          data-coverage-status={area.status}
+          title={coverageStatusCopy[area.status]}
+        >
+          {area.status}
+        </span>
         <span className={styles.localeGroupChevron} aria-hidden="true">
           <svg viewBox="0 0 16 16">
             <path d="m4.25 6.25 3.75 3.75 3.75-3.75" />
@@ -1282,8 +1334,17 @@ function CoverageMap({
             12,
             10.5,
           ],
-          "text-allow-overlap": true,
-          "text-ignore-placement": true,
+          // Areas now carry up to 30 cities (LA County); let labels collide
+          // and drop instead of stacking, placing the active city first.
+          "text-allow-overlap": false,
+          "text-ignore-placement": false,
+          "text-padding": 2,
+          "symbol-sort-key": [
+            "case",
+            ["==", ["get", "id"], activeTerritoryId ?? ""],
+            0,
+            1,
+          ],
           "text-offset": [0, 0.1],
         },
         paint: {
@@ -1371,6 +1432,12 @@ function CoverageMap({
         ["==", ["get", "id"], activeTerritoryId ?? ""],
         12,
         10.5,
+      ]);
+      map.setLayoutProperty("territory-label", "symbol-sort-key", [
+        "case",
+        ["==", ["get", "id"], activeTerritoryId ?? ""],
+        0,
+        1,
       ]);
       map.setPaintProperty("territory-label", "text-color", [
         "case",

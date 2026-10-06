@@ -273,7 +273,7 @@
 
 .localeGroupToggle {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -325,6 +325,32 @@
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  border-radius: 999px;
+  padding: 0 7px;
+  background: #eef0ec;
+  color: #5f695f;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.statusBadge[data-coverage-status="Live"] {
+  background: #e3f4ea;
+  color: #157a45;
+}
+
+.statusBadge[data-coverage-status="Expanding"] {
+  background: #fdf3dc;
+  color: #8a5a00;
 }
 
 .localeGroupChevron {
