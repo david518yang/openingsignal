@@ -47,6 +47,7 @@ import {
   normalizeLeadTiming,
   normalizeServiceStyles,
   operatorTypesForChoices,
+  toggleAllChoices,
 } from "@/lib/lead-preferences";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import type { Session } from "@supabase/supabase-js";
@@ -800,15 +801,28 @@ function SurveyContent() {
             onToggle={(id) => toggleSelected(setSelectedOpenings, id)}
           />
         );
-      case "formats":
-        return (
-          <OptionGrid
-            options={FORMAT_OPTIONS}
-            selected={selectedFormats}
-            onToggle={(id) => toggleSelected(setSelectedFormats, id)}
-            variant="square"
-          />
+      case "formats": {
+        const allFormatsSelected = FORMAT_OPTIONS.every((option) =>
+          selectedFormats.includes(option.id),
         );
+        return (
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => setSelectedFormats(toggleAllChoices(selectedFormats, FORMAT_OPTIONS))}
+              className="text-sm font-semibold text-[#116548] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2"
+            >
+              {allFormatsSelected ? "Clear all" : "I sell into every format"}
+            </button>
+            <OptionGrid
+              options={FORMAT_OPTIONS}
+              selected={selectedFormats}
+              onToggle={(id) => toggleSelected(setSelectedFormats, id)}
+              variant="square"
+            />
+          </div>
+        );
+      }
       case "timing":
         return (
           <OptionGrid

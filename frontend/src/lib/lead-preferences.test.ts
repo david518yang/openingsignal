@@ -8,6 +8,8 @@ import {
   normalizeOperatorTypes,
   normalizeServiceStyles,
   operatorTypesForChoices,
+  SERVICE_STYLE_CHOICES,
+  toggleAllChoices,
 } from "./lead-preferences";
 
 // lead_timing values as stored on real profiles (read 2026-10-06).
@@ -100,5 +102,16 @@ describe("isMissingColumnError", () => {
     );
     assert.equal(isMissingColumnError({ code: "23505", message: "duplicate key" }), false);
     assert.equal(isMissingColumnError(null), false);
+  });
+});
+
+describe("toggleAllChoices", () => {
+  it("selects every format in one click, and clears them on the next", () => {
+    const all = SERVICE_STYLE_CHOICES.map((choice) => choice.id);
+    assert.deepEqual(toggleAllChoices([], SERVICE_STYLE_CHOICES), all);
+    assert.deepEqual(toggleAllChoices(["qsr"], SERVICE_STYLE_CHOICES), all);
+    assert.deepEqual(toggleAllChoices(all, SERVICE_STYLE_CHOICES), []);
+    // Every chip maps onto a stored service style.
+    assert.equal(normalizeServiceStyles(all).length, all.length);
   });
 });

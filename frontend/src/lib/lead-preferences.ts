@@ -181,6 +181,16 @@ export function choicesForOperatorTypes(value: unknown): string[] {
 }
 
 /**
+ * "Every format" shortcut: selects all choices, or clears them when all are
+ * already selected. Ticking every format is how a user says "any": the
+ * backend seed and the admin treat a full list as no format preference.
+ */
+export function toggleAllChoices(selected: readonly string[], options: readonly ChoiceOption[]): string[] {
+  const all = options.map((option) => option.id);
+  return all.every((id) => selected.includes(id)) ? [] : all;
+}
+
+/**
  * True when a Supabase/PostgREST error means the column does not exist yet
  * (migration not applied), so callers can skip the new fields instead of
  * failing the whole save.
