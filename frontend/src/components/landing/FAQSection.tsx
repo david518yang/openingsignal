@@ -12,7 +12,7 @@ const faqs = [
   {
     question: "What geographies do you cover?",
     answer:
-      "We cover Los Angeles, Orange County, San Diego, the Bay Area, Seattle, Chicago, Atlanta, Texas, and New York City. Open Coverage for the ZIP-level map, including expanding markets.",
+      "Live coverage includes Los Angeles, Orange County, San Diego, the Bay Area, the Inland Empire, Dallas-Fort Worth, Houston, Austin, San Antonio, South Florida, Tampa Bay, Orlando, Chicago, Atlanta, and New York City. Denver, Seattle, New Orleans and other markets are expanding. Open Coverage for the ZIP-level map and each area's status.",
   },
   {
     question: "Can I try it before committing?",

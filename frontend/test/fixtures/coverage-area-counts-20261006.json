@@ -1,0 +1,426 @@
+{
+ "source": "restaurants_prod WHERE display_eligible, counted inside each area page ZIPs (scripts/coverage-area-counts.mjs --sql)",
+ "queried_at": "2026-10-06",
+ "rows": [
+  {
+   "area_id": "ca-los-angeles-county",
+   "zips": 279,
+   "vis": 1892,
+   "pre": 824,
+   "new30": 271,
+   "created30": 159,
+   "created7": 34,
+   "zips_empty": 26
+  },
+  {
+   "area_id": "ca-san-diego-county",
+   "zips": 94,
+   "vis": 861,
+   "pre": 403,
+   "new30": 207,
+   "created30": 52,
+   "created7": 16,
+   "zips_empty": 19
+  },
+  {
+   "area_id": "nyc-borough-counties",
+   "zips": 211,
+   "vis": 716,
+   "pre": 314,
+   "new30": 120,
+   "created30": 77,
+   "created7": 28,
+   "zips_empty": 86
+  },
+  {
+   "area_id": "ca-orange-county",
+   "zips": 89,
+   "vis": 558,
+   "pre": 237,
+   "new30": 91,
+   "created30": 54,
+   "created7": 22,
+   "zips_empty": 14
+  },
+  {
+   "area_id": "tx-dallas-tarrant",
+   "zips": 190,
+   "vis": 497,
+   "pre": 233,
+   "new30": 177,
+   "created30": 90,
+   "created7": 65,
+   "zips_empty": 49
+  },
+  {
+   "area_id": "ca-san-francisco-county",
+   "zips": 36,
+   "vis": 493,
+   "pre": 256,
+   "new30": 73,
+   "created30": 38,
+   "created7": 9,
+   "zips_empty": 3
+  },
+  {
+   "area_id": "tx-harris-fort-bend",
+   "zips": 165,
+   "vis": 402,
+   "pre": 162,
+   "new30": 110,
+   "created30": 51,
+   "created7": 29,
+   "zips_empty": 40
+  },
+  {
+   "area_id": "ca-santa-clara-county",
+   "zips": 62,
+   "vis": 336,
+   "pre": 190,
+   "new30": 79,
+   "created30": 44,
+   "created7": 6,
+   "zips_empty": 14
+  },
+  {
+   "area_id": "il-cook-county",
+   "zips": 114,
+   "vis": 244,
+   "pre": 97,
+   "new30": 61,
+   "created30": 50,
+   "created7": 13,
+   "zips_empty": 59
+  },
+  {
+   "area_id": "tx-travis-williamson",
+   "zips": 60,
+   "vis": 210,
+   "pre": 89,
+   "new30": 76,
+   "created30": 42,
+   "created7": 18,
+   "zips_empty": 14
+  },
+  {
+   "area_id": "ny-long-island-and-hudson-valley",
+   "zips": 277,
+   "vis": 192,
+   "pre": 97,
+   "new30": 11,
+   "created30": 6,
+   "created7": 0,
+   "zips_empty": 165
+  },
+  {
+   "area_id": "ga-fulton-dekalb",
+   "zips": 64,
+   "vis": 171,
+   "pre": 111,
+   "new30": 84,
+   "created30": 31,
+   "created7": 15,
+   "zips_empty": 29
+  },
+  {
+   "area_id": "tx-bexar-comal",
+   "zips": 72,
+   "vis": 164,
+   "pre": 53,
+   "new30": 53,
+   "created30": 17,
+   "created7": 5,
+   "zips_empty": 19
+  },
+  {
+   "area_id": "ca-riverside-san-bernardino",
+   "zips": 80,
+   "vis": 158,
+   "pre": 69,
+   "new30": 37,
+   "created30": 25,
+   "created7": 11,
+   "zips_empty": 28
+  },
+  {
+   "area_id": "fl-palm-beach-county",
+   "zips": 39,
+   "vis": 137,
+   "pre": 84,
+   "new30": 53,
+   "created30": 36,
+   "created7": 18,
+   "zips_empty": 4
+  },
+  {
+   "area_id": "fl-broward-county",
+   "zips": 44,
+   "vis": 136,
+   "pre": 88,
+   "new30": 40,
+   "created30": 25,
+   "created7": 11,
+   "zips_empty": 7
+  },
+  {
+   "area_id": "ca-ventura-county",
+   "zips": 23,
+   "vis": 135,
+   "pre": 70,
+   "new30": 21,
+   "created30": 4,
+   "created7": 1,
+   "zips_empty": 4
+  },
+  {
+   "area_id": "fl-miami-dade-county",
+   "zips": 56,
+   "vis": 130,
+   "pre": 84,
+   "new30": 69,
+   "created30": 52,
+   "created7": 19,
+   "zips_empty": 15
+  },
+  {
+   "area_id": "fl-tampa-bay",
+   "zips": 88,
+   "vis": 127,
+   "pre": 89,
+   "new30": 70,
+   "created30": 63,
+   "created7": 16,
+   "zips_empty": 37
+  },
+  {
+   "area_id": "tn-davidson-county",
+   "zips": 30,
+   "vis": 123,
+   "pre": 47,
+   "new30": 7,
+   "created30": 3,
+   "created7": 1,
+   "zips_empty": 7
+  },
+  {
+   "area_id": "ca-east-bay",
+   "zips": 77,
+   "vis": 123,
+   "pre": 64,
+   "new30": 41,
+   "created30": 31,
+   "created7": 3,
+   "zips_empty": 36
+  },
+  {
+   "area_id": "ca-kern-and-south-valley",
+   "zips": 26,
+   "vis": 117,
+   "pre": 52,
+   "new30": 16,
+   "created30": 4,
+   "created7": 0,
+   "zips_empty": 7
+  },
+  {
+   "area_id": "fl-orlando-central-florida",
+   "zips": 48,
+   "vis": 115,
+   "pre": 84,
+   "new30": 68,
+   "created30": 55,
+   "created7": 18,
+   "zips_empty": 9
+  },
+  {
+   "area_id": "wa-king-county",
+   "zips": 59,
+   "vis": 105,
+   "pre": 42,
+   "new30": 36,
+   "created30": 26,
+   "created7": 2,
+   "zips_empty": 29
+  },
+  {
+   "area_id": "co-denver-metro",
+   "zips": 91,
+   "vis": 103,
+   "pre": 52,
+   "new30": 103,
+   "created30": 103,
+   "created7": 20,
+   "zips_empty": 53
+  },
+  {
+   "area_id": "ca-sacramento-placer-yolo",
+   "zips": 59,
+   "vis": 102,
+   "pre": 60,
+   "new30": 6,
+   "created30": 3,
+   "created7": 0,
+   "zips_empty": 26
+  },
+  {
+   "area_id": "ca-san-mateo-county",
+   "zips": 24,
+   "vis": 101,
+   "pre": 48,
+   "new30": 26,
+   "created30": 19,
+   "created7": 11,
+   "zips_empty": 4
+  },
+  {
+   "area_id": "in-indianapolis-metro",
+   "zips": 65,
+   "vis": 100,
+   "pre": 44,
+   "new30": 12,
+   "created30": 12,
+   "created7": 3,
+   "zips_empty": 40
+  },
+  {
+   "area_id": "ca-central-coast",
+   "zips": 27,
+   "vis": 75,
+   "pre": 39,
+   "new30": 8,
+   "created30": 3,
+   "created7": 1,
+   "zips_empty": 13
+  },
+  {
+   "area_id": "oh-hamilton-county",
+   "zips": 54,
+   "vis": 69,
+   "pre": 12,
+   "new30": 9,
+   "created30": 2,
+   "created7": 1,
+   "zips_empty": 36
+  },
+  {
+   "area_id": "ky-jefferson-county",
+   "zips": 38,
+   "vis": 59,
+   "pre": 22,
+   "new30": 6,
+   "created30": 2,
+   "created7": 1,
+   "zips_empty": 21
+  },
+  {
+   "area_id": "fl-southwest-and-first-coast",
+   "zips": 76,
+   "vis": 44,
+   "pre": 35,
+   "new30": 28,
+   "created30": 27,
+   "created7": 2,
+   "zips_empty": 55
+  },
+  {
+   "area_id": "ny-upstate-new-york",
+   "zips": 86,
+   "vis": 43,
+   "pre": 23,
+   "new30": 8,
+   "created30": 6,
+   "created7": 2,
+   "zips_empty": 58
+  },
+  {
+   "area_id": "ca-north-bay",
+   "zips": 27,
+   "vis": 38,
+   "pre": 23,
+   "new30": 3,
+   "created30": 1,
+   "created7": 0,
+   "zips_empty": 10
+  },
+  {
+   "area_id": "in-fort-wayne",
+   "zips": 17,
+   "vis": 37,
+   "pre": 30,
+   "new30": 12,
+   "created30": 5,
+   "created7": 2,
+   "zips_empty": 4
+  },
+  {
+   "area_id": "sd-south-dakota",
+   "zips": 13,
+   "vis": 33,
+   "pre": 10,
+   "new30": 33,
+   "created30": 33,
+   "created7": 0,
+   "zips_empty": 0
+  },
+  {
+   "area_id": "in-other-indiana-cities",
+   "zips": 31,
+   "vis": 33,
+   "pre": 16,
+   "new30": 10,
+   "created30": 7,
+   "created7": 0,
+   "zips_empty": 20
+  },
+  {
+   "area_id": "la-new-orleans",
+   "zips": 53,
+   "vis": 30,
+   "pre": 24,
+   "new30": 23,
+   "created30": 21,
+   "created7": 0,
+   "zips_empty": 40
+  },
+  {
+   "area_id": "co-front-range-north",
+   "zips": 24,
+   "vis": 28,
+   "pre": 12,
+   "new30": 28,
+   "created30": 28,
+   "created7": 3,
+   "zips_empty": 10
+  },
+  {
+   "area_id": "nd-north-dakota",
+   "zips": 10,
+   "vis": 24,
+   "pre": 7,
+   "new30": 24,
+   "created30": 24,
+   "created7": 1,
+   "zips_empty": 0
+  },
+  {
+   "area_id": "ca-antelope-valley",
+   "zips": 10,
+   "vis": 22,
+   "pre": 8,
+   "new30": 2,
+   "created30": 2,
+   "created7": 0,
+   "zips_empty": 3
+  },
+  {
+   "area_id": "co-colorado-springs",
+   "zips": 35,
+   "vis": 20,
+   "pre": 11,
+   "new30": 20,
+   "created30": 20,
+   "created7": 7,
+   "zips_empty": 26
+  }
+ ]
+}
