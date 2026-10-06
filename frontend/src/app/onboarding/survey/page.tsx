@@ -39,6 +39,15 @@ import {
   type SurveyDraft,
 } from "@/lib/survey-draft";
 import { trackEvent } from "@/lib/mixpanel";
+import {
+  OPERATOR_TYPE_CHOICES,
+  SERVICE_STYLE_CHOICES,
+  TIMING_CHOICES,
+  choicesForOperatorTypes,
+  normalizeLeadTiming,
+  normalizeServiceStyles,
+  operatorTypesForChoices,
+} from "@/lib/lead-preferences";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import type { Session } from "@supabase/supabase-js";
 
@@ -53,6 +62,8 @@ type StepId =
   | "company"
   | "territory"
   | "industry"
+  | "openings"
+  | "formats"
   | "timing";
 
 type Step = {
@@ -72,28 +83,18 @@ const INDUSTRY_OPTIONS: Option[] = [
   { id: "professional-services", label: "Professional services" },
 ];
 
-const TIMING_OPTIONS: Option[] = [
-  {
-    id: "initial-filing",
-    label: "Initial filing",
-  },
-  {
-    id: "permitting",
-    label: "Permitting",
-  },
-  {
-    id: "buildout",
-    label: "Buildout",
-  },
-  {
-    id: "pre-open",
-    label: "Pre open",
-  },
-  {
-    id: "newly-operational",
-    label: "Newly operational",
-  },
-];
+// Shared with settings so both write the same lead_timing vocabulary.
+const TIMING_OPTIONS: Option[] = TIMING_CHOICES;
+
+// "Which openings do you sell into?" Each choice stores one or more
+// operator types in profiles.operator_types_wanted.
+const OPENING_OPTIONS: Option[] = OPERATOR_TYPE_CHOICES.map(({ id, label, description }) => ({
+  id,
+  label,
+  description,
+}));
+
+const FORMAT_OPTIONS: Option[] = SERVICE_STYLE_CHOICES;
 
 const STEPS: Step[] = [
   {
@@ -115,6 +116,16 @@ const STEPS: Step[] = [
     id: "industry",
     eyebrow: "Step 4",
     title: "What do you sell?",
+  },
+  {
+    id: "openings",
+    eyebrow: "Step 5",
+    title: "Which openings do you sell into?",
+  },
+  {
+    id: "formats",
+    eyebrow: "Step 6",
+    title: "Which formats do you sell into?",
   },
   {
     id: "timing",
@@ -173,6 +184,10 @@ type SurveyAnswers = {
   zipcodes: string[];
   industries: string[];
   timings: string[];
+  /** Survey choice ids from OPENING_OPTIONS (expanded to operator types on submit). */
+  openings: string[];
+  /** Service style ids. */
+  formats: string[];
 };
 
 function OptionGrid({
@@ -257,6 +272,8 @@ function SurveyContent() {
   const [zipCodes, setZipCodes] = useState("");
   const [selectedIndustries, setSelectedIndustries] = useState<string[]>([]);
   const [selectedTimings, setSelectedTimings] = useState<string[]>([]);
+  const [selectedOpenings, setSelectedOpenings] = useState<string[]>([]);
+  const [selectedFormats, setSelectedFormats] = useState<string[]>([]);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [isDirectCheckout, setIsDirectCheckout] = useState(false);
 
@@ -273,6 +290,8 @@ function SurveyContent() {
     companyName.trim().length > 1 &&
     parsedZips.length > 0 &&
     selectedIndustries.length > 0 &&
+    selectedOpenings.length > 0 &&
+    selectedFormats.length > 0 &&
     selectedTimings.length > 0;
 
   const toggleSelected = (
@@ -297,6 +316,8 @@ function SurveyContent() {
     if (currentStep.id === "company") return companyName.trim().length > 1;
     if (currentStep.id === "territory") return parsedZips.length > 0;
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
+    if (currentStep.id === "openings") return selectedOpenings.length > 0;
+    if (currentStep.id === "formats") return selectedFormats.length > 0;
     if (currentStep.id === "timing") return selectedTimings.length > 0;
     return true;
   })();
@@ -312,6 +333,8 @@ function SurveyContent() {
       directCheckout: boolean;
     },
   ) => {
+    const operatorTypesWanted = operatorTypesForChoices(answers.openings);
+    const serviceStylesWanted = normalizeServiceStyles(answers.formats);
     const response = await fetch("/api/onboarding/survey", {
       method: "POST",
       headers: {
@@ -324,6 +347,8 @@ function SurveyContent() {
         company_name: answers.companyName,
         industry: answers.industries,
         lead_timing: answers.timings,
+        operator_types_wanted: operatorTypesWanted,
+        service_styles_wanted: serviceStylesWanted,
         zipcodes: answers.zipcodes,
         source: options.directCheckout
           ? "direct_checkout_survey"
@@ -334,6 +359,8 @@ function SurveyContent() {
           company_name: answers.companyName,
           industry: answers.industries,
           lead_timing: answers.timings,
+          operator_types_wanted: operatorTypesWanted,
+          service_styles_wanted: serviceStylesWanted,
           zipcodes: answers.zipcodes,
         },
       }),
@@ -350,6 +377,8 @@ function SurveyContent() {
       zip_count: answers.zipcodes.length,
       industry_count: answers.industries.length,
       timing_count: answers.timings.length,
+      operator_type_count: operatorTypesWanted.length,
+      format_count: serviceStylesWanted.length,
     });
 
     if (options.hasAccess) {
@@ -374,7 +403,13 @@ function SurveyContent() {
         setSelectedIndustries(parseStringArray(draft.industries));
       }
       if (draft.timings?.length) {
-        setSelectedTimings(parseStringArray(draft.timings));
+        setSelectedTimings(normalizeLeadTiming(draft.timings));
+      }
+      if (draft.openings?.length) {
+        setSelectedOpenings(parseStringArray(draft.openings));
+      }
+      if (draft.formats?.length) {
+        setSelectedFormats(normalizeServiceStyles(draft.formats));
       }
     };
 
@@ -400,20 +435,28 @@ function SurveyContent() {
 
       setSession(session);
 
-      const [{ data: profile }, { data: responseProfile }] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select(
-            "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes, utm_source",
-          )
-          .eq("user_id", session.user.id)
-          .maybeSingle(),
-        supabase
-          .from("profiles")
-          .select("onboarding_survey_responses")
-          .eq("user_id", session.user.id)
-          .maybeSingle(),
-      ]);
+      const [{ data: profile }, { data: responseProfile }, { data: leadFitProfile }] =
+        await Promise.all([
+          supabase
+            .from("profiles")
+            .select(
+              "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes, utm_source",
+            )
+            .eq("user_id", session.user.id)
+            .maybeSingle(),
+          supabase
+            .from("profiles")
+            .select("onboarding_survey_responses")
+            .eq("user_id", session.user.id)
+            .maybeSingle(),
+          // Separate read: these columns arrive with the newsletter-readiness
+          // migration; before it, this query errors and the steps start empty.
+          supabase
+            .from("profiles")
+            .select("operator_types_wanted, service_styles_wanted")
+            .eq("user_id", session.user.id)
+            .maybeSingle(),
+        ]);
 
       const profileComplete = hasCompletedTrialProfile(profile);
       const paidAccess = hasPaidAccess(profile);
@@ -453,7 +496,18 @@ function SurveyContent() {
         typeof profile?.company_name === "string" ? profile.company_name : "",
       );
       setSelectedIndustries(parseStringArray(profile?.industry));
-      setSelectedTimings(parseStringArray(profile?.lead_timing));
+      // Older accounts stored the legacy timing words (prelaunch, systems...).
+      setSelectedTimings(normalizeLeadTiming(profile?.lead_timing));
+      setSelectedOpenings(
+        choicesForOperatorTypes(
+          leadFitProfile?.operator_types_wanted ?? savedResponses.operator_types_wanted,
+        ),
+      );
+      setSelectedFormats(
+        normalizeServiceStyles(
+          leadFitProfile?.service_styles_wanted ?? savedResponses.service_styles_wanted,
+        ),
+      );
       setZipCodes(parseStringArray(profile?.zipcodes).join(", "));
 
       const draft = profileComplete ? null : readSurveyDraft();
@@ -483,7 +537,7 @@ function SurveyContent() {
       if (draft) {
         const draftZips = parseZipCodes(draft.zipCodes ?? "");
         const draftIndustries = parseStringArray(draft.industries);
-        const draftTimings = parseStringArray(draft.timings);
+        const draftTimings = normalizeLeadTiming(draft.timings);
         const draftComplete =
           (draft.fullName ?? "").trim().length > 1 &&
           (draft.jobPosition ?? "").trim().length > 1 &&
@@ -505,6 +559,10 @@ function SurveyContent() {
                 zipcodes: draftZips,
                 industries: draftIndustries,
                 timings: draftTimings,
+                // Drafts saved before these steps existed have none; the
+                // user can add them later in Settings.
+                openings: parseStringArray(draft.openings),
+                formats: normalizeServiceStyles(draft.formats),
               },
               {
                 hasAccess: hasPaidAccess(profile),
@@ -538,6 +596,8 @@ function SurveyContent() {
     zipCodes: zipCodes,
     industries: selectedIndustries,
     timings: selectedTimings,
+    openings: selectedOpenings,
+    formats: selectedFormats,
   });
 
   const handleNext = () => {
@@ -583,6 +643,8 @@ function SurveyContent() {
           zipcodes: parsedZips,
           industry: selectedIndustries,
           lead_timing: selectedTimings,
+          operator_types_wanted: operatorTypesForChoices(selectedOpenings),
+          service_styles_wanted: selectedFormats,
           pre_signup: true,
         },
       });
@@ -606,6 +668,8 @@ function SurveyContent() {
           zipcodes: parsedZips,
           industries: selectedIndustries,
           timings: selectedTimings,
+          openings: selectedOpenings,
+          formats: selectedFormats,
         },
         {
           hasAccess: hasActiveAccess,
@@ -726,6 +790,23 @@ function SurveyContent() {
             options={INDUSTRY_OPTIONS}
             selected={selectedIndustries}
             onToggle={(id) => toggleSelected(setSelectedIndustries, id)}
+          />
+        );
+      case "openings":
+        return (
+          <OptionGrid
+            options={OPENING_OPTIONS}
+            selected={selectedOpenings}
+            onToggle={(id) => toggleSelected(setSelectedOpenings, id)}
+          />
+        );
+      case "formats":
+        return (
+          <OptionGrid
+            options={FORMAT_OPTIONS}
+            selected={selectedFormats}
+            onToggle={(id) => toggleSelected(setSelectedFormats, id)}
+            variant="square"
           />
         );
       case "timing":

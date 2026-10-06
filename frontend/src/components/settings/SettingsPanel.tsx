@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import CrmIntegrations from "@/components/integrations/CrmIntegrations";
+import LeadPreferencesSection from "@/components/settings/LeadPreferencesSection";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { isCrmCandidate } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -246,6 +247,8 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
           </div>
           {error && <p role="alert" className="text-red-700">{error}</p>}
         </section>
+
+        {user?.id && <LeadPreferencesSection key={user.id} userId={user.id} />}
 
         {user && isCrmCandidate(directProfile) && (
           <CrmIntegrations key={user.id} />
