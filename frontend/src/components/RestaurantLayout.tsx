@@ -202,6 +202,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const serverSort = usesOfficialFilingSort ? "recently_updated" : undefined;
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
+  // Pins load apart from the cards; the deep-link handler waits for them.
+  const [pinsLoading, setPinsLoading] = useState(false);
 
   const sortPills = [
     {
@@ -620,6 +622,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       setTotalRestaurants(0);
 
       if (selectedFilters.zip_code.length === 0) {
+        setPinsLoading(false);
         if (!hasLoadedInitialZipOptions) {
           setFilterOptions({ zip_code_options: profileZipCodes });
           setHasLoadedInitialZipOptions(true);
@@ -635,37 +638,48 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const zipFilters = selectedFilters.zip_code;
         const vertical = retailMode ? "all" : undefined;
 
-        // Phase 1: Fetch lightweight pins for ALL restaurants (fast — no evidence)
-        // and first page of detailed cards in parallel. Both endpoints need
-        // the user's JWT now that restaurants_prod is RLS-locked to
-        // `authenticated`.
-        const [pinsData, cardsData] = await Promise.all([
-          refreshPins
-            ? api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken)
-            : Promise.resolve(null),
-          api.getRestaurants(
-            { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical, sort_by: serverSort },
-            accessToken
-          ),
-        ]);
+        // Pins and the first page of cards load in parallel, but neither
+        // waits for the other: cards render as soon as they arrive, and the
+        // map fills in when its pins land. Both endpoints need the user's JWT
+        // now that restaurants_prod is RLS-locked to `authenticated`.
+        const pinsRequest = refreshPins
+          ? api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken)
+          : null;
+        setPinsLoading(Boolean(pinsRequest));
+        pinsRequest
+          ?.then((pinsData) => {
+            if (isCancelled) return;
+            setPins(pinsData.pins);
+            loadedPinsScope.current = pinsScope;
+            // Set zip code filter options on initial load
+            if (!hasLoadedInitialZipOptions) {
+              const combinedZipCodes = Array.from(
+                new Set([...(pinsData.zip_code_options ?? []), ...profileZipCodes])
+              ).sort();
+              setFilterOptions({ zip_code_options: combinedZipCodes });
+              setHasLoadedInitialZipOptions(true);
+            }
+          })
+          .catch((err) => {
+            if (isCancelled) return;
+            console.error("❌ Error fetching map pins:", err);
+            setError(
+              `Failed to load map pins: ${err instanceof Error ? err.message : "Unknown error"}`
+            );
+          })
+          .finally(() => {
+            if (!isCancelled) setPinsLoading(false);
+          });
+
+        const cardsData = await api.getRestaurants(
+          { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical, sort_by: serverSort },
+          accessToken
+        );
 
         if (isCancelled) return;
 
-        if (pinsData) {
-          setPins(pinsData.pins);
-          loadedPinsScope.current = pinsScope;
-        }
         setTotalRestaurants(cardsData.total);
         setRestaurants(cardsData.restaurants);
-
-        // Set zip code filter options on initial load
-        if (!hasLoadedInitialZipOptions) {
-          const combinedZipCodes = Array.from(
-            new Set([...(pinsData?.zip_code_options ?? []), ...profileZipCodes])
-          ).sort();
-          setFilterOptions({ zip_code_options: combinedZipCodes });
-          setHasLoadedInitialZipOptions(true);
-        }
 
         setLoading(false);
       } catch (err) {
@@ -688,7 +702,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
   // Deep-link: auto-select restaurant from ?id= query param
   useEffect(() => {
-    if (!deepLinkId || deepLinkHandledRef.current || loading) return;
+    if (!deepLinkId || deepLinkHandledRef.current || loading || pinsLoading) return;
     deepLinkHandledRef.current = true;
 
     const selectDeepLinkedRestaurant = async () => {
@@ -740,7 +754,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
     selectDeepLinkedRestaurant();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepLinkId, loading]);
+  }, [deepLinkId, loading, pinsLoading]);
 
   const handleLoadMore = async () => {
     if (loading || isLoadingMore || !hasMoreOnServer) return;
