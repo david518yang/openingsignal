@@ -59,6 +59,7 @@ const stateOutlineIcons: Record<string, string> = {
   OH: "/icons/states/outline-oh.svg",
   KY: "/icons/states/outline-ky.svg",
   LA: "/icons/states/outline-la.svg",
+  MA: "/icons/states/outline-ma.svg",
 };
 
 const countyNames: Record<string, string> = {
@@ -84,6 +85,7 @@ const countyNames: Record<string, string> = {
   "Dallas-Fort Worth": "Dallas, Tarrant, Collin, Denton counties",
   Houston: "Harris, Fort Bend, Montgomery counties",
   Nashville: "Davidson County",
+  Boston: "Suffolk County and Cambridge",
   Louisville: "Jefferson County",
   Cincinnati: "Hamilton County",
   "New York City":

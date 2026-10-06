@@ -20,7 +20,7 @@ import {
 import { checkAreaStatuses, earnedStatus } from "../../../scripts/coverage-area-counts.mjs";
 
 const stateFipsByGroupId: Record<string, string> = {
-  CA: "06", CO: "08", FL: "12", GA: "13", IL: "17", IN: "18", KY: "21", LA: "22",
+  CA: "06", CO: "08", FL: "12", GA: "13", IL: "17", IN: "18", KY: "21", LA: "22", MA: "25",
   NY: "36", ND: "38", OH: "39", SD: "46", TN: "47", TX: "48", WA: "53",
 };
 
