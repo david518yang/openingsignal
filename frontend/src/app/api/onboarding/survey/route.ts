@@ -5,6 +5,12 @@ import {
 } from "@/lib/supabase-server";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { resolveZipLimit } from "@/lib/zip-limits";
+import {
+  isMissingColumnError,
+  normalizeLeadTiming,
+  normalizeOperatorTypes,
+  normalizeServiceStyles,
+} from "@/lib/lead-preferences";
 
 interface SurveyData {
   full_name?: string;
@@ -12,6 +18,8 @@ interface SurveyData {
   company_name?: string;
   industry?: string | string[];
   lead_timing?: string[];
+  operator_types_wanted?: string[];
+  service_styles_wanted?: string[];
   target_types?: string[];
   current_sourcing?: string[];
   lead_priorities?: string[];
@@ -198,8 +206,9 @@ export async function POST(req: NextRequest) {
       updateData.job_position = jobPosition;
     }
 
-    // Add optional array fields if provided
-    const leadTiming = normalizeStringArray(body.lead_timing);
+    // Add optional array fields if provided. Timing is stored in the current
+    // survey vocabulary only (legacy prelaunch/systems/... map onto it).
+    const leadTiming = normalizeLeadTiming(body.lead_timing);
     if (leadTiming.length > 0) {
       updateData.lead_timing = leadTiming;
     }
@@ -246,6 +255,14 @@ export async function POST(req: NextRequest) {
     if (leadPriorities.length > 0) {
       surveyResponses.lead_priorities = leadPriorities;
     }
+    const operatorTypesWanted = normalizeOperatorTypes(body.operator_types_wanted);
+    const serviceStylesWanted = normalizeServiceStyles(body.service_styles_wanted);
+    if (operatorTypesWanted.length > 0) {
+      surveyResponses.operator_types_wanted = operatorTypesWanted;
+    }
+    if (serviceStylesWanted.length > 0) {
+      surveyResponses.service_styles_wanted = serviceStylesWanted;
+    }
 
     // Direct-checkout (payment link) customers get instant map access; every
     // other subscriber stays gated on /welcome until the team sends their
@@ -270,6 +287,33 @@ export async function POST(req: NextRequest) {
 
     if (upsertError) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });
+    }
+
+    // What the user sells into, written apart from the main upsert: these
+    // columns arrive with the newsletter-readiness migration, and a missing
+    // column must never fail the survey. The answers are also kept in
+    // onboarding_survey_responses below.
+    let leadFitStorage: "profile" | "responses_only" | "not_provided" = "not_provided";
+    if (operatorTypesWanted.length > 0 || serviceStylesWanted.length > 0) {
+      const leadFitUpdate: Record<string, string[]> = {};
+      if (operatorTypesWanted.length > 0) {
+        leadFitUpdate.operator_types_wanted = operatorTypesWanted;
+      }
+      if (serviceStylesWanted.length > 0) {
+        leadFitUpdate.service_styles_wanted = serviceStylesWanted;
+      }
+      const { error: leadFitError } = await supabase
+        .from("profiles")
+        .update(leadFitUpdate)
+        .eq("user_id", user.id);
+      if (!leadFitError) {
+        leadFitStorage = "profile";
+      } else {
+        leadFitStorage = "responses_only";
+        if (!isMissingColumnError(leadFitError)) {
+          console.warn("Survey lead preferences not saved to profile columns:", leadFitError.message);
+        }
+      }
     }
 
     let responseStorage: "profile" | "auth_metadata" = "profile";
@@ -322,6 +366,8 @@ export async function POST(req: NextRequest) {
           survey_responses: surveyResponses,
           industry: industries,
           lead_timing: leadTiming,
+          operator_types_wanted: operatorTypesWanted,
+          service_styles_wanted: serviceStylesWanted,
           target_types: targetTypes,
           current_sourcing: currentSourcing,
           lead_priorities: leadPriorities,
@@ -336,6 +382,7 @@ export async function POST(req: NextRequest) {
       success: true,
       profile: { ...data, onboarding_survey_responses: surveyResponses },
       response_storage: responseStorage,
+      lead_fit_storage: leadFitStorage,
     });
   } catch (e) {
     return NextResponse.json(

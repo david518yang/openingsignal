@@ -13,6 +13,10 @@ export type SurveyDraft = {
   zipCodes?: string;
   industries?: string[];
   timings?: string[];
+  /** "Which openings do you sell into?" choice ids. */
+  openings?: string[];
+  /** Service style ids. */
+  formats?: string[];
   intent?: string;
   plan?: "pro" | "max" | "team";
   billingCycle?: "monthly" | "annual";
