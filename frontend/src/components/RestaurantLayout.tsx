@@ -65,6 +65,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "../lib/supabase-client";
 import { JobProgressIndicator } from "./JobProgressIndicator";
 import { LookupUsageToast } from "./LookupUsageBanner";
+import { toast } from "@/components/ui/sonner";
+import { InactiveLeadError, inactiveLeadHeadline } from "@/lib/inactive-lead";
 import { trackEvent } from "@/lib/mixpanel";
 import { setLeadTrackingContext } from "@/lib/analytics";
 import { useDebouncedTrack } from "@/hooks/useTrackEvent";
@@ -747,7 +749,16 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         trackLeadView(restaurant, "deep_link");
         openDetailPanel(restaurant);
       } catch (err) {
-        // Fail silently — just show normal map
+        // A shared link to a retired or hidden lead: say why it is gone.
+        if (err instanceof InactiveLeadError) {
+          toast({
+            title: inactiveLeadHeadline(err.notice),
+            description: err.notice.reason_label ?? undefined,
+            duration: 0,
+          });
+          return;
+        }
+        // Unknown id: just show the normal map.
         console.warn("[DeepLink] Restaurant not found:", deepLinkId, err);
       }
     };
