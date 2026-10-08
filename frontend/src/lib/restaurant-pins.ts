@@ -12,7 +12,7 @@
  * Food rows are identical for every signed-in user (the RLS policy on
  * `restaurants_prod` is `authenticated -> true`; the only filter is
  * `display_eligible`). `retail_leads_prod` has no authenticated policy, so
- * this cache reads both tables with the service role and tags each row with
+ * this cache reads the needed tables with the service role and tags each row with
  * `lead_kind`. Routes always narrow the cached union via
  * `resolveVisibleLeadKind`: food-only by default, food + retail for explicit
  * `vertical=all`, retail-only for `vertical=retail`. Store-format food rows
@@ -28,9 +28,9 @@ import {
   RESTAURANT_PIN_SELECT,
   reassembleProjectedJson,
 } from "@/lib/restaurant-db";
-import { mergeNewestLeadRows } from "@/lib/lead-kind";
+import { createPinRowCache } from "@/lib/pin-row-cache";
 import { collectPinPagesByIdRange } from "@/lib/pin-pagination";
-import { sortNewestFirst, type PinRow } from "@/lib/restaurant-pins-filters";
+import { type PinRow } from "@/lib/restaurant-pins-filters";
 
 export {
   filterRowsByCategory,
@@ -40,9 +40,7 @@ export {
 } from "@/lib/restaurant-pins-filters";
 export { PIN_CACHE_PAGE_SIZE, isLastPinPage, filterRowsByLeadKind } from "@/lib/lead-kind";
 
-export const PIN_CACHE_TTL_MS = 60_000;
-/** How long a stale copy may be served when a refresh fails. */
-export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
+export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
 /*
  * PostgREST's default `max_rows` is 1000. Asking for more comes back as a
  * silent short page with no error. Prod 2026-09-11: 8,738 display_eligible
@@ -63,11 +61,6 @@ export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, restaurant_type, tags
 export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date`;
 export const RETAIL_PIN_CACHE_SELECT = PIN_CACHE_SELECT;
 
-type CacheEntry = { rows: PinRow[]; fetchedAt: number };
-
-let entry: CacheEntry | null = null;
-let inflight: Promise<PinRow[]> | null = null;
-
 async function fetchEligibleRowsFrom(
   table: "restaurants_prod" | "retail_leads_prod",
   select: string
@@ -84,48 +77,24 @@ async function fetchEligibleRowsFrom(
     else if (range.gte !== null) query = query.gte("id", range.gte);
     if (range.lt !== null) query = query.lt("id", range.lt);
     const { data, error } = await query;
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     return (data ?? []) as unknown as PinRow[];
   });
   return rows.map((row) => reassembleProjectedJson(row, PIN_JSON_PROJECTIONS));
 }
 
-async function fetchAllEligiblePinRows(): Promise<PinRow[]> {
-  const [food, retail] = await Promise.all([
-    fetchEligibleRowsFrom("restaurants_prod", FOOD_PIN_CACHE_SELECT),
-    fetchEligibleRowsFrom("retail_leads_prod", RETAIL_PIN_CACHE_SELECT),
-  ]);
-  return mergeNewestLeadRows(food, retail, sortNewestFirst);
-}
+const cache = createPinRowCache(table => fetchEligibleRowsFrom(
+  table,
+  table === "restaurants_prod" ? FOOD_PIN_CACHE_SELECT : RETAIL_PIN_CACHE_SELECT,
+));
 
-/**
- * Returns the eligible pin rows, newest first. Serves from cache inside the
- * TTL, dedupes concurrent refreshes, and falls back to a stale copy (up to
- * PIN_CACHE_STALE_MAX_MS old) when the refresh fails.
- */
-export async function getEligiblePinRows(now: number = Date.now()): Promise<PinRow[]> {
-  if (entry && now - entry.fetchedAt < PIN_CACHE_TTL_MS) return entry.rows;
-  if (inflight) return inflight;
-
-  inflight = fetchAllEligiblePinRows()
-    .then((rows) => {
-      entry = { rows, fetchedAt: Date.now() };
-      return rows;
-    })
-    .catch((err) => {
-      if (entry && Date.now() - entry.fetchedAt < PIN_CACHE_STALE_MAX_MS) {
-        return entry.rows;
-      }
-      throw err;
-    })
-    .finally(() => {
-      inflight = null;
-    });
-  return inflight;
+/** Read complete eligible tables needed by this vertical. Routes still apply
+ * access, vertical, territory, category and ordering rules before returning. */
+export async function getEligiblePinRows(now = Date.now(), vertical?: string | null): Promise<PinRow[]> {
+  return cache.get(now, vertical);
 }
 
 /** Test seam. */
 export function resetPinRowCache(): void {
-  entry = null;
-  inflight = null;
+  cache.reset();
 }

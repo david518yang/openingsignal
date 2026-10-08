@@ -3,11 +3,22 @@ import { PIN_CACHE_PAGE_SIZE } from "@/lib/lead-kind";
 /** Read ID-ordered pin pages without rescanning earlier pages with OFFSET. */
 export async function collectPinPages<T extends { id: string }>(
   fetchPage: (afterId: string | null, limit: number) => Promise<T[]>,
+  initialPageSize = PIN_CACHE_PAGE_SIZE,
 ): Promise<T[]> {
   const rows: T[] = [];
   let afterId: string | null = null;
+  let pageSize = initialPageSize;
   for (;;) {
-    const page = await fetchPage(afterId, PIN_CACHE_PAGE_SIZE);
+    let page: T[];
+    try {
+      page = await fetchPage(afterId, pageSize);
+    } catch (error) {
+      // Retry the SAME cursor; never advance or keep a partial failed page.
+      // Permission/schema errors must still fail immediately.
+      if (!isPinStatementTimeout(error) || pageSize <= 125) throw error;
+      pageSize = Math.max(125, Math.floor(pageSize / 2));
+      continue;
+    }
     // A server cap or changed page size can produce a short non-final page.
     // Only an empty response establishes the end of this table.
     if (page.length === 0) return rows;
@@ -19,6 +30,12 @@ export async function collectPinPages<T extends { id: string }>(
     }
     rows.push(...page);
   }
+}
+
+export function isPinStatementTimeout(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { code, message } = error as { code?: string; message?: string };
+  return code === "57014" || /statement timeout/i.test(message ?? "");
 }
 
 /** UUID bounds that split the id key space into `count` contiguous ranges by
@@ -33,12 +50,8 @@ export function uuidRangeBounds(count: number): Array<string | null> {
   );
 }
 
-/**
- * Same contract as `collectPinPages`, but scans `ranges` id ranges in
- * parallel and returns the rows in ascending id order. One sequential scan of
- * ~10k rows takes several seconds on the Micro instance; eight short scans
- * finish in about a third of that. Any failed range rejects the whole call.
- */
+/** Scan disjoint UUID ranges with bounded concurrency, preserving ID order.
+ * Only complete scans succeed; a failed range never yields partial rows. */
 export async function collectPinPagesByIdRange<T extends { id: string }>(
   fetchPage: (
     afterId: string | null,
@@ -46,13 +59,29 @@ export async function collectPinPagesByIdRange<T extends { id: string }>(
     range: { gte: string | null; lt: string | null }
   ) => Promise<T[]>,
   ranges = 8,
+  concurrency = 2,
 ): Promise<T[]> {
   const bounds = uuidRangeBounds(ranges);
-  const parts = await Promise.all(
-    bounds.slice(0, -1).map((gte, i) => {
-      const range = { gte, lt: bounds[i + 1] };
-      return collectPinPages<T>((afterId, limit) => fetchPage(afterId, limit, range));
-    })
+  const parts: T[][] = new Array(bounds.length - 1);
+  let next = 0;
+  let failed = false;
+  async function worker() {
+    while (!failed && next < parts.length) {
+      const index = next++;
+      const range = { gte: bounds[index], lt: bounds[index + 1] };
+      try {
+        parts[index] = await collectPinPages<T>((afterId, limit) => fetchPage(afterId, limit, range));
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  }
+  // Wait for every active worker to finish before rejecting, so a refresh
+  // cannot leave old scans running alongside a new attempt.
+  const results = await Promise.allSettled(
+    Array.from({ length: Math.max(1, Math.min(parts.length, concurrency)) }, worker)
   );
+  for (const result of results) if (result.status === "rejected") throw result.reason;
   return parts.flat();
 }

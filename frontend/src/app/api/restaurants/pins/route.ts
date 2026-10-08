@@ -135,13 +135,13 @@ async function handlePinsRequest(
   cuisine: string[],
   vertical: string | null | undefined,
 ) {
-  // Eligible rows are cached process-wide and hold food + retail. Responses
+  // Eligible rows are cached per table; food requests skip retail. Responses
   // are food-only by default; `vertical=all` includes retail after map access
   // verification. Concept-type / cuisine pills are a separate
   // axis and never widen lead_kind.
   let rows;
   try {
-    rows = await getEligiblePinRows();
+    rows = await getEligiblePinRows(Date.now(), vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Failed to load pins" },
