@@ -427,7 +427,7 @@ async function handleRestaurantsRequest(
 
   let pinRows: PinRow[];
   try {
-    pinRows = await getEligiblePinRows();
+    pinRows = await getEligiblePinRows(Date.now(), vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Failed to load restaurants" },
