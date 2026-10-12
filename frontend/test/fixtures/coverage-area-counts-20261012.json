@@ -1,5 +1,5 @@
 {
- "source": "restaurants_prod WHERE display_eligible, counted inside each area page ZIPs (listed areas) or backend territory ZIP allowlist (expansion metros); scripts/coverage-area-counts.mjs --sql, run read-only via Supabase MCP; il-cook-county / il-chicago-suburbs re-counted after the 2026-10-12 Chicago city/suburbs split",
+ "source": "restaurants_prod WHERE display_eligible, counted inside each area page ZIPs (listed areas) or backend territory ZIP allowlist (expansion metros); scripts/coverage-area-counts.mjs --sql, run read-only via Supabase MCP; il-cook-county / il-chicago-suburbs re-counted after the 2026-10-12 Chicago city/suburbs split; az/nv/nm/ut metros re-counted after the 2026-10-12 Southwest ingest",
  "queried_at": "2026-10-12",
  "rows": [
   {
@@ -485,22 +485,22 @@
   {
    "area_id": "az-phoenix",
    "zips": 122,
-   "vis": 1,
-   "pre": 1,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 121
+   "vis": 40,
+   "pre": 26,
+   "new30": 39,
+   "created30": 39,
+   "created7": 39,
+   "zips_empty": 96
   },
   {
    "area_id": "nv-las-vegas",
    "zips": 60,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 60
+   "vis": 47,
+   "pre": 20,
+   "new30": 47,
+   "created30": 47,
+   "created7": 47,
+   "zips_empty": 35
   },
   {
    "area_id": "va-arlington",
@@ -515,12 +515,12 @@
   {
    "area_id": "nm-albuquerque",
    "zips": 16,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 16
+   "vis": 10,
+   "pre": 4,
+   "new30": 10,
+   "created30": 10,
+   "created7": 10,
+   "zips_empty": 9
   },
   {
    "area_id": "mo-st-louis",
@@ -585,12 +585,12 @@
   {
    "area_id": "az-tucson",
    "zips": 36,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 36
+   "vis": 18,
+   "pre": 8,
+   "new30": 18,
+   "created30": 18,
+   "created7": 18,
+   "zips_empty": 26
   },
   {
    "area_id": "md-baltimore",
@@ -605,22 +605,22 @@
   {
    "area_id": "ut-salt-lake-city",
    "zips": 42,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 42
+   "vis": 6,
+   "pre": 1,
+   "new30": 6,
+   "created30": 6,
+   "created7": 6,
+   "zips_empty": 36
   },
   {
    "area_id": "nv-reno",
    "zips": 21,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 21
+   "vis": 15,
+   "pre": 6,
+   "new30": 15,
+   "created30": 15,
+   "created7": 15,
+   "zips_empty": 14
   },
   {
    "area_id": "ks-kansas-city-ks",

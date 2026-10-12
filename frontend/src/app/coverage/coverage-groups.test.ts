@@ -76,7 +76,10 @@ describe("coverage page state groups", () => {
     const group = { id: "XX", label: "Test", areaNames: ["Nowhere County", "Houston"] };
     assert.deepEqual(areasForState(group).map((candidate) => candidate.name), ["Houston"]);
     const empty = { id: "YY", label: "Empty", areaNames: ["Nowhere County"] };
-    assert.deepEqual(resolvedStateGroups([empty, group]).map((candidate) => candidate.id), ["XX"]);
+    assert.deepEqual(
+      resolvedStateGroups([empty, group]).map((candidate) => candidate.id).filter((id) => ["XX", "YY"].includes(id)),
+      ["XX"],
+    );
     assert.ok(!areasForState(group).some((candidate) => candidate.id === "ca-los-angeles-county"));
   });
 
@@ -218,6 +221,9 @@ describe("coverage areas from the 2026-10-06 review", () => {
 
 describe("expansion metros (Coming soon until 10 visible leads)", () => {
   const names = expansionAreas.map((metro: { name: string }) => metro.name);
+  // Metros whose committed geometry is already on the map (promoted at >= 10 visible leads).
+  const listedNames = new Set(coverageAreas.map((listed) => listed.name));
+  const promoted = expansionAreas.filter((metro: { name: string }) => listedNames.has(metro.name));
 
   it("configures every expansion market from the 2026-10-12 brief", () => {
     for (const name of [
@@ -248,27 +254,29 @@ describe("expansion metros (Coming soon until 10 visible leads)", () => {
 
   it("shows metros under the threshold only in Coming soon, never on the map", () => {
     const listedIds = new Set(coverageAreas.map((listed) => listed.id));
-    assert.equal(comingSoonMetros.length, expansionAreas.length);
+    assert.equal(comingSoonMetros.length, expansionAreas.length - promoted.length);
     for (const metro of comingSoonMetros) assert.ok(!listedIds.has(metro.id), metro.name);
-    assert.deepEqual(expansionAreaStates, {});
     const groups = comingSoonByState();
     assert.deepEqual(
       groups.map((group) => group.state),
-      ["MA", "DC", "MD", "VA", "PA", "AZ", "NV", "NM", "UT", "MI", "OH", "MO", "KS", "NC"],
+      ["MA", "DC", "MD", "VA", "PA", "UT", "MI", "OH", "MO", "KS", "NC"],
     );
     assert.deepEqual(
       groups.find((group) => group.state === "NC")?.metros.map((metro) => metro.name),
       ["Raleigh-Durham", "Charlotte"],
     );
     for (const group of resolvedStateGroups())
-      for (const name of group.areaNames) assert.ok(!names.includes(name), `${name} has a tab`);
+      for (const name of group.areaNames) assert.ok(
+        !names.includes(name) || promoted.some((metro: { name: string }) => metro.name === name),
+        `${name} has a tab while still Coming soon`,
+      );
   });
 
   it("counts every expansion metro by its allowlist in the status SQL", () => {
     const targets = countTargets(coverageAreas);
     const boston = targets.find((target: { id: string }) => target.id === "ma-boston");
     assert.equal(boston.zipPoints.length, 38);
-    assert.equal(targets.length, coverageAreas.length + expansionAreas.length);
+    assert.equal(targets.length, coverageAreas.length + expansionAreas.length - promoted.length);
     const rows = new Set(countsRows().map((row: { area_id: string }) => row.area_id));
     for (const target of targets) assert.ok(rows.has(target.id), `fixture row for ${target.id}`);
   });
@@ -282,7 +290,7 @@ describe("expansion metros (Coming soon until 10 visible leads)", () => {
     assert.equal(boston.status, "Expanding");
     assert.equal(boston.coverage, "Expanding coverage");
     assert.ok(!plan.comingSoon.some((config: { name: string }) => config.name === "Boston"));
-    assert.equal(plan.comingSoon.length, expansionAreas.length - 1);
+    assert.equal(plan.comingSoon.length, expansionAreas.length - promoted.length - 1);
 
     // Without counts, a promoted metro stays listed only if its geometry is committed.
     const committedBoston = { ...area("Chicago"), id: "ma-boston", name: "Boston", status: "Early" };

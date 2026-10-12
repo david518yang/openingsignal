@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-10-12T13:09:01.948Z",
+  "generatedAt": "2026-10-12T20:21:01.910Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -8007,6 +8007,745 @@
       ],
       "geoids": [
         "1751622"
+      ]
+    },
+    "az-phoenix": {
+      "label": "Phoenix",
+      "state": "AZ",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -113.335075,
+        32.505059,
+        -111.039905,
+        34.04817
+      ],
+      "mapboxBounds": [
+        [
+          -113.335075,
+          32.505059
+        ],
+        [
+          -111.039905,
+          34.04817
+        ]
+      ],
+      "geoids": [
+        "04013"
+      ]
+    },
+    "az-tucson": {
+      "label": "Tucson",
+      "state": "AZ",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -113.334105,
+        31.426061,
+        -110.447644,
+        32.514188
+      ],
+      "mapboxBounds": [
+        [
+          -113.334105,
+          31.426061
+        ],
+        [
+          -110.447644,
+          32.514188
+        ]
+      ],
+      "geoids": [
+        "04019"
+      ]
+    },
+    "nv-las-vegas": {
+      "label": "Las Vegas",
+      "state": "NV",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -115.896925,
+        35.001857,
+        -114.042819,
+        36.853662
+      ],
+      "mapboxBounds": [
+        [
+          -115.896925,
+          35.001857
+        ],
+        [
+          -114.042819,
+          36.853662
+        ]
+      ],
+      "geoids": [
+        "32003"
+      ]
+    },
+    "nv-reno": {
+      "label": "Reno",
+      "state": "NV",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -120.006473,
+        39.165509,
+        -119.170544,
+        41.997477
+      ],
+      "mapboxBounds": [
+        [
+          -120.006473,
+          39.165509
+        ],
+        [
+          -119.170544,
+          41.997477
+        ]
+      ],
+      "geoids": [
+        "32031"
+      ]
+    },
+    "nm-albuquerque": {
+      "label": "Albuquerque",
+      "state": "NM",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -107.197244,
+        34.869277,
+        -106.1497,
+        35.219459
+      ],
+      "mapboxBounds": [
+        [
+          -107.197244,
+          34.869277
+        ],
+        [
+          -106.1497,
+          35.219459
+        ]
+      ],
+      "geoids": [
+        "35001"
+      ]
+    },
+    "az-phoenix--phoenix": {
+      "label": "Phoenix",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -112.324065,
+        33.29026,
+        -111.925521,
+        33.918391
+      ],
+      "mapboxBounds": [
+        [
+          -112.324065,
+          33.29026
+        ],
+        [
+          -111.925521,
+          33.918391
+        ]
+      ],
+      "geoids": [
+        "0455000"
+      ]
+    },
+    "az-phoenix--mesa": {
+      "label": "Mesa",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -111.89454,
+        33.277383,
+        -111.580646,
+        33.512301
+      ],
+      "mapboxBounds": [
+        [
+          -111.89454,
+          33.277383
+        ],
+        [
+          -111.580646,
+          33.512301
+        ]
+      ],
+      "geoids": [
+        "0446000"
+      ]
+    },
+    "az-phoenix--scottsdale": {
+      "label": "Scottsdale",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -111.960976,
+        33.447629,
+        -111.755884,
+        33.90052
+      ],
+      "mapboxBounds": [
+        [
+          -111.960976,
+          33.447629
+        ],
+        [
+          -111.755884,
+          33.90052
+        ]
+      ],
+      "geoids": [
+        "0465000"
+      ]
+    },
+    "az-phoenix--glendale": {
+      "label": "Glendale",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -112.461553,
+        33.50778,
+        -112.151552,
+        33.697919
+      ],
+      "mapboxBounds": [
+        [
+          -112.461553,
+          33.50778
+        ],
+        [
+          -112.151552,
+          33.697919
+        ]
+      ],
+      "geoids": [
+        "0427820"
+      ]
+    },
+    "az-phoenix--chandler": {
+      "label": "Chandler",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -111.972258,
+        33.203996,
+        -111.75539,
+        33.361329
+      ],
+      "mapboxBounds": [
+        [
+          -111.972258,
+          33.203996
+        ],
+        [
+          -111.75539,
+          33.361329
+        ]
+      ],
+      "geoids": [
+        "0412000"
+      ]
+    },
+    "az-phoenix--tempe": {
+      "label": "Tempe",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -111.9786,
+        33.320039,
+        -111.877226,
+        33.464602
+      ],
+      "mapboxBounds": [
+        [
+          -111.9786,
+          33.320039
+        ],
+        [
+          -111.877226,
+          33.464602
+        ]
+      ],
+      "geoids": [
+        "0473000"
+      ]
+    },
+    "az-phoenix--gilbert": {
+      "label": "Gilbert",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -111.842194,
+        33.204638,
+        -111.685633,
+        33.385831
+      ],
+      "mapboxBounds": [
+        [
+          -111.842194,
+          33.204638
+        ],
+        [
+          -111.685633,
+          33.385831
+        ]
+      ],
+      "geoids": [
+        "0427400"
+      ]
+    },
+    "az-phoenix--peoria": {
+      "label": "Peoria",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -112.447099,
+        33.550728,
+        -112.202562,
+        33.957137
+      ],
+      "mapboxBounds": [
+        [
+          -112.447099,
+          33.550728
+        ],
+        [
+          -112.202562,
+          33.957137
+        ]
+      ],
+      "geoids": [
+        "0454050"
+      ]
+    },
+    "az-phoenix--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -112.7745,
+        32.9529,
+        -112.2725,
+        33.6996
+      ],
+      "mapboxBounds": [
+        [
+          -112.7745,
+          32.9529
+        ],
+        [
+          -112.2725,
+          33.6996
+        ]
+      ],
+      "geoids": [
+        "85379",
+        "85388",
+        "85375",
+        "85338",
+        "85326",
+        "85395",
+        "85323",
+        "85374",
+        "85396"
+      ]
+    },
+    "az-tucson--tucson": {
+      "label": "Tucson",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.058797,
+        31.990506,
+        -110.706208,
+        32.320911
+      ],
+      "mapboxBounds": [
+        [
+          -111.058797,
+          31.990506
+        ],
+        [
+          -110.706208,
+          32.320911
+        ]
+      ],
+      "geoids": [
+        "0477000"
+      ]
+    },
+    "az-tucson--oro-valley": {
+      "label": "Oro Valley",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.030121,
+        32.336861,
+        -110.927455,
+        32.48195
+      ],
+      "mapboxBounds": [
+        [
+          -111.030121,
+          32.336861
+        ],
+        [
+          -110.927455,
+          32.48195
+        ]
+      ],
+      "geoids": [
+        "0451600"
+      ]
+    },
+    "az-tucson--marana": {
+      "label": "Marana",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.304238,
+        32.308632,
+        -111.029313,
+        32.511378
+      ],
+      "mapboxBounds": [
+        [
+          -111.304238,
+          32.308632
+        ],
+        [
+          -111.029313,
+          32.511378
+        ]
+      ],
+      "geoids": [
+        "0444270"
+      ]
+    },
+    "az-tucson--sahuarita": {
+      "label": "Sahuarita",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.012314,
+        31.856074,
+        -110.925961,
+        32.001507
+      ],
+      "mapboxBounds": [
+        [
+          -111.012314,
+          31.856074
+        ],
+        [
+          -110.925961,
+          32.001507
+        ]
+      ],
+      "geoids": [
+        "0462140"
+      ]
+    },
+    "az-tucson--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.6053,
+        31.6766,
+        -110.995,
+        32.2271
+      ],
+      "mapboxBounds": [
+        [
+          -111.6053,
+          31.6766
+        ],
+        [
+          -110.995,
+          32.2271
+        ]
+      ],
+      "geoids": [
+        "85735",
+        "85736",
+        "85757",
+        "85622"
+      ]
+    },
+    "nv-las-vegas--las-vegas": {
+      "label": "Las Vegas",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.406575,
+        36.129554,
+        -115.062164,
+        36.401481
+      ],
+      "mapboxBounds": [
+        [
+          -115.406575,
+          36.129554
+        ],
+        [
+          -115.062164,
+          36.401481
+        ]
+      ],
+      "geoids": [
+        "3240000"
+      ]
+    },
+    "nv-las-vegas--north-las-vegas": {
+      "label": "North Las Vegas",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.212211,
+        36.184834,
+        -114.89279,
+        36.435247
+      ],
+      "mapboxBounds": [
+        [
+          -115.212211,
+          36.184834
+        ],
+        [
+          -114.89279,
+          36.435247
+        ]
+      ],
+      "geoids": [
+        "3251800"
+      ]
+    },
+    "nv-las-vegas--henderson": {
+      "label": "Henderson",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.212496,
+        35.897011,
+        -114.902353,
+        36.130308
+      ],
+      "mapboxBounds": [
+        [
+          -115.212496,
+          35.897011
+        ],
+        [
+          -114.902353,
+          36.130308
+        ]
+      ],
+      "geoids": [
+        "3231900"
+      ]
+    },
+    "nv-las-vegas--paradise": {
+      "label": "Paradise",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.208162,
+        36.013238,
+        -115.060066,
+        36.131765
+      ],
+      "mapboxBounds": [
+        [
+          -115.208162,
+          36.013238
+        ],
+        [
+          -115.060066,
+          36.131765
+        ]
+      ],
+      "geoids": [
+        "3254600"
+      ]
+    },
+    "nv-las-vegas--spring-valley": {
+      "label": "Spring Valley",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.315768,
+        36.027837,
+        -115.207832,
+        36.144603
+      ],
+      "mapboxBounds": [
+        [
+          -115.315768,
+          36.027837
+        ],
+        [
+          -115.207832,
+          36.144603
+        ]
+      ],
+      "geoids": [
+        "3268585"
+      ]
+    },
+    "nv-las-vegas--enterprise": {
+      "label": "Enterprise",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.315962,
+        35.953354,
+        -115.118778,
+        36.071747
+      ],
+      "mapboxBounds": [
+        [
+          -115.315962,
+          35.953354
+        ],
+        [
+          -115.118778,
+          36.071747
+        ]
+      ],
+      "geoids": [
+        "3223770"
+      ]
+    },
+    "nv-reno--reno": {
+      "label": "Reno",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-reno",
+      "bbox": [
+        -120.002317,
+        39.379448,
+        -119.691124,
+        39.722948
+      ],
+      "mapboxBounds": [
+        [
+          -120.002317,
+          39.379448
+        ],
+        [
+          -119.691124,
+          39.722948
+        ]
+      ],
+      "geoids": [
+        "3260600"
+      ]
+    },
+    "nv-reno--sparks": {
+      "label": "Sparks",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-reno",
+      "bbox": [
+        -119.780815,
+        39.511918,
+        -119.649697,
+        39.650555
+      ],
+      "mapboxBounds": [
+        [
+          -119.780815,
+          39.511918
+        ],
+        [
+          -119.649697,
+          39.650555
+        ]
+      ],
+      "geoids": [
+        "3268400"
+      ]
+    },
+    "nv-reno--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-reno",
+      "bbox": [
+        -120.0065,
+        39.1655,
+        -119.1706,
+        40.2454
+      ],
+      "mapboxBounds": [
+        [
+          -120.0065,
+          39.1655
+        ],
+        [
+          -119.1706,
+          40.2454
+        ]
+      ],
+      "geoids": [
+        "89442",
+        "89451",
+        "89402",
+        "89510"
+      ]
+    },
+    "nm-albuquerque--albuquerque": {
+      "label": "Albuquerque",
+      "state": "NM",
+      "level": "territory",
+      "parentId": "nm-albuquerque",
+      "bbox": [
+        -106.872784,
+        34.946786,
+        -106.471184,
+        35.217979
+      ],
+      "mapboxBounds": [
+        [
+          -106.872784,
+          34.946786
+        ],
+        [
+          -106.471184,
+          35.217979
+        ]
+      ],
+      "geoids": [
+        "3502000"
       ]
     }
   }
