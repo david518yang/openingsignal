@@ -2106,7 +2106,8 @@ export function compactBoundaryFeature(feature) {
 // Expansion metros (coverage-expansion-metros.mjs) are listed only once their
 // counts earn a label. Without --counts, a metro stays listed if it already
 // has committed geometry (it was promoted by an earlier counted run) and
-// otherwise stays under "Coming soon".
+// otherwise stays under "Coming soon". A metro flagged `alwaysListed` is
+// listed as Early even under the threshold.
 // ---------------------------------------------------------------------------
 const STATUS_RANK = { Early: 0, Expanding: 1, Live: 2 };
 
@@ -2181,6 +2182,9 @@ export function planCoverageAreas({
     const counts = countsFor(rowsById, config);
     const earned = earnedStatus(counts);
     if (earned) listed.push(withStatus(config, earned, counts));
+    // `alwaysListed`: a metro David asked to show as covered before it reaches
+    // the threshold; it stays on the map labelled Early.
+    else if (config.alwaysListed) listed.push(withStatus(config, "Early", counts));
     else comingSoon.push({ ...config, counts });
   }
 

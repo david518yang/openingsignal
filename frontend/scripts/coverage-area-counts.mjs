@@ -41,6 +41,10 @@ export function earnedStatus({ vis, new30, created30 }) {
   return null;
 }
 
+// Held on the map as Early below the 10-lead bar by explicit decision
+// (alwaysListed in coverage-expansion-metros.mjs).
+const ALWAYS_LISTED_EARLY = new Set(["ma-boston"]);
+
 export function checkAreaStatuses(areas, rows) {
   const byId = new Map(rows.map((row) => [row.area_id, row]));
   return areas.map((area) => {
@@ -51,7 +55,10 @@ export function checkAreaStatuses(areas, rows) {
       created30: Number(row?.created30 ?? 0),
     };
     const earned = earnedStatus(counts);
-    const ok = earned !== null && STATUS_RANK[area.status] <= STATUS_RANK[earned];
+    const ok =
+      earned !== null
+        ? STATUS_RANK[area.status] <= STATUS_RANK[earned]
+        : ALWAYS_LISTED_EARLY.has(area.id) && area.status === "Early";
     return { id: area.id, name: area.name, status: area.status, earned, ok, ...counts };
   });
 }
