@@ -1,7 +1,11 @@
 import {
+  comingSoonMetros,
   coverageAreas,
+  expansionAreaStates,
+  type ComingSoonMetro,
   type CoverageArea,
   type CoverageStatus,
+  type ExpansionAreaState,
 } from "@/components/landing/coverage-data";
 
 export type StateGroup = {
@@ -59,7 +63,7 @@ export const stateGroups: StateGroup[] = [
     label: "New York",
     areaNames: ["New York City", "Long Island & Hudson Valley", "Upstate New York"],
   },
-  { id: "IL", label: "Illinois", areaNames: ["Chicago"] },
+  { id: "IL", label: "Illinois", areaNames: ["Chicago", "Chicago Suburbs"] },
   { id: "GA", label: "Georgia", areaNames: ["Atlanta"] },
   {
     id: "CO",
@@ -85,7 +89,7 @@ export const stateMetroLines: Record<string, string> = {
   TX: "Dallas, Fort Worth, Houston, Austin, San Antonio",
   FL: "Miami, Fort Lauderdale, Palm Beach, Tampa Bay, Orlando",
   NY: "NYC, Long Island, Upstate",
-  IL: "Chicago, DuPage",
+  IL: "Chicago, Evanston, Oak Park, Naperville",
   GA: "Atlanta",
   CO: "Denver, Colorado Springs, Boulder, Fort Collins",
   WA: "Seattle",
@@ -129,14 +133,75 @@ export function areasForState(
     .filter((area): area is CoverageArea => Boolean(area));
 }
 
+/**
+ * Expansion metros (scripts/coverage-expansion-metros.mjs) that the generator
+ * promoted onto the map join their state's tab, or get a new tab after the
+ * core states. Nothing here is hand-maintained: promotion happens when
+ * production counts cross the listing threshold at generation time.
+ */
+export function withExpansionAreas(
+  groups: readonly StateGroup[] = stateGroups,
+  areas: readonly CoverageArea[] = coverageAreas,
+  expansionStates: Readonly<Record<string, ExpansionAreaState>> = expansionAreaStates,
+): StateGroup[] {
+  const merged = groups.map((group) => ({ ...group, areaNames: [...group.areaNames] }));
+  for (const area of areas) {
+    const state = expansionStates[area.name];
+    if (!state) continue;
+    let group = merged.find((candidate) => candidate.id === state.state);
+    if (!group) {
+      group = { id: state.state, label: state.stateLabel, areaNames: [] };
+      merged.push(group);
+    }
+    if (!group.areaNames.includes(area.name)) group.areaNames.push(area.name);
+  }
+  return merged;
+}
+
 /** State tabs that resolve to at least one area; empty states are hidden. */
 export function resolvedStateGroups(
   groups: readonly StateGroup[] = stateGroups,
   areas: readonly CoverageArea[] = coverageAreas,
+  expansionStates: Readonly<Record<string, ExpansionAreaState>> = expansionAreaStates,
 ): StateGroup[] {
-  return groups.filter((group) => areasForState(group, areas).length > 0);
+  return withExpansionAreas(groups, areas, expansionStates).filter(
+    (group) => areasForState(group, areas).length > 0,
+  );
 }
 
+export type ComingSoonState = {
+  state: string;
+  stateLabel: string;
+  metros: ComingSoonMetro[];
+};
+
+/**
+ * "Coming soon" markets grouped by state, in config order. These are named
+ * only: no map tile, no ZIPs, no status badge, so they never read as coverage.
+ */
+export function comingSoonByState(
+  metros: readonly ComingSoonMetro[] = comingSoonMetros,
+  areas: readonly CoverageArea[] = coverageAreas,
+): ComingSoonState[] {
+  const listed = new Set(areas.map((area) => area.id));
+  const groups: ComingSoonState[] = [];
+  for (const metro of metros) {
+    if (listed.has(metro.id)) continue;
+    let group = groups.find((candidate) => candidate.state === metro.state);
+    if (!group) {
+      group = { state: metro.state, stateLabel: metro.stateLabel, metros: [] };
+      groups.push(group);
+    }
+    group.metros.push(metro);
+  }
+  return groups;
+}
+
+/** Promoted expansion metros are appended to the state's static line. */
 export function metroLine(group: StateGroup) {
-  return stateMetroLines[group.id] ?? group.areaNames.join(", ");
+  const base = stateMetroLines[group.id];
+  if (!base) return group.areaNames.join(", ");
+  const core = stateGroups.find((candidate) => candidate.id === group.id)?.areaNames ?? [];
+  const promoted = group.areaNames.filter((name) => !core.includes(name));
+  return promoted.length ? `${base}, ${promoted.join(", ")}` : base;
 }

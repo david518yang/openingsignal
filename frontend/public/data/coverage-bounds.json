@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-10-06T15:18:43.541Z",
+  "generatedAt": "2026-10-12T13:09:01.948Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -363,29 +363,28 @@
       ]
     },
     "il-cook-county": {
-      "label": "Cook / DuPage",
+      "label": "City of Chicago",
       "state": "IL",
       "level": "coverage",
       "parentId": null,
       "bbox": [
-        -88.263641,
-        41.469705,
-        -87.111162,
-        42.154292
+        -87.940097,
+        41.644286,
+        -87.523661,
+        42.023135
       ],
       "mapboxBounds": [
         [
-          -88.263641,
-          41.469705
+          -87.940097,
+          41.644286
         ],
         [
-          -87.111162,
-          42.154292
+          -87.523661,
+          42.023135
         ]
       ],
       "geoids": [
-        "17031",
-        "17043"
+        "1714000"
       ]
     },
     "ga-fulton-dekalb": {
@@ -4829,206 +4828,6 @@
         "0647710"
       ]
     },
-    "il-cook-county--chicago": {
-      "label": "Chicago",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -87.940097,
-        41.644286,
-        -87.523661,
-        42.023135
-      ],
-      "mapboxBounds": [
-        [
-          -87.940097,
-          41.644286
-        ],
-        [
-          -87.523661,
-          42.023135
-        ]
-      ],
-      "geoids": [
-        "1714000"
-      ]
-    },
-    "il-cook-county--evanston": {
-      "label": "Evanston",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -87.732456,
-        42.019134,
-        -87.66507,
-        42.071732
-      ],
-      "mapboxBounds": [
-        [
-          -87.732456,
-          42.019134
-        ],
-        [
-          -87.66507,
-          42.071732
-        ]
-      ],
-      "geoids": [
-        "1724582"
-      ]
-    },
-    "il-cook-county--oak-park": {
-      "label": "Oak Park",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -87.805748,
-        41.864977,
-        -87.774139,
-        41.909254
-      ],
-      "mapboxBounds": [
-        [
-          -87.805748,
-          41.864977
-        ],
-        [
-          -87.774139,
-          41.909254
-        ]
-      ],
-      "geoids": [
-        "1754885"
-      ]
-    },
-    "il-cook-county--skokie": {
-      "label": "Skokie",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -87.780882,
-        42.003325,
-        -87.708661,
-        42.06504
-      ],
-      "mapboxBounds": [
-        [
-          -87.780882,
-          42.003325
-        ],
-        [
-          -87.708661,
-          42.06504
-        ]
-      ],
-      "geoids": [
-        "1770122"
-      ]
-    },
-    "il-cook-county--cicero": {
-      "label": "Cicero",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -87.779048,
-        41.821525,
-        -87.738654,
-        41.86596
-      ],
-      "mapboxBounds": [
-        [
-          -87.779048,
-          41.821525
-        ],
-        [
-          -87.738654,
-          41.86596
-        ]
-      ],
-      "geoids": [
-        "1714351"
-      ]
-    },
-    "il-cook-county--elmhurst": {
-      "label": "Elmhurst",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -87.969181,
-        41.85865,
-        -87.9184,
-        41.931573
-      ],
-      "mapboxBounds": [
-        [
-          -87.969181,
-          41.85865
-        ],
-        [
-          -87.9184,
-          41.931573
-        ]
-      ],
-      "geoids": [
-        "1723620"
-      ]
-    },
-    "il-cook-county--lombard": {
-      "label": "Lombard",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -88.051044,
-        41.831422,
-        -87.98701,
-        41.915062
-      ],
-      "mapboxBounds": [
-        [
-          -88.051044,
-          41.831422
-        ],
-        [
-          -87.98701,
-          41.915062
-        ]
-      ],
-      "geoids": [
-        "1744407"
-      ]
-    },
-    "il-cook-county--naperville": {
-      "label": "Naperville",
-      "state": "IL",
-      "level": "territory",
-      "parentId": "il-cook-county",
-      "bbox": [
-        -88.235347,
-        41.666244,
-        -88.088513,
-        41.821871
-      ],
-      "mapboxBounds": [
-        [
-          -88.235347,
-          41.666244
-        ],
-        [
-          -88.088513,
-          41.821871
-        ]
-      ],
-      "geoids": [
-        "1751622"
-      ]
-    },
     "ga-fulton-dekalb--atlanta": {
       "label": "Atlanta",
       "state": "GA",
@@ -7977,6 +7776,237 @@
       ],
       "geoids": [
         "36087"
+      ]
+    },
+    "il-chicago-suburbs": {
+      "label": "Cook / DuPage suburbs",
+      "state": "IL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -88.235347,
+        41.666244,
+        -87.66507,
+        42.071732
+      ],
+      "mapboxBounds": [
+        [
+          -88.235347,
+          41.666244
+        ],
+        [
+          -87.66507,
+          42.071732
+        ]
+      ],
+      "geoids": [
+        "1724582",
+        "1754885",
+        "1770122",
+        "1714351",
+        "1723620",
+        "1744407",
+        "1751622"
+      ]
+    },
+    "il-cook-county--chicago": {
+      "label": "Chicago",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-cook-county",
+      "bbox": [
+        -87.940097,
+        41.644286,
+        -87.523661,
+        42.023135
+      ],
+      "mapboxBounds": [
+        [
+          -87.940097,
+          41.644286
+        ],
+        [
+          -87.523661,
+          42.023135
+        ]
+      ],
+      "geoids": [
+        "1714000"
+      ]
+    },
+    "il-chicago-suburbs--evanston": {
+      "label": "Evanston",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-chicago-suburbs",
+      "bbox": [
+        -87.732456,
+        42.019134,
+        -87.66507,
+        42.071732
+      ],
+      "mapboxBounds": [
+        [
+          -87.732456,
+          42.019134
+        ],
+        [
+          -87.66507,
+          42.071732
+        ]
+      ],
+      "geoids": [
+        "1724582"
+      ]
+    },
+    "il-chicago-suburbs--oak-park": {
+      "label": "Oak Park",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-chicago-suburbs",
+      "bbox": [
+        -87.805748,
+        41.864977,
+        -87.774139,
+        41.909254
+      ],
+      "mapboxBounds": [
+        [
+          -87.805748,
+          41.864977
+        ],
+        [
+          -87.774139,
+          41.909254
+        ]
+      ],
+      "geoids": [
+        "1754885"
+      ]
+    },
+    "il-chicago-suburbs--skokie": {
+      "label": "Skokie",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-chicago-suburbs",
+      "bbox": [
+        -87.780882,
+        42.003325,
+        -87.708661,
+        42.06504
+      ],
+      "mapboxBounds": [
+        [
+          -87.780882,
+          42.003325
+        ],
+        [
+          -87.708661,
+          42.06504
+        ]
+      ],
+      "geoids": [
+        "1770122"
+      ]
+    },
+    "il-chicago-suburbs--cicero": {
+      "label": "Cicero",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-chicago-suburbs",
+      "bbox": [
+        -87.779048,
+        41.821525,
+        -87.738654,
+        41.86596
+      ],
+      "mapboxBounds": [
+        [
+          -87.779048,
+          41.821525
+        ],
+        [
+          -87.738654,
+          41.86596
+        ]
+      ],
+      "geoids": [
+        "1714351"
+      ]
+    },
+    "il-chicago-suburbs--elmhurst": {
+      "label": "Elmhurst",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-chicago-suburbs",
+      "bbox": [
+        -87.969181,
+        41.85865,
+        -87.9184,
+        41.931573
+      ],
+      "mapboxBounds": [
+        [
+          -87.969181,
+          41.85865
+        ],
+        [
+          -87.9184,
+          41.931573
+        ]
+      ],
+      "geoids": [
+        "1723620"
+      ]
+    },
+    "il-chicago-suburbs--lombard": {
+      "label": "Lombard",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-chicago-suburbs",
+      "bbox": [
+        -88.051044,
+        41.831422,
+        -87.98701,
+        41.915062
+      ],
+      "mapboxBounds": [
+        [
+          -88.051044,
+          41.831422
+        ],
+        [
+          -87.98701,
+          41.915062
+        ]
+      ],
+      "geoids": [
+        "1744407"
+      ]
+    },
+    "il-chicago-suburbs--naperville": {
+      "label": "Naperville",
+      "state": "IL",
+      "level": "territory",
+      "parentId": "il-chicago-suburbs",
+      "bbox": [
+        -88.235347,
+        41.666244,
+        -88.088513,
+        41.821871
+      ],
+      "mapboxBounds": [
+        [
+          -88.235347,
+          41.666244
+        ],
+        [
+          -88.088513,
+          41.821871
+        ]
+      ],
+      "geoids": [
+        "1751622"
       ]
     }
   }
