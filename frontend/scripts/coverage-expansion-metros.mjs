@@ -64,6 +64,7 @@ function metro({ key, stateLabel, ...rest }) {
 export const expansionAreas = [
   metro({
     key: "boston",
+    alwaysListed: true,
     name: "Boston",
     market: "Boston / Cambridge",
     state: "MA",
