@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-10-12T20:21:01.910Z",
+  "generatedAt": "2026-10-12T20:46:20.025Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -8746,6 +8746,478 @@
       ],
       "geoids": [
         "3502000"
+      ]
+    },
+    "ma-boston": {
+      "label": "Boston",
+      "state": "MA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -71.191247,
+        42.227911,
+        -70.748802,
+        42.404259
+      ],
+      "mapboxBounds": [
+        [
+          -71.191247,
+          42.227911
+        ],
+        [
+          -70.748802,
+          42.404259
+        ]
+      ],
+      "geoids": [
+        "2507000",
+        "2511000"
+      ]
+    },
+    "dc-washington-dc": {
+      "label": "Washington, DC",
+      "state": "DC",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -77.119759,
+        38.791645,
+        -76.909393,
+        38.995845
+      ],
+      "mapboxBounds": [
+        [
+          -77.119759,
+          38.791645
+        ],
+        [
+          -76.909393,
+          38.995845
+        ]
+      ],
+      "geoids": [
+        "11001"
+      ]
+    },
+    "md-baltimore": {
+      "label": "Baltimore",
+      "state": "MD",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -76.711519,
+        39.197207,
+        -76.529453,
+        39.372206
+      ],
+      "mapboxBounds": [
+        [
+          -76.711519,
+          39.197207
+        ],
+        [
+          -76.529453,
+          39.372206
+        ]
+      ],
+      "geoids": [
+        "24510"
+      ]
+    },
+    "md-dc-maryland-suburbs": {
+      "label": "DC Maryland Suburbs",
+      "state": "MD",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -77.52768,
+        38.535372,
+        -76.669515,
+        39.353502
+      ],
+      "mapboxBounds": [
+        [
+          -77.52768,
+          38.535372
+        ],
+        [
+          -76.669515,
+          39.353502
+        ]
+      ],
+      "geoids": [
+        "24031",
+        "24033"
+      ]
+    },
+    "pa-philadelphia": {
+      "label": "Philadelphia",
+      "state": "PA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -75.280266,
+        39.867464,
+        -74.955763,
+        40.137992
+      ],
+      "mapboxBounds": [
+        [
+          -75.280266,
+          39.867464
+        ],
+        [
+          -74.955763,
+          40.137992
+        ]
+      ],
+      "geoids": [
+        "42101"
+      ]
+    },
+    "ma-boston--boston": {
+      "label": "Boston",
+      "state": "MA",
+      "level": "territory",
+      "parentId": "ma-boston",
+      "bbox": [
+        -71.191247,
+        42.227911,
+        -70.748802,
+        42.40082
+      ],
+      "mapboxBounds": [
+        [
+          -71.191247,
+          42.227911
+        ],
+        [
+          -70.748802,
+          42.40082
+        ]
+      ],
+      "geoids": [
+        "2507000"
+      ]
+    },
+    "ma-boston--cambridge": {
+      "label": "Cambridge",
+      "state": "MA",
+      "level": "territory",
+      "parentId": "ma-boston",
+      "bbox": [
+        -71.160398,
+        42.352403,
+        -71.063984,
+        42.404259
+      ],
+      "mapboxBounds": [
+        [
+          -71.160398,
+          42.352403
+        ],
+        [
+          -71.063984,
+          42.404259
+        ]
+      ],
+      "geoids": [
+        "2511000"
+      ]
+    },
+    "dc-washington-dc--washington": {
+      "label": "Washington",
+      "state": "DC",
+      "level": "territory",
+      "parentId": "dc-washington-dc",
+      "bbox": [
+        -77.119759,
+        38.791645,
+        -76.909393,
+        38.995845
+      ],
+      "mapboxBounds": [
+        [
+          -77.119759,
+          38.791645
+        ],
+        [
+          -76.909393,
+          38.995845
+        ]
+      ],
+      "geoids": [
+        "1150000"
+      ]
+    },
+    "md-baltimore--baltimore": {
+      "label": "Baltimore",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-baltimore",
+      "bbox": [
+        -76.711519,
+        39.197207,
+        -76.529453,
+        39.372206
+      ],
+      "mapboxBounds": [
+        [
+          -76.711519,
+          39.197207
+        ],
+        [
+          -76.529453,
+          39.372206
+        ]
+      ],
+      "geoids": [
+        "2404000"
+      ]
+    },
+    "md-dc-maryland-suburbs--bethesda": {
+      "label": "Bethesda",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-dc-maryland-suburbs",
+      "bbox": [
+        -77.158612,
+        38.940228,
+        -77.078312,
+        39.022463
+      ],
+      "mapboxBounds": [
+        [
+          -77.158612,
+          38.940228
+        ],
+        [
+          -77.078312,
+          39.022463
+        ]
+      ],
+      "geoids": [
+        "2407125"
+      ]
+    },
+    "md-dc-maryland-suburbs--silver-spring": {
+      "label": "Silver Spring",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-dc-maryland-suburbs",
+      "bbox": [
+        -77.063864,
+        38.979873,
+        -76.971892,
+        39.01978
+      ],
+      "mapboxBounds": [
+        [
+          -77.063864,
+          38.979873
+        ],
+        [
+          -76.971892,
+          39.01978
+        ]
+      ],
+      "geoids": [
+        "2472450"
+      ]
+    },
+    "md-dc-maryland-suburbs--rockville": {
+      "label": "Rockville",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-dc-maryland-suburbs",
+      "bbox": [
+        -77.200228,
+        39.053271,
+        -77.107808,
+        39.121393
+      ],
+      "mapboxBounds": [
+        [
+          -77.200228,
+          39.053271
+        ],
+        [
+          -77.107808,
+          39.121393
+        ]
+      ],
+      "geoids": [
+        "2467675"
+      ]
+    },
+    "md-dc-maryland-suburbs--gaithersburg": {
+      "label": "Gaithersburg",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-dc-maryland-suburbs",
+      "bbox": [
+        -77.258271,
+        39.102698,
+        -77.171132,
+        39.1683
+      ],
+      "mapboxBounds": [
+        [
+          -77.258271,
+          39.102698
+        ],
+        [
+          -77.171132,
+          39.1683
+        ]
+      ],
+      "geoids": [
+        "2431175"
+      ]
+    },
+    "md-dc-maryland-suburbs--college-park": {
+      "label": "College Park",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-dc-maryland-suburbs",
+      "bbox": [
+        -76.965351,
+        38.970667,
+        -76.909014,
+        39.024935
+      ],
+      "mapboxBounds": [
+        [
+          -76.965351,
+          38.970667
+        ],
+        [
+          -76.909014,
+          39.024935
+        ]
+      ],
+      "geoids": [
+        "2418750"
+      ]
+    },
+    "md-dc-maryland-suburbs--hyattsville": {
+      "label": "Hyattsville",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-dc-maryland-suburbs",
+      "bbox": [
+        -76.9747,
+        38.943846,
+        -76.937038,
+        38.985158
+      ],
+      "mapboxBounds": [
+        [
+          -76.9747,
+          38.943846
+        ],
+        [
+          -76.937038,
+          38.985158
+        ]
+      ],
+      "geoids": [
+        "2441250"
+      ]
+    },
+    "md-dc-maryland-suburbs--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "MD",
+      "level": "territory",
+      "parentId": "md-dc-maryland-suburbs",
+      "bbox": [
+        -77.5277,
+        38.5359,
+        -76.67,
+        39.3314
+      ],
+      "mapboxBounds": [
+        [
+          -77.5277,
+          38.5359
+        ],
+        [
+          -76.67,
+          39.3314
+        ]
+      ],
+      "geoids": [
+        "20876",
+        "20860",
+        "20747",
+        "20772",
+        "20707",
+        "20774",
+        "20871",
+        "20708",
+        "20715",
+        "20785",
+        "20905",
+        "20862",
+        "20748",
+        "20716",
+        "20720",
+        "20746",
+        "20842",
+        "20866",
+        "20906",
+        "20882",
+        "20607",
+        "20841",
+        "20735",
+        "20762",
+        "20769",
+        "20743",
+        "20904",
+        "20902",
+        "20868",
+        "20744",
+        "20721",
+        "20706",
+        "20613",
+        "20833",
+        "20861",
+        "20745",
+        "20839",
+        "20838",
+        "20784",
+        "20872",
+        "20608",
+        "20896",
+        "20874",
+        "20837",
+        "20832",
+        "20623"
+      ]
+    },
+    "pa-philadelphia--philadelphia": {
+      "label": "Philadelphia",
+      "state": "PA",
+      "level": "territory",
+      "parentId": "pa-philadelphia",
+      "bbox": [
+        -75.280266,
+        39.867464,
+        -74.955763,
+        40.137992
+      ],
+      "mapboxBounds": [
+        [
+          -75.280266,
+          39.867464
+        ],
+        [
+          -74.955763,
+          40.137992
+        ]
+      ],
+      "geoids": [
+        "4260000"
       ]
     }
   }

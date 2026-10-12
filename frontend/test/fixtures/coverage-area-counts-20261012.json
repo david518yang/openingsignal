@@ -1,5 +1,5 @@
 {
- "source": "restaurants_prod WHERE display_eligible, counted inside each area page ZIPs (listed areas) or backend territory ZIP allowlist (expansion metros); scripts/coverage-area-counts.mjs --sql, run read-only via Supabase MCP; il-cook-county / il-chicago-suburbs re-counted after the 2026-10-12 Chicago city/suburbs split; az/nv/nm/ut metros re-counted after the 2026-10-12 Southwest ingest",
+ "source": "restaurants_prod WHERE display_eligible, counted inside each area page ZIPs (listed areas) or backend territory ZIP allowlist (expansion metros); scripts/coverage-area-counts.mjs --sql, run read-only via Supabase MCP; il-cook-county / il-chicago-suburbs re-counted after the 2026-10-12 Chicago city/suburbs split; az/nv/nm/ut metros re-counted after the 2026-10-12 Southwest ingest; ma/dc/md/va/pa metros re-counted after the 2026-10-12 Boston, Philadelphia, DC and Baltimore ingest",
  "queried_at": "2026-10-12",
  "rows": [
   {
@@ -463,16 +463,6 @@
    "zips_empty": 57
   },
   {
-   "area_id": "ma-boston",
-   "zips": 38,
-   "vis": 1,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 37
-  },
-  {
    "area_id": "oh-cleveland",
    "zips": 52,
    "vis": 1,
@@ -503,16 +493,6 @@
    "zips_empty": 35
   },
   {
-   "area_id": "va-arlington",
-   "zips": 10,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 10
-  },
-  {
    "area_id": "nm-albuquerque",
    "zips": 16,
    "vis": 10,
@@ -533,16 +513,6 @@
    "zips_empty": 127
   },
   {
-   "area_id": "pa-philadelphia",
-   "zips": 47,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 47
-  },
-  {
    "area_id": "mo-kansas-city",
    "zips": 126,
    "vis": 0,
@@ -551,16 +521,6 @@
    "created30": 0,
    "created7": 0,
    "zips_empty": 126
-  },
-  {
-   "area_id": "dc-washington-dc",
-   "zips": 27,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 27
   },
   {
    "area_id": "mi-detroit-metro",
@@ -573,16 +533,6 @@
    "zips_empty": 173
   },
   {
-   "area_id": "md-dc-maryland-suburbs",
-   "zips": 79,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 79
-  },
-  {
    "area_id": "az-tucson",
    "zips": 36,
    "vis": 18,
@@ -591,16 +541,6 @@
    "created30": 18,
    "created7": 18,
    "zips_empty": 26
-  },
-  {
-   "area_id": "md-baltimore",
-   "zips": 30,
-   "vis": 0,
-   "pre": 0,
-   "new30": 0,
-   "created30": 0,
-   "created7": 0,
-   "zips_empty": 30
   },
   {
    "area_id": "ut-salt-lake-city",
@@ -631,6 +571,66 @@
    "created30": 0,
    "created7": 0,
    "zips_empty": 58
+  },
+  {
+   "area_id": "ma-boston",
+   "zips": 38,
+   "vis": 52,
+   "pre": 30,
+   "new30": 51,
+   "created30": 51,
+   "created7": 51,
+   "zips_empty": 15
+  },
+  {
+   "area_id": "dc-washington-dc",
+   "zips": 27,
+   "vis": 39,
+   "pre": 24,
+   "new30": 39,
+   "created30": 39,
+   "created7": 39,
+   "zips_empty": 14
+  },
+  {
+   "area_id": "pa-philadelphia",
+   "zips": 47,
+   "vis": 35,
+   "pre": 26,
+   "new30": 35,
+   "created30": 35,
+   "created7": 35,
+   "zips_empty": 34
+  },
+  {
+   "area_id": "md-baltimore",
+   "zips": 30,
+   "vis": 26,
+   "pre": 15,
+   "new30": 26,
+   "created30": 26,
+   "created7": 26,
+   "zips_empty": 20
+  },
+  {
+   "area_id": "md-dc-maryland-suburbs",
+   "zips": 79,
+   "vis": 17,
+   "pre": 14,
+   "new30": 17,
+   "created30": 17,
+   "created7": 17,
+   "zips_empty": 64
+  },
+  {
+   "area_id": "va-arlington",
+   "zips": 10,
+   "vis": 2,
+   "pre": 1,
+   "new30": 2,
+   "created30": 2,
+   "created7": 2,
+   "zips_empty": 9
   }
  ]
 }
