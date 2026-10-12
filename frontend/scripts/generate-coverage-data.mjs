@@ -43,6 +43,7 @@ const stateAbbrByFips = {
   "17": "il",
   "21": "ky",
   "22": "la",
+  "25": "ma",
   "36": "ny",
   "39": "oh",
   "38": "nd",
@@ -66,6 +67,7 @@ const zipPrefixRangesByStateFips = {
   "18": [["460", "479"]],
   "21": [["400", "427"]],
   "22": [["700", "714"]],
+  "25": [["010", "027"]],
   "36": [["005", "005"], ["063", "063"], ["100", "149"]],
   "38": [["580", "588"]],
   "39": [["430", "459"]],
@@ -625,6 +627,37 @@ export const areas = [
       "Retail real estate",
       "Mall directories",
       "Hiring signals",
+    ],
+  },
+  {
+    // Added 2026-10-06 after the Boston metro quality gate passed
+    // (backend PR #1162: 4 live official lanes, 18/20 web-verified).
+    name: "Boston",
+    market: "Boston / Cambridge",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
+    countyFips: ["25025"],
+    territories: places("25", ["Boston", "Cambridge"]),
+    // Backend config/territories.yaml `boston` (38 ZIPs).
+    zipAllowlist: [
+      "02108", "02109", "02110", "02111", "02113", "02114", "02115", "02116",
+      "02118", "02119", "02120", "02121", "02122", "02124", "02125", "02126",
+      "02127", "02128", "02129", "02130", "02131", "02132", "02134", "02135",
+      "02136", "02138", "02139", "02140", "02141", "02142", "02163", "02199",
+      "02203", "02205", "02210", "02215", "02222", "02467",
+    ],
+    departments: [
+      "Boston Inspectional Services",
+      "Boston Licensing Board",
+      "Boston Building Permits",
+      "Cambridge Inspectional Services",
+    ],
+    dataSources: [
+      "Boston food licences",
+      "Massachusetts liquor licences",
+      "Local press",
+      "Restaurant web",
     ],
   },
   {
@@ -1592,6 +1625,10 @@ async function buildTerritory(area, territory) {
       // Westchester, Queens and Nassau). Intersection would put a border ZIP in
       // both areas, so a county keeps only ZIPs whose centroid it contains.
       (territory.kind !== "county" || centroidInEsriPolygon([zip.lon, zip.lat], polygon)),
+  ).filter(
+    // An area with a zipAllowlist claims only the ZIPs its backend territory
+    // ingests; place intersection otherwise adds border towns.
+    (zip) => !area.zipAllowlist || area.zipAllowlist.includes(zip.zip),
   );
   const zctaBbox = mergeBbox(zctas.map((zip) => zip.bbox));
   const territoryBbox =

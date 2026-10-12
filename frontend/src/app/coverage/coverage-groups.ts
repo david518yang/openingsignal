@@ -60,6 +60,7 @@ export const stateGroups: StateGroup[] = [
     areaNames: ["New York City", "Long Island & Hudson Valley", "Upstate New York"],
   },
   { id: "IL", label: "Illinois", areaNames: ["Chicago"] },
+  { id: "MA", label: "Massachusetts", areaNames: ["Boston"] },
   { id: "GA", label: "Georgia", areaNames: ["Atlanta"] },
   {
     id: "CO",
@@ -86,6 +87,7 @@ export const stateMetroLines: Record<string, string> = {
   FL: "Miami, Fort Lauderdale, Palm Beach, Tampa Bay, Orlando",
   NY: "NYC, Long Island, Upstate",
   IL: "Chicago, DuPage",
+  MA: "Boston, Cambridge",
   GA: "Atlanta",
   CO: "Denver, Colorado Springs, Boulder, Fort Collins",
   WA: "Seattle",
