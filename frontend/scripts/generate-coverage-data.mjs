@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { bbox as turfBbox } from "@turf/bbox";
+import { earnedStatus } from "./coverage-area-counts.mjs";
+import { expansionAreas } from "./coverage-expansion-metros.mjs";
 
 const TIGER_BASE =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer";
@@ -16,6 +18,12 @@ const PUBLIC_DATA_DIR = "public/data";
 // Usage:
 //   node scripts/generate-coverage-data.mjs --only=<Area,Area>   rebuild areas
 //   node scripts/generate-coverage-data.mjs --labels-only        relabel, no fetch
+//   node scripts/generate-coverage-data.mjs --counts=<rows.json> [--labels-only]
+//       Label every area from production counts (rows from the SELECT printed
+//       by `npm run coverage:counts-sql`). Expansion metros
+//       (scripts/coverage-expansion-metros.mjs) at or above the listing
+//       threshold are promoted onto the map, building their geometry if it is
+//       not committed yet; the rest stay in the page's "Coming soon" list.
 // Merge runs keep committed geometry for areas not rebuilt (the Dakota areas
 // need a reviewed --dakota-production snapshot) and drop areas no longer in
 // this config.
@@ -35,6 +43,7 @@ const WMS_INCORPORATED_PLACES_LAYER = 28;
 const WMS_CENSUS_DESIGNATED_PLACES_LAYER = 30;
 
 const stateAbbrByFips = {
+  "04": "az",
   "06": "ca",
   "08": "co",
   "12": "fl",
@@ -43,7 +52,6 @@ const stateAbbrByFips = {
   "17": "il",
   "21": "ky",
   "22": "la",
-  "25": "ma",
   "36": "ny",
   "39": "oh",
   "38": "nd",
@@ -51,6 +59,19 @@ const stateAbbrByFips = {
   "47": "tn",
   "48": "tx",
   "53": "wa",
+  // Expansion metros (scripts/coverage-expansion-metros.mjs).
+  "11": "dc",
+  "20": "ks",
+  "24": "md",
+  "25": "ma",
+  "26": "mi",
+  "29": "mo",
+  "32": "nv",
+  "35": "nm",
+  "37": "nc",
+  "42": "pa",
+  "49": "ut",
+  "51": "va",
 };
 
 // USPS 3-digit ZIP prefixes per state. ZCTAs are selected by polygon
@@ -67,7 +88,6 @@ const zipPrefixRangesByStateFips = {
   "18": [["460", "479"]],
   "21": [["400", "427"]],
   "22": [["700", "714"]],
-  "25": [["010", "027"]],
   "36": [["005", "005"], ["063", "063"], ["100", "149"]],
   "38": [["580", "588"]],
   "39": [["430", "459"]],
@@ -75,6 +95,20 @@ const zipPrefixRangesByStateFips = {
   "47": [["370", "385"]],
   "48": [["733", "733"], ["750", "799"], ["885", "885"]],
   "53": [["980", "994"]],
+  // Expansion metros.
+  "04": [["850", "865"]],
+  "11": [["200", "200"], ["202", "205"], ["569", "569"]],
+  "20": [["660", "679"]],
+  "24": [["206", "219"]],
+  "25": [["010", "027"], ["055", "055"]],
+  "26": [["480", "499"]],
+  "29": [["630", "658"]],
+  "32": [["889", "898"]],
+  "35": [["870", "884"]],
+  "37": [["270", "289"]],
+  "42": [["150", "196"]],
+  "49": [["840", "847"]],
+  "51": [["201", "201"], ["220", "246"]],
 };
 
 export function zipBelongsToState(zip, stateFips) {
@@ -135,6 +169,10 @@ export const areas = [
     stateFips,
     market: name,
     status: "Early",
+    // Held at Early: every visible Dakota lead came from one reviewed import
+    // in September (new30 == created30 == visible, created7 ~ 0), so the
+    // "newly visible" count is not ongoing flow.
+    maxStatus: "Early",
     coverage: "Statewide discovery; verified city coverage expanding",
     refresh: "Rolling verification",
     countyFips: [],
@@ -396,9 +434,9 @@ export const areas = [
   {
     name: "King County",
     market: "Seattle",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Weekly",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
     countyFips: ["53033"],
     territories: places("53", ["Seattle", "Bellevue", "Kirkland", "Redmond", "Renton"]),
     departments: [
@@ -587,6 +625,8 @@ export const areas = [
     name: "Sacramento Valley",
     market: "Sacramento",
     status: "Early",
+    // Held at Early until the Sacramento lanes are fixed (2026-10-06 review).
+    maxStatus: "Early",
     coverage: "Early coverage",
     refresh: "Rolling verification",
     countyFips: ["06067", "06061", "06113"],
@@ -610,9 +650,9 @@ export const areas = [
   {
     name: "Nashville",
     market: "Davidson County",
-    status: "Early",
-    coverage: "Early coverage",
-    refresh: "Rolling verification",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
     countyFips: ["47037"],
     territories: [county("Davidson County", "47037")],
     departments: [
@@ -627,37 +667,6 @@ export const areas = [
       "Retail real estate",
       "Mall directories",
       "Hiring signals",
-    ],
-  },
-  {
-    // Added 2026-10-06 after the Boston metro quality gate passed
-    // (backend PR #1162: 4 live official lanes, 18/20 web-verified).
-    name: "Boston",
-    market: "Boston / Cambridge",
-    status: "Early",
-    coverage: "Early coverage",
-    refresh: "Rolling verification",
-    countyFips: ["25025"],
-    territories: places("25", ["Boston", "Cambridge"]),
-    // Backend config/territories.yaml `boston` (38 ZIPs).
-    zipAllowlist: [
-      "02108", "02109", "02110", "02111", "02113", "02114", "02115", "02116",
-      "02118", "02119", "02120", "02121", "02122", "02124", "02125", "02126",
-      "02127", "02128", "02129", "02130", "02131", "02132", "02134", "02135",
-      "02136", "02138", "02139", "02140", "02141", "02142", "02163", "02199",
-      "02203", "02205", "02210", "02215", "02222", "02467",
-    ],
-    departments: [
-      "Boston Inspectional Services",
-      "Boston Licensing Board",
-      "Boston Building Permits",
-      "Cambridge Inspectional Services",
-    ],
-    dataSources: [
-      "Boston food licences",
-      "Massachusetts liquor licences",
-      "Local press",
-      "Restaurant web",
     ],
   },
   {
@@ -739,14 +748,38 @@ export const areas = [
     ]),
   },
   {
+    // Split from the suburbs on 2026-10-12: the city (234 visible, health
+    // inspection lane) and the suburbs (33 visible, no live official lane)
+    // earn different labels. Both keep the ZIPs the combined tile assigned.
     name: "Chicago",
     market: "Chicago",
     status: "Live",
     coverage: "Live coverage",
     refresh: "Daily",
+    countyFips: ["17031"],
+    boundaryFromTerritories: true,
+    territories: places("17", ["Chicago"]),
+    zipAllowlist: [
+      "60007", "60018", "60068", "60171", "60176", "60406", "60409", "60419",
+      "60453", "60456", "60459", "60501", "60601", "60602", "60603", "60604",
+      "60605", "60606", "60607", "60608", "60609", "60610", "60611", "60612",
+      "60613", "60614", "60615", "60616", "60617", "60618", "60619", "60620",
+      "60621", "60622", "60623", "60624", "60625", "60628", "60629", "60630",
+      "60631", "60632", "60633", "60634", "60636", "60637", "60638", "60640",
+      "60641", "60642", "60643", "60647", "60649", "60652", "60653", "60654",
+      "60655", "60656", "60657", "60659", "60660", "60661", "60706", "60803",
+      "60805", "60827",
+    ],
+  },
+  {
+    name: "Chicago Suburbs",
+    market: "Cook / DuPage suburbs",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
     countyFips: ["17031", "17043"],
+    boundaryFromTerritories: true,
     territories: places("17", [
-      "Chicago",
       "Evanston",
       "Oak Park",
       "Skokie",
@@ -756,6 +789,14 @@ export const areas = [
       "Lombard",
       "Naperville",
     ]),
+    zipAllowlist: [
+      "60025", "60053", "60076", "60077", "60091", "60101", "60106", "60126",
+      "60130", "60131", "60137", "60148", "60163", "60164", "60181", "60189",
+      "60201", "60202", "60203", "60208", "60301", "60302", "60304", "60305",
+      "60402", "60440", "60490", "60503", "60504", "60515", "60523", "60532",
+      "60540", "60555", "60563", "60564", "60565", "60585", "60626", "60639",
+      "60644", "60645", "60646", "60651", "60707", "60712", "60714", "60804",
+    ],
   },
   {
     name: "Atlanta",
@@ -903,9 +944,9 @@ export const areas = [
   {
     name: "Southwest & First Coast",
     market: "Jacksonville / Sarasota / Naples",
-    status: "Early",
-    coverage: "Early coverage",
-    refresh: "Rolling verification",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
     // Duval, Sarasota, Manatee, Collier, Martin
     countyFips: ["12031", "12115", "12081", "12021", "12085"],
     territories: places("12", ["Jacksonville", "Sarasota", "Bradenton", "Naples", "Stuart"]),
@@ -913,9 +954,9 @@ export const areas = [
   {
     name: "Denver Metro",
     market: "Denver",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
     // Denver, Arapahoe, Jefferson, Douglas, Adams
     countyFips: ["08031", "08005", "08059", "08035", "08001"],
     territories: places("08", [
@@ -952,18 +993,18 @@ export const areas = [
   {
     name: "Indianapolis Metro",
     market: "Indianapolis",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     countyFips: ["18097", "18057", "18063"],
     territories: places("18", [{"name": "Indianapolis", "censusName": "Indianapolis city (balance)"}, "Fishers", "Carmel", "Noblesville", "Westfield", "Avon", "Brownsburg"]),
   },
   {
     name: "Fort Wayne",
     market: "Fort Wayne",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     countyFips: ["18003"],
     territories: places("18", ["Fort Wayne"]),
   },
@@ -980,9 +1021,9 @@ export const areas = [
   {
     name: "Long Island & Hudson Valley",
     market: "Nassau / Suffolk / Westchester / Rockland",
-    status: "Early",
-    coverage: "Early coverage",
-    refresh: "Rolling verification",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
     countyFips: ["36059", "36103", "36119", "36087"],
     territories: [
       county("Nassau County", "36059"),
@@ -1004,9 +1045,9 @@ export const areas = [
   {
     name: "New Orleans",
     market: "New Orleans",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     // Orleans, Jefferson, Lafayette parishes
     countyFips: ["22071", "22051", "22055"],
     territories: places("22", [
@@ -1087,7 +1128,8 @@ function boundaryLabelForArea(area) {
   if (area.name === "Louisville") return "Jefferson County";
   if (area.name === "Cincinnati") return "Hamilton County";
   if (area.name === "Atlanta") return "Fulton / DeKalb / Cobb";
-  if (area.name === "Chicago") return "Cook / DuPage";
+  if (area.name === "Chicago") return "City of Chicago";
+  if (area.name === "Chicago Suburbs") return "Cook / DuPage suburbs";
   if (area.name === "Austin Metro") return "Travis / Williamson";
   if (area.name === "Dallas-Fort Worth") return "Dallas / Tarrant / Collin / Denton";
   if (area.name === "Houston") return "Harris / Fort Bend / Montgomery";
@@ -1624,11 +1666,10 @@ async function buildTerritory(area, territory) {
       // Whole-county territories border other listed counties (the Bronx and
       // Westchester, Queens and Nassau). Intersection would put a border ZIP in
       // both areas, so a county keeps only ZIPs whose centroid it contains.
-      (territory.kind !== "county" || centroidInEsriPolygon([zip.lon, zip.lat], polygon)),
-  ).filter(
-    // An area with a zipAllowlist claims only the ZIPs its backend territory
-    // ingests; place intersection otherwise adds border towns.
-    (zip) => !area.zipAllowlist || area.zipAllowlist.includes(zip.zip),
+      (territory.kind !== "county" || centroidInEsriPolygon([zip.lon, zip.lat], polygon)) &&
+      // An area with a zipAllowlist (expansion metros) claims only the ZIPs
+      // its backend territory ingests; place intersection adds border towns.
+      (!area.zipAllowlist || area.zipAllowlist.includes(zip.zip)),
   );
   const zctaBbox = mergeBbox(zctas.map((zip) => zip.bbox));
   const territoryBbox =
@@ -1733,6 +1774,65 @@ async function buildStateArea(area) {
   };
 }
 
+// An area with a zipAllowlist (the backend territory's ZIPs) claims all of
+// them: allowlisted ZIPs that no configured city or county covers become one
+// "Surrounding ZIPs" territory, so the page claims what the lane ingests.
+const REMAINDER_TERRITORY_NAME = "Surrounding ZIPs";
+const remainderByAreaId = new Map();
+
+async function buildRemainderTerritory(area, territories) {
+  if (!area.zipAllowlist) return null;
+  const stateFips = area.countyFips[0].slice(0, 2);
+  const claimed = new Set(territories.flatMap((territory) => territory.zips));
+  const unclaimed = area.zipAllowlist.filter(
+    (zip) => !claimed.has(zip) && zipBelongsToState(zip, stateFips),
+  );
+  if (!unclaimed.length) return null;
+  const data = await request(
+    2,
+    {
+      where: `ZCTA5 IN (${unclaimed.map((zip) => `'${zip}'`).join(",")})`,
+      outFields: "ZCTA5,CENTLAT,CENTLON",
+      returnGeometry: "true",
+      // ~100 m generalisation: ZIP outlines only, and full-resolution ZCTAs
+      // would roughly double the boundary files the page downloads.
+      maxAllowableOffset: "0.001",
+      outSR: "4326",
+      f: "geojson",
+    },
+    "POST",
+  );
+  // P.O. box and single-building ZIPs have no ZCTA polygon; they stay off the map.
+  const features = (data.features ?? []).filter((feature) => feature.geometry);
+  if (!features.length) return null;
+  const points = features
+    .map((feature) => ({
+      zip: String(feature.properties.ZCTA5),
+      lat: round(Number(feature.properties.CENTLAT)),
+      lon: round(Number(feature.properties.CENTLON)),
+      bbox: turfBbox(feature).map(round),
+    }))
+    .sort((a, b) => a.zip.localeCompare(b.zip));
+  const territory = { name: REMAINDER_TERRITORY_NAME };
+  const polygonBbox = mergeBbox(points.map((point) => point.bbox));
+  remainderByAreaId.set(areaId(area), {
+    territory,
+    features: features.map((feature) => ({
+      ...feature,
+      properties: { GEOID: feature.properties.ZCTA5, NAME: `ZCTA ${feature.properties.ZCTA5}` },
+    })),
+  });
+  console.log(`${area.name}: ${points.length} allowlisted ZIPs outside listed cities -> ${REMAINDER_TERRITORY_NAME}`);
+  return {
+    id: territoryId(area, territory),
+    name: territory.name,
+    zips: points.map((point) => point.zip),
+    bbox: padBbox(polygonBbox),
+    polygonBbox,
+    points,
+  };
+}
+
 async function buildArea(area) {
   if (area.stateFips) return buildStateArea(area);
   const territories = [];
@@ -1757,6 +1857,8 @@ async function buildArea(area) {
           .map((feature) => bboxFromGeometry(feature?.geometry ?? {})),
       );
   const meceTerritories = assignZipsOncePerArea(territories);
+  const remainder = await buildRemainderTerritory(area, meceTerritories);
+  if (remainder) meceTerritories.push(remainder);
   const zipByCode = new Map();
   for (const territory of meceTerritories) {
     for (const point of territory.points) {
@@ -1825,6 +1927,7 @@ async function buildBoundaryAssets(selectedAreas = areas) {
       continue;
     }
 
+    const remainder = remainderByAreaId.get(parentId);
     const countyBoundaries = (
       await Promise.all(
         area.boundaryFromTerritories
@@ -1832,6 +1935,7 @@ async function buildBoundaryAssets(selectedAreas = areas) {
           : area.countyFips.map(getCountyBoundary),
       )
     )
+      .concat(area.boundaryFromTerritories && remainder ? remainder.features : [])
       .map((feature) => filterFeatureForArea(area.name, feature))
       .filter(Boolean);
 
@@ -1859,6 +1963,18 @@ async function buildBoundaryAssets(selectedAreas = areas) {
           parentId,
           sourceFeatures: [boundary],
           state: stateAbbr(territory.state ?? territory.fips?.slice(0, 2)).toUpperCase(),
+        }),
+      );
+    }
+    if (remainder) {
+      cityFeatures.push(
+        buildBoundaryFeature({
+          featureId: territoryId(area, remainder.territory),
+          label: remainder.territory.name,
+          level: "territory",
+          parentId,
+          sourceFeatures: remainder.features,
+          state: stateAbbr(area.countyFips[0].slice(0, 2)).toUpperCase(),
         }),
       );
     }
@@ -1894,10 +2010,12 @@ async function buildBoundaryAssets(selectedAreas = areas) {
 }
 
 function stringify(value) {
-  return JSON.stringify(value, null, 2).replace(/"([^"]+)":/g, "$1:");
+  // Unquote identifier keys only: "Washington, DC" stays a quoted key.
+  return JSON.stringify(value, null, 2).replace(/"([A-Za-z_$][\w$]*)":/g, "$1:");
 }
 
-function coverageDataTemplate(builtAreas) {
+function coverageDataTemplate(builtAreas, plan = planCoverageAreas()) {
+  const { comingSoon, expansionStates } = expansionExports(builtAreas, plan);
   return `export type CoverageStatus = "Live" | "Expanding" | "Early";
 
 export interface CoverageSourceGroup {
@@ -1931,7 +2049,26 @@ export interface CoverageArea {
   zipPoints: CoverageZipPoint[];
 }
 
+/** Expansion metro still under the listing threshold: named, never mapped. */
+export interface ComingSoonMetro {
+  id: string;
+  name: string;
+  market: string;
+  state: string;
+  stateLabel: string;
+}
+
+/** State tab for an expansion metro that has been promoted onto the map. */
+export interface ExpansionAreaState {
+  state: string;
+  stateLabel: string;
+}
+
 export const coverageSourceGroups: CoverageSourceGroup[] = ${stringify(sourceGroups)};
+
+export const comingSoonMetros: ComingSoonMetro[] = ${stringify(comingSoon)};
+
+export const expansionAreaStates: Record<string, ExpansionAreaState> = ${stringify(expansionStates)};
 
 export const coverageAreas: CoverageArea[] = ${stringify(builtAreas)};
 `;
@@ -1957,21 +2094,158 @@ export function compactBoundaryFeature(feature) {
   };
 }
 
-// Areas present in the committed assets but no longer configured here were
-// removed or folded into another area (e.g. Manatee County into Southwest &
-// First Coast). Merge runs drop them so a stale tile can never linger.
-function configuredAreaIds() {
-  return new Set(areas.map(areaId));
+// ---------------------------------------------------------------------------
+// Which areas are listed, and with which label.
+//
+// Core areas (`areas` above) are always listed; their label is the config
+// `status`, or, when production counts are passed (--counts), the label the
+// counts earn (scripts/coverage-area-counts.mjs), capped by `maxStatus` when
+// an area is deliberately held back. A core area under the listing threshold
+// stops the run: folding it into a neighbour is a human call.
+//
+// Expansion metros (coverage-expansion-metros.mjs) are listed only once their
+// counts earn a label. Without --counts, a metro stays listed if it already
+// has committed geometry (it was promoted by an earlier counted run) and
+// otherwise stays under "Coming soon". A metro flagged `alwaysListed` is
+// listed as Early even under the threshold.
+// ---------------------------------------------------------------------------
+const STATUS_RANK = { Early: 0, Expanding: 1, Live: 2 };
+
+function capStatus(status, maxStatus) {
+  if (!maxStatus) return status;
+  return STATUS_RANK[status] <= STATUS_RANK[maxStatus] ? status : maxStatus;
 }
 
+// Generic coverage/refresh copy follows the label; bespoke copy ("Deepest
+// coverage", "Five-borough coverage") is kept.
+const STATUS_COPY = {
+  Live: { coverage: "Live coverage", refresh: "Daily" },
+  Expanding: { coverage: "Expanding coverage", refresh: "Ongoing" },
+  Early: { coverage: "Early coverage", refresh: "Rolling verification" },
+};
+const GENERIC_COVERAGE = new Set(Object.values(STATUS_COPY).map((copy) => copy.coverage));
+
+function withStatus(config, status, counts) {
+  const capped = capStatus(status, config.maxStatus);
+  const copy = GENERIC_COVERAGE.has(config.coverage) ? STATUS_COPY[capped] : {};
+  return { ...config, ...copy, status: capped, ...(counts ? { counts } : {}) };
+}
+
+function countsFor(rowsById, area) {
+  const row = rowsById.get(areaId(area));
+  if (!row) {
+    throw new Error(
+      `Counts file has no row for ${area.name} (${areaId(area)}); rerun npm run coverage:counts-sql`,
+    );
+  }
+  return {
+    vis: Number(row.vis ?? 0),
+    new30: Number(row.new30 ?? 0),
+    created30: Number(row.created30 ?? 0),
+  };
+}
+
+/**
+ * @param {{ coreAreas?: any[], expansion?: any[], committedAreas?: any[], rows?: any[] | null }} [options]
+ * @returns {{ listed: any[], comingSoon: any[], thinCore: any[] }}
+ */
+export function planCoverageAreas({
+  coreAreas = areas,
+  expansion = expansionAreas,
+  committedAreas = [],
+  rows = null,
+} = {}) {
+  const rowsById = rows ? new Map(rows.map((row) => [row.area_id, row])) : null;
+  const committedById = new Map(committedAreas.map((area) => [area.id, area]));
+  const listed = [];
+  const comingSoon = [];
+  const thinCore = [];
+
+  for (const config of coreAreas) {
+    if (!rowsById) {
+      listed.push(config);
+      continue;
+    }
+    const counts = countsFor(rowsById, config);
+    const earned = earnedStatus(counts);
+    if (!earned) thinCore.push({ name: config.name, ...counts });
+    else listed.push(withStatus(config, earned, counts));
+  }
+
+  for (const config of expansion) {
+    if (!rowsById) {
+      const committed = committedById.get(areaId(config));
+      if (committed) listed.push(withStatus(config, committed.status));
+      else comingSoon.push(config);
+      continue;
+    }
+    const counts = countsFor(rowsById, config);
+    const earned = earnedStatus(counts);
+    if (earned) listed.push(withStatus(config, earned, counts));
+    // `alwaysListed`: a metro David asked to show as covered before it reaches
+    // the threshold; it stays on the map labelled Early.
+    else if (config.alwaysListed) listed.push(withStatus(config, "Early", counts));
+    else comingSoon.push({ ...config, counts });
+  }
+
+  return { listed, comingSoon, thinCore };
+}
+
+function expansionExports(builtAreas, plan) {
+  const builtIds = new Set(builtAreas.map((area) => area.id));
+  const comingSoon = plan.comingSoon.map((config) => ({
+    id: areaId(config),
+    name: config.name,
+    market: config.market,
+    state: config.state,
+    stateLabel: config.stateLabel,
+  }));
+  const expansionStates = Object.fromEntries(
+    plan.listed
+      .filter((config) => config.expansion && builtIds.has(areaId(config)))
+      .map((config) => [config.name, { state: config.state, stateLabel: config.stateLabel }]),
+  );
+  return { comingSoon, expansionStates };
+}
+
+/**
+ * ZIPs to count for each area: listed areas use their committed page ZIPs;
+ * expansion metros use their backend ZIP allowlist (the ZIPs a promoted tile
+ * may claim). Used by `npm run coverage:counts-sql`.
+ */
+/**
+ * @param {any[]} committedAreas
+ * @param {any[]} [expansion]
+ * @returns {any[]}
+ */
+export function countTargets(committedAreas, expansion = expansionAreas) {
+  const committedIds = new Set(committedAreas.map((area) => area.id));
+  return [
+    ...committedAreas.filter(
+      (area) => !expansion.some((config) => areaId(config) === area.id),
+    ),
+    ...expansion.map((config) => ({
+      id: areaId(config),
+      name: config.name,
+      status: committedIds.has(areaId(config)) ? "listed" : "coming soon",
+      zipPoints: config.zipAllowlist
+        .filter((zip) => zipBelongsToState(zip, config.countyFips[0].slice(0, 2)))
+        .map((zip) => ({ zip })),
+    })),
+  ];
+}
+
+// Areas present in the committed assets but not listed by the plan were
+// removed, folded into another area (e.g. Manatee County into Southwest &
+// First Coast) or demoted back to Coming soon. Merge runs drop them so a
+// stale tile can never linger.
 function isConfiguredFeature(feature, configuredIds) {
   const { id, level, parentId } = feature.properties;
   return level === "territory" ? configuredIds.has(parentId) : configuredIds.has(id);
 }
 
-async function mergeJsonCollection(filePath, newFeatures) {
+async function mergeJsonCollection(filePath, newFeatures, configuredIds) {
   const existing = JSON.parse(await fs.readFile(filePath, "utf8"));
-  const configuredIds = configuredAreaIds();
   const replaceIds = new Set(newFeatures.map((feature) => feature.properties.id));
   // A rebuilt area replaces all of its territory features, so renamed or
   // dropped cities do not survive as orphans.
@@ -1992,9 +2266,8 @@ async function mergeJsonCollection(filePath, newFeatures) {
   await fs.writeFile(filePath, JSON.stringify(existing));
 }
 
-async function mergeBounds(filePath, bounds) {
+async function mergeBounds(filePath, bounds, configuredIds) {
   const existing = JSON.parse(await fs.readFile(filePath, "utf8"));
-  const configuredIds = configuredAreaIds();
   existing.generatedAt = new Date().toISOString();
   const rebuiltParents = new Set(
     Object.entries(bounds)
@@ -2014,8 +2287,8 @@ async function mergeBounds(filePath, bounds) {
   await fs.writeFile(filePath, JSON.stringify(existing, null, 2));
 }
 
-async function readCommittedCoverageAreas() {
-  const src = await fs.readFile(SOURCE_PATH, "utf8");
+export async function readCommittedCoverageAreas(sourcePath = SOURCE_PATH) {
+  const src = await fs.readFile(sourcePath, "utf8");
   const marker = "export const coverageAreas: CoverageArea[] = ";
   const start = src.indexOf(marker);
   if (start < 0) throw new Error("Missing coverageAreas declaration");
@@ -2027,10 +2300,10 @@ async function readCommittedCoverageAreas() {
   )();
 }
 
-// Labels (name, market, status, coverage, refresh) come from this file's
-// config even for areas that were not rebuilt, so a status change (Live ->
-// Expanding -> Early) never needs a Census refetch. Output follows config
-// order; geometry for areas not rebuilt is kept as committed.
+// Labels (name, market, status, coverage, refresh) come from the plan even
+// for areas that were not rebuilt, so a status change (Live -> Expanding ->
+// Early) never needs a Census refetch. Output follows plan order; geometry for
+// areas not rebuilt is kept as committed.
 export function mergeCoverageAreas(existingAreas, newAreas, configuredAreas = areas) {
   const byId = new Map(existingAreas.map((area) => [area.id, area]));
   for (const area of newAreas) byId.set(area.id, area);
@@ -2050,21 +2323,6 @@ export function mergeCoverageAreas(existingAreas, newAreas, configuredAreas = ar
     .filter(Boolean);
 }
 
-async function mergeCoverageDataTs(newAreas) {
-  const merged = mergeCoverageAreas(await readCommittedCoverageAreas(), newAreas);
-  const missing = areas.filter(
-    (config) => !merged.some((area) => area.id === areaId(config)),
-  );
-  if (missing.length) {
-    throw new Error(
-      `Configured area(s) have no generated geometry yet; include them in --only: ${missing
-        .map((area) => area.name)
-        .join(", ")}`,
-    );
-  }
-  await fs.writeFile(SOURCE_PATH, coverageDataTemplate(merged));
-}
-
 function selectedAreaNames() {
   const arg = process.argv.find((value) => value.startsWith("--only="));
   if (!arg) return null;
@@ -2075,54 +2333,105 @@ function selectedAreaNames() {
     .filter(Boolean);
 }
 
-async function main() {
-  if (process.argv.includes("--labels-only")) {
-    // Rewrite status/labels from config and drop unconfigured areas without
-    // touching geometry or calling TIGERweb.
-    await mergeCoverageDataTs([]);
-    const outputDirectory = path.resolve(PUBLIC_DATA_DIR);
-    await mergeJsonCollection(path.join(outputDirectory, "coverage-areas.geojson"), []);
-    await mergeJsonCollection(path.join(outputDirectory, "city-areas.geojson"), []);
-    await mergeBounds(path.join(outputDirectory, "coverage-bounds.json"), {});
-    console.log(`Rewrote labels in ${SOURCE_PATH}`);
-    return;
+async function loadCountsRows() {
+  const arg = process.argv.find((value) => value.startsWith("--counts="));
+  if (!arg) return null;
+  const parsed = JSON.parse(await fs.readFile(arg.slice("--counts=".length), "utf8"));
+  const rows = Array.isArray(parsed) ? parsed : parsed.rows;
+  if (!Array.isArray(rows) || !rows.length) throw new Error("Counts file has no rows");
+  return rows;
+}
+
+function logPlan(plan) {
+  for (const config of plan.listed) {
+    const counts = config.counts
+      ? ` (vis ${config.counts.vis}, new30 ${config.counts.new30}, created30 ${config.counts.created30})`
+      : "";
+    console.log(`listed      ${config.status.padEnd(9)} ${config.name}${counts}`);
   }
+  for (const config of plan.comingSoon) {
+    const counts = config.counts ? ` (vis ${config.counts.vis})` : "";
+    console.log(`coming soon           ${config.name}${counts}`);
+  }
+}
 
+async function writeOutputs({ plan, merged, coverageFeatures, cityFeatures, bounds }) {
+  const missing = plan.listed.filter(
+    (config) => !merged.some((area) => area.id === areaId(config)),
+  );
+  if (missing.length) {
+    throw new Error(
+      `Listed area(s) have no generated geometry yet; run without --labels-only: ${missing
+        .map((area) => area.name)
+        .join(", ")}`,
+    );
+  }
+  for (const config of plan.listed.filter((entry) => entry.zipAllowlist)) {
+    const built = merged.find((area) => area.id === areaId(config));
+    const claimed = built.zipPoints.length;
+    if (claimed < config.zipAllowlist.length * 0.8)
+      console.warn(
+        `warning: ${config.name} claims ${claimed} of ${config.zipAllowlist.length} allowlisted ZIPs; add places/counties`,
+      );
+  }
+  const configuredIds = new Set(plan.listed.map(areaId));
+  const outputDirectory = path.resolve(PUBLIC_DATA_DIR);
+  await fs.writeFile(SOURCE_PATH, coverageDataTemplate(merged, plan));
+  await mergeJsonCollection(
+    path.join(outputDirectory, "coverage-areas.geojson"), coverageFeatures, configuredIds,
+  );
+  await mergeJsonCollection(
+    path.join(outputDirectory, "city-areas.geojson"), cityFeatures, configuredIds,
+  );
+  await mergeBounds(path.join(outputDirectory, "coverage-bounds.json"), bounds, configuredIds);
+}
+
+async function main() {
+  const rows = await loadCountsRows();
+  const committed = await readCommittedCoverageAreas();
+  const plan = planCoverageAreas({ committedAreas: committed, rows });
+  if (plan.thinCore.length) {
+    throw new Error(
+      `Core area(s) under the listing threshold (10 visible); fold or remove them in config: ${plan.thinCore
+        .map((entry) => `${entry.name} (${entry.vis})`)
+        .join(", ")}`,
+    );
+  }
+  logPlan(plan);
+
+  const committedIds = new Set(committed.map((area) => area.id));
   const onlyNames = selectedAreaNames();
-  const selectedAreas = onlyNames
-    ? areas.filter((area) => onlyNames.includes(area.name))
-    : areas;
-
-  if (onlyNames && selectedAreas.length !== onlyNames.length) {
-    const found = new Set(selectedAreas.map((area) => area.name));
-    throw new Error(`Unknown coverage area(s): ${onlyNames.filter((name) => !found.has(name)).join(", ")}`);
+  let selectedAreas;
+  if (process.argv.includes("--labels-only")) {
+    // Rewrite status/labels and the Coming soon list without touching
+    // geometry or calling TIGERweb.
+    selectedAreas = [];
+  } else if (onlyNames) {
+    selectedAreas = plan.listed.filter((area) => onlyNames.includes(area.name));
+    if (selectedAreas.length !== onlyNames.length) {
+      const found = new Set(selectedAreas.map((area) => area.name));
+      throw new Error(
+        `Unknown or unlisted coverage area(s): ${onlyNames.filter((name) => !found.has(name)).join(", ")}`,
+      );
+    }
+  } else if (rows) {
+    // Counted refresh: build only areas that were just promoted.
+    selectedAreas = plan.listed.filter((area) => !committedIds.has(areaId(area)));
+  } else {
+    selectedAreas = plan.listed;
   }
 
   await loadDakotaProduction(selectedAreas);
-
   const builtAreas = [];
-  for (const area of selectedAreas) {
-    builtAreas.push(await buildArea(area));
-  }
+  for (const area of selectedAreas) builtAreas.push(await buildArea(area));
+  const { coverageFeatures, cityFeatures, bounds } = selectedAreas.length
+    ? await buildBoundaryAssets(selectedAreas)
+    : { coverageFeatures: [], cityFeatures: [], bounds: {} };
 
-  const { coverageFeatures, cityFeatures, bounds } = await buildBoundaryAssets(
-    selectedAreas,
-  );
-  const outputDirectory = path.resolve(PUBLIC_DATA_DIR);
-
-  if (onlyNames) {
-    await mergeCoverageDataTs(builtAreas);
-    await mergeJsonCollection(
-      path.join(outputDirectory, "coverage-areas.geojson"),
-      coverageFeatures,
-    );
-    await mergeJsonCollection(
-      path.join(outputDirectory, "city-areas.geojson"),
-      cityFeatures,
-    );
-    await mergeBounds(path.join(outputDirectory, "coverage-bounds.json"), bounds);
-  } else {
-    await fs.writeFile(SOURCE_PATH, coverageDataTemplate(builtAreas));
+  const fullRebuild = !rows && !onlyNames && !process.argv.includes("--labels-only");
+  if (fullRebuild) {
+    const outputDirectory = path.resolve(PUBLIC_DATA_DIR);
+    await fs.writeFile(SOURCE_PATH, coverageDataTemplate(builtAreas, plan));
     await Promise.all([
       fs.writeFile(
         path.join(outputDirectory, "coverage-areas.geojson"),
@@ -2154,6 +2463,9 @@ async function main() {
         ),
       ),
     ]);
+  } else {
+    const merged = mergeCoverageAreas(committed, builtAreas, plan.listed);
+    await writeOutputs({ plan, merged, coverageFeatures, cityFeatures, bounds });
   }
 
   console.log(`Wrote ${SOURCE_PATH}`);

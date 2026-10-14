@@ -2,27 +2,47 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { coverageAreas, type CoverageArea } from "@/components/landing/coverage-data";
+import {
+  comingSoonMetros,
+  coverageAreas,
+  expansionAreaStates,
+  type CoverageArea,
+} from "@/components/landing/coverage-data";
 import {
   areaForName,
   areasForState,
+  comingSoonByState,
+  metroLine,
   resolvedStateGroups,
   stateGroups,
   stateMetroLines,
+  withExpansionAreas,
 } from "./coverage-groups";
 // Generator and status-check helpers (plain ESM scripts, guarded main()).
 import {
   areaId,
   areas as generatorAreas,
+  countTargets,
   mergeCoverageAreas,
+  planCoverageAreas,
   zipBelongsToState,
 } from "../../../scripts/generate-coverage-data.mjs";
+import { expansionAreas } from "../../../scripts/coverage-expansion-metros.mjs";
 import { checkAreaStatuses, earnedStatus } from "../../../scripts/coverage-area-counts.mjs";
 
 const stateFipsByGroupId: Record<string, string> = {
   CA: "06", CO: "08", FL: "12", GA: "13", IL: "17", IN: "18", KY: "21", LA: "22", MA: "25",
   NY: "36", ND: "38", OH: "39", SD: "46", TN: "47", TX: "48", WA: "53",
+  // Expansion metros.
+  AZ: "04", DC: "11", KS: "20", MD: "24", MI: "26", MO: "29", NV: "32",
+  NM: "35", NC: "37", PA: "42", UT: "49", VA: "51",
 };
+
+const COUNTS_FIXTURE = "test/fixtures/coverage-area-counts-20261012.json";
+
+function countsRows() {
+  return JSON.parse(fs.readFileSync(path.join(process.cwd(), COUNTS_FIXTURE), "utf8")).rows;
+}
 
 function area(name: string): CoverageArea {
   const found = areaForName(name);
@@ -46,7 +66,7 @@ describe("coverage page state groups", () => {
   });
 
   it("lists every generated area under some state tab (no orphans)", () => {
-    const listed = new Set(stateGroups.flatMap((group) => group.areaNames));
+    const listed = new Set(resolvedStateGroups().flatMap((group) => group.areaNames));
     const orphans = coverageAreas.map((candidate) => candidate.name).filter((name) => !listed.has(name));
     assert.deepEqual(orphans, []);
   });
@@ -56,15 +76,25 @@ describe("coverage page state groups", () => {
     const group = { id: "XX", label: "Test", areaNames: ["Nowhere County", "Houston"] };
     assert.deepEqual(areasForState(group).map((candidate) => candidate.name), ["Houston"]);
     const empty = { id: "YY", label: "Empty", areaNames: ["Nowhere County"] };
-    assert.deepEqual(resolvedStateGroups([empty, group]).map((candidate) => candidate.id), ["XX"]);
+    assert.deepEqual(
+      resolvedStateGroups([empty, group]).map((candidate) => candidate.id).filter((id) => ["XX", "YY"].includes(id)),
+      ["XX"],
+    );
     assert.ok(!areasForState(group).some((candidate) => candidate.id === "ca-los-angeles-county"));
   });
 
   it("has a metro line and an outline icon for every state tab", () => {
     for (const group of stateGroups) {
       assert.ok(stateMetroLines[group.id], `${group.id} metro line`);
-      const icon = path.join(process.cwd(), "public/icons/states", `outline-${group.id.toLowerCase()}.svg`);
-      assert.ok(fs.existsSync(icon), `${group.id} icon at ${icon}`);
+    }
+    // Expansion states get a tab as soon as a metro is promoted.
+    const states = new Set([
+      ...stateGroups.map((group) => group.id),
+      ...expansionAreas.map((metro: { state: string }) => metro.state),
+    ]);
+    for (const state of Array.from(states)) {
+      const icon = path.join(process.cwd(), "public/icons/states", `outline-${state.toLowerCase()}.svg`);
+      assert.ok(fs.existsSync(icon), `${state} icon at ${icon}`);
     }
     assert.match(stateMetroLines.TX, /Fort Worth/);
     assert.match(stateMetroLines.CO, /Colorado Springs/);
@@ -72,7 +102,7 @@ describe("coverage page state groups", () => {
   });
 
   it("keeps every area's ZIPs inside its own state", () => {
-    for (const group of stateGroups) {
+    for (const group of resolvedStateGroups()) {
       for (const candidate of areasForState(group)) {
         const foreign = candidate.zipPoints
           .map((point) => point.zip)
@@ -125,23 +155,54 @@ describe("coverage areas from the 2026-10-06 review", () => {
       "South Bend", "Evansville", "Lafayette", "Buffalo", "Rochester", "Sonoma County",
       "Santa Barbara County", "Kern County", "Alameda County", "Hillsborough County"])
       assert.equal(areaForName(gone), undefined, gone);
-    assert.equal(area("Southwest & First Coast").status, "Early");
+    assert.equal(area("Southwest & First Coast").status, "Expanding"); // earned by 2026-10-12
     assert.equal(area("Other Indiana Cities").status, "Early");
     assert.equal(area("Upstate New York").status, "Early");
   });
 
   it("only claims a status the production counts support", () => {
-    const fixture = JSON.parse(
-      fs.readFileSync(path.join(process.cwd(), "test/fixtures/coverage-area-counts-20261006.json"), "utf8"),
-    );
-    const results = checkAreaStatuses(coverageAreas, fixture.rows);
+    const results = checkAreaStatuses(coverageAreas, countsRows());
     assert.deepEqual(results.filter((result: { ok: boolean }) => !result.ok), []);
     // The over-claims the review found are gone.
     assert.equal(area("North Bay").status, "Early");
     assert.equal(area("Central Coast").status, "Early");
     assert.equal(area("Kern & South Valley").status, "Expanding");
-    for (const name of ["Nashville", "Louisville", "Cincinnati", "Sacramento Valley"])
+    for (const name of ["Louisville", "Cincinnati", "Sacramento Valley"])
       assert.equal(area(name).status, "Early", name);
+  });
+
+  it("labels every area from the 2026-10-12 production counts", () => {
+    // The committed labels are exactly what a counted run produces.
+    const plan = planCoverageAreas({ committedAreas: coverageAreas, rows: countsRows() });
+    assert.deepEqual(plan.thinCore, []);
+    const planned = Object.fromEntries(
+      plan.listed.map((config: { name: string; status: string }) => [config.name, config.status]),
+    );
+    for (const listed of coverageAreas) assert.equal(listed.status, planned[listed.name], listed.name);
+    // 2026-10-12 changes: earned upgrades and the over-claims removed.
+    for (const name of ["King County", "Denver Metro"]) assert.equal(area(name).status, "Live", name);
+    for (const name of ["Nashville", "Southwest & First Coast", "Long Island & Hudson Valley"])
+      assert.equal(area(name).status, "Expanding", name);
+    for (const name of ["Indianapolis Metro", "Fort Wayne", "New Orleans"])
+      assert.equal(area(name).status, "Early", name);
+    // Held back on purpose despite their counts.
+    for (const name of ["North Dakota", "South Dakota", "Sacramento Valley"])
+      assert.equal(area(name).status, "Early", name);
+  });
+
+  it("splits Chicago city from the suburbs without moving any ZIP", () => {
+    assert.deepEqual(territoryNames("Chicago"), ["Chicago"]);
+    assert.equal(area("Chicago").id, "il-cook-county");
+    assert.equal(area("Chicago").status, "Live");
+    assert.equal(area("Chicago Suburbs").status, "Expanding");
+    for (const city of ["Evanston", "Oak Park", "Naperville"])
+      assert.ok(territoryNames("Chicago Suburbs").includes(city), city);
+    const city = new Set(area("Chicago").zipPoints.map((point) => point.zip));
+    const suburbs = area("Chicago Suburbs").zipPoints.map((point) => point.zip);
+    assert.equal(city.size, 66);
+    assert.equal(suburbs.length, 48);
+    assert.deepEqual(suburbs.filter((zip) => city.has(zip)), []);
+    assert.ok(city.has("60601") && suburbs.includes("60201"));
   });
 
   it("applies the status thresholds", () => {
@@ -155,6 +216,131 @@ describe("coverage areas from the 2026-10-06 review", () => {
       [{ area_id: "x", vis: 23, new30: 2, created30: 0 }],
     );
     assert.equal(overclaim.ok, false);
+  });
+});
+
+describe("expansion metros (Coming soon until 10 visible leads)", () => {
+  const names = expansionAreas.map((metro: { name: string }) => metro.name);
+  // Metros whose committed geometry is already on the map (promoted at >= 10 visible leads).
+  const listedNames = new Set(coverageAreas.map((listed) => listed.name));
+  const promoted = expansionAreas.filter((metro: { name: string }) => listedNames.has(metro.name));
+
+  it("configures every expansion market from the 2026-10-12 brief", () => {
+    for (const name of [
+      "Boston", "Washington, DC", "Baltimore", "Philadelphia", "Phoenix", "Tucson", "Las Vegas",
+      "Reno", "Albuquerque", "Salt Lake City", "Detroit Metro", "Columbus", "Cleveland",
+      "St. Louis", "Kansas City", "Kansas City, KS", "Raleigh-Durham", "Charlotte",
+    ])
+      assert.ok(names.includes(name), name);
+  });
+
+  it("keeps each allowlist in its own state, de-duplicated and off the listed areas", () => {
+    const listedZips = new Set(
+      coverageAreas
+        .filter((listed) => !expansionAreaStates[listed.name])
+        .flatMap((listed) => listed.zipPoints.map((point) => point.zip)),
+    );
+    const seen = new Set<string>();
+    for (const metro of expansionAreas) {
+      assert.ok(metro.zipAllowlist.length >= 10, `${metro.name} ZIPs`);
+      for (const zip of metro.zipAllowlist) {
+        assert.ok(zipBelongsToState(zip, metro.countyFips[0].slice(0, 2)), `${metro.name} ${zip}`);
+        assert.ok(!seen.has(zip), `${zip} in two metros`);
+        assert.ok(!listedZips.has(zip), `${metro.name} ${zip} already on a listed area`);
+        seen.add(zip);
+      }
+    }
+  });
+
+  it("shows metros under the threshold only in Coming soon, never on the map", () => {
+    const listedIds = new Set(coverageAreas.map((listed) => listed.id));
+    assert.equal(comingSoonMetros.length, expansionAreas.length - promoted.length);
+    for (const metro of comingSoonMetros) assert.ok(!listedIds.has(metro.id), metro.name);
+    const groups = comingSoonByState();
+    assert.deepEqual(
+      groups.map((group) => group.state),
+      ["VA", "UT", "MI", "OH", "MO", "KS", "NC"],
+    );
+    assert.deepEqual(
+      groups.find((group) => group.state === "NC")?.metros.map((metro) => metro.name),
+      ["Raleigh-Durham", "Charlotte"],
+    );
+    for (const group of resolvedStateGroups())
+      for (const name of group.areaNames) assert.ok(
+        !names.includes(name) || promoted.some((metro: { name: string }) => metro.name === name),
+        `${name} has a tab while still Coming soon`,
+      );
+  });
+
+  it("counts every expansion metro by its allowlist in the status SQL", () => {
+    const targets = countTargets(coverageAreas);
+    const boston = targets.find((target: { id: string }) => target.id === "ma-boston");
+    assert.equal(boston.zipPoints.length, 38);
+    assert.equal(targets.length, coverageAreas.length + expansionAreas.length - promoted.length);
+    const rows = new Set(countsRows().map((row: { area_id: string }) => row.area_id));
+    for (const target of targets) assert.ok(rows.has(target.id), `fixture row for ${target.id}`);
+  });
+
+  it("promotes a metro once its counts earn a label, and demotes it again below 10", () => {
+    const rows = countsRows().map((row: { area_id: string }) =>
+      row.area_id === "nc-charlotte" ? { ...row, vis: 14, new30: 12, created30: 12 } : row,
+    );
+    const plan = planCoverageAreas({ committedAreas: coverageAreas, rows });
+    const charlotte = plan.listed.find((config: { name: string }) => config.name === "Charlotte");
+    assert.equal(charlotte.status, "Expanding");
+    assert.equal(charlotte.coverage, "Expanding coverage");
+    assert.ok(!plan.comingSoon.some((config: { name: string }) => config.name === "Charlotte"));
+    assert.equal(plan.comingSoon.length, expansionAreas.length - promoted.length - 1);
+
+    // Without counts, a promoted metro stays listed only if its geometry is committed.
+    const committedCharlotte = { ...area("Chicago"), id: "nc-charlotte", name: "Charlotte", status: "Early" };
+    const uncounted = planCoverageAreas({ committedAreas: [...coverageAreas, committedCharlotte] });
+    assert.equal(uncounted.listed.find((config: { name: string }) => config.name === "Charlotte").status, "Early");
+    assert.ok(planCoverageAreas({ committedAreas: coverageAreas }).comingSoon.some(
+      (config: { name: string }) => config.name === "Charlotte",
+    ));
+
+    const demoted = planCoverageAreas({ committedAreas: [...coverageAreas, committedCharlotte], rows: countsRows() });
+    assert.ok(demoted.comingSoon.some((config: { name: string }) => config.name === "Charlotte"));
+  });
+
+  it("stops a counted run when a core area falls under 10 visible", () => {
+    const rows = countsRows().map((row: { area_id: string }) =>
+      row.area_id === "la-new-orleans" ? { ...row, vis: 9 } : row,
+    );
+    const plan = planCoverageAreas({ committedAreas: coverageAreas, rows });
+    assert.deepEqual(plan.thinCore.map((entry: { name: string }) => entry.name), ["New Orleans"]);
+    assert.throws(
+      () => planCoverageAreas({ committedAreas: coverageAreas, rows: rows.filter(
+        (row: { area_id: string }) => row.area_id !== "ma-boston",
+      ) }),
+      /no row for Boston/,
+    );
+  });
+
+  it("gives a promoted metro its state tab, joining an existing state when there is one", () => {
+    const boston = { ...area("Chicago"), id: "ma-boston", name: "Boston" };
+    const columbus = { ...area("Chicago"), id: "oh-columbus", name: "Columbus" };
+    const areas = [...coverageAreas, boston, columbus];
+    const states = {
+      Boston: { state: "MA", stateLabel: "Massachusetts" },
+      Columbus: { state: "OH", stateLabel: "Ohio" },
+    };
+    const groups = resolvedStateGroups(stateGroups, areas, states);
+    assert.deepEqual(groups.find((group) => group.id === "MA")?.areaNames, ["Boston"]);
+    assert.deepEqual(groups.find((group) => group.id === "OH")?.areaNames, ["Cincinnati", "Columbus"]);
+    assert.equal(metroLine(groups.find((group) => group.id === "OH")!), "Cincinnati, Columbus");
+    assert.equal(metroLine(groups.find((group) => group.id === "MA")!), "Boston");
+    assert.equal(metroLine(stateGroups.find((group) => group.id === "OH")!), "Cincinnati");
+    assert.equal(groups.at(-1)?.id, "MA");
+    // The static config is not mutated.
+    assert.deepEqual(stateGroups.find((group) => group.id === "OH")?.areaNames, ["Cincinnati"]);
+    assert.equal(withExpansionAreas(stateGroups, coverageAreas, {}).length, stateGroups.length);
+    assert.deepEqual(
+      comingSoonByState(comingSoonMetros, areas).flatMap((group) => group.metros.map((metro) => metro.name))
+        .filter((name) => name === "Boston" || name === "Columbus"),
+      [],
+    );
   });
 });
 

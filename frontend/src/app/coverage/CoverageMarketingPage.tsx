@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRight, Clock3, X } from "lucide-react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
@@ -20,9 +20,11 @@ import {
 import {
   areaForName,
   areasForState,
+  comingSoonByState,
   coverageStatusCopy,
   metroLine,
   resolvedStateGroups,
+  type ComingSoonState,
   type StateGroup,
 } from "./coverage-groups";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -40,27 +42,21 @@ const MAPBOX_TOKEN =
   process.env.NEXT_PUBLIC_MAPBOX_TOKEN ||
   "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
 
-// Only states whose areas exist in coverage-data.ts get a tab.
+// Only states whose areas exist in coverage-data.ts get a tab (including
+// expansion metros the generator promoted from Coming soon).
 const stateGroups: StateGroup[] = resolvedStateGroups();
 
-const stateOutlineIcons: Record<string, string> = {
-  ND: "/icons/states/outline-nd.svg",
-  SD: "/icons/states/outline-sd.svg",
-  CA: "/icons/states/outline-ca.svg",
-  FL: "/icons/states/outline-fl.svg",
-  CO: "/icons/states/outline-co.svg",
-  IN: "/icons/states/outline-in.svg",
-  NY: "/icons/states/outline-ny.svg",
-  IL: "/icons/states/outline-il.svg",
-  TX: "/icons/states/outline-tx.svg",
-  GA: "/icons/states/outline-ga.svg",
-  WA: "/icons/states/outline-wa.svg",
-  TN: "/icons/states/outline-tn.svg",
-  OH: "/icons/states/outline-oh.svg",
-  KY: "/icons/states/outline-ky.svg",
-  LA: "/icons/states/outline-la.svg",
-  MA: "/icons/states/outline-ma.svg",
-};
+// Expansion metros still under the listing threshold: named only, no map.
+const comingSoonStates: ComingSoonState[] = comingSoonByState();
+const comingSoonMetroLine = comingSoonStates
+  .flatMap((group) => group.metros.map((metro) => metro.name))
+  .join(", ");
+
+// public/icons/states/outline-<state>.svg (scripts/generate-state-outlines.mjs);
+// the unit test checks one exists for every state tab.
+function stateOutlineIconPath(stateId: string) {
+  return `/icons/states/outline-${stateId.toLowerCase()}.svg`;
+}
 
 const countyNames: Record<string, string> = {
   "Orange County (Orlando)": "Orange County",
@@ -81,11 +77,11 @@ const countyNames: Record<string, string> = {
   "Antelope Valley": "Lancaster, Palmdale",
   Atlanta: "Fulton, DeKalb, Cobb counties",
   "Austin Metro": "Travis County, Williamson County",
-  Chicago: "Cook County, DuPage County",
   "Dallas-Fort Worth": "Dallas, Tarrant, Collin, Denton counties",
+  Chicago: "City of Chicago",
+  "Chicago Suburbs": "Evanston, Oak Park, Skokie, Cicero, DuPage",
   Houston: "Harris, Fort Bend, Montgomery counties",
   Nashville: "Davidson County",
-  Boston: "Suffolk County and Cambridge",
   Louisville: "Jefferson County",
   Cincinnati: "Hamilton County",
   "New York City":
@@ -299,8 +295,7 @@ const citySizeOrder: Record<string, string[]> = {
     "Rockland County",
   ],
   "Upstate New York": ["Buffalo", "Rochester", "Syracuse", "Albany"],
-  Chicago: [
-    "Chicago",
+  "Chicago Suburbs": [
     "Naperville",
     "Cicero",
     "Evanston",
@@ -458,7 +453,7 @@ function isCoverageMapReady(map: mapboxgl.Map) {
 }
 
 function StateOutlineIcon({ stateId }: { stateId: string }) {
-  const iconPath = stateOutlineIcons[stateId] ?? stateOutlineIcons.CA;
+  const iconPath = stateOutlineIconPath(stateId);
 
   return (
     <span
@@ -472,6 +467,7 @@ function StateOutlineIcon({ stateId }: { stateId: string }) {
 export default function CoverageMarketingPage() {
   const [session, setSession] = useState<Session | null>(null);
   const [selectedStateId, setSelectedStateId] = useState(stateGroups[0].id);
+  const [showComingSoon, setShowComingSoon] = useState(false);
   const [collapsedAreaIds, setCollapsedAreaIds] = useState<
     Record<string, boolean>
   >({});
@@ -513,6 +509,7 @@ export default function CoverageMarketingPage() {
     const nextAreas = areasForState(group);
     const nextArea = nextAreas[0];
 
+    setShowComingSoon(false);
     setSelectedStateId(group.id);
     setSelectedAreaName(nextArea.name);
     setActiveTerritoryName(null);
@@ -617,7 +614,7 @@ export default function CoverageMarketingPage() {
           <aside className={styles.controlPanel}>
             <div className={styles.stateTabs} aria-label="State coverage">
               {stateGroups.map((group) => {
-                const isSelected = selectedState.id === group.id;
+                const isSelected = !showComingSoon && selectedState.id === group.id;
                 const metros = metroLine(group);
 
                 return (
@@ -639,8 +636,29 @@ export default function CoverageMarketingPage() {
                   </button>
                 );
               })}
+              {comingSoonStates.length > 0 ? (
+                <button
+                  aria-label={`Coming soon: ${comingSoonMetroLine}`}
+                  aria-pressed={showComingSoon}
+                  className={`${styles.stateTab} ${styles.comingSoonTab} ${
+                    showComingSoon ? styles.stateTabActive : ""
+                  }`}
+                  data-state-id="coming-soon"
+                  onClick={() => setShowComingSoon(true)}
+                  type="button"
+                >
+                  <Clock3 aria-hidden="true" className={styles.comingSoonIcon} />
+                  <span className={styles.stateText}>
+                    <span>Coming soon</span>
+                    <strong title={comingSoonMetroLine}>{comingSoonMetroLine}</strong>
+                  </span>
+                </button>
+              ) : null}
             </div>
 
+            {showComingSoon ? (
+              <ComingSoonList states={comingSoonStates} />
+            ) : (
             <div className={styles.localeStack} aria-label="City coverage">
               {stateAreas.map((area) => (
                 <CoverageAreaGrid
@@ -662,12 +680,57 @@ export default function CoverageMarketingPage() {
                 />
               ))}
             </div>
+            )}
           </aside>
         </div>
       </section>
 
         <CoverageRequestForm userEmail={session?.user?.email ?? ""} />
       </main>
+    </div>
+  );
+}
+
+/**
+ * Markets with official-source lanes in progress. Deliberately not coverage:
+ * no map tile, ZIPs or status badge. The generator moves a market onto the
+ * map once it has 10+ visible leads (scripts/coverage-expansion-metros.mjs).
+ */
+function ComingSoonList({ states }: { states: ComingSoonState[] }) {
+  return (
+    <div
+      aria-labelledby="coming-soon-title"
+      className={`${styles.localeStack} ${styles.comingSoonStack}`}
+      role="region"
+    >
+      <div className={styles.comingSoonIntro}>
+        <h2 id="coming-soon-title">Coming soon</h2>
+        <p>
+          We are connecting official sources in these markets. Each one joins
+          the map once it has at least 10 verified leads.
+        </p>
+      </div>
+      {states.map((group) => (
+        <section
+          aria-label={group.stateLabel}
+          className={styles.comingSoonState}
+          data-coming-soon-state={group.state}
+          key={group.state}
+        >
+          <h3>
+            <StateOutlineIcon stateId={group.state} />
+            {group.stateLabel}
+          </h3>
+          <ul className={styles.comingSoonGrid}>
+            {group.metros.map((metro) => (
+              <li className={styles.comingSoonCard} data-coming-soon-id={metro.id} key={metro.id}>
+                <span className={styles.areaTitle}>{metro.name}</span>
+                <span className={styles.comingSoonMarket}>{metro.market}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

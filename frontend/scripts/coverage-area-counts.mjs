@@ -6,6 +6,11 @@
  *       inside each area's page ZIPs. Run it in the Supabase SQL editor (or any
  *       read-only connection) and save the result rows as JSON.
  *
+ *       The query also counts every expansion metro
+ *       (scripts/coverage-expansion-metros.mjs) by its backend ZIP allowlist;
+ *       pass the saved rows to `generate-coverage-data.mjs --counts=` to
+ *       relabel every area and promote metros that crossed the threshold.
+ *
  *   node --import tsx scripts/coverage-area-counts.mjs --check=<rows.json>
  *       Compares the committed labels with those counts. Exit 1 when an area
  *       claims more than its counts support, or a listed area has under 10
@@ -36,6 +41,10 @@ export function earnedStatus({ vis, new30, created30 }) {
   return null;
 }
 
+// Held on the map as Early below the 10-lead bar by explicit decision
+// (alwaysListed in coverage-expansion-metros.mjs).
+const ALWAYS_LISTED_EARLY = new Set(["ma-boston"]);
+
 export function checkAreaStatuses(areas, rows) {
   const byId = new Map(rows.map((row) => [row.area_id, row]));
   return areas.map((area) => {
@@ -46,7 +55,10 @@ export function checkAreaStatuses(areas, rows) {
       created30: Number(row?.created30 ?? 0),
     };
     const earned = earnedStatus(counts);
-    const ok = earned !== null && STATUS_RANK[area.status] <= STATUS_RANK[earned];
+    const ok =
+      earned !== null
+        ? STATUS_RANK[area.status] <= STATUS_RANK[earned]
+        : ALWAYS_LISTED_EARLY.has(area.id) && area.status === "Early";
     return { id: area.id, name: area.name, status: area.status, earned, ok, ...counts };
   });
 }
@@ -85,7 +97,11 @@ function argValue(name) {
 async function main() {
   const { coverageAreas } = await import("../src/components/landing/coverage-data.ts");
   if (process.argv.includes("--sql")) {
-    console.log(areaCountsSql(coverageAreas));
+    // Listed areas by their page ZIPs, plus every expansion metro by its
+    // backend ZIP allowlist, so one result file drives
+    // `generate-coverage-data.mjs --counts=<rows.json>`.
+    const { countTargets } = await import("./generate-coverage-data.mjs");
+    console.log(areaCountsSql(countTargets(coverageAreas)));
     return;
   }
   const file = argValue("check");
