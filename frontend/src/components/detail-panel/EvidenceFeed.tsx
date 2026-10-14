@@ -3,6 +3,7 @@
 import { savedEvidenceRecords } from "@/lib/saved-evidence";
 import { isReviewedLocationWebSource, reviewedLocationWebRecords, reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
 import { webResearchSourceRows } from "@/lib/web-research-sources";
+import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { ndFilingAgents } from "@/lib/nd-filing-agents";
 import Image from "next/image";
 import { instagramHandle, normalizeInstagramEvidence, instagramPostUrl, type InstagramEvidence } from "@/lib/instagram-evidence";
@@ -1709,7 +1710,7 @@ function normalizeBucketedRecord(
   let date = coerceEvidenceDate(
     officialCardDate(record, bucket, official?.issued ?? facts.issued)
   );
-  const description = lookupAlias(fields, aliases.description);
+  const description = customerEvidenceNote(lookupAlias(fields, aliases.description));
   const actor =
     lookupAlias(fields, aliases.actor) ??
     official?.personnel[0]?.name ??

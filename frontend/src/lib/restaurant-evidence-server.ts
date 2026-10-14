@@ -19,6 +19,7 @@ import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
 import { flattenObjectArrayField } from "@/lib/evidence-flatten";
 import { attachEvidenceRecord, EVIDENCE_DETAIL_SELECT, type EvidenceRecordMetadata } from "@/lib/evidence-record";
 import { dropPrivatePressPayload, isPrivatePressUrl } from "@/lib/private-press";
+import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { applyMapsWebsiteToWebPresence } from "@/lib/lead-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
@@ -176,6 +177,15 @@ function isInternalProbePayload(payload: unknown): boolean {
       ? (classification as Record<string, unknown>).decision
       : null;
   return decision === "kill" || decision === "keep";
+}
+
+/** Drop operator working labels from `note` before any card reads it. */
+function withCustomerNote(payload: unknown): unknown {
+  const record = asRecord(payload);
+  if (!record || typeof record.note !== "string") return payload;
+  const { note, ...rest } = record;
+  const kept = customerEvidenceNote(note);
+  return kept ? { ...rest, note: kept } : rest;
 }
 
 function isHiddenEvidenceSource(source: string): boolean {
@@ -997,7 +1007,7 @@ export function mergeEvidenceRows(
     // A triage probe stored under a customer-facing source name is still a
     // triage probe. Judge the payload, not the label on it.
     if (isInternalProbePayload(rawPayload)) continue;
-    const parsedRaw = unwrapEvidenceEnvelopes(rawPayload);
+    const parsedRaw = unwrapEvidenceEnvelopes(withCustomerNote(rawPayload));
     const parsed = attachEvidenceRecord(parsedRaw, row);
     if (parsed === null) continue;
     const visible = dropPrivatePressPayload(parsed);
