@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NextRequest } from 'next/server.js';
 import { middleware } from '../src/middleware.ts';
+import { OAUTH_SIGNUP_BLOCKED_HREF } from '../src/lib/oauth-guard-client.ts';
+
+test('a rejected signup returns to migration, including old sign-in error links', () => {
+  assert.equal(OAUTH_SIGNUP_BLOCKED_HREF, '/migrate');
+  const response = middleware(new NextRequest('https://www.openingsignal.com/sign-in?error=oauth_signup_blocked'));
+  assert.equal(response.headers.get('location'), 'https://www.openingsignal.com/migrate');
+});
 
 test('migration entry establishes signup access before any client effect', () => {
   const response = middleware(new NextRequest('https://www.openingsignal.com/migrate'));

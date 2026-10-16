@@ -254,7 +254,7 @@ export function SignUpForm({
                         height={16}
                         className="h-4 w-4 object-contain"
                       />
-                      {isMigration ? "Continue with Google" : "Sign up with Google"}
+                      Sign up with Google
                     </Button>
                   </div>
                   <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
@@ -308,11 +308,11 @@ export function SignUpForm({
                   disabled={loading}
                 >
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {isMigration ? "Continue" : "Sign up"}
+                  {isMigration ? "Create account" : "Sign up"}
                 </Button>
               </div>
               <div className="text-center text-sm">
-                Already have an account?{" "}
+                {isMigration ? "Already created your new login?" : "Already have an account?"}{" "}
                 <Link href={isMigration ? "/sign-in?migrate=1" : "/sign-in"} className="underline underline-offset-4">
                   Sign in
                 </Link>

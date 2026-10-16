@@ -6,7 +6,9 @@ import {
 } from "@/lib/oauth-signup-policy";
 import { readOAuthSignupUnlock } from "@/lib/signup-access";
 
-export const OAUTH_SIGNUP_BLOCKED_HREF = "/sign-in?error=oauth_signup_blocked";
+// A new login may belong to an existing customer switching email. Let them
+// enter the verified migration flow instead of sending them to book a demo.
+export const OAUTH_SIGNUP_BLOCKED_HREF = "/migrate";
 
 export type OAuthGuardClientResult = {
   blocked: boolean;

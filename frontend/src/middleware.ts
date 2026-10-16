@@ -24,6 +24,14 @@ const publicRoutes = [
 export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
 
+  // Recover links and redirects from older tabs after a rejected Google signup.
+  if (pathname === "/sign-in" && req.nextUrl.searchParams.get("error") === "oauth_signup_blocked") {
+    const url = req.nextUrl.clone();
+    url.pathname = "/migrate";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
   // Google/OAuth returns to Site URL `/` as `/?code=…`. Exchange it only
   // on /auth/callback so ProfileInitializer cannot mint a ghost profile.
   if (

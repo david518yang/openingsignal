@@ -7,12 +7,21 @@ mock.module('@/hooks/useTrackEvent', { namedExports: { useTrackOnMount() {} } })
 mock.module('@/lib/supabase-client', { namedExports: { getSupabaseClient: () => null, GOOGLE_OAUTH_QUERY_PARAMS: { prompt: 'select_account' } } });
 const { SignUpForm } = await import('../src/components/signup-form.tsx');
 const { MigrationTransferForm } = await import('../src/components/migration-transfer-form.tsx');
+const { LoginForm } = await import('../src/components/login-form.tsx');
 test('migration offers Google and email with no demo CTA', () => {
   const html = renderToStaticMarkup(React.createElement(SignUpForm, { variant: 'migration' }));
-  assert.match(html, /Continue with Google/);
+  assert.match(html, /Sign up with Google/);
+  assert.match(html, /Create account/);
   assert.match(html, /New email/);
   assert.match(html, /sign-in\?migrate=1/);
   assert.doesNotMatch(html, /Book a demo/);
+});
+test('ordinary sign-in offers a direct path to create a replacement login', () => {
+  const html = renderToStaticMarkup(React.createElement(LoginForm));
+  assert.match(html, /Switching to a new email/);
+  assert.match(html, /href="\/migrate"[^>]*>Create a new login/);
+  const migration = renderToStaticMarkup(React.createElement(LoginForm, { migration: true }));
+  assert.doesNotMatch(migration, /Book a demo/);
 });
 test('linking has one email field and switches to confirmation without another email prompt', () => {
   const html = renderToStaticMarkup(React.createElement(MigrationTransferForm));

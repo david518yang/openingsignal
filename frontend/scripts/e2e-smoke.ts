@@ -100,6 +100,16 @@ async function runCheck(browser: Browser, name: string, fn: CheckFn): Promise<st
 }
 
 const publicChecks: Array<[string, CheckFn]> = [
+  ["migration signup and rejected Google recovery", async (attempt) => {
+    await goto(attempt.page, "/sign-in?error=oauth_signup_blocked");
+    await attempt.page.waitForURL((url) => url.pathname === "/migrate");
+    await attempt.page.getByRole("button", { name: "Sign up with Google", exact: true }).waitFor({ state: "visible" });
+    await attempt.page.getByRole("button", { name: "Create account", exact: true }).waitFor({ state: "visible" });
+    if (await attempt.page.getByText("Book a demo", { exact: true }).count()) {
+      throw new Error("migration signup shows a demo gate");
+    }
+    await expectNoPageErrors(attempt);
+  }],
   ["landing /", async (attempt) => {
     await goto(attempt.page, "/");
     await attempt.page.getByRole("heading", { level: 1 }).first().waitFor({ state: "visible" });

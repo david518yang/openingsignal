@@ -19,23 +19,24 @@ function hasNonOAuthIdentity(user: User): boolean {
   );
 }
 
-async function loadPaidAccess(
+async function loadSignupAccess(
   admin: SupabaseClient,
   userId: string
-): Promise<boolean> {
+): Promise<{ hasPaidAccess: boolean; isMigration: boolean }> {
   const { data: profile } = await admin
     .from("profiles")
     .select(
-      "tier, subscription_status, subscription_cancel_at, stripe_subscription_id"
+      "tier, subscription_status, subscription_cancel_at, stripe_subscription_id, utm_source"
     )
     .eq("user_id", userId)
     .maybeSingle();
 
-  return (
-    profileHasExistingPaidAccess(profile) ||
+  return {
+    hasPaidAccess: profileHasExistingPaidAccess(profile) ||
     (typeof profile?.stripe_subscription_id === "string" &&
-      Boolean(profile.stripe_subscription_id.trim()))
-  );
+      Boolean(profile.stripe_subscription_id.trim())),
+    isMigration: profile?.utm_source === "migration",
+  };
 }
 
 /**
@@ -63,10 +64,12 @@ export async function rejectMintedOAuthUser(options: {
   unlock?: unknown;
   admin: SupabaseClient;
 }): Promise<OAuthGuardResult> {
-  const hasPaidAccess = await loadPaidAccess(options.admin, options.user.id);
+  const { hasPaidAccess, isMigration } = await loadSignupAccess(options.admin, options.user.id);
   const decision = shouldRejectMintedOAuthUser({
     provider: options.user.app_metadata?.provider,
-    unlock: options.unlock,
+    // An initialized migration login must survive a later tab without cookies.
+    // This preserves signup only; transfer still verifies the old email.
+    unlock: isMigration ? "migration" : options.unlock,
     createdAt: options.user.created_at,
     hasNonOAuthIdentity: hasNonOAuthIdentity(options.user),
     hasPaidAccess,
