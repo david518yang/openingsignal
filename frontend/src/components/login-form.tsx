@@ -34,12 +34,14 @@ export function LoginForm({
   checkoutSessionId = null,
   checkoutActivation = false,
   migration = false,
+  migrationConfirmation = false,
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & {
   checkoutSessionId?: string | null;
   checkoutActivation?: boolean;
   migration?: boolean;
+  migrationConfirmation?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -155,7 +157,7 @@ export function LoginForm({
       <Card className="border-warm-border bg-warm-raised shadow-raised">
         <CardHeader className="space-y-1 px-5 pb-4 pt-5 text-center sm:px-6 sm:pt-6">
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
-            Welcome back
+            {migration ? "Sign in with your new email" : "Welcome back"}
           </h1>
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
@@ -239,7 +241,7 @@ export function LoginForm({
                   Sign in
                 </Button>
               </div>
-              <div className="grid gap-3 text-center text-sm">
+              {!migrationConfirmation ? <div className="grid gap-3 text-center text-sm">
                 <p className="text-muted-foreground">Switching to a new email?</p>
                 <Button asChild variant="outline" className="min-h-11 w-full">
                   <a href="/migrate">Create a new login</a>
@@ -249,7 +251,7 @@ export function LoginForm({
                   <a href={CALENDLY_DEMO_URL} target="_blank" rel="noopener noreferrer"
                     className="underline underline-offset-4">Book a demo</a>
                 </p> : null}
-              </div>
+              </div> : null}
             </div>
           </form>
         </CardContent>
