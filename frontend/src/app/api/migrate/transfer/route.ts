@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
       from: process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>",
       to: email,
       subject: "Confirm your OpeningSignal account transfer",
-      text: `Transfer your subscription and ZIPs to ${user.email}:\n\n${url}\n\nThis link expires in 30 minutes. If you didn't request this, ignore this email.`,
+      text: `Confirm your subscription and ZIPs switch:\n\n${email} → ${user.email.toLowerCase()}\n\n${url}\n\nThis link expires in 30 minutes. If you didn't request this, ignore this email.`,
     });
     if (result.error) {
       await admin.from("account_migrations").delete().eq("token_hash", hash);

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useLayoutEffect, useState } from "react";
+import { readMigrationSource, rememberMigrationSource, type MigrationSource } from "@/lib/migration-flow";
 import { SignUpForm } from "@/components/signup-form";
 import { LoginForm } from "@/components/login-form";
 import { MigrationTransferForm } from "@/components/migration-transfer-form";
@@ -31,8 +32,12 @@ function MigrateContent() {
       try { setVerificationToken(sessionStorage.getItem("os_migration_token")); } catch { /* no stored link */ }
     }
   }, []);
+  const [source, setSource] = useState<MigrationSource | null>(null);
+  const [signedInId, setSignedInId] = useState("");
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
   const [signedInEmail, setSignedInEmail] = useState("");
-  const [mode, setMode] = useState<"loading" | "signup" | "signin" | "transfer" | "switch">("loading");
+  const [mode, setMode] = useState<"loading" | "signup" | "signin" | "transfer" | "switch" | "blocked">("loading");
 
   useEffect(() => {
     let active = true;
@@ -66,16 +71,29 @@ function MigrateContent() {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select(ONBOARDING_PROFILE_SELECT)
+        .select(`${ONBOARDING_PROFILE_SELECT}, is_internal`)
         .eq("user_id", session.user.id)
         .maybeSingle();
 
       if (!active) return;
 
+      setSignedInEmail(session.user.email ?? "");
+      setSignedInId(session.user.id);
       if (verificationToken) {
         setMode("transfer");
         return;
       }
+      if (profile?.tier === "admin" || profile?.is_internal) {
+        setMode("blocked");
+        return;
+      }
+      const remembered = readMigrationSource();
+      if (remembered && remembered.userId !== session.user.id) {
+        setSource(remembered);
+        setMode("transfer");
+        return;
+      }
+      setSource(null);
       if (hasPaidAccess(profile)) {
         setSignedInEmail(session.user.email ?? "");
         setMode("switch");
@@ -106,16 +124,40 @@ function MigrateContent() {
     return <AuthLoading label="Getting your account ready" />;
   }
 
+  if (mode === "blocked") {
+    return <AuthShell><Card className="border-warm-border bg-warm-raised shadow-raised">
+      <CardHeader className="space-y-2 text-center">
+        <h1 className="text-xl font-semibold text-brand-ink">This account needs a manual switch</h1>
+        <p className="break-all text-sm text-muted-foreground">{signedInEmail}</p>
+        <p className="text-sm text-muted-foreground">Contact your OpeningSignal representative to continue.</p>
+      </CardHeader>
+    </Card></AuthShell>;
+  }
+
   if (mode === "switch") {
     return <AuthShell><Card className="border-warm-border bg-warm-raised shadow-raised">
       <CardHeader className="space-y-1 text-center">
         <h1 className="text-xl font-semibold text-brand-ink">Use your new email</h1>
         <p className="break-all text-sm text-muted-foreground">Signed in as {signedInEmail}</p>
       </CardHeader>
-      <CardContent><Button className="min-h-11 w-full" onClick={async () => {
-        await getSupabaseClient()?.auth.signOut({ scope: "local" });
-        setMode("signup");
-      }}>Create a new login</Button></CardContent>
+      <CardContent className="grid gap-3">
+        {switchError ? <p role="alert" className="text-sm text-destructive">{switchError}</p> : null}
+        <Button className="min-h-11 w-full" disabled={switching} onClick={async () => {
+          setSwitching(true);
+          setSwitchError(null);
+          try {
+            const supabase = getSupabaseClient();
+            if (!supabase) throw new Error("Couldn't continue. Try again.");
+            // Remember only the address; never carry the old account's session.
+            rememberMigrationSource(signedInId, signedInEmail);
+            const { error } = await supabase.auth.signOut({ scope: "local" });
+            if (error) throw error;
+            setMode("signup");
+          } catch (error) {
+            setSwitchError(error instanceof Error ? error.message : "Couldn't continue. Try again.");
+          } finally { setSwitching(false); }
+        }}>{switching ? "Continuing…" : "Create a new login"}</Button>
+      </CardContent>
     </Card></AuthShell>;
   }
 
@@ -133,7 +175,7 @@ function MigrateContent() {
 
   return (
     <AuthShell>
-      <MigrationTransferForm verificationToken={verificationToken} />
+      <MigrationTransferForm verificationToken={verificationToken} sourceEmail={source?.email} destinationEmail={signedInEmail} />
     </AuthShell>
   );
 }
