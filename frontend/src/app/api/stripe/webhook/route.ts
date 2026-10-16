@@ -238,7 +238,14 @@ export async function POST(req: NextRequest) {
           typeof session.customer === "string" ? session.customer : null;
         const subscriptionId =
           typeof session.subscription === "string" ? session.subscription : null;
-        const userId = session.metadata?.supabase_user_id || session.client_reference_id;
+        let userId = session.metadata?.supabase_user_id || session.client_reference_id;
+        // Checkout metadata predates an account transfer. Follow current billing ownership.
+        if (customerId) {
+          const owner = await supabaseServer.from("profiles").select("user_id")
+            .eq("stripe_customer_id", customerId).limit(2);
+          if (owner.error) throw owner.error;
+          if (owner.data?.length === 1) userId = owner.data[0].user_id;
+        }
 
         console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}, tier=${tier}`);
 

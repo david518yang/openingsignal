@@ -46,17 +46,19 @@ export function SignUpForm({
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const isMigration = variant === "migration";
   const allowGoogle = variant === "migration" || variant === "demo";
   const nextHref = isMigration ? "/migrate" : "/onboarding/survey";
 
   // Prefill the email a visitor already gave us in the pre-signup survey.
   useEffect(() => {
+    if (isMigration) return;
     const draftEmail = readSurveyDraft()?.email;
     if (draftEmail) {
       setEmail((current) => current || draftEmail);
     }
-  }, []);
+  }, [isMigration]);
   const onboardingHref = nextHref;
 
   useTrackOnMount("Signup Form Viewed");
@@ -156,9 +158,7 @@ export function SignUpForm({
 
       // Otherwise, email confirmation is required.
       if (isMigration) {
-        setError(
-          "Check your email for the confirmation link, then return here to continue."
-        );
+        setConfirmationSent(true);
         return;
       }
 
@@ -208,6 +208,17 @@ export function SignUpForm({
     }
   };
 
+  if (isMigration && confirmationSent) {
+    return <Card className="border-warm-border bg-warm-raised shadow-raised">
+      <CardHeader className="space-y-1 text-center">
+        <h1 className="text-xl font-semibold text-brand-ink">Check your new email</h1>
+        <p className="text-sm text-muted-foreground">Open the link to continue.</p>
+      </CardHeader>
+      <CardContent><Button type="button" variant="outline" className="min-h-11 w-full"
+        onClick={() => setConfirmationSent(false)}>Use a different email</Button></CardContent>
+    </Card>;
+  }
+
   const subtitle = allowGoogle
     ? "Create an account with email or Google."
     : "Use the email from your invite. Google cannot create a new account.";
@@ -243,12 +254,12 @@ export function SignUpForm({
                         height={16}
                         className="h-4 w-4 object-contain"
                       />
-                      Sign up with Google
+                      {isMigration ? "Continue with Google" : "Sign up with Google"}
                     </Button>
                   </div>
                   <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
                     <span className="relative z-10 bg-card px-2 text-muted-foreground">
-                      Or continue with
+                      {isMigration ? "or" : "Or continue with"}
                     </span>
                   </div>
                 </>
@@ -263,7 +274,7 @@ export function SignUpForm({
 
               <div className="grid gap-6">
                 <div className="grid gap-2">
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email">{isMigration ? "New email" : "Email"}</Label>
                   <Input
                     id="email"
                     name="email"
@@ -297,12 +308,12 @@ export function SignUpForm({
                   disabled={loading}
                 >
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Sign up
+                  {isMigration ? "Continue" : "Sign up"}
                 </Button>
               </div>
               <div className="text-center text-sm">
                 Already have an account?{" "}
-                <Link href="/sign-in" className="underline underline-offset-4">
+                <Link href={isMigration ? "/sign-in?migrate=1" : "/sign-in"} className="underline underline-offset-4">
                   Sign in
                 </Link>
                 {isMigration ? null : (

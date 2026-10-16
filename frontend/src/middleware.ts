@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
   AUTH_CALLBACK_PATH,
+  normalizeOAuthSignupUnlock,
+  OAUTH_SIGNUP_UNLOCK_COOKIE,
   shouldBounceOAuthReturnToCallback,
 } from "@/lib/oauth-signup-policy";
 
@@ -31,7 +33,25 @@ export function middleware(req: NextRequest) {
   ) {
     const url = req.nextUrl.clone();
     url.pathname = AUTH_CALLBACK_PATH;
+    const unlock = normalizeOAuthSignupUnlock(req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value);
+    if (unlock && !url.searchParams.has("unlock")) url.searchParams.set("unlock", unlock);
     return NextResponse.redirect(url);
+  }
+
+  // Set the migration hint before client effects and share it across the
+  // apex/www OAuth return. It permits signup only, never subscription access.
+  if (pathname === "/migrate" || pathname === "/migrate/") {
+    const response = NextResponse.next();
+    response.cookies.set(OAUTH_SIGNUP_UNLOCK_COOKIE, "migration", {
+      path: "/",
+      maxAge: 3600,
+      sameSite: "lax",
+      secure: req.nextUrl.protocol === "https:",
+      ...(["openingsignal.com", "www.openingsignal.com"].includes(req.nextUrl.hostname)
+        ? { domain: "openingsignal.com" }
+        : {}),
+    });
+    return response;
   }
 
   // Check if the route is public

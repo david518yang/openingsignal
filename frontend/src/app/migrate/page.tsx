@@ -1,35 +1,47 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { SignUpForm } from "@/components/signup-form";
 import { MigrationTransferForm } from "@/components/migration-transfer-form";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import {
-  getPostAuthRedirectResult,
-  isAccountMigrationProfile,
+  hasPaidAccess,
   ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
 import {
   captureSignUpUnlockFromWindow,
-  readSignUpUnlock,
   rememberSignUpUnlock,
 } from "@/lib/signup-access";
 
 function MigrateContent() {
-  const router = useRouter();
-  const [mode, setMode] = useState<"loading" | "signup" | "transfer">("loading");
+  const [verificationToken, setVerificationToken] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const incoming = new URLSearchParams(window.location.hash.slice(1)).get("transfer");
+    if (incoming && /^[a-f0-9]{64}$/.test(incoming)) {
+      // Keep email verification secrets out of URLs, analytics, and referrers.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      try { sessionStorage.setItem("os_migration_token", incoming); } catch { /* current page still works */ }
+      setVerificationToken(incoming);
+    } else {
+      try { setVerificationToken(sessionStorage.getItem("os_migration_token")); } catch { /* no stored link */ }
+    }
+  }, []);
+  const [signedInEmail, setSignedInEmail] = useState("");
+  const [mode, setMode] = useState<"loading" | "signup" | "transfer" | "switch">("loading");
 
   useEffect(() => {
     let active = true;
 
     const load = async () => {
+      // Establish migration before any session check or profile initialization.
+      captureSignUpUnlockFromWindow();
+      rememberSignUpUnlock("migration");
       const supabase = getSupabaseClient();
       if (!supabase) {
-        rememberSignUpUnlock("migration");
-        captureSignUpUnlockFromWindow();
         if (active) setMode("signup");
         return;
       }
@@ -39,8 +51,6 @@ function MigrateContent() {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        rememberSignUpUnlock("migration");
-        captureSignUpUnlockFromWindow();
         if (active) setMode("signup");
         return;
       }
@@ -61,24 +71,13 @@ function MigrateContent() {
 
       if (!active) return;
 
-      const pendingTransfer =
-        isAccountMigrationProfile(profile) || readSignUpUnlock() === "migration";
-
-      if (pendingTransfer) {
-        const destination = getPostAuthRedirectResult(profile, {
-          unlockReason: "migration",
-        }).destination;
-        if (destination !== "/migrate") {
-          router.replace(destination);
-          return;
-        }
+      if (verificationToken) {
         setMode("transfer");
         return;
       }
-
-      const destination = getPostAuthRedirectResult(profile).destination;
-      if (destination !== "/migrate") {
-        router.replace(destination);
+      if (hasPaidAccess(profile)) {
+        setSignedInEmail(session.user.email ?? "");
+        setMode("switch");
         return;
       }
       setMode("transfer");
@@ -100,10 +99,23 @@ function MigrateContent() {
       active = false;
       subscription?.unsubscribe();
     };
-  }, [router]);
+  }, [verificationToken]);
 
   if (mode === "loading") {
     return <AuthLoading label="Getting your account ready" />;
+  }
+
+  if (mode === "switch") {
+    return <AuthShell><Card className="border-warm-border bg-warm-raised shadow-raised">
+      <CardHeader className="space-y-1 text-center">
+        <h1 className="text-xl font-semibold text-brand-ink">Use your new email</h1>
+        <p className="break-all text-sm text-muted-foreground">Signed in as {signedInEmail}</p>
+      </CardHeader>
+      <CardContent><Button className="min-h-11 w-full" onClick={async () => {
+        await getSupabaseClient()?.auth.signOut({ scope: "local" });
+        setMode("signup");
+      }}>Switch account</Button></CardContent>
+    </Card></AuthShell>;
   }
 
   if (mode === "signup") {
@@ -116,7 +128,7 @@ function MigrateContent() {
 
   return (
     <AuthShell>
-      <MigrationTransferForm />
+      <MigrationTransferForm verificationToken={verificationToken} />
     </AuthShell>
   );
 }
