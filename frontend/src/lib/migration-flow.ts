@@ -1,6 +1,7 @@
 // This cookie is only an email-entry hint, never proof of ownership or access.
 // The server still checks eligibility and emails a destination-bound secret.
 const SOURCE_COOKIE = "os_migration_source_v1";
+const RECOVERY_COOKIE = "os_migration_recovery";
 const SENT_KEY = "os_migration_sent_v1";
 const SOURCE_SECONDS = 3600;
 export type MigrationSource = { userId: string; email: string; expiresAt: number };
@@ -66,4 +67,16 @@ export function sendMigrationLink(email: string, destinationId: string, accessTo
   pending.set(key, request);
   void request.finally(() => pending.delete(key)).catch(() => {});
   return request;
+}
+
+// Preserve the old-account sign-in return even when OAuth uses the Site URL.
+export function rememberMigrationRecovery(): void {
+  document.cookie = `${RECOVERY_COOKIE}=1${cookieOptions(SOURCE_SECONDS)}`;
+}
+
+export function consumeMigrationRecovery(): boolean {
+  if (typeof document === "undefined") return false;
+  const recovering = document.cookie.split(";").some(part => part.trim() === `${RECOVERY_COOKIE}=1`);
+  if (recovering) document.cookie = `${RECOVERY_COOKIE}=${cookieOptions(0)}`;
+  return recovering;
 }

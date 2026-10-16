@@ -1,5 +1,6 @@
 "use client";
 
+import { consumeMigrationRecovery } from "@/lib/migration-flow";
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -139,9 +140,10 @@ export default function AuthCallbackClient() {
       const { destination } = getPostAuthRedirectResult(profile, {
         unlockReason,
       });
-      // Honour deep-link redirect if user is fully onboarded
-      const finalDestination =
-        nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
+      // Old-account sign-in must return to migration even before map onboarding.
+      const returningToMigration = consumeMigrationRecovery() || nextUrl === "/migrate";
+      const finalDestination = returningToMigration ? "/migrate"
+        : nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
       router.replace(finalDestination);
     };
 

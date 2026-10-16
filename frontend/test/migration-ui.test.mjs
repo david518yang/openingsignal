@@ -46,3 +46,13 @@ test('a remembered old account skips email entry and shows the switch while send
   assert.match(html, /old@example.com.*→.*new@example.com/);
   assert.doesNotMatch(html, /<input|Send verification link|Confirmation email sent/);
 });
+
+test('missing old-account context shows which login is active and requests old-account sign-in', () => {
+  const html = renderToStaticMarkup(React.createElement(LoginForm, {
+    migration: true, migrationSource: true, currentEmail: 'new@example.com',
+  }));
+  assert.match(html, /Sign in with your old email/);
+  assert.match(html, /Signed in as new@example.com/);
+  assert.match(html, /Sign in with Google/);
+  assert.doesNotMatch(html, /Link your old account|Send verification link|Book a demo|Create a new login/);
+});
