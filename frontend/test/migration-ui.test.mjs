@@ -16,11 +16,12 @@ test('migration offers Google and email with no demo CTA', () => {
   assert.match(html, /sign-in\?migrate=1/);
   assert.doesNotMatch(html, /Book a demo/);
 });
-test('ordinary sign-in offers a direct path to create a replacement login', () => {
+test('ordinary sign-in offers a demo and only migration offers a replacement login', () => {
   const html = renderToStaticMarkup(React.createElement(LoginForm));
-  assert.match(html, /Switching to a new email/);
-  assert.match(html, /href="\/migrate"[^>]*>Create a new login/);
+  assert.match(html, /Book a demo/);
+  assert.doesNotMatch(html, /Switching to a new email|Create a new login|href="\/migrate"/);
   const migration = renderToStaticMarkup(React.createElement(LoginForm, { migration: true }));
+  assert.match(migration, /href="\/migrate"[^>]*>Create a new login/);
   assert.doesNotMatch(migration, /Book a demo/);
 });
 test('email verification opens an automatic switch with no second confirmation button', () => {

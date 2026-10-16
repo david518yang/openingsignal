@@ -4,9 +4,14 @@ import { NextRequest } from 'next/server.js';
 import { middleware } from '../src/middleware.ts';
 import { OAUTH_SIGNUP_BLOCKED_HREF } from '../src/lib/oauth-guard-client.ts';
 
-test('a rejected signup returns to migration, including old sign-in error links', () => {
-  assert.equal(OAUTH_SIGNUP_BLOCKED_HREF, '/migrate');
-  const response = middleware(new NextRequest('https://www.openingsignal.com/sign-in?error=oauth_signup_blocked'));
+test('cold rejected signup stays gated and only migration visitors recover to migration', () => {
+  assert.equal(OAUTH_SIGNUP_BLOCKED_HREF, '/sign-in?error=oauth_signup_blocked');
+  const cold = middleware(new NextRequest('https://www.openingsignal.com' + OAUTH_SIGNUP_BLOCKED_HREF));
+  assert.equal(cold.headers.get('location'), null);
+  assert.equal(cold.cookies.get('os_oauth_unlock'), undefined);
+  const response = middleware(new NextRequest('https://www.openingsignal.com' + OAUTH_SIGNUP_BLOCKED_HREF, {
+    headers: { cookie: 'os_oauth_unlock=migration' },
+  }));
   assert.equal(response.headers.get('location'), 'https://www.openingsignal.com/migrate');
 });
 

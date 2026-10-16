@@ -25,7 +25,11 @@ export function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
 
   // Recover links and redirects from older tabs after a rejected Google signup.
-  if (pathname === "/sign-in" && req.nextUrl.searchParams.get("error") === "oauth_signup_blocked") {
+  if (
+    pathname === "/sign-in" &&
+    req.nextUrl.searchParams.get("error") === "oauth_signup_blocked" &&
+    normalizeOAuthSignupUnlock(req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value) === "migration"
+  ) {
     const url = req.nextUrl.clone();
     url.pathname = "/migrate";
     url.search = "";

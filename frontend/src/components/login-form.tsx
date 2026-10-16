@@ -242,10 +242,10 @@ export function LoginForm({
                 </Button>
               </div>
               {!migrationConfirmation ? <div className="grid gap-3 text-center text-sm">
-                <p className="text-muted-foreground">Switching to a new email?</p>
+                {migration ? <><p className="text-muted-foreground">Switching to a new email?</p>
                 <Button asChild variant="outline" className="min-h-11 w-full">
                   <a href="/migrate">Create a new login</a>
-                </Button>
+                </Button></> : null}
                 {!migration ? <p className="text-muted-foreground">
                   New to OpeningSignal?{" "}
                   <a href={CALENDLY_DEMO_URL} target="_blank" rel="noopener noreferrer"
