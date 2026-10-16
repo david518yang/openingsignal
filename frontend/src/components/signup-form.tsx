@@ -249,7 +249,7 @@ export function SignUpForm({
                     >
                       <Image
                         src="/icons/google.webp"
-                        alt="Google"
+                        alt=""
                         width={16}
                         height={16}
                         className="h-4 w-4 object-contain"
