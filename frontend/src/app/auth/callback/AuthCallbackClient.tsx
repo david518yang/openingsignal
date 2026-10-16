@@ -46,6 +46,7 @@ export default function AuthCallbackClient() {
     const checkoutSessionId = callbackUrl.searchParams.get("session_id");
     const checkoutActivation =
       callbackUrl.searchParams.get("checkout") === "activate";
+    const recoveryHref = readOAuthSignupUnlock() === "migration" ? "/migrate" : "/sign-in";
 
     const handleSessionRedirect = async (session: Session) => {
       const unlockFromQuery = normalizeOAuthSignupUnlock(
@@ -154,7 +155,7 @@ export default function AuthCallbackClient() {
         const blocked =
           (errorDescription || "").toLowerCase().includes("existing opening signal") ||
           (errorDescription || "").toLowerCase().includes("signups with");
-        router.replace(blocked ? OAUTH_SIGNUP_BLOCKED_HREF : "/sign-in");
+        router.replace(blocked ? OAUTH_SIGNUP_BLOCKED_HREF : recoveryHref);
         return;
       }
 
@@ -178,7 +179,7 @@ export default function AuthCallbackClient() {
             return;
           }
           console.error("Code exchange failed:", exchangeError);
-          router.replace("/sign-in");
+          router.replace(recoveryHref);
           return;
         }
         if (data.session) {
@@ -195,7 +196,7 @@ export default function AuthCallbackClient() {
       }
 
       // No code and no session - redirect to sign-in
-      router.replace("/sign-in");
+      router.replace(recoveryHref);
     };
 
     handleCallback();

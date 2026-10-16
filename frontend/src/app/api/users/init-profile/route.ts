@@ -109,7 +109,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const userId = body?.user_id as string | undefined;
     const email = body?.email as string | undefined;
-    const signupUnlock = normalizeSignupUnlock(body?.signup_unlock);
+    const signupUnlock = normalizeSignupUnlock(body?.signup_unlock) ??
+      normalizeOAuthSignupUnlock(req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value);
     const oauthUnlock =
       normalizeOAuthSignupUnlock(signupUnlock) ??
       normalizeOAuthSignupUnlock(

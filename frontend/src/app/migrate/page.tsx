@@ -114,7 +114,7 @@ function MigrateContent() {
       <CardContent><Button className="min-h-11 w-full" onClick={async () => {
         await getSupabaseClient()?.auth.signOut({ scope: "local" });
         setMode("signup");
-      }}>Switch account</Button></CardContent>
+      }}>Create a new login</Button></CardContent>
     </Card></AuthShell>;
   }
 

@@ -144,7 +144,7 @@ export function captureSignUpUnlockFromWindow(): SignUpUnlockReason | null {
     ref: tokens.ref,
     demo: tokens.demo,
     migrate: tokens.migrate,
-    storedUnlock: readSignUpUnlock(),
+    storedUnlock: readOAuthSignupUnlockCookie() ?? readSignUpUnlock(),
   });
 
   if (reason) {
@@ -163,6 +163,11 @@ export function readReusableSignupUnlockFromClient(): SignUpUnlockReason | null 
 
   const routeUnlock = readSignupUnlockFromLocation();
   if (routeUnlock) return routeUnlock;
+
+  // Email links and OAuth can return in a new tab without sessionStorage.
+  // Use the same shared cookie the server guard accepts.
+  const cookieUnlock = readOAuthSignupUnlockCookie();
+  if (cookieUnlock) return cookieUnlock;
 
   const stored = normalized(readSignUpUnlock());
   if (stored === "demo" || stored === "migration") {
@@ -225,6 +230,18 @@ function readSignupUnlockFromLocation(): OAuthSignupUnlock | null {
   return resolveSignupUnlockFromLocation(window.location.pathname, window.location.search);
 }
 
+function readOAuthSignupUnlockCookie(): OAuthSignupUnlock | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const prefix = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=`;
+    const value = document.cookie.split(";").map((part) => part.trim())
+      .find((part) => part.startsWith(prefix))?.slice(prefix.length);
+    return normalizeOAuthSignupUnlock(value);
+  } catch {
+    return null;
+  }
+}
+
 export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
   if (typeof window === "undefined") return;
   try {
@@ -254,7 +271,6 @@ export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
 export function readOAuthSignupUnlock(): OAuthSignupUnlock | null {
   return (
     readSignupUnlockFromLocation() ??
-    normalizeOAuthSignupUnlock(readSignUpUnlock()) ??
     normalizeOAuthSignupUnlock(readReusableSignupUnlockFromClient())
   );
 }

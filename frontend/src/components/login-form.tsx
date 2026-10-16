@@ -171,7 +171,7 @@ export function LoginForm({
                 >
                   <Image
                     src="/icons/google.webp"
-                    alt="Google"
+                    alt=""
                     width={16}
                     height={16}
                     className="h-4 w-4 object-contain"
@@ -239,16 +239,16 @@ export function LoginForm({
                   Sign in
                 </Button>
               </div>
-              <div className="text-center text-sm">
-                Don&apos;t have an account?{" "}
-                <a
-                  href={migration ? "/migrate" : CALENDLY_DEMO_URL}
-                  target={migration ? undefined : "_blank"}
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-4"
-                >
-                  {migration ? "Continue account migration" : "Book a demo"}
-                </a>
+              <div className="grid gap-3 text-center text-sm">
+                <p className="text-muted-foreground">Switching to a new email?</p>
+                <Button asChild variant="outline" className="min-h-11 w-full">
+                  <a href="/migrate">Create a new login</a>
+                </Button>
+                {!migration ? <p className="text-muted-foreground">
+                  New to OpeningSignal?{" "}
+                  <a href={CALENDLY_DEMO_URL} target="_blank" rel="noopener noreferrer"
+                    className="underline underline-offset-4">Book a demo</a>
+                </p> : null}
               </div>
             </div>
           </form>
