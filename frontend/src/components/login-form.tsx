@@ -33,11 +33,13 @@ import Link from "next/link";
 export function LoginForm({
   checkoutSessionId = null,
   checkoutActivation = false,
+  migration = false,
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & {
   checkoutSessionId?: string | null;
   checkoutActivation?: boolean;
+  migration?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -240,12 +242,12 @@ export function LoginForm({
               <div className="text-center text-sm">
                 Don&apos;t have an account?{" "}
                 <a
-                  href={CALENDLY_DEMO_URL}
-                  target="_blank"
+                  href={migration ? "/migrate" : CALENDLY_DEMO_URL}
+                  target={migration ? undefined : "_blank"}
                   rel="noopener noreferrer"
                   className="underline underline-offset-4"
                 >
-                  Book a demo
+                  {migration ? "Continue account migration" : "Book a demo"}
                 </a>
               </div>
             </div>

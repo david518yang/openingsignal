@@ -3,6 +3,7 @@ import { isDemoAccessToken, isTeamInviteId } from "./checkout-eligibility";
 import {
   OAUTH_SIGNUP_UNLOCK_COOKIE,
   normalizeOAuthSignupUnlock,
+  isAuthCallbackPath,
   type OAuthSignupUnlock,
 } from "./oauth-signup-policy";
 
@@ -130,6 +131,12 @@ export function captureSignUpTokensFromWindow(): SignUpTokens {
 export function captureSignUpUnlockFromWindow(): SignUpUnlockReason | null {
   if (typeof window === "undefined") return null;
 
+  const routeUnlock = readSignupUnlockFromLocation();
+  if (routeUnlock) {
+    rememberSignUpUnlock(routeUnlock);
+    return routeUnlock;
+  }
+
   const tokens = captureSignUpTokensFromWindow();
   const reason = resolveSignUpAccess({
     team: tokens.team,
@@ -153,6 +160,9 @@ export function captureSignUpUnlockFromWindow(): SignUpUnlockReason | null {
  */
 export function readReusableSignupUnlockFromClient(): SignUpUnlockReason | null {
   if (typeof window === "undefined") return null;
+
+  const routeUnlock = readSignupUnlockFromLocation();
+  if (routeUnlock) return routeUnlock;
 
   const stored = normalized(readSignUpUnlock());
   if (stored === "demo" || stored === "migration") {
@@ -191,6 +201,30 @@ export function readReusableSignupUnlockFromClient(): SignUpUnlockReason | null 
   return null;
 }
 
+/** Read the current flow before effects, profile initialization, or storage writes. */
+export function resolveSignupUnlockFromLocation(
+  pathname: string,
+  search: string
+): OAuthSignupUnlock | null {
+  if (pathname.replace(/\/+$/, "") === "/migrate") return "migration";
+  const params = new URLSearchParams(search);
+  if (isAuthCallbackPath(pathname)) {
+    const callbackUnlock = normalizeOAuthSignupUnlock(params.get("unlock"));
+    if (callbackUnlock) return callbackUnlock;
+  }
+  if (isTeamInviteId(params.get("team"))) return null;
+  if (isMigrationSignupUtm(params.get("utm_source")) || isMigrationSignupParam(params.get("migrate"))) {
+    return "migration";
+  }
+  if (isDemoSignupUtm(params.get("utm_source"))) return "demo";
+  return null;
+}
+
+function readSignupUnlockFromLocation(): OAuthSignupUnlock | null {
+  if (typeof window === "undefined") return null;
+  return resolveSignupUnlockFromLocation(window.location.pathname, window.location.search);
+}
+
 export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
   if (typeof window === "undefined") return;
   try {
@@ -206,7 +240,10 @@ export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
         typeof window !== "undefined" && window.location.protocol === "https:"
           ? "; Secure"
           : "";
-      document.cookie = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=${reason}; Path=/; Max-Age=3600; SameSite=Lax${secure}`;
+      const domain = ["openingsignal.com", "www.openingsignal.com"].includes(window.location.hostname)
+        ? "; Domain=openingsignal.com"
+        : "";
+      document.cookie = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=${reason}; Path=/; Max-Age=3600; SameSite=Lax${secure}${domain}`;
     } catch {
       // Ignore cookie failures; query param + sessionStorage still apply.
     }
@@ -216,6 +253,7 @@ export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
 /** Demo and /migrate share links may mint a first-time Google account. */
 export function readOAuthSignupUnlock(): OAuthSignupUnlock | null {
   return (
+    readSignupUnlockFromLocation() ??
     normalizeOAuthSignupUnlock(readSignUpUnlock()) ??
     normalizeOAuthSignupUnlock(readReusableSignupUnlockFromClient())
   );

@@ -106,6 +106,7 @@ export default function SignInPage() {
   return (
     <AuthShell>
       <LoginForm
+        migration={searchParams.get("migrate") === "1"}
         checkoutSessionId={checkoutSessionId}
         checkoutActivation={checkoutActivation}
       />

@@ -9,6 +9,7 @@ import {
   isMigrationSignupParam,
   isMigrationSignupUtm,
   resolveSignUpAccess,
+  resolveSignupUnlockFromLocation,
 } from "./signup-access";
 
 describe("resolveSignUpAccess", () => {
@@ -79,5 +80,24 @@ describe("resolveSignUpAccess", () => {
       }),
       "team"
     );
+  });
+});
+
+describe("migration routing before profile initialization", () => {
+  it("recognizes /migrate even for an already signed-in account", () => {
+    assert.equal(resolveSignupUnlockFromLocation("/migrate", ""), "migration");
+    assert.equal(resolveSignupUnlockFromLocation("/migrate/", "?utm_source=demo"), "migration");
+  });
+
+  it("preserves migration through Google/email callback and sign-in links", () => {
+    assert.equal(resolveSignupUnlockFromLocation("/auth/callback", "?code=test&unlock=migration"), "migration");
+    assert.equal(resolveSignupUnlockFromLocation("/sign-in", "?migrate=1"), "migration");
+    assert.equal(resolveSignupUnlockFromLocation("/sign-up", "?utm_source=migration"), "migration");
+  });
+
+  it("does not open ordinary Google sign-in", () => {
+    assert.equal(resolveSignupUnlockFromLocation("/sign-in", ""), null);
+    assert.equal(resolveSignupUnlockFromLocation("/auth/callback", "?unlock=invalid"), null);
+    assert.equal(resolveSignupUnlockFromLocation("/sign-in", "?unlock=migration"), null);
   });
 });
