@@ -39,6 +39,7 @@ function MigrateContent() {
     window.addEventListener("hashchange", captureLink);
     return () => window.removeEventListener("hashchange", captureLink);
   }, []);
+  const [completedSwitch, setCompletedSwitch] = useState<{ sourceEmail: string; destinationEmail: string; destinationAvailable: boolean } | null>(null);
   const [source, setSource] = useState<MigrationSource | null>(null);
   const [signedInId, setSignedInId] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ function MigrateContent() {
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const [signedInEmail, setSignedInEmail] = useState("");
-  const [mode, setMode] = useState<"loading" | "signup" | "signin" | "transfer" | "switch" | "blocked" | "recover">("loading");
+  const [mode, setMode] = useState<"loading" | "signup" | "signin" | "transfer" | "switch" | "blocked" | "recover" | "completed">("loading");
 
   useEffect(() => {
     let active = true;
@@ -95,7 +96,23 @@ function MigrateContent() {
       setSignedInId(session.user.id);
       const remembered = readMigrationSource();
       setSource(remembered?.userId !== session.user.id ? remembered : null);
-      setMode(resolveMigrationMode(session.user.id, profile, remembered, verificationToken));
+      const nextMode = resolveMigrationMode(session.user.id, profile, remembered, verificationToken);
+      if (nextMode === "recover") {
+        const response = await fetch("/api/migrate/status", {
+          headers: { Authorization: `Bearer ${session.access_token}` }, cache: "no-store",
+        });
+        const status = await response.json() as {
+          completed?: boolean; sourceEmail?: string; destinationEmail?: string; destinationAvailable?: boolean;
+        };
+        if (!response.ok) throw new Error("Couldn't load your account switch.");
+        if (!active) return;
+        if (status.completed && status.sourceEmail && status.destinationEmail) {
+          setCompletedSwitch({ sourceEmail: status.sourceEmail, destinationEmail: status.destinationEmail, destinationAvailable: status.destinationAvailable === true });
+          setMode("completed");
+          return;
+        }
+      }
+      setMode(nextMode);
     };
 
     const safelyLoad = () => {
@@ -125,6 +142,33 @@ function MigrateContent() {
     return <AuthShell><Card className="border-warm-border bg-warm-raised shadow-raised">
       <CardHeader><p role="alert" className="text-center text-sm">{loadError}</p></CardHeader>
       <CardContent><Button className="w-full" onClick={() => setReloadCount(count => count + 1)}>Try again</Button></CardContent>
+    </Card></AuthShell>;
+  }
+
+  if (mode === "completed" && completedSwitch) {
+    return <AuthShell><Card className="border-warm-border bg-warm-raised shadow-raised">
+      <CardHeader className="space-y-2 text-center">
+        <h1 className="text-xl font-semibold text-brand-ink">Your account was already switched</h1>
+        <p className="break-all text-sm text-muted-foreground">{completedSwitch.sourceEmail} → {completedSwitch.destinationEmail}</p>
+      </CardHeader>
+      <CardContent className="grid gap-3 text-center">
+        {completedSwitch.destinationAvailable ? <>
+          <p className="text-sm text-muted-foreground">Sign in with your new email to open your map.</p>
+          {switchError ? <p role="alert" className="text-sm text-destructive">{switchError}</p> : null}
+          <Button disabled={switching} onClick={async () => {
+            setSwitching(true);
+            setSwitchError(null);
+            try {
+              const supabase = getSupabaseClient();
+              if (!supabase) throw new Error("Couldn't continue. Try again.");
+              const { error } = await supabase.auth.signOut({ scope: "local" });
+              if (error) throw error;
+              window.location.replace("/sign-in");
+            } catch { setSwitchError("Couldn't continue. Try again."); }
+            finally { setSwitching(false); }
+          }}>Sign in with your new email</Button>
+        </> : <p className="text-sm text-muted-foreground">The new login is unavailable. Contact your OpeningSignal representative to restore access.</p>}
+      </CardContent>
     </Card></AuthShell>;
   }
 
