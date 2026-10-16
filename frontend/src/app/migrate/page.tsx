@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { SignUpForm } from "@/components/signup-form";
+import { LoginForm } from "@/components/login-form";
 import { MigrationTransferForm } from "@/components/migration-transfer-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -31,7 +32,7 @@ function MigrateContent() {
     }
   }, []);
   const [signedInEmail, setSignedInEmail] = useState("");
-  const [mode, setMode] = useState<"loading" | "signup" | "transfer" | "switch">("loading");
+  const [mode, setMode] = useState<"loading" | "signup" | "signin" | "transfer" | "switch">("loading");
 
   useEffect(() => {
     let active = true;
@@ -42,7 +43,7 @@ function MigrateContent() {
       rememberSignUpUnlock("migration");
       const supabase = getSupabaseClient();
       if (!supabase) {
-        if (active) setMode("signup");
+        if (active) setMode(verificationToken ? "signin" : "signup");
         return;
       }
 
@@ -51,7 +52,7 @@ function MigrateContent() {
       } = await supabase.auth.getSession();
 
       if (!session) {
-        if (active) setMode("signup");
+        if (active) setMode(verificationToken ? "signin" : "signup");
         return;
       }
 
@@ -124,6 +125,10 @@ function MigrateContent() {
         <SignUpForm variant="migration" />
       </AuthShell>
     );
+  }
+
+  if (mode === "signin") {
+    return <AuthShell><LoginForm migration migrationConfirmation /></AuthShell>;
   }
 
   return (

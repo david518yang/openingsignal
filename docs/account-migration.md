@@ -3,7 +3,11 @@
 Customer link: https://www.openingsignal.com/migrate
 
 The customer creates the new login with Google or email, enters the old email,
-then opens the verification email and selects Link account. No demo is required.
+then opens the verification email. The link completes the switch automatically
+and opens `/restaurantmap` using the new login. No demo or second confirmation
+is required. In a browser without the new login session, the link first asks the
+customer to sign in with the new email, then continues automatically. Opening the
+link never creates a session for someone who has only access to the old inbox.
 Paid accounts already signed in receive a Switch account action. The new account
 must have a confirmed email and no existing billing or team membership.
 

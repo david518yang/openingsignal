@@ -23,12 +23,16 @@ test('ordinary sign-in offers a direct path to create a replacement login', () =
   const migration = renderToStaticMarkup(React.createElement(LoginForm, { migration: true }));
   assert.doesNotMatch(migration, /Book a demo/);
 });
-test('linking has one email field and switches to confirmation without another email prompt', () => {
+test('email verification opens an automatic switch with no second confirmation button', () => {
   const html = renderToStaticMarkup(React.createElement(MigrationTransferForm));
   assert.match(html, /Old email/);
   assert.match(html, /Send verification link/);
   assert.doesNotMatch(html, /Toast Tab|Book a demo/);
   const confirm = renderToStaticMarkup(React.createElement(MigrationTransferForm, { verificationToken: 'a'.repeat(64) }));
-  assert.match(confirm, /Link account/);
+  assert.match(confirm, /Switching your account/);
+  assert.doesNotMatch(confirm, /<button|Link account/);
   assert.doesNotMatch(confirm, /Old email/);
+  const signin = renderToStaticMarkup(React.createElement(LoginForm, { migration: true, migrationConfirmation: true }));
+  assert.match(signin, /Sign in with your new email/);
+  assert.doesNotMatch(signin, /Book a demo|Create a new login/);
 });
