@@ -101,6 +101,8 @@ async function runCheck(browser: Browser, name: string, fn: CheckFn): Promise<st
 
 const publicChecks: Array<[string, CheckFn]> = [
   ["migration signup and rejected Google recovery", async (attempt) => {
+    await goto(attempt.page, "/migrate");
+    await attempt.page.getByRole("button", { name: "Create account", exact: true }).waitFor({ state: "visible" });
     await goto(attempt.page, "/sign-in?error=oauth_signup_blocked");
     await attempt.page.waitForURL((url) => url.pathname === "/migrate");
     await attempt.page.getByRole("button", { name: "Sign up with Google", exact: true }).waitFor({ state: "visible" });
@@ -120,6 +122,10 @@ const publicChecks: Array<[string, CheckFn]> = [
     await attempt.page.locator("#email").waitFor({ state: "visible" });
     await attempt.page.locator("#password").waitFor({ state: "visible" });
     await attempt.page.getByRole("button", { name: "Sign in", exact: true }).waitFor({ state: "visible" });
+    if (await attempt.page.getByRole("link", { name: "Create a new login", exact: true }).count()) {
+      throw new Error("ordinary sign-in exposes account creation");
+    }
+    await attempt.page.getByRole("link", { name: "Book a demo", exact: true }).waitFor({ state: "visible" });
     await expectNoPageErrors(attempt);
   }],
   ["pricing /pricing", async (attempt) => {
