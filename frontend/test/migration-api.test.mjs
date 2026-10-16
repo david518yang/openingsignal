@@ -49,6 +49,8 @@ test('verified old email and authenticated destination are both required; token 
   assert.equal(records.length, 1);
   assert.equal(rpcCalls.length, 0, 'request alone never transfers billing');
   assert.equal(emails[0].to, 'old@example.com');
+  assert.match(emails[0].text, /old@example.com → new@example.com/);
+  assert.match(emails[0].text, /subscription and ZIPs switch/);
   const secret = emails[0].text.match(/#transfer=([a-f0-9]{64})/)[1];
   assert.equal(records[0].token_hash, createHash('sha256').update(secret).digest('hex'));
   assert.equal(records[0].destination_user_id, 'new');

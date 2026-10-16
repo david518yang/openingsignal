@@ -37,3 +37,12 @@ test('email verification opens an automatic switch with no second confirmation b
   assert.match(signin, /Sign in with your new email/);
   assert.doesNotMatch(signin, /Book a demo|Create a new login/);
 });
+
+test('a remembered old account skips email entry and shows the switch while sending', () => {
+  const html = renderToStaticMarkup(React.createElement(MigrationTransferForm, {
+    sourceEmail: 'old@example.com', destinationEmail: 'new@example.com',
+  }));
+  assert.match(html, /Sending confirmation/);
+  assert.match(html, /old@example.com.*→.*new@example.com/);
+  assert.doesNotMatch(html, /<input|Send verification link|Confirmation email sent/);
+});
