@@ -46,17 +46,19 @@ export function SignUpForm({
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const isMigration = variant === "migration";
   const allowGoogle = variant === "migration" || variant === "demo";
   const nextHref = isMigration ? "/migrate" : "/onboarding/survey";
 
   // Prefill the email a visitor already gave us in the pre-signup survey.
   useEffect(() => {
+    if (isMigration) return;
     const draftEmail = readSurveyDraft()?.email;
     if (draftEmail) {
       setEmail((current) => current || draftEmail);
     }
-  }, []);
+  }, [isMigration]);
   const onboardingHref = nextHref;
 
   useTrackOnMount("Signup Form Viewed");
@@ -156,9 +158,7 @@ export function SignUpForm({
 
       // Otherwise, email confirmation is required.
       if (isMigration) {
-        setError(
-          "Check your email for the confirmation link, then return here to continue."
-        );
+        setConfirmationSent(true);
         return;
       }
 
@@ -207,6 +207,17 @@ export function SignUpForm({
       setLoading(false);
     }
   };
+
+  if (isMigration && confirmationSent) {
+    return <Card className="border-warm-border bg-warm-raised shadow-raised">
+      <CardHeader className="space-y-1 text-center">
+        <h1 className="text-xl font-semibold text-brand-ink">Check your new email</h1>
+        <p className="text-sm text-muted-foreground">Open the link to continue.</p>
+      </CardHeader>
+      <CardContent><Button type="button" variant="outline" className="min-h-11 w-full"
+        onClick={() => setConfirmationSent(false)}>Use a different email</Button></CardContent>
+    </Card>;
+  }
 
   const subtitle = allowGoogle
     ? "Create an account with email or Google."
