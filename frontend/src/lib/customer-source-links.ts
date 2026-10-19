@@ -17,7 +17,8 @@ export function customerSourceUrl(value: unknown): string | null {
     const url = new URL(value.trim());
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) return null;
     if (isExactTexasOutletRecord(value.trim(), url)) return url.href;
-    if (/\.(?:json|geojson)$/i.test(url.pathname)) return null;
+    // Bulk archives (CA ABC DailyExport-CSV.zip) download a file, not a record page.
+    if (/\.(?:json|geojson|zip)$/i.test(url.pathname)) return null;
     if (/^\/api\/(?:views|resource)\//i.test(url.pathname) ||
       /^\/resource\/[a-z0-9]{4}-[a-z0-9]{4}(?:\b|\/)/i.test(url.pathname)) return null;
     if (["format", "$format", "output"].some((key) =>
