@@ -30,6 +30,8 @@ test("notes that are only operator bookkeeping are dropped", () => {
     "held-lead web check 2026-10-06 round 2",
     "Muse pulse 2026-10-12",
     "Matt: Wicker64 has opened - mark it just-opened",
+    "held-leads review 2026-10-12",
+    "held-leads review 2026-10-12: wrong open badge; status should be pre_open",
   ]) {
     assert.equal(customerEvidenceNote(note), null, note);
   }
@@ -41,6 +43,7 @@ test("ordinary notes are untouched", () => {
     "WhatNow 2026-06-24: 13710 Dallas Pkwy Ste H, projected opening Nov 2026",
     "Primary website manually reviewed October 8, 2026: current cocktail menu",
     "soft opened Aug 28 2026; site posts hours",
+    "Infatuation review 2026-10-07; opened 2026-10-02",
   ]) {
     assert.equal(customerEvidenceNote(note), note);
   }
