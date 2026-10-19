@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { customerSourceUrl, personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
 import { isFilingRecordLink } from "@/lib/contact-quality";
+import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 
 test("exact Texas taxpayer/outlet citation is clickable without widening filing proof", () => {
   const url = "https://data.texas.gov/resource/jrea-zgmq.json?taxpayer_number=32106777736&outlet_number=1";
@@ -29,6 +30,17 @@ test("source links keep readable records and suppress raw JSON endpoints", () =>
     "https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/123");
   assert.equal(customerSourceUrl("https://city.gov/records?format=json"), null);
   assert.equal(customerSourceUrl("https://city.gov/records/123"), "https://city.gov/records/123");
+});
+
+test("CA ABC links open the licence page, never the daily export zip", () => {
+  const zip = "https://www.abc.ca.gov/wp-content/uploads/DailyExport-CSV.zip";
+  const page = "https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=677099";
+  assert.equal(customerSourceUrl(zip), null);
+  const license = { file_number: "00677099", license_number: "677099", details_url: page };
+  assert.equal(sourceRecordUrl("abc_licenses", license), page);
+  assert.equal(sourceRecordUrl("abc_licenses", { source_url: zip, source_record_url: page, licenses: [license] }), page);
+  // Not on the public lookup yet: no link rather than the zip.
+  assert.equal(sourceRecordUrl("abc_licenses", { source_url: zip, source_record_url: zip, licenses: [{ file_number: "00681531" }] }), null);
 });
 
 test("person citations appear once with every supported field", () => {
