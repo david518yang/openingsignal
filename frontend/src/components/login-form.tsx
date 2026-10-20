@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberMigrationRecovery } from "@/lib/migration-flow";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,8 @@ export function LoginForm({
   checkoutActivation = false,
   migration = false,
   migrationConfirmation = false,
+  migrationSource = false,
+  currentEmail,
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & {
@@ -42,6 +45,8 @@ export function LoginForm({
   checkoutActivation?: boolean;
   migration?: boolean;
   migrationConfirmation?: boolean;
+  migrationSource?: boolean;
+  currentEmail?: string;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -97,7 +102,7 @@ export function LoginForm({
           .single();
 
         router.push(
-          getPostAuthRedirect(profile, {
+          migrationSource ? "/migrate" : getPostAuthRedirect(profile, {
             unlockReason: readReusableSignupUnlockFromClient(),
           })
         );
@@ -126,6 +131,7 @@ export function LoginForm({
         );
       }
 
+      if (migrationSource) rememberMigrationRecovery();
       const appUrl = getPublicAppUrl();
       const redirectTo = appUrl
         ? buildAuthCallbackHref(appUrl, {
@@ -134,6 +140,7 @@ export function LoginForm({
             session_id:
               checkoutActivation && checkoutSessionId ? checkoutSessionId : null,
             unlock: readOAuthSignupUnlock(),
+            next: migrationSource ? "/migrate" : null,
           })
         : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
@@ -157,8 +164,11 @@ export function LoginForm({
       <Card className="border-warm-border bg-warm-raised shadow-raised">
         <CardHeader className="space-y-1 px-5 pb-4 pt-5 text-center sm:px-6 sm:pt-6">
           <h1 className="text-xl font-semibold tracking-[-0.015em] text-brand-ink">
-            {migration ? "Sign in with your new email" : "Welcome back"}
+            {migrationSource ? "Sign in with your old email" : migration ? "Sign in with your new email" : "Welcome back"}
           </h1>
+          {migrationSource ? <p className="break-words text-sm text-muted-foreground">
+            Signed in as {currentEmail}. Choose the account with your subscription.
+          </p> : null}
         </CardHeader>
         <CardContent className="px-5 pb-5 sm:px-6 sm:pb-6">
           <form onSubmit={handleEmailLogin}>
@@ -241,7 +251,7 @@ export function LoginForm({
                   Sign in
                 </Button>
               </div>
-              {!migrationConfirmation ? <div className="grid gap-3 text-center text-sm">
+              {!migrationConfirmation && !migrationSource ? <div className="grid gap-3 text-center text-sm">
                 {migration ? <><p className="text-muted-foreground">Switching to a new email?</p>
                 <Button asChild variant="outline" className="min-h-11 w-full">
                   <a href="/migrate">Create a new login</a>

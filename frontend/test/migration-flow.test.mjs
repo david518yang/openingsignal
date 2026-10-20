@@ -72,3 +72,26 @@ test('automatic email sends use the new session, dedupe remounts/reloads, and re
     else delete globalThis.localStorage;
   }
 });
+
+test('old-account sign-in return survives a Site URL callback and is consumed once', async () => {
+  const { rememberMigrationRecovery, consumeMigrationRecovery } = await import('../src/lib/migration-flow.ts');
+  const descriptors = Object.fromEntries(['window', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  let cookie = '', attributes = '';
+  try {
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { hostname: 'openingsignal.com', protocol: 'https:' } } });
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+      get cookie() { return cookie; }, set cookie(value) { attributes = value; cookie = value.split(';')[0]; },
+    } });
+    assert.equal(consumeMigrationRecovery(), false);
+    rememberMigrationRecovery();
+    assert.match(attributes, /Domain=openingsignal.com/);
+    window.location.hostname = 'www.openingsignal.com';
+    assert.equal(consumeMigrationRecovery(), true);
+    assert.equal(consumeMigrationRecovery(), false);
+  } finally {
+    for (const [key, descriptor] of Object.entries(descriptors)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+});
