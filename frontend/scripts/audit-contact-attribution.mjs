@@ -5,7 +5,7 @@ const dir = "../artifacts/contact-attribution-20260916";
 mkdirSync(dir, { recursive: true });
 const db = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY,
+  process.env.SUPABASE_SECRET_KEY,
   { auth: { persistSession: false } },
 );
 let rows = [],

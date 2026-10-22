@@ -4,10 +4,10 @@ import { createClient } from "@supabase/supabase-js";
 dotenv.config({ path: ".env.local" });
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
 
-if (!supabaseUrl || !serviceRoleKey) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in frontend/.env.local");
+if (!supabaseUrl || !secretKey) {
+  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY in frontend/.env.local");
   process.exit(1);
 }
 
@@ -21,7 +21,7 @@ const TABLE = "restaurants_prod";
 const UNKNOWN_PERSON_NAME = "Unknown Person";
 const OPTIONAL_SELECT_COLUMNS = ["restaurant_name", "business_entity_name", "phone_numbers", "emails", "evidence"];
 
-const supabase = createClient(supabaseUrl, serviceRoleKey, {
+const supabase = createClient(supabaseUrl, secretKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 

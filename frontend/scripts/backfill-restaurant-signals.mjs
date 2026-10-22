@@ -4,11 +4,11 @@ import { createClient } from "@supabase/supabase-js";
 dotenv.config({ path: ".env.local" });
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
 
-if (!supabaseUrl || !serviceRoleKey) {
+if (!supabaseUrl || !secretKey) {
   console.error(
-    "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local"
+    "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY in .env.local"
   );
   process.exit(1);
 }
@@ -22,7 +22,7 @@ const maxRowsArg = Number(Array.from(args).find((arg) => arg.startsWith("--max-r
 const PAGE_SIZE = Number.isFinite(pageSizeArg) && pageSizeArg > 0 ? pageSizeArg : 500;
 const MAX_ROWS = Number.isFinite(maxRowsArg) && maxRowsArg > 0 ? maxRowsArg : Infinity;
 
-const supabase = createClient(supabaseUrl, serviceRoleKey);
+const supabase = createClient(supabaseUrl, secretKey);
 
 const SIGNAL_COLUMNS = [
   "signal_web_presence",
