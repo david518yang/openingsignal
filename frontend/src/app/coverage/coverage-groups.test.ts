@@ -38,7 +38,7 @@ const stateFipsByGroupId: Record<string, string> = {
   NM: "35", NC: "37", PA: "42", UT: "49", VA: "51",
 };
 
-const COUNTS_FIXTURE = "test/fixtures/coverage-area-counts-20261012.json";
+const COUNTS_FIXTURE = "test/fixtures/coverage-area-counts-20261023.json";
 
 function countsRows() {
   return JSON.parse(fs.readFileSync(path.join(process.cwd(), COUNTS_FIXTURE), "utf8")).rows;
@@ -157,7 +157,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
       assert.equal(areaForName(gone), undefined, gone);
     assert.equal(area("Southwest & First Coast").status, "Expanding"); // earned by 2026-10-12
     assert.equal(area("Other Indiana Cities").status, "Early");
-    assert.equal(area("Upstate New York").status, "Early");
+    assert.equal(area("Upstate New York").status, "Expanding"); // earned by 2026-10-23
   });
 
   it("only claims a status the production counts support", () => {
@@ -165,13 +165,14 @@ describe("coverage areas from the 2026-10-06 review", () => {
     assert.deepEqual(results.filter((result: { ok: boolean }) => !result.ok), []);
     // The over-claims the review found are gone.
     assert.equal(area("North Bay").status, "Early");
-    assert.equal(area("Central Coast").status, "Early");
     assert.equal(area("Kern & South Valley").status, "Expanding");
-    for (const name of ["Louisville", "Cincinnati", "Sacramento Valley"])
-      assert.equal(area(name).status, "Early", name);
+    assert.equal(area("Sacramento Valley").status, "Early");
+    // Earned by 2026-10-23.
+    for (const name of ["Central Coast", "Louisville", "Cincinnati"])
+      assert.equal(area(name).status, "Expanding", name);
   });
 
-  it("labels every area from the 2026-10-12 production counts", () => {
+  it("labels every area from the 2026-10-23 production counts", () => {
     // The committed labels are exactly what a counted run produces.
     const plan = planCoverageAreas({ committedAreas: coverageAreas, rows: countsRows() });
     assert.deepEqual(plan.thinCore, []);
@@ -179,12 +180,12 @@ describe("coverage areas from the 2026-10-06 review", () => {
       plan.listed.map((config: { name: string; status: string }) => [config.name, config.status]),
     );
     for (const listed of coverageAreas) assert.equal(listed.status, planned[listed.name], listed.name);
-    // 2026-10-12 changes: earned upgrades and the over-claims removed.
-    for (const name of ["King County", "Denver Metro"]) assert.equal(area(name).status, "Live", name);
-    for (const name of ["Nashville", "Southwest & First Coast", "Long Island & Hudson Valley"])
+    // 2026-10-23 counts: earned upgrades since the 2026-10-12 review.
+    for (const name of ["King County", "Denver Metro", "Nashville", "Indianapolis Metro", "Phoenix", "Las Vegas"])
+      assert.equal(area(name).status, "Live", name);
+    for (const name of ["Southwest & First Coast", "Long Island & Hudson Valley", "New Orleans"])
       assert.equal(area(name).status, "Expanding", name);
-    for (const name of ["Indianapolis Metro", "Fort Wayne", "New Orleans"])
-      assert.equal(area(name).status, "Early", name);
+    for (const name of ["Fort Wayne", "North Bay"]) assert.equal(area(name).status, "Early", name);
     // Held back on purpose despite their counts.
     for (const name of ["North Dakota", "South Dakota", "Sacramento Valley"])
       assert.equal(area(name).status, "Early", name);
@@ -219,7 +220,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
   });
 });
 
-describe("expansion metros (Coming soon until 10 visible leads)", () => {
+describe("expansion metros (New coverage zones until 10 visible leads)", () => {
   const names = expansionAreas.map((metro: { name: string }) => metro.name);
   // Metros whose committed geometry is already on the map (promoted at >= 10 visible leads).
   const listedNames = new Set(coverageAreas.map((listed) => listed.name));
@@ -252,23 +253,20 @@ describe("expansion metros (Coming soon until 10 visible leads)", () => {
     }
   });
 
-  it("shows metros under the threshold only in Coming soon, never on the map", () => {
+  it("shows metros under the threshold only in New coverage zones, never on the map", () => {
     const listedIds = new Set(coverageAreas.map((listed) => listed.id));
     assert.equal(comingSoonMetros.length, expansionAreas.length - promoted.length);
     for (const metro of comingSoonMetros) assert.ok(!listedIds.has(metro.id), metro.name);
     const groups = comingSoonByState();
     assert.deepEqual(
       groups.map((group) => group.state),
-      ["VA", "UT", "MI", "OH", "MO", "KS", "NC"],
+      ["VA"],
     );
-    assert.deepEqual(
-      groups.find((group) => group.state === "NC")?.metros.map((metro) => metro.name),
-      ["Raleigh-Durham", "Charlotte"],
-    );
+    assert.deepEqual(groups[0].metros.map((metro) => metro.name), ["Arlington"]);
     for (const group of resolvedStateGroups())
       for (const name of group.areaNames) assert.ok(
         !names.includes(name) || promoted.some((metro: { name: string }) => metro.name === name),
-        `${name} has a tab while still Coming soon`,
+        `${name} has a tab while still a new coverage zone`,
       );
   });
 
@@ -283,25 +281,25 @@ describe("expansion metros (Coming soon until 10 visible leads)", () => {
 
   it("promotes a metro once its counts earn a label, and demotes it again below 10", () => {
     const rows = countsRows().map((row: { area_id: string }) =>
-      row.area_id === "nc-charlotte" ? { ...row, vis: 14, new30: 12, created30: 12 } : row,
+      row.area_id === "va-arlington" ? { ...row, vis: 14, new30: 12, created30: 12 } : row,
     );
     const plan = planCoverageAreas({ committedAreas: coverageAreas, rows });
-    const charlotte = plan.listed.find((config: { name: string }) => config.name === "Charlotte");
-    assert.equal(charlotte.status, "Expanding");
-    assert.equal(charlotte.coverage, "Expanding coverage");
-    assert.ok(!plan.comingSoon.some((config: { name: string }) => config.name === "Charlotte"));
+    const arlington = plan.listed.find((config: { name: string }) => config.name === "Arlington");
+    assert.equal(arlington.status, "Expanding");
+    assert.equal(arlington.coverage, "Expanding coverage");
+    assert.ok(!plan.comingSoon.some((config: { name: string }) => config.name === "Arlington"));
     assert.equal(plan.comingSoon.length, expansionAreas.length - promoted.length - 1);
 
     // Without counts, a promoted metro stays listed only if its geometry is committed.
-    const committedCharlotte = { ...area("Chicago"), id: "nc-charlotte", name: "Charlotte", status: "Early" };
-    const uncounted = planCoverageAreas({ committedAreas: [...coverageAreas, committedCharlotte] });
-    assert.equal(uncounted.listed.find((config: { name: string }) => config.name === "Charlotte").status, "Early");
+    const committedArlington = { ...area("Chicago"), id: "va-arlington", name: "Arlington", status: "Early" };
+    const uncounted = planCoverageAreas({ committedAreas: [...coverageAreas, committedArlington] });
+    assert.equal(uncounted.listed.find((config: { name: string }) => config.name === "Arlington").status, "Early");
     assert.ok(planCoverageAreas({ committedAreas: coverageAreas }).comingSoon.some(
-      (config: { name: string }) => config.name === "Charlotte",
+      (config: { name: string }) => config.name === "Arlington",
     ));
 
-    const demoted = planCoverageAreas({ committedAreas: [...coverageAreas, committedCharlotte], rows: countsRows() });
-    assert.ok(demoted.comingSoon.some((config: { name: string }) => config.name === "Charlotte"));
+    const demoted = planCoverageAreas({ committedAreas: [...coverageAreas, committedArlington], rows: countsRows() });
+    assert.ok(demoted.comingSoon.some((config: { name: string }) => config.name === "Arlington"));
   });
 
   it("stops a counted run when a core area falls under 10 visible", () => {

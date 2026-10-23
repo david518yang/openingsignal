@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowRight, Clock3, X } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
@@ -43,7 +43,7 @@ const MAPBOX_TOKEN =
   "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
 
 // Only states whose areas exist in coverage-data.ts get a tab (including
-// expansion metros the generator promoted from Coming soon).
+// expansion metros the generator promoted onto the map).
 const stateGroups: StateGroup[] = resolvedStateGroups();
 
 // Expansion metros still under the listing threshold: named only, no map.
@@ -638,7 +638,7 @@ export default function CoverageMarketingPage() {
               })}
               {comingSoonStates.length > 0 ? (
                 <button
-                  aria-label={`Coming soon: ${comingSoonMetroLine}`}
+                  aria-label={`New coverage zones: ${comingSoonMetroLine}`}
                   aria-pressed={showComingSoon}
                   className={`${styles.stateTab} ${styles.comingSoonTab} ${
                     showComingSoon ? styles.stateTabActive : ""
@@ -647,9 +647,8 @@ export default function CoverageMarketingPage() {
                   onClick={() => setShowComingSoon(true)}
                   type="button"
                 >
-                  <Clock3 aria-hidden="true" className={styles.comingSoonIcon} />
                   <span className={styles.stateText}>
-                    <span>Coming soon</span>
+                    <span>New coverage zones</span>
                     <strong title={comingSoonMetroLine}>{comingSoonMetroLine}</strong>
                   </span>
                 </button>
@@ -692,9 +691,9 @@ export default function CoverageMarketingPage() {
 }
 
 /**
- * Markets with official-source lanes in progress. Deliberately not coverage:
- * no map tile, ZIPs or status badge. The generator moves a market onto the
- * map once it has 10+ visible leads (scripts/coverage-expansion-metros.mjs).
+ * New coverage zones: markets with official-source lanes but under 10 visible
+ * leads, so no map tile, ZIPs or status badge yet. The generator moves a
+ * market onto the map at 10+ (scripts/coverage-expansion-metros.mjs).
  */
 function ComingSoonList({ states }: { states: ComingSoonState[] }) {
   return (
@@ -704,11 +703,7 @@ function ComingSoonList({ states }: { states: ComingSoonState[] }) {
       role="region"
     >
       <div className={styles.comingSoonIntro}>
-        <h2 id="coming-soon-title">Coming soon</h2>
-        <p>
-          We are connecting official sources in these markets. Each one joins
-          the map once it has at least 10 verified leads.
-        </p>
+        <h2 id="coming-soon-title">New coverage zones</h2>
       </div>
       {states.map((group) => (
         <section

@@ -1122,19 +1122,12 @@
   }
 }
 
-/* Coming soon: expansion markets under the listing threshold. Muted and
+/* New coverage zones: expansion markets under the listing threshold. Muted and
    dashed so they never read as covered areas. */
 .comingSoonTab:not(.stateTabActive) {
   border: 1px dashed #cfd6cf;
   background: #fff;
   box-shadow: none;
-}
-
-.comingSoonIcon {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
-  margin: 0 2px;
 }
 
 .comingSoonStack {
@@ -1153,14 +1146,6 @@
   font-size: 15px;
   font-weight: 850;
   letter-spacing: -0.02em;
-}
-
-.comingSoonIntro p {
-  margin: 0;
-  color: #5f695f;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.35;
 }
 
 .comingSoonState {
