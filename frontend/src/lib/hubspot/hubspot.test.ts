@@ -160,7 +160,7 @@ test("HubSpot retains all contact channels and uses official web presence", () =
   assert.equal(payload.company.website, contact.website);
   assert.match(contact.openingsignal_emails, /Contact type unknown \(Maria\) · owner@example.com · Source: not recorded/);
   assert.match(contact.openingsignal_phone_numbers, /Contact type unknown \(Maria\) · \+1 510 555 1212 · Source: not recorded/);
-  assert.equal(contact.openingsignal_instagram_accounts, "Instagram · https://www.instagram.com/cafe/ · Source: Lead profile; Web search");
+  assert.equal(contact.openingsignal_instagram_accounts, "Instagram (unverified) · https://www.instagram.com/cafe/ · Source: Lead profile; Web search");
   assert.equal(contact.openingsignal_websites, "Website · https://cafe.example/menu · Source: Web search");
 });
 
@@ -172,6 +172,14 @@ test("HubSpot omits blank channels and rejects invalid or unrelated links", () =
   });
   for (const field of ["email", "phone", "website", "openingsignal_emails", "openingsignal_instagram_accounts"]) assert.equal(payload.contacts[0][field], undefined);
   assert.equal(payload.company.website, undefined);
+});
+
+test("HubSpot preserves an explicitly reviewed Instagram column contract", () => {
+  const payload = contactCompanyPayload({
+    restaurant_name: "Cafe", instagram_handle: "cafe", instagram_handle_source: "manual_instagram_review",
+  });
+  assert.equal(payload.contacts[0].openingsignal_instagram_accounts,
+    "Instagram · https://www.instagram.com/cafe/ · Source: Lead profile");
 });
 
 import { encryptHubSpot } from "./core";
@@ -211,7 +219,7 @@ for (const existing of [false, true]) {
     assert.equal(properties.email, "hello@example.com");
     assert.equal(properties.phone, "4155551234");
     assert.equal(properties.website, "https://cafe.example/");
-    assert.equal(properties.openingsignal_instagram_accounts, "Instagram · https://www.instagram.com/cafe/ · Source: Lead profile");
+    assert.equal(properties.openingsignal_instagram_accounts, "Instagram (unverified) · https://www.instagram.com/cafe/ · Source: Lead profile");
     assert.equal(properties.jobtitle, "Business contact");
     assert.equal(properties.lastname, "Cafe");
     assert.equal(finishes.length, 1);

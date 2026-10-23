@@ -22,6 +22,18 @@ export const VERIFIED_ATTACH_STRENGTHS: ReadonlySet<string> = new Set([
 /** Evidence lanes that claim an account is the lead's own (backend EVIDENCE_SOURCES). */
 const ACCOUNT_CLAIM_LANES = ["instagram_analysis", "instagram_handle_search"] as const;
 
+// Explicit human/verified contracts from the backend's instagram_handle setter.
+// Search/resolver provenance, a confidence number, or verified_at alone does
+// not establish that the account belongs to this restaurant.
+const VERIFIED_COLUMN_SOURCES: ReadonlySet<string> = new Set([
+  "manual_synthesis_v1",
+  "manual_instagram_review",
+  "user_set",
+  "instagram_analysis_brightdata",
+  "instagram_handle_search_verified",
+  "legacy_verified_instagram",
+]);
+
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
@@ -64,9 +76,9 @@ export interface InstagramVerification {
 }
 
 /**
- * The lead's column `instagram_handle`, plus any account an Instagram evidence
- * row verified with a strength in VERIFIED_ATTACH_STRENGTHS (and did not
- * reject). Everything else is unverified, whatever its label or confidence.
+ * A column handle with an explicit verified source, plus any account an
+ * Instagram evidence row verified with a strength in VERIFIED_ATTACH_STRENGTHS
+ * (and did not reject). A bare column or search confidence is not proof.
  */
 export function instagramVerification(lead: {
   instagram_handle?: unknown;
@@ -75,7 +87,8 @@ export function instagramVerification(lead: {
 }): InstagramVerification {
   const verified = new Set<string>();
   const column = instagramHandle(lead.instagram_handle);
-  if (column) verified.add(column);
+  if (column && typeof lead.instagram_handle_source === "string" &&
+      VERIFIED_COLUMN_SOURCES.has(lead.instagram_handle_source)) verified.add(column);
   if (!instagramHandleWasCleared(lead.instagram_handle_source)) {
     const evidence = record(lead.evidence);
     for (const lane of ACCOUNT_CLAIM_LANES) {

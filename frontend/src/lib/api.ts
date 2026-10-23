@@ -204,7 +204,7 @@ export interface Restaurant {
   // Photos curated by scripts/utils/photo_storage.py (Supabase Storage URLs).
   // Always sorted by is_primary DESC, collected_at DESC at the API layer.
   photos?: LeadPhoto[] | null;
-  // Official Instagram account resolved by the handle-attribution pass.
+  // Candidate account; explicit source/evidence determines verified presentation.
   instagram_handle?: string | null;
   instagram_url?: string | null;
   instagram_handle_source?: string | null;

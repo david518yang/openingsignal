@@ -24,8 +24,8 @@ export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPan
   if (!account) return null;
   const handle = account.handle.replace(/^@/, "");
   const profileUrl = account.url;
-  // Without a column handle the account is a web-search candidate: shown, but
-  // labelled unless an Instagram evidence row verified it.
+  // Candidates remain visible, but only an explicit verified source or
+  // positive account evidence removes the Unverified label.
   const unverified = !instagramVerification(restaurant).isVerified(handle);
 
   const photos = (restaurant.photos ?? []).filter(
