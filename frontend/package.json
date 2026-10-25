@@ -36,7 +36,7 @@
     "test:salesforce-callback": "node --test ../deploy/salesforce-callback/worker.test.mjs",
     "test:evidence-consolidation": "tsx --tsconfig test/tsconfig.evidence.json --test test/evidence-consolidation.test.tsx src/lib/instagram-evidence.test.ts src/lib/saved-evidence.test.ts src/components/detail-panel/evidenceConsolidation.test.ts",
     "test:contact-roles": "tsx --tsconfig test/tsconfig.evidence.json --test test/contact-roles-real-leads.test.tsx",
-    "test:pdl-enrich-route": "node --conditions=react-server --import tsx --import ./test/register.mjs --test src/app/api/pdl/enrich/route.guard.ts src/app/api/pdl/enrich/held-contact.guard.ts src/app/api/pdl/enrich/identity-check.guard.ts"
+    "test:pdl-enrich-route": "node --conditions=react-server --import tsx --import ./test/register.mjs --test src/app/api/pdl/enrich/route.guard.ts src/app/api/pdl/enrich/held-contact.guard.ts src/app/api/pdl/enrich/identity-check.guard.ts src/app/api/pdl/enrich/persist.guard.ts"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.12",

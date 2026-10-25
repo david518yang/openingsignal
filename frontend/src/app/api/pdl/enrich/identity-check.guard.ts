@@ -86,8 +86,10 @@ async function enrich(searchbugPerson: Record<string, unknown>, t: { mock: { met
     providerUrls.push(String(url));
     return new Response(searchbugBody(searchbugPerson), { status: 200 });
   });
+  const client = recordingClient(lead, calls);
   const handler = createEnrichmentPostHandler({
-    createServerClient: (() => recordingClient(lead, calls)) as never,
+    createServerClient: (() => client) as never,
+    createServiceRoleClient: (() => client) as never,
     getMonthlyEnrichmentCount: (async () => 0) as never,
   });
   const response = await handler(new NextRequest("http://localhost/api/pdl/enrich", {
@@ -95,9 +97,12 @@ async function enrich(searchbugPerson: Record<string, unknown>, t: { mock: { met
     headers: { authorization: "Bearer test-token", "content-type": "application/json" },
     body: JSON.stringify({ restaurantId: "lead-1", personName: "Sadie Newman" }),
   }));
-  const update = calls.find((c) => c.table === "restaurants_prod" && c.method === "update");
-  const storedPeople = ((update?.args[0] as { people?: Array<Record<string, unknown>> })?.people) ?? [];
-  return { response, body: await response.json(), storedPeople, providerUrls };
+  // restaurants_prod is read-only to users; the paid result goes to the
+  // service-role results table instead.
+  assert.ok(!calls.some((c) => c.table === "restaurants_prod" && c.method === "update"));
+  const store = calls.find((c) => c.table === "contact_enrichment_results" && c.method === "upsert");
+  const stored = (store?.args[0] ?? {}) as Record<string, unknown>;
+  return { response, body: await response.json(), stored, providerUrls };
 }
 
 describe("POST /api/pdl/enrich people-search identity check", () => {
@@ -114,7 +119,7 @@ describe("POST /api/pdl/enrich people-search identity check", () => {
   });
 
   it("stores a namesake in the lead city as an unverified possible match, not as the owner's phone", async (t) => {
-    const { response, body, storedPeople, providerUrls } = await enrich(namesakeInLosAngeles, t as never);
+    const { response, body, stored, providerUrls } = await enrich(namesakeInLosAngeles, t as never);
 
     assert.equal(response.status, 200);
     assert.equal(body.match_status, "unverified_possible_match");
@@ -122,27 +127,30 @@ describe("POST /api/pdl/enrich people-search identity check", () => {
     assert.equal(body.phone, "+13235550100"); // shown to the paying user, labelled
     assert.deepEqual(body.match_reasons, ["person_address_on_lead_not_matched"]);
 
-    const sadie = storedPeople.find((p) => p.name === "Sadie Newman");
-    assert.ok(sadie);
+    assert.equal(stored.person_key, "sadie newman");
+    assert.equal(stored.match_status, "unverified_possible_match");
+    const sadie = stored.person_patch as Record<string, unknown>;
     assert.equal(sadie.phone, undefined);
     assert.equal((sadie.unverified_possible_match as { phone: string }).phone, "+13235550100");
     assert.equal((sadie.contact_match as { status: string }).status, "unverified_possible_match");
-    // Untouched fields and the held filer survive the write.
-    assert.equal(sadie.source, "ca_sos");
-    assert.ok(storedPeople.some((p) => p.name === "Filing Agent Person" && p.is_outreach_contact === false));
+    // The raw SearchBug answer is kept for accuracy audits.
+    const raw = stored.provider_response as { people: unknown[]; request: { FNAME: string } };
+    assert.equal(raw.people.length, 1);
+    assert.equal(raw.request.FNAME, "Sadie");
     // PDL is skipped by default (0 contacts in 154 prod lookups).
     assert.deepEqual(providerUrls.map((u) => new URL(u).host), ["data.searchbug.com"]);
   });
 
   it("accepts a hit at the person's filing address and records the match basis", async (t) => {
-    const { body, storedPeople } = await enrich(atFilingAddress, t as never);
+    const { body, stored } = await enrich(atFilingAddress, t as never);
 
     assert.equal(body.match_status, "verified");
     assert.equal(body.has_direct_contact, true);
     assert.ok(body.match_basis.includes("person_address_match"));
 
-    const sadie = storedPeople.find((p) => p.name === "Sadie Newman");
-    assert.ok(sadie);
+    assert.equal(stored.phone, "+13105550100");
+    assert.equal(stored.match_status, "verified");
+    const sadie = stored.person_patch as Record<string, unknown>;
     assert.equal(sadie.phone, "+13105550100");
     assert.equal(sadie.unverified_possible_match, undefined);
     const match = sadie.contact_match as { status: string; provider: string; basis: string[] };
