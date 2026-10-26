@@ -38,7 +38,7 @@ const stateFipsByGroupId: Record<string, string> = {
   NM: "35", NC: "37", PA: "42", UT: "49", VA: "51",
 };
 
-const COUNTS_FIXTURE = "test/fixtures/coverage-area-counts-20261023.json";
+const COUNTS_FIXTURE = "test/fixtures/coverage-area-counts-20261026.json";
 
 function countsRows() {
   return JSON.parse(fs.readFileSync(path.join(process.cwd(), COUNTS_FIXTURE), "utf8")).rows;
@@ -157,7 +157,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
       assert.equal(areaForName(gone), undefined, gone);
     assert.equal(area("Southwest & First Coast").status, "Expanding"); // earned by 2026-10-12
     assert.equal(area("Other Indiana Cities").status, "Early");
-    assert.equal(area("Upstate New York").status, "Expanding"); // earned by 2026-10-23
+    assert.equal(area("Upstate New York").status, "Early"); // new30 fell to 9 by 2026-10-26
   });
 
   it("only claims a status the production counts support", () => {
@@ -172,7 +172,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
       assert.equal(area(name).status, "Expanding", name);
   });
 
-  it("labels every area from the 2026-10-23 production counts", () => {
+  it("labels every area from the 2026-10-26 production counts", () => {
     // The committed labels are exactly what a counted run produces.
     const plan = planCoverageAreas({ committedAreas: coverageAreas, rows: countsRows() });
     assert.deepEqual(plan.thinCore, []);
@@ -180,12 +180,12 @@ describe("coverage areas from the 2026-10-06 review", () => {
       plan.listed.map((config: { name: string; status: string }) => [config.name, config.status]),
     );
     for (const listed of coverageAreas) assert.equal(listed.status, planned[listed.name], listed.name);
-    // 2026-10-23 counts: earned upgrades since the 2026-10-12 review.
+    // 2026-10-26 counts: earned upgrades since the 2026-10-12 review.
     for (const name of ["King County", "Denver Metro", "Nashville", "Indianapolis Metro", "Phoenix", "Las Vegas"])
       assert.equal(area(name).status, "Live", name);
     for (const name of ["Southwest & First Coast", "Long Island & Hudson Valley", "New Orleans"])
       assert.equal(area(name).status, "Expanding", name);
-    for (const name of ["Fort Wayne", "North Bay"]) assert.equal(area(name).status, "Early", name);
+    for (const name of ["Fort Wayne", "North Bay", "Upstate New York"]) assert.equal(area(name).status, "Early", name);
     // Held back on purpose despite their counts.
     for (const name of ["North Dakota", "South Dakota", "Sacramento Valley"])
       assert.equal(area(name).status, "Early", name);

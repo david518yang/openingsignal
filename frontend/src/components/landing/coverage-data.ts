@@ -38552,9 +38552,9 @@ export const coverageAreas: CoverageArea[] = [
     id: "ny-upstate-new-york",
     name: "Upstate New York",
     market: "Buffalo / Rochester / Albany / Syracuse",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Early",
+    coverage: "Early coverage",
+    refresh: "Rolling verification",
     bbox: [
       -79.762966,
       42.30913,
