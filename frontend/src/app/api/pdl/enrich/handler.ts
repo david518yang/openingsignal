@@ -1,14 +1,13 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import { hasUnlimitedEnrichmentTier } from "@/lib/plan-access";
 import { contactEnrichmentRefusal, getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
 import {
   collectNormalizedPersonContacts,
   safeJsonArray,
-  normalizePersonContact,
 } from "@/lib/person-contacts";
 import {
   callPeopleDataLabsEnrichment,
@@ -289,9 +288,14 @@ async function upsertUserContactAccess(
     restaurant_id: row.restaurant_id,
     person_name: row.person_name,
   };
+  // The key-only row has nothing to update. DO NOTHING also needs no UPDATE
+  // policy, which prod lacks: DO UPDATE threw an RLS error on every repeat.
   const { error: fallbackError } = await supabase
     .from("user_contact_enrichments")
-    .upsert(fallback, { onConflict: "user_id,restaurant_id,person_name" });
+    .upsert(fallback, {
+      onConflict: "user_id,restaurant_id,person_name",
+      ignoreDuplicates: true,
+    });
   if (fallbackError) {
     throw new Error(`Failed to record enrichment access: ${fallbackError.message}`);
   }
@@ -702,53 +706,40 @@ export function buildLeadIdentityContext(params: {
   };
 }
 
-/**
- * Apply a lookup result to ONE stored person entry, leaving every other entry
- * (including held people) byte-for-byte as stored. Appends `appendIfMissing`
- * when the person is not stored in `people` yet (e.g. a name that only
- * appears on a phone/email row).
- */
-export function patchStoredPerson(
-  storedPeople: unknown,
-  personName: string,
-  patch: JsonRecord,
-  appendIfMissing: JsonRecord
-): unknown[] {
-  const rows = Array.isArray(storedPeople) ? [...storedPeople] : [];
-  const target = normalizeNameForMatch(personName);
-  let index = rows.findIndex(
-    (row) =>
-      row && typeof row === "object" &&
-      (row as JsonRecord).is_outreach_contact !== false &&
-      normalizeNameForMatch(rawPersonName(row as JsonRecord)) === target
-  );
-  if (index === -1) {
-    index = rows.findIndex(
-      (row) =>
-        row && typeof row === "object" &&
-        (row as JsonRecord).is_outreach_contact !== false &&
-        namesLikelyMatch(rawPersonName(row as JsonRecord), personName)
-    );
+// Paid lookup results are stored here, not in restaurants_prod.people.
+// restaurants_prod is read-only to signed-in users (RLS), so the user-scoped
+// update there matched 0 rows. Every signed-in user can read people[], so it
+// cannot gate a paid contact either. Only the service role reads this table.
+const LOOKUP_RESULTS_TABLE = "contact_enrichment_results";
+
+function serviceClientOrNull(factory: () => SupabaseClient): SupabaseClient | null {
+  try {
+    return factory();
+  } catch (error) {
+    console.error("[ContactEnrichment] Service client unavailable:", error);
+    return null;
   }
-  if (index === -1) {
-    rows.push(appendIfMissing);
-    return rows;
+}
+
+/** The person fields saved by an earlier paid lookup, or null. */
+async function readStoredLookup(
+  client: SupabaseClient | null,
+  restaurantId: string | number,
+  personKey: string
+): Promise<JsonRecord | null> {
+  if (!client || !personKey) return null;
+  const { data, error } = await client
+    .from(LOOKUP_RESULTS_TABLE)
+    .select("person_patch")
+    .eq("restaurant_id", String(restaurantId))
+    .eq("person_key", personKey)
+    .maybeSingle();
+  if (error) {
+    console.error("[ContactEnrichment] Stored lookup read failed:", error.message);
+    return null;
   }
-  const current = rows[index] as JsonRecord;
-  const contactSources = Array.isArray(patch.contact_sources)
-    ? Array.from(
-        new Set([
-          ...(Array.isArray(current.contact_sources) ? current.contact_sources : []),
-          ...patch.contact_sources,
-        ])
-      )
-    : current.contact_sources;
-  rows[index] = {
-    ...current,
-    ...patch,
-    ...(contactSources !== undefined ? { contact_sources: contactSources } : {}),
-  };
-  return rows;
+  const patch = (data as JsonRecord | null)?.person_patch;
+  return patch && typeof patch === "object" ? (patch as JsonRecord) : null;
 }
 
 function findPersonInSources(
@@ -986,6 +977,7 @@ async function insertUsageLogs(
 
 export interface EnrichmentRouteDependencies {
   createServerClient?: typeof createServerClient;
+  createServiceRoleClient?: () => SupabaseClient;
   getMonthlyEnrichmentCount?: typeof getMonthlyEnrichmentCount;
 }
 
@@ -994,6 +986,8 @@ export function createEnrichmentPostHandler(
   dependencies: EnrichmentRouteDependencies = {}
 ) {
   const routeCreateServerClient = dependencies.createServerClient || createServerClient;
+  const routeCreateServiceRoleClient =
+    dependencies.createServiceRoleClient || (() => createServiceRoleClient());
   const routeGetMonthlyEnrichmentCount =
     dependencies.getMonthlyEnrichmentCount || getMonthlyEnrichmentCount;
 
@@ -1093,6 +1087,13 @@ export function createEnrichmentPostHandler(
         { status: 400 }
       );
     }
+
+    // A stored paid lookup fills the cached-reveal paths below, so a repeat
+    // lookup on this person never calls the provider again.
+    const personKey = normalizeNameForMatch(readName(person) || String(personName));
+    const serviceClient = serviceClientOrNull(routeCreateServiceRoleClient);
+    const storedLookup = await readStoredLookup(serviceClient, restaurantId, personKey);
+    if (storedLookup) Object.assign(person, storedLookup);
 
     const personContactInfo =
       person.contact_info && typeof person.contact_info === "object"
@@ -1857,82 +1858,27 @@ export function createEnrichmentPostHandler(
           }
         : null;
 
-    const normalizedEnrichedContact = normalizePersonContact(
-      {
-        ...person,
-        name: person.name || personName,
-        phone: bestPhone || null,
-        email: bestEmail || null,
-        phone_type: bestPhoneType || null,
-        carrier: responseBestPhoneEntry?.carrier || null,
-        carrier_type: responseBestPhoneEntry?.carrier_type || null,
-        sources: responseSources,
-        confidence: responseConfidence,
-        retrieved_at: lookedUpAt,
-        verification_grade: verificationGrade !== "unknown" ? verificationGrade : null,
-        provider_agreement: providerAgreement,
-        contact_sources: [...responseSources, "provider_lookup"],
-        ...(contactMatch ? { contact_match: contactMatch } : {}),
-        ...(possibleMatch ? { unverified_possible_match: possibleMatch } : {}),
-      },
-      { source: "provider_lookup", normalizedAt: lookedUpAt }
-    );
-
-    // An unverified hit is only stored on a person who is already on the
-    // lead; it never creates a new person on the shared record.
-    const shouldPersistContact = Boolean(found || foundDirectContact);
-    if (sourceColumn && normalizedEnrichedContact && shouldPersistContact) {
-      // Patch only the looked-up person's entry in the stored array. The old
-      // code rewrote the whole column from the normalized view, which dropped
-      // held (is_outreach_contact=false) people and backend-only fields
-      // (source, contact_role_note, owner_verified, ...) from every other
-      // person on the lead.
-      const lookupPatch: JsonRecord = {
-        retrieved_at: lookedUpAt,
-        ...(contactMatch ? { contact_match: contactMatch } : {}),
-        ...(foundDirectContact
-          ? {
-              phone: bestPhone || null,
-              email: bestEmail || null,
-              phone_type: bestPhoneType || null,
-              carrier: responseBestPhoneEntry?.carrier || null,
-              carrier_type: responseBestPhoneEntry?.carrier_type || null,
-              sources: responseSources,
-              confidence: responseConfidence,
-              verification_grade:
-                verificationGrade !== "unknown" ? verificationGrade : null,
-              provider_agreement: providerAgreement,
-              contact_sources: [...responseSources, "provider_lookup"],
-            }
-          : {}),
-        ...(possibleMatch ? { unverified_possible_match: possibleMatch } : {}),
-      };
-      const nextPeople = patchStoredPerson(
-        (restaurant as JsonRecord).people,
-        readName(person) || String(personName),
-        lookupPatch,
-        normalizedEnrichedContact as unknown as JsonRecord
-      );
-
-      const { error: updateError } = await supabase
-        .from("restaurants_prod")
-        .update({ [sourceColumn]: nextPeople })
-        .eq("id", restaurantId)
-        .eq("display_eligible", true);
-      if (updateError) {
-        console.error("Supabase update error:", updateError);
-      } else {
-        console.info("[ContactEnrichment] Persisted provider lookup", {
-          restaurantId,
-          personName,
-          savedName: normalizedEnrichedContact.name,
-          matchStatus: contactMatch?.status ?? null,
-          matchBasis: contactMatch?.basis ?? [],
-          storedDirectContact: foundDirectContact,
-          storedPossibleMatch: Boolean(possibleMatch),
-        });
-      }
-    }
+    // The person fields a later lookup reveals from the stored result.
+    const lookupPatch: JsonRecord = {
+      retrieved_at: lookedUpAt,
+      ...(contactMatch ? { contact_match: contactMatch } : {}),
+      ...(foundDirectContact
+        ? {
+            phone: bestPhone || null,
+            email: bestEmail || null,
+            phone_type: bestPhoneType || null,
+            carrier: responseBestPhoneEntry?.carrier || null,
+            carrier_type: responseBestPhoneEntry?.carrier_type || null,
+            sources: responseSources,
+            confidence: responseConfidence,
+            verification_grade:
+              verificationGrade !== "unknown" ? verificationGrade : null,
+            provider_agreement: providerAgreement,
+            contact_sources: [...responseSources, "provider_lookup"],
+          }
+        : {}),
+      ...(possibleMatch ? { unverified_possible_match: possibleMatch } : {}),
+    };
 
     // Only record access and count against quota when the user received
     // contact info: a corroborated contact, or a clearly-labelled unverified
@@ -1961,6 +1907,40 @@ export function createEnrichmentPostHandler(
       : possibleMatch
         ? ["searchbug_unverified"]
         : responseSources;
+
+    // Store any paid answer before the per-user access write, which can
+    // throw. A failed store costs a repeat lookup, so log it and carry on.
+    if (searchbugMatched || foundDirectContact) {
+      const { error: storeError } = serviceClient
+        ? await serviceClient.from(LOOKUP_RESULTS_TABLE).upsert(
+            {
+              restaurant_id: String(restaurantId),
+              person_key: personKey,
+              person_name: readName(person) || String(personName),
+              provider: searchbugResult ? "searchbug" : "pdl",
+              match_status: matchStatus,
+              phone: deliveredPhone,
+              email: deliveredEmail,
+              person_patch: lookupPatch,
+              provider_response: searchbugResult
+                ? {
+                    request: searchbugResult.attempt.request_payload,
+                    people: searchbugResult.people,
+                  }
+                : null,
+              lookup_id: lookupId,
+              user_id: user.id,
+              retrieved_at: lookedUpAt,
+              updated_at: lookedUpAt,
+            },
+            { onConflict: "restaurant_id,person_key" }
+          )
+        : { error: { message: "service client unavailable" } };
+      if (storeError) {
+        console.error("[ContactEnrichment] Failed to store lookup result:", storeError.message);
+      }
+    }
+
     let nextLookupCount = currentCount;
     if (didMatch) {
       const shouldCountDirectUnlock = !priorAccess.hasDirectContact;
