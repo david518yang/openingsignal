@@ -57,9 +57,11 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   else if (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement") {
     basis = "Reported in press or by the operator";
   }
+  // FM-FE-242: an unverified window is not shown at all; the status badge stands alone.
+  const hidden = conflictingFuture || !(announced || sourceReported || model);
   return {
-    start: conflictingFuture ? null : start,
-    end: conflictingFuture ? null : end,
+    start: hidden ? null : start,
+    end: hidden ? null : end,
     label: announced ? (token === "grand_opening_announcement" ? "Announced grand opening" : "Announced opening")
       : sourceReported ? "Source-reported timing" : model ? "Model estimate" : "Opening timing · unverified",
     detail: announced ? "Date reported in the linked announcement"

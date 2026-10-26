@@ -12,6 +12,7 @@ import { isRetailDisplay, RETAIL_PIN_COLOR } from "@/lib/lead-kind";
 import { getRestaurantOperationalStatusPill } from "../lib/opening-estimate";
 import { hasMappableLocation } from "@/lib/location-quality";
 import { cleanEstablishmentType } from "@/lib/lead-summary";
+import { timingPresentation } from "@/lib/timing-presentation";
 import { useMobile } from "../hooks/useMobile";
 import { Button } from "./ui/button";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -230,7 +231,10 @@ export function RestaurantMapView({
 
   // Helper to format opening date for hover card
   const formatOpeningDate = (r: Restaurant | RestaurantPin): string => {
-    const date = r.estimated_opening_start || r.estimated_opening_end || r.location_start_date;
+    // Same rule as the detail panel: no window unless its timing is verified.
+    const timing = timingPresentation(r as Restaurant);
+    const date = timing.start || timing.end
+      || (r.estimated_opening_start || r.estimated_opening_end ? null : r.location_start_date);
     if (!date) return "";
     try {
       return new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
