@@ -5,7 +5,7 @@
  * They are not coverage claims. Until a metro crosses the listing threshold
  * (>= 10 visible production leads inside its ZIPs, the same rule every listed
  * area follows; see scripts/coverage-area-counts.mjs) it is shown only in the
- * page's separate "Coming soon" list, with no map tile and no ZIPs.
+ * page's separate "New coverage zones" list, with no map tile and no ZIPs.
  *
  * Promotion is automatic at generation time:
  *   npm run coverage:counts-sql   -> run the printed SELECT (read-only), save
@@ -13,7 +13,7 @@
  *   node scripts/generate-coverage-data.mjs --counts=<rows.json>
  * The generator reads each metro's counts, moves any metro at or above the
  * threshold onto the map (building its Census geometry), labels it from its
- * counts, and keeps the rest under "Coming soon".
+ * counts, and keeps the rest under "New coverage zones".
  *
  * `zipAllowlist` is the backend territory's ZIP list (config/territories.yaml),
  * filtered to the metro's own state, from scripts/coverage-expansion-zips.json.

@@ -176,7 +176,7 @@ export type ComingSoonState = {
 };
 
 /**
- * "Coming soon" markets grouped by state, in config order. These are named
+ * "New coverage zones" markets grouped by state, in config order. These are named
  * only: no map tile, no ZIPs, no status badge, so they never read as coverage.
  */
 export function comingSoonByState(
