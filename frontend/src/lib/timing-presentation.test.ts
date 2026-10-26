@@ -50,5 +50,20 @@ test("ambiguous review methods and unlinked announcements remain uncertain",()=>
   assert.equal(result.conflictingFuture,false);
   assert.match(result.label,/unverified/);
   assert.doesNotMatch(result.detail,/not an announced/);
+  assert.equal(result.start,null);
+  assert.equal(result.end,null);
+ }
+});
+test("FM-FE-242: unverified timing has no window; verified timing keeps its window",()=>{
+ // Dutch Bros Santa Ana shape: a range with no verified basis.
+ const unverified={...base,operational_status:"pre_open",opening_estimate_json:{primary_basis:"web-research",estimate_range_start:"2027-09",estimate_range_end:"2027-11"}} as Restaurant;
+ const hidden=timingPresentation(unverified,now);
+ assert.equal(hidden.start,null);
+ assert.equal(hidden.end,null);
+ const linked={...unverified,opening_estimate_json:{primary_basis:"web-announcement",estimate_range_start:"2027-09",estimate_range_end:"2027-11",source_url:"https://example.com/opening"}} as unknown as Restaurant;
+ for (const r of [linked,{...base,operational_status:"pre_open"} as Restaurant]) {
+  const shown=timingPresentation(r,now);
+  assert.ok(shown.start&&shown.end);
+  assert.doesNotMatch(shown.label,/unverified/);
  }
 });
