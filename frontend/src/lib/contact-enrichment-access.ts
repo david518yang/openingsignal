@@ -1,4 +1,5 @@
 import type { ContactEnrichmentResult } from "@/lib/api";
+import type { UnverifiedPossibleMatch } from "@/lib/people-search-match";
 
 export interface UserContactEnrichment {
   person_name: string;
@@ -13,6 +14,9 @@ export interface UserContactEnrichment {
   verification_grade?: "A" | "B" | "C" | "D" | "F" | null;
   provider_agreement?: "unanimous" | "partial" | "conflicting" | "single_source" | null;
   has_direct_contact?: boolean | null;
+  match_status?: "verified" | "unverified_possible_match" | null;
+  /** Stored people-search hit that did not match the lead; shown labelled. */
+  unverified_possible_match?: UnverifiedPossibleMatch | null;
 }
 
 export function normalizeEnrichmentName(value: string | null | undefined): string {

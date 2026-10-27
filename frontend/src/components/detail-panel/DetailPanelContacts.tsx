@@ -402,6 +402,8 @@ function mergeSavedAccess(person: Person, savedAccess?: UserContactEnrichment): 
     retrieved_at: savedAccess.retrieved_at ?? person.retrieved_at ?? null,
     verification_grade: savedAccess.verification_grade ?? person.verification_grade ?? null,
     provider_agreement: savedAccess.provider_agreement ?? person.provider_agreement,
+    unverified_possible_match:
+      savedAccess.unverified_possible_match ?? person.unverified_possible_match,
   };
 }
 
