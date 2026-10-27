@@ -86,7 +86,7 @@ function readName(value: unknown): string {
   return typeof name === "string" ? name.trim() : "";
 }
 
-function normalizeNameForMatch(value: string): string {
+export function normalizeNameForMatch(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, " ")
@@ -710,7 +710,7 @@ export function buildLeadIdentityContext(params: {
 // restaurants_prod is read-only to signed-in users (RLS), so the user-scoped
 // update there matched 0 rows. Every signed-in user can read people[], so it
 // cannot gate a paid contact either. Only the service role reads this table.
-const LOOKUP_RESULTS_TABLE = "contact_enrichment_results";
+export const LOOKUP_RESULTS_TABLE = "contact_enrichment_results";
 
 function serviceClientOrNull(factory: () => SupabaseClient): SupabaseClient | null {
   try {

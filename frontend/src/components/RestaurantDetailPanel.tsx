@@ -65,16 +65,12 @@ export function RestaurantDetailPanel({
     Map<string, UserContactEnrichment>
   >(new Map());
 
-  // Fetch which contacts this user has enriched for this restaurant.
+  // Fetch the contacts this user already unlocked on this restaurant.
   //
-  // In production `user_contact_enrichments` is a per-user lookup log: its
-  // only columns are id/user_id/restaurant_id/person_name/created_at. The
-  // contact payload columns (phone, email, verification_grade, ...) were never
-  // migrated, so selecting them 400s on every lead open. Select only what
-  // exists and mirror the server's fallback semantics (see
-  // getPriorContactAccess in api/pdl/enrich): a row means this user already
-  // unlocked that person, so the contact values cached on the restaurant
-  // payload may render for them.
+  // In production `user_contact_enrichments` only logs the unlock
+  // (id/user_id/restaurant_id/person_name/created_at), and paid values live
+  // in the service-role contact_enrichment_results table. The stored route
+  // joins the two for this user only and never charges a lookup.
   useEffect(() => {
     setUserContactEnrichments(new Map());
     if (!restaurant) return;
@@ -82,30 +78,35 @@ export function RestaurantDetailPanel({
     if (!supabase) return;
     let cancelled = false;
 
-    supabase
-      .from("user_contact_enrichments")
-      .select("person_name, created_at")
-      .eq("restaurant_id", String(restaurant.id))
-      .then(({ data, error }) => {
+    (async () => {
+      try {
+        const token = (await supabase.auth.getSession()).data.session?.access_token;
+        if (!token || cancelled) return;
+        const response = await fetch(
+          `/api/pdl/enrich/stored?restaurantId=${encodeURIComponent(String(restaurant.id))}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { enrichments } = (await response.json()) as {
+          enrichments?: UserContactEnrichment[];
+        };
         if (cancelled) return;
-        if (error) {
-          console.warn("Failed to load user contact enrichments:", error.message);
-          setUserContactEnrichments(new Map());
-          return;
-        }
 
         const next = new Map<string, UserContactEnrichment>();
-        for (const row of (data || []) as Array<{ person_name: string }>) {
+        for (const row of enrichments || []) {
           const key = normalizeEnrichmentName(row.person_name);
-          if (key) {
-            next.set(key, {
-              person_name: row.person_name,
-              has_direct_contact: true,
-            });
-          }
+          if (key) next.set(key, row);
         }
         setUserContactEnrichments(next);
-      });
+      } catch (error) {
+        if (cancelled) return;
+        console.warn(
+          "Failed to load user contact enrichments:",
+          error instanceof Error ? error.message : error
+        );
+        setUserContactEnrichments(new Map());
+      }
+    })();
     return () => {
       cancelled = true;
     };
