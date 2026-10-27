@@ -1,7 +1,7 @@
 import {createClient} from '@supabase/supabase-js';
 import {mkdirSync,writeFileSync} from 'node:fs';
 const dir='../artifacts/people-attribution-20260916';mkdirSync(dir,{recursive:true});
-const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}});
+const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{persistSession:false}});
 let rows=[],after=null;
 for(;;){let q=db.from('restaurants_prod').select('id,restaurant_name,address,city,state,people,phone_numbers,emails,display_eligible,updated_at,tags').order('id').limit(250);if(after)q=q.gt('id',after);const {data,error}=await q;if(error)throw error;if(!data.length)break;rows.push(...data);after=data.at(-1).id;}
 writeFileSync(`${dir}/before-leads.json`,JSON.stringify(rows));console.log({leads:rows.length});

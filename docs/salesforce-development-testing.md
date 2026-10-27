@@ -75,7 +75,7 @@ SALESFORCE_ADMIN_USER_IDS=PILOT-ADMIN-AUTH-UUID
 SALESFORCE_PILOT_TEAM_ID=PRIVATE-TEAM-UUID
 ```
 
-Generate the encryption key once with `openssl rand -base64 32`. Store it securely and retain it across deploys/restarts. Existing Supabase URL/publishable key, server-only `SUPABASE_SERVICE_ROLE_KEY`, and map configuration remain required. No Salesforce secret has a `NEXT_PUBLIC_` prefix. Empty admin allowlist leaves the feature off for everyone.
+Generate the encryption key once with `openssl rand -base64 32`. Store it securely and retain it across deploys/restarts. Existing Supabase URL/publishable key, server-only `SUPABASE_SECRET_KEY`, and map configuration remain required. No Salesforce secret has a `NEXT_PUBLIC_` prefix. Empty admin allowlist leaves the feature off for everyone.
 
 The callback URI must exactly match Salesforce, including scheme/path. The shared-domain, Secure HttpOnly cookie binds the authorization to the browser across `www` and `api`.
 

@@ -4,7 +4,7 @@ Every screenshot below is rendered from a real `restaurant_evidence_prod`
 payload through `/evidence-gallery`. Regenerate the underlying examples with:
 
 ```bash
-SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
+SUPABASE_URL=... SUPABASE_SECRET_KEY=... \
   node scripts/build-evidence-gallery.mjs
 ```
 

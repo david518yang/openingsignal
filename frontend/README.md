@@ -38,8 +38,8 @@ cp .env.example .env.local
 ```bash
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_public_key
+SUPABASE_SECRET_KEY=sb_secret_your_server_key
 NEXT_PUBLIC_MAPBOX_TOKEN=your_mapbox_public_token
 ```
 
@@ -67,7 +67,7 @@ npm run dev
 ## Environment Notes
 
 - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are required for auth and most app flows.
-- `SUPABASE_SERVICE_ROLE_KEY` is required for service-role server routes.
+- `SUPABASE_SECRET_KEY` is required for privileged server routes. Never expose it in browser code.
 - `NEXT_PUBLIC_MAPBOX_TOKEN` is required for the landing hero map and authenticated restaurant map.
 - `STRIPE_SECRET_KEY` is required for Stripe API routes. Without it, billing routes will return configuration errors.
 - `STRIPE_WEBHOOK_SECRET` is only required when testing webhook handling.

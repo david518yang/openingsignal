@@ -13,7 +13,7 @@
  * separate variants, and reports the variants that produce no card.
  *
  * Usage:
- *   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
+ *   SUPABASE_URL=... SUPABASE_SECRET_KEY=... \
  *     node scripts/audit-evidence-coverage.mjs [--per-variant 2]
  */
 
@@ -59,9 +59,9 @@ const { buildEvidenceFeed } = await import(bundlePath);
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
+  process.env.SUPABASE_SECRET_KEY;
 if (!url || !key) {
-  console.error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
+  console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
   process.exit(1);
 }
 const sb = createClient(url, key);

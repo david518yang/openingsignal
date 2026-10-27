@@ -41,9 +41,9 @@ async function loadSnapshot() {
   const file = argValue("snapshot");
   if (file) return JSON.parse(await fs.readFile(file, "utf8"));
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
+  const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key)
-    throw new Error("Pass --snapshot=<file> or set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY");
+    throw new Error("Pass --snapshot=<file> or set SUPABASE_URL and SUPABASE_SECRET_KEY");
   const client = createClient(url, key, { auth: { persistSession: false } });
   return buildSnapshot(await fetchEligibleRows(client), { states: null, verified: false });
 }

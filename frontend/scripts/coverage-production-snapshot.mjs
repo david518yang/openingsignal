@@ -13,8 +13,8 @@
  *   node scripts/coverage-production-snapshot.mjs --out=/tmp/snapshot.json
  *   node scripts/coverage-production-snapshot.mjs --out=... --states=ND,SD --verified
  *
- * Env: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY
- * (or SUPABASE_SECRET_KEY). No writes are performed.
+ * Env: SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SECRET_KEY
+ * No writes are performed.
  */
 
 import fs from "node:fs/promises";
@@ -82,8 +82,8 @@ async function main() {
   const verified = hasFlag("verified");
 
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
 
   const client = createClient(url, key, { auth: { persistSession: false } });
   const rows = await fetchEligibleRows(client, states?.length ? states : null);
