@@ -15,6 +15,7 @@ const STATE_ENDPOINT =
 const ABBR = {
   "04": "az", "11": "dc", "20": "ks", "24": "md", "25": "ma", "26": "mi", "29": "mo",
   "32": "nv", "35": "nm", "37": "nc", "42": "pa", "49": "ut", "51": "va",
+  "41": "or", "45": "sc", "55": "wi",
 };
 const SIZE = 200;
 const PAD = 12;

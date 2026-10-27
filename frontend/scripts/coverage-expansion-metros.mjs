@@ -15,10 +15,12 @@
  * threshold onto the map (building its Census geometry), labels it from its
  * counts, and keeps the rest under "New coverage zones".
  *
- * `zipAllowlist` is the backend territory's ZIP list (config/territories.yaml),
- * filtered to the metro's own state, from scripts/coverage-expansion-zips.json.
- * Counting and the promoted tile use the same ZIPs, so the page claims exactly
- * the ZIPs the backend lane ingests.
+ * `zipAllowlist` (scripts/coverage-expansion-zips.json, written by
+ * `node scripts/coverage-zone-zips.mjs`) is every Census ZCTA whose centroid is
+ * in the metro's counties or places and whose ZIP3 is in its backend `zone`
+ * (config/zones.yaml, snapshot in scripts/coverage-zones.json). Counting and
+ * the promoted tile use the same ZIPs, so the page never claims a ZIP outside
+ * the backend zone.
  */
 import fs from "node:fs";
 
@@ -34,10 +36,10 @@ function places(state, names) {
   );
 }
 
+// Empty until `node scripts/coverage-zone-zips.mjs` writes the metro's entry;
+// coverage-groups.test.ts fails on an empty allowlist.
 function zipsFor(key) {
-  const entry = zipConfig[key];
-  if (!entry?.zips?.length) throw new Error(`No ZIP allowlist for expansion metro ${key}`);
-  return entry.zips;
+  return zipConfig[key]?.zips ?? [];
 }
 
 const EARLY = {
@@ -64,6 +66,7 @@ function metro({ key, stateLabel, ...rest }) {
 export const expansionAreas = [
   metro({
     key: "boston",
+    zone: "boston",
     alwaysListed: true,
     name: "Boston",
     market: "Boston / Cambridge",
@@ -79,6 +82,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "washington-dc",
+    zone: "dc",
     name: "Washington, DC",
     market: "District of Columbia",
     state: "DC",
@@ -90,6 +94,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "baltimore",
+    zone: "baltimore",
     name: "Baltimore",
     market: "Baltimore City",
     state: "MD",
@@ -101,6 +106,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "dc-maryland-suburbs",
+    zone: "dc",
     name: "DC Maryland Suburbs",
     market: "Montgomery / Prince George's",
     state: "MD",
@@ -118,18 +124,24 @@ export const expansionAreas = [
     dataSources: ["Maryland liquor boards", "Local press", "Restaurant web"],
   }),
   metro({
-    key: "arlington",
-    name: "Arlington",
-    market: "Arlington, VA",
+    key: "northern-virginia",
+    zone: "dc",
+    name: "Northern Virginia",
+    market: "Arlington / Alexandria / Fairfax",
     state: "VA",
     stateLabel: "Virginia",
-    countyFips: ["51013"],
-    territories: [{ kind: "county", name: "Arlington", fips: "51013" }],
-    departments: ["Virginia ABC"],
-    dataSources: ["Virginia ABC licences", "Local press", "Restaurant web"],
+    countyFips: ["51013", "51059"],
+    territories: [
+      { kind: "county", name: "Arlington", fips: "51013" },
+      ...places("51", ["Alexandria", "Fairfax", "Falls Church"]),
+      { kind: "county", name: "Fairfax County", fips: "51059" },
+    ],
+    departments: [],
+    dataSources: ["Local press", "Restaurant web"],
   }),
   metro({
     key: "philadelphia",
+    zone: "philadelphia",
     name: "Philadelphia",
     market: "Philadelphia",
     state: "PA",
@@ -141,6 +153,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "phoenix",
+    zone: "phoenix",
     name: "Phoenix",
     market: "Phoenix / Maricopa County",
     state: "AZ",
@@ -154,6 +167,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "tucson",
+    zone: "tucson",
     name: "Tucson",
     market: "Tucson / Pima County",
     state: "AZ",
@@ -165,6 +179,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "las-vegas",
+    zone: "las_vegas",
     name: "Las Vegas",
     market: "Las Vegas Valley",
     state: "NV",
@@ -183,6 +198,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "reno",
+    zone: "reno",
     name: "Reno",
     market: "Reno / Sparks",
     state: "NV",
@@ -194,6 +210,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "albuquerque",
+    zone: "albuquerque",
     name: "Albuquerque",
     market: "Albuquerque",
     state: "NM",
@@ -205,6 +222,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "salt-lake-city",
+    zone: "salt_lake_city",
     name: "Salt Lake City",
     market: "Salt Lake County",
     state: "UT",
@@ -218,6 +236,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "detroit",
+    zone: "detroit",
     name: "Detroit Metro",
     market: "Wayne / Oakland / Macomb",
     state: "MI",
@@ -232,6 +251,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "columbus",
+    zone: "columbus",
     name: "Columbus",
     market: "Franklin / Delaware",
     state: "OH",
@@ -246,6 +266,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "cleveland",
+    zone: "cleveland",
     name: "Cleveland",
     market: "Cuyahoga County",
     state: "OH",
@@ -257,21 +278,22 @@ export const expansionAreas = [
   }),
   metro({
     key: "st-louis",
+    zone: "st_louis",
     name: "St. Louis",
-    market: "St. Louis City / County / St. Charles",
+    market: "St. Louis City / County",
     state: "MO",
     stateLabel: "Missouri",
-    countyFips: ["29510", "29189", "29183"],
+    countyFips: ["29510", "29189"],
     territories: [
       { kind: "county", name: "St. Louis City", fips: "29510" },
       { kind: "county", name: "St. Louis County", fips: "29189" },
-      { kind: "county", name: "St. Charles County", fips: "29183" },
     ],
     departments: ["St. Louis Excise", "St. Louis County Health"],
     dataSources: ["St. Louis liquor licences", "Local press", "Restaurant web"],
   }),
   metro({
     key: "kansas-city-mo",
+    zone: "kansas_city",
     name: "Kansas City",
     market: "Jackson / Clay / Platte",
     state: "MO",
@@ -287,6 +309,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "kansas-city-ks",
+    zone: "kansas_city",
     name: "Kansas City, KS",
     market: "Johnson / Wyandotte",
     state: "KS",
@@ -301,6 +324,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "raleigh-durham",
+    zone: "raleigh_durham",
     name: "Raleigh-Durham",
     market: "Wake / Durham / Orange",
     state: "NC",
@@ -314,6 +338,7 @@ export const expansionAreas = [
   }),
   metro({
     key: "charlotte",
+    zone: "charlotte",
     name: "Charlotte",
     market: "Mecklenburg County",
     state: "NC",
@@ -322,5 +347,71 @@ export const expansionAreas = [
     territories: places("37", ["Charlotte", "Huntersville", "Cornelius", "Davidson", "Matthews"]),
     departments: ["Mecklenburg County Environmental Health", "North Carolina ABC"],
     dataSources: ["Mecklenburg plan review", "NC ABC permits", "Local press", "Restaurant web"],
+  }),
+  metro({
+    key: "portland",
+    zone: "portland_or",
+    name: "Portland",
+    market: "Multnomah / Washington / Clackamas",
+    state: "OR",
+    stateLabel: "Oregon",
+    countyFips: ["41051", "41067", "41005"],
+    territories: places("41", ["Portland", "Beaverton", "Hillsboro", "Gresham", "Lake Oswego", "Tigard"]),
+    departments: [],
+    dataSources: ["Local press", "Restaurant web"],
+  }),
+  metro({
+    key: "memphis",
+    zone: "memphis",
+    name: "Memphis",
+    market: "Shelby County",
+    state: "TN",
+    stateLabel: "Tennessee",
+    countyFips: ["47157"],
+    territories: places("47", ["Memphis", "Germantown", "Collierville", "Bartlett"]),
+    departments: [],
+    dataSources: ["Local press", "Restaurant web"],
+  }),
+  metro({
+    key: "charleston-sc",
+    zone: "charleston_sc",
+    name: "Charleston",
+    market: "Charleston / Berkeley / Dorchester",
+    state: "SC",
+    stateLabel: "South Carolina",
+    countyFips: ["45019", "45015", "45035"],
+    territories: places("45", ["Charleston", "North Charleston", "Mount Pleasant", "Summerville"]),
+    departments: [],
+    dataSources: ["Local press", "Restaurant web"],
+  }),
+  metro({
+    key: "milwaukee",
+    zone: "milwaukee",
+    name: "Milwaukee",
+    market: "Milwaukee / Waukesha",
+    state: "WI",
+    stateLabel: "Wisconsin",
+    countyFips: ["55079", "55133"],
+    territories: places("55", [
+      "Milwaukee", "Wauwatosa", "West Allis", { name: "Waukesha", geoid: "5584250" }, "Brookfield",
+    ]),
+    departments: [],
+    dataSources: ["Local press", "Restaurant web"],
+  }),
+  metro({
+    key: "richmond",
+    zone: "richmond",
+    name: "Richmond",
+    market: "Richmond / Henrico / Chesterfield",
+    state: "VA",
+    stateLabel: "Virginia",
+    countyFips: ["51760", "51087", "51041"],
+    territories: [
+      ...places("51", ["Richmond"]),
+      { kind: "county", name: "Henrico County", fips: "51087" },
+      { kind: "county", name: "Chesterfield County", fips: "51041" },
+    ],
+    departments: [],
+    dataSources: ["Local press", "Restaurant web"],
   }),
 ];

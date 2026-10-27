@@ -16,7 +16,7 @@ const PUBLIC_DATA_DIR = "public/data";
 // folded into a neighbour rather than listed.
 //
 // Usage:
-//   node scripts/generate-coverage-data.mjs --only=<Area,Area>   rebuild areas
+//   node scripts/generate-coverage-data.mjs --only=<Area,area-id>  rebuild areas
 //   node scripts/generate-coverage-data.mjs --labels-only        relabel, no fetch
 //   node scripts/generate-coverage-data.mjs --counts=<rows.json> [--labels-only]
 //       Label every area from production counts (rows from the SELECT printed
@@ -72,6 +72,9 @@ const stateAbbrByFips = {
   "42": "pa",
   "49": "ut",
   "51": "va",
+  "41": "or",
+  "45": "sc",
+  "55": "wi",
 };
 
 // USPS 3-digit ZIP prefixes per state. ZCTAs are selected by polygon
@@ -109,6 +112,9 @@ const zipPrefixRangesByStateFips = {
   "42": [["150", "196"]],
   "49": [["840", "847"]],
   "51": [["201", "201"], ["220", "246"]],
+  "41": [["970", "979"]],
+  "45": [["290", "299"]],
+  "55": [["530", "549"]],
 };
 
 export function zipBelongsToState(zip, stateFips) {
@@ -1690,6 +1696,30 @@ async function buildTerritory(area, territory) {
   };
 }
 
+// ZIPs an expansion metro may claim (scripts/coverage-zone-zips.mjs): Census
+// ZCTAs whose centroid is in one of its counties or places and whose ZIP3 is
+// in its backend zone (config/zones.yaml).
+export async function zoneAllowlist(config, zip3) {
+  const stateFips = config.countyFips[0].slice(0, 2);
+  const shapes = [
+    ...config.countyFips.map((fips) => ({ kind: "county", fips })),
+    ...config.territories,
+  ];
+  const zips = new Set();
+  for (const territory of shapes) {
+    const polygon = await getPolygonForTerritory(territory);
+    for (const zcta of await getZctasForGeometry(polygon, true)) {
+      if (
+        zip3.includes(zcta.zip.slice(0, 3)) &&
+        zipBelongsToState(zcta.zip, stateFips) &&
+        centroidInEsriPolygon([zcta.lon, zcta.lat], polygon)
+      )
+        zips.add(zcta.zip);
+    }
+  }
+  return [...zips].sort();
+}
+
 // The state outline represents discovery scope. City cards and ZIP points are
 // restricted to an explicit, reviewed snapshot of visible production records.
 function insideRing([x, y], ring) {
@@ -1877,6 +1907,7 @@ async function buildArea(area) {
     status: area.status,
     coverage: area.coverage,
     refresh: area.refresh,
+    ...leadsFor(area),
     bbox: cameraBboxForCoverageArea(area.name, zipPoints, countyBbox),
     territories: meceTerritories.map(
       ({ points, polygonBbox, ...territory }) => ({
@@ -2047,6 +2078,8 @@ export interface CoverageArea {
   bbox: [number, number, number, number];
   territories: CoverageTerritory[];
   zipPoints: CoverageZipPoint[];
+  /** Visible production leads in the area ZIPs on asOf (from a --counts run). */
+  leads?: { visible: number; new30: number; asOf: string };
 }
 
 /** Expansion metro still under the listing threshold: named, never mapped. */
@@ -2129,6 +2162,14 @@ function withStatus(config, status, counts) {
   const capped = capStatus(status, config.maxStatus);
   const copy = GENERIC_COVERAGE.has(config.coverage) ? STATUS_COPY[capped] : {};
   return { ...config, ...copy, status: capped, ...(counts ? { counts } : {}) };
+}
+
+// Date of the counts file (`queried_at`), shown with the per-area lead count.
+let countsAsOf = new Date().toISOString().slice(0, 10);
+
+function leadsFor(config) {
+  if (!config.counts) return {};
+  return { leads: { visible: config.counts.vis, new30: config.counts.new30, asOf: countsAsOf } };
 }
 
 function countsFor(rowsById, area) {
@@ -2318,6 +2359,7 @@ export function mergeCoverageAreas(existingAreas, newAreas, configuredAreas = ar
         status: config.status,
         coverage: config.coverage,
         refresh: config.refresh,
+        ...(config.counts ? leadsFor(config) : {}),
       };
     })
     .filter(Boolean);
@@ -2339,6 +2381,7 @@ async function loadCountsRows() {
   const parsed = JSON.parse(await fs.readFile(arg.slice("--counts=".length), "utf8"));
   const rows = Array.isArray(parsed) ? parsed : parsed.rows;
   if (!Array.isArray(rows) || !rows.length) throw new Error("Counts file has no rows");
+  if (parsed.queried_at) countsAsOf = parsed.queried_at;
   return rows;
 }
 
@@ -2407,9 +2450,12 @@ async function main() {
     // geometry or calling TIGERweb.
     selectedAreas = [];
   } else if (onlyNames) {
-    selectedAreas = plan.listed.filter((area) => onlyNames.includes(area.name));
+    // Ids too: "Washington, DC" cannot be passed in the comma-separated list.
+    selectedAreas = plan.listed.filter(
+      (area) => onlyNames.includes(area.name) || onlyNames.includes(areaId(area)),
+    );
     if (selectedAreas.length !== onlyNames.length) {
-      const found = new Set(selectedAreas.map((area) => area.name));
+      const found = new Set(selectedAreas.flatMap((area) => [area.name, areaId(area)]));
       throw new Error(
         `Unknown or unlisted coverage area(s): ${onlyNames.filter((name) => !found.has(name)).join(", ")}`,
       );
