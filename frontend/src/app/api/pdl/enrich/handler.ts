@@ -957,7 +957,8 @@ function toFeatureApiCallRows(rows: Array<Record<string, unknown>>) {
 
 async function insertUsageLogs(
   supabase: SupabaseClient,
-  rows: Array<Record<string, unknown>>
+  rows: Array<Record<string, unknown>>,
+  ledgerClient: SupabaseClient | null
 ) {
   if (rows.length === 0) return;
   await insertRowsBestEffort(
@@ -965,13 +966,21 @@ async function insertUsageLogs(
     "contact_enrichment_api_calls",
     toContactEnrichmentApiCallRows(rows)
   );
+  // api_calls is the shared cost ledger the backend agents write with the
+  // service role. In prod it has RLS on, no policies, and no grants for
+  // anon/authenticated, so a user-JWT insert fails with 42501 and enrichment
+  // spend never reached the ledger. Write it with the service role instead.
+  if (!ledgerClient) {
+    console.warn("[Lookup] Service client unavailable; skipping api_calls ledger rows.");
+    return;
+  }
   const wroteAgentLedgerRows = await insertRowsBestEffort(
-    supabase,
+    ledgerClient,
     "api_calls",
     toAgentLedgerApiCallRows(rows)
   );
   if (!wroteAgentLedgerRows) {
-    await insertRowsBestEffort(supabase, "api_calls", toFeatureApiCallRows(rows));
+    await insertRowsBestEffort(ledgerClient, "api_calls", toFeatureApiCallRows(rows));
   }
 }
 
@@ -1814,7 +1823,7 @@ export function createEnrichmentPostHandler(
       });
     }
 
-    await insertUsageLogs(supabase, usageRows);
+    await insertUsageLogs(supabase, usageRows, serviceClient);
 
     const lookedUpAt = new Date().toISOString();
     const isVerified = verificationGrade === "A" || verificationGrade === "B";
