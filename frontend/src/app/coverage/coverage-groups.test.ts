@@ -31,7 +31,7 @@ import {
 import { expansionAreas } from "../../../scripts/coverage-expansion-metros.mjs";
 import expansionZips from "../../../scripts/coverage-expansion-zips.json";
 import zonesSnapshot from "../../../scripts/coverage-zones.json";
-import { checkAreaStatuses, earnedStatus } from "../../../scripts/coverage-area-counts.mjs";
+import { checkAreaStatuses, earnedStatus, unlistedZones } from "../../../scripts/coverage-area-counts.mjs";
 
 const stateFipsByGroupId: Record<string, string> = {
   CA: "06", CO: "08", FL: "12", GA: "13", IL: "17", IN: "18", KY: "21", LA: "22", MA: "25",
@@ -326,6 +326,16 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
     assert.ok(planCoverageAreas({ committedAreas: withoutGeometry }).comingSoon.some(
       (config: { name: string }) => config.name === "Charleston",
     ));
+  });
+
+  it("flags a backend zone with 10+ visible leads and no listed area", () => {
+    const zones = { la_county: ["900"], minneapolis: ["554"], pittsburgh: ["152"] };
+    const rows = [
+      { area_id: "zone:la_county", vis: 1700 },
+      { area_id: "zone:minneapolis", vis: 12 },
+      { area_id: "zone:pittsburgh", vis: 9 },
+    ];
+    assert.deepEqual(unlistedZones(coverageAreas, rows, zones), [{ zone: "minneapolis", vis: 12 }]);
   });
 
   it("stops a counted run when a core area falls under 10 visible", () => {
