@@ -15,7 +15,8 @@ export type StateGroup = {
 };
 
 /**
- * State tabs on /coverage, strongest first. Every name must match an area in
+ * Core state groups on /coverage. Display order is applied after expansion
+ * areas are merged. Every name must match an area in
  * the generated `coverage-data.ts` (scripts/generate-coverage-data.mjs); the
  * unit test fails if one does not, and at runtime an unknown name is skipped
  * rather than rendered as another area.
@@ -102,6 +103,26 @@ export const stateMetroLines: Record<string, string> = {
   SD: "Early coverage",
 };
 
+// California and New York lead by request; all other states (including DC)
+// follow July 1, 2025 resident population, largest first (Census Vintage 2025).
+// Include unlisted states so future expansion tabs get the same ordering.
+// Source: https://www.census.gov/data/datasets/time-series/demo/popest/2020s-state-total.html
+const stateDisplayOrder = [
+  "CA", "NY", "TX", "FL", "PA", "IL", "OH", "GA", "NC", "MI", "NJ",
+  "VA", "WA", "AZ", "TN", "MA", "IN", "MO", "MD", "CO", "WI", "MN",
+  "SC", "AL", "LA", "KY", "OR", "OK", "CT", "UT", "NV", "IA", "AR",
+  "KS", "MS", "NM", "ID", "NE", "WV", "HI", "NH", "ME", "MT", "RI",
+  "DE", "SD", "ND", "AK", "DC", "VT", "WY",
+];
+
+function compareStates(left: string, right: string): number {
+  const rank = (state: string) => {
+    const index = stateDisplayOrder.indexOf(state);
+    return index < 0 ? stateDisplayOrder.length : index;
+  };
+  return rank(left) - rank(right) || left.localeCompare(right);
+}
+
 /**
  * What each badge promises. The thresholds are checked against production
  * before a label changes (scripts/coverage-area-counts.mjs):
@@ -145,8 +166,8 @@ export function areasForState(
 
 /**
  * Expansion metros (scripts/coverage-expansion-metros.mjs) that the generator
- * promoted onto the map join their state's tab, or get a new tab after the
- * core states. Nothing here is hand-maintained: promotion happens when
+ * promoted onto the map join their state's tab, or get a new tab.
+ * Tab membership is automatic: promotion happens when
  * production counts cross the listing threshold at generation time.
  */
 export function withExpansionAreas(
@@ -168,15 +189,15 @@ export function withExpansionAreas(
   return merged;
 }
 
-/** State tabs that resolve to at least one area; empty states are hidden. */
+/** Nonempty state tabs, with CA/NY first, then descending state population. */
 export function resolvedStateGroups(
   groups: readonly StateGroup[] = stateGroups,
   areas: readonly CoverageArea[] = coverageAreas,
   expansionStates: Readonly<Record<string, ExpansionAreaState>> = expansionAreaStates,
 ): StateGroup[] {
-  return withExpansionAreas(groups, areas, expansionStates).filter(
-    (group) => areasForState(group, areas).length > 0,
-  );
+  return withExpansionAreas(groups, areas, expansionStates)
+    .filter((group) => areasForState(group, areas).length > 0)
+    .sort((left, right) => compareStates(left.id, right.id));
 }
 
 export type ComingSoonState = {
@@ -186,7 +207,7 @@ export type ComingSoonState = {
 };
 
 /**
- * "New coverage zones" markets grouped by state, in config order. These are named
+ * "New coverage zones" markets grouped by state, in the same order as tabs. These are named
  * only: no map tile, no ZIPs, no status badge, so they never read as coverage.
  */
 export function comingSoonByState(
@@ -204,7 +225,7 @@ export function comingSoonByState(
     }
     group.metros.push(metro);
   }
-  return groups;
+  return groups.sort((left, right) => compareStates(left.state, right.state));
 }
 
 /** Promoted expansion metros are appended to the state's static line. */
