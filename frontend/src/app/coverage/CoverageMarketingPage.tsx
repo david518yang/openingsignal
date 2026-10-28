@@ -28,6 +28,7 @@ import {
   type ComingSoonState,
   type StateGroup,
 } from "./coverage-groups";
+import type { AreaLeadCounts } from "@/lib/coverage-live-counts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import styles from "./coverage.module.css";
 
@@ -465,7 +466,12 @@ function StateOutlineIcon({ stateId }: { stateId: string }) {
   );
 }
 
-export default function CoverageMarketingPage() {
+export default function CoverageMarketingPage({
+  leadCounts,
+}: {
+  /** Live per-area counts from page.tsx; static coverage-data counts when absent. */
+  leadCounts?: AreaLeadCounts;
+}) {
   const [session, setSession] = useState<Session | null>(null);
   const [selectedStateId, setSelectedStateId] = useState(stateGroups[0].id);
   const [showComingSoon, setShowComingSoon] = useState(false);
@@ -476,7 +482,13 @@ export default function CoverageMarketingPage() {
   const territoryCardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const selectedState =
     stateGroups.find((group) => group.id === selectedStateId) ?? stateGroups[0];
-  const stateAreas = useMemo(() => areasForState(selectedState), [selectedState]);
+  const stateAreas = useMemo(
+    () =>
+      areasForState(selectedState).map((area) =>
+        leadCounts?.[area.id] ? { ...area, leads: leadCounts[area.id] } : area,
+      ),
+    [selectedState, leadCounts],
+  );
   const [selectedAreaName, setSelectedAreaName] = useState(stateAreas[0].name);
   const selectedArea =
     (stateAreas.some((area) => area.name === selectedAreaName)
