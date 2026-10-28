@@ -366,7 +366,8 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
     assert.equal(metroLine(groups.find((group) => group.id === "OH")!), "Cincinnati, Columbus");
     assert.equal(metroLine(groups.find((group) => group.id === "MA")!), "Boston");
     assert.equal(metroLine(stateGroups.find((group) => group.id === "OH")!), "Cincinnati");
-    assert.equal(groups.at(-1)?.id, "MA");
+    assert.deepEqual(groups.slice(0, 4).map((group) => group.id), ["CA", "NY", "TX", "FL"]);
+    assert.ok(groups.findIndex((group) => group.id === "MA") < groups.findIndex((group) => group.id === "IN"));
     // The static config is not mutated.
     assert.deepEqual(stateGroups.find((group) => group.id === "OH")?.areaNames, ["Cincinnati"]);
     assert.equal(withExpansionAreas(stateGroups, coverageAreas, {}).length, stateGroups.length);
