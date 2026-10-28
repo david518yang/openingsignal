@@ -29,6 +29,8 @@ export interface CoverageArea {
   bbox: [number, number, number, number];
   territories: CoverageTerritory[];
   zipPoints: CoverageZipPoint[];
+  /** Visible production leads in the area ZIPs on asOf (from a --counts run). */
+  leads?: { visible: number; new30: number; asOf: string };
 }
 
 /** Expansion metro still under the listing threshold: named, never mapped. */
@@ -82,15 +84,7 @@ export const coverageSourceGroups: CoverageSourceGroup[] = [
   }
 ];
 
-export const comingSoonMetros: ComingSoonMetro[] = [
-  {
-    id: "va-arlington",
-    name: "Arlington",
-    market: "Arlington, VA",
-    state: "VA",
-    stateLabel: "Virginia"
-  }
-];
+export const comingSoonMetros: ComingSoonMetro[] = [];
 
 export const expansionAreaStates: Record<string, ExpansionAreaState> = {
   Boston: {
@@ -108,6 +102,10 @@ export const expansionAreaStates: Record<string, ExpansionAreaState> = {
   "DC Maryland Suburbs": {
     state: "MD",
     stateLabel: "Maryland"
+  },
+  "Northern Virginia": {
+    state: "VA",
+    stateLabel: "Virginia"
   },
   Philadelphia: {
     state: "PA",
@@ -168,6 +166,26 @@ export const expansionAreaStates: Record<string, ExpansionAreaState> = {
   Charlotte: {
     state: "NC",
     stateLabel: "North Carolina"
+  },
+  Portland: {
+    state: "OR",
+    stateLabel: "Oregon"
+  },
+  Memphis: {
+    state: "TN",
+    stateLabel: "Tennessee"
+  },
+  Charleston: {
+    state: "SC",
+    stateLabel: "South Carolina"
+  },
+  Milwaukee: {
+    state: "WI",
+    stateLabel: "Wisconsin"
+  },
+  Richmond: {
+    state: "VA",
+    stateLabel: "Virginia"
   }
 };
 
@@ -404,7 +422,12 @@ export const coverageAreas: CoverageArea[] = [
           48.488856
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 36,
+      new30: 20,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "sd-south-dakota",
@@ -674,7 +697,12 @@ export const coverageAreas: CoverageArea[] = [
           44.60467
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 50,
+      new30: 21,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-los-angeles-county",
@@ -4400,7 +4428,12 @@ export const coverageAreas: CoverageArea[] = [
           34.376471
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 1638,
+      new30: 283,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-orange-county",
@@ -5654,7 +5687,12 @@ export const coverageAreas: CoverageArea[] = [
           33.91726
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 525,
+      new30: 106,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-san-diego-county",
@@ -6956,7 +6994,12 @@ export const coverageAreas: CoverageArea[] = [
           32.778948
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 631,
+      new30: 92,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-san-francisco-county",
@@ -7418,7 +7461,12 @@ export const coverageAreas: CoverageArea[] = [
           37.896563
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 472,
+      new30: 71,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-east-bay",
@@ -8492,7 +8540,12 @@ export const coverageAreas: CoverageArea[] = [
           37.469168
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 133,
+      new30: 34,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-santa-clara-county",
@@ -9362,7 +9415,12 @@ export const coverageAreas: CoverageArea[] = [
           37.353351
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 341,
+      new30: 73,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "wa-king-county",
@@ -10148,7 +10206,12 @@ export const coverageAreas: CoverageArea[] = [
           47.678899
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 153,
+      new30: 59,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "nyc-borough-counties",
@@ -12758,7 +12821,12 @@ export const coverageAreas: CoverageArea[] = [
           40.568906
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 704,
+      new30: 135,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-riverside-san-bernardino",
@@ -13856,7 +13924,12 @@ export const coverageAreas: CoverageArea[] = [
           33.91726
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 161,
+      new30: 48,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-ventura-county",
@@ -14210,7 +14283,12 @@ export const coverageAreas: CoverageArea[] = [
           34.339931
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 116,
+      new30: 19,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-central-coast",
@@ -14660,7 +14738,12 @@ export const coverageAreas: CoverageArea[] = [
           35.599478
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 65,
+      new30: 10,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-kern-and-south-valley",
@@ -15086,7 +15169,12 @@ export const coverageAreas: CoverageArea[] = [
           35.123597
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 102,
+      new30: 21,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-sacramento-placer-yolo",
@@ -15872,7 +15960,12 @@ export const coverageAreas: CoverageArea[] = [
           38.610365
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 107,
+      new30: 21,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "tn-davidson-county",
@@ -16262,7 +16355,12 @@ export const coverageAreas: CoverageArea[] = [
           36.166343
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 142,
+      new30: 34,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ky-jefferson-county",
@@ -16748,7 +16846,12 @@ export const coverageAreas: CoverageArea[] = [
           38.231315
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 50,
+      new30: 11,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "oh-hamilton-county",
@@ -17426,7 +17529,12 @@ export const coverageAreas: CoverageArea[] = [
           39.139709
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 74,
+      new30: 19,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-san-mateo-county",
@@ -17792,7 +17900,12 @@ export const coverageAreas: CoverageArea[] = [
           37.575822
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 138,
+      new30: 62,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-north-bay",
@@ -18218,7 +18331,12 @@ export const coverageAreas: CoverageArea[] = [
           38.370496
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 36,
+      new30: 4,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "il-cook-county",
@@ -19040,7 +19158,12 @@ export const coverageAreas: CoverageArea[] = [
           41.677544
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 279,
+      new30: 119,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "il-chicago-suburbs",
@@ -19718,7 +19841,12 @@ export const coverageAreas: CoverageArea[] = [
           41.86596
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 62,
+      new30: 41,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ga-fulton-dekalb",
@@ -20576,7 +20704,12 @@ export const coverageAreas: CoverageArea[] = [
           33.797076
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 228,
+      new30: 109,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "tx-travis-williamson",
@@ -21362,7 +21495,12 @@ export const coverageAreas: CoverageArea[] = [
           30.436819
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 267,
+      new30: 123,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "tx-dallas-tarrant",
@@ -23768,7 +23906,12 @@ export const coverageAreas: CoverageArea[] = [
           33.457186
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 554,
+      new30: 240,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "tx-harris-fort-bend",
@@ -25826,7 +25969,12 @@ export const coverageAreas: CoverageArea[] = [
           29.596412
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 459,
+      new30: 194,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "tx-bexar-comal",
@@ -26732,7 +26880,12 @@ export const coverageAreas: CoverageArea[] = [
           29.728025
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 220,
+      new30: 99,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "fl-miami-dade-county",
@@ -27518,7 +27671,12 @@ export const coverageAreas: CoverageArea[] = [
           25.915645
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 179,
+      new30: 109,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "fl-broward-county",
@@ -28136,7 +28294,12 @@ export const coverageAreas: CoverageArea[] = [
           26.327865
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 161,
+      new30: 68,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "fl-palm-beach-county",
@@ -28694,7 +28857,12 @@ export const coverageAreas: CoverageArea[] = [
           26.424344
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 159,
+      new30: 66,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "fl-tampa-bay",
@@ -29876,7 +30044,12 @@ export const coverageAreas: CoverageArea[] = [
           28.092743
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 173,
+      new30: 98,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "fl-orlando-central-florida",
@@ -30566,7 +30739,12 @@ export const coverageAreas: CoverageArea[] = [
           28.606835
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 165,
+      new30: 92,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "fl-southwest-and-first-coast",
@@ -31556,7 +31734,12 @@ export const coverageAreas: CoverageArea[] = [
           27.181329
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 78,
+      new30: 43,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "co-denver-metro",
@@ -32774,7 +32957,12 @@ export const coverageAreas: CoverageArea[] = [
           40.21814
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 127,
+      new30: 81,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "co-colorado-springs",
@@ -33236,7 +33424,12 @@ export const coverageAreas: CoverageArea[] = [
           38.582292
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 23,
+      new30: 13,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "co-front-range-north",
@@ -33602,7 +33795,12 @@ export const coverageAreas: CoverageArea[] = [
           40.447716
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 32,
+      new30: 10,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "in-indianapolis-metro",
@@ -34484,7 +34682,12 @@ export const coverageAreas: CoverageArea[] = [
           39.941657
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 120,
+      new30: 44,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "in-fort-wayne",
@@ -34718,7 +34921,12 @@ export const coverageAreas: CoverageArea[] = [
           41.247349
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 31,
+      new30: 3,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "in-other-indiana-cities",
@@ -35156,7 +35364,12 @@ export const coverageAreas: CoverageArea[] = [
           40.381512
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 26,
+      new30: 2,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ny-long-island-and-hudson-valley",
@@ -38546,7 +38759,12 @@ export const coverageAreas: CoverageArea[] = [
           40.867061
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 191,
+      new30: 17,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ny-upstate-new-york",
@@ -39644,7 +39862,12 @@ export const coverageAreas: CoverageArea[] = [
           43.124542
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 43,
+      new30: 7,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "la-new-orleans",
@@ -40346,7 +40569,12 @@ export const coverageAreas: CoverageArea[] = [
           30.157559
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 41,
+      new30: 12,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ca-antelope-valley",
@@ -40508,15 +40736,20 @@ export const coverageAreas: CoverageArea[] = [
           34.66076
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 18,
+      new30: 0,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ma-boston",
     name: "Boston",
     market: "Boston / Cambridge",
-    status: "Expanding",
-    coverage: "Expanding coverage",
-    refresh: "Ongoing",
+    status: "Live",
+    coverage: "Live coverage",
+    refresh: "Daily",
     bbox: [
       -71.226643,
       42.213803,
@@ -40547,13 +40780,16 @@ export const coverageAreas: CoverageArea[] = [
           "02130",
           "02131",
           "02132",
+          "02133",
           "02136",
+          "02150",
+          "02151",
+          "02152",
           "02163",
           "02199",
           "02203",
           "02205",
-          "02210",
-          "02467"
+          "02210"
         ],
         bbox: [
           -71.226643,
@@ -40830,6 +41066,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "02133",
+        lat: 42.358352,
+        lon: -71.063858,
+        bbox: [
+          -71.065109,
+          42.357195,
+          -71.062642,
+          42.359483
+        ]
+      },
+      {
         zip: "02134",
         lat: 42.358471,
         lon: -71.129345,
@@ -40918,6 +41165,39 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "02150",
+        lat: 42.395895,
+        lon: -71.032497,
+        bbox: [
+          -71.055295,
+          42.383209,
+          -71.009377,
+          42.414206
+        ]
+      },
+      {
+        zip: "02151",
+        lat: 42.41862,
+        lon: -71.001744,
+        bbox: [
+          -71.033181,
+          42.388116,
+          -70.958393,
+          42.450118
+        ]
+      },
+      {
+        zip: "02152",
+        lat: 42.376077,
+        lon: -70.977583,
+        bbox: [
+          -70.998328,
+          42.353922,
+          -70.961429,
+          42.393591
+        ]
+      },
+      {
         zip: "02163",
         lat: 42.367226,
         lon: -71.125092,
@@ -40982,19 +41262,13 @@ export const coverageAreas: CoverageArea[] = [
           -71.087588,
           42.355096
         ]
-      },
-      {
-        zip: "02467",
-        lat: 42.317231,
-        lon: -71.160932,
-        bbox: [
-          -71.183268,
-          42.293963,
-          -71.135261,
-          42.344252
-        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 103,
+      new30: 102,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "dc-washington-dc",
@@ -41040,7 +41314,37 @@ export const coverageAreas: CoverageArea[] = [
           "20052",
           "20057",
           "20059",
-          "20064"
+          "20064",
+          "20204",
+          "20220",
+          "20230",
+          "20240",
+          "20245",
+          "20250",
+          "20260",
+          "20317",
+          "20319",
+          "20373",
+          "20388",
+          "20390",
+          "20408",
+          "20415",
+          "20418",
+          "20422",
+          "20427",
+          "20431",
+          "20510",
+          "20515",
+          "20520",
+          "20530",
+          "20535",
+          "20540",
+          "20542",
+          "20551",
+          "20560",
+          "20565",
+          "20566",
+          "20591"
         ],
         bbox: [
           -77.136588,
@@ -41347,8 +41651,343 @@ export const coverageAreas: CoverageArea[] = [
           -76.994837,
           38.940745
         ]
+      },
+      {
+        zip: "20204",
+        lat: 38.885559,
+        lon: -77.014429,
+        bbox: [
+          -77.015206,
+          38.885059,
+          -77.013653,
+          38.886051
+        ]
+      },
+      {
+        zip: "20220",
+        lat: 38.897117,
+        lon: -77.034359,
+        bbox: [
+          -77.035117,
+          38.895441,
+          -77.033642,
+          38.898782
+        ]
+      },
+      {
+        zip: "20230",
+        lat: 38.893744,
+        lon: -77.035673,
+        bbox: [
+          -77.039481,
+          38.892082,
+          -77.031942,
+          38.895506
+        ]
+      },
+      {
+        zip: "20240",
+        lat: 38.894456,
+        lon: -77.042605,
+        bbox: [
+          -77.043497,
+          38.893514,
+          -77.041727,
+          38.895405
+        ]
+      },
+      {
+        zip: "20245",
+        lat: 38.893583,
+        lon: -77.04504,
+        bbox: [
+          -77.046686,
+          38.892101,
+          -77.043474,
+          38.895316
+        ]
+      },
+      {
+        zip: "20250",
+        lat: 38.885607,
+        lon: -77.032805,
+        bbox: [
+          -77.033727,
+          38.882788,
+          -77.031951,
+          38.887766
+        ]
+      },
+      {
+        zip: "20260",
+        lat: 38.883544,
+        lon: -77.025032,
+        bbox: [
+          -77.026064,
+          38.882251,
+          -77.023994,
+          38.884848
+        ]
+      },
+      {
+        zip: "20317",
+        lat: 38.936406,
+        lon: -77.012782,
+        bbox: [
+          -77.019234,
+          38.930556,
+          -77.006081,
+          38.944613
+        ]
+      },
+      {
+        zip: "20319",
+        lat: 38.866947,
+        lon: -77.016965,
+        bbox: [
+          -77.019206,
+          38.861135,
+          -77.014341,
+          38.872041
+        ]
+      },
+      {
+        zip: "20373",
+        lat: 38.857803,
+        lon: -77.010512,
+        bbox: [
+          -77.020162,
+          38.850124,
+          -77.001729,
+          38.868707
+        ]
+      },
+      {
+        zip: "20388",
+        lat: 38.871649,
+        lon: -76.994717,
+        bbox: [
+          -76.999542,
+          38.870073,
+          -76.990102,
+          38.873766
+        ]
+      },
+      {
+        zip: "20390",
+        lat: 38.879019,
+        lon: -76.993696,
+        bbox: [
+          -76.994975,
+          38.878585,
+          -76.992634,
+          38.879284
+        ]
+      },
+      {
+        zip: "20408",
+        lat: 38.892845,
+        lon: -77.023011,
+        bbox: [
+          -77.023975,
+          38.892078,
+          -77.0219,
+          38.893877
+        ]
+      },
+      {
+        zip: "20415",
+        lat: 38.894933,
+        lon: -77.044173,
+        bbox: [
+          -77.04521,
+          38.893514,
+          -77.043466,
+          38.895995
+        ]
+      },
+      {
+        zip: "20418",
+        lat: 38.8928,
+        lon: -77.047764,
+        bbox: [
+          -77.048859,
+          38.892101,
+          -77.04667,
+          38.8935
+        ]
+      },
+      {
+        zip: "20422",
+        lat: 38.927128,
+        lon: -77.010316,
+        bbox: [
+          -77.012164,
+          38.922368,
+          -77.006976,
+          38.93121
+        ]
+      },
+      {
+        zip: "20427",
+        lat: 38.902057,
+        lon: -77.047558,
+        bbox: [
+          -77.048832,
+          38.901318,
+          -77.046649,
+          38.902526
+        ]
+      },
+      {
+        zip: "20431",
+        lat: 38.89895,
+        lon: -77.044186,
+        bbox: [
+          -77.044909,
+          38.89832,
+          -77.043463,
+          38.89958
+        ]
+      },
+      {
+        zip: "20510",
+        lat: 38.89278,
+        lon: -77.00689,
+        bbox: [
+          -77.008171,
+          38.892012,
+          -77.005888,
+          38.893629
+        ]
+      },
+      {
+        zip: "20515",
+        lat: 38.886816,
+        lon: -77.009012,
+        bbox: [
+          -77.012163,
+          38.886032,
+          -77.005889,
+          38.887612
+        ]
+      },
+      {
+        zip: "20520",
+        lat: 38.8947,
+        lon: -77.048481,
+        bbox: [
+          -77.050137,
+          38.893498,
+          -77.046675,
+          38.896024
+        ]
+      },
+      {
+        zip: "20530",
+        lat: 38.893124,
+        lon: -77.025023,
+        bbox: [
+          -77.026002,
+          38.892079,
+          -77.023962,
+          38.894444
+        ]
+      },
+      {
+        zip: "20535",
+        lat: 38.895136,
+        lon: -77.024933,
+        bbox: [
+          -77.026002,
+          38.893877,
+          -77.023954,
+          38.896133
+        ]
+      },
+      {
+        zip: "20540",
+        lat: 38.887929,
+        lon: -77.004713,
+        bbox: [
+          -77.00593,
+          38.886037,
+          -77.003514,
+          38.889812
+        ]
+      },
+      {
+        zip: "20542",
+        lat: 38.941356,
+        lon: -77.02801,
+        bbox: [
+          -77.029705,
+          38.940801,
+          -77.025938,
+          38.94187
+        ]
+      },
+      {
+        zip: "20551",
+        lat: 38.892802,
+        lon: -77.0458,
+        bbox: [
+          -77.046676,
+          38.892101,
+          -77.044922,
+          38.89351
+        ]
+      },
+      {
+        zip: "20560",
+        lat: 38.890126,
+        lon: -77.027245,
+        bbox: [
+          -77.033666,
+          38.887563,
+          -77.021906,
+          38.892093
+        ]
+      },
+      {
+        zip: "20565",
+        lat: 38.89013,
+        lon: -77.019487,
+        bbox: [
+          -77.023963,
+          38.887563,
+          -77.015168,
+          38.893295
+        ]
+      },
+      {
+        zip: "20566",
+        lat: 38.896687,
+        lon: -77.055501,
+        bbox: [
+          -77.058597,
+          38.893,
+          -77.05279,
+          38.902317
+        ]
+      },
+      {
+        zip: "20591",
+        lat: 38.886946,
+        lon: -77.022968,
+        bbox: [
+          -77.024028,
+          38.886322,
+          -77.021912,
+          38.887569
+        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 56,
+      new30: 56,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "md-baltimore",
@@ -41372,9 +42011,6 @@ export const coverageAreas: CoverageArea[] = [
           "21202",
           "21205",
           "21206",
-          "21207",
-          "21208",
-          "21209",
           "21210",
           "21211",
           "21212",
@@ -41384,20 +42020,16 @@ export const coverageAreas: CoverageArea[] = [
           "21216",
           "21217",
           "21218",
-          "21222",
           "21223",
           "21224",
-          "21225",
           "21226",
-          "21227",
           "21229",
           "21230",
           "21231",
-          "21234",
-          "21236",
-          "21237",
+          "21233",
           "21239",
-          "21251"
+          "21251",
+          "21287"
         ],
         bbox: [
           -76.726084,
@@ -41450,39 +42082,6 @@ export const coverageAreas: CoverageArea[] = [
           39.307352,
           -76.496831,
           39.367498
-        ]
-      },
-      {
-        zip: "21207",
-        lat: 39.324155,
-        lon: -76.720213,
-        bbox: [
-          -76.746585,
-          39.289755,
-          -76.682509,
-          39.359863
-        ]
-      },
-      {
-        zip: "21208",
-        lat: 39.384017,
-        lon: -76.72547,
-        bbox: [
-          -76.787091,
-          39.352225,
-          -76.662867,
-          39.413281
-        ]
-      },
-      {
-        zip: "21209",
-        lat: 39.372657,
-        lon: -76.668039,
-        bbox: [
-          -76.700082,
-          39.336389,
-          -76.643338,
-          39.395742
         ]
       },
       {
@@ -41585,17 +42184,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "21222",
-        lat: 39.264185,
-        lon: -76.495229,
-        bbox: [
-          -76.540876,
-          39.222702,
-          -76.443482,
-          39.292305
-        ]
-      },
-      {
         zip: "21223",
         lat: 39.284252,
         lon: -76.653209,
@@ -41618,17 +42206,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "21225",
-        lat: 39.225965,
-        lon: -76.615093,
-        bbox: [
-          -76.644557,
-          39.202699,
-          -76.585039,
-          39.258598
-        ]
-      },
-      {
         zip: "21226",
         lat: 39.211492,
         lon: -76.559508,
@@ -41637,17 +42214,6 @@ export const coverageAreas: CoverageArea[] = [
           39.159452,
           -76.512872,
           39.256505
-        ]
-      },
-      {
-        zip: "21227",
-        lat: 39.240226,
-        lon: -76.67911,
-        bbox: [
-          -76.729712,
-          39.21296,
-          -76.618612,
-          39.273887
         ]
       },
       {
@@ -41684,36 +42250,14 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "21234",
-        lat: 39.395002,
-        lon: -76.532505,
+        zip: "21233",
+        lat: 39.292463,
+        lon: -76.604958,
         bbox: [
-          -76.582208,
-          39.358255,
-          -76.477706,
-          39.431705
-        ]
-      },
-      {
-        zip: "21236",
-        lat: 39.387957,
-        lon: -76.485438,
-        bbox: [
-          -76.537999,
-          39.354435,
-          -76.438961,
-          39.424005
-        ]
-      },
-      {
-        zip: "21237",
-        lat: 39.33936,
-        lon: -76.494592,
-        bbox: [
-          -76.546243,
-          39.297705,
-          -76.440919,
-          39.382054
+          -76.607041,
+          39.290884,
+          -76.603006,
+          39.294258
         ]
       },
       {
@@ -41737,8 +42281,24 @@ export const coverageAreas: CoverageArea[] = [
           -76.573015,
           39.354844
         ]
+      },
+      {
+        zip: "21287",
+        lat: 39.29916,
+        lon: -76.588327,
+        bbox: [
+          -76.588787,
+          39.298613,
+          -76.587869,
+          39.299699
+        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 30,
+      new30: 30,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "md-dc-maryland-suburbs",
@@ -41764,6 +42324,9 @@ export const coverageAreas: CoverageArea[] = [
           "20816",
           "20817",
           "20818",
+          "20889",
+          "20892",
+          "20894",
           "20895"
         ],
         bbox: [
@@ -41815,7 +42378,8 @@ export const coverageAreas: CoverageArea[] = [
           "20878",
           "20879",
           "20880",
-          "20886"
+          "20886",
+          "20899"
         ],
         bbox: [
           -77.265242,
@@ -41883,6 +42447,7 @@ export const coverageAreas: CoverageArea[] = [
           "20748",
           "20762",
           "20769",
+          "20771",
           "20772",
           "20774",
           "20784",
@@ -42225,6 +42790,17 @@ export const coverageAreas: CoverageArea[] = [
           38.971918,
           -76.851247,
           39.023856
+        ]
+      },
+      {
+        zip: "20771",
+        lat: 39.002855,
+        lon: -76.855368,
+        bbox: [
+          -76.8637,
+          38.9907,
+          -76.8429,
+          39.0199
         ]
       },
       {
@@ -42679,6 +43255,39 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "20889",
+        lat: 39.001908,
+        lon: -77.090402,
+        bbox: [
+          -77.097372,
+          38.996895,
+          -77.083322,
+          39.00766
+        ]
+      },
+      {
+        zip: "20892",
+        lat: 39.000635,
+        lon: -77.103711,
+        bbox: [
+          -77.106918,
+          38.997619,
+          -77.10041,
+          39.003467
+        ]
+      },
+      {
+        zip: "20894",
+        lat: 38.99586,
+        lon: -77.102138,
+        bbox: [
+          -77.108757,
+          38.99348,
+          -77.096627,
+          38.998424
+        ]
+      },
+      {
         zip: "20895",
         lat: 39.026904,
         lon: -77.077774,
@@ -42698,6 +43307,17 @@ export const coverageAreas: CoverageArea[] = [
           39.0303,
           -77.0858,
           39.0441
+        ]
+      },
+      {
+        zip: "20899",
+        lat: 39.1444,
+        lon: -77.216175,
+        bbox: [
+          -77.220071,
+          39.140513,
+          -77.212553,
+          39.148777
         ]
       },
       {
@@ -42788,7 +43408,719 @@ export const coverageAreas: CoverageArea[] = [
           38.9996
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 27,
+      new30: 27,
+      asOf: "2026-10-27"
+    }
+  },
+  {
+    id: "va-northern-virginia",
+    name: "Northern Virginia",
+    market: "Arlington / Alexandria / Fairfax",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    bbox: [
+      -77.577417,
+      38.568321,
+      -76.991752,
+      39.093927
+    ],
+    territories: [
+      {
+        id: "va-northern-virginia--arlington",
+        name: "Arlington",
+        zips: [
+          "22201",
+          "22202",
+          "22203",
+          "22204",
+          "22207",
+          "22209",
+          "22211",
+          "22214"
+        ],
+        bbox: [
+          -77.183487,
+          38.818796,
+          -77.020932,
+          38.942935
+        ]
+      },
+      {
+        id: "va-northern-virginia--alexandria",
+        name: "Alexandria",
+        zips: [
+          "22041",
+          "22206",
+          "22301",
+          "22302",
+          "22303",
+          "22304",
+          "22305",
+          "22307",
+          "22310",
+          "22311",
+          "22312",
+          "22314"
+        ],
+        bbox: [
+          -77.152925,
+          38.780439,
+          -77.028722,
+          38.8497
+        ]
+      },
+      {
+        id: "va-northern-virginia--fairfax",
+        name: "Fairfax",
+        zips: [
+          "22030"
+        ],
+        bbox: [
+          -77.340366,
+          38.829622,
+          -77.26331,
+          38.874892
+        ]
+      },
+      {
+        id: "va-northern-virginia--falls-church",
+        name: "Falls Church",
+        zips: [
+          "22042",
+          "22043",
+          "22044",
+          "22046",
+          "22205",
+          "22213"
+        ],
+        bbox: [
+          -77.19862,
+          38.869268,
+          -77.146077,
+          38.903088
+        ]
+      },
+      {
+        id: "va-northern-virginia--fairfax-county",
+        name: "Fairfax County",
+        zips: [
+          "22003",
+          "22015",
+          "22027",
+          "22031",
+          "22032",
+          "22033",
+          "22035",
+          "22039",
+          "22060",
+          "22066",
+          "22079",
+          "22101",
+          "22102",
+          "22124",
+          "22150",
+          "22151",
+          "22152",
+          "22153",
+          "22180",
+          "22181",
+          "22182",
+          "22306",
+          "22308",
+          "22309",
+          "22315"
+        ],
+        bbox: [
+          -77.576679,
+          38.568321,
+          -77.001709,
+          39.093927
+        ]
+      }
+    ],
+    zipPoints: [
+      {
+        zip: "22003",
+        lat: 38.830779,
+        lon: -77.214001,
+        bbox: [
+          -77.266099,
+          38.810533,
+          -77.156428,
+          38.861961
+        ]
+      },
+      {
+        zip: "22015",
+        lat: 38.78786,
+        lon: -77.28135,
+        bbox: [
+          -77.32666,
+          38.753534,
+          -77.246059,
+          38.817277
+        ]
+      },
+      {
+        zip: "22027",
+        lat: 38.894075,
+        lon: -77.221682,
+        bbox: [
+          -77.230088,
+          38.883549,
+          -77.215032,
+          38.90409
+        ]
+      },
+      {
+        zip: "22030",
+        lat: 38.838887,
+        lon: -77.341876,
+        bbox: [
+          -77.404842,
+          38.794607,
+          -77.270092,
+          38.87737
+        ]
+      },
+      {
+        zip: "22031",
+        lat: 38.859545,
+        lon: -77.25991,
+        bbox: [
+          -77.29527,
+          38.834803,
+          -77.226167,
+          38.88127
+        ]
+      },
+      {
+        zip: "22032",
+        lat: 38.820114,
+        lon: -77.290338,
+        bbox: [
+          -77.326585,
+          38.797425,
+          -77.247335,
+          38.84443
+        ]
+      },
+      {
+        zip: "22033",
+        lat: 38.875609,
+        lon: -77.384146,
+        bbox: [
+          -77.417272,
+          38.852033,
+          -77.337357,
+          38.905544
+        ]
+      },
+      {
+        zip: "22035",
+        lat: 38.856338,
+        lon: -77.362816,
+        bbox: [
+          -77.364717,
+          38.854141,
+          -77.360709,
+          38.858562
+        ]
+      },
+      {
+        zip: "22039",
+        lat: 38.74991,
+        lon: -77.315343,
+        bbox: [
+          -77.371388,
+          38.696468,
+          -77.249335,
+          38.816149
+        ]
+      },
+      {
+        zip: "22041",
+        lat: 38.848497,
+        lon: -77.142076,
+        bbox: [
+          -77.174738,
+          38.835032,
+          -77.110799,
+          38.863452
+        ]
+      },
+      {
+        zip: "22042",
+        lat: 38.864626,
+        lon: -77.194067,
+        bbox: [
+          -77.229833,
+          38.846298,
+          -77.155862,
+          38.882122
+        ]
+      },
+      {
+        zip: "22043",
+        lat: 38.900684,
+        lon: -77.197524,
+        bbox: [
+          -77.22289,
+          38.875141,
+          -77.159681,
+          38.923308
+        ]
+      },
+      {
+        zip: "22044",
+        lat: 38.859548,
+        lon: -77.156225,
+        bbox: [
+          -77.176568,
+          38.843092,
+          -77.131849,
+          38.878935
+        ]
+      },
+      {
+        zip: "22046",
+        lat: 38.886967,
+        lon: -77.180304,
+        bbox: [
+          -77.208535,
+          38.874572,
+          -77.153771,
+          38.902143
+        ]
+      },
+      {
+        zip: "22060",
+        lat: 38.705234,
+        lon: -77.15635,
+        bbox: [
+          -77.202011,
+          38.660006,
+          -77.121792,
+          38.748632
+        ]
+      },
+      {
+        zip: "22066",
+        lat: 39.010313,
+        lon: -77.302636,
+        bbox: [
+          -77.371103,
+          38.951268,
+          -77.244841,
+          39.057678
+        ]
+      },
+      {
+        zip: "22079",
+        lat: 38.674117,
+        lon: -77.205618,
+        bbox: [
+          -77.283973,
+          38.60457,
+          -77.129682,
+          38.747619
+        ]
+      },
+      {
+        zip: "22101",
+        lat: 38.938537,
+        lon: -77.165085,
+        bbox: [
+          -77.203922,
+          38.903147,
+          -77.116436,
+          38.968788
+        ]
+      },
+      {
+        zip: "22102",
+        lat: 38.952034,
+        lon: -77.229067,
+        bbox: [
+          -77.269861,
+          38.908681,
+          -77.192385,
+          39.007143
+        ]
+      },
+      {
+        zip: "22124",
+        lat: 38.890904,
+        lon: -77.330268,
+        bbox: [
+          -77.371292,
+          38.863731,
+          -77.287661,
+          38.922282
+        ]
+      },
+      {
+        zip: "22150",
+        lat: 38.771982,
+        lon: -77.186028,
+        bbox: [
+          -77.218782,
+          38.725014,
+          -77.152736,
+          38.797198
+        ]
+      },
+      {
+        zip: "22151",
+        lat: 38.802837,
+        lon: -77.209608,
+        bbox: [
+          -77.256497,
+          38.791924,
+          -77.163909,
+          38.811958
+        ]
+      },
+      {
+        zip: "22152",
+        lat: 38.775671,
+        lon: -77.231514,
+        bbox: [
+          -77.263606,
+          38.755526,
+          -77.202961,
+          38.796192
+        ]
+      },
+      {
+        zip: "22153",
+        lat: 38.744445,
+        lon: -77.234439,
+        bbox: [
+          -77.279184,
+          38.717672,
+          -77.194719,
+          38.772549
+        ]
+      },
+      {
+        zip: "22180",
+        lat: 38.896246,
+        lon: -77.254288,
+        bbox: [
+          -77.284763,
+          38.872984,
+          -77.219423,
+          38.921824
+        ]
+      },
+      {
+        zip: "22181",
+        lat: 38.905264,
+        lon: -77.294659,
+        bbox: [
+          -77.324167,
+          38.873545,
+          -77.267222,
+          38.936688
+        ]
+      },
+      {
+        zip: "22182",
+        lat: 38.93611,
+        lon: -77.273601,
+        bbox: [
+          -77.325819,
+          38.890523,
+          -77.214665,
+          38.979206
+        ]
+      },
+      {
+        zip: "22201",
+        lat: 38.886803,
+        lon: -77.094992,
+        bbox: [
+          -77.11869,
+          38.871641,
+          -77.077924,
+          38.90162
+        ]
+      },
+      {
+        zip: "22202",
+        lat: 38.856964,
+        lon: -77.051631,
+        bbox: [
+          -77.074779,
+          38.839248,
+          -77.032143,
+          38.885077
+        ]
+      },
+      {
+        zip: "22203",
+        lat: 38.873777,
+        lon: -77.116418,
+        bbox: [
+          -77.14377,
+          38.866093,
+          -77.095553,
+          38.88537
+        ]
+      },
+      {
+        zip: "22204",
+        lat: 38.860742,
+        lon: -77.098955,
+        bbox: [
+          -77.137495,
+          38.844745,
+          -77.06115,
+          38.877096
+        ]
+      },
+      {
+        zip: "22205",
+        lat: 38.883371,
+        lon: -77.139538,
+        bbox: [
+          -77.161552,
+          38.866389,
+          -77.11869,
+          38.896326
+        ]
+      },
+      {
+        zip: "22206",
+        lat: 38.844166,
+        lon: -77.088608,
+        bbox: [
+          -77.113365,
+          38.827357,
+          -77.064722,
+          38.859663
+        ]
+      },
+      {
+        zip: "22207",
+        lat: 38.906669,
+        lon: -77.123728,
+        bbox: [
+          -77.157986,
+          38.885327,
+          -77.082643,
+          38.931627
+        ]
+      },
+      {
+        zip: "22209",
+        lat: 38.89443,
+        lon: -77.073406,
+        bbox: [
+          -77.083334,
+          38.884279,
+          -77.061732,
+          38.902459
+        ]
+      },
+      {
+        zip: "22211",
+        lat: 38.880114,
+        lon: -77.074791,
+        bbox: [
+          -77.084701,
+          38.867942,
+          -77.063959,
+          38.891415
+        ]
+      },
+      {
+        zip: "22213",
+        lat: 38.894645,
+        lon: -77.162396,
+        bbox: [
+          -77.172276,
+          38.883035,
+          -77.152962,
+          38.905716
+        ]
+      },
+      {
+        zip: "22214",
+        lat: 38.874906,
+        lon: -77.06505,
+        bbox: [
+          -77.076769,
+          38.867142,
+          -77.057245,
+          38.884279
+        ]
+      },
+      {
+        zip: "22301",
+        lat: 38.819957,
+        lon: -77.059285,
+        bbox: [
+          -77.07164,
+          38.805059,
+          -77.047433,
+          38.832492
+        ]
+      },
+      {
+        zip: "22302",
+        lat: 38.82791,
+        lon: -77.084253,
+        bbox: [
+          -77.119023,
+          38.810318,
+          -77.065198,
+          38.851563
+        ]
+      },
+      {
+        zip: "22303",
+        lat: 38.794016,
+        lon: -77.081616,
+        bbox: [
+          -77.105632,
+          38.779817,
+          -77.055678,
+          38.803045
+        ]
+      },
+      {
+        zip: "22304",
+        lat: 38.813627,
+        lon: -77.114986,
+        bbox: [
+          -77.157936,
+          38.792829,
+          -77.087281,
+          38.832783
+        ]
+      },
+      {
+        zip: "22305",
+        lat: 38.836587,
+        lon: -77.062465,
+        bbox: [
+          -77.079302,
+          38.820385,
+          -77.046748,
+          38.844923
+        ]
+      },
+      {
+        zip: "22306",
+        lat: 38.756531,
+        lon: -77.092537,
+        bbox: [
+          -77.132915,
+          38.730457,
+          -77.057471,
+          38.785103
+        ]
+      },
+      {
+        zip: "22307",
+        lat: 38.770681,
+        lon: -77.057003,
+        bbox: [
+          -77.077191,
+          38.751716,
+          -77.041362,
+          38.792465
+        ]
+      },
+      {
+        zip: "22308",
+        lat: 38.729601,
+        lon: -77.058761,
+        bbox: [
+          -77.082188,
+          38.7098,
+          -77.041469,
+          38.75303
+        ]
+      },
+      {
+        zip: "22309",
+        lat: 38.719226,
+        lon: -77.107269,
+        bbox: [
+          -77.141051,
+          38.685256,
+          -77.072848,
+          38.747364
+        ]
+      },
+      {
+        zip: "22310",
+        lat: 38.784485,
+        lon: -77.122293,
+        bbox: [
+          -77.164897,
+          38.763759,
+          -77.08095,
+          38.803516
+        ]
+      },
+      {
+        zip: "22311",
+        lat: 38.834506,
+        lon: -77.123072,
+        bbox: [
+          -77.138929,
+          38.821109,
+          -77.105218,
+          38.84751
+        ]
+      },
+      {
+        zip: "22312",
+        lat: 38.816863,
+        lon: -77.153686,
+        bbox: [
+          -77.17709,
+          38.790177,
+          -77.128337,
+          38.842592
+        ]
+      },
+      {
+        zip: "22314",
+        lat: 38.807083,
+        lon: -77.056406,
+        bbox: [
+          -77.09122,
+          38.785216,
+          -77.037288,
+          38.841281
+        ]
+      },
+      {
+        zip: "22315",
+        lat: 38.757362,
+        lon: -77.148091,
+        bbox: [
+          -77.183347,
+          38.737176,
+          -77.120049,
+          38.781224
+        ]
+      }
+    ],
+    leads: {
+      visible: 18,
+      new30: 18,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "pa-philadelphia",
@@ -42813,6 +44145,8 @@ export const coverageAreas: CoverageArea[] = [
           "19104",
           "19106",
           "19107",
+          "19108",
+          "19109",
           "19111",
           "19112",
           "19114",
@@ -42918,6 +44252,28 @@ export const coverageAreas: CoverageArea[] = [
           39.943835,
           -75.151632,
           39.959571
+        ]
+      },
+      {
+        zip: "19108",
+        lat: 39.959865,
+        lon: -75.16083,
+        bbox: [
+          -75.161959,
+          39.959312,
+          -75.159698,
+          39.960421
+        ]
+      },
+      {
+        zip: "19109",
+        lat: 39.949652,
+        lon: -75.163654,
+        bbox: [
+          -75.164338,
+          39.949205,
+          -75.162965,
+          39.950113
         ]
       },
       {
@@ -43382,7 +44738,12 @@ export const coverageAreas: CoverageArea[] = [
           40.120457
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 47,
+      new30: 47,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "az-phoenix",
@@ -43420,6 +44781,7 @@ export const coverageAreas: CoverageArea[] = [
           "85022",
           "85023",
           "85024",
+          "85026",
           "85027",
           "85028",
           "85029",
@@ -43442,7 +44804,6 @@ export const coverageAreas: CoverageArea[] = [
           "85306",
           "85308",
           "85310",
-          "85339",
           "85353",
           "85392"
         ],
@@ -43468,7 +44829,8 @@ export const coverageAreas: CoverageArea[] = [
           "85212",
           "85213",
           "85215",
-          "85234"
+          "85234",
+          "85256"
         ],
         bbox: [
           -111.919652,
@@ -43511,6 +44873,7 @@ export const coverageAreas: CoverageArea[] = [
           "85303",
           "85305",
           "85307",
+          "85309",
           "85335",
           "85340",
           "85345",
@@ -43570,8 +44933,8 @@ export const coverageAreas: CoverageArea[] = [
         id: "az-phoenix--gilbert",
         name: "Gilbert",
         zips: [
-          "85142",
           "85233",
+          "85236",
           "85249",
           "85295",
           "85296",
@@ -43609,21 +44972,32 @@ export const coverageAreas: CoverageArea[] = [
         id: "az-phoenix--surrounding-zips",
         name: "Surrounding ZIPs",
         zips: [
+          "85263",
+          "85264",
+          "85320",
+          "85322",
           "85323",
           "85326",
+          "85329",
+          "85333",
+          "85337",
           "85338",
+          "85343",
+          "85354",
+          "85361",
           "85374",
           "85375",
           "85379",
           "85388",
+          "85390",
           "85395",
           "85396"
         ],
         bbox: [
-          -112.81466,
-          32.893164,
-          -112.23234,
-          33.759336
+          -113.829744,
+          32.651436,
+          -111.026256,
+          34.221264
         ]
       }
     ],
@@ -43835,6 +45209,17 @@ export const coverageAreas: CoverageArea[] = [
           33.651376,
           -112.008376,
           33.726547
+        ]
+      },
+      {
+        zip: "85026",
+        lat: 33.448905,
+        lon: -111.973547,
+        bbox: [
+          -111.978429,
+          33.446254,
+          -111.96902,
+          33.451115
         ]
       },
       {
@@ -44102,17 +45487,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "85142",
-        lat: 33.192997,
-        lon: -111.666469,
-        bbox: [
-          -111.84017,
-          33.117629,
-          -111.563394,
-          33.292819
-        ]
-      },
-      {
         zip: "85201",
         lat: 33.433605,
         lon: -111.849252,
@@ -44311,6 +45685,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85236",
+        lat: 33.322922,
+        lon: -111.719613,
+        bbox: [
+          -111.721204,
+          33.32142,
+          -111.716858,
+          33.325067
+        ]
+      },
+      {
         zip: "85248",
         lat: 33.214525,
         lon: -111.866675,
@@ -44388,6 +45773,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85256",
+        lat: 33.50049,
+        lon: -111.835262,
+        bbox: [
+          -111.891909,
+          33.436759,
+          -111.726804,
+          33.567971
+        ]
+      },
+      {
         zip: "85257",
         lat: 33.463546,
         lon: -111.914869,
@@ -44440,6 +45836,28 @@ export const coverageAreas: CoverageArea[] = [
           33.723747,
           -111.670431,
           34.016477
+        ]
+      },
+      {
+        zip: "85263",
+        lat: 33.900244,
+        lon: -111.624186,
+        bbox: [
+          -111.7868,
+          33.7098,
+          -111.4335,
+          34.0059
+        ]
+      },
+      {
+        zip: "85264",
+        lat: 33.699924,
+        lon: -111.501255,
+        bbox: [
+          -111.7215,
+          33.5166,
+          -111.2196,
+          33.9315
         ]
       },
       {
@@ -44652,6 +46070,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85309",
+        lat: 33.535553,
+        lon: -112.376355,
+        bbox: [
+          -112.40378,
+          33.519053,
+          -112.351554,
+          33.551508
+        ]
+      },
+      {
         zip: "85310",
         lat: 33.695304,
         lon: -112.171585,
@@ -44660,6 +46089,28 @@ export const coverageAreas: CoverageArea[] = [
           33.668518,
           -112.13472,
           33.715075
+        ]
+      },
+      {
+        zip: "85320",
+        lat: 33.835575,
+        lon: -113.232201,
+        bbox: [
+          -113.3351,
+          33.6386,
+          -113.0452,
+          34
+        ]
+      },
+      {
+        zip: "85322",
+        lat: 33.17654,
+        lon: -112.852059,
+        bbox: [
+          -113.0264,
+          33.0023,
+          -112.6814,
+          33.3776
         ]
       },
       {
@@ -44685,6 +46136,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85329",
+        lat: 33.431771,
+        lon: -112.29641,
+        bbox: [
+          -112.3024,
+          33.4282,
+          -112.2897,
+          33.4355
+        ]
+      },
+      {
         zip: "85331",
         lat: 33.886802,
         lon: -111.942801,
@@ -44693,6 +46155,17 @@ export const coverageAreas: CoverageArea[] = [
           33.726249,
           -111.814751,
           34.010257
+        ]
+      },
+      {
+        zip: "85333",
+        lat: 32.978912,
+        lon: -113.307315,
+        bbox: [
+          -113.6364,
+          32.7597,
+          -113.0232,
+          33.2407
         ]
       },
       {
@@ -44707,6 +46180,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85337",
+        lat: 32.975535,
+        lon: -112.865808,
+        bbox: [
+          -113.2127,
+          32.7627,
+          -112.5111,
+          33.2044
+        ]
+      },
+      {
         zip: "85338",
         lat: 33.372528,
         lon: -112.408257,
@@ -44718,17 +46202,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "85339",
-        lat: 33.239811,
-        lon: -112.143176,
-        bbox: [
-          -112.30875,
-          33.0868,
-          -111.99522,
-          33.411546
-        ]
-      },
-      {
         zip: "85340",
         lat: 33.517915,
         lon: -112.423618,
@@ -44737,6 +46210,17 @@ export const coverageAreas: CoverageArea[] = [
           33.464661,
           -112.306577,
           33.551709
+        ]
+      },
+      {
+        zip: "85343",
+        lat: 33.337759,
+        lon: -112.690863,
+        bbox: [
+          -112.7215,
+          33.3124,
+          -112.6598,
+          33.3622
         ]
       },
       {
@@ -44773,6 +46257,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85354",
+        lat: 33.407366,
+        lon: -113.066483,
+        bbox: [
+          -113.3351,
+          33.1508,
+          -112.6773,
+          33.6085
+        ]
+      },
+      {
         zip: "85355",
         lat: 33.575179,
         lon: -112.453725,
@@ -44781,6 +46276,17 @@ export const coverageAreas: CoverageArea[] = [
           33.508159,
           -112.346648,
           33.638793
+        ]
+      },
+      {
+        zip: "85361",
+        lat: 33.766187,
+        lon: -112.6309,
+        bbox: [
+          -112.7895,
+          33.6876,
+          -112.4464,
+          33.8826
         ]
       },
       {
@@ -44916,6 +46422,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85390",
+        lat: 33.923865,
+        lon: -112.867539,
+        bbox: [
+          -113.1421,
+          33.7179,
+          -112.5168,
+          34.113
+        ]
+      },
+      {
         zip: "85392",
         lat: 33.477126,
         lon: -112.309831,
@@ -44948,7 +46465,12 @@ export const coverageAreas: CoverageArea[] = [
           33.6996
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 244,
+      new30: 243,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "az-tucson",
@@ -44972,6 +46494,9 @@ export const coverageAreas: CoverageArea[] = [
           "85701",
           "85705",
           "85706",
+          "85707",
+          "85708",
+          "85709",
           "85710",
           "85711",
           "85712",
@@ -44980,7 +46505,12 @@ export const coverageAreas: CoverageArea[] = [
           "85715",
           "85716",
           "85719",
+          "85721",
+          "85723",
+          "85724",
+          "85726",
           "85730",
+          "85734",
           "85747",
           "85748",
           "85749",
@@ -44998,10 +46528,10 @@ export const coverageAreas: CoverageArea[] = [
         id: "az-tucson--oro-valley",
         name: "Oro Valley",
         zips: [
+          "85619",
           "85704",
           "85718",
           "85737",
-          "85739",
           "85742",
           "85755"
         ],
@@ -45017,7 +46547,7 @@ export const coverageAreas: CoverageArea[] = [
         name: "Marana",
         zips: [
           "85653",
-          "85658",
+          "85654",
           "85741",
           "85743",
           "85745"
@@ -45048,20 +46578,35 @@ export const coverageAreas: CoverageArea[] = [
         id: "az-tucson--surrounding-zips",
         name: "Surrounding ZIPs",
         zips: [
+          "85601",
           "85622",
+          "85633",
+          "85634",
+          "85639",
           "85735",
           "85736",
           "85757"
         ],
         bbox: [
-          -111.654124,
-          31.63256,
-          -110.946176,
-          32.27114
+          -112.839424,
+          31.330988,
+          -110.858376,
+          32.710112
         ]
       }
     ],
     zipPoints: [
+      {
+        zip: "85601",
+        lat: 31.584533,
+        lon: -111.333553,
+        bbox: [
+          -111.4949,
+          31.4658,
+          -111.1628,
+          31.6957
+        ]
+      },
       {
         zip: "85614",
         lat: 31.812411,
@@ -45071,6 +46616,17 @@ export const coverageAreas: CoverageArea[] = [
           31.693065,
           -110.806726,
           31.943346
+        ]
+      },
+      {
+        zip: "85619",
+        lat: 32.395744,
+        lon: -110.736666,
+        bbox: [
+          -110.96121,
+          32.261149,
+          -110.552417,
+          32.513841
         ]
       },
       {
@@ -45096,6 +46652,39 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85633",
+        lat: 31.606145,
+        lon: -111.528196,
+        bbox: [
+          -111.6516,
+          31.4261,
+          -111.3664,
+          31.7695
+        ]
+      },
+      {
+        zip: "85634",
+        lat: 32.027923,
+        lon: -112.033095,
+        bbox: [
+          -112.7028,
+          31.5079,
+          -111.218,
+          32.615
+        ]
+      },
+      {
+        zip: "85639",
+        lat: 31.771716,
+        lon: -111.68229,
+        bbox: [
+          -111.8551,
+          31.6569,
+          -111.5718,
+          31.8989
+        ]
+      },
+      {
         zip: "85641",
         lat: 32.021138,
         lon: -110.64626,
@@ -45118,14 +46707,14 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "85658",
-        lat: 32.524589,
-        lon: -111.136014,
+        zip: "85654",
+        lat: 32.415139,
+        lon: -111.154573,
         bbox: [
-          -111.33821,
-          32.379075,
-          -110.964986,
-          32.623449
+          -111.157338,
+          32.413572,
+          -111.149811,
+          32.417259
         ]
       },
       {
@@ -45170,6 +46759,39 @@ export const coverageAreas: CoverageArea[] = [
           32.127414,
           -110.875003,
           32.163354
+        ]
+      },
+      {
+        zip: "85707",
+        lat: 32.180177,
+        lon: -110.889632,
+        bbox: [
+          -110.909357,
+          32.162977,
+          -110.866236,
+          32.19607
+        ]
+      },
+      {
+        zip: "85708",
+        lat: 32.175766,
+        lon: -110.860159,
+        bbox: [
+          -110.875192,
+          32.162822,
+          -110.840854,
+          32.192284
+        ]
+      },
+      {
+        zip: "85709",
+        lat: 32.141344,
+        lon: -110.990119,
+        bbox: [
+          -110.994709,
+          32.133784,
+          -110.986669,
+          32.148619
         ]
       },
       {
@@ -45272,6 +46894,50 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "85721",
+        lat: 32.231069,
+        lon: -110.949568,
+        bbox: [
+          -110.951004,
+          32.230403,
+          -110.948124,
+          32.231728
+        ]
+      },
+      {
+        zip: "85723",
+        lat: 32.181859,
+        lon: -110.96499,
+        bbox: [
+          -110.968325,
+          32.17782,
+          -110.961345,
+          32.186582
+        ]
+      },
+      {
+        zip: "85724",
+        lat: 32.240787,
+        lon: -110.945605,
+        bbox: [
+          -110.946879,
+          32.23866,
+          -110.943978,
+          32.243183
+        ]
+      },
+      {
+        zip: "85726",
+        lat: 32.204341,
+        lon: -110.945294,
+        bbox: [
+          -110.947777,
+          32.202248,
+          -110.943634,
+          32.205719
+        ]
+      },
+      {
         zip: "85730",
         lat: 32.190644,
         lon: -110.729743,
@@ -45280,6 +46946,17 @@ export const coverageAreas: CoverageArea[] = [
           32.154475,
           -110.652441,
           32.235472
+        ]
+      },
+      {
+        zip: "85734",
+        lat: 32.067613,
+        lon: -110.867172,
+        bbox: [
+          -110.875962,
+          32.05934,
+          -110.857976,
+          32.07573
         ]
       },
       {
@@ -45313,17 +46990,6 @@ export const coverageAreas: CoverageArea[] = [
           32.372602,
           -110.875875,
           32.460738
-        ]
-      },
-      {
-        zip: "85739",
-        lat: 32.613724,
-        lon: -111.007424,
-        bbox: [
-          -111.315886,
-          32.440347,
-          -110.781263,
-          32.75764
         ]
       },
       {
@@ -45458,7 +47124,12 @@ export const coverageAreas: CoverageArea[] = [
           32.1714
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 33,
+      new30: 33,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "nv-las-vegas",
@@ -45516,7 +47187,8 @@ export const coverageAreas: CoverageArea[] = [
           "89081",
           "89086",
           "89110",
-          "89115"
+          "89115",
+          "89191"
         ],
         bbox: [
           -115.237765,
@@ -45592,6 +47264,7 @@ export const coverageAreas: CoverageArea[] = [
         id: "nv-las-vegas--enterprise",
         name: "Enterprise",
         zips: [
+          "89054",
           "89139",
           "89141",
           "89161",
@@ -45604,6 +47277,32 @@ export const coverageAreas: CoverageArea[] = [
           35.943883,
           -115.103003,
           36.081218
+        ]
+      },
+      {
+        id: "nv-las-vegas--surrounding-zips",
+        name: "Surrounding ZIPs",
+        zips: [
+          "89004",
+          "89007",
+          "89018",
+          "89019",
+          "89021",
+          "89025",
+          "89026",
+          "89027",
+          "89029",
+          "89034",
+          "89039",
+          "89040",
+          "89046",
+          "89070"
+        ],
+        bbox: [
+          -115.977364,
+          34.853772,
+          -113.905836,
+          37.001628
         ]
       }
     ],
@@ -45620,6 +47319,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "89004",
+        lat: 36.041627,
+        lon: -115.412576,
+        bbox: [
+          -115.4449,
+          36.0183,
+          -115.3688,
+          36.0659
+        ]
+      },
+      {
         zip: "89005",
         lat: 36.008778,
         lon: -114.848134,
@@ -45628,6 +47338,17 @@ export const coverageAreas: CoverageArea[] = [
           35.901119,
           -114.722096,
           36.145969
+        ]
+      },
+      {
+        zip: "89007",
+        lat: 36.686049,
+        lon: -114.229235,
+        bbox: [
+          -114.4398,
+          36.5136,
+          -114.0487,
+          36.7996
         ]
       },
       {
@@ -45675,6 +47396,83 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "89018",
+        lat: 36.570645,
+        lon: -115.668006,
+        bbox: [
+          -115.6895,
+          36.5618,
+          -115.6503,
+          36.5799
+        ]
+      },
+      {
+        zip: "89019",
+        lat: 35.769491,
+        lon: -115.515911,
+        bbox: [
+          -115.8345,
+          35.5779,
+          -115.2073,
+          35.9569
+        ]
+      },
+      {
+        zip: "89021",
+        lat: 36.62551,
+        lon: -114.47859,
+        bbox: [
+          -114.5482,
+          36.5609,
+          -114.4058,
+          36.6915
+        ]
+      },
+      {
+        zip: "89025",
+        lat: 36.713759,
+        lon: -114.747693,
+        bbox: [
+          -114.8739,
+          36.5753,
+          -114.5477,
+          36.8535
+        ]
+      },
+      {
+        zip: "89026",
+        lat: 35.749227,
+        lon: -115.284749,
+        bbox: [
+          -115.321,
+          35.7078,
+          -115.229,
+          35.7949
+        ]
+      },
+      {
+        zip: "89027",
+        lat: 36.813785,
+        lon: -114.088418,
+        bbox: [
+          -114.1481,
+          36.7711,
+          -114.05,
+          36.8431
+        ]
+      },
+      {
+        zip: "89029",
+        lat: 35.125664,
+        lon: -114.686073,
+        bbox: [
+          -114.8534,
+          35.0019,
+          -114.5689,
+          35.2016
+        ]
+      },
+      {
         zip: "89030",
         lat: 36.212305,
         lon: -115.123134,
@@ -45708,6 +47506,39 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "89034",
+        lat: 36.809235,
+        lon: -114.149779,
+        bbox: [
+          -114.1917,
+          36.7633,
+          -114.0933,
+          36.8434
+        ]
+      },
+      {
+        zip: "89039",
+        lat: 35.26574,
+        lon: -114.872449,
+        bbox: [
+          -114.9477,
+          35.1758,
+          -114.7924,
+          35.3566
+        ]
+      },
+      {
+        zip: "89040",
+        lat: 36.352945,
+        lon: -114.535558,
+        bbox: [
+          -114.8729,
+          36.0655,
+          -114.3144,
+          36.6588
+        ]
+      },
+      {
         zip: "89044",
         lat: 35.939868,
         lon: -115.056289,
@@ -45719,6 +47550,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "89046",
+        lat: 35.511683,
+        lon: -114.83382,
+        bbox: [
+          -115.2254,
+          35.1689,
+          -114.5719,
+          36.0164
+        ]
+      },
+      {
         zip: "89052",
         lat: 35.979874,
         lon: -115.107942,
@@ -45727,6 +47569,28 @@ export const coverageAreas: CoverageArea[] = [
           35.939874,
           -115.06556,
           36.023247
+        ]
+      },
+      {
+        zip: "89054",
+        lat: 35.920973,
+        lon: -115.190516,
+        bbox: [
+          -115.216608,
+          35.897011,
+          -115.170261,
+          35.955118
+        ]
+      },
+      {
+        zip: "89070",
+        lat: 36.500819,
+        lon: -115.63956,
+        bbox: [
+          -115.7237,
+          36.4405,
+          -115.5483,
+          36.5469
         ]
       },
       {
@@ -46267,8 +48131,24 @@ export const coverageAreas: CoverageArea[] = [
           -115.114368,
           36.016913
         ]
+      },
+      {
+        zip: "89191",
+        lat: 36.247282,
+        lon: -115.004186,
+        bbox: [
+          -115.058789,
+          36.218263,
+          -114.937736,
+          36.269019
+        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 141,
+      new30: 141,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "nv-reno",
@@ -46297,8 +48177,8 @@ export const coverageAreas: CoverageArea[] = [
           "89511",
           "89512",
           "89519",
-          "89521",
-          "89523"
+          "89523",
+          "89557"
         ],
         bbox: [
           -120.027212,
@@ -46313,7 +48193,6 @@ export const coverageAreas: CoverageArea[] = [
         zips: [
           "89431",
           "89433",
-          "89434",
           "89436",
           "89441",
           "89502"
@@ -46330,15 +48209,19 @@ export const coverageAreas: CoverageArea[] = [
         name: "Surrounding ZIPs",
         zips: [
           "89402",
+          "89405",
+          "89412",
+          "89424",
           "89442",
+          "89450",
           "89451",
           "89510"
         ],
         bbox: [
-          -120.073372,
-          39.079108,
-          -119.103728,
-          40.331792
+          -120.098756,
+          38.938948,
+          -118.761044,
+          42.223952
         ]
       }
     ],
@@ -46352,6 +48235,39 @@ export const coverageAreas: CoverageArea[] = [
           39.2211,
           -119.9976,
           39.2441
+        ]
+      },
+      {
+        zip: "89405",
+        lat: 40.450464,
+        lon: -119.469243,
+        bbox: [
+          -119.6923,
+          40.1576,
+          -119.3129,
+          40.6507
+        ]
+      },
+      {
+        zip: "89412",
+        lat: 41.136135,
+        lon: -119.695173,
+        bbox: [
+          -120,
+          40.1778,
+          -118.8533,
+          41.9974
+        ]
+      },
+      {
+        zip: "89424",
+        lat: 40.109301,
+        lon: -119.493385,
+        bbox: [
+          -119.8295,
+          39.6776,
+          -119.2085,
+          40.3822
         ]
       },
       {
@@ -46374,17 +48290,6 @@ export const coverageAreas: CoverageArea[] = [
           39.563791,
           -119.739693,
           39.631709
-        ]
-      },
-      {
-        zip: "89434",
-        lat: 39.540253,
-        lon: -119.533223,
-        bbox: [
-          -119.738674,
-          39.461869,
-          -119.285993,
-          39.641961
         ]
       },
       {
@@ -46429,6 +48334,17 @@ export const coverageAreas: CoverageArea[] = [
           39.5525,
           -119.1706,
           39.8114
+        ]
+      },
+      {
+        zip: "89450",
+        lat: 39.241348,
+        lon: -119.938309,
+        bbox: [
+          -119.9396,
+          39.2404,
+          -119.9371,
+          39.2424
         ]
       },
       {
@@ -46553,17 +48469,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "89521",
-        lat: 39.372166,
-        lon: -119.676076,
-        bbox: [
-          -119.792049,
-          39.267729,
-          -119.557382,
-          39.468492
-        ]
-      },
-      {
         zip: "89523",
         lat: 39.523932,
         lon: -119.913017,
@@ -46573,8 +48478,24 @@ export const coverageAreas: CoverageArea[] = [
           -119.838051,
           39.560318
         ]
+      },
+      {
+        zip: "89557",
+        lat: 39.542443,
+        lon: -119.815918,
+        bbox: [
+          -119.821188,
+          39.536203,
+          -119.810984,
+          39.548473
+        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 48,
+      new30: 48,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "nm-albuquerque",
@@ -46594,6 +48515,7 @@ export const coverageAreas: CoverageArea[] = [
         id: "nm-albuquerque--albuquerque",
         name: "Albuquerque",
         zips: [
+          "87101",
           "87102",
           "87104",
           "87105",
@@ -46606,6 +48528,8 @@ export const coverageAreas: CoverageArea[] = [
           "87112",
           "87113",
           "87114",
+          "87116",
+          "87117",
           "87120",
           "87121",
           "87122",
@@ -46617,9 +48541,69 @@ export const coverageAreas: CoverageArea[] = [
           -106.439056,
           35.239674
         ]
+      },
+      {
+        id: "nm-albuquerque--surrounding-zips",
+        name: "Surrounding ZIPs",
+        zips: [
+          "87008",
+          "87022",
+          "87059",
+          "87151"
+        ],
+        bbox: [
+          -106.923628,
+          34.842276,
+          -106.092372,
+          35.245724
+        ]
       }
     ],
     zipPoints: [
+      {
+        zip: "87008",
+        lat: 35.147784,
+        lon: -106.391344,
+        bbox: [
+          -106.4594,
+          35.0876,
+          -106.3221,
+          35.2179
+        ]
+      },
+      {
+        zip: "87022",
+        lat: 34.910012,
+        lon: -106.694816,
+        bbox: [
+          -106.7065,
+          34.899,
+          -106.6832,
+          34.9263
+        ]
+      },
+      {
+        zip: "87059",
+        lat: 34.996483,
+        lon: -106.297539,
+        bbox: [
+          -106.4314,
+          34.8701,
+          -106.1497,
+          35.1421
+        ]
+      },
+      {
+        zip: "87101",
+        lat: 35.096687,
+        lon: -106.643394,
+        bbox: [
+          -106.645022,
+          35.094346,
+          -106.641735,
+          35.098994
+        ]
+      },
       {
         zip: "87102",
         lat: 35.081109,
@@ -46753,6 +48737,28 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "87116",
+        lat: 35.050554,
+        lon: -106.560271,
+        bbox: [
+          -106.610034,
+          35.027086,
+          -106.529209,
+          35.067409
+        ]
+      },
+      {
+        zip: "87117",
+        lat: 34.994695,
+        lon: -106.516945,
+        bbox: [
+          -106.586365,
+          34.947191,
+          -106.462445,
+          35.043119
+        ]
+      },
+      {
         zip: "87120",
         lat: 35.140979,
         lon: -106.765229,
@@ -46795,8 +48801,24 @@ export const coverageAreas: CoverageArea[] = [
           -106.403855,
           35.113648
         ]
+      },
+      {
+        zip: "87151",
+        lat: 35.007689,
+        lon: -106.860341,
+        bbox: [
+          -106.8663,
+          35.0045,
+          -106.8553,
+          35.0108
+        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 25,
+      new30: 25,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ut-salt-lake-city",
@@ -47402,7 +49424,12 @@ export const coverageAreas: CoverageArea[] = [
           40.771545
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 22,
+      new30: 22,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "mi-detroit-metro",
@@ -47712,9 +49739,7 @@ export const coverageAreas: CoverageArea[] = [
           "48381",
           "48382",
           "48383",
-          "48386",
-          "48442",
-          "48462"
+          "48386"
         ],
         bbox: [
           -83.805656,
@@ -49605,30 +51630,13 @@ export const coverageAreas: CoverageArea[] = [
           -83.507361,
           42.561153
         ]
-      },
-      {
-        zip: "48442",
-        lat: 42.793117,
-        lon: -83.602265,
-        bbox: [
-          -83.7021,
-          42.6715,
-          -83.4698,
-          42.8945
-        ]
-      },
-      {
-        zip: "48462",
-        lat: 42.847338,
-        lon: -83.425786,
-        bbox: [
-          -83.5265,
-          42.793,
-          -83.3196,
-          42.8966
-        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 66,
+      new30: 66,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "oh-columbus",
@@ -49649,10 +51657,8 @@ export const coverageAreas: CoverageArea[] = [
         name: "Columbus",
         zips: [
           "43109",
-          "43110",
           "43119",
           "43125",
-          "43147",
           "43201",
           "43202",
           "43203",
@@ -49685,7 +51691,6 @@ export const coverageAreas: CoverageArea[] = [
         zips: [
           "43016",
           "43017",
-          "43064",
           "43065"
         ],
         bbox: [
@@ -49730,8 +51735,7 @@ export const coverageAreas: CoverageArea[] = [
         name: "Grove City",
         zips: [
           "43123",
-          "43137",
-          "43146"
+          "43137"
         ],
         bbox: [
           -83.135441,
@@ -49761,7 +51765,6 @@ export const coverageAreas: CoverageArea[] = [
         id: "oh-columbus--reynoldsburg",
         name: "Reynoldsburg",
         zips: [
-          "43062",
           "43068",
           "43232"
         ],
@@ -49821,82 +51824,23 @@ export const coverageAreas: CoverageArea[] = [
         id: "oh-columbus--surrounding-zips",
         name: "Surrounding ZIPs",
         zips: [
-          "43001",
-          "43007",
-          "43008",
-          "43013",
-          "43018",
+          "43003",
           "43021",
-          "43023",
-          "43025",
-          "43027",
-          "43029",
-          "43030",
-          "43031",
           "43032",
-          "43033",
-          "43036",
-          "43040",
-          "43045",
-          "43046",
-          "43055",
-          "43056",
           "43061",
           "43066",
-          "43067",
-          "43071",
           "43074",
-          "43077",
-          "43080",
-          "43102",
-          "43103",
-          "43105",
-          "43107",
-          "43112",
-          "43113",
-          "43116",
-          "43117",
-          "43126",
-          "43130",
-          "43136",
-          "43140",
-          "43143",
-          "43145",
-          "43148",
-          "43150",
-          "43151",
-          "43153",
-          "43154",
-          "43155",
-          "43156",
-          "43157",
-          "43162",
-          "43164",
-          "43344",
-          "43358",
-          "43721",
-          "43740"
+          "43126"
         ],
         bbox: [
-          -83.796368,
-          39.3943,
-          -82.074232,
-          40.5891
+          -83.290696,
+          39.756984,
+          -82.694804,
+          40.508316
         ]
       }
     ],
     zipPoints: [
-      {
-        zip: "43001",
-        lat: 40.087934,
-        lon: -82.612898,
-        bbox: [
-          -82.6684,
-          40.0357,
-          -82.5246,
-          40.1479
-        ]
-      },
       {
         zip: "43002",
         lat: 40.0599,
@@ -49909,6 +51853,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "43003",
+        lat: 40.410162,
+        lon: -82.968669,
+        bbox: [
+          -83.0626,
+          40.3577,
+          -82.8854,
+          40.4565
+        ]
+      },
+      {
         zip: "43004",
         lat: 40.016639,
         lon: -82.800249,
@@ -49917,39 +51872,6 @@ export const coverageAreas: CoverageArea[] = [
           39.977559,
           -82.767898,
           40.050749
-        ]
-      },
-      {
-        zip: "43007",
-        lat: 40.331538,
-        lon: -83.405948,
-        bbox: [
-          -83.4269,
-          40.3184,
-          -83.3879,
-          40.3447
-        ]
-      },
-      {
-        zip: "43008",
-        lat: 39.933511,
-        lon: -82.481733,
-        bbox: [
-          -82.5082,
-          39.9251,
-          -82.4621,
-          39.9451
-        ]
-      },
-      {
-        zip: "43013",
-        lat: 40.231001,
-        lon: -82.689514,
-        bbox: [
-          -82.7643,
-          40.2054,
-          -82.6142,
-          40.2738
         ]
       },
       {
@@ -49986,17 +51908,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43018",
-        lat: 39.9538,
-        lon: -82.676136,
-        bbox: [
-          -82.6932,
-          39.9481,
-          -82.6667,
-          39.9589
-        ]
-      },
-      {
         zip: "43021",
         lat: 40.20299,
         lon: -82.88472,
@@ -50005,28 +51916,6 @@ export const coverageAreas: CoverageArea[] = [
           40.1407,
           -82.7785,
           40.2686
-        ]
-      },
-      {
-        zip: "43023",
-        lat: 40.076008,
-        lon: -82.530635,
-        bbox: [
-          -82.6243,
-          39.9956,
-          -82.4664,
-          40.1684
-        ]
-      },
-      {
-        zip: "43025",
-        lat: 39.966546,
-        lon: -82.515285,
-        bbox: [
-          -82.6,
-          39.9268,
-          -82.4182,
-          40.0284
         ]
       },
       {
@@ -50041,50 +51930,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43027",
-        lat: 40.253735,
-        lon: -82.522816,
-        bbox: [
-          -82.5281,
-          40.2518,
-          -82.5183,
-          40.2564
-        ]
-      },
-      {
-        zip: "43029",
-        lat: 40.096039,
-        lon: -83.454058,
-        bbox: [
-          -83.5083,
-          40.0535,
-          -83.3916,
-          40.1499
-        ]
-      },
-      {
-        zip: "43030",
-        lat: 39.967841,
-        lon: -82.406662,
-        bbox: [
-          -82.4239,
-          39.9498,
-          -82.3918,
-          39.983
-        ]
-      },
-      {
-        zip: "43031",
-        lat: 40.162897,
-        lon: -82.663817,
-        bbox: [
-          -82.7903,
-          40.0807,
-          -82.5173,
-          40.2456
-        ]
-      },
-      {
         zip: "43032",
         lat: 40.328595,
         lon: -82.958098,
@@ -50093,17 +51938,6 @@ export const coverageAreas: CoverageArea[] = [
           40.3262,
           -82.9571,
           40.3309
-        ]
-      },
-      {
-        zip: "43033",
-        lat: 39.960997,
-        lon: -82.599829,
-        bbox: [
-          -82.6181,
-          39.9538,
-          -82.5797,
-          39.9662
         ]
       },
       {
@@ -50118,50 +51952,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43036",
-        lat: 40.352472,
-        lon: -83.263266,
-        bbox: [
-          -83.2698,
-          40.3484,
-          -83.2593,
-          40.3564
-        ]
-      },
-      {
-        zip: "43040",
-        lat: 40.261127,
-        lon: -83.358106,
-        bbox: [
-          -83.5482,
-          40.14,
-          -83.1891,
-          40.3769
-        ]
-      },
-      {
-        zip: "43045",
-        lat: 40.169316,
-        lon: -83.449714,
-        bbox: [
-          -83.5322,
-          40.1104,
-          -83.3619,
-          40.2347
-        ]
-      },
-      {
-        zip: "43046",
-        lat: 39.899159,
-        lon: -82.538427,
-        bbox: [
-          -82.6292,
-          39.8381,
-          -82.4674,
-          39.9579
-        ]
-      },
-      {
         zip: "43054",
         lat: 40.079992,
         lon: -82.792555,
@@ -50173,28 +51963,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43055",
-        lat: 40.1168,
-        lon: -82.376674,
-        bbox: [
-          -82.5602,
-          40.03,
-          -82.212,
-          40.2147
-        ]
-      },
-      {
-        zip: "43056",
-        lat: 40.008955,
-        lon: -82.330588,
-        bbox: [
-          -82.5073,
-          39.9226,
-          -82.193,
-          40.0633
-        ]
-      },
-      {
         zip: "43061",
         lat: 40.28774,
         lon: -83.202569,
@@ -50203,28 +51971,6 @@ export const coverageAreas: CoverageArea[] = [
           40.2045,
           -83.1447,
           40.3728
-        ]
-      },
-      {
-        zip: "43062",
-        lat: 40.005556,
-        lon: -82.679632,
-        bbox: [
-          -82.771879,
-          39.918821,
-          -82.571964,
-          40.109513
-        ]
-      },
-      {
-        zip: "43064",
-        lat: 40.098164,
-        lon: -83.288659,
-        bbox: [
-          -83.408259,
-          40.001523,
-          -83.17046,
-          40.204763
         ]
       },
       {
@@ -50250,17 +51996,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43067",
-        lat: 40.343641,
-        lon: -83.483908,
-        bbox: [
-          -83.5874,
-          40.2827,
-          -83.3862,
-          40.4144
-        ]
-      },
-      {
         zip: "43068",
         lat: 39.956677,
         lon: -82.784685,
@@ -50272,17 +52007,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43071",
-        lat: 40.184801,
-        lon: -82.355131,
-        bbox: [
-          -82.4512,
-          40.1337,
-          -82.2606,
-          40.24
-        ]
-      },
-      {
         zip: "43074",
         lat: 40.280058,
         lon: -82.848966,
@@ -50291,28 +52015,6 @@ export const coverageAreas: CoverageArea[] = [
           40.1774,
           -82.7359,
           40.3581
-        ]
-      },
-      {
-        zip: "43077",
-        lat: 40.136642,
-        lon: -83.3416,
-        bbox: [
-          -83.3461,
-          40.131,
-          -83.3369,
-          40.1406
-        ]
-      },
-      {
-        zip: "43080",
-        lat: 40.242859,
-        lon: -82.431252,
-        bbox: [
-          -82.5859,
-          40.1898,
-          -82.2505,
-          40.3006
         ]
       },
       {
@@ -50349,50 +52051,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43102",
-        lat: 39.640718,
-        lon: -82.761131,
-        bbox: [
-          -82.8352,
-          39.5437,
-          -82.6753,
-          39.7485
-        ]
-      },
-      {
-        zip: "43103",
-        lat: 39.724854,
-        lon: -82.934184,
-        bbox: [
-          -83.0832,
-          39.6523,
-          -82.822,
-          39.7955
-        ]
-      },
-      {
-        zip: "43105",
-        lat: 39.865146,
-        lon: -82.618261,
-        bbox: [
-          -82.7009,
-          39.7909,
-          -82.5127,
-          39.9389
-        ]
-      },
-      {
-        zip: "43107",
-        lat: 39.692537,
-        lon: -82.409914,
-        bbox: [
-          -82.4781,
-          39.6212,
-          -82.3584,
-          39.7472
-        ]
-      },
-      {
         zip: "43109",
         lat: 39.912651,
         lon: -82.833945,
@@ -50401,61 +52059,6 @@ export const coverageAreas: CoverageArea[] = [
           39.905224,
           -82.828781,
           39.921383
-        ]
-      },
-      {
-        zip: "43110",
-        lat: 39.828254,
-        lon: -82.801422,
-        bbox: [
-          -82.87504,
-          39.733947,
-          -82.714053,
-          39.917744
-        ]
-      },
-      {
-        zip: "43112",
-        lat: 39.797166,
-        lon: -82.704694,
-        bbox: [
-          -82.7827,
-          39.7473,
-          -82.6338,
-          39.8554
-        ]
-      },
-      {
-        zip: "43113",
-        lat: 39.591133,
-        lon: -82.961854,
-        bbox: [
-          -83.1193,
-          39.4767,
-          -82.7733,
-          39.7195
-        ]
-      },
-      {
-        zip: "43116",
-        lat: 39.772755,
-        lon: -83.062758,
-        bbox: [
-          -83.0808,
-          39.7615,
-          -83.048,
-          39.7857
-        ]
-      },
-      {
-        zip: "43117",
-        lat: 39.768736,
-        lon: -83.206074,
-        bbox: [
-          -83.2075,
-          39.7667,
-          -83.2049,
-          39.7707
         ]
       },
       {
@@ -50503,28 +52106,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "43130",
-        lat: 39.700114,
-        lon: -82.609942,
-        bbox: [
-          -82.7889,
-          39.554,
-          -82.4346,
-          39.8116
-        ]
-      },
-      {
-        zip: "43136",
-        lat: 39.801631,
-        lon: -82.815387,
-        bbox: [
-          -82.8241,
-          39.7891,
-          -82.8045,
-          39.8173
-        ]
-      },
-      {
         zip: "43137",
         lat: 39.804807,
         lon: -82.986979,
@@ -50533,171 +52114,6 @@ export const coverageAreas: CoverageArea[] = [
           39.723183,
           -82.934411,
           39.880377
-        ]
-      },
-      {
-        zip: "43140",
-        lat: 39.883982,
-        lon: -83.429437,
-        bbox: [
-          -83.5851,
-          39.7317,
-          -83.1971,
-          40.0572
-        ]
-      },
-      {
-        zip: "43143",
-        lat: 39.717995,
-        lon: -83.29667,
-        bbox: [
-          -83.4448,
-          39.6045,
-          -83.143,
-          39.8317
-        ]
-      },
-      {
-        zip: "43145",
-        lat: 39.562804,
-        lon: -83.259396,
-        bbox: [
-          -83.3728,
-          39.4951,
-          -83.1613,
-          39.6236
-        ]
-      },
-      {
-        zip: "43146",
-        lat: 39.772882,
-        lon: -83.14326,
-        bbox: [
-          -83.254512,
-          39.684404,
-          -83.02632,
-          39.85478
-        ]
-      },
-      {
-        zip: "43147",
-        lat: 39.898201,
-        lon: -82.742264,
-        bbox: [
-          -82.809682,
-          39.846221,
-          -82.682066,
-          39.944767
-        ]
-      },
-      {
-        zip: "43148",
-        lat: 39.81809,
-        lon: -82.498876,
-        bbox: [
-          -82.5809,
-          39.7727,
-          -82.4433,
-          39.8739
-        ]
-      },
-      {
-        zip: "43150",
-        lat: 39.774452,
-        lon: -82.405632,
-        bbox: [
-          -82.478,
-          39.7255,
-          -82.3434,
-          39.8345
-        ]
-      },
-      {
-        zip: "43151",
-        lat: 39.733173,
-        lon: -83.476623,
-        bbox: [
-          -83.4818,
-          39.7296,
-          -83.4701,
-          39.7369
-        ]
-      },
-      {
-        zip: "43153",
-        lat: 39.74066,
-        lon: -83.567784,
-        bbox: [
-          -83.6776,
-          39.6837,
-          -83.4112,
-          39.8087
-        ]
-      },
-      {
-        zip: "43154",
-        lat: 39.603258,
-        lon: -82.826209,
-        bbox: [
-          -82.8767,
-          39.5574,
-          -82.7736,
-          39.6685
-        ]
-      },
-      {
-        zip: "43155",
-        lat: 39.625091,
-        lon: -82.526174,
-        bbox: [
-          -82.6183,
-          39.5764,
-          -82.4582,
-          39.6722
-        ]
-      },
-      {
-        zip: "43156",
-        lat: 39.553806,
-        lon: -82.776293,
-        bbox: [
-          -82.7877,
-          39.5485,
-          -82.7686,
-          39.5576
-        ]
-      },
-      {
-        zip: "43157",
-        lat: 39.843016,
-        lon: -82.546824,
-        bbox: [
-          -82.5565,
-          39.8383,
-          -82.5392,
-          39.8478
-        ]
-      },
-      {
-        zip: "43162",
-        lat: 39.943681,
-        lon: -83.30632,
-        bbox: [
-          -83.377,
-          39.8651,
-          -83.2401,
-          40.0146
-        ]
-      },
-      {
-        zip: "43164",
-        lat: 39.583503,
-        lon: -83.120075,
-        bbox: [
-          -83.2584,
-          39.4819,
-          -83.0308,
-          39.6972
         ]
       },
       {
@@ -51029,52 +52445,13 @@ export const coverageAreas: CoverageArea[] = [
           -82.9563,
           40.157349
         ]
-      },
-      {
-        zip: "43344",
-        lat: 40.432203,
-        lon: -83.338329,
-        bbox: [
-          -83.4731,
-          40.3447,
-          -83.2071,
-          40.5067
-        ]
-      },
-      {
-        zip: "43358",
-        lat: 40.418949,
-        lon: -83.531286,
-        bbox: [
-          -83.631,
-          40.3352,
-          -83.4324,
-          40.4952
-        ]
-      },
-      {
-        zip: "43721",
-        lat: 39.949259,
-        lon: -82.260167,
-        bbox: [
-          -82.2711,
-          39.9446,
-          -82.251,
-          39.9524
-        ]
-      },
-      {
-        zip: "43740",
-        lat: 39.951429,
-        lon: -82.217201,
-        bbox: [
-          -82.2242,
-          39.9486,
-          -82.2119,
-          39.9553
-        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 69,
+      new30: 69,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "oh-cleveland",
@@ -51788,20 +53165,25 @@ export const coverageAreas: CoverageArea[] = [
           41.3507
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 37,
+      new30: 37,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "mo-st-louis",
     name: "St. Louis",
-    market: "St. Louis City / County / St. Charles",
+    market: "St. Louis City / County",
     status: "Expanding",
     coverage: "Expanding coverage",
     refresh: "Ongoing",
     bbox: [
-      -91.032898,
-      38.340846,
-      -90.040678,
-      39.014208
+      -90.785644,
+      38.346928,
+      -90.06823,
+      38.932102
     ],
     territories: [
       {
@@ -51891,93 +53273,6 @@ export const coverageAreas: CoverageArea[] = [
           -90.06823,
           38.932102
         ]
-      },
-      {
-        id: "mo-st-louis--st-charles-county",
-        name: "St. Charles County",
-        zips: [
-          "63301",
-          "63303",
-          "63304",
-          "63332",
-          "63341",
-          "63348",
-          "63365",
-          "63366",
-          "63367",
-          "63368",
-          "63373",
-          "63376",
-          "63385",
-          "63386"
-        ],
-        bbox: [
-          -91.032898,
-          38.499443,
-          -90.040678,
-          39.00246
-        ]
-      },
-      {
-        id: "mo-st-louis--surrounding-zips",
-        name: "Surrounding ZIPs",
-        zips: [
-          "63010",
-          "63012",
-          "63013",
-          "63014",
-          "63015",
-          "63016",
-          "63019",
-          "63020",
-          "63023",
-          "63028",
-          "63037",
-          "63039",
-          "63041",
-          "63047",
-          "63048",
-          "63049",
-          "63050",
-          "63051",
-          "63052",
-          "63053",
-          "63055",
-          "63056",
-          "63060",
-          "63061",
-          "63068",
-          "63070",
-          "63072",
-          "63073",
-          "63077",
-          "63079",
-          "63080",
-          "63084",
-          "63089",
-          "63090",
-          "63343",
-          "63347",
-          "63349",
-          "63351",
-          "63357",
-          "63362",
-          "63369",
-          "63377",
-          "63379",
-          "63380",
-          "63381",
-          "63383",
-          "63387",
-          "63389",
-          "63390"
-        ],
-        bbox: [
-          -91.503996,
-          37.899832,
-          -90.157004,
-          39.360968
-        ]
       }
     ],
     zipPoints: [
@@ -51993,17 +53288,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "63010",
-        lat: 38.429653,
-        lon: -90.393322,
-        bbox: [
-          -90.4658,
-          38.3797,
-          -90.3357,
-          38.4633
-        ]
-      },
-      {
         zip: "63011",
         lat: 38.603395,
         lon: -90.558423,
@@ -52012,61 +53296,6 @@ export const coverageAreas: CoverageArea[] = [
           38.582254,
           -90.47771,
           38.63097
-        ]
-      },
-      {
-        zip: "63012",
-        lat: 38.335299,
-        lon: -90.448271,
-        bbox: [
-          -90.5176,
-          38.2864,
-          -90.3708,
-          38.3782
-        ]
-      },
-      {
-        zip: "63013",
-        lat: 38.417764,
-        lon: -91.151857,
-        bbox: [
-          -91.2188,
-          38.3415,
-          -91.0649,
-          38.4756
-        ]
-      },
-      {
-        zip: "63014",
-        lat: 38.64887,
-        lon: -91.315663,
-        bbox: [
-          -91.3856,
-          38.5756,
-          -91.2265,
-          38.7084
-        ]
-      },
-      {
-        zip: "63015",
-        lat: 38.396323,
-        lon: -90.752698,
-        bbox: [
-          -90.7985,
-          38.3491,
-          -90.6961,
-          38.461
-        ]
-      },
-      {
-        zip: "63016",
-        lat: 38.356937,
-        lon: -90.650138,
-        bbox: [
-          -90.7275,
-          38.3062,
-          -90.5569,
-          38.4018
         ]
       },
       {
@@ -52081,28 +53310,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "63019",
-        lat: 38.228998,
-        lon: -90.376995,
-        bbox: [
-          -90.398,
-          38.2024,
-          -90.3554,
-          38.2494
-        ]
-      },
-      {
-        zip: "63020",
-        lat: 38.107055,
-        lon: -90.571753,
-        bbox: [
-          -90.756,
-          38.0035,
-          -90.397,
-          38.2216
-        ]
-      },
-      {
         zip: "63021",
         lat: 38.568931,
         lon: -90.545681,
@@ -52111,17 +53318,6 @@ export const coverageAreas: CoverageArea[] = [
           38.532356,
           -90.46159,
           38.597177
-        ]
-      },
-      {
-        zip: "63023",
-        lat: 38.265858,
-        lon: -90.712912,
-        bbox: [
-          -90.7801,
-          38.164,
-          -90.6117,
-          38.3565
         ]
       },
       {
@@ -52144,17 +53340,6 @@ export const coverageAreas: CoverageArea[] = [
           38.442593,
           -90.404947,
           38.559353
-        ]
-      },
-      {
-        zip: "63028",
-        lat: 38.145415,
-        lon: -90.3942,
-        bbox: [
-          -90.5335,
-          38.0006,
-          -90.2499,
-          38.2581
         ]
       },
       {
@@ -52191,17 +53376,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "63037",
-        lat: 38.424939,
-        lon: -91.31649,
-        bbox: [
-          -91.3911,
-          38.3,
-          -91.2431,
-          38.5535
-        ]
-      },
-      {
         zip: "63038",
         lat: 38.580675,
         lon: -90.670562,
@@ -52213,17 +53387,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "63039",
-        lat: 38.495368,
-        lon: -90.83527,
-        bbox: [
-          -90.8588,
-          38.481,
-          -90.792,
-          38.5095
-        ]
-      },
-      {
         zip: "63040",
         lat: 38.572941,
         lon: -90.635175,
@@ -52232,17 +53395,6 @@ export const coverageAreas: CoverageArea[] = [
           38.555427,
           -90.600137,
           38.588075
-        ]
-      },
-      {
-        zip: "63041",
-        lat: 38.252176,
-        lon: -90.790622,
-        bbox: [
-          -90.838,
-          38.2041,
-          -90.7526,
-          38.3075
         ]
       },
       {
@@ -52290,138 +53442,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "63047",
-        lat: 38.195501,
-        lon: -90.487417,
-        bbox: [
-          -90.5036,
-          38.1904,
-          -90.476,
-          38.2015
-        ]
-      },
-      {
-        zip: "63048",
-        lat: 38.25922,
-        lon: -90.391993,
-        bbox: [
-          -90.426,
-          38.2372,
-          -90.3677,
-          38.2814
-        ]
-      },
-      {
-        zip: "63049",
-        lat: 38.477953,
-        lon: -90.528652,
-        bbox: [
-          -90.5841,
-          38.4136,
-          -90.4837,
-          38.5364
-        ]
-      },
-      {
-        zip: "63050",
-        lat: 38.259746,
-        lon: -90.576325,
-        bbox: [
-          -90.6942,
-          38.1651,
-          -90.4434,
-          38.3587
-        ]
-      },
-      {
-        zip: "63051",
-        lat: 38.398837,
-        lon: -90.572996,
-        bbox: [
-          -90.6767,
-          38.3392,
-          -90.4945,
-          38.4541
-        ]
-      },
-      {
-        zip: "63052",
-        lat: 38.389814,
-        lon: -90.435827,
-        bbox: [
-          -90.5038,
-          38.3336,
-          -90.3475,
-          38.4582
-        ]
-      },
-      {
-        zip: "63053",
-        lat: 38.366493,
-        lon: -90.363972,
-        bbox: [
-          -90.3658,
-          38.3645,
-          -90.3624,
-          38.368
-        ]
-      },
-      {
-        zip: "63055",
-        lat: 38.532552,
-        lon: -90.8382,
-        bbox: [
-          -90.9256,
-          38.4937,
-          -90.7683,
-          38.5837
-        ]
-      },
-      {
-        zip: "63056",
-        lat: 38.389605,
-        lon: -91.220761,
-        bbox: [
-          -91.2966,
-          38.2782,
-          -91.1343,
-          38.5054
-        ]
-      },
-      {
-        zip: "63060",
-        lat: 38.25656,
-        lon: -90.868178,
-        bbox: [
-          -90.9487,
-          38.2042,
-          -90.7897,
-          38.3436
-        ]
-      },
-      {
-        zip: "63061",
-        lat: 38.267882,
-        lon: -90.81045,
-        bbox: [
-          -90.8488,
-          38.2477,
-          -90.7777,
-          38.2846
-        ]
-      },
-      {
-        zip: "63068",
-        lat: 38.557468,
-        lon: -91.247579,
-        bbox: [
-          -91.3967,
-          38.4755,
-          -91.123,
-          38.6399
-        ]
-      },
-      {
         zip: "63069",
         lat: 38.482812,
         lon: -90.729227,
@@ -52430,39 +53450,6 @@ export const coverageAreas: CoverageArea[] = [
           38.398962,
           -90.653727,
           38.57882
-        ]
-      },
-      {
-        zip: "63070",
-        lat: 38.28622,
-        lon: -90.41831,
-        bbox: [
-          -90.4712,
-          38.2532,
-          -90.3714,
-          38.3237
-        ]
-      },
-      {
-        zip: "63072",
-        lat: 38.366287,
-        lon: -90.81352,
-        bbox: [
-          -90.8897,
-          38.2965,
-          -90.7374,
-          38.4388
-        ]
-      },
-      {
-        zip: "63073",
-        lat: 38.58365,
-        lon: -90.769545,
-        bbox: [
-          -90.8165,
-          38.5501,
-          -90.7323,
-          38.6393
         ]
       },
       {
@@ -52477,50 +53464,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "63077",
-        lat: 38.326486,
-        lon: -90.985377,
-        bbox: [
-          -91.1394,
-          38.2565,
-          -90.8548,
-          38.3895
-        ]
-      },
-      {
-        zip: "63079",
-        lat: 38.266338,
-        lon: -91.100068,
-        bbox: [
-          -91.1256,
-          38.251,
-          -91.0865,
-          38.2835
-        ]
-      },
-      {
-        zip: "63080",
-        lat: 38.208322,
-        lon: -91.087928,
-        bbox: [
-          -91.367,
-          38.0586,
-          -90.8232,
-          38.347
-        ]
-      },
-      {
-        zip: "63084",
-        lat: 38.417462,
-        lon: -91.014443,
-        bbox: [
-          -91.126,
-          38.3304,
-          -90.8799,
-          38.4943
-        ]
-      },
-      {
         zip: "63088",
         lat: 38.548633,
         lon: -90.501193,
@@ -52529,28 +53472,6 @@ export const coverageAreas: CoverageArea[] = [
           38.530053,
           -90.463552,
           38.569198
-        ]
-      },
-      {
-        zip: "63089",
-        lat: 38.458436,
-        lon: -90.882857,
-        bbox: [
-          -90.9907,
-          38.3971,
-          -90.792,
-          38.5102
-        ]
-      },
-      {
-        zip: "63090",
-        lat: 38.531756,
-        lon: -91.050459,
-        bbox: [
-          -91.1635,
-          38.4424,
-          -90.9061,
-          38.6093
         ]
       },
       {
@@ -53058,327 +53979,13 @@ export const coverageAreas: CoverageArea[] = [
           -90.203769,
           38.6293
         ]
-      },
-      {
-        zip: "63301",
-        lat: 38.861438,
-        lon: -90.472193,
-        bbox: [
-          -90.669249,
-          38.764013,
-          -90.289253,
-          38.967769
-        ]
-      },
-      {
-        zip: "63303",
-        lat: 38.740379,
-        lon: -90.542826,
-        bbox: [
-          -90.586573,
-          38.681518,
-          -90.482455,
-          38.79175
-        ]
-      },
-      {
-        zip: "63304",
-        lat: 38.705758,
-        lon: -90.686503,
-        bbox: [
-          -90.797041,
-          38.634563,
-          -90.568311,
-          38.763608
-        ]
-      },
-      {
-        zip: "63332",
-        lat: 38.601348,
-        lon: -90.891947,
-        bbox: [
-          -90.964469,
-          38.534134,
-          -90.75609,
-          38.680016
-        ]
-      },
-      {
-        zip: "63341",
-        lat: 38.664924,
-        lon: -90.817834,
-        bbox: [
-          -90.892685,
-          38.600581,
-          -90.735905,
-          38.729993
-        ]
-      },
-      {
-        zip: "63343",
-        lat: 39.157734,
-        lon: -90.828199,
-        bbox: [
-          -90.9886,
-          39.0612,
-          -90.6852,
-          39.2602
-        ]
-      },
-      {
-        zip: "63347",
-        lat: 39.070794,
-        lon: -90.763541,
-        bbox: [
-          -90.8854,
-          39.0014,
-          -90.6811,
-          39.1257
-        ]
-      },
-      {
-        zip: "63348",
-        lat: 38.789612,
-        lon: -90.941314,
-        bbox: [
-          -91.007026,
-          38.66328,
-          -90.87363,
-          38.895083
-        ]
-      },
-      {
-        zip: "63349",
-        lat: 38.9798,
-        lon: -91.150839,
-        bbox: [
-          -91.2186,
-          38.9247,
-          -91.0706,
-          39.0364
-        ]
-      },
-      {
-        zip: "63351",
-        lat: 38.860392,
-        lon: -91.311892,
-        bbox: [
-          -91.4111,
-          38.7737,
-          -91.2307,
-          38.9491
-        ]
-      },
-      {
-        zip: "63357",
-        lat: 38.655259,
-        lon: -91.094673,
-        bbox: [
-          -91.3398,
-          38.5472,
-          -90.9272,
-          38.7447
-        ]
-      },
-      {
-        zip: "63362",
-        lat: 38.932759,
-        lon: -90.882287,
-        bbox: [
-          -90.9668,
-          38.8782,
-          -90.802,
-          38.9977
-        ]
-      },
-      {
-        zip: "63365",
-        lat: 38.709576,
-        lon: -90.873384,
-        bbox: [
-          -90.88184,
-          38.703544,
-          -90.864916,
-          38.71362
-        ]
-      },
-      {
-        zip: "63366",
-        lat: 38.859161,
-        lon: -90.719652,
-        bbox: [
-          -90.814293,
-          38.77273,
-          -90.61821,
-          38.934235
-        ]
-      },
-      {
-        zip: "63367",
-        lat: 38.778041,
-        lon: -90.795349,
-        bbox: [
-          -90.843074,
-          38.741224,
-          -90.7429,
-          38.80537
-        ]
-      },
-      {
-        zip: "63368",
-        lat: 38.751603,
-        lon: -90.728947,
-        bbox: [
-          -90.801849,
-          38.712642,
-          -90.67793,
-          38.781452
-        ]
-      },
-      {
-        zip: "63369",
-        lat: 38.937589,
-        lon: -90.777643,
-        bbox: [
-          -90.8492,
-          38.8758,
-          -90.6837,
-          38.9942
-        ]
-      },
-      {
-        zip: "63373",
-        lat: 38.92777,
-        lon: -90.395673,
-        bbox: [
-          -90.47288,
-          38.8945,
-          -90.32351,
-          38.965745
-        ]
-      },
-      {
-        zip: "63376",
-        lat: 38.800218,
-        lon: -90.616369,
-        bbox: [
-          -90.698481,
-          38.747395,
-          -90.550963,
-          38.86253
-        ]
-      },
-      {
-        zip: "63377",
-        lat: 39.110174,
-        lon: -91.100606,
-        bbox: [
-          -91.2599,
-          39.0167,
-          -90.897,
-          39.2105
-        ]
-      },
-      {
-        zip: "63379",
-        lat: 38.998169,
-        lon: -90.990414,
-        bbox: [
-          -91.116,
-          38.879,
-          -90.8569,
-          39.1101
-        ]
-      },
-      {
-        zip: "63380",
-        lat: 38.812609,
-        lon: -91.122087,
-        bbox: [
-          -91.1366,
-          38.8026,
-          -91.1019,
-          38.8191
-        ]
-      },
-      {
-        zip: "63381",
-        lat: 38.982375,
-        lon: -91.254311,
-        bbox: [
-          -91.3396,
-          38.9333,
-          -91.1951,
-          39.0404
-        ]
-      },
-      {
-        zip: "63383",
-        lat: 38.8072,
-        lon: -91.193213,
-        bbox: [
-          -91.3423,
-          38.6742,
-          -91.0749,
-          38.9669
-        ]
-      },
-      {
-        zip: "63385",
-        lat: 38.797291,
-        lon: -90.856531,
-        bbox: [
-          -90.933755,
-          38.69119,
-          -90.761667,
-          38.88873
-        ]
-      },
-      {
-        zip: "63386",
-        lat: 38.870952,
-        lon: -90.220191,
-        bbox: [
-          -90.340169,
-          38.805748,
-          -90.109107,
-          38.929653
-        ]
-      },
-      {
-        zip: "63387",
-        lat: 39.183834,
-        lon: -91.016671,
-        bbox: [
-          -91.0207,
-          39.1805,
-          -91.0119,
-          39.1861
-        ]
-      },
-      {
-        zip: "63389",
-        lat: 38.999711,
-        lon: -90.768703,
-        bbox: [
-          -90.8797,
-          38.9339,
-          -90.6632,
-          39.0469
-        ]
-      },
-      {
-        zip: "63390",
-        lat: 38.805004,
-        lon: -91.041261,
-        bbox: [
-          -91.1358,
-          38.6936,
-          -90.9618,
-          38.9084
-        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 61,
+      new30: 61,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "mo-kansas-city",
@@ -53507,9 +54114,7 @@ export const coverageAreas: CoverageArea[] = [
           "64153",
           "64154",
           "64163",
-          "64164",
-          "64439",
-          "64444"
+          "64164"
         ],
         bbox: [
           -95.143091,
@@ -53517,92 +54122,9 @@ export const coverageAreas: CoverageArea[] = [
           -94.560144,
           39.563718
         ]
-      },
-      {
-        id: "mo-kansas-city--surrounding-zips",
-        name: "Surrounding ZIPs",
-        zips: [
-          "64001",
-          "64011",
-          "64012",
-          "64017",
-          "64020",
-          "64021",
-          "64022",
-          "64035",
-          "64036",
-          "64037",
-          "64062",
-          "64067",
-          "64071",
-          "64074",
-          "64076",
-          "64077",
-          "64078",
-          "64080",
-          "64083",
-          "64084",
-          "64085",
-          "64090",
-          "64096",
-          "64097",
-          "64454",
-          "64465",
-          "64477",
-          "64490",
-          "64492",
-          "64493",
-          "64701",
-          "64725",
-          "64734",
-          "64739",
-          "64742",
-          "64743",
-          "64746",
-          "64747"
-        ],
-        bbox: [
-          -94.821692,
-          38.291244,
-          -93.319608,
-          39.965356
-        ]
       }
     ],
     zipPoints: [
-      {
-        zip: "64001",
-        lat: 39.104622,
-        lon: -93.536871,
-        bbox: [
-          -93.5915,
-          39.0491,
-          -93.4857,
-          39.1664
-        ]
-      },
-      {
-        zip: "64011",
-        lat: 38.95962,
-        lon: -94.066875,
-        bbox: [
-          -94.1123,
-          38.8676,
-          -94.0247,
-          39.0404
-        ]
-      },
-      {
-        zip: "64012",
-        lat: 38.789099,
-        lon: -94.551971,
-        bbox: [
-          -94.6095,
-          38.7212,
-          -94.4803,
-          38.8472
-        ]
-      },
       {
         zip: "64014",
         lat: 39.008902,
@@ -53637,17 +54159,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "64017",
-        lat: 39.198999,
-        lon: -94.029474,
-        bbox: [
-          -94.1001,
-          39.1528,
-          -93.9614,
-          39.2428
-        ]
-      },
-      {
         zip: "64018",
         lat: 39.450512,
         lon: -94.733309,
@@ -53656,39 +54167,6 @@ export const coverageAreas: CoverageArea[] = [
           39.404985,
           -94.675845,
           39.484607
-        ]
-      },
-      {
-        zip: "64020",
-        lat: 38.967931,
-        lon: -93.590974,
-        bbox: [
-          -93.7171,
-          38.88,
-          -93.4232,
-          39.0573
-        ]
-      },
-      {
-        zip: "64021",
-        lat: 39.114951,
-        lon: -93.624014,
-        bbox: [
-          -93.679,
-          39.0292,
-          -93.5661,
-          39.1959
-        ]
-      },
-      {
-        zip: "64022",
-        lat: 39.201964,
-        lon: -93.67834,
-        bbox: [
-          -93.7056,
-          39.1705,
-          -93.6404,
-          39.2385
         ]
       },
       {
@@ -53744,39 +54222,6 @@ export const coverageAreas: CoverageArea[] = [
           38.807338,
           -94.194578,
           38.897209
-        ]
-      },
-      {
-        zip: "64035",
-        lat: 39.28792,
-        lon: -93.819686,
-        bbox: [
-          -93.8906,
-          39.1961,
-          -93.7414,
-          39.4097
-        ]
-      },
-      {
-        zip: "64036",
-        lat: 39.200453,
-        lon: -93.937016,
-        bbox: [
-          -94.009,
-          39.1424,
-          -93.8786,
-          39.2455
-        ]
-      },
-      {
-        zip: "64037",
-        lat: 39.051102,
-        lon: -93.733886,
-        bbox: [
-          -93.829,
-          38.9048,
-          -93.6411,
-          39.1747
         ]
       },
       {
@@ -53890,17 +54335,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "64062",
-        lat: 39.455307,
-        lon: -94.172457,
-        bbox: [
-          -94.2763,
-          39.3633,
-          -94.0585,
-          39.5438
-        ]
-      },
-      {
         zip: "64063",
         lat: 38.912225,
         lon: -94.353417,
@@ -53945,17 +54379,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "64067",
-        lat: 39.155941,
-        lon: -93.837466,
-        bbox: [
-          -93.9504,
-          39.0839,
-          -93.688,
-          39.2155
-        ]
-      },
-      {
         zip: "64068",
         lat: 39.259218,
         lon: -94.390432,
@@ -53978,17 +54401,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "64071",
-        lat: 39.02963,
-        lon: -93.833772,
-        bbox: [
-          -93.9033,
-          38.9363,
-          -93.7746,
-          39.0992
-        ]
-      },
-      {
         zip: "64072",
         lat: 39.232829,
         lon: -94.300248,
@@ -53997,17 +54409,6 @@ export const coverageAreas: CoverageArea[] = [
           39.187088,
           -94.278225,
           39.247278
-        ]
-      },
-      {
-        zip: "64074",
-        lat: 39.081035,
-        lon: -94.076583,
-        bbox: [
-          -94.1093,
-          39.0319,
-          -94.0317,
-          39.1329
         ]
       },
       {
@@ -54022,39 +54423,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "64076",
-        lat: 38.98142,
-        lon: -93.945358,
-        bbox: [
-          -94.0557,
-          38.8718,
-          -93.7912,
-          39.093
-        ]
-      },
-      {
-        zip: "64077",
-        lat: 39.222406,
-        lon: -94.138827,
-        bbox: [
-          -94.2783,
-          39.1342,
-          -94.0242,
-          39.3085
-        ]
-      },
-      {
-        zip: "64078",
-        lat: 38.707074,
-        lon: -94.463749,
-        bbox: [
-          -94.5632,
-          38.6391,
-          -94.3748,
-          38.7671
-        ]
-      },
-      {
         zip: "64079",
         lat: 39.362697,
         lon: -94.793432,
@@ -54063,17 +54431,6 @@ export const coverageAreas: CoverageArea[] = [
           39.262417,
           -94.65546,
           39.49982
-        ]
-      },
-      {
-        zip: "64080",
-        lat: 38.76912,
-        lon: -94.25637,
-        bbox: [
-          -94.4403,
-          38.6697,
-          -94.1109,
-          38.8495
         ]
       },
       {
@@ -54096,39 +54453,6 @@ export const coverageAreas: CoverageArea[] = [
           38.810049,
           -94.34034,
           38.913286
-        ]
-      },
-      {
-        zip: "64083",
-        lat: 38.800827,
-        lon: -94.448313,
-        bbox: [
-          -94.4994,
-          38.7494,
-          -94.3737,
-          38.8414
-        ]
-      },
-      {
-        zip: "64084",
-        lat: 39.386972,
-        lon: -94.065314,
-        bbox: [
-          -94.1734,
-          39.2931,
-          -93.9735,
-          39.4637
-        ]
-      },
-      {
-        zip: "64085",
-        lat: 39.338307,
-        lon: -93.951643,
-        bbox: [
-          -94.1011,
-          39.2089,
-          -93.7962,
-          39.4839
         ]
       },
       {
@@ -54165,17 +54489,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "64090",
-        lat: 38.760043,
-        lon: -94.163889,
-        bbox: [
-          -94.1687,
-          38.7567,
-          -94.1587,
-          38.7636
-        ]
-      },
-      {
         zip: "64092",
         lat: 39.222578,
         lon: -94.808707,
@@ -54184,28 +54497,6 @@ export const coverageAreas: CoverageArea[] = [
           39.19162,
           -94.766052,
           39.245217
-        ]
-      },
-      {
-        zip: "64096",
-        lat: 39.201773,
-        lon: -93.556127,
-        bbox: [
-          -93.6742,
-          39.1467,
-          -93.4565,
-          39.2928
-        ]
-      },
-      {
-        zip: "64097",
-        lat: 39.112354,
-        lon: -93.991467,
-        bbox: [
-          -94.1052,
-          39.0716,
-          -93.9029,
-          39.1592
         ]
       },
       {
@@ -54779,184 +55070,13 @@ export const coverageAreas: CoverageArea[] = [
           -94.47137,
           39.333328
         ]
-      },
-      {
-        zip: "64439",
-        lat: 39.523693,
-        lon: -94.74984,
-        bbox: [
-          -94.872437,
-          39.460738,
-          -94.641568,
-          39.580923
-        ]
-      },
-      {
-        zip: "64444",
-        lat: 39.483367,
-        lon: -94.638603,
-        bbox: [
-          -94.690196,
-          39.404977,
-          -94.573837,
-          39.572951
-        ]
-      },
-      {
-        zip: "64454",
-        lat: 39.60771,
-        lon: -94.594211,
-        bbox: [
-          -94.7181,
-          39.5397,
-          -94.4942,
-          39.6892
-        ]
-      },
-      {
-        zip: "64465",
-        lat: 39.548532,
-        lon: -94.295233,
-        bbox: [
-          -94.4175,
-          39.465,
-          -94.1516,
-          39.6156
-        ]
-      },
-      {
-        zip: "64477",
-        lat: 39.578677,
-        lon: -94.452888,
-        bbox: [
-          -94.53,
-          39.4616,
-          -94.3747,
-          39.7037
-        ]
-      },
-      {
-        zip: "64490",
-        lat: 39.738326,
-        lon: -94.509857,
-        bbox: [
-          -94.6071,
-          39.6452,
-          -94.4227,
-          39.8499
-        ]
-      },
-      {
-        zip: "64492",
-        lat: 39.480689,
-        lon: -94.533636,
-        bbox: [
-          -94.6283,
-          39.4075,
-          -94.4445,
-          39.5405
-        ]
-      },
-      {
-        zip: "64493",
-        lat: 39.630595,
-        lon: -94.304498,
-        bbox: [
-          -94.3888,
-          39.5852,
-          -94.2068,
-          39.6829
-        ]
-      },
-      {
-        zip: "64701",
-        lat: 38.620505,
-        lon: -94.337804,
-        bbox: [
-          -94.4498,
-          38.4888,
-          -94.19,
-          38.7291
-        ]
-      },
-      {
-        zip: "64725",
-        lat: 38.494824,
-        lon: -94.366083,
-        bbox: [
-          -94.4709,
-          38.4305,
-          -94.2498,
-          38.589
-        ]
-      },
-      {
-        zip: "64734",
-        lat: 38.648782,
-        lon: -94.573937,
-        bbox: [
-          -94.6119,
-          38.5633,
-          -94.5123,
-          38.7481
-        ]
-      },
-      {
-        zip: "64739",
-        lat: 38.511394,
-        lon: -94.09387,
-        bbox: [
-          -94.1879,
-          38.4466,
-          -94.01,
-          38.5687
-        ]
-      },
-      {
-        zip: "64742",
-        lat: 38.500268,
-        lon: -94.543342,
-        bbox: [
-          -94.6135,
-          38.4067,
-          -94.4441,
-          38.5802
-        ]
-      },
-      {
-        zip: "64743",
-        lat: 38.665961,
-        lon: -94.218351,
-        bbox: [
-          -94.241,
-          38.6582,
-          -94.203,
-          38.6729
-        ]
-      },
-      {
-        zip: "64746",
-        lat: 38.610501,
-        lon: -94.493047,
-        bbox: [
-          -94.5527,
-          38.5615,
-          -94.4213,
-          38.6692
-        ]
-      },
-      {
-        zip: "64747",
-        lat: 38.573497,
-        lon: -94.174057,
-        bbox: [
-          -94.2858,
-          38.4453,
-          -94.0253,
-          38.7011
-        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 37,
+      new30: 37,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "ks-kansas-city-ks",
@@ -55039,68 +55159,9 @@ export const coverageAreas: CoverageArea[] = [
           -94.562749,
           39.219832
         ]
-      },
-      {
-        id: "ks-kansas-city-ks--surrounding-zips",
-        name: "Surrounding ZIPs",
-        zips: [
-          "66007",
-          "66012",
-          "66013",
-          "66020",
-          "66026",
-          "66027",
-          "66043",
-          "66048",
-          "66052",
-          "66053",
-          "66064",
-          "66071",
-          "66083",
-          "66086"
-        ],
-        bbox: [
-          -95.241888,
-          38.24882,
-          -94.562012,
-          39.50568
-        ]
       }
     ],
     zipPoints: [
-      {
-        zip: "66007",
-        lat: 39.140471,
-        lon: -94.945468,
-        bbox: [
-          -94.9941,
-          39.0754,
-          -94.9005,
-          39.2015
-        ]
-      },
-      {
-        zip: "66012",
-        lat: 39.060887,
-        lon: -94.9166,
-        bbox: [
-          -95.0016,
-          38.9836,
-          -94.8349,
-          39.1224
-        ]
-      },
-      {
-        zip: "66013",
-        lat: 38.73425,
-        lon: -94.689393,
-        bbox: [
-          -94.7603,
-          38.6716,
-          -94.6089,
-          38.8122
-        ]
-      },
       {
         zip: "66018",
         lat: 38.965249,
@@ -55113,17 +55174,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "66020",
-        lat: 39.341396,
-        lon: -95.107793,
-        bbox: [
-          -95.1802,
-          39.2592,
-          -95.0182,
-          39.419
-        ]
-      },
-      {
         zip: "66021",
         lat: 38.759357,
         lon: -95.006877,
@@ -55132,28 +55182,6 @@ export const coverageAreas: CoverageArea[] = [
           38.657622,
           -94.918902,
           38.840616
-        ]
-      },
-      {
-        zip: "66026",
-        lat: 38.390462,
-        lon: -94.860569,
-        bbox: [
-          -94.9415,
-          38.3355,
-          -94.7672,
-          38.4494
-        ]
-      },
-      {
-        zip: "66027",
-        lat: 39.364572,
-        lon: -94.916947,
-        bbox: [
-          -94.9493,
-          39.3284,
-          -94.8791,
-          39.3936
         ]
       },
       {
@@ -55179,50 +55207,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "66043",
-        lat: 39.249657,
-        lon: -94.901896,
-        bbox: [
-          -94.9328,
-          39.2195,
-          -94.8693,
-          39.2742
-        ]
-      },
-      {
-        zip: "66048",
-        lat: 39.278866,
-        lon: -94.985219,
-        bbox: [
-          -95.1336,
-          39.1723,
-          -94.826,
-          39.4189
-        ]
-      },
-      {
-        zip: "66052",
-        lat: 39.009983,
-        lon: -95.046785,
-        bbox: [
-          -95.1408,
-          38.9538,
-          -94.9275,
-          39.0584
-        ]
-      },
-      {
-        zip: "66053",
-        lat: 38.577573,
-        lon: -94.670211,
-        bbox: [
-          -94.7691,
-          38.4104,
-          -94.6099,
-          38.7079
-        ]
-      },
-      {
         zip: "66061",
         lat: 38.896323,
         lon: -94.880278,
@@ -55245,39 +55229,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "66064",
-        lat: 38.478287,
-        lon: -94.986867,
-        bbox: [
-          -95.0854,
-          38.3893,
-          -94.8664,
-          38.5571
-        ]
-      },
-      {
-        zip: "66071",
-        lat: 38.57365,
-        lon: -94.865684,
-        bbox: [
-          -95.0653,
-          38.4324,
-          -94.6952,
-          38.7034
-        ]
-      },
-      {
-        zip: "66083",
-        lat: 38.735195,
-        lon: -94.834018,
-        bbox: [
-          -94.9711,
-          38.6791,
-          -94.7049,
-          38.7966
-        ]
-      },
-      {
         zip: "66085",
         lat: 38.800637,
         lon: -94.64722,
@@ -55286,17 +55237,6 @@ export const coverageAreas: CoverageArea[] = [
           38.752623,
           -94.607625,
           38.842719
-        ]
-      },
-      {
-        zip: "66086",
-        lat: 39.115782,
-        lon: -95.08045,
-        bbox: [
-          -95.195,
-          39.0227,
-          -94.9642,
-          39.2013
         ]
       },
       {
@@ -55706,7 +55646,12 @@ export const coverageAreas: CoverageArea[] = [
           38.922313
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 28,
+      new30: 28,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "nc-raleigh-durham",
@@ -55739,7 +55684,8 @@ export const coverageAreas: CoverageArea[] = [
           "27613",
           "27614",
           "27615",
-          "27695"
+          "27695",
+          "27697"
         ],
         bbox: [
           -78.846826,
@@ -55776,8 +55722,7 @@ export const coverageAreas: CoverageArea[] = [
         name: "Cary",
         zips: [
           "27511",
-          "27518",
-          "27526"
+          "27518"
         ],
         bbox: [
           -78.971704,
@@ -55793,7 +55738,6 @@ export const coverageAreas: CoverageArea[] = [
           "27510",
           "27514",
           "27516",
-          "27517",
           "27599"
         ],
         bbox: [
@@ -55808,7 +55752,6 @@ export const coverageAreas: CoverageArea[] = [
         name: "Apex",
         zips: [
           "27502",
-          "27523",
           "27539",
           "27540",
           "27562"
@@ -55854,7 +55797,6 @@ export const coverageAreas: CoverageArea[] = [
         id: "nc-raleigh-durham--garner",
         name: "Garner",
         zips: [
-          "27520",
           "27529",
           "27603",
           "27610"
@@ -55870,67 +55812,18 @@ export const coverageAreas: CoverageArea[] = [
         id: "nc-raleigh-durham--surrounding-zips",
         name: "Surrounding ZIPs",
         zips: [
-          "27243",
-          "27278",
-          "27302",
-          "27501",
-          "27572",
           "27592",
           "27597"
         ],
         bbox: [
-          -79.443188,
-          35.347876,
-          -78.113712,
-          36.427024
+          -78.81236,
+          35.478992,
+          -78.16044,
+          35.986608
         ]
       }
     ],
     zipPoints: [
-      {
-        zip: "27243",
-        lat: 36.078217,
-        lon: -79.194487,
-        bbox: [
-          -79.2594,
-          35.9502,
-          -79.1401,
-          36.1718
-        ]
-      },
-      {
-        zip: "27278",
-        lat: 36.086751,
-        lon: -79.087775,
-        bbox: [
-          -79.2067,
-          35.9519,
-          -78.9383,
-          36.2099
-        ]
-      },
-      {
-        zip: "27302",
-        lat: 36.137339,
-        lon: -79.264707,
-        bbox: [
-          -79.3515,
-          35.9283,
-          -79.1831,
-          36.3515
-        ]
-      },
-      {
-        zip: "27501",
-        lat: 35.486853,
-        lon: -78.684219,
-        bbox: [
-          -78.8104,
-          35.4223,
-          -78.5494,
-          35.5453
-        ]
-      },
       {
         zip: "27502",
         lat: 35.721221,
@@ -56009,17 +55902,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "27517",
-        lat: 35.843864,
-        lon: -79.031873,
-        bbox: [
-          -79.09388,
-          35.737762,
-          -78.959986,
-          35.949186
-        ]
-      },
-      {
         zip: "27518",
         lat: 35.729305,
         lon: -78.773558,
@@ -56039,39 +55921,6 @@ export const coverageAreas: CoverageArea[] = [
           35.760214,
           -78.840303,
           35.867933
-        ]
-      },
-      {
-        zip: "27520",
-        lat: 35.612712,
-        lon: -78.470739,
-        bbox: [
-          -78.559454,
-          35.521036,
-          -78.360489,
-          35.70824
-        ]
-      },
-      {
-        zip: "27523",
-        lat: 35.771031,
-        lon: -78.953643,
-        bbox: [
-          -79.040949,
-          35.699115,
-          -78.816424,
-          35.855913
-        ]
-      },
-      {
-        zip: "27526",
-        lat: 35.541788,
-        lon: -78.827443,
-        bbox: [
-          -78.969816,
-          35.428237,
-          -78.69516,
-          35.656058
         ]
       },
       {
@@ -56149,17 +55998,6 @@ export const coverageAreas: CoverageArea[] = [
           35.899154,
           -78.435669,
           35.948107
-        ]
-      },
-      {
-        zip: "27572",
-        lat: 36.248721,
-        lon: -78.880524,
-        bbox: [
-          -79.0533,
-          36.1522,
-          -78.7342,
-          36.3526
         ]
       },
       {
@@ -56394,6 +56232,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "27697",
+        lat: 35.778803,
+        lon: -78.622967,
+        bbox: [
+          -78.62365,
+          35.777697,
+          -78.622278,
+          35.779911
+        ]
+      },
+      {
         zip: "27701",
         lat: 35.998571,
         lon: -78.898679,
@@ -56492,7 +56341,12 @@ export const coverageAreas: CoverageArea[] = [
           35.958888
         ]
       }
-    ]
+    ],
+    leads: {
+      visible: 97,
+      new30: 96,
+      asOf: "2026-10-27"
+    }
   },
   {
     id: "nc-charlotte",
@@ -56530,12 +56384,14 @@ export const coverageAreas: CoverageArea[] = [
           "28217",
           "28223",
           "28226",
+          "28244",
           "28262",
           "28273",
           "28274",
           "28277",
           "28278",
-          "28280"
+          "28280",
+          "28282"
         ],
         bbox: [
           -81.041849,
@@ -56576,8 +56432,7 @@ export const coverageAreas: CoverageArea[] = [
         id: "nc-charlotte--davidson",
         name: "Davidson",
         zips: [
-          "28036",
-          "28117"
+          "28036"
         ],
         bbox: [
           -80.880863,
@@ -56590,7 +56445,6 @@ export const coverageAreas: CoverageArea[] = [
         id: "nc-charlotte--matthews",
         name: "Matthews",
         zips: [
-          "28104",
           "28105",
           "28227",
           "28270"
@@ -56638,17 +56492,6 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
-        zip: "28104",
-        lat: 35.060175,
-        lon: -80.696669,
-        bbox: [
-          -80.781433,
-          34.991723,
-          -80.587066,
-          35.165116
-        ]
-      },
-      {
         zip: "28105",
         lat: 35.119174,
         lon: -80.711149,
@@ -56657,17 +56500,6 @@ export const coverageAreas: CoverageArea[] = [
           35.04736,
           -80.63041,
           35.181094
-        ]
-      },
-      {
-        zip: "28117",
-        lat: 35.574028,
-        lon: -80.896577,
-        bbox: [
-          -80.963521,
-          35.488473,
-          -80.822878,
-          35.656973
         ]
       },
       {
@@ -56891,6 +56723,17 @@ export const coverageAreas: CoverageArea[] = [
         ]
       },
       {
+        zip: "28244",
+        lat: 35.224604,
+        lon: -80.843094,
+        bbox: [
+          -80.844204,
+          35.22373,
+          -80.84199,
+          35.225469
+        ]
+      },
+      {
         zip: "28262",
         lat: 35.326101,
         lon: -80.742351,
@@ -56977,7 +56820,3546 @@ export const coverageAreas: CoverageArea[] = [
           -80.841973,
           35.2272
         ]
+      },
+      {
+        zip: "28282",
+        lat: 35.224815,
+        lon: -80.845277,
+        bbox: [
+          -80.846379,
+          35.223974,
+          -80.844204,
+          35.225653
+        ]
       }
-    ]
+    ],
+    leads: {
+      visible: 40,
+      new30: 40,
+      asOf: "2026-10-27"
+    }
+  },
+  {
+    id: "or-portland",
+    name: "Portland",
+    market: "Multnomah / Washington / Clackamas",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    bbox: [
+      -123.632855,
+      44.814155,
+      -121.504619,
+      45.851766
+    ],
+    territories: [
+      {
+        id: "or-portland--portland",
+        name: "Portland",
+        zips: [
+          "97086",
+          "97201",
+          "97202",
+          "97203",
+          "97204",
+          "97205",
+          "97206",
+          "97208",
+          "97209",
+          "97210",
+          "97211",
+          "97212",
+          "97213",
+          "97214",
+          "97215",
+          "97216",
+          "97217",
+          "97218",
+          "97220",
+          "97222",
+          "97227",
+          "97231",
+          "97232",
+          "97239",
+          "97258",
+          "97266"
+        ],
+        bbox: [
+          -122.865928,
+          45.414914,
+          -122.442843,
+          45.670515
+        ]
+      },
+      {
+        id: "or-portland--beaverton",
+        name: "Beaverton",
+        zips: [
+          "97003",
+          "97005",
+          "97006",
+          "97007",
+          "97008",
+          "97221",
+          "97225",
+          "97229"
+        ],
+        bbox: [
+          -122.888458,
+          45.41523,
+          -122.732898,
+          45.552425
+        ]
+      },
+      {
+        id: "or-portland--hillsboro",
+        name: "Hillsboro",
+        zips: [
+          "97078",
+          "97123",
+          "97124"
+        ],
+        bbox: [
+          -123.024006,
+          45.468501,
+          -122.847281,
+          45.584546
+        ]
+      },
+      {
+        id: "or-portland--gresham",
+        name: "Gresham",
+        zips: [
+          "97024",
+          "97030",
+          "97060",
+          "97080",
+          "97089",
+          "97230",
+          "97233",
+          "97236"
+        ],
+        bbox: [
+          -122.508517,
+          45.452952,
+          -122.357118,
+          45.568798
+        ]
+      },
+      {
+        id: "or-portland--lake-oswego",
+        name: "Lake Oswego",
+        zips: [
+          "97034",
+          "97035",
+          "97068",
+          "97219",
+          "97267"
+        ],
+        bbox: [
+          -122.756393,
+          45.377732,
+          -122.63484,
+          45.445024
+        ]
+      },
+      {
+        id: "or-portland--tigard",
+        name: "Tigard",
+        zips: [
+          "97062",
+          "97140",
+          "97223",
+          "97224"
+        ],
+        bbox: [
+          -122.865978,
+          45.388367,
+          -122.734588,
+          45.461453
+        ]
+      },
+      {
+        id: "or-portland--surrounding-zips",
+        name: "Surrounding ZIPs",
+        zips: [
+          "97004",
+          "97009",
+          "97011",
+          "97013",
+          "97015",
+          "97017",
+          "97019",
+          "97022",
+          "97023",
+          "97027",
+          "97028",
+          "97038",
+          "97042",
+          "97045",
+          "97049",
+          "97055",
+          "97067",
+          "97070",
+          "97106",
+          "97109",
+          "97113",
+          "97116",
+          "97117",
+          "97119",
+          "97125",
+          "97133",
+          "97144"
+        ],
+        bbox: [
+          -123.584976,
+          44.841572,
+          -121.537924,
+          45.849728
+        ]
+      }
+    ],
+    zipPoints: [
+      {
+        zip: "97003",
+        lat: 45.503723,
+        lon: -122.864778,
+        bbox: [
+          -122.902134,
+          45.489394,
+          -122.822185,
+          45.516291
+        ]
+      },
+      {
+        zip: "97004",
+        lat: 45.250682,
+        lon: -122.453995,
+        bbox: [
+          -122.5652,
+          45.1843,
+          -122.3526,
+          45.3049
+        ]
+      },
+      {
+        zip: "97005",
+        lat: 45.491442,
+        lon: -122.803977,
+        bbox: [
+          -122.83121,
+          45.47196,
+          -122.771027,
+          45.52239
+        ]
+      },
+      {
+        zip: "97006",
+        lat: 45.52598,
+        lon: -122.855887,
+        bbox: [
+          -122.90104,
+          45.494106,
+          -122.815971,
+          45.555051
+        ]
+      },
+      {
+        zip: "97007",
+        lat: 45.442813,
+        lon: -122.871155,
+        bbox: [
+          -122.930733,
+          45.393723,
+          -122.816954,
+          45.48985
+        ]
+      },
+      {
+        zip: "97008",
+        lat: 45.460435,
+        lon: -122.802481,
+        bbox: [
+          -122.828789,
+          45.43825,
+          -122.769383,
+          45.476648
+        ]
+      },
+      {
+        zip: "97009",
+        lat: 45.424055,
+        lon: -122.339621,
+        bbox: [
+          -122.4322,
+          45.3679,
+          -122.2428,
+          45.476
+        ]
+      },
+      {
+        zip: "97011",
+        lat: 45.387422,
+        lon: -122.03674,
+        bbox: [
+          -122.0857,
+          45.3601,
+          -121.9915,
+          45.407
+        ]
+      },
+      {
+        zip: "97013",
+        lat: 45.217946,
+        lon: -122.672784,
+        bbox: [
+          -122.752,
+          45.1189,
+          -122.5821,
+          45.3001
+        ]
+      },
+      {
+        zip: "97015",
+        lat: 45.414778,
+        lon: -122.537699,
+        bbox: [
+          -122.5792,
+          45.3913,
+          -122.4754,
+          45.4384
+        ]
+      },
+      {
+        zip: "97017",
+        lat: 45.170178,
+        lon: -122.376774,
+        bbox: [
+          -122.4903,
+          45.1129,
+          -122.2534,
+          45.2257
+        ]
+      },
+      {
+        zip: "97019",
+        lat: 45.493911,
+        lon: -122.18891,
+        bbox: [
+          -122.3392,
+          45.4011,
+          -122.0228,
+          45.584
+        ]
+      },
+      {
+        zip: "97022",
+        lat: 45.345597,
+        lon: -122.330526,
+        bbox: [
+          -122.4135,
+          45.2968,
+          -122.23,
+          45.3933
+        ]
+      },
+      {
+        zip: "97023",
+        lat: 45.191408,
+        lon: -122.204853,
+        bbox: [
+          -122.4363,
+          45.0087,
+          -121.9825,
+          45.3455
+        ]
+      },
+      {
+        zip: "97024",
+        lat: 45.545745,
+        lon: -122.441402,
+        bbox: [
+          -122.47269,
+          45.526671,
+          -122.416879,
+          45.563925
+        ]
+      },
+      {
+        zip: "97027",
+        lat: 45.386887,
+        lon: -122.592726,
+        bbox: [
+          -122.6212,
+          45.3723,
+          -122.5697,
+          45.4041
+        ]
+      },
+      {
+        zip: "97028",
+        lat: 45.282249,
+        lon: -121.752666,
+        bbox: [
+          -121.8725,
+          45.2152,
+          -121.6791,
+          45.3663
+        ]
+      },
+      {
+        zip: "97030",
+        lat: 45.508974,
+        lon: -122.431372,
+        bbox: [
+          -122.482949,
+          45.488568,
+          -122.384869,
+          45.527901
+        ]
+      },
+      {
+        zip: "97034",
+        lat: 45.409494,
+        lon: -122.684723,
+        bbox: [
+          -122.721413,
+          45.381866,
+          -122.637436,
+          45.437219
+        ]
+      },
+      {
+        zip: "97035",
+        lat: 45.412871,
+        lon: -122.72617,
+        bbox: [
+          -122.75046,
+          45.382342,
+          -122.697374,
+          45.440383
+        ]
+      },
+      {
+        zip: "97038",
+        lat: 45.085701,
+        lon: -122.552871,
+        bbox: [
+          -122.7004,
+          44.9111,
+          -122.404,
+          45.2016
+        ]
+      },
+      {
+        zip: "97042",
+        lat: 45.206767,
+        lon: -122.532511,
+        bbox: [
+          -122.6137,
+          45.1613,
+          -122.4507,
+          45.258
+        ]
+      },
+      {
+        zip: "97045",
+        lat: 45.328303,
+        lon: -122.530608,
+        bbox: [
+          -122.6663,
+          45.2342,
+          -122.3812,
+          45.4095
+        ]
+      },
+      {
+        zip: "97049",
+        lat: 45.359271,
+        lon: -121.868235,
+        bbox: [
+          -122.0522,
+          45.2146,
+          -121.6969,
+          45.4617
+        ]
+      },
+      {
+        zip: "97055",
+        lat: 45.359731,
+        lon: -122.153839,
+        bbox: [
+          -122.339,
+          45.2581,
+          -122.003,
+          45.4537
+        ]
+      },
+      {
+        zip: "97060",
+        lat: 45.534207,
+        lon: -122.369934,
+        bbox: [
+          -122.433693,
+          45.461981,
+          -122.273818,
+          45.575941
+        ]
+      },
+      {
+        zip: "97062",
+        lat: 45.36821,
+        lon: -122.7617,
+        bbox: [
+          -122.817825,
+          45.331994,
+          -122.702145,
+          45.398701
+        ]
+      },
+      {
+        zip: "97067",
+        lat: 45.313016,
+        lon: -121.977298,
+        bbox: [
+          -122.0272,
+          45.2609,
+          -121.9323,
+          45.3726
+        ]
+      },
+      {
+        zip: "97068",
+        lat: 45.351944,
+        lon: -122.668746,
+        bbox: [
+          -122.717624,
+          45.284835,
+          -122.60279,
+          45.39853
+        ]
+      },
+      {
+        zip: "97070",
+        lat: 45.308005,
+        lon: -122.770576,
+        bbox: [
+          -122.8648,
+          45.2597,
+          -122.6928,
+          45.3573
+        ]
+      },
+      {
+        zip: "97078",
+        lat: 45.476351,
+        lon: -122.890808,
+        bbox: [
+          -122.936824,
+          45.448853,
+          -122.828881,
+          45.49623
+        ]
+      },
+      {
+        zip: "97080",
+        lat: 45.478502,
+        lon: -122.389883,
+        bbox: [
+          -122.496766,
+          45.460209,
+          -122.278009,
+          45.505286
+        ]
+      },
+      {
+        zip: "97086",
+        lat: 45.445315,
+        lon: -122.527925,
+        bbox: [
+          -122.582363,
+          45.424843,
+          -122.474966,
+          45.461518
+        ]
+      },
+      {
+        zip: "97089",
+        lat: 45.42559,
+        lon: -122.44345,
+        bbox: [
+          -122.517573,
+          45.382803,
+          -122.381886,
+          45.461582
+        ]
+      },
+      {
+        zip: "97106",
+        lat: 45.654173,
+        lon: -123.134172,
+        bbox: [
+          -123.2405,
+          45.5946,
+          -123.029,
+          45.7306
+        ]
+      },
+      {
+        zip: "97109",
+        lat: 45.73774,
+        lon: -123.194647,
+        bbox: [
+          -123.2728,
+          45.6824,
+          -123.1214,
+          45.7802
+        ]
+      },
+      {
+        zip: "97113",
+        lat: 45.507367,
+        lon: -123.04538,
+        bbox: [
+          -123.1028,
+          45.4314,
+          -122.9883,
+          45.6123
+        ]
+      },
+      {
+        zip: "97116",
+        lat: 45.590505,
+        lon: -123.188586,
+        bbox: [
+          -123.3895,
+          45.4742,
+          -123.0602,
+          45.723
+        ]
+      },
+      {
+        zip: "97117",
+        lat: 45.621882,
+        lon: -123.311227,
+        bbox: [
+          -123.4438,
+          45.5495,
+          -123.2074,
+          45.6944
+        ]
+      },
+      {
+        zip: "97119",
+        lat: 45.471685,
+        lon: -123.207702,
+        bbox: [
+          -123.3612,
+          45.3752,
+          -123.0612,
+          45.5808
+        ]
+      },
+      {
+        zip: "97123",
+        lat: 45.44351,
+        lon: -122.980517,
+        bbox: [
+          -123.103125,
+          45.362795,
+          -122.891672,
+          45.525361
+        ]
+      },
+      {
+        zip: "97124",
+        lat: 45.570895,
+        lon: -122.945838,
+        bbox: [
+          -123.041802,
+          45.515269,
+          -122.867476,
+          45.655439
+        ]
+      },
+      {
+        zip: "97125",
+        lat: 45.662451,
+        lon: -123.211117,
+        bbox: [
+          -123.2443,
+          45.6378,
+          -123.1644,
+          45.6789
+        ]
+      },
+      {
+        zip: "97133",
+        lat: 45.687199,
+        lon: -123.028573,
+        bbox: [
+          -123.1494,
+          45.575,
+          -122.8894,
+          45.7802
+        ]
+      },
+      {
+        zip: "97140",
+        lat: 45.353562,
+        lon: -122.86332,
+        bbox: [
+          -122.949896,
+          45.284617,
+          -122.773664,
+          45.426371
+        ]
+      },
+      {
+        zip: "97144",
+        lat: 45.743491,
+        lon: -123.303052,
+        bbox: [
+          -123.3617,
+          45.7034,
+          -123.2357,
+          45.7798
+        ]
+      },
+      {
+        zip: "97201",
+        lat: 45.507994,
+        lon: -122.689541,
+        bbox: [
+          -122.71937,
+          45.497957,
+          -122.665103,
+          45.519424
+        ]
+      },
+      {
+        zip: "97202",
+        lat: 45.482304,
+        lon: -122.643611,
+        bbox: [
+          -122.669145,
+          45.455397,
+          -122.615849,
+          45.506831
+        ]
+      },
+      {
+        zip: "97203",
+        lat: 45.607648,
+        lon: -122.749237,
+        bbox: [
+          -122.791102,
+          45.564932,
+          -122.705408,
+          45.652887
+        ]
+      },
+      {
+        zip: "97204",
+        lat: 45.518341,
+        lon: -122.673821,
+        bbox: [
+          -122.681792,
+          45.51307,
+          -122.667093,
+          45.523133
+        ]
+      },
+      {
+        zip: "97205",
+        lat: 45.519197,
+        lon: -122.701454,
+        bbox: [
+          -122.720892,
+          45.510994,
+          -122.676472,
+          45.524228
+        ]
+      },
+      {
+        zip: "97206",
+        lat: 45.481781,
+        lon: -122.598792,
+        bbox: [
+          -122.620581,
+          45.455435,
+          -122.578676,
+          45.507519
+        ]
+      },
+      {
+        zip: "97208",
+        lat: 45.528666,
+        lon: -122.678981,
+        bbox: [
+          -122.680331,
+          45.527273,
+          -122.677595,
+          45.530129
+        ]
+      },
+      {
+        zip: "97209",
+        lat: 45.530851,
+        lon: -122.684217,
+        bbox: [
+          -122.69674,
+          45.522021,
+          -122.667093,
+          45.544869
+        ]
+      },
+      {
+        zip: "97210",
+        lat: 45.549498,
+        lon: -122.735448,
+        bbox: [
+          -122.786266,
+          45.515958,
+          -122.690716,
+          45.585316
+        ]
+      },
+      {
+        zip: "97211",
+        lat: 45.581792,
+        lon: -122.635464,
+        bbox: [
+          -122.668228,
+          45.55207,
+          -122.544668,
+          45.609739
+        ]
+      },
+      {
+        zip: "97212",
+        lat: 45.544256,
+        lon: -122.643248,
+        bbox: [
+          -122.666746,
+          45.534848,
+          -122.619393,
+          45.55368
+        ]
+      },
+      {
+        zip: "97213",
+        lat: 45.53774,
+        lon: -122.599615,
+        bbox: [
+          -122.622947,
+          45.522759,
+          -122.578712,
+          45.552935
+        ]
+      },
+      {
+        zip: "97214",
+        lat: 45.514013,
+        lon: -122.644209,
+        bbox: [
+          -122.670417,
+          45.501184,
+          -122.618885,
+          45.52391
+        ]
+      },
+      {
+        zip: "97215",
+        lat: 45.514416,
+        lon: -122.599259,
+        bbox: [
+          -122.620169,
+          45.504821,
+          -122.578669,
+          45.524265
+        ]
+      },
+      {
+        zip: "97216",
+        lat: 45.513946,
+        lon: -122.558527,
+        bbox: [
+          -122.580293,
+          45.504093,
+          -122.537649,
+          45.526367
+        ]
+      },
+      {
+        zip: "97217",
+        lat: 45.596833,
+        lon: -122.697134,
+        bbox: [
+          -122.765094,
+          45.537922,
+          -122.64254,
+          45.656438
+        ]
+      },
+      {
+        zip: "97218",
+        lat: 45.575846,
+        lon: -122.600191,
+        bbox: [
+          -122.632658,
+          45.55177,
+          -122.563805,
+          45.600165
+        ]
+      },
+      {
+        zip: "97219",
+        lat: 45.454141,
+        lon: -122.699828,
+        bbox: [
+          -122.744354,
+          45.424089,
+          -122.64601,
+          45.480673
+        ]
+      },
+      {
+        zip: "97220",
+        lat: 45.551055,
+        lon: -122.559207,
+        bbox: [
+          -122.58171,
+          45.522617,
+          -122.531944,
+          45.590484
+        ]
+      },
+      {
+        zip: "97221",
+        lat: 45.498021,
+        lon: -122.727465,
+        bbox: [
+          -122.745704,
+          45.476133,
+          -122.699379,
+          45.520896
+        ]
+      },
+      {
+        zip: "97222",
+        lat: 45.441091,
+        lon: -122.616828,
+        bbox: [
+          -122.660979,
+          45.420466,
+          -122.576295,
+          45.463332
+        ]
+      },
+      {
+        zip: "97223",
+        lat: 45.440249,
+        lon: -122.778385,
+        bbox: [
+          -122.846645,
+          45.415192,
+          -122.743623,
+          45.480332
+        ]
+      },
+      {
+        zip: "97224",
+        lat: 45.4057,
+        lon: -122.795689,
+        bbox: [
+          -122.851883,
+          45.385585,
+          -122.743828,
+          45.42425
+        ]
+      },
+      {
+        zip: "97225",
+        lat: 45.502001,
+        lon: -122.769895,
+        bbox: [
+          -122.813403,
+          45.476253,
+          -122.738596,
+          45.520017
+        ]
+      },
+      {
+        zip: "97227",
+        lat: 45.544363,
+        lon: -122.677155,
+        bbox: [
+          -122.698373,
+          45.527626,
+          -122.664135,
+          45.556097
+        ]
+      },
+      {
+        zip: "97229",
+        lat: 45.550343,
+        lon: -122.810247,
+        bbox: [
+          -122.899516,
+          45.517415,
+          -122.739273,
+          45.589892
+        ]
+      },
+      {
+        zip: "97230",
+        lat: 45.558237,
+        lon: -122.505996,
+        bbox: [
+          -122.586726,
+          45.521851,
+          -122.416929,
+          45.60474
+        ]
+      },
+      {
+        zip: "97231",
+        lat: 45.681942,
+        lon: -122.826927,
+        bbox: [
+          -122.919769,
+          45.56667,
+          -122.760108,
+          45.858097
+        ]
+      },
+      {
+        zip: "97232",
+        lat: 45.529235,
+        lon: -122.643783,
+        bbox: [
+          -122.669003,
+          45.522739,
+          -122.618247,
+          45.535919
+        ]
+      },
+      {
+        zip: "97233",
+        lat: 45.513957,
+        lon: -122.498901,
+        bbox: [
+          -122.540027,
+          45.504053,
+          -122.453655,
+          45.523853
+        ]
+      },
+      {
+        zip: "97236",
+        lat: 45.484744,
+        lon: -122.510509,
+        bbox: [
+          -122.539442,
+          45.460627,
+          -122.475555,
+          45.508732
+        ]
+      },
+      {
+        zip: "97239",
+        lat: 45.488936,
+        lon: -122.690457,
+        bbox: [
+          -122.713846,
+          45.472726,
+          -122.665103,
+          45.503944
+        ]
+      },
+      {
+        zip: "97258",
+        lat: 45.513258,
+        lon: -122.675435,
+        bbox: [
+          -122.67613,
+          45.512797,
+          -122.674718,
+          45.513729
+        ]
+      },
+      {
+        zip: "97266",
+        lat: 45.482672,
+        lon: -122.558404,
+        bbox: [
+          -122.582285,
+          45.461045,
+          -122.535749,
+          45.50612
+        ]
+      },
+      {
+        zip: "97267",
+        lat: 45.407431,
+        lon: -122.614677,
+        bbox: [
+          -122.657716,
+          45.378449,
+          -122.572449,
+          45.424389
+        ]
+      }
+    ],
+    leads: {
+      visible: 23,
+      new30: 22,
+      asOf: "2026-10-27"
+    }
+  },
+  {
+    id: "tn-memphis",
+    name: "Memphis",
+    market: "Shelby County",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    bbox: [
+      -90.364708,
+      34.960964,
+      -89.578559,
+      35.442707
+    ],
+    territories: [
+      {
+        id: "tn-memphis--memphis",
+        name: "Memphis",
+        zips: [
+          "38016",
+          "38103",
+          "38104",
+          "38105",
+          "38106",
+          "38107",
+          "38108",
+          "38109",
+          "38111",
+          "38112",
+          "38113",
+          "38114",
+          "38115",
+          "38116",
+          "38117",
+          "38118",
+          "38122",
+          "38126",
+          "38127",
+          "38128",
+          "38131",
+          "38132",
+          "38141",
+          "38152"
+        ],
+        bbox: [
+          -90.226875,
+          34.972606,
+          -89.660101,
+          35.285547
+        ]
+      },
+      {
+        id: "tn-memphis--germantown",
+        name: "Germantown",
+        zips: [
+          "38018",
+          "38119",
+          "38120",
+          "38125",
+          "38138",
+          "38139"
+        ],
+        bbox: [
+          -89.854393,
+          35.021277,
+          -89.726483,
+          35.128401
+        ]
+      },
+      {
+        id: "tn-memphis--collierville",
+        name: "Collierville",
+        zips: [
+          "38017"
+        ],
+        bbox: [
+          -89.769181,
+          34.985373,
+          -89.631383,
+          35.120163
+        ]
+      },
+      {
+        id: "tn-memphis--bartlett",
+        name: "Bartlett",
+        zips: [
+          "38002",
+          "38029",
+          "38053",
+          "38133",
+          "38134",
+          "38135"
+        ],
+        bbox: [
+          -89.901005,
+          35.17985,
+          -89.730788,
+          35.287469
+        ]
+      },
+      {
+        id: "tn-memphis--surrounding-zips",
+        name: "Surrounding ZIPs",
+        zips: [
+          "38054"
+        ],
+        bbox: [
+          -89.8836,
+          35.3291,
+          -89.8644,
+          35.3437
+        ]
+      }
+    ],
+    zipPoints: [
+      {
+        zip: "38002",
+        lat: 35.288552,
+        lon: -89.709252,
+        bbox: [
+          -89.889266,
+          35.188936,
+          -89.561283,
+          35.388882
+        ]
+      },
+      {
+        zip: "38016",
+        lat: 35.179585,
+        lon: -89.760401,
+        bbox: [
+          -89.835306,
+          35.153893,
+          -89.695685,
+          35.205846
+        ]
+      },
+      {
+        zip: "38017",
+        lat: 35.067147,
+        lon: -89.65355,
+        bbox: [
+          -89.759659,
+          34.994746,
+          -89.554351,
+          35.17908
+        ]
+      },
+      {
+        zip: "38018",
+        lat: 35.137824,
+        lon: -89.766497,
+        bbox: [
+          -89.837121,
+          35.103028,
+          -89.708276,
+          35.172422
+        ]
+      },
+      {
+        zip: "38029",
+        lat: 35.242097,
+        lon: -89.823522,
+        bbox: [
+          -89.826139,
+          35.236537,
+          -89.819049,
+          35.246866
+        ]
+      },
+      {
+        zip: "38053",
+        lat: 35.335869,
+        lon: -89.950024,
+        bbox: [
+          -90.168953,
+          35.210761,
+          -89.699911,
+          35.438228
+        ]
+      },
+      {
+        zip: "38054",
+        lat: 35.335804,
+        lon: -89.874415,
+        bbox: [
+          -89.8804,
+          35.3323,
+          -89.8676,
+          35.3405
+        ]
+      },
+      {
+        zip: "38103",
+        lat: 35.15303,
+        lon: -90.055364,
+        bbox: [
+          -90.076376,
+          35.12481,
+          -90.027612,
+          35.185085
+        ]
+      },
+      {
+        zip: "38104",
+        lat: 35.132559,
+        lon: -90.004289,
+        bbox: [
+          -90.033072,
+          35.115873,
+          -89.970114,
+          35.156104
+        ]
+      },
+      {
+        zip: "38105",
+        lat: 35.151167,
+        lon: -90.035447,
+        bbox: [
+          -90.054895,
+          35.140695,
+          -90.018943,
+          35.163889
+        ]
+      },
+      {
+        zip: "38106",
+        lat: 35.10083,
+        lon: -90.037804,
+        bbox: [
+          -90.087428,
+          35.063247,
+          -89.999322,
+          35.128028
+        ]
+      },
+      {
+        zip: "38107",
+        lat: 35.170501,
+        lon: -90.02388,
+        bbox: [
+          -90.0572,
+          35.153886,
+          -89.98565,
+          35.193896
+        ]
+      },
+      {
+        zip: "38108",
+        lat: 35.176305,
+        lon: -89.963891,
+        bbox: [
+          -90.018039,
+          35.157894,
+          -89.898475,
+          35.191578
+        ]
+      },
+      {
+        zip: "38109",
+        lat: 35.03413,
+        lon: -90.135522,
+        bbox: [
+          -90.303051,
+          34.994667,
+          -90.035231,
+          35.110701
+        ]
+      },
+      {
+        zip: "38111",
+        lat: 35.110154,
+        lon: -89.944312,
+        bbox: [
+          -89.98035,
+          35.078243,
+          -89.915838,
+          35.142803
+        ]
+      },
+      {
+        zip: "38112",
+        lat: 35.147884,
+        lon: -89.976555,
+        bbox: [
+          -90.01267,
+          35.125782,
+          -89.951008,
+          35.168416
+        ]
+      },
+      {
+        zip: "38113",
+        lat: 35.101746,
+        lon: -90.131795,
+        bbox: [
+          -90.181528,
+          35.072428,
+          -90.083599,
+          35.131519
+        ]
+      },
+      {
+        zip: "38114",
+        lat: 35.09648,
+        lon: -89.985957,
+        bbox: [
+          -90.015968,
+          35.073763,
+          -89.955955,
+          35.124119
+        ]
+      },
+      {
+        zip: "38115",
+        lat: 35.054978,
+        lon: -89.863627,
+        bbox: [
+          -89.906978,
+          35.034351,
+          -89.828467,
+          35.083347
+        ]
+      },
+      {
+        zip: "38116",
+        lat: 35.032238,
+        lon: -90.010043,
+        bbox: [
+          -90.052437,
+          34.994949,
+          -89.967056,
+          35.078121
+        ]
+      },
+      {
+        zip: "38117",
+        lat: 35.115008,
+        lon: -89.905517,
+        bbox: [
+          -89.930575,
+          35.077793,
+          -89.884368,
+          35.14854
+        ]
+      },
+      {
+        zip: "38118",
+        lat: 35.036713,
+        lon: -89.930205,
+        bbox: [
+          -89.990681,
+          34.994259,
+          -89.865146,
+          35.082136
+        ]
+      },
+      {
+        zip: "38119",
+        lat: 35.079867,
+        lon: -89.845909,
+        bbox: [
+          -89.893183,
+          35.048641,
+          -89.79316,
+          35.110364
+        ]
+      },
+      {
+        zip: "38120",
+        lat: 35.123447,
+        lon: -89.852311,
+        bbox: [
+          -89.888405,
+          35.098657,
+          -89.796971,
+          35.156279
+        ]
+      },
+      {
+        zip: "38122",
+        lat: 35.157102,
+        lon: -89.922444,
+        bbox: [
+          -89.956875,
+          35.139211,
+          -89.87942,
+          35.175808
+        ]
+      },
+      {
+        zip: "38125",
+        lat: 35.025423,
+        lon: -89.789337,
+        bbox: [
+          -89.831252,
+          34.994315,
+          -89.739896,
+          35.063805
+        ]
+      },
+      {
+        zip: "38126",
+        lat: 35.126977,
+        lon: -90.043696,
+        bbox: [
+          -90.059082,
+          35.11587,
+          -90.030743,
+          35.137665
+        ]
+      },
+      {
+        zip: "38127",
+        lat: 35.237983,
+        lon: -90.017539,
+        bbox: [
+          -90.071744,
+          35.178953,
+          -89.962801,
+          35.301091
+        ]
+      },
+      {
+        zip: "38128",
+        lat: 35.226201,
+        lon: -89.926136,
+        bbox: [
+          -89.968828,
+          35.17291,
+          -89.877613,
+          35.275162
+        ]
+      },
+      {
+        zip: "38131",
+        lat: 35.066198,
+        lon: -89.992631,
+        bbox: [
+          -89.995956,
+          35.060579,
+          -89.987589,
+          35.072103
+        ]
+      },
+      {
+        zip: "38132",
+        lat: 35.070633,
+        lon: -90.000393,
+        bbox: [
+          -90.022572,
+          35.060435,
+          -89.985479,
+          35.076326
+        ]
+      },
+      {
+        zip: "38133",
+        lat: 35.212941,
+        lon: -89.794711,
+        bbox: [
+          -89.84488,
+          35.175116,
+          -89.742715,
+          35.243306
+        ]
+      },
+      {
+        zip: "38134",
+        lat: 35.176775,
+        lon: -89.859905,
+        bbox: [
+          -89.898562,
+          35.131879,
+          -89.796042,
+          35.221322
+        ]
+      },
+      {
+        zip: "38135",
+        lat: 35.238774,
+        lon: -89.849746,
+        bbox: [
+          -89.897682,
+          35.205482,
+          -89.793228,
+          35.276698
+        ]
+      },
+      {
+        zip: "38138",
+        lat: 35.084772,
+        lon: -89.799261,
+        bbox: [
+          -89.845639,
+          35.047213,
+          -89.737599,
+          35.121127
+        ]
+      },
+      {
+        zip: "38139",
+        lat: 35.086132,
+        lon: -89.755771,
+        bbox: [
+          -89.790935,
+          35.047123,
+          -89.729541,
+          35.110867
+        ]
+      },
+      {
+        zip: "38141",
+        lat: 35.01603,
+        lon: -89.854765,
+        bbox: [
+          -89.886162,
+          34.994188,
+          -89.822256,
+          35.035031
+        ]
+      },
+      {
+        zip: "38152",
+        lat: 35.118273,
+        lon: -89.93745,
+        bbox: [
+          -89.940768,
+          35.116337,
+          -89.933771,
+          35.120642
+        ]
+      }
+    ],
+    leads: {
+      visible: 23,
+      new30: 23,
+      asOf: "2026-10-27"
+    }
+  },
+  {
+    id: "sc-charleston",
+    name: "Charleston",
+    market: "Charleston / Berkeley / Dorchester",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    bbox: [
+      -80.917575,
+      32.400596,
+      -79.096271,
+      33.589141
+    ],
+    territories: [
+      {
+        id: "sc-charleston--charleston",
+        name: "Charleston",
+        zips: [
+          "29401",
+          "29403",
+          "29405",
+          "29407",
+          "29409",
+          "29412",
+          "29424",
+          "29425",
+          "29449",
+          "29450",
+          "29455",
+          "29470"
+        ],
+        bbox: [
+          -80.217003,
+          32.645667,
+          -79.765795,
+          32.9978
+        ]
+      },
+      {
+        id: "sc-charleston--north-charleston",
+        name: "North Charleston",
+        zips: [
+          "29404",
+          "29406",
+          "29410",
+          "29414",
+          "29418",
+          "29420",
+          "29445"
+        ],
+        bbox: [
+          -80.275241,
+          32.813403,
+          -79.904133,
+          33.013129
+        ]
+      },
+      {
+        id: "sc-charleston--mount-pleasant",
+        name: "Mount Pleasant",
+        zips: [
+          "29429",
+          "29464",
+          "29466",
+          "29482",
+          "29492"
+        ],
+        bbox: [
+          -79.932284,
+          32.752329,
+          -79.68948,
+          32.944582
+        ]
+      },
+      {
+        id: "sc-charleston--summerville",
+        name: "Summerville",
+        zips: [
+          "29456",
+          "29483",
+          "29485",
+          "29486"
+        ],
+        bbox: [
+          -80.256978,
+          32.873875,
+          -80.115023,
+          33.104898
+        ]
+      },
+      {
+        id: "sc-charleston--surrounding-zips",
+        name: "Surrounding ZIPs",
+        zips: [
+          "29426",
+          "29431",
+          "29434",
+          "29436",
+          "29437",
+          "29438",
+          "29439",
+          "29448",
+          "29451",
+          "29453",
+          "29458",
+          "29461",
+          "29468",
+          "29469",
+          "29471",
+          "29472",
+          "29477",
+          "29479",
+          "29487"
+        ],
+        bbox: [
+          -80.872108,
+          32.35022,
+          -79.149392,
+          33.59258
+        ]
+      }
+    ],
+    zipPoints: [
+      {
+        zip: "29401",
+        lat: 32.777531,
+        lon: -79.931885,
+        bbox: [
+          -79.96031,
+          32.762996,
+          -79.913914,
+          32.797272
+        ]
+      },
+      {
+        zip: "29403",
+        lat: 32.803452,
+        lon: -79.945321,
+        bbox: [
+          -79.972323,
+          32.781951,
+          -79.913201,
+          32.827609
+        ]
+      },
+      {
+        zip: "29404",
+        lat: 32.897841,
+        lon: -80.052445,
+        bbox: [
+          -80.084763,
+          32.876145,
+          -80.023317,
+          32.919847
+        ]
+      },
+      {
+        zip: "29405",
+        lat: 32.851764,
+        lon: -79.978225,
+        bbox: [
+          -80.05027,
+          32.802751,
+          -79.911304,
+          32.89435
+        ]
+      },
+      {
+        zip: "29406",
+        lat: 32.933971,
+        lon: -80.030705,
+        bbox: [
+          -80.086981,
+          32.865393,
+          -79.948219,
+          32.999355
+        ]
+      },
+      {
+        zip: "29407",
+        lat: 32.79897,
+        lon: -79.99874,
+        bbox: [
+          -80.037952,
+          32.765807,
+          -79.949475,
+          32.83675
+        ]
+      },
+      {
+        zip: "29409",
+        lat: 32.796655,
+        lon: -79.960706,
+        bbox: [
+          -79.964547,
+          32.792938,
+          -79.955869,
+          32.800724
+        ]
+      },
+      {
+        zip: "29410",
+        lat: 32.932635,
+        lon: -80.005623,
+        bbox: [
+          -80.042437,
+          32.899881,
+          -79.957068,
+          32.978996
+        ]
+      },
+      {
+        zip: "29412",
+        lat: 32.711058,
+        lon: -79.950006,
+        bbox: [
+          -80.017476,
+          32.62518,
+          -79.869274,
+          32.773664
+        ]
+      },
+      {
+        zip: "29414",
+        lat: 32.844802,
+        lon: -80.107459,
+        bbox: [
+          -80.207517,
+          32.770656,
+          -80.02432,
+          32.910385
+        ]
+      },
+      {
+        zip: "29418",
+        lat: 32.889039,
+        lon: -80.064426,
+        bbox: [
+          -80.126543,
+          32.84749,
+          -79.998728,
+          32.931375
+        ]
+      },
+      {
+        zip: "29420",
+        lat: 32.932023,
+        lon: -80.099397,
+        bbox: [
+          -80.149059,
+          32.900432,
+          -80.047392,
+          32.96202
+        ]
+      },
+      {
+        zip: "29424",
+        lat: 32.784887,
+        lon: -79.937725,
+        bbox: [
+          -79.9398,
+          32.781575,
+          -79.93533,
+          32.787535
+        ]
+      },
+      {
+        zip: "29425",
+        lat: 32.78527,
+        lon: -79.948391,
+        bbox: [
+          -79.951746,
+          32.782697,
+          -79.945566,
+          32.787454
+        ]
+      },
+      {
+        zip: "29426",
+        lat: 32.792701,
+        lon: -80.37022,
+        bbox: [
+          -80.4536,
+          32.6785,
+          -80.2737,
+          32.9131
+        ]
+      },
+      {
+        zip: "29429",
+        lat: 32.987015,
+        lon: -79.680072,
+        bbox: [
+          -79.802178,
+          32.854923,
+          -79.543839,
+          33.138446
+        ]
+      },
+      {
+        zip: "29431",
+        lat: 33.277089,
+        lon: -79.876992,
+        bbox: [
+          -80.039,
+          33.1924,
+          -79.7337,
+          33.3611
+        ]
+      },
+      {
+        zip: "29434",
+        lat: 33.14025,
+        lon: -79.84534,
+        bbox: [
+          -79.9293,
+          33.0618,
+          -79.7633,
+          33.22
+        ]
+      },
+      {
+        zip: "29436",
+        lat: 33.316549,
+        lon: -80.184625,
+        bbox: [
+          -80.3051,
+          33.1882,
+          -80.0383,
+          33.4479
+        ]
+      },
+      {
+        zip: "29437",
+        lat: 33.13671,
+        lon: -80.423235,
+        bbox: [
+          -80.523,
+          33.0465,
+          -80.2962,
+          33.2328
+        ]
+      },
+      {
+        zip: "29438",
+        lat: 32.565715,
+        lon: -80.319878,
+        bbox: [
+          -80.4277,
+          32.4359,
+          -80.1902,
+          32.6576
+        ]
+      },
+      {
+        zip: "29439",
+        lat: 32.665544,
+        lon: -79.929361,
+        bbox: [
+          -79.976,
+          32.6383,
+          -79.8855,
+          32.6977
+        ]
+      },
+      {
+        zip: "29445",
+        lat: 32.997568,
+        lon: -79.987592,
+        bbox: [
+          -80.088587,
+          32.90811,
+          -79.90038,
+          33.068737
+        ]
+      },
+      {
+        zip: "29448",
+        lat: 33.240621,
+        lon: -80.446347,
+        bbox: [
+          -80.5516,
+          33.1524,
+          -80.3324,
+          33.3345
+        ]
+      },
+      {
+        zip: "29449",
+        lat: 32.701846,
+        lon: -80.280424,
+        bbox: [
+          -80.421772,
+          32.622312,
+          -80.1202,
+          32.786565
+        ]
+      },
+      {
+        zip: "29450",
+        lat: 33.087278,
+        lon: -79.771687,
+        bbox: [
+          -79.93702,
+          32.956336,
+          -79.65944,
+          33.268268
+        ]
+      },
+      {
+        zip: "29451",
+        lat: 32.816655,
+        lon: -79.752089,
+        bbox: [
+          -79.8126,
+          32.7746,
+          -79.6982,
+          32.8534
+        ]
+      },
+      {
+        zip: "29453",
+        lat: 33.219856,
+        lon: -79.612654,
+        bbox: [
+          -79.7649,
+          33.0929,
+          -79.4466,
+          33.3223
+        ]
+      },
+      {
+        zip: "29455",
+        lat: 32.685807,
+        lon: -80.086091,
+        bbox: [
+          -80.206826,
+          32.558149,
+          -79.986997,
+          32.839135
+        ]
+      },
+      {
+        zip: "29456",
+        lat: 32.984338,
+        lon: -80.112109,
+        bbox: [
+          -80.162787,
+          32.9424,
+          -80.072482,
+          33.035702
+        ]
+      },
+      {
+        zip: "29458",
+        lat: 33.119261,
+        lon: -79.487243,
+        bbox: [
+          -79.6332,
+          33.0259,
+          -79.2682,
+          33.215
+        ]
+      },
+      {
+        zip: "29461",
+        lat: 33.170104,
+        lon: -80.007752,
+        bbox: [
+          -80.1753,
+          32.9679,
+          -79.8645,
+          33.303
+        ]
+      },
+      {
+        zip: "29464",
+        lat: 32.818652,
+        lon: -79.857105,
+        bbox: [
+          -79.915539,
+          32.765588,
+          -79.789495,
+          32.882389
+        ]
+      },
+      {
+        zip: "29466",
+        lat: 32.874912,
+        lon: -79.78784,
+        bbox: [
+          -79.849307,
+          32.807684,
+          -79.725458,
+          32.931323
+        ]
+      },
+      {
+        zip: "29468",
+        lat: 33.426218,
+        lon: -80.068566,
+        bbox: [
+          -80.209,
+          33.3035,
+          -79.9609,
+          33.5069
+        ]
+      },
+      {
+        zip: "29469",
+        lat: 33.243672,
+        lon: -80.131055,
+        bbox: [
+          -80.1784,
+          33.2025,
+          -80.0262,
+          33.2838
+        ]
+      },
+      {
+        zip: "29470",
+        lat: 32.819035,
+        lon: -80.238537,
+        bbox: [
+          -80.325673,
+          32.75296,
+          -80.130355,
+          32.902247
+        ]
+      },
+      {
+        zip: "29471",
+        lat: 33.18711,
+        lon: -80.669545,
+        bbox: [
+          -80.7533,
+          33.0902,
+          -80.6028,
+          33.2533
+        ]
+      },
+      {
+        zip: "29472",
+        lat: 33.053704,
+        lon: -80.319329,
+        bbox: [
+          -80.4432,
+          32.8585,
+          -80.1814,
+          33.2595
+        ]
+      },
+      {
+        zip: "29477",
+        lat: 33.166245,
+        lon: -80.57176,
+        bbox: [
+          -80.6589,
+          33.0573,
+          -80.4902,
+          33.2954
+        ]
+      },
+      {
+        zip: "29479",
+        lat: 33.380785,
+        lon: -79.894953,
+        bbox: [
+          -80.0208,
+          33.2889,
+          -79.7412,
+          33.4944
+        ]
+      },
+      {
+        zip: "29482",
+        lat: 32.767994,
+        lon: -79.836329,
+        bbox: [
+          -79.867183,
+          32.75318,
+          -79.807837,
+          32.787072
+        ]
+      },
+      {
+        zip: "29483",
+        lat: 33.031273,
+        lon: -80.232066,
+        bbox: [
+          -80.301766,
+          32.966332,
+          -80.128328,
+          33.09853
+        ]
+      },
+      {
+        zip: "29485",
+        lat: 32.943971,
+        lon: -80.193655,
+        bbox: [
+          -80.278502,
+          32.868243,
+          -80.112576,
+          33.021487
+        ]
+      },
+      {
+        zip: "29486",
+        lat: 33.107406,
+        lon: -80.145767,
+        bbox: [
+          -80.239546,
+          33.018596,
+          -80.040698,
+          33.228457
+        ]
+      },
+      {
+        zip: "29487",
+        lat: 32.656858,
+        lon: -80.184823,
+        bbox: [
+          -80.2712,
+          32.5794,
+          -80.0755,
+          32.7178
+        ]
+      },
+      {
+        zip: "29492",
+        lat: 32.916635,
+        lon: -79.878099,
+        bbox: [
+          -79.964303,
+          32.818777,
+          -79.763445,
+          32.993837
+        ]
+      }
+    ],
+    leads: {
+      visible: 11,
+      new30: 11,
+      asOf: "2026-10-27"
+    }
+  },
+  {
+    id: "wi-milwaukee",
+    name: "Milwaukee",
+    market: "Milwaukee / Waukesha",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    bbox: [
+      -88.660106,
+      42.813584,
+      -86.95159,
+      43.224379
+    ],
+    territories: [
+      {
+        id: "wi-milwaukee--milwaukee",
+        name: "Milwaukee",
+        zips: [
+          "53110",
+          "53154",
+          "53202",
+          "53203",
+          "53204",
+          "53205",
+          "53206",
+          "53207",
+          "53208",
+          "53209",
+          "53210",
+          "53211",
+          "53212",
+          "53215",
+          "53216",
+          "53217",
+          "53218",
+          "53220",
+          "53221",
+          "53223",
+          "53224",
+          "53233",
+          "53235",
+          "53295"
+        ],
+        bbox: [
+          -88.087585,
+          42.898907,
+          -87.847231,
+          43.216688
+        ]
+      },
+      {
+        id: "wi-milwaukee--wauwatosa",
+        name: "Wauwatosa",
+        zips: [
+          "53007",
+          "53213",
+          "53222",
+          "53225",
+          "53226"
+        ],
+        bbox: [
+          -88.073634,
+          43.025,
+          -87.977339,
+          43.110333
+        ]
+      },
+      {
+        id: "wi-milwaukee--west-allis",
+        name: "West Allis",
+        zips: [
+          "53151",
+          "53214",
+          "53219",
+          "53227",
+          "53228"
+        ],
+        bbox: [
+          -88.076053,
+          42.972931,
+          -87.96827,
+          43.035316
+        ]
+      },
+      {
+        id: "wi-milwaukee--waukesha",
+        name: "Waukesha",
+        zips: [
+          "53072",
+          "53146",
+          "53186",
+          "53188",
+          "53189"
+        ],
+        bbox: [
+          -88.315483,
+          42.928135,
+          -88.163229,
+          43.06939
+        ]
+      },
+      {
+        id: "wi-milwaukee--brookfield",
+        name: "Brookfield",
+        zips: [
+          "53005",
+          "53045",
+          "53051",
+          "53122"
+        ],
+        bbox: [
+          -88.195463,
+          43.009183,
+          -88.056565,
+          43.113462
+        ]
+      },
+      {
+        id: "wi-milwaukee--surrounding-zips",
+        name: "Surrounding ZIPs",
+        zips: [
+          "53018",
+          "53029",
+          "53046",
+          "53058",
+          "53066",
+          "53069",
+          "53089",
+          "53103",
+          "53118",
+          "53119",
+          "53127",
+          "53129",
+          "53130",
+          "53132",
+          "53149",
+          "53150",
+          "53153",
+          "53172",
+          "53183"
+        ],
+        bbox: [
+          -88.688156,
+          42.76916,
+          -87.770944,
+          43.29754
+        ]
+      }
+    ],
+    zipPoints: [
+      {
+        zip: "53005",
+        lat: 43.062511,
+        lon: -88.099186,
+        bbox: [
+          -88.129917,
+          43.016375,
+          -88.066144,
+          43.104711
+        ]
+      },
+      {
+        zip: "53007",
+        lat: 43.108253,
+        lon: -88.07115,
+        bbox: [
+          -88.077457,
+          43.096426,
+          -88.065576,
+          43.119174
+        ]
+      },
+      {
+        zip: "53018",
+        lat: 43.048032,
+        lon: -88.392802,
+        bbox: [
+          -88.4287,
+          43.0108,
+          -88.3495,
+          43.0968
+        ]
+      },
+      {
+        zip: "53029",
+        lat: 43.143793,
+        lon: -88.346271,
+        bbox: [
+          -88.4061,
+          43.0617,
+          -88.262,
+          43.2132
+        ]
+      },
+      {
+        zip: "53045",
+        lat: 43.060985,
+        lon: -88.151445,
+        bbox: [
+          -88.18589,
+          43.016946,
+          -88.125549,
+          43.105143
+        ]
+      },
+      {
+        zip: "53046",
+        lat: 43.152145,
+        lon: -88.160478,
+        bbox: [
+          -88.1843,
+          43.1397,
+          -88.1437,
+          43.1682
+        ]
+      },
+      {
+        zip: "53051",
+        lat: 43.149026,
+        lon: -88.123471,
+        bbox: [
+          -88.197529,
+          43.104565,
+          -88.063353,
+          43.192649
+        ]
+      },
+      {
+        zip: "53058",
+        lat: 43.109976,
+        lon: -88.406224,
+        bbox: [
+          -88.4285,
+          43.076,
+          -88.3851,
+          43.1534
+        ]
+      },
+      {
+        zip: "53066",
+        lat: 43.114472,
+        lon: -88.490687,
+        bbox: [
+          -88.6249,
+          42.9785,
+          -88.399,
+          43.2611
+        ]
+      },
+      {
+        zip: "53069",
+        lat: 43.113092,
+        lon: -88.430954,
+        bbox: [
+          -88.4435,
+          43.1058,
+          -88.4212,
+          43.1207
+        ]
+      },
+      {
+        zip: "53072",
+        lat: 43.079874,
+        lon: -88.266427,
+        bbox: [
+          -88.364175,
+          43.039379,
+          -88.155859,
+          43.119636
+        ]
+      },
+      {
+        zip: "53089",
+        lat: 43.146458,
+        lon: -88.23595,
+        bbox: [
+          -88.3081,
+          43.1047,
+          -88.1828,
+          43.1926
+        ]
+      },
+      {
+        zip: "53103",
+        lat: 42.881786,
+        lon: -88.215412,
+        bbox: [
+          -88.2531,
+          42.8427,
+          -88.1881,
+          42.929
+        ]
+      },
+      {
+        zip: "53110",
+        lat: 42.946918,
+        lon: -87.861049,
+        bbox: [
+          -87.887676,
+          42.930013,
+          -87.838157,
+          42.966471
+        ]
+      },
+      {
+        zip: "53118",
+        lat: 42.972508,
+        lon: -88.488611,
+        bbox: [
+          -88.57,
+          42.9224,
+          -88.384,
+          43.033
+        ]
+      },
+      {
+        zip: "53119",
+        lat: 42.883548,
+        lon: -88.48619,
+        bbox: [
+          -88.5763,
+          42.8222,
+          -88.4055,
+          42.9429
+        ]
+      },
+      {
+        zip: "53122",
+        lat: 43.048092,
+        lon: -88.086779,
+        bbox: [
+          -88.10947,
+          43.035807,
+          -88.066834,
+          43.060519
+        ]
+      },
+      {
+        zip: "53127",
+        lat: 42.959876,
+        lon: -88.377747,
+        bbox: [
+          -88.3878,
+          42.9458,
+          -88.3639,
+          42.9701
+        ]
+      },
+      {
+        zip: "53129",
+        lat: 42.937963,
+        lon: -88.000048,
+        bbox: [
+          -88.029,
+          42.9219,
+          -87.9666,
+          42.9541
+        ]
+      },
+      {
+        zip: "53130",
+        lat: 42.940919,
+        lon: -88.049053,
+        bbox: [
+          -88.0695,
+          42.9284,
+          -88.0258,
+          42.9534
+        ]
+      },
+      {
+        zip: "53132",
+        lat: 42.885876,
+        lon: -88.010639,
+        bbox: [
+          -88.0699,
+          42.8433,
+          -87.9494,
+          42.9312
+        ]
+      },
+      {
+        zip: "53146",
+        lat: 42.971764,
+        lon: -88.158885,
+        bbox: [
+          -88.188994,
+          42.922858,
+          -88.126995,
+          43.017335
+        ]
+      },
+      {
+        zip: "53149",
+        lat: 42.874353,
+        lon: -88.340745,
+        bbox: [
+          -88.4491,
+          42.8056,
+          -88.2166,
+          42.9579
+        ]
+      },
+      {
+        zip: "53150",
+        lat: 42.88449,
+        lon: -88.128223,
+        bbox: [
+          -88.199,
+          42.822,
+          -88.0694,
+          42.9372
+        ]
+      },
+      {
+        zip: "53151",
+        lat: 42.974688,
+        lon: -88.098489,
+        bbox: [
+          -88.133275,
+          42.92987,
+          -88.067252,
+          43.016959
+        ]
+      },
+      {
+        zip: "53153",
+        lat: 42.940565,
+        lon: -88.402386,
+        bbox: [
+          -88.4396,
+          42.9237,
+          -88.3601,
+          42.9642
+        ]
+      },
+      {
+        zip: "53154",
+        lat: 42.879727,
+        lon: -87.898168,
+        bbox: [
+          -87.951972,
+          42.842117,
+          -87.819554,
+          42.930372
+        ]
+      },
+      {
+        zip: "53172",
+        lat: 42.911867,
+        lon: -87.859401,
+        bbox: [
+          -87.8821,
+          42.8932,
+          -87.8342,
+          42.9302
+        ]
+      },
+      {
+        zip: "53183",
+        lat: 43.004462,
+        lon: -88.373886,
+        bbox: [
+          -88.4029,
+          42.9847,
+          -88.3396,
+          43.0249
+        ]
+      },
+      {
+        zip: "53186",
+        lat: 43.023055,
+        lon: -88.203203,
+        bbox: [
+          -88.249756,
+          42.986253,
+          -88.166406,
+          43.075274
+        ]
+      },
+      {
+        zip: "53188",
+        lat: 43.021037,
+        lon: -88.292672,
+        bbox: [
+          -88.383935,
+          42.987971,
+          -88.205823,
+          43.068489
+        ]
+      },
+      {
+        zip: "53189",
+        lat: 42.952181,
+        lon: -88.280696,
+        bbox: [
+          -88.405434,
+          42.892262,
+          -88.187258,
+          43.003078
+        ]
+      },
+      {
+        zip: "53202",
+        lat: 43.044006,
+        lon: -87.894819,
+        bbox: [
+          -87.913477,
+          43.024985,
+          -87.872693,
+          43.061557
+        ]
+      },
+      {
+        zip: "53203",
+        lat: 43.038274,
+        lon: -87.915958,
+        bbox: [
+          -87.922995,
+          43.02953,
+          -87.909947,
+          43.047112
+        ]
+      },
+      {
+        zip: "53204",
+        lat: 43.018091,
+        lon: -87.925522,
+        bbox: [
+          -87.947874,
+          43.006355,
+          -87.902376,
+          43.032941
+        ]
+      },
+      {
+        zip: "53205",
+        lat: 43.053576,
+        lon: -87.933531,
+        bbox: [
+          -87.947762,
+          43.045705,
+          -87.918529,
+          43.06395
+        ]
+      },
+      {
+        zip: "53206",
+        lat: 43.07523,
+        lon: -87.933521,
+        bbox: [
+          -87.947511,
+          43.05984,
+          -87.919581,
+          43.090272
+        ]
+      },
+      {
+        zip: "53207",
+        lat: 42.976108,
+        lon: -87.898606,
+        bbox: [
+          -87.923925,
+          42.922688,
+          -87.853251,
+          43.025621
+        ]
+      },
+      {
+        zip: "53208",
+        lat: 43.045563,
+        lon: -87.96559,
+        bbox: [
+          -87.988575,
+          43.02445,
+          -87.946295,
+          43.062451
+        ]
+      },
+      {
+        zip: "53209",
+        lat: 43.1287,
+        lon: -87.947183,
+        bbox: [
+          -87.983545,
+          43.08932,
+          -87.915,
+          43.192434
+        ]
+      },
+      {
+        zip: "53210",
+        lat: 43.068886,
+        lon: -87.973815,
+        bbox: [
+          -88.007444,
+          43.060605,
+          -87.946087,
+          43.076185
+        ]
+      },
+      {
+        zip: "53211",
+        lat: 43.083444,
+        lon: -87.882984,
+        bbox: [
+          -87.91696,
+          43.057805,
+          -87.858543,
+          43.104683
+        ]
+      },
+      {
+        zip: "53212",
+        lat: 43.074683,
+        lon: -87.90845,
+        bbox: [
+          -87.922071,
+          43.045699,
+          -87.892183,
+          43.103348
+        ]
+      },
+      {
+        zip: "53213",
+        lat: 43.0488,
+        lon: -88.001825,
+        bbox: [
+          -88.020696,
+          43.030301,
+          -87.981086,
+          43.068046
+        ]
+      },
+      {
+        zip: "53214",
+        lat: 43.020589,
+        lon: -88.016462,
+        bbox: [
+          -88.067462,
+          43.008797,
+          -87.957693,
+          43.036684
+        ]
+      },
+      {
+        zip: "53215",
+        lat: 42.999334,
+        lon: -87.946199,
+        bbox: [
+          -87.977567,
+          42.981049,
+          -87.918195,
+          43.028359
+        ]
+      },
+      {
+        zip: "53216",
+        lat: 43.086333,
+        lon: -87.976321,
+        bbox: [
+          -88.007365,
+          43.075189,
+          -87.94619,
+          43.100854
+        ]
+      },
+      {
+        zip: "53217",
+        lat: 43.155992,
+        lon: -87.912683,
+        bbox: [
+          -87.962982,
+          43.09902,
+          -87.870536,
+          43.197684
+        ]
+      },
+      {
+        zip: "53218",
+        lat: 43.114691,
+        lon: -87.992996,
+        bbox: [
+          -88.017649,
+          43.096062,
+          -87.965978,
+          43.135163
+        ]
+      },
+      {
+        zip: "53219",
+        lat: 42.995409,
+        lon: -87.99164,
+        bbox: [
+          -88.01759,
+          42.981014,
+          -87.958366,
+          43.01088
+        ]
+      },
+      {
+        zip: "53220",
+        lat: 42.965172,
+        lon: -87.991328,
+        bbox: [
+          -88.018269,
+          42.938125,
+          -87.966229,
+          42.981645
+        ]
+      },
+      {
+        zip: "53221",
+        lat: 42.954452,
+        lon: -87.943695,
+        bbox: [
+          -87.969655,
+          42.920823,
+          -87.91789,
+          42.983826
+        ]
+      },
+      {
+        zip: "53222",
+        lat: 43.08209,
+        lon: -88.034983,
+        bbox: [
+          -88.066725,
+          43.067151,
+          -88.005786,
+          43.098918
+        ]
+      },
+      {
+        zip: "53223",
+        lat: 43.163053,
+        lon: -87.98994,
+        bbox: [
+          -88.024366,
+          43.133908,
+          -87.963542,
+          43.192581
+        ]
+      },
+      {
+        zip: "53224",
+        lat: 43.163572,
+        lon: -88.038937,
+        bbox: [
+          -88.065085,
+          43.133541,
+          -88.003814,
+          43.192581
+        ]
+      },
+      {
+        zip: "53225",
+        lat: 43.11449,
+        lon: -88.041957,
+        bbox: [
+          -88.071009,
+          43.088975,
+          -88.012062,
+          43.135621
+        ]
+      },
+      {
+        zip: "53226",
+        lat: 43.049741,
+        lon: -88.042062,
+        bbox: [
+          -88.066993,
+          43.026998,
+          -88.009203,
+          43.074985
+        ]
+      },
+      {
+        zip: "53227",
+        lat: 42.995645,
+        lon: -88.042599,
+        bbox: [
+          -88.069563,
+          42.980828,
+          -88.016227,
+          43.010067
+        ]
+      },
+      {
+        zip: "53228",
+        lat: 42.966796,
+        lon: -88.043299,
+        bbox: [
+          -88.06929,
+          42.948191,
+          -88.016792,
+          42.984484
+        ]
+      },
+      {
+        zip: "53233",
+        lat: 43.036914,
+        lon: -87.933508,
+        bbox: [
+          -87.947782,
+          43.025845,
+          -87.918186,
+          43.047221
+        ]
+      },
+      {
+        zip: "53235",
+        lat: 42.973075,
+        lon: -87.868736,
+        bbox: [
+          -87.894059,
+          42.959093,
+          -87.841527,
+          42.986725
+        ]
+      },
+      {
+        zip: "53295",
+        lat: 43.02227,
+        lon: -87.976618,
+        bbox: [
+          -87.982464,
+          43.018384,
+          -87.969891,
+          43.025465
+        ]
+      }
+    ],
+    leads: {
+      visible: 21,
+      new30: 21,
+      asOf: "2026-10-27"
+    }
+  },
+  {
+    id: "va-richmond",
+    name: "Richmond",
+    market: "Richmond / Henrico / Chesterfield",
+    status: "Expanding",
+    coverage: "Expanding coverage",
+    refresh: "Ongoing",
+    bbox: [
+      -77.934537,
+      37.177521,
+      -77.120867,
+      37.749884
+    ],
+    territories: [
+      {
+        id: "va-richmond--richmond",
+        name: "Richmond",
+        zips: [
+          "23113",
+          "23173",
+          "23219",
+          "23220",
+          "23221",
+          "23224",
+          "23225",
+          "23226",
+          "23228",
+          "23229",
+          "23230",
+          "23234",
+          "23235",
+          "23284",
+          "23298"
+        ],
+        bbox: [
+          -77.618426,
+          37.434052,
+          -77.36826,
+          37.615311
+        ]
+      },
+      {
+        id: "va-richmond--henrico-county",
+        name: "Henrico County",
+        zips: [
+          "23060",
+          "23075",
+          "23150",
+          "23222",
+          "23223",
+          "23227",
+          "23231",
+          "23233",
+          "23250",
+          "23294"
+        ],
+        bbox: [
+          -77.693672,
+          37.323277,
+          -77.138709,
+          37.739088
+        ]
+      },
+      {
+        id: "va-richmond--chesterfield-county",
+        name: "Chesterfield County",
+        zips: [
+          "23112",
+          "23114",
+          "23120",
+          "23236",
+          "23237"
+        ],
+        bbox: [
+          -77.929162,
+          37.189235,
+          -77.193427,
+          37.591745
+        ]
+      }
+    ],
+    zipPoints: [
+      {
+        zip: "23060",
+        lat: 37.659824,
+        lon: -77.534312,
+        bbox: [
+          -77.615789,
+          37.637668,
+          -77.450631,
+          37.682297
+        ]
+      },
+      {
+        zip: "23075",
+        lat: 37.549369,
+        lon: -77.315867,
+        bbox: [
+          -77.345135,
+          37.530274,
+          -77.270908,
+          37.569238
+        ]
+      },
+      {
+        zip: "23112",
+        lat: 37.437351,
+        lon: -77.663876,
+        bbox: [
+          -77.775482,
+          37.359035,
+          -77.581119,
+          37.506581
+        ]
+      },
+      {
+        zip: "23113",
+        lat: 37.539372,
+        lon: -77.680935,
+        bbox: [
+          -77.753688,
+          37.496876,
+          -77.592448,
+          37.589322
+        ]
+      },
+      {
+        zip: "23114",
+        lat: 37.483189,
+        lon: -77.660562,
+        bbox: [
+          -77.716726,
+          37.460484,
+          -77.601715,
+          37.509812
+        ]
+      },
+      {
+        zip: "23120",
+        lat: 37.408689,
+        lon: -77.784676,
+        bbox: [
+          -77.878422,
+          37.318278,
+          -77.685112,
+          37.493349
+        ]
+      },
+      {
+        zip: "23150",
+        lat: 37.507152,
+        lon: -77.253989,
+        bbox: [
+          -77.345338,
+          37.452634,
+          -77.176982,
+          37.551959
+        ]
+      },
+      {
+        zip: "23173",
+        lat: 37.576721,
+        lon: -77.540708,
+        bbox: [
+          -77.547469,
+          37.570748,
+          -77.534513,
+          37.582888
+        ]
+      },
+      {
+        zip: "23219",
+        lat: 37.540792,
+        lon: -77.434842,
+        bbox: [
+          -77.44955,
+          37.52839,
+          -77.422849,
+          37.555483
+        ]
+      },
+      {
+        zip: "23220",
+        lat: 37.549213,
+        lon: -77.460112,
+        bbox: [
+          -77.48388,
+          37.526671,
+          -77.432927,
+          37.575815
+        ]
+      },
+      {
+        zip: "23221",
+        lat: 37.553234,
+        lon: -77.490552,
+        bbox: [
+          -77.51634,
+          37.531755,
+          -77.471006,
+          37.572731
+        ]
+      },
+      {
+        zip: "23222",
+        lat: 37.582659,
+        lon: -77.418936,
+        bbox: [
+          -77.447854,
+          37.552008,
+          -77.382879,
+          37.612524
+        ]
+      },
+      {
+        zip: "23223",
+        lat: 37.555942,
+        lon: -77.379276,
+        bbox: [
+          -77.429903,
+          37.520362,
+          -77.324052,
+          37.595247
+        ]
+      },
+      {
+        zip: "23224",
+        lat: 37.498503,
+        lon: -77.465667,
+        bbox: [
+          -77.525168,
+          37.46192,
+          -77.41638,
+          37.532557
+        ]
+      },
+      {
+        zip: "23225",
+        lat: 37.518743,
+        lon: -77.510455,
+        bbox: [
+          -77.547237,
+          37.473128,
+          -77.44955,
+          37.559659
+        ]
+      },
+      {
+        zip: "23226",
+        lat: 37.577727,
+        lon: -77.519855,
+        bbox: [
+          -77.544161,
+          37.538884,
+          -77.493191,
+          37.612705
+        ]
+      },
+      {
+        zip: "23227",
+        lat: 37.614847,
+        lon: -77.442363,
+        bbox: [
+          -77.479415,
+          37.571478,
+          -77.404612,
+          37.657961
+        ]
+      },
+      {
+        zip: "23228",
+        lat: 37.625871,
+        lon: -77.491263,
+        bbox: [
+          -77.537178,
+          37.589202,
+          -77.457184,
+          37.659184
+        ]
+      },
+      {
+        zip: "23229",
+        lat: 37.587833,
+        lon: -77.569764,
+        bbox: [
+          -77.62178,
+          37.555544,
+          -77.531592,
+          37.632304
+        ]
+      },
+      {
+        zip: "23230",
+        lat: 37.586942,
+        lon: -77.491509,
+        bbox: [
+          -77.526362,
+          37.562505,
+          -77.462824,
+          37.610701
+        ]
+      },
+      {
+        zip: "23231",
+        lat: 37.442192,
+        lon: -77.319001,
+        bbox: [
+          -77.42901,
+          37.351954,
+          -77.170414,
+          37.536748
+        ]
+      },
+      {
+        zip: "23233",
+        lat: 37.644606,
+        lon: -77.628296,
+        bbox: [
+          -77.678814,
+          37.618348,
+          -77.56248,
+          37.685127
+        ]
+      },
+      {
+        zip: "23234",
+        lat: 37.452955,
+        lon: -77.467455,
+        bbox: [
+          -77.520755,
+          37.409328,
+          -77.417467,
+          37.498988
+        ]
+      },
+      {
+        zip: "23235",
+        lat: 37.513093,
+        lon: -77.564237,
+        bbox: [
+          -77.61615,
+          37.444344,
+          -77.522737,
+          37.560483
+        ]
+      },
+      {
+        zip: "23236",
+        lat: 37.474373,
+        lon: -77.586388,
+        bbox: [
+          -77.633388,
+          37.429003,
+          -77.54699,
+          37.50702
+        ]
+      },
+      {
+        zip: "23237",
+        lat: 37.401747,
+        lon: -77.454308,
+        bbox: [
+          -77.566724,
+          37.362655,
+          -77.383841,
+          37.43865
+        ]
+      },
+      {
+        zip: "23250",
+        lat: 37.505185,
+        lon: -77.321068,
+        bbox: [
+          -77.34026,
+          37.490708,
+          -77.299658,
+          37.520316
+        ]
+      },
+      {
+        zip: "23284",
+        lat: 37.547551,
+        lon: -77.452686,
+        bbox: [
+          -77.456398,
+          37.543511,
+          -77.446994,
+          37.554544
+        ]
+      },
+      {
+        zip: "23294",
+        lat: 37.630443,
+        lon: -77.542049,
+        bbox: [
+          -77.569293,
+          37.605741,
+          -77.516248,
+          37.649508
+        ]
+      },
+      {
+        zip: "23298",
+        lat: 37.541707,
+        lon: -77.42953,
+        bbox: [
+          -77.432921,
+          37.537546,
+          -77.426914,
+          37.546407
+        ]
+      }
+    ],
+    leads: {
+      visible: 17,
+      new30: 16,
+      asOf: "2026-10-27"
+    }
   }
 ];

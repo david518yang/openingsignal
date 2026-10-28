@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-10-23T17:25:35.137Z",
+  "generatedAt": "2026-10-27T18:07:37.470Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -8134,620 +8134,6 @@
         "35001"
       ]
     },
-    "az-phoenix--phoenix": {
-      "label": "Phoenix",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -112.324065,
-        33.29026,
-        -111.925521,
-        33.918391
-      ],
-      "mapboxBounds": [
-        [
-          -112.324065,
-          33.29026
-        ],
-        [
-          -111.925521,
-          33.918391
-        ]
-      ],
-      "geoids": [
-        "0455000"
-      ]
-    },
-    "az-phoenix--mesa": {
-      "label": "Mesa",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -111.89454,
-        33.277383,
-        -111.580646,
-        33.512301
-      ],
-      "mapboxBounds": [
-        [
-          -111.89454,
-          33.277383
-        ],
-        [
-          -111.580646,
-          33.512301
-        ]
-      ],
-      "geoids": [
-        "0446000"
-      ]
-    },
-    "az-phoenix--scottsdale": {
-      "label": "Scottsdale",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -111.960976,
-        33.447629,
-        -111.755884,
-        33.90052
-      ],
-      "mapboxBounds": [
-        [
-          -111.960976,
-          33.447629
-        ],
-        [
-          -111.755884,
-          33.90052
-        ]
-      ],
-      "geoids": [
-        "0465000"
-      ]
-    },
-    "az-phoenix--glendale": {
-      "label": "Glendale",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -112.461553,
-        33.50778,
-        -112.151552,
-        33.697919
-      ],
-      "mapboxBounds": [
-        [
-          -112.461553,
-          33.50778
-        ],
-        [
-          -112.151552,
-          33.697919
-        ]
-      ],
-      "geoids": [
-        "0427820"
-      ]
-    },
-    "az-phoenix--chandler": {
-      "label": "Chandler",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -111.972258,
-        33.203996,
-        -111.75539,
-        33.361329
-      ],
-      "mapboxBounds": [
-        [
-          -111.972258,
-          33.203996
-        ],
-        [
-          -111.75539,
-          33.361329
-        ]
-      ],
-      "geoids": [
-        "0412000"
-      ]
-    },
-    "az-phoenix--tempe": {
-      "label": "Tempe",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -111.9786,
-        33.320039,
-        -111.877226,
-        33.464602
-      ],
-      "mapboxBounds": [
-        [
-          -111.9786,
-          33.320039
-        ],
-        [
-          -111.877226,
-          33.464602
-        ]
-      ],
-      "geoids": [
-        "0473000"
-      ]
-    },
-    "az-phoenix--gilbert": {
-      "label": "Gilbert",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -111.842194,
-        33.204638,
-        -111.685633,
-        33.385831
-      ],
-      "mapboxBounds": [
-        [
-          -111.842194,
-          33.204638
-        ],
-        [
-          -111.685633,
-          33.385831
-        ]
-      ],
-      "geoids": [
-        "0427400"
-      ]
-    },
-    "az-phoenix--peoria": {
-      "label": "Peoria",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -112.447099,
-        33.550728,
-        -112.202562,
-        33.957137
-      ],
-      "mapboxBounds": [
-        [
-          -112.447099,
-          33.550728
-        ],
-        [
-          -112.202562,
-          33.957137
-        ]
-      ],
-      "geoids": [
-        "0454050"
-      ]
-    },
-    "az-phoenix--surrounding-zips": {
-      "label": "Surrounding ZIPs",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-phoenix",
-      "bbox": [
-        -112.7745,
-        32.9529,
-        -112.2725,
-        33.6996
-      ],
-      "mapboxBounds": [
-        [
-          -112.7745,
-          32.9529
-        ],
-        [
-          -112.2725,
-          33.6996
-        ]
-      ],
-      "geoids": [
-        "85379",
-        "85388",
-        "85375",
-        "85338",
-        "85326",
-        "85395",
-        "85323",
-        "85374",
-        "85396"
-      ]
-    },
-    "az-tucson--tucson": {
-      "label": "Tucson",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-tucson",
-      "bbox": [
-        -111.058797,
-        31.990506,
-        -110.706208,
-        32.320911
-      ],
-      "mapboxBounds": [
-        [
-          -111.058797,
-          31.990506
-        ],
-        [
-          -110.706208,
-          32.320911
-        ]
-      ],
-      "geoids": [
-        "0477000"
-      ]
-    },
-    "az-tucson--oro-valley": {
-      "label": "Oro Valley",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-tucson",
-      "bbox": [
-        -111.030121,
-        32.336861,
-        -110.927455,
-        32.48195
-      ],
-      "mapboxBounds": [
-        [
-          -111.030121,
-          32.336861
-        ],
-        [
-          -110.927455,
-          32.48195
-        ]
-      ],
-      "geoids": [
-        "0451600"
-      ]
-    },
-    "az-tucson--marana": {
-      "label": "Marana",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-tucson",
-      "bbox": [
-        -111.304238,
-        32.308632,
-        -111.029313,
-        32.511378
-      ],
-      "mapboxBounds": [
-        [
-          -111.304238,
-          32.308632
-        ],
-        [
-          -111.029313,
-          32.511378
-        ]
-      ],
-      "geoids": [
-        "0444270"
-      ]
-    },
-    "az-tucson--sahuarita": {
-      "label": "Sahuarita",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-tucson",
-      "bbox": [
-        -111.012314,
-        31.856074,
-        -110.925961,
-        32.001507
-      ],
-      "mapboxBounds": [
-        [
-          -111.012314,
-          31.856074
-        ],
-        [
-          -110.925961,
-          32.001507
-        ]
-      ],
-      "geoids": [
-        "0462140"
-      ]
-    },
-    "az-tucson--surrounding-zips": {
-      "label": "Surrounding ZIPs",
-      "state": "AZ",
-      "level": "territory",
-      "parentId": "az-tucson",
-      "bbox": [
-        -111.6053,
-        31.6766,
-        -110.995,
-        32.2271
-      ],
-      "mapboxBounds": [
-        [
-          -111.6053,
-          31.6766
-        ],
-        [
-          -110.995,
-          32.2271
-        ]
-      ],
-      "geoids": [
-        "85735",
-        "85736",
-        "85757",
-        "85622"
-      ]
-    },
-    "nv-las-vegas--las-vegas": {
-      "label": "Las Vegas",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-las-vegas",
-      "bbox": [
-        -115.406575,
-        36.129554,
-        -115.062164,
-        36.401481
-      ],
-      "mapboxBounds": [
-        [
-          -115.406575,
-          36.129554
-        ],
-        [
-          -115.062164,
-          36.401481
-        ]
-      ],
-      "geoids": [
-        "3240000"
-      ]
-    },
-    "nv-las-vegas--north-las-vegas": {
-      "label": "North Las Vegas",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-las-vegas",
-      "bbox": [
-        -115.212211,
-        36.184834,
-        -114.89279,
-        36.435247
-      ],
-      "mapboxBounds": [
-        [
-          -115.212211,
-          36.184834
-        ],
-        [
-          -114.89279,
-          36.435247
-        ]
-      ],
-      "geoids": [
-        "3251800"
-      ]
-    },
-    "nv-las-vegas--henderson": {
-      "label": "Henderson",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-las-vegas",
-      "bbox": [
-        -115.212496,
-        35.897011,
-        -114.902353,
-        36.130308
-      ],
-      "mapboxBounds": [
-        [
-          -115.212496,
-          35.897011
-        ],
-        [
-          -114.902353,
-          36.130308
-        ]
-      ],
-      "geoids": [
-        "3231900"
-      ]
-    },
-    "nv-las-vegas--paradise": {
-      "label": "Paradise",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-las-vegas",
-      "bbox": [
-        -115.208162,
-        36.013238,
-        -115.060066,
-        36.131765
-      ],
-      "mapboxBounds": [
-        [
-          -115.208162,
-          36.013238
-        ],
-        [
-          -115.060066,
-          36.131765
-        ]
-      ],
-      "geoids": [
-        "3254600"
-      ]
-    },
-    "nv-las-vegas--spring-valley": {
-      "label": "Spring Valley",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-las-vegas",
-      "bbox": [
-        -115.315768,
-        36.027837,
-        -115.207832,
-        36.144603
-      ],
-      "mapboxBounds": [
-        [
-          -115.315768,
-          36.027837
-        ],
-        [
-          -115.207832,
-          36.144603
-        ]
-      ],
-      "geoids": [
-        "3268585"
-      ]
-    },
-    "nv-las-vegas--enterprise": {
-      "label": "Enterprise",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-las-vegas",
-      "bbox": [
-        -115.315962,
-        35.953354,
-        -115.118778,
-        36.071747
-      ],
-      "mapboxBounds": [
-        [
-          -115.315962,
-          35.953354
-        ],
-        [
-          -115.118778,
-          36.071747
-        ]
-      ],
-      "geoids": [
-        "3223770"
-      ]
-    },
-    "nv-reno--reno": {
-      "label": "Reno",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-reno",
-      "bbox": [
-        -120.002317,
-        39.379448,
-        -119.691124,
-        39.722948
-      ],
-      "mapboxBounds": [
-        [
-          -120.002317,
-          39.379448
-        ],
-        [
-          -119.691124,
-          39.722948
-        ]
-      ],
-      "geoids": [
-        "3260600"
-      ]
-    },
-    "nv-reno--sparks": {
-      "label": "Sparks",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-reno",
-      "bbox": [
-        -119.780815,
-        39.511918,
-        -119.649697,
-        39.650555
-      ],
-      "mapboxBounds": [
-        [
-          -119.780815,
-          39.511918
-        ],
-        [
-          -119.649697,
-          39.650555
-        ]
-      ],
-      "geoids": [
-        "3268400"
-      ]
-    },
-    "nv-reno--surrounding-zips": {
-      "label": "Surrounding ZIPs",
-      "state": "NV",
-      "level": "territory",
-      "parentId": "nv-reno",
-      "bbox": [
-        -120.0065,
-        39.1655,
-        -119.1706,
-        40.2454
-      ],
-      "mapboxBounds": [
-        [
-          -120.0065,
-          39.1655
-        ],
-        [
-          -119.1706,
-          40.2454
-        ]
-      ],
-      "geoids": [
-        "89442",
-        "89451",
-        "89402",
-        "89510"
-      ]
-    },
-    "nm-albuquerque--albuquerque": {
-      "label": "Albuquerque",
-      "state": "NM",
-      "level": "territory",
-      "parentId": "nm-albuquerque",
-      "bbox": [
-        -106.872784,
-        34.946786,
-        -106.471184,
-        35.217979
-      ],
-      "mapboxBounds": [
-        [
-          -106.872784,
-          34.946786
-        ],
-        [
-          -106.471184,
-          35.217979
-        ]
-      ],
-      "geoids": [
-        "3502000"
-      ]
-    },
     "ma-boston": {
       "label": "Boston",
       "state": "MA",
@@ -8873,6 +8259,740 @@
       ],
       "geoids": [
         "42101"
+      ]
+    },
+    "ut-salt-lake-city": {
+      "label": "Salt Lake City",
+      "state": "UT",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -112.260216,
+        40.414169,
+        -111.553188,
+        40.921848
+      ],
+      "mapboxBounds": [
+        [
+          -112.260216,
+          40.414169
+        ],
+        [
+          -111.553188,
+          40.921848
+        ]
+      ],
+      "geoids": [
+        "49035"
+      ]
+    },
+    "mi-detroit-metro": {
+      "label": "Detroit Metro",
+      "state": "MI",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -83.689438,
+        42.02793,
+        -82.705966,
+        42.897541
+      ],
+      "mapboxBounds": [
+        [
+          -83.689438,
+          42.02793
+        ],
+        [
+          -82.705966,
+          42.897541
+        ]
+      ],
+      "geoids": [
+        "26163",
+        "26125",
+        "26099"
+      ]
+    },
+    "oh-columbus": {
+      "label": "Columbus",
+      "state": "OH",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -83.260877,
+        39.794996,
+        -82.744931,
+        40.443989
+      ],
+      "mapboxBounds": [
+        [
+          -83.260877,
+          39.794996
+        ],
+        [
+          -82.744931,
+          40.443989
+        ]
+      ],
+      "geoids": [
+        "39049",
+        "39041"
+      ]
+    },
+    "oh-cleveland": {
+      "label": "Cleveland",
+      "state": "OH",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -81.971262,
+        41.275044,
+        -81.374772,
+        42.096402
+      ],
+      "mapboxBounds": [
+        [
+          -81.971262,
+          41.275044
+        ],
+        [
+          -81.374772,
+          42.096402
+        ]
+      ],
+      "geoids": [
+        "39035"
+      ]
+    },
+    "mo-st-louis": {
+      "label": "St. Louis",
+      "state": "MO",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -90.736167,
+        38.387285,
+        -90.117707,
+        38.891745
+      ],
+      "mapboxBounds": [
+        [
+          -90.736167,
+          38.387285
+        ],
+        [
+          -90.117707,
+          38.891745
+        ]
+      ],
+      "geoids": [
+        "29510",
+        "29189"
+      ]
+    },
+    "mo-kansas-city": {
+      "label": "Kansas City",
+      "state": "MO",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -95.102888,
+        38.833006,
+        -94.104823,
+        39.533347
+      ],
+      "mapboxBounds": [
+        [
+          -95.102888,
+          38.833006
+        ],
+        [
+          -94.104823,
+          39.533347
+        ]
+      ],
+      "geoids": [
+        "29095",
+        "29047",
+        "29165"
+      ]
+    },
+    "ks-kansas-city-ks": {
+      "label": "Kansas City, KS",
+      "state": "KS",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -95.056497,
+        38.738078,
+        -94.588387,
+        39.202911
+      ],
+      "mapboxBounds": [
+        [
+          -95.056497,
+          38.738078
+        ],
+        [
+          -94.588387,
+          39.202911
+        ]
+      ],
+      "geoids": [
+        "20091",
+        "20209"
+      ]
+    },
+    "nc-raleigh-durham": {
+      "label": "Raleigh-Durham",
+      "state": "NC",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -79.268434,
+        35.519458,
+        -78.253711,
+        36.243445
+      ],
+      "mapboxBounds": [
+        [
+          -79.268434,
+          35.519458
+        ],
+        [
+          -78.253711,
+          36.243445
+        ]
+      ],
+      "geoids": [
+        "37183",
+        "37063",
+        "37135"
+      ]
+    },
+    "nc-charlotte": {
+      "label": "Charlotte",
+      "state": "NC",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -81.058207,
+        35.001692,
+        -80.550349,
+        35.514785
+      ],
+      "mapboxBounds": [
+        [
+          -81.058207,
+          35.001692
+        ],
+        [
+          -80.550349,
+          35.514785
+        ]
+      ],
+      "geoids": [
+        "37119"
+      ]
+    },
+    "ut-salt-lake-city--salt-lake-city": {
+      "label": "Salt Lake City",
+      "state": "UT",
+      "level": "territory",
+      "parentId": "ut-salt-lake-city",
+      "bbox": [
+        -112.101354,
+        40.699893,
+        -111.740515,
+        40.853946
+      ],
+      "mapboxBounds": [
+        [
+          -112.101354,
+          40.699893
+        ],
+        [
+          -111.740515,
+          40.853946
+        ]
+      ],
+      "geoids": [
+        "4967000"
+      ]
+    },
+    "ut-salt-lake-city--west-valley-city": {
+      "label": "West Valley City",
+      "state": "UT",
+      "level": "territory",
+      "parentId": "ut-salt-lake-city",
+      "bbox": [
+        -112.097276,
+        40.631215,
+        -111.920344,
+        40.72683
+      ],
+      "mapboxBounds": [
+        [
+          -112.097276,
+          40.631215
+        ],
+        [
+          -111.920344,
+          40.72683
+        ]
+      ],
+      "geoids": [
+        "4983470"
+      ]
+    },
+    "ut-salt-lake-city--sandy": {
+      "label": "Sandy",
+      "state": "UT",
+      "level": "territory",
+      "parentId": "ut-salt-lake-city",
+      "bbox": [
+        -111.921621,
+        40.528077,
+        -111.776999,
+        40.618005
+      ],
+      "mapboxBounds": [
+        [
+          -111.921621,
+          40.528077
+        ],
+        [
+          -111.776999,
+          40.618005
+        ]
+      ],
+      "geoids": [
+        "4967440"
+      ]
+    },
+    "ut-salt-lake-city--south-salt-lake": {
+      "label": "South Salt Lake",
+      "state": "UT",
+      "level": "territory",
+      "parentId": "ut-salt-lake-city",
+      "bbox": [
+        -111.928402,
+        40.686329,
+        -111.871261,
+        40.725981
+      ],
+      "mapboxBounds": [
+        [
+          -111.928402,
+          40.686329
+        ],
+        [
+          -111.871261,
+          40.725981
+        ]
+      ],
+      "geoids": [
+        "4971070"
+      ]
+    },
+    "ut-salt-lake-city--murray": {
+      "label": "Murray",
+      "state": "UT",
+      "level": "territory",
+      "parentId": "ut-salt-lake-city",
+      "bbox": [
+        -111.932061,
+        40.626142,
+        -111.834114,
+        40.683926
+      ],
+      "mapboxBounds": [
+        [
+          -111.932061,
+          40.626142
+        ],
+        [
+          -111.834114,
+          40.683926
+        ]
+      ],
+      "geoids": [
+        "4953230"
+      ]
+    },
+    "ut-salt-lake-city--millcreek": {
+      "label": "Millcreek",
+      "state": "UT",
+      "level": "territory",
+      "parentId": "ut-salt-lake-city",
+      "bbox": [
+        -111.921104,
+        40.658924,
+        -111.776534,
+        40.714379
+      ],
+      "mapboxBounds": [
+        [
+          -111.921104,
+          40.658924
+        ],
+        [
+          -111.776534,
+          40.714379
+        ]
+      ],
+      "geoids": [
+        "4950150"
+      ]
+    },
+    "ut-salt-lake-city--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "UT",
+      "level": "territory",
+      "parentId": "ut-salt-lake-city",
+      "bbox": [
+        -112.1976,
+        40.4296,
+        -111.8963,
+        40.6293
+      ],
+      "mapboxBounds": [
+        [
+          -112.1976,
+          40.4296
+        ],
+        [
+          -111.8963,
+          40.6293
+        ]
+      ],
+      "geoids": [
+        "84096",
+        "84006",
+        "84009",
+        "84065"
+      ]
+    },
+    "oh-cleveland--cleveland": {
+      "label": "Cleveland",
+      "state": "OH",
+      "level": "territory",
+      "parentId": "oh-cleveland",
+      "bbox": [
+        -81.878984,
+        41.390628,
+        -81.532744,
+        41.604436
+      ],
+      "mapboxBounds": [
+        [
+          -81.878984,
+          41.390628
+        ],
+        [
+          -81.532744,
+          41.604436
+        ]
+      ],
+      "geoids": [
+        "3916000"
+      ]
+    },
+    "oh-cleveland--lakewood": {
+      "label": "Lakewood",
+      "state": "OH",
+      "level": "territory",
+      "parentId": "oh-cleveland",
+      "bbox": [
+        -81.843982,
+        41.463247,
+        -81.768572,
+        41.500048
+      ],
+      "mapboxBounds": [
+        [
+          -81.843982,
+          41.463247
+        ],
+        [
+          -81.768572,
+          41.500048
+        ]
+      ],
+      "geoids": [
+        "3941664"
+      ]
+    },
+    "oh-cleveland--cleveland-heights": {
+      "label": "Cleveland Heights",
+      "state": "OH",
+      "level": "territory",
+      "parentId": "oh-cleveland",
+      "bbox": [
+        -81.603198,
+        41.48277,
+        -81.529655,
+        41.545292
+      ],
+      "mapboxBounds": [
+        [
+          -81.603198,
+          41.48277
+        ],
+        [
+          -81.529655,
+          41.545292
+        ]
+      ],
+      "geoids": [
+        "3916014"
+      ]
+    },
+    "oh-cleveland--parma": {
+      "label": "Parma",
+      "state": "OH",
+      "level": "territory",
+      "parentId": "oh-cleveland",
+      "bbox": [
+        -81.785057,
+        41.350697,
+        -81.684575,
+        41.419415
+      ],
+      "mapboxBounds": [
+        [
+          -81.785057,
+          41.350697
+        ],
+        [
+          -81.684575,
+          41.419415
+        ]
+      ],
+      "geoids": [
+        "3961000"
+      ]
+    },
+    "oh-cleveland--shaker-heights": {
+      "label": "Shaker Heights",
+      "state": "OH",
+      "level": "territory",
+      "parentId": "oh-cleveland",
+      "bbox": [
+        -81.593724,
+        41.457152,
+        -81.506914,
+        41.492952
+      ],
+      "mapboxBounds": [
+        [
+          -81.593724,
+          41.457152
+        ],
+        [
+          -81.506914,
+          41.492952
+        ]
+      ],
+      "geoids": [
+        "3971682"
+      ]
+    },
+    "oh-cleveland--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "OH",
+      "level": "territory",
+      "parentId": "oh-cleveland",
+      "bbox": [
+        -81.9713,
+        41.2514,
+        -81.2977,
+        41.6351
+      ],
+      "mapboxBounds": [
+        [
+          -81.9713,
+          41.2514
+        ],
+        [
+          -81.2977,
+          41.6351
+        ]
+      ],
+      "geoids": [
+        "44141",
+        "44132",
+        "44140",
+        "44070",
+        "44017",
+        "44040",
+        "44145",
+        "44149",
+        "44146",
+        "44123",
+        "44143",
+        "44022",
+        "44139",
+        "44138",
+        "44124"
+      ]
+    },
+    "va-northern-virginia": {
+      "label": "Northern Virginia",
+      "state": "VA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -77.537026,
+        38.60457,
+        -77.032143,
+        39.057678
+      ],
+      "mapboxBounds": [
+        [
+          -77.537026,
+          38.60457
+        ],
+        [
+          -77.032143,
+          39.057678
+        ]
+      ],
+      "geoids": [
+        "51013",
+        "51059"
+      ]
+    },
+    "or-portland": {
+      "label": "Portland",
+      "state": "OR",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -123.48608,
+        44.885714,
+        -121.651394,
+        45.780207
+      ],
+      "mapboxBounds": [
+        [
+          -123.48608,
+          44.885714
+        ],
+        [
+          -121.651394,
+          45.780207
+        ]
+      ],
+      "geoids": [
+        "41051",
+        "41067",
+        "41005"
+      ]
+    },
+    "tn-memphis": {
+      "label": "Memphis",
+      "state": "TN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -90.310491,
+        34.994188,
+        -89.632776,
+        35.409483
+      ],
+      "mapboxBounds": [
+        [
+          -90.310491,
+          34.994188
+        ],
+        [
+          -89.632776,
+          35.409483
+        ]
+      ],
+      "geoids": [
+        "47157"
+      ]
+    },
+    "sc-charleston": {
+      "label": "Charleston",
+      "state": "SC",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -80.791968,
+        32.482565,
+        -79.221878,
+        33.507172
+      ],
+      "mapboxBounds": [
+        [
+          -80.791968,
+          32.482565
+        ],
+        [
+          -79.221878,
+          33.507172
+        ]
+      ],
+      "geoids": [
+        "45019",
+        "45015",
+        "45035"
+      ]
+    },
+    "wi-milwaukee": {
+      "label": "Milwaukee",
+      "state": "WI",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -88.542277,
+        42.841915,
+        -87.069419,
+        43.196048
+      ],
+      "mapboxBounds": [
+        [
+          -88.542277,
+          42.841915
+        ],
+        [
+          -87.069419,
+          43.196048
+        ]
+      ],
+      "geoids": [
+        "55079",
+        "55133"
+      ]
+    },
+    "va-richmond": {
+      "label": "Richmond",
+      "state": "VA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -77.878422,
+        37.216994,
+        -77.176982,
+        37.710411
+      ],
+      "mapboxBounds": [
+        [
+          -77.878422,
+          37.216994
+        ],
+        [
+          -77.176982,
+          37.710411
+        ]
+      ],
+      "geoids": [
+        "51760",
+        "51087",
+        "51041"
       ]
     },
     "ma-boston--boston": {
@@ -9189,10 +9309,136 @@
         "20872",
         "20608",
         "20896",
+        "20771",
         "20874",
         "20837",
         "20832",
         "20623"
+      ]
+    },
+    "va-northern-virginia--arlington": {
+      "label": "Arlington",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-northern-virginia",
+      "bbox": [
+        -77.172276,
+        38.827357,
+        -77.032143,
+        38.934374
+      ],
+      "mapboxBounds": [
+        [
+          -77.172276,
+          38.827357
+        ],
+        [
+          -77.032143,
+          38.934374
+        ]
+      ],
+      "geoids": [
+        "51013"
+      ]
+    },
+    "va-northern-virginia--alexandria": {
+      "label": "Alexandria",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-northern-virginia",
+      "bbox": [
+        -77.144359,
+        38.785216,
+        -77.037288,
+        38.844923
+      ],
+      "mapboxBounds": [
+        [
+          -77.144359,
+          38.785216
+        ],
+        [
+          -77.037288,
+          38.844923
+        ]
+      ],
+      "geoids": [
+        "5101000"
+      ]
+    },
+    "va-northern-virginia--fairfax": {
+      "label": "Fairfax",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-northern-virginia",
+      "bbox": [
+        -77.335052,
+        38.832822,
+        -77.268624,
+        38.871692
+      ],
+      "mapboxBounds": [
+        [
+          -77.335052,
+          38.832822
+        ],
+        [
+          -77.268624,
+          38.871692
+        ]
+      ],
+      "geoids": [
+        "5126496"
+      ]
+    },
+    "va-northern-virginia--falls-church": {
+      "label": "Falls Church",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-northern-virginia",
+      "bbox": [
+        -77.194996,
+        38.872468,
+        -77.149701,
+        38.899888
+      ],
+      "mapboxBounds": [
+        [
+          -77.194996,
+          38.872468
+        ],
+        [
+          -77.149701,
+          38.899888
+        ]
+      ],
+      "geoids": [
+        "5127200"
+      ]
+    },
+    "va-northern-virginia--fairfax-county": {
+      "label": "Fairfax County",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-northern-virginia",
+      "bbox": [
+        -77.537026,
+        38.60457,
+        -77.041362,
+        39.057678
+      ],
+      "mapboxBounds": [
+        [
+          -77.537026,
+          38.60457
+        ],
+        [
+          -77.041362,
+          39.057678
+        ]
+      ],
+      "geoids": [
+        "51059"
       ]
     },
     "pa-philadelphia--philadelphia": {
@@ -9220,417 +9466,703 @@
         "4260000"
       ]
     },
-    "ut-salt-lake-city": {
-      "label": "Salt Lake City",
-      "state": "UT",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -112.260216,
-        40.414169,
-        -111.553188,
-        40.921848
-      ],
-      "mapboxBounds": [
-        [
-          -112.260216,
-          40.414169
-        ],
-        [
-          -111.553188,
-          40.921848
-        ]
-      ],
-      "geoids": [
-        "49035"
-      ]
-    },
-    "mi-detroit-metro": {
-      "label": "Detroit Metro",
-      "state": "MI",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -83.689438,
-        42.02793,
-        -82.705966,
-        42.897541
-      ],
-      "mapboxBounds": [
-        [
-          -83.689438,
-          42.02793
-        ],
-        [
-          -82.705966,
-          42.897541
-        ]
-      ],
-      "geoids": [
-        "26163",
-        "26125",
-        "26099"
-      ]
-    },
-    "oh-columbus": {
-      "label": "Columbus",
-      "state": "OH",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -83.260877,
-        39.794996,
-        -82.744931,
-        40.443989
-      ],
-      "mapboxBounds": [
-        [
-          -83.260877,
-          39.794996
-        ],
-        [
-          -82.744931,
-          40.443989
-        ]
-      ],
-      "geoids": [
-        "39049",
-        "39041"
-      ]
-    },
-    "oh-cleveland": {
-      "label": "Cleveland",
-      "state": "OH",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -81.971262,
-        41.275044,
-        -81.374772,
-        42.096402
-      ],
-      "mapboxBounds": [
-        [
-          -81.971262,
-          41.275044
-        ],
-        [
-          -81.374772,
-          42.096402
-        ]
-      ],
-      "geoids": [
-        "39035"
-      ]
-    },
-    "mo-st-louis": {
-      "label": "St. Louis",
-      "state": "MO",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -90.964469,
-        38.387285,
-        -90.109107,
-        38.967769
-      ],
-      "mapboxBounds": [
-        [
-          -90.964469,
-          38.387285
-        ],
-        [
-          -90.109107,
-          38.967769
-        ]
-      ],
-      "geoids": [
-        "29510",
-        "29189",
-        "29183"
-      ]
-    },
-    "mo-kansas-city": {
-      "label": "Kansas City",
-      "state": "MO",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -95.102888,
-        38.833006,
-        -94.104823,
-        39.533347
-      ],
-      "mapboxBounds": [
-        [
-          -95.102888,
-          38.833006
-        ],
-        [
-          -94.104823,
-          39.533347
-        ]
-      ],
-      "geoids": [
-        "29095",
-        "29047",
-        "29165"
-      ]
-    },
-    "ks-kansas-city-ks": {
-      "label": "Kansas City, KS",
-      "state": "KS",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -95.056497,
-        38.738078,
-        -94.588387,
-        39.202911
-      ],
-      "mapboxBounds": [
-        [
-          -95.056497,
-          38.738078
-        ],
-        [
-          -94.588387,
-          39.202911
-        ]
-      ],
-      "geoids": [
-        "20091",
-        "20209"
-      ]
-    },
-    "nc-raleigh-durham": {
-      "label": "Raleigh-Durham",
-      "state": "NC",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -79.268434,
-        35.519458,
-        -78.253711,
-        36.243445
-      ],
-      "mapboxBounds": [
-        [
-          -79.268434,
-          35.519458
-        ],
-        [
-          -78.253711,
-          36.243445
-        ]
-      ],
-      "geoids": [
-        "37183",
-        "37063",
-        "37135"
-      ]
-    },
-    "nc-charlotte": {
-      "label": "Charlotte",
-      "state": "NC",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -81.058207,
-        35.001692,
-        -80.550349,
-        35.514785
-      ],
-      "mapboxBounds": [
-        [
-          -81.058207,
-          35.001692
-        ],
-        [
-          -80.550349,
-          35.514785
-        ]
-      ],
-      "geoids": [
-        "37119"
-      ]
-    },
-    "ut-salt-lake-city--salt-lake-city": {
-      "label": "Salt Lake City",
-      "state": "UT",
+    "az-phoenix--phoenix": {
+      "label": "Phoenix",
+      "state": "AZ",
       "level": "territory",
-      "parentId": "ut-salt-lake-city",
+      "parentId": "az-phoenix",
       "bbox": [
-        -112.101354,
-        40.699893,
-        -111.740515,
-        40.853946
+        -112.324065,
+        33.29026,
+        -111.925521,
+        33.918391
       ],
       "mapboxBounds": [
         [
-          -112.101354,
-          40.699893
+          -112.324065,
+          33.29026
         ],
         [
-          -111.740515,
-          40.853946
+          -111.925521,
+          33.918391
         ]
       ],
       "geoids": [
-        "4967000"
+        "0455000"
       ]
     },
-    "ut-salt-lake-city--west-valley-city": {
-      "label": "West Valley City",
-      "state": "UT",
+    "az-phoenix--mesa": {
+      "label": "Mesa",
+      "state": "AZ",
       "level": "territory",
-      "parentId": "ut-salt-lake-city",
+      "parentId": "az-phoenix",
       "bbox": [
-        -112.097276,
-        40.631215,
-        -111.920344,
-        40.72683
+        -111.89454,
+        33.277383,
+        -111.580646,
+        33.512301
       ],
       "mapboxBounds": [
         [
-          -112.097276,
-          40.631215
+          -111.89454,
+          33.277383
         ],
         [
-          -111.920344,
-          40.72683
+          -111.580646,
+          33.512301
         ]
       ],
       "geoids": [
-        "4983470"
+        "0446000"
       ]
     },
-    "ut-salt-lake-city--sandy": {
-      "label": "Sandy",
-      "state": "UT",
+    "az-phoenix--scottsdale": {
+      "label": "Scottsdale",
+      "state": "AZ",
       "level": "territory",
-      "parentId": "ut-salt-lake-city",
+      "parentId": "az-phoenix",
       "bbox": [
-        -111.921621,
-        40.528077,
-        -111.776999,
-        40.618005
+        -111.960976,
+        33.447629,
+        -111.755884,
+        33.90052
       ],
       "mapboxBounds": [
         [
-          -111.921621,
-          40.528077
+          -111.960976,
+          33.447629
         ],
         [
-          -111.776999,
-          40.618005
+          -111.755884,
+          33.90052
         ]
       ],
       "geoids": [
-        "4967440"
+        "0465000"
       ]
     },
-    "ut-salt-lake-city--south-salt-lake": {
-      "label": "South Salt Lake",
-      "state": "UT",
+    "az-phoenix--glendale": {
+      "label": "Glendale",
+      "state": "AZ",
       "level": "territory",
-      "parentId": "ut-salt-lake-city",
+      "parentId": "az-phoenix",
       "bbox": [
-        -111.928402,
-        40.686329,
-        -111.871261,
-        40.725981
+        -112.461553,
+        33.50778,
+        -112.151552,
+        33.697919
       ],
       "mapboxBounds": [
         [
-          -111.928402,
-          40.686329
+          -112.461553,
+          33.50778
         ],
         [
-          -111.871261,
-          40.725981
+          -112.151552,
+          33.697919
         ]
       ],
       "geoids": [
-        "4971070"
+        "0427820"
       ]
     },
-    "ut-salt-lake-city--murray": {
-      "label": "Murray",
-      "state": "UT",
+    "az-phoenix--chandler": {
+      "label": "Chandler",
+      "state": "AZ",
       "level": "territory",
-      "parentId": "ut-salt-lake-city",
+      "parentId": "az-phoenix",
       "bbox": [
-        -111.932061,
-        40.626142,
-        -111.834114,
-        40.683926
+        -111.972258,
+        33.203996,
+        -111.75539,
+        33.361329
       ],
       "mapboxBounds": [
         [
-          -111.932061,
-          40.626142
+          -111.972258,
+          33.203996
         ],
         [
-          -111.834114,
-          40.683926
+          -111.75539,
+          33.361329
         ]
       ],
       "geoids": [
-        "4953230"
+        "0412000"
       ]
     },
-    "ut-salt-lake-city--millcreek": {
-      "label": "Millcreek",
-      "state": "UT",
+    "az-phoenix--tempe": {
+      "label": "Tempe",
+      "state": "AZ",
       "level": "territory",
-      "parentId": "ut-salt-lake-city",
+      "parentId": "az-phoenix",
       "bbox": [
-        -111.921104,
-        40.658924,
-        -111.776534,
-        40.714379
+        -111.9786,
+        33.320039,
+        -111.877226,
+        33.464602
       ],
       "mapboxBounds": [
         [
-          -111.921104,
-          40.658924
+          -111.9786,
+          33.320039
         ],
         [
-          -111.776534,
-          40.714379
+          -111.877226,
+          33.464602
         ]
       ],
       "geoids": [
-        "4950150"
+        "0473000"
       ]
     },
-    "ut-salt-lake-city--surrounding-zips": {
+    "az-phoenix--gilbert": {
+      "label": "Gilbert",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -111.842194,
+        33.204638,
+        -111.685633,
+        33.385831
+      ],
+      "mapboxBounds": [
+        [
+          -111.842194,
+          33.204638
+        ],
+        [
+          -111.685633,
+          33.385831
+        ]
+      ],
+      "geoids": [
+        "0427400"
+      ]
+    },
+    "az-phoenix--peoria": {
+      "label": "Peoria",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-phoenix",
+      "bbox": [
+        -112.447099,
+        33.550728,
+        -112.202562,
+        33.957137
+      ],
+      "mapboxBounds": [
+        [
+          -112.447099,
+          33.550728
+        ],
+        [
+          -112.202562,
+          33.957137
+        ]
+      ],
+      "geoids": [
+        "0454050"
+      ]
+    },
+    "az-phoenix--surrounding-zips": {
       "label": "Surrounding ZIPs",
-      "state": "UT",
+      "state": "AZ",
       "level": "territory",
-      "parentId": "ut-salt-lake-city",
+      "parentId": "az-phoenix",
       "bbox": [
-        -112.1976,
-        40.4296,
-        -111.8963,
-        40.6293
+        -113.6364,
+        32.7597,
+        -111.2196,
+        34.113
       ],
       "mapboxBounds": [
         [
-          -112.1976,
-          40.4296
+          -113.6364,
+          32.7597
         ],
         [
-          -111.8963,
-          40.6293
+          -111.2196,
+          34.113
         ]
       ],
       "geoids": [
-        "84096",
-        "84006",
-        "84009",
-        "84065"
+        "85379",
+        "85333",
+        "85354",
+        "85322",
+        "85361",
+        "85320",
+        "85264",
+        "85388",
+        "85375",
+        "85263",
+        "85338",
+        "85326",
+        "85395",
+        "85337",
+        "85323",
+        "85329",
+        "85390",
+        "85374",
+        "85343",
+        "85396"
+      ]
+    },
+    "az-tucson--tucson": {
+      "label": "Tucson",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.058797,
+        31.990506,
+        -110.706208,
+        32.320911
+      ],
+      "mapboxBounds": [
+        [
+          -111.058797,
+          31.990506
+        ],
+        [
+          -110.706208,
+          32.320911
+        ]
+      ],
+      "geoids": [
+        "0477000"
+      ]
+    },
+    "az-tucson--oro-valley": {
+      "label": "Oro Valley",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.030121,
+        32.336861,
+        -110.927455,
+        32.48195
+      ],
+      "mapboxBounds": [
+        [
+          -111.030121,
+          32.336861
+        ],
+        [
+          -110.927455,
+          32.48195
+        ]
+      ],
+      "geoids": [
+        "0451600"
+      ]
+    },
+    "az-tucson--marana": {
+      "label": "Marana",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.304238,
+        32.308632,
+        -111.029313,
+        32.511378
+      ],
+      "mapboxBounds": [
+        [
+          -111.304238,
+          32.308632
+        ],
+        [
+          -111.029313,
+          32.511378
+        ]
+      ],
+      "geoids": [
+        "0444270"
+      ]
+    },
+    "az-tucson--sahuarita": {
+      "label": "Sahuarita",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -111.012314,
+        31.856074,
+        -110.925961,
+        32.001507
+      ],
+      "mapboxBounds": [
+        [
+          -111.012314,
+          31.856074
+        ],
+        [
+          -110.925961,
+          32.001507
+        ]
+      ],
+      "geoids": [
+        "0462140"
+      ]
+    },
+    "az-tucson--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "AZ",
+      "level": "territory",
+      "parentId": "az-tucson",
+      "bbox": [
+        -112.7028,
+        31.4261,
+        -110.995,
+        32.615
+      ],
+      "mapboxBounds": [
+        [
+          -112.7028,
+          31.4261
+        ],
+        [
+          -110.995,
+          32.615
+        ]
+      ],
+      "geoids": [
+        "85639",
+        "85634",
+        "85633",
+        "85735",
+        "85736",
+        "85601",
+        "85757",
+        "85622"
+      ]
+    },
+    "nv-las-vegas--las-vegas": {
+      "label": "Las Vegas",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.406575,
+        36.129554,
+        -115.062164,
+        36.401481
+      ],
+      "mapboxBounds": [
+        [
+          -115.406575,
+          36.129554
+        ],
+        [
+          -115.062164,
+          36.401481
+        ]
+      ],
+      "geoids": [
+        "3240000"
+      ]
+    },
+    "nv-las-vegas--north-las-vegas": {
+      "label": "North Las Vegas",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.212211,
+        36.184834,
+        -114.89279,
+        36.435247
+      ],
+      "mapboxBounds": [
+        [
+          -115.212211,
+          36.184834
+        ],
+        [
+          -114.89279,
+          36.435247
+        ]
+      ],
+      "geoids": [
+        "3251800"
+      ]
+    },
+    "nv-las-vegas--henderson": {
+      "label": "Henderson",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.212496,
+        35.897011,
+        -114.902353,
+        36.130308
+      ],
+      "mapboxBounds": [
+        [
+          -115.212496,
+          35.897011
+        ],
+        [
+          -114.902353,
+          36.130308
+        ]
+      ],
+      "geoids": [
+        "3231900"
+      ]
+    },
+    "nv-las-vegas--paradise": {
+      "label": "Paradise",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.208162,
+        36.013238,
+        -115.060066,
+        36.131765
+      ],
+      "mapboxBounds": [
+        [
+          -115.208162,
+          36.013238
+        ],
+        [
+          -115.060066,
+          36.131765
+        ]
+      ],
+      "geoids": [
+        "3254600"
+      ]
+    },
+    "nv-las-vegas--spring-valley": {
+      "label": "Spring Valley",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.315768,
+        36.027837,
+        -115.207832,
+        36.144603
+      ],
+      "mapboxBounds": [
+        [
+          -115.315768,
+          36.027837
+        ],
+        [
+          -115.207832,
+          36.144603
+        ]
+      ],
+      "geoids": [
+        "3268585"
+      ]
+    },
+    "nv-las-vegas--enterprise": {
+      "label": "Enterprise",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.315962,
+        35.953354,
+        -115.118778,
+        36.071747
+      ],
+      "mapboxBounds": [
+        [
+          -115.315962,
+          35.953354
+        ],
+        [
+          -115.118778,
+          36.071747
+        ]
+      ],
+      "geoids": [
+        "3223770"
+      ]
+    },
+    "nv-las-vegas--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-las-vegas",
+      "bbox": [
+        -115.8345,
+        35.0019,
+        -114.0487,
+        36.8535
+      ],
+      "mapboxBounds": [
+        [
+          -115.8345,
+          35.0019
+        ],
+        [
+          -114.0487,
+          36.8535
+        ]
+      ],
+      "geoids": [
+        "89019",
+        "89021",
+        "89039",
+        "89018",
+        "89007",
+        "89029",
+        "89026",
+        "89046",
+        "89070",
+        "89025",
+        "89034",
+        "89040",
+        "89004",
+        "89027"
+      ]
+    },
+    "nv-reno--reno": {
+      "label": "Reno",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-reno",
+      "bbox": [
+        -120.002317,
+        39.379448,
+        -119.691124,
+        39.722948
+      ],
+      "mapboxBounds": [
+        [
+          -120.002317,
+          39.379448
+        ],
+        [
+          -119.691124,
+          39.722948
+        ]
+      ],
+      "geoids": [
+        "3260600"
+      ]
+    },
+    "nv-reno--sparks": {
+      "label": "Sparks",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-reno",
+      "bbox": [
+        -119.780815,
+        39.511918,
+        -119.649697,
+        39.650555
+      ],
+      "mapboxBounds": [
+        [
+          -119.780815,
+          39.511918
+        ],
+        [
+          -119.649697,
+          39.650555
+        ]
+      ],
+      "geoids": [
+        "3268400"
+      ]
+    },
+    "nv-reno--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "NV",
+      "level": "territory",
+      "parentId": "nv-reno",
+      "bbox": [
+        -120.0065,
+        39.1655,
+        -118.8533,
+        41.9974
+      ],
+      "mapboxBounds": [
+        [
+          -120.0065,
+          39.1655
+        ],
+        [
+          -118.8533,
+          41.9974
+        ]
+      ],
+      "geoids": [
+        "89442",
+        "89451",
+        "89450",
+        "89402",
+        "89405",
+        "89510",
+        "89412",
+        "89424"
+      ]
+    },
+    "nm-albuquerque--albuquerque": {
+      "label": "Albuquerque",
+      "state": "NM",
+      "level": "territory",
+      "parentId": "nm-albuquerque",
+      "bbox": [
+        -106.872784,
+        34.946786,
+        -106.471184,
+        35.217979
+      ],
+      "mapboxBounds": [
+        [
+          -106.872784,
+          34.946786
+        ],
+        [
+          -106.471184,
+          35.217979
+        ]
+      ],
+      "geoids": [
+        "3502000"
+      ]
+    },
+    "nm-albuquerque--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "NM",
+      "level": "territory",
+      "parentId": "nm-albuquerque",
+      "bbox": [
+        -106.8663,
+        34.8701,
+        -106.1497,
+        35.2179
+      ],
+      "mapboxBounds": [
+        [
+          -106.8663,
+          34.8701
+        ],
+        [
+          -106.1497,
+          35.2179
+        ]
+      ],
+      "geoids": [
+        "87151",
+        "87059",
+        "87022",
+        "87008"
       ]
     },
     "mi-detroit-metro--detroit": {
@@ -9951,7 +10483,6 @@
         "48302",
         "48324",
         "48180",
-        "48462",
         "48363",
         "48370",
         "48350",
@@ -9960,7 +10491,6 @@
         "48183",
         "48186",
         "48174",
-        "48442",
         "48047",
         "48082",
         "48164",
@@ -10230,241 +10760,29 @@
       "level": "territory",
       "parentId": "oh-columbus",
       "bbox": [
-        -83.6776,
-        39.4767,
-        -82.193,
-        40.5067
+        -83.2496,
+        39.8088,
+        -82.7359,
+        40.4565
       ],
       "mapboxBounds": [
         [
-          -83.6776,
-          39.4767
+          -83.2496,
+          39.8088
         ],
         [
-          -82.193,
-          40.5067
+          -82.7359,
+          40.4565
         ]
       ],
       "geoids": [
-        "43045",
-        "43130",
-        "43008",
-        "43140",
-        "43154",
-        "43105",
-        "43103",
-        "43027",
-        "43023",
-        "43025",
-        "43013",
-        "43031",
-        "43040",
-        "43102",
         "43074",
-        "43116",
         "43066",
         "43126",
-        "43112",
-        "43007",
-        "43156",
-        "43153",
-        "43055",
-        "43056",
-        "43071",
-        "43107",
-        "43164",
-        "43150",
-        "43077",
-        "43157",
-        "43136",
-        "43018",
-        "43046",
-        "43001",
-        "43033",
-        "43721",
         "43061",
-        "43113",
-        "43162",
-        "43155",
-        "43358",
-        "43067",
-        "43145",
-        "43344",
-        "43151",
-        "43080",
-        "43036",
-        "43029",
+        "43003",
         "43032",
-        "43117",
-        "43021",
-        "43148",
-        "43740",
-        "43030",
-        "43143"
-      ]
-    },
-    "oh-cleveland--cleveland": {
-      "label": "Cleveland",
-      "state": "OH",
-      "level": "territory",
-      "parentId": "oh-cleveland",
-      "bbox": [
-        -81.878984,
-        41.390628,
-        -81.532744,
-        41.604436
-      ],
-      "mapboxBounds": [
-        [
-          -81.878984,
-          41.390628
-        ],
-        [
-          -81.532744,
-          41.604436
-        ]
-      ],
-      "geoids": [
-        "3916000"
-      ]
-    },
-    "oh-cleveland--lakewood": {
-      "label": "Lakewood",
-      "state": "OH",
-      "level": "territory",
-      "parentId": "oh-cleveland",
-      "bbox": [
-        -81.843982,
-        41.463247,
-        -81.768572,
-        41.500048
-      ],
-      "mapboxBounds": [
-        [
-          -81.843982,
-          41.463247
-        ],
-        [
-          -81.768572,
-          41.500048
-        ]
-      ],
-      "geoids": [
-        "3941664"
-      ]
-    },
-    "oh-cleveland--cleveland-heights": {
-      "label": "Cleveland Heights",
-      "state": "OH",
-      "level": "territory",
-      "parentId": "oh-cleveland",
-      "bbox": [
-        -81.603198,
-        41.48277,
-        -81.529655,
-        41.545292
-      ],
-      "mapboxBounds": [
-        [
-          -81.603198,
-          41.48277
-        ],
-        [
-          -81.529655,
-          41.545292
-        ]
-      ],
-      "geoids": [
-        "3916014"
-      ]
-    },
-    "oh-cleveland--parma": {
-      "label": "Parma",
-      "state": "OH",
-      "level": "territory",
-      "parentId": "oh-cleveland",
-      "bbox": [
-        -81.785057,
-        41.350697,
-        -81.684575,
-        41.419415
-      ],
-      "mapboxBounds": [
-        [
-          -81.785057,
-          41.350697
-        ],
-        [
-          -81.684575,
-          41.419415
-        ]
-      ],
-      "geoids": [
-        "3961000"
-      ]
-    },
-    "oh-cleveland--shaker-heights": {
-      "label": "Shaker Heights",
-      "state": "OH",
-      "level": "territory",
-      "parentId": "oh-cleveland",
-      "bbox": [
-        -81.593724,
-        41.457152,
-        -81.506914,
-        41.492952
-      ],
-      "mapboxBounds": [
-        [
-          -81.593724,
-          41.457152
-        ],
-        [
-          -81.506914,
-          41.492952
-        ]
-      ],
-      "geoids": [
-        "3971682"
-      ]
-    },
-    "oh-cleveland--surrounding-zips": {
-      "label": "Surrounding ZIPs",
-      "state": "OH",
-      "level": "territory",
-      "parentId": "oh-cleveland",
-      "bbox": [
-        -81.9713,
-        41.2514,
-        -81.2977,
-        41.6351
-      ],
-      "mapboxBounds": [
-        [
-          -81.9713,
-          41.2514
-        ],
-        [
-          -81.2977,
-          41.6351
-        ]
-      ],
-      "geoids": [
-        "44141",
-        "44132",
-        "44140",
-        "44070",
-        "44017",
-        "44040",
-        "44145",
-        "44149",
-        "44146",
-        "44123",
-        "44143",
-        "44022",
-        "44139",
-        "44138",
-        "44124"
+        "43021"
       ]
     },
     "mo-st-louis--st-louis-city": {
@@ -10515,104 +10833,6 @@
       ],
       "geoids": [
         "29189"
-      ]
-    },
-    "mo-st-louis--st-charles-county": {
-      "label": "St. Charles County",
-      "state": "MO",
-      "level": "territory",
-      "parentId": "mo-st-louis",
-      "bbox": [
-        -90.964469,
-        38.534134,
-        -90.109107,
-        38.967769
-      ],
-      "mapboxBounds": [
-        [
-          -90.964469,
-          38.534134
-        ],
-        [
-          -90.109107,
-          38.967769
-        ]
-      ],
-      "geoids": [
-        "29183"
-      ]
-    },
-    "mo-st-louis--surrounding-zips": {
-      "label": "Surrounding ZIPs",
-      "state": "MO",
-      "level": "territory",
-      "parentId": "mo-st-louis",
-      "bbox": [
-        -91.4111,
-        38.0006,
-        -90.2499,
-        39.2602
-      ],
-      "mapboxBounds": [
-        [
-          -91.4111,
-          38.0006
-        ],
-        [
-          -90.2499,
-          39.2602
-        ]
-      ],
-      "geoids": [
-        "63039",
-        "63047",
-        "63347",
-        "63362",
-        "63390",
-        "63357",
-        "63048",
-        "63073",
-        "63061",
-        "63351",
-        "63080",
-        "63084",
-        "63089",
-        "63013",
-        "63379",
-        "63387",
-        "63060",
-        "63020",
-        "63012",
-        "63051",
-        "63050",
-        "63023",
-        "63053",
-        "63068",
-        "63049",
-        "63037",
-        "63349",
-        "63015",
-        "63041",
-        "63028",
-        "63052",
-        "63072",
-        "63389",
-        "63343",
-        "63079",
-        "63055",
-        "63377",
-        "63014",
-        "63056",
-        "63090",
-        "63381",
-        "63070",
-        "63010",
-        "63077",
-        "63369",
-        "63383",
-        "63380",
-        "63016",
-        "63019"
       ]
     },
     "mo-kansas-city--jackson-county": {
@@ -10690,68 +10910,6 @@
         "29165"
       ]
     },
-    "mo-kansas-city--surrounding-zips": {
-      "label": "Surrounding ZIPs",
-      "state": "MO",
-      "level": "territory",
-      "parentId": "mo-kansas-city",
-      "bbox": [
-        -94.7181,
-        38.4067,
-        -93.4232,
-        39.8499
-      ],
-      "mapboxBounds": [
-        [
-          -94.7181,
-          38.4067
-        ],
-        [
-          -93.4232,
-          39.8499
-        ]
-      ],
-      "geoids": [
-        "64725",
-        "64096",
-        "64011",
-        "64021",
-        "64001",
-        "64037",
-        "64743",
-        "64454",
-        "64746",
-        "64067",
-        "64734",
-        "64083",
-        "64078",
-        "64071",
-        "64097",
-        "64077",
-        "64090",
-        "64492",
-        "64084",
-        "64493",
-        "64062",
-        "64477",
-        "64085",
-        "64036",
-        "64022",
-        "64012",
-        "64074",
-        "64742",
-        "64017",
-        "64465",
-        "64490",
-        "64035",
-        "64076",
-        "64739",
-        "64080",
-        "64747",
-        "64020",
-        "64701"
-      ]
-    },
     "ks-kansas-city-ks--johnson-county": {
       "label": "Johnson County",
       "state": "KS",
@@ -10800,44 +10958,6 @@
       ],
       "geoids": [
         "20209"
-      ]
-    },
-    "ks-kansas-city-ks--surrounding-zips": {
-      "label": "Surrounding ZIPs",
-      "state": "KS",
-      "level": "territory",
-      "parentId": "ks-kansas-city-ks",
-      "bbox": [
-        -95.195,
-        38.3355,
-        -94.6089,
-        39.419
-      ],
-      "mapboxBounds": [
-        [
-          -95.195,
-          38.3355
-        ],
-        [
-          -94.6089,
-          39.419
-        ]
-      ],
-      "geoids": [
-        "66071",
-        "66083",
-        "66012",
-        "66086",
-        "66027",
-        "66007",
-        "66053",
-        "66043",
-        "66026",
-        "66052",
-        "66013",
-        "66064",
-        "66020",
-        "66048"
       ]
     },
     "nc-raleigh-durham--raleigh": {
@@ -11046,29 +11166,24 @@
       "level": "territory",
       "parentId": "nc-raleigh-durham",
       "bbox": [
-        -79.3515,
-        35.4223,
+        -78.7674,
+        35.514,
         -78.2054,
-        36.3526
+        35.9516
       ],
       "mapboxBounds": [
         [
-          -79.3515,
-          35.4223
+          -78.7674,
+          35.514
         ],
         [
           -78.2054,
-          36.3526
+          35.9516
         ]
       ],
       "geoids": [
-        "27302",
-        "27278",
         "27597",
-        "27501",
-        "27592",
-        "27243",
-        "27572"
+        "27592"
       ]
     },
     "nc-charlotte--charlotte": {
@@ -11194,6 +11309,718 @@
       ],
       "geoids": [
         "3741960"
+      ]
+    },
+    "or-portland--portland": {
+      "label": "Portland",
+      "state": "OR",
+      "level": "territory",
+      "parentId": "or-portland",
+      "bbox": [
+        -122.83675,
+        45.432542,
+        -122.472021,
+        45.652887
+      ],
+      "mapboxBounds": [
+        [
+          -122.83675,
+          45.432542
+        ],
+        [
+          -122.472021,
+          45.652887
+        ]
+      ],
+      "geoids": [
+        "4159000"
+      ]
+    },
+    "or-portland--beaverton": {
+      "label": "Beaverton",
+      "state": "OR",
+      "level": "territory",
+      "parentId": "or-portland",
+      "bbox": [
+        -122.87773,
+        45.424692,
+        -122.743626,
+        45.542963
+      ],
+      "mapboxBounds": [
+        [
+          -122.87773,
+          45.424692
+        ],
+        [
+          -122.743626,
+          45.542963
+        ]
+      ],
+      "geoids": [
+        "4105350"
+      ]
+    },
+    "or-portland--hillsboro": {
+      "label": "Hillsboro",
+      "state": "OR",
+      "level": "territory",
+      "parentId": "or-portland",
+      "bbox": [
+        -123.011818,
+        45.476504,
+        -122.859469,
+        45.576543
+      ],
+      "mapboxBounds": [
+        [
+          -123.011818,
+          45.476504
+        ],
+        [
+          -122.859469,
+          45.576543
+        ]
+      ],
+      "geoids": [
+        "4134100"
+      ]
+    },
+    "or-portland--gresham": {
+      "label": "Gresham",
+      "state": "OR",
+      "level": "territory",
+      "parentId": "or-portland",
+      "bbox": [
+        -122.498076,
+        45.460941,
+        -122.367559,
+        45.560809
+      ],
+      "mapboxBounds": [
+        [
+          -122.498076,
+          45.460941
+        ],
+        [
+          -122.367559,
+          45.560809
+        ]
+      ],
+      "geoids": [
+        "4131250"
+      ]
+    },
+    "or-portland--lake-oswego": {
+      "label": "Lake Oswego",
+      "state": "OR",
+      "level": "territory",
+      "parentId": "or-portland",
+      "bbox": [
+        -122.74801,
+        45.382373,
+        -122.643223,
+        45.440383
+      ],
+      "mapboxBounds": [
+        [
+          -122.74801,
+          45.382373
+        ],
+        [
+          -122.643223,
+          45.440383
+        ]
+      ],
+      "geoids": [
+        "4140550"
+      ]
+    },
+    "or-portland--tigard": {
+      "label": "Tigard",
+      "state": "OR",
+      "level": "territory",
+      "parentId": "or-portland",
+      "bbox": [
+        -122.856917,
+        45.393407,
+        -122.743649,
+        45.456413
+      ],
+      "mapboxBounds": [
+        [
+          -122.856917,
+          45.393407
+        ],
+        [
+          -122.743649,
+          45.456413
+        ]
+      ],
+      "geoids": [
+        "4173650"
+      ]
+    },
+    "or-portland--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "OR",
+      "level": "territory",
+      "parentId": "or-portland",
+      "bbox": [
+        -123.4438,
+        44.9111,
+        -121.6791,
+        45.7802
+      ],
+      "mapboxBounds": [
+        [
+          -123.4438,
+          44.9111
+        ],
+        [
+          -121.6791,
+          45.7802
+        ]
+      ],
+      "geoids": [
+        "97119",
+        "97055",
+        "97049",
+        "97045",
+        "97070",
+        "97113",
+        "97017",
+        "97117",
+        "97027",
+        "97019",
+        "97042",
+        "97028",
+        "97106",
+        "97011",
+        "97144",
+        "97125",
+        "97133",
+        "97023",
+        "97013",
+        "97022",
+        "97067",
+        "97038",
+        "97004",
+        "97109",
+        "97009",
+        "97015",
+        "97116"
+      ]
+    },
+    "tn-memphis--memphis": {
+      "label": "Memphis",
+      "state": "TN",
+      "level": "territory",
+      "parentId": "tn-memphis",
+      "bbox": [
+        -90.187787,
+        34.994188,
+        -89.699189,
+        35.263965
+      ],
+      "mapboxBounds": [
+        [
+          -90.187787,
+          34.994188
+        ],
+        [
+          -89.699189,
+          35.263965
+        ]
+      ],
+      "geoids": [
+        "4748000"
+      ]
+    },
+    "tn-memphis--germantown": {
+      "label": "Germantown",
+      "state": "TN",
+      "level": "territory",
+      "parentId": "tn-memphis",
+      "bbox": [
+        -89.845572,
+        35.028665,
+        -89.735304,
+        35.121013
+      ],
+      "mapboxBounds": [
+        [
+          -89.845572,
+          35.028665
+        ],
+        [
+          -89.735304,
+          35.121013
+        ]
+      ],
+      "geoids": [
+        "4728960"
+      ]
+    },
+    "tn-memphis--collierville": {
+      "label": "Collierville",
+      "state": "TN",
+      "level": "territory",
+      "parentId": "tn-memphis",
+      "bbox": [
+        -89.759678,
+        34.994669,
+        -89.640886,
+        35.110867
+      ],
+      "mapboxBounds": [
+        [
+          -89.759678,
+          34.994669
+        ],
+        [
+          -89.640886,
+          35.110867
+        ]
+      ],
+      "geoids": [
+        "4716420"
+      ]
+    },
+    "tn-memphis--bartlett": {
+      "label": "Bartlett",
+      "state": "TN",
+      "level": "territory",
+      "parentId": "tn-memphis",
+      "bbox": [
+        -89.889266,
+        35.187272,
+        -89.742527,
+        35.280047
+      ],
+      "mapboxBounds": [
+        [
+          -89.889266,
+          35.187272
+        ],
+        [
+          -89.742527,
+          35.280047
+        ]
+      ],
+      "geoids": [
+        "4703440"
+      ]
+    },
+    "tn-memphis--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "TN",
+      "level": "territory",
+      "parentId": "tn-memphis",
+      "bbox": [
+        -89.8804,
+        35.3323,
+        -89.8676,
+        35.3405
+      ],
+      "mapboxBounds": [
+        [
+          -89.8804,
+          35.3323
+        ],
+        [
+          -89.8676,
+          35.3405
+        ]
+      ],
+      "geoids": [
+        "38054"
+      ]
+    },
+    "sc-charleston--charleston": {
+      "label": "Charleston",
+      "state": "SC",
+      "level": "territory",
+      "parentId": "sc-charleston",
+      "bbox": [
+        -80.185885,
+        32.669952,
+        -79.796913,
+        32.973515
+      ],
+      "mapboxBounds": [
+        [
+          -80.185885,
+          32.669952
+        ],
+        [
+          -79.796913,
+          32.973515
+        ]
+      ],
+      "geoids": [
+        "4513330"
+      ]
+    },
+    "sc-charleston--north-charleston": {
+      "label": "North Charleston",
+      "state": "SC",
+      "level": "territory",
+      "parentId": "sc-charleston",
+      "bbox": [
+        -80.249647,
+        32.827177,
+        -79.929727,
+        32.999355
+      ],
+      "mapboxBounds": [
+        [
+          -80.249647,
+          32.827177
+        ],
+        [
+          -79.929727,
+          32.999355
+        ]
+      ],
+      "geoids": [
+        "4550875"
+      ]
+    },
+    "sc-charleston--mount-pleasant": {
+      "label": "Mount Pleasant",
+      "state": "SC",
+      "level": "territory",
+      "parentId": "sc-charleston",
+      "bbox": [
+        -79.915539,
+        32.765588,
+        -79.706225,
+        32.931323
+      ],
+      "mapboxBounds": [
+        [
+          -79.915539,
+          32.765588
+        ],
+        [
+          -79.706225,
+          32.931323
+        ]
+      ],
+      "geoids": [
+        "4548535"
+      ]
+    },
+    "sc-charleston--summerville": {
+      "label": "Summerville",
+      "state": "SC",
+      "level": "territory",
+      "parentId": "sc-charleston",
+      "bbox": [
+        -80.247188,
+        32.889808,
+        -80.124813,
+        33.088965
+      ],
+      "mapboxBounds": [
+        [
+          -80.247188,
+          32.889808
+        ],
+        [
+          -80.124813,
+          33.088965
+        ]
+      ],
+      "geoids": [
+        "4570270"
+      ]
+    },
+    "sc-charleston--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "SC",
+      "level": "territory",
+      "parentId": "sc-charleston",
+      "bbox": [
+        -80.7533,
+        32.4359,
+        -79.2682,
+        33.5069
+      ],
+      "mapboxBounds": [
+        [
+          -80.7533,
+          32.4359
+        ],
+        [
+          -79.2682,
+          33.5069
+        ]
+      ],
+      "geoids": [
+        "29469",
+        "29471",
+        "29451",
+        "29453",
+        "29468",
+        "29431",
+        "29448",
+        "29437",
+        "29439",
+        "29479",
+        "29461",
+        "29487",
+        "29458",
+        "29477",
+        "29434",
+        "29426",
+        "29436",
+        "29472",
+        "29438"
+      ]
+    },
+    "wi-milwaukee--milwaukee": {
+      "label": "Milwaukee",
+      "state": "WI",
+      "level": "territory",
+      "parentId": "wi-milwaukee",
+      "bbox": [
+        -88.071009,
+        42.920823,
+        -87.863807,
+        43.194772
+      ],
+      "mapboxBounds": [
+        [
+          -88.071009,
+          42.920823
+        ],
+        [
+          -87.863807,
+          43.194772
+        ]
+      ],
+      "geoids": [
+        "5553000"
+      ]
+    },
+    "wi-milwaukee--wauwatosa": {
+      "label": "Wauwatosa",
+      "state": "WI",
+      "level": "territory",
+      "parentId": "wi-milwaukee",
+      "bbox": [
+        -88.066993,
+        43.030885,
+        -87.98398,
+        43.104448
+      ],
+      "mapboxBounds": [
+        [
+          -88.066993,
+          43.030885
+        ],
+        [
+          -87.98398,
+          43.104448
+        ]
+      ],
+      "geoids": [
+        "5584675"
+      ]
+    },
+    "wi-milwaukee--west-allis": {
+      "label": "West Allis",
+      "state": "WI",
+      "level": "territory",
+      "parentId": "wi-milwaukee",
+      "bbox": [
+        -88.06862,
+        42.977233,
+        -87.975703,
+        43.031014
+      ],
+      "mapboxBounds": [
+        [
+          -88.06862,
+          42.977233
+        ],
+        [
+          -87.975703,
+          43.031014
+        ]
+      ],
+      "geoids": [
+        "5585300"
+      ]
+    },
+    "wi-milwaukee--waukesha": {
+      "label": "Waukesha",
+      "state": "WI",
+      "level": "territory",
+      "parentId": "wi-milwaukee",
+      "bbox": [
+        -88.304983,
+        42.937877,
+        -88.173729,
+        43.059648
+      ],
+      "mapboxBounds": [
+        [
+          -88.304983,
+          42.937877
+        ],
+        [
+          -88.173729,
+          43.059648
+        ]
+      ],
+      "geoids": [
+        "5584250"
+      ]
+    },
+    "wi-milwaukee--brookfield": {
+      "label": "Brookfield",
+      "state": "WI",
+      "level": "territory",
+      "parentId": "wi-milwaukee",
+      "bbox": [
+        -88.185884,
+        43.016375,
+        -88.066144,
+        43.10627
+      ],
+      "mapboxBounds": [
+        [
+          -88.185884,
+          43.016375
+        ],
+        [
+          -88.066144,
+          43.10627
+        ]
+      ],
+      "geoids": [
+        "5510025"
+      ]
+    },
+    "wi-milwaukee--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "WI",
+      "level": "territory",
+      "parentId": "wi-milwaukee",
+      "bbox": [
+        -88.6249,
+        42.8056,
+        -87.8342,
+        43.2611
+      ],
+      "mapboxBounds": [
+        [
+          -88.6249,
+          42.8056
+        ],
+        [
+          -87.8342,
+          43.2611
+        ]
+      ],
+      "geoids": [
+        "53172",
+        "53089",
+        "53132",
+        "53069",
+        "53103",
+        "53130",
+        "53066",
+        "53127",
+        "53129",
+        "53153",
+        "53183",
+        "53018",
+        "53118",
+        "53058",
+        "53149",
+        "53150",
+        "53046",
+        "53119",
+        "53029"
+      ]
+    },
+    "va-richmond--richmond": {
+      "label": "Richmond",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-richmond",
+      "bbox": [
+        -77.601173,
+        37.446553,
+        -77.385513,
+        37.60281
+      ],
+      "mapboxBounds": [
+        [
+          -77.601173,
+          37.446553
+        ],
+        [
+          -77.385513,
+          37.60281
+        ]
+      ],
+      "geoids": [
+        "5167000"
+      ]
+    },
+    "va-richmond--henrico-county": {
+      "label": "Henrico County",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-richmond",
+      "bbox": [
+        -77.655399,
+        37.351954,
+        -77.176982,
+        37.710411
+      ],
+      "mapboxBounds": [
+        [
+          -77.655399,
+          37.351954
+        ],
+        [
+          -77.176982,
+          37.710411
+        ]
+      ],
+      "geoids": [
+        "51087"
+      ]
+    },
+    "va-richmond--chesterfield-county": {
+      "label": "Chesterfield County",
+      "state": "VA",
+      "level": "territory",
+      "parentId": "va-richmond",
+      "bbox": [
+        -77.878422,
+        37.216994,
+        -77.244167,
+        37.563986
+      ],
+      "mapboxBounds": [
+        [
+          -77.878422,
+          37.216994
+        ],
+        [
+          -77.244167,
+          37.563986
+        ]
+      ],
+      "geoids": [
+        "51041"
       ]
     }
   }

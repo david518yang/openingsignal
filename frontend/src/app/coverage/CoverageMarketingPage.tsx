@@ -22,6 +22,7 @@ import {
   areasForState,
   comingSoonByState,
   coverageStatusCopy,
+  leadCountLine,
   metroLine,
   resolvedStateGroups,
   type ComingSoonState,
@@ -998,7 +999,10 @@ function CoverageAreaGrid({
     node: HTMLButtonElement | null,
   ) => void;
 }) {
-  const description = areaDescription(area);
+  const leadCounts = leadCountLine(area);
+  const description = leadCounts
+    ? `${leadCounts} · ${areaDescription(area)}`
+    : areaDescription(area);
   const hasOverflow = areaHasOverflowCities(area);
   const visibleTerritories = previewTerritoriesForArea(area, isCitiesExpanded);
   const isTruncated = hasOverflow && !isCitiesExpanded;
@@ -1023,7 +1027,11 @@ function CoverageAreaGrid({
       >
         <span className={styles.localeGroupHeaderText}>
           <span title={area.name}>{area.name}</span>
-          <strong title={description}>{description}</strong>
+          <strong
+            title={area.leads ? `${description} (as of ${area.leads.asOf})` : description}
+          >
+            {description}
+          </strong>
         </span>
         <span
           className={styles.statusBadge}

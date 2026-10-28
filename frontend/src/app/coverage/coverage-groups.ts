@@ -116,6 +116,16 @@ export const coverageStatusCopy: Record<CoverageStatus, string> = {
   Early: "Early: coverage is thin and new leads arrive less often",
 };
 
+/**
+ * What a customer would see in the area's ZIPs: visible production leads and
+ * how many became visible in the last 30 days, from the last counted run.
+ */
+export function leadCountLine(area: CoverageArea): string | null {
+  if (!area.leads) return null;
+  const { visible, new30 } = area.leads;
+  return `${visible.toLocaleString("en-US")} leads · ${new30.toLocaleString("en-US")} new in 30 days`;
+}
+
 /** Fails closed: an unknown name returns undefined, never another area. */
 export function areaForName(
   name: string,
