@@ -1101,7 +1101,14 @@ export function createEnrichmentPostHandler(
     // lookup on this person never calls the provider again.
     const personKey = normalizeNameForMatch(readName(person) || String(personName));
     const serviceClient = serviceClientOrNull(routeCreateServiceRoleClient);
-    const storedLookup = await readStoredLookup(serviceClient, restaurantId, personKey);
+    // Source of truth for quota: count direct contact unlocks from
+    // user_contact_enrichments. Provider matches without a phone/email are
+    // logged for cost analytics, but do not consume the user's visible quota.
+    const [storedLookup, currentCount, priorAccess] = await Promise.all([
+      readStoredLookup(serviceClient, restaurantId, personKey),
+      routeGetMonthlyEnrichmentCount(supabase, user.id),
+      getPriorContactAccess(supabase, user.id, restaurantId, String(personName)),
+    ]);
     if (storedLookup) Object.assign(person, storedLookup);
 
     const personContactInfo =
@@ -1109,17 +1116,7 @@ export function createEnrichmentPostHandler(
         ? (person.contact_info as JsonRecord)
         : null;
 
-    // Source of truth: count direct contact unlocks from
-    // user_contact_enrichments. Provider matches without a phone/email are
-    // logged for cost analytics, but do not consume the user's visible quota.
-    const currentCount = await routeGetMonthlyEnrichmentCount(supabase, user.id);
     const lookupLimit = getLookupLimitForTier(profile as EnrichmentAccessProfile);
-    const priorAccess = await getPriorContactAccess(
-      supabase,
-      user.id,
-      restaurantId,
-      String(personName)
-    );
     const accessPersonName = priorAccess.personName || String(personName);
 
     const cachedPhone = typeof person.phone === "string" ? person.phone : null;
