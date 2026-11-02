@@ -56,3 +56,53 @@ test("failed refresh retains last complete snapshot only inside the stale window
   now = PIN_CACHE_STALE_MAX_MS + 1;
   await assert.rejects(cache.get(), /statement timeout/);
 });
+
+test("stale copy is served at once with one serial background refresh", async () => {
+  let now = 0;
+  let version = 0;
+  let active = 0;
+  let maxActive = 0;
+  const requests: string[] = [];
+  let release: (() => void) | null = null;
+  const cache = createPinRowCache(async table => {
+    requests.push(table);
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    if (version > 0) await new Promise<void>(resolve => { release = resolve; });
+    active -= 1;
+    return [{ id: `${table}-${version}` }];
+  }, () => now);
+  await cache.get(now, "all");
+  version = 1;
+  now = PIN_CACHE_TTL_MS + 1;
+  const [first, second] = await Promise.all([cache.get(now, "all"), cache.get(now, "all")]);
+  assert.deepEqual(first.map(row => row.id).sort(), ["restaurants_prod-0", "retail_leads_prod-0"]);
+  assert.deepEqual(second.map(row => row.id).sort(), ["restaurants_prod-0", "retail_leads_prod-0"]);
+  // One refresh per table, and retail waits for food.
+  for (let i = 0; i < 2; i += 1) {
+    while (!release) await new Promise(resolve => setImmediate(resolve));
+    const done: () => void = release;
+    release = null;
+    done();
+  }
+  while (requests.length < 4 || active > 0) await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, ["restaurants_prod", "retail_leads_prod", "restaurants_prod", "retail_leads_prod"]);
+  assert.equal(maxActive, 1);
+  assert.deepEqual((await cache.get(now, "all")).map(row => row.id).sort(), ["restaurants_prod-1", "retail_leads_prod-1"]);
+});
+
+test("failed background refresh keeps the old rows and does not throw", async () => {
+  let now = 0;
+  let fail = false;
+  const cache = createPinRowCache(async () => {
+    if (fail) throw new Error("statement timeout");
+    return [{ id: "complete" }];
+  }, () => now);
+  await cache.get();
+  fail = true;
+  now = PIN_CACHE_TTL_MS + 1;
+  assert.deepEqual((await cache.get()).map(row => row.id), ["complete"]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual((await cache.get()).map(row => row.id), ["complete"]);
+});

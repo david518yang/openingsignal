@@ -398,6 +398,8 @@ export class RestaurantAPI {
     zip_code?: string[];
     page?: number;
     per_page?: number;
+    /** Row offset; overrides page. */
+    offset?: number;
     /** Unset returns food; "all" includes retail; "retail" returns only retail. */
     vertical?: string;
     sort_by?: "recently_updated" | "latest_permit_date";

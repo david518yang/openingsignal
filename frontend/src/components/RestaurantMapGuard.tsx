@@ -7,7 +7,7 @@ import {
 } from "@/lib/onboarding-routing";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
-import RestaurantLayout from "./RestaurantLayout";
+import RestaurantLayout, { type MapProfileFields } from "./RestaurantLayout";
 
 // Timeout for Supabase operations (10 seconds)
 const ACCESS_CHECK_TIMEOUT = 10000;
@@ -76,6 +76,7 @@ export default function RestaurantMapGuard() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [mapProfile, setMapProfile] = useState<MapProfileFields | null>(null);
   const mountedRef = useRef(true);
 
   type ProfileRealtimePayload = {
@@ -122,7 +123,7 @@ export default function RestaurantMapGuard() {
       // Race between actual check and timeout
       type AccessResult =
         | { action: "redirect"; to: string }
-        | { action: "grant"; userId: string };
+        | { action: "grant"; userId: string; profile: MapProfileFields };
 
       const result: AccessResult = await Promise.race([
         (async (): Promise<AccessResult> => {
@@ -133,10 +134,11 @@ export default function RestaurantMapGuard() {
             return { action: "redirect", to: `/sign-in?next=${encodeURIComponent(currentPathRef.current)}` };
           }
 
-          // Get user data from profiles table
+          // Get user data from profiles table. The territory columns are
+          // handed to RestaurantLayout so it does not read the row again.
           const { data: profile, error } = await supabase
             .from("profiles")
-            .select(ONBOARDING_PROFILE_SELECT)
+            .select(`${ONBOARDING_PROFILE_SELECT}, unlimited_zipcodes, total_zips`)
             .eq("user_id", session.user.id)
             .single();
 
@@ -150,7 +152,7 @@ export default function RestaurantMapGuard() {
             return { action: "redirect", to: redirect };
           }
 
-          return { action: "grant", userId: session.user.id };
+          return { action: "grant", userId: session.user.id, profile };
         })(),
         timeoutPromise,
       ]);
@@ -162,6 +164,7 @@ export default function RestaurantMapGuard() {
         setIsLoading(false);
       } else {
         setUserId(result.userId);
+        setMapProfile(result.profile);
         setIsAccessGranted(true);
         setIsLoading(false);
       }
@@ -272,5 +275,11 @@ export default function RestaurantMapGuard() {
     return <MapSkeleton />;
   }
 
-  return <RestaurantLayout jobId={jobId || undefined} deepLinkId={deepLinkId || undefined} />;
+  return (
+    <RestaurantLayout
+      jobId={jobId || undefined}
+      deepLinkId={deepLinkId || undefined}
+      initialProfile={mapProfile}
+    />
+  );
 }
