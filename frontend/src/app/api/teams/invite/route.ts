@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     // Verify user owns a team
     const { data: team, error: teamError } = await supabase
       .from("teams")
-      .select("*")
+      .select("id, owner_id, seat_count")
       .eq("owner_id", user.id)
       .single();
 

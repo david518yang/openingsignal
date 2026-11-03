@@ -17,6 +17,9 @@ const mixpanelServer = mixpanelServerToken
   : null;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The fields of the /referrals page's Referral type; keeps Stripe ids out of the response.
+const REFERRAL_COLUMNS =
+  "id, referred_email, referral_token, status, created_at, opened_at, account_created_at, trial_started_at, activated_at, referrer_rewarded_at, completed_at";
 
 function normalizeStatus(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -130,7 +133,7 @@ export async function POST(req: NextRequest) {
         referral_token: referralToken,
         status: "sent",
       })
-      .select()
+      .select(REFERRAL_COLUMNS)
       .single();
 
     if (insertError) {
@@ -223,7 +226,7 @@ export async function GET(req: NextRequest) {
 
     const { data: referrals, error } = await serviceClient
       .from("referrals")
-      .select("*")
+      .select(REFERRAL_COLUMNS)
       .eq("referrer_user_id", user.id)
       .order("created_at", { ascending: false });
 

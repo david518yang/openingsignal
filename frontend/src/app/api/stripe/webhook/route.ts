@@ -119,7 +119,7 @@ async function upsertTeamForOwner(
         updated_at: new Date().toISOString(),
       })
       .eq("id", existingTeam.id)
-      .select()
+      .select("id")
       .single();
 
     if (updateError) {
@@ -142,7 +142,7 @@ async function upsertTeamForOwner(
       stripe_customer_id: customerId,
       seat_count: seatCount,
     })
-    .select()
+    .select("id")
     .single();
 
   if (error) {
@@ -169,7 +169,7 @@ async function upsertTeamForOwner(
               updated_at: new Date().toISOString(),
             })
             .eq("id", conflictedTeam.id)
-            .select()
+            .select("id")
             .single();
 
         if (conflictUpdateError) {
@@ -279,7 +279,7 @@ export async function POST(req: NextRequest) {
             .from("profiles")
             .update(profileUpdates)
             .eq("user_id", userId)
-            .select();
+            .select("user_id");
 
           if (updateError) {
             console.error("Webhook: Error updating profile:", updateError);

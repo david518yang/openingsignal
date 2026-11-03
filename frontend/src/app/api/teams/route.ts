@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     // Check if user owns a team
     const { data: ownedTeam } = await supabase
       .from("teams")
-      .select("*")
+      .select("id")
       .eq("owner_id", userId)
       .single();
 
