@@ -79,14 +79,17 @@ describe("rows written before the backend labels them", () => {
     assert.ok(pizza.people.some(person => /Owner/.test(person.label)));
   });
 
-  it("already-held people show in the separate section instead of vanishing", () => {
+  it("already-held people still show instead of vanishing", () => {
     const model = panel(lead("rounders_coffee"), "stored");
     assert.equal(model.people.length, 0);
     assert.equal(model.heldPeople.length, 2);
-    // A stored "ABC primary owner" that another writer held is not presented as the owner.
-    const abc = model.heldPeople.find(person => /ABC primary owner/i.test(person.listedAs || ""));
-    assert.ok(abc);
-    assert.equal(abc.label, "Owner not confirmed");
+    // A held "ABC primary owner" is listed with the contacts under the record's
+    // own words: no "Owner" class label, and no "not confirmed" hedge.
+    const abc = model.heldPeople.find(person => /ABC primary owner/i.test(`${person.label} ${person.listedAs ?? ""}`));
+    assert.ok(abc && abc.label !== "Owner", JSON.stringify(model.heldPeople));
+    assert.ok(abc, JSON.stringify(model.heldPeople));
+    assert.equal(abc.thirdParty, false);
+    assert.equal(abc.note, "");
     assert.equal(abc.from?.label, "Liquor license");
   });
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { personRoleDisplay } from "./contactPanelModel";
+import { heldPeopleRows, personRoleDisplay } from "./contactPanelModel";
 import type { Person } from "./helpers";
 
 test("Panini Valencia ABC officer stays a filing contact without invented permit professions", () => {
@@ -59,4 +59,28 @@ test.skip("reviewed current brand founder owner card agrees with the supported o
     const held = personRoleDisplay({ ...founder, ...patch } as Person);
     assert.equal(held.label, "Unverified", JSON.stringify(patch));
   }
+});
+
+test("a held SOS officer who is also the agent is listed with contacts, not hedged", () => {
+  const rows = heldPeopleRows({
+    held_people: [
+      {
+        name: "Ziyad N Zeidan",
+        role: "Chief Executive Officer · Chief Financial Officer · Secretary · Director · Agent for Service of Process",
+        roles: ["Chief Executive Officer", "Chief Financial Officer", "Secretary", "Director", "Agent for Service of Process"],
+        is_outreach_contact: false,
+      },
+      { name: "Pat Planner", role: "Permit consultant", roles: ["Permit consultant"], is_outreach_contact: false },
+      { name: "Ana Arch", role: "Architect", roles: ["Architect"], role_class: "architect", role_confidence: 0.9, is_outreach_contact: false },
+    ] as Person[],
+  }, []);
+  const ziyad = rows.find(row => row.name === "Ziyad N Zeidan");
+  assert.ok(ziyad);
+  assert.equal(ziyad.thirdParty, false);
+  assert.equal(ziyad.role.external, false);
+  assert.equal(ziyad.role.note, "");
+  assert.doesNotMatch(`${ziyad.role.label} ${ziyad.role.listedAs ?? ""}`, /not confirmed|not the owner/i);
+  assert.match(`${ziyad.role.label} ${ziyad.role.listedAs ?? ""}`, /Chief Executive Officer/);
+  assert.equal(rows.find(row => row.name === "Pat Planner")?.thirdParty, true);
+  assert.equal(rows.find(row => row.name === "Ana Arch")?.thirdParty, true);
 });

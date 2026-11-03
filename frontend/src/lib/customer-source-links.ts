@@ -10,9 +10,29 @@ function isExactTexasOutletRecord(value: string, url: URL): boolean {
     && /^\d+$/.test(url.searchParams.get("outlet_number") ?? "");
 }
 
+/** Sites customers never get a link to (lead aggregators). The evidence itself may still show. */
+export const NO_LINK_HOSTS = ["comingsoonproject.com"] as const;
+
+export function isNoLinkUrl(value: unknown): boolean {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const raw = value.trim();
+    const host = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase();
+    return NO_LINK_HOSTS.some(blocked => host === blocked || host.endsWith(`.${blocked}`));
+  } catch {
+    return false;
+  }
+}
+
+/** A URL safe to render as a link, or null for a no-link site. No other filtering. */
+export function linkableUrl<T extends string | null | undefined>(value: T): T | null {
+  return isNoLinkUrl(value) ? null : value;
+}
+
 /** Hide bulk JSON feeds; an exact official outlet record remains useful provenance. */
 export function customerSourceUrl(value: unknown): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
+  if (isNoLinkUrl(value)) return null;
   try {
     const url = new URL(value.trim());
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) return null;

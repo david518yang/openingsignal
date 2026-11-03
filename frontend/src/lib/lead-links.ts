@@ -14,6 +14,7 @@
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
 import { isPrivatePressUrl } from "@/lib/private-press";
 import { isWhatsOpeningUrl } from "@/lib/whatsopening-source";
+import { isNoLinkUrl } from "@/lib/customer-source-links";
 import { resolveWebsitePresentation } from "@/lib/web-presence-resolved";
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/website-source";
 
@@ -166,6 +167,7 @@ export function getLeadTopLinks(
     if (isHandledElsewhere(candidate.url)) continue;
     if (isPrivatePressUrl(candidate.url)) continue;
     if (isWhatsOpeningUrl(candidate.url)) continue;
+    if (isNoLinkUrl(candidate.url)) continue;
     const domain = domainOf(candidate.url);
     if (seen.has(domain)) continue;
     seen.add(domain);
