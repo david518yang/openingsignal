@@ -55,6 +55,13 @@ describe("JSON projections", () => {
     );
   });
 
+  it("reads from `source` but keeps the column alias", () => {
+    assert.equal(
+      projectedJsonSelect({ column: "opening_estimate_json", source: "pin_estimate", paths: [["lead_status"]] }),
+      "opening_estimate_json__lead_status:pin_estimate->lead_status"
+    );
+  });
+
   it("rebuilds the nested object and drops the alias columns", () => {
     const row = reassembleProjectedJson(
       {

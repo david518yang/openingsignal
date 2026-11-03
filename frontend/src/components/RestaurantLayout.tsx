@@ -2,7 +2,7 @@
 
 import { contactQuality } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
 import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { isResidentialLead } from "../lib/residential-zoning";
@@ -84,12 +84,22 @@ import { matchesCategoryFilters } from "@/lib/lead-category-filters";
 import { isRetailLead } from "@/lib/lead-kind";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
+/** Territory fields RestaurantMapGuard already read from `profiles`. */
+export type MapProfileFields = {
+  zipcodes?: unknown;
+  unlimited_zipcodes?: boolean | null;
+  total_zips?: unknown;
+};
+
 interface RestaurantLayoutProps {
   jobId?: string;
   deepLinkId?: string;
+  initialProfile?: MapProfileFields | null;
 }
 
 const LEADS_PER_PAGE = 1000;
+// First paint asks for a small page; the rest of page 1 loads behind it.
+const FIRST_PAINT_LEADS = 50;
 const CARDS_PER_BATCH = 20;
 const ZIPCODE_SAVE_DEBOUNCE_MS = 800;
 
@@ -121,7 +131,7 @@ function normalizeZipcodes(input: unknown): string[] {
   return zips.sort();
 }
 
-const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => {
+const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayoutProps = {}) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -204,8 +214,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   const serverSort = usesOfficialFilingSort ? "recently_updated" : undefined;
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
-  // Pins load apart from the cards; the deep-link handler waits for them.
-  const [pinsLoading, setPinsLoading] = useState(false);
 
   const sortPills = [
     {
@@ -396,7 +404,28 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   // This avoids relying on URL params and ensures we only load restaurants in
   // the user's saved territory on first load.
   useEffect(() => {
+    const applyProfile = (profile: MapProfileFields | null) => {
+      const zips = normalizeZipcodes(profile?.zipcodes);
+      lastSavedZipcodesRef.current = JSON.stringify(zips);
+      setProfileZipCodes(zips);
+      setTotalZips(normalizeZipcodes(profile?.total_zips));
+      setUnlimitedZipcodes(profile?.unlimited_zipcodes === true);
+
+      if (zips.length > 0) {
+        setSelectedFilters((prev) => ({
+          ...prev,
+          zip_code: zips,
+        }));
+      }
+    };
+
     const loadProfileZipcodes = async () => {
+      // The guard already read this row; skip a second profiles read.
+      if (initialProfile) {
+        applyProfile(initialProfile);
+        setIsInitialZipcodesResolved(true);
+        return;
+      }
       try {
         const supabase = getSupabaseClient();
         if (!supabase) {
@@ -441,26 +470,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
           return;
         }
 
-        const raw = (profile as { zipcodes?: unknown } | null)?.zipcodes;
-        const zips = normalizeZipcodes(raw);
-        lastSavedZipcodesRef.current = JSON.stringify(zips);
-        setProfileZipCodes(zips);
-        setTotalZips(
-          normalizeZipcodes(
-            (profile as { total_zips?: unknown } | null)?.total_zips
-          )
-        );
-        setUnlimitedZipcodes(
-          (profile as { unlimited_zipcodes?: boolean | null } | null)
-            ?.unlimited_zipcodes === true
-        );
-
-        if (zips.length > 0) {
-          setSelectedFilters((prev) => ({
-            ...prev,
-            zip_code: zips,
-          }));
-        }
+        applyProfile(profile as MapProfileFields | null);
       } catch (e) {
         console.warn("[RestaurantMap] Failed to resolve initial zipcodes:", e);
       } finally {
@@ -469,6 +479,8 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     };
 
     loadProfileZipcodes();
+    // Mount only: initialProfile seeds the first territory.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Persist zip code filter changes back to the user's profile.
@@ -622,9 +634,9 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
       }
       setRestaurants([]);
       setTotalRestaurants(0);
+      setIsLoadingMore(false);
 
       if (selectedFilters.zip_code.length === 0) {
-        setPinsLoading(false);
         if (!hasLoadedInitialZipOptions) {
           setFilterOptions({ zip_code_options: profileZipCodes });
           setHasLoadedInitialZipOptions(true);
@@ -647,7 +659,6 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         const pinsRequest = refreshPins
           ? api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken)
           : null;
-        setPinsLoading(Boolean(pinsRequest));
         pinsRequest
           ?.then((pinsData) => {
             if (isCancelled) return;
@@ -668,13 +679,10 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
             setError(
               `Failed to load map pins: ${err instanceof Error ? err.message : "Unknown error"}`
             );
-          })
-          .finally(() => {
-            if (!isCancelled) setPinsLoading(false);
           });
 
         const cardsData = await api.getRestaurants(
-          { page: 1, per_page: LEADS_PER_PAGE, zip_code: zipFilters, vertical, sort_by: serverSort },
+          { page: 1, per_page: FIRST_PAINT_LEADS, zip_code: zipFilters, vertical, sort_by: serverSort },
           accessToken
         );
 
@@ -684,6 +692,36 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
         setRestaurants(cardsData.restaurants);
 
         setLoading(false);
+
+        // Rows 50-999: together with the first request, the same rows the
+        // single page-1 request returned. isLoadingMore keeps handleLoadMore
+        // from asking for them again meanwhile.
+        if (cardsData.total <= FIRST_PAINT_LEADS) return;
+        setIsLoadingMore(true);
+        api.getRestaurants(
+          {
+            offset: FIRST_PAINT_LEADS,
+            per_page: LEADS_PER_PAGE - FIRST_PAINT_LEADS,
+            zip_code: zipFilters,
+            vertical,
+            sort_by: serverSort,
+          },
+          accessToken
+        )
+          .then((rest) => {
+            if (isCancelled) return;
+            setRestaurants((prev) => {
+              const seen = new Set(prev.map((r) => String(r.id)));
+              const added = (rest.restaurants || []).filter((r) => !seen.has(String(r.id)));
+              return added.length ? [...prev, ...added] : prev;
+            });
+            setTotalRestaurants(rest.total);
+          })
+          // Not fatal: handleLoadMore fetches page 1 again and dedupes.
+          .catch((err) => console.warn("Failed to load remaining leads:", err))
+          .finally(() => {
+            if (!isCancelled) setIsLoadingMore(false);
+          });
       } catch (err) {
         if (isCancelled) return;
         const errorMessage =
@@ -702,47 +740,30 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, retailMode, serverSort]);
 
-  // Deep-link: auto-select restaurant from ?id= query param
+  // Deep-link: auto-select restaurant from ?id= query param. The detail
+  // request starts at mount, in parallel with the list and pins.
   useEffect(() => {
-    if (!deepLinkId || deepLinkHandledRef.current || loading || pinsLoading) return;
+    if (!deepLinkId || deepLinkHandledRef.current) return;
     deepLinkHandledRef.current = true;
 
     const selectDeepLinkedRestaurant = async () => {
       try {
-        // Check if it's already in the loaded restaurants
-        const existing = restaurants.find(
-          (r) => String(r.id) === deepLinkId
-        );
-        if (existing) {
-          handleRestaurantSelect(existing, "deep_link");
-          return;
-        }
-
-        // Check if it's in pins (for coordinates)
-        const pin = pins.find((p) => String(p.id) === deepLinkId);
-
-        // Fetch full restaurant data from API
         const supabase = getSupabaseClient();
         const session = supabase
           ? (await supabase.auth.getSession()).data.session
           : null;
         const accessToken = session?.access_token;
 
-        const hydrated = await api.getRestaurant(
-          deepLinkId,
-          accessToken,
-          isRetailLead(pin) ? "retail" : undefined
-        );
+        // Food detail, as before: retail pins only exist in retail mode,
+        // which is off at mount.
+        const hydrated = await api.getRestaurant(deepLinkId, accessToken);
+        // The user picked another lead while this loaded: leave it.
+        if (detailPanelIdRef.current !== null) return;
         // A merged-away id resolves to its surviving lead server-side; select
         // the survivor (its id matches its pin and saved/pipeline state).
-        const resolvedId = hydrated.id != null ? String(hydrated.id) : deepLinkId;
-        const resolvedPin =
-          resolvedId === deepLinkId ? pin : pins.find((p) => String(p.id) === resolvedId);
         const restaurant: Restaurant = {
           ...hydrated,
-          id: resolvedId,
-          lat: resolvedPin?.lat ?? hydrated.lat,
-          lon: resolvedPin?.lon ?? hydrated.lon,
+          id: hydrated.id != null ? String(hydrated.id) : deepLinkId,
         };
 
         setSelectedRestaurant(restaurant);
@@ -765,7 +786,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
 
     selectDeepLinkedRestaurant();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deepLinkId, loading, pinsLoading]);
+  }, [deepLinkId]);
 
   const handleLoadMore = async () => {
     if (loading || isLoadingMore || !hasMoreOnServer) return;
@@ -1049,6 +1070,25 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     },
     [applyHydratedRestaurants, retailMode]
   );
+
+  // Hover or focus on a card for 150 ms prefetches its detail through the
+  // same deduped, cached path as the visible-card prefetch.
+  const hoverPrefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelHoverPrefetch = () => {
+    if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current);
+    hoverPrefetchTimerRef.current = null;
+  };
+  const hoverPrefetchProps = (id: string) => {
+    const start = () => {
+      cancelHoverPrefetch();
+      hoverPrefetchTimerRef.current = setTimeout(() => {
+        hoverPrefetchTimerRef.current = null;
+        void prefetchRestaurantEvidence([id]);
+      }, 150);
+    };
+    return { onMouseEnter: start, onFocus: start, onMouseLeave: cancelHoverPrefetch, onBlur: cancelHoverPrefetch };
+  };
+  useEffect(() => cancelHoverPrefetch, []);
 
   const openDetailPanel = (restaurant: Restaurant) => {
     const id = String(restaurant.id);
@@ -1356,10 +1396,13 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     ).toLowerCase();
   };
 
-  const filteredRestaurants = restaurants.filter((restaurant) => {
+  // Typing stays responsive: the 1000-row filter runs on the deferred term.
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+  // The helpers above are pure (imports only), so they are not deps.
+  const filteredRestaurants = useMemo(() => restaurants.filter((restaurant) => {
     // Apply search filter
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
+    if (deferredSearchTerm) {
+      const searchLower = deferredSearchTerm.toLowerCase();
       const matchesSearch =
         restaurant.restaurant_name?.toLowerCase().includes(searchLower) ||
         restaurant.business_entity_name?.toLowerCase().includes(searchLower) ||
@@ -1409,7 +1452,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
     if (excludeResidential && isResidentialLead(restaurant)) return false;
 
     return true;
-  });
+  }), [restaurants, deferredSearchTerm, selectedFilters, showRecentlyAdded, recentlyAddedIds, sortBy, quickFilters, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Search Performed — debounced on searchTerm changes
   // Placed after filteredRestaurants so result_count is available
@@ -1423,93 +1466,95 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
   }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sort restaurants based on selected sort option
-  const originalOrder = new Map(
-    restaurants.map((restaurant, index) => [String(restaurant.id), index])
-  );
+  const sortedRestaurants = useMemo(() => {
+    const originalOrder = new Map(
+      restaurants.map((restaurant, index) => [String(restaurant.id), index])
+    );
 
-  const sortedRestaurants = [...filteredRestaurants].sort((a, b) => {
-    let comparison = 0;
+    return [...filteredRestaurants].sort((a, b) => {
+      let comparison = 0;
 
-    switch (sortBy) {
-      case "lead_priority":
-        // Prefer the DB-computed display_priority (lower = first); fall back to legacy score
-        {
-          const aPri = typeof a.display_priority === "number" ? a.display_priority : null;
-          const bPri = typeof b.display_priority === "number" ? b.display_priority : null;
-          if (aPri !== null && bPri !== null) {
-            comparison = aPri - bPri;
-          } else if (aPri !== null) {
-            comparison = -1;
-          } else if (bPri !== null) {
+      switch (sortBy) {
+        case "lead_priority":
+          // Prefer the DB-computed display_priority (lower = first); fall back to legacy score
+          {
+            const aPri = typeof a.display_priority === "number" ? a.display_priority : null;
+            const bPri = typeof b.display_priority === "number" ? b.display_priority : null;
+            if (aPri !== null && bPri !== null) {
+              comparison = aPri - bPri;
+            } else if (aPri !== null) {
+              comparison = -1;
+            } else if (bPri !== null) {
+              comparison = 1;
+            } else {
+              comparison = getLeadPriorityScore(b) - getLeadPriorityScore(a);
+            }
+          }
+          break;
+        case "stage_order":
+          // Sort by display_tier bucket then display_priority
+          {
+            const TIER_RANK: Record<string, number> = {
+              urgent: 1, soon: 2, in_progress: 3, name_pending: 4, early: 5, radar: 6,
+            };
+            const aRank = TIER_RANK[a.display_tier || ""] || 7;
+            const bRank = TIER_RANK[b.display_tier || ""] || 7;
+            if (aRank !== bRank) { comparison = aRank - bRank; }
+            else {
+              const aPri = typeof a.display_priority === "number" ? a.display_priority : 99;
+              const bPri = typeof b.display_priority === "number" ? b.display_priority : 99;
+              comparison = aPri - bPri;
+            }
+          }
+          break;
+        case "opening_soonest":
+          const openingA = getOpeningTimestamp(a);
+          const openingB = getOpeningTimestamp(b);
+          if (!Number.isFinite(openingA) && !Number.isFinite(openingB)) {
+            comparison = 0;
+          } else if (!Number.isFinite(openingA)) {
             comparison = 1;
+          } else if (!Number.isFinite(openingB)) {
+            comparison = -1;
           } else {
-            comparison = getLeadPriorityScore(b) - getLeadPriorityScore(a);
+            comparison = openingA - openingB;
           }
-        }
-        break;
-      case "stage_order":
-        // Sort by display_tier bucket then display_priority
-        {
-          const TIER_RANK: Record<string, number> = {
-            urgent: 1, soon: 2, in_progress: 3, name_pending: 4, early: 5, radar: 6,
-          };
-          const aRank = TIER_RANK[a.display_tier || ""] || 7;
-          const bRank = TIER_RANK[b.display_tier || ""] || 7;
-          if (aRank !== bRank) { comparison = aRank - bRank; }
-          else {
-            const aPri = typeof a.display_priority === "number" ? a.display_priority : 99;
-            const bPri = typeof b.display_priority === "number" ? b.display_priority : 99;
-            comparison = aPri - bPri;
-          }
-        }
-        break;
-      case "opening_soonest":
-        const openingA = getOpeningTimestamp(a);
-        const openingB = getOpeningTimestamp(b);
-        if (!Number.isFinite(openingA) && !Number.isFinite(openingB)) {
+          break;
+        case "strongest_signal":
+          comparison =
+            calculateSignalStrength(b).score - calculateSignalStrength(a).score;
+          break;
+        case "recently_added":
+          comparison = getCreatedTimestamp(b) - getCreatedTimestamp(a);
+          break;
+        case "recently_updated":
+        case "latest_permit_date":
+          // Restaurant leads: newest official filing first, matching
+          // restaurants_with_latest_filing. Retail falls back to updated_at.
+          comparison = usesOfficialFilingSort
+            ? compareOfficialFilings(a, b)
+            : getUpdatedTimestamp(b) - getUpdatedTimestamp(a);
+          break;
+        case "name_asc":
+          comparison = getDisplayName(a).localeCompare(getDisplayName(b));
+          break;
+        case "name_desc":
+          comparison = getDisplayName(b).localeCompare(getDisplayName(a));
+          break;
+        default:
           comparison = 0;
-        } else if (!Number.isFinite(openingA)) {
-          comparison = 1;
-        } else if (!Number.isFinite(openingB)) {
-          comparison = -1;
-        } else {
-          comparison = openingA - openingB;
-        }
-        break;
-      case "strongest_signal":
-        comparison =
-          calculateSignalStrength(b).score - calculateSignalStrength(a).score;
-        break;
-      case "recently_added":
-        comparison = getCreatedTimestamp(b) - getCreatedTimestamp(a);
-        break;
-      case "recently_updated":
-      case "latest_permit_date":
-        // Restaurant leads: newest official filing first, matching
-        // restaurants_with_latest_filing. Retail falls back to updated_at.
-        comparison = usesOfficialFilingSort
-          ? compareOfficialFilings(a, b)
-          : getUpdatedTimestamp(b) - getUpdatedTimestamp(a);
-        break;
-      case "name_asc":
-        comparison = getDisplayName(a).localeCompare(getDisplayName(b));
-        break;
-      case "name_desc":
-        comparison = getDisplayName(b).localeCompare(getDisplayName(a));
-        break;
-      default:
-        comparison = 0;
-        break;
-    }
+          break;
+      }
 
-    if (comparison !== 0) return comparison;
+      if (comparison !== 0) return comparison;
 
-    const originalA = originalOrder.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER;
-    const originalB = originalOrder.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER;
-    if (originalA !== originalB) return originalA - originalB;
+      const originalA = originalOrder.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER;
+      const originalB = originalOrder.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER;
+      if (originalA !== originalB) return originalA - originalB;
 
-    return String(a.id).localeCompare(String(b.id));
-  });
+      return String(a.id).localeCompare(String(b.id));
+    });
+  }, [restaurants, filteredRestaurants, sortBy, usesOfficialFilingSort]); // eslint-disable-line react-hooks/exhaustive-deps
   // excludeResidential belongs here too: it is on by default and it removes
   // cards, so without it the header reported the unfiltered server total while
   // the list showed fewer.
@@ -1942,6 +1987,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       return (
                         <div
                           key={restaurant.id}
+                          {...hoverPrefetchProps(String(restaurant.id))}
                           ref={(el) => {
                             if (el) {
                               cardRefs.current.set(String(restaurant.id), el);
@@ -2220,6 +2266,7 @@ const RestaurantLayout = ({ jobId, deepLinkId }: RestaurantLayoutProps = {}) => 
                       return (
                         <div
                           key={restaurant.id}
+                          {...hoverPrefetchProps(String(restaurant.id))}
                           ref={(el) => {
                             if (el) {
                               cardRefs.current.set(String(restaurant.id), el);

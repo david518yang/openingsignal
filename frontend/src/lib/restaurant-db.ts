@@ -72,15 +72,21 @@ export const RESTAURANT_DETAIL_COLUMNS = [
  * PostgREST returns each path as its own aliased column; call
  * `reassembleProjectedJson` to rebuild the object the UI expects.
  */
-export type JsonProjection = { column: string; paths: readonly (readonly string[])[] };
+export type JsonProjection = {
+  column: string;
+  paths: readonly (readonly string[])[];
+  /** Column the paths are read from, when it differs from `column`. The
+   *  aliases (and so the reassembled field) still use `column`. */
+  source?: string;
+};
 
 function projectionAlias(column: string, path: readonly string[]): string {
   return `${column}__${path.join("__")}`;
 }
 
-export function projectedJsonSelect({ column, paths }: JsonProjection): string {
+export function projectedJsonSelect({ column, paths, source = column }: JsonProjection): string {
   return paths
-    .map((path) => `${projectionAlias(column, path)}:${column}->${path.join("->")}`)
+    .map((path) => `${projectionAlias(column, path)}:${source}->${path.join("->")}`)
     .join(", ");
 }
 
@@ -189,7 +195,11 @@ export const LIST_JSON_PROJECTIONS: readonly JsonProjection[] = [
 /** The two fields `isResidentialLead` reads. The full `zoning` and
  *  `land_use` blocks are about 600 bytes per lead. */
 export const PIN_JSON_PROJECTIONS: readonly JsonProjection[] = [
-  OPENING_ESTIMATE_PROJECTION,
+  // `pin_estimate` (backend migration) holds the same keys in ~317 bytes (vs ~2.8 KB), so
+  // the pin scan skips detoasting the ~2.8 KB `opening_estimate_json`.
+  process.env.PIN_ESTIMATE_COLUMN === "1"
+    ? { ...OPENING_ESTIMATE_PROJECTION, source: "pin_estimate" }
+    : OPENING_ESTIMATE_PROJECTION,
   {
     column: "address_details",
     paths: [
