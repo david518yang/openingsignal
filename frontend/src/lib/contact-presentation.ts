@@ -102,7 +102,8 @@ export function contactSourceLabel(source: ContactSource): string {
   if (kind === "Google Maps") return "Google Maps";
   const host = siteHost(source.url);
   if (host && kind !== "public record") return host;
-  if (kind === "directory") return "Business directory";
+  // A filing mirror / lead seller (NO_LINK_HOSTS) gets no link and no host name.
+  if (kind === "directory" || isNoLinkUrl(source.url)) return "Business directory";
   if (/^(official website|business website|website)$/i.test(source.label.trim())) return "Website source not verified";
   return source.label;
 }

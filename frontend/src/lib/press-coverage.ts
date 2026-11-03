@@ -17,6 +17,7 @@ import {
   articleSourcePresentation,
   faviconUrlForArticle,
 } from "@/lib/article-source";
+import { isNoLinkUrl } from "@/lib/customer-source-links";
 import {
   isWhatsOpeningPayload,
   rejectWhatsOpeningItems,
@@ -210,7 +211,8 @@ function publicationOf(item: Record<string, unknown>): string | undefined {
 }
 
 /**
- * Deduped, customer-ready press rows. Gov open-data and What’s Opening are
+ * Deduped, customer-ready press rows. Gov open-data, What’s Opening and
+ * filing-mirror / lead-seller pages (NO_LINK_HOSTS) are
  * dropped. Title never equals the restaurant name when a URL exists.
  */
 export function presentPressArticles(
@@ -218,7 +220,8 @@ export function presentPressArticles(
   leadName?: string | null
 ): PresentedPressArticle[] {
   const collected = rejectWhatsOpeningItems(collectPressArticles(pressCoverage)).filter(
-    (item) => !isGovOpenDataPressItem(item) && !isWhatsOpeningPayload(item)
+    // Filing mirrors and lead sellers are not press (competitive audit 2026-11-03).
+    (item) => !isGovOpenDataPressItem(item) && !isWhatsOpeningPayload(item) && !isNoLinkUrl(pressArticleUrl(item))
   );
 
   const seen = new Set<string>();

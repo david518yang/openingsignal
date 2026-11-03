@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { customerSourceUrl, isNoLinkUrl, personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
+import { customerSourceUrl, isNoLinkUrl, NO_LINK_HOSTS, personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
+import filingEchoHosts from "@/lib/filing-echo-hosts.json";
+import { presentPressArticles } from "@/lib/press-coverage";
 import { isFilingRecordLink } from "@/lib/contact-quality";
 import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 
@@ -60,4 +62,27 @@ test("comingsoonproject.com is never a customer link", () => {
   }
   assert.equal(isNoLinkUrl("https://notcomingsoonproject.com/x"), false);
   assert.equal(customerSourceUrl("https://eater.com/x"), "https://eater.com/x");
+});
+
+test("hide-list filing mirrors and lead sellers are never a link or a press card", () => {
+  for (const url of [
+    "https://www.hyperlikely.com/location/x/region/sac/", "https://akuso.us/en/soon/x",
+    "https://626food.com/arcadia/coming-soon/", "https://liquorlicensefeed.com/states/ca/counties/humboldt-county",
+    "https://ribbonleads.com/venue/bts-yoojung-hawaiian-gardens-ca-683791", "https://www.zabalist.com/projects/TABS1",
+  ]) {
+    assert.equal(isNoLinkUrl(url), true, url);
+    assert.equal(customerSourceUrl(url), null, url);
+  }
+  // whatnow.com sells leads but is real local press: it stays.
+  assert.equal(isNoLinkUrl("https://whatnow.com/sacramento/restaurants/x/"), false);
+  const rows = presentPressArticles([
+    { url: "https://ribbonleads.com/venue/bts-yoojung-hawaiian-gardens-ca-683791", title: "BTS Yoojung" },
+    { url: "https://www.sacbee.com/food/der-biergarten.html", title: "Der Biergarten opens on the waterfront" },
+  ], "BTS Yoojung");
+  assert.deepEqual(rows.map(r => r.host), ["sacbee.com"]);
+});
+
+test("NO_LINK_HOSTS is the backend filing-echo list", () => {
+  assert.deepEqual([...NO_LINK_HOSTS], filingEchoHosts.hosts);
+  assert.ok(NO_LINK_HOSTS.includes("comingsoonproject.com"));
 });

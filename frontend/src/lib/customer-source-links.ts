@@ -1,3 +1,5 @@
+import filingEchoHosts from "./filing-echo-hosts.json";
+
 /** The Comptroller's exact taxpayer + outlet query identifies one public record. */
 function isExactTexasOutletRecord(value: string, url: URL): boolean {
   if (!/^https:\/\/data\.texas\.gov\/resource\/jrea-zgmq\.json\?/.test(value)
@@ -10,8 +12,12 @@ function isExactTexasOutletRecord(value: string, url: URL): boolean {
     && /^\d+$/.test(url.searchParams.get("outlet_number") ?? "");
 }
 
-/** Sites customers never get a link to (lead aggregators). The evidence itself may still show. */
-export const NO_LINK_HOSTS = ["comingsoonproject.com"] as const;
+/**
+ * Sites customers never get a link to: filing mirrors, registry scrapes and lead sellers.
+ * The evidence itself may still show. Copy of the backend list
+ * (scripts/utils/web_evidence_filter.py FILING_ECHO_HOSTS via docs/competitive/filing_echo_hosts.json).
+ */
+export const NO_LINK_HOSTS: readonly string[] = filingEchoHosts.hosts;
 
 export function isNoLinkUrl(value: unknown): boolean {
   if (typeof value !== "string" || !value.trim()) return false;
