@@ -66,6 +66,13 @@ export interface Store {
   reserve(row: ExportRow): Promise<boolean>;
   finish(row: ExportRow, patch: Partial<ExportRow>): Promise<void>;
 }
+// Explicit columns, one per field of the types above.
+const CONNECTION_COLUMNS =
+  "id, team_id, provider, salesforce_org_id, salesforce_user_id, hubspot_portal_id, hubspot_user_id, instance_url, access_token_encrypted, refresh_token_encrypted, scopes, connected_by_user_id, status, operation_id";
+const OAUTH_STATE_COLUMNS =
+  "state_hash, team_id, user_id, browser_hash, verifier_encrypted, expires_at";
+const EXPORT_COLUMNS =
+  "id, team_id, crm_connection_id, opening_signal_lead_id, exported_by_user_id, status, provider, external_object_type, external_record_id, external_instance_url, error_code";
 const dbError = () =>
   new CrmError(
     "storage_unavailable",
@@ -77,7 +84,7 @@ export class SupabaseStore implements Store {
   async connection(teamId: string) {
     const { data, error } = await this.db
       .from("crm_connections")
-      .select("*")
+      .select(CONNECTION_COLUMNS)
       .eq("team_id", teamId)
       .eq("provider", "salesforce")
       .maybeSingle();
@@ -138,7 +145,7 @@ export class SupabaseStore implements Store {
       .eq("browser_hash", browserHash)
       .is("consumed_at", null)
       .gt("expires_at", now)
-      .select("*")
+      .select(OAUTH_STATE_COLUMNS)
       .maybeSingle();
     if (error) throw dbError();
     return data as OAuthState | null;
@@ -156,7 +163,7 @@ export class SupabaseStore implements Store {
   async exported(teamId: string, connectionId: string, leadId: string) {
     const { data, error } = await this.db
       .from("crm_exports")
-      .select("*")
+      .select(EXPORT_COLUMNS)
       .eq("team_id", teamId)
       .eq("crm_connection_id", connectionId)
       .eq("opening_signal_lead_id", leadId)
@@ -205,7 +212,7 @@ export class SupabaseStore implements Store {
   async providerConnection(teamId: string, provider: CrmProviderName) {
     const { data, error } = await this.db
       .from("crm_connections")
-      .select("*")
+      .select(CONNECTION_COLUMNS)
       .eq("team_id", teamId)
       .eq("provider", provider)
       .maybeSingle();
@@ -215,7 +222,7 @@ export class SupabaseStore implements Store {
   async allConnections(teamId: string) {
     const { data, error } = await this.db
       .from("crm_connections")
-      .select("*")
+      .select(CONNECTION_COLUMNS)
       .eq("team_id", teamId);
     if (error) throw dbError();
     return (data || []) as Connection[];
@@ -223,7 +230,7 @@ export class SupabaseStore implements Store {
   async settings(teamId: string) {
     const { data, error } = await this.db
       .from("crm_settings")
-      .select("*")
+      .select("team_id, active_provider")
       .eq("team_id", teamId)
       .maybeSingle();
     if (error || !data)

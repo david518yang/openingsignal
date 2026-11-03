@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
         .from("profiles")
         .update({ stripe_customer_id: stripeCustomerId })
         .eq("user_id", userId)
-        .select();
+        .select("user_id");
 
       if (updateError) {
         console.error("Error updating profile with stripe_customer_id:", updateError);

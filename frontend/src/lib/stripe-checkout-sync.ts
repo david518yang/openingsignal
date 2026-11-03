@@ -147,7 +147,7 @@ export async function getPendingCheckout(checkoutSessionId: string) {
   const supabase = createServiceRoleClient();
   const { data, error } = await supabase
     .from("pending_checkouts")
-    .select("*")
+    .select("claimed_by_user_id")
     .eq("checkout_session_id", checkoutSessionId)
     .maybeSingle();
 

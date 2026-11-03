@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
         .from("profiles")
         .update(profileUpdates)
         .eq("user_id", user.id)
-        .select();
+        .select("user_id");
 
       if (updateError) {
         console.error("Error updating profile tier:", updateError);

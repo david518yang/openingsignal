@@ -1042,7 +1042,10 @@ export function createEnrichmentPostHandler(
 
     const { data: restaurant, error: fetchError } = await supabase
       .from("restaurants_prod")
-      .select("*")
+      // Only the fields this handler reads; the full row carries ~9 KB of analysis JSON.
+      .select(
+        "people, phone_numbers, emails, restaurant_name, business_entity_name, address, city, state, zip_code, latitude, longitude"
+      )
       .eq("id", restaurantId)
       .eq("display_eligible", true)
       .single();
@@ -1321,9 +1324,7 @@ export function createEnrichmentPostHandler(
 
     const company =
       restaurant.restaurant_name ||
-      restaurant.dba_name ||
       restaurant.business_entity_name ||
-      restaurant.llc_name ||
       null;
 
     const { fname, mname, lname } = parsePersonNameForSearch(String(personName));
@@ -1699,9 +1700,7 @@ export function createEnrichmentPostHandler(
       restaurant_id: String(restaurantId),
       restaurant_name:
         restaurant.restaurant_name ||
-        restaurant.dba_name ||
         restaurant.business_entity_name ||
-        restaurant.llc_name ||
         null,
       person_name: String(personName),
       city: restaurant.city || null,
