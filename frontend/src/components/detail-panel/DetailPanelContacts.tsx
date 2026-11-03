@@ -23,7 +23,7 @@ import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
 import { contactRolePresentation, contactSourceLabel, plainContactSource, sourceWord } from "@/lib/contact-presentation";
 import { attributeContacts, contactKey, type ContactSource } from "@/lib/contact-attribution";
-import { customerSourceUrl, personDisplaySources } from "@/lib/customer-source-links";
+import { customerSourceUrl, linkableUrl, personDisplaySources } from "@/lib/customer-source-links";
 import { cardSourceLine, roleNotes, type CardSourceLine } from "@/lib/contact-card-facts";
 import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
 import type { ContactFrom } from "@/lib/contact-roles";
@@ -265,9 +265,9 @@ function FromSource({ from }: { from: ContactFrom }) {
   return (
     <>
       {"Source: "}
-      {from.url ? (
-        <a href={from.url} target="_blank" rel="noopener noreferrer"
-          className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={from.url} />{from.label}</a>
+      {linkableUrl(from.url) ? (
+        <a href={from.url!} target="_blank" rel="noopener noreferrer"
+          className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={from.url!} />{from.label}</a>
       ) : from.label}
     </>
   );
@@ -285,10 +285,10 @@ function ContactLineCaption({ parts, from, className, showSource = true }: {
   return (
     <span className={className}>
       {parts.title}
-      {showSource && (
+      {showSource && (from || parts.source) && (
         <span className="font-normal text-gray-500">
           {" · "}
-          {from ? <FromSource from={from} /> : parts.source ? `Source: ${sourceWord(String(parts.source), parts.sourceUrl)}` : "Source not recorded"}
+          {from ? <FromSource from={from} /> : `Source: ${sourceWord(String(parts.source), parts.sourceUrl)}`}
         </span>
       )}
     </span>
@@ -300,18 +300,16 @@ function ContactLineCaption({ parts, from, className, showSource = true }: {
  * site name. Label-only provenance shows as plain text.
  */
 function SourceLine({ line, className }: { line: CardSourceLine; className?: string }) {
-  if (!line.sources.length) {
-    return <p className={cn("text-[10.5px] text-gray-500", className)}>Source not recorded</p>;
-  }
+  if (!line.sources.length) return null;
   return (
     <p className={cn("min-w-0 text-[10.5px] text-gray-500", className)}>
       {line.sources.length > 1 ? "Sources: " : "Source: "}
       {line.sources.map((source, index) => (
         <React.Fragment key={`${source.url || source.label}-${index}`}>
           {index > 0 && <span className="mx-1 text-gray-300">|</span>}
-          {source.url ? (
-            <a href={source.url} target="_blank" rel="noopener noreferrer"
-              className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={source.url} />{source.label}</a>
+          {linkableUrl(source.url) ? (
+            <a href={source.url!} target="_blank" rel="noopener noreferrer"
+              className="underline decoration-gray-300 underline-offset-2 hover:text-gray-700"><SourceFavicon url={source.url!} />{source.label}</a>
           ) : <span>{source.label}</span>}
         </React.Fragment>
       ))}
@@ -319,15 +317,15 @@ function SourceLine({ line, className }: { line: CardSourceLine; className?: str
   );
 }
 
-/** One held person: who they are and why they are not the owner. No Enrich. */
+/** One held person: who they are, their listed role, and the source. No Enrich. */
 function HeldPersonCard({ row }: { row: HeldPersonRow }) {
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2">
+    <div className={cn("rounded-lg border border-gray-200 px-2.5 py-2", row.thirdParty ? "bg-gray-50" : "bg-white")}>
       <div className="flex min-w-0 items-center gap-1.5">
         {row.isOrganization && <Building2 className="h-3 w-3 flex-shrink-0 text-slate-500" aria-label="Organization contact" />}
         <span className="truncate text-xs text-gray-900">{row.name}</span>
       </div>
-      <div className="mt-0.5 text-[11px] font-medium text-amber-800">{row.role.label}</div>
+      {row.role.label && <div className={cn("mt-0.5 text-[11px] font-medium", row.role.external ? "text-amber-800" : "text-gray-700")}>{row.role.label}</div>}
       {row.role.listedAs && <p className="text-[10.5px] text-gray-500">Listed as: {row.role.listedAs}</p>}
       {row.role.note && <p className="text-[10.5px] text-amber-800">{row.role.note}</p>}
       {row.from && <p className="mt-0.5 truncate text-[10.5px] text-gray-500"><FromSource from={row.from} /></p>}
@@ -552,6 +550,10 @@ export function DetailPanelContacts({
   const orderedPeople = allPeople.map((person, index) => ({person, index})).sort((a, b) =>
     Number(personRoleDisplay(a.person).external) - Number(personRoleDisplay(b.person).external));
   const heldPeople = heldPeopleRows(restaurant, allPeople);
+  // Officers and agents on the record are listed with the other contacts;
+  // only third parties (architect, consultant, landlord) stay collapsed.
+  const filingPeople = heldPeople.filter(row => !row.thirdParty);
+  const thirdParties = heldPeople.filter(row => row.thirdParty);
   const visiblePeople = (showAllPeople ? orderedPeople : orderedPeople.slice(0, 6)).map(({person}) => person);
   const allLines = getBusinessLines(restaurant);
   const businessLines = allLines.filter(line => !isNamedLineAlreadyVisible(line, visiblePeople));
@@ -559,8 +561,12 @@ export function DetailPanelContacts({
   const lineRoles = new Map(allLines.flatMap(line => line.contactRole ? [[`${line.kind}:${contactKey(line.kind, line.value)}`, line.contactRole] as const] : []));
   const quality = contactQuality(restaurant);
   const lineIsExternal = (line: BusinessLine) => businessLineDisplay(line, { website, ownerNames: quality.ownerNames }).external;
-  const status = leadContactStatus(quality);
-  const contactCount = allPeople.length + businessLines.length;
+  const leadStatus = leadContactStatus(quality);
+  // People named on the filing are shown below, so "owner not found" would discount them.
+  const status = filingPeople.length > 0
+    ? { ...leadStatus, text: leadStatus.text.replace(/^Owner not found in filing yet · /, "") }
+    : leadStatus;
+  const contactCount = allPeople.length + businessLines.length + filingPeople.length;
   // One line on what is known about the owner and how to reach the lead, even
   // when nothing is reachable yet, so an empty section never reads as a failure.
   const statusLine = <p className={cn("mb-2 text-[11px] font-medium", status.tone)}>{status.text}</p>;
@@ -571,15 +577,15 @@ export function DetailPanelContacts({
     </h3>
   );
 
-  // Held people are not ways to reach the owner, so they are not counted, but a
+  // Third parties are not ways to reach the owner, so they are not counted, but a
   // rep still sees who they are instead of the name vanishing from the card.
-  const heldSection = heldPeople.length > 0 && (
+  const heldSection = thirdParties.length > 0 && (
     <details className="mt-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2">
       <summary className="cursor-pointer text-[11px] font-semibold text-gray-600">
-        Other people on file (not the owner) ({heldPeople.length})
+        Other people on file (not the owner) ({thirdParties.length})
       </summary>
       <div className="mt-1.5 space-y-1.5">
-        {heldPeople.map((row, index) => <HeldPersonCard key={`${row.name}-${index}`} row={row} />)}
+        {thirdParties.map((row, index) => <HeldPersonCard key={`${row.name}-${index}`} row={row} />)}
       </div>
     </details>
   );
@@ -998,6 +1004,7 @@ export function DetailPanelContacts({
             {showAllPeople ? "Show fewer contacts" : `Show all ${allPeople.length} contacts`}
           </button>
         )}
+        {filingPeople.map((row, index) => <HeldPersonCard key={`filing-${row.name}-${index}`} row={row} />)}
 
         {businessLines.filter(line => !lineIsExternal(line)).map((line) => (
           <BusinessLineRow key={line.key} line={line} website={website} ownerNames={quality.ownerNames} />

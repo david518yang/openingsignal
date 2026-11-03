@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { isNoLinkUrl } from "@/lib/customer-source-links";
 import { normalizeOutreachEmails } from "@/lib/restaurant-contacts";
 
 export function RestaurantEmails({
@@ -28,7 +29,7 @@ export function RestaurantEmails({
         const source = typeof email.source === "string" ? email.source : null;
         const sourceTitle = typeof email.source_title === "string" ? email.source_title : null;
         const sourceUrl =
-          typeof email.source_url === "string" && /^https?:\/\//i.test(email.source_url)
+          typeof email.source_url === "string" && /^https?:\/\//i.test(email.source_url) && !isNoLinkUrl(email.source_url)
             ? email.source_url
             : null;
         const notes = typeof email.notes === "string" ? email.notes : null;

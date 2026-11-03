@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { customerSourceUrl, personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
+import { customerSourceUrl, isNoLinkUrl, personDisplaySources, uniqueDisplaySources } from "@/lib/customer-source-links";
 import { isFilingRecordLink } from "@/lib/contact-quality";
 import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 
@@ -51,4 +51,13 @@ test("person citations appear once with every supported field", () => {
   ], [{ field: "Filing agent role", sources: [citation] }]);
   assert.deepEqual(sources, [{ ...citation, fields: ["Name", "Phone", "Email", "Filing agent role"] }]);
   assert.deepEqual(uniqueDisplaySources([citation, citation]), [citation]);
+});
+
+test("comingsoonproject.com is never a customer link", () => {
+  for (const url of ["https://comingsoonproject.com/la/some-cafe", "https://www.comingsoonproject.com/x", "comingsoonproject.com/x"]) {
+    assert.equal(isNoLinkUrl(url), true, url);
+    assert.equal(customerSourceUrl(url), null, url);
+  }
+  assert.equal(isNoLinkUrl("https://notcomingsoonproject.com/x"), false);
+  assert.equal(customerSourceUrl("https://eater.com/x"), "https://eater.com/x");
 });
