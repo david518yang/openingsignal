@@ -209,8 +209,8 @@ export function contactQuality(input: Input) {
 export function leadContactStatus(quality: ReturnType<typeof contactQuality>): { text: string; tone: string } {
   if (quality.owner) {
     const { name, source, linked } = quality.owner;
-    const where = source ? `Source: ${source}` : "Source not recorded";
-    return { text: `${linked ? "Owner identified" : "Owner listed"}: ${name} · ${where}`, tone: "text-emerald-700" };
+    const where = source ? ` · Source: ${source}` : "";
+    return { text: `${linked ? "Owner identified" : "Owner listed"}: ${name}${where}`, tone: "text-emerald-700" };
   }
   if (quality.label === "Named contact identified") {
     return { text: quality.label, tone: "text-sky-700" };

@@ -70,10 +70,12 @@ export function RestaurantDetailPanel({
   // In production `user_contact_enrichments` only logs the unlock
   // (id/user_id/restaurant_id/person_name/created_at), and paid values live
   // in the service-role contact_enrichment_results table. The stored route
-  // joins the two for this user only and never charges a lookup.
+  // joins the two for this user only and never charges a lookup. Keyed on
+  // the id: a hydration merge replaces the object but not the lead.
+  const restaurantId = restaurant ? String(restaurant.id) : null;
   useEffect(() => {
     setUserContactEnrichments(new Map());
-    if (!restaurant) return;
+    if (!restaurantId) return;
     const supabase = getSupabaseClient();
     if (!supabase) return;
     let cancelled = false;
@@ -83,7 +85,7 @@ export function RestaurantDetailPanel({
         const token = (await supabase.auth.getSession()).data.session?.access_token;
         if (!token || cancelled) return;
         const response = await fetch(
-          `/api/pdl/enrich/stored?restaurantId=${encodeURIComponent(String(restaurant.id))}`,
+          `/api/pdl/enrich/stored?restaurantId=${encodeURIComponent(restaurantId)}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -110,7 +112,7 @@ export function RestaurantDetailPanel({
     return () => {
       cancelled = true;
     };
-  }, [restaurant]);
+  }, [restaurantId]);
 
   const allPeople = useMemo(
     () => (restaurant ? collectAllPeople(restaurant) : []),

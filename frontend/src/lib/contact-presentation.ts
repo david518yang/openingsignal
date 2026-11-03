@@ -1,5 +1,6 @@
 import { isPipelineSourceSlug } from "@/lib/restaurant-contacts";
 import type { ContactSource } from "@/lib/contact-attribution";
+import { isNoLinkUrl } from "@/lib/customer-source-links";
 
 const unspecified = /^(unknown(?: contact| person)?|contact(?: type unknown)?|business|agent|n\/?a|none|unassigned)$/i;
 const externalRole = /\b(city|county|municipal|planner|planning|plan review|permit|applicant|licensed professional|consultant|contractor|architect|engineer|landlord|property owner|development partner|project partner|registered agent|agent for service of process|authorized agent employee|filing agent|filing contact)\b/i;
@@ -77,10 +78,11 @@ export function contactChannelLabel(kind: "phone" | "email", sources: ContactSou
   const noun = kind === "phone" ? "Number" : "Email";
   const origin = sources.map(source => sourceKind(source, website)).find(Boolean);
   if (origin) return `${noun} from ${origin}`;
-  return sources.length ? `${kind === "phone" ? "Phone" : "Email"} available` : `${kind === "phone" ? "Number" : "Email"} · source not recorded`;
+  return `${kind === "phone" ? "Phone" : "Email"} available`;
 }
 
 function siteHost(url: string | null | undefined): string | null {
+  if (isNoLinkUrl(url)) return null;
   try { return url ? new URL(url).hostname.replace(/^www\./, "") : null; } catch { return null; }
 }
 

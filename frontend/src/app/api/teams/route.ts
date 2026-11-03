@@ -36,65 +36,53 @@ export async function GET(req: NextRequest) {
 
     const userId = user.id;
 
-    // Get user's profile to find their team_id
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("team_id, tier")
-      .eq("user_id", userId)
-      .single();
+    // Profile (for team_id) and owned team both key only on userId
+    const [{ data: profile, error: profileError }, { data: ownedTeam }] = await Promise.all([
+      supabase.from("profiles").select("team_id, tier").eq("user_id", userId).single(),
+      supabase.from("teams").select("*").eq("owner_id", userId).single(),
+    ]);
 
     if (profileError || !profile) {
       return NextResponse.json({ team: null });
     }
 
-    // Check if user owns a team
-    const { data: ownedTeam } = await supabase
-      .from("teams")
-      .select("id")
-      .eq("owner_id", userId)
-      .single();
+    // Get team - either owned or member of (owned row is already loaded)
+    let team = ownedTeam;
+    if (!team) {
+      if (!profile.team_id) {
+        return NextResponse.json({ team: null });
+      }
+      const { data: memberTeam, error: teamError } = await supabase
+        .from("teams")
+        .select("*")
+        .eq("id", profile.team_id)
+        .single();
 
-    // Get team - either owned or member of
-    const teamId = ownedTeam?.id || profile.team_id;
-
-    if (!teamId) {
-      return NextResponse.json({ team: null });
+      if (teamError || !memberTeam) {
+        return NextResponse.json({ team: null });
+      }
+      team = memberTeam;
     }
 
-    // Get team details
-    const { data: team, error: teamError } = await supabase
-      .from("teams")
-      .select("*")
-      .eq("id", teamId)
-      .single();
+    const isOwner = team.owner_id === userId;
 
-    if (teamError || !team) {
-      return NextResponse.json({ team: null });
-    }
-
-    // Count team members (excluding owner unless owner_uses_seat)
-    const { count: memberCount } = await supabase
-      .from("profiles")
-      .select("*", { count: "exact", head: true })
-      .eq("team_id", team.id)
-      .neq("user_id", team.owner_id);
+    // Count team members (excluding owner unless owner_uses_seat); member list only for owner
+    const [{ count: memberCount }, memberProfiles] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("*", { count: "exact", head: true })
+        .eq("team_id", team.id)
+        .neq("user_id", team.owner_id),
+      isOwner
+        ? supabase.from("profiles").select("user_id, email, created_at").eq("team_id", team.id)
+        : null,
+    ]);
 
     const membersCount = memberCount || 0;
     const seatsUsed = membersCount + (team.owner_uses_seat ? 1 : 0);
     const seatsAvailable = team.seat_count - seatsUsed;
 
-    // Get member list if user is owner
-    let members: TeamMember[] = [];
-    const isOwner = team.owner_id === userId;
-
-    if (isOwner) {
-      const { data: memberProfiles } = await supabase
-        .from("profiles")
-        .select("user_id, email, created_at")
-        .eq("team_id", team.id);
-
-      members = memberProfiles || [];
-    }
+    const members: TeamMember[] = memberProfiles?.data || [];
 
     // Build invite URL using team ID
     const origin = process.env.NEXT_PUBLIC_APP_URL || req.headers.get("origin") || req.nextUrl.origin;

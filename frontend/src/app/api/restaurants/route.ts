@@ -359,6 +359,9 @@ export async function POST(request: NextRequest) {
       5000,
       Math.max(1, parseInt(body.per_page || "50", 10))
     );
+    // Optional row offset; overrides `page`. The list loads rows 0-49 first,
+    // then 50-999 with offset 50, so the pair covers the same rows as page 1.
+    const offset = Number.isInteger(body.offset) && body.offset >= 0 ? body.offset : undefined;
 
     return handleRestaurantsRequest(
       request,
@@ -370,7 +373,8 @@ export async function POST(request: NextRequest) {
       alcoholStatus,
       zipCode,
       isOfficialFilingSort(body.sort_by),
-      vertical
+      vertical,
+      offset
     );
   } catch (e) {
     return NextResponse.json(
@@ -390,9 +394,10 @@ async function handleRestaurantsRequest(
   alcoholStatus: string[],
   zipCode: string[],
   latestFiling: boolean,
-  vertical?: string | null
+  vertical?: string | null,
+  offset?: number
 ) {
-  const from = (page - 1) * perPage;
+  const from = offset ?? (page - 1) * perPage;
   const to = from + perPage - 1;
 
   const access = await requireRestaurantMapAccess(request);

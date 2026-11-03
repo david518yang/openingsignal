@@ -167,6 +167,13 @@ export interface HeldPersonRow {
   isOrganization: boolean;
   role: PersonRoleDisplay;
   from: ContactFrom | null;
+  /**
+   * A third party on the record (architect, expediter, consultant, landlord,
+   * agent service). These stay in the collapsed section. Everyone else the
+   * backend held (an officer, a person who is the registered agent) is a
+   * relevant person and is listed with the other contacts.
+   */
+  thirdParty: boolean;
 }
 
 /** Where an unlabelled (pre-backend-label) person came from, in the panel's plain source words. */
@@ -178,7 +185,21 @@ function recordedPersonSource(person: Person): ContactFrom | null {
   return { label: sourceWord(label, url), url };
 }
 
-/** Held people for the collapsed "Other people on file (not the owner)" section. */
+const THIRD_PARTY_CLASSES = new Set<ContactRoleClass>(["expediter", "architect", "contractor", "landlord", "realtor", "prior_tenant"]);
+/** Filing-side classes: a person here is often the owner; an organization is an agent service. */
+const FILING_CLASSES = new Set<ContactRoleClass>(["registered_agent", "filer", "applicant"]);
+const THIRD_PARTY_WORDS = /\b(consult\w*|expedit\w*|architect\w*|engineer\w*|contractor|attorney|lawyer|law (firm|office)|accountant|cpa|broker\w*|realtor|landlord|property manag\w*|designer|permit services?)\b/i;
+
+function isThirdParty(person: Person, role: PersonRoleDisplay, isOrganization: boolean): boolean {
+  if (role.roleClass && THIRD_PARTY_CLASSES.has(role.roleClass)) return true;
+  if (isOrganization && role.roleClass && FILING_CLASSES.has(role.roleClass)) return true;
+  return THIRD_PARTY_WORDS.test([...(person.roles || []), person.role || ""].join(" · "));
+}
+
+/**
+ * People the backend held from outreach. Third parties keep the "not the owner"
+ * wording; filing people show their listed role with no hedge.
+ */
 export function heldPeopleRows(restaurant: { held_people?: unknown; people?: unknown }, outreachPeople: Person[]): HeldPersonRow[] {
   // The detail API sends `held_people` already normalized; a raw row carries them in `people`.
   const held = (Array.isArray(restaurant.held_people)
@@ -189,22 +210,22 @@ export function heldPeopleRows(restaurant: { held_people?: unknown; people?: unk
     .filter(person => person?.name && !shown.has(person.name.trim().toLowerCase()))
     .map(person => {
       const role = personRoleDisplay(person);
-      // Held means "not confirmed as the owner", even when the stored class or
-      // wording says owner (another writer held a stale or other-business owner).
-      const ownerish = role.roleClass === null || isOwnerRoleClass(role.roleClass);
-      const heldRole: PersonRoleDisplay = role.external ? role : {
-        ...role,
-        label: ownerish ? "Owner not confirmed" : role.label,
-        listedAs: role.listedAs ?? (ownerish && role.label ? role.label : null),
-        external: true,
-        note: ownerish ? "Held from outreach: not confirmed as this restaurant's owner" : "Held from outreach: not the owner",
-      };
-      return {
-        name: person.name,
-        isOrganization: isOrganizationContact(person),
-        role: heldRole,
-        from: personFrom(person) ?? recordedPersonSource(person),
-      };
+      const isOrganization = isOrganizationContact(person);
+      const thirdParty = isThirdParty(person, role, isOrganization);
+      const from = personFrom(person) ?? recordedPersonSource(person);
+      if (thirdParty) {
+        return { name: person.name, isOrganization, from, thirdParty,
+          role: role.external ? role : { ...role, external: true, note: role.note || "Not the owner" } };
+      }
+      // A held "Owner" class may be a stale or other-business owner, so the
+      // ownership word shows as what the record listed, not as a settled label.
+      const ownerClass = role.roleClass === "owner" || role.roleClass === "operator";
+      const shown = ownerClass
+        ? { label: "", listedAs: role.listedAs ?? (role.label || null) }
+        // No class label: the record's own role words ("Chief Executive Officer · Agent") lead.
+        : { label: role.label || role.listedAs || "", listedAs: role.label ? role.listedAs : null };
+      return { name: person.name, isOrganization, from, thirdParty,
+        role: { ...role, ...shown, external: false, note: "" } };
     });
 }
 
@@ -226,6 +247,7 @@ export function describeContactPanel(restaurant: {
     }),
     heldPeople: heldPeopleRows(restaurant, allPeople).map(row => ({
       name: row.name, label: row.role.label, listedAs: row.role.listedAs, note: row.role.note, from: row.from,
+      thirdParty: row.thirdParty,
     })),
     lines,
   };

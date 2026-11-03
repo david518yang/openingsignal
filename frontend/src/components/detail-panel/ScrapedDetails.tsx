@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { scrapedDetailRows } from "@/lib/scraped-details";
+import { isNoLinkUrl } from "@/lib/customer-source-links";
 
 /**
  * Everything the scraper found that the card above did not say, collapsed.
@@ -59,7 +60,7 @@ export function ScrapedDetails({
               {row.label}
             </dt>
             <dd className="min-w-0 break-words text-[10px] leading-[1.5] text-slate-600">
-              {row.url ? (
+              {row.url && !isNoLinkUrl(row.url) ? (
                 <a
                   href={row.url}
                   target="_blank"

@@ -20,7 +20,7 @@ test("channel role is preserved through list normalization and remains honest wh
  const phone = normalizePhoneNumbers([{number:"4155551212",contact_type:"business",role:"business",source:"google_maps"}]);
  assert.equal(contactQuality({phone_numbers:phone}).label,"Business contact only");
  assert.equal(normalizeEmails([{address:"a@example.com",role:"contractor"}])[0].role,"contractor");
- assert.equal(contactQuality({phone_numbers:["4155551212"]}).label,"Number · source not recorded");
+ assert.equal(contactQuality({phone_numbers:["4155551212"]}).label,"Phone available");
  assert.equal(contactQuality({}).label,"No direct contact yet");
 });
 

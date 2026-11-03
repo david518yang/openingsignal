@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isNoLinkUrl } from "@/lib/customer-source-links";
 import Image from "next/image";
 import { LeadPhoto } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -97,7 +98,7 @@ function isInstagramPostUrl(value: unknown): boolean {
 
 function safeSourceUrl(photo: LeadPhoto | null | undefined): string | null {
   const url = normalizeHttpUrl(photo?.source_url);
-  if (!url) return null;
+  if (!url || isNoLinkUrl(url)) return null;
   if (isInstagramPhotoSource(photo?.source)) {
     return isInstagramPostUrl(url) ? url : null;
   }

@@ -46,7 +46,7 @@ import {
   matchesStatusWord,
 } from "./helpers";
 import { sourceRecordUrl, sourceLabel, resolvedPublicRecordUrl } from "./sourceUrls";
-import { customerSourceUrl } from "@/lib/customer-source-links";
+import { customerSourceUrl, linkableUrl } from "@/lib/customer-source-links";
 import { fbnFilingDetails } from "./fbnFilingDetails";
 import {
   articleHostFromUrl,
@@ -6391,7 +6391,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             {wpVerifiedSources.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {wpVerifiedSources.map((src, i) => {
-                  const srcUrl = src.url;
+                  const srcUrl = linkableUrl(src.url);
                   const srcTitle = src.title || (srcUrl ? domainFromUrl(srcUrl.startsWith("http") ? srcUrl : `https://${srcUrl}`) : null) || "Source";
                   return srcUrl ? (
                     <a

@@ -58,6 +58,53 @@ async function hasVerifiedTeamAccess(teamId: string): Promise<boolean> {
   }
 }
 
+type PlanLookup = { tier: string | null } | "denied" | "error";
+
+// Short TTL on purpose: a plan or team change applies within 30 s. Only
+// grants are cached; errors and denials re-check on every request.
+const PLAN_GRANT_TTL_MS = 30_000;
+const planGrants = new Map<string, { tier: string | null; at: number }>();
+const planLookups = new Map<string, Promise<PlanLookup>>();
+
+async function lookupPlan(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("tier, team_id, subscription_status, subscription_cancel_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (profileError) return "error";
+
+  const teamId = normalizePlanValue(profile?.team_id);
+  const hasAccess =
+    hasDirectCurrentPlanAccess(profile) ||
+    (teamId ? await hasVerifiedTeamAccess(teamId) : false);
+
+  return hasAccess ? { tier: normalizePlanValue(profile?.tier) } : "denied";
+}
+
+/** Per-user, single-flight profile + team check. Call only after the token is
+ *  validated, so the user id is trusted. */
+function cachedPlanLookup(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
+  const grant = planGrants.get(userId);
+  if (grant && Date.now() - grant.at < PLAN_GRANT_TTL_MS) return Promise.resolve({ tier: grant.tier });
+  const pending = planLookups.get(userId);
+  if (pending) return pending;
+  const request = lookupPlan(supabase, userId)
+    .then((lookup) => {
+      if (typeof lookup === "object") {
+        if (planGrants.size > 5_000) planGrants.clear();
+        planGrants.set(userId, { tier: lookup.tier, at: Date.now() });
+      } else {
+        planGrants.delete(userId);
+      }
+      return lookup;
+    })
+    .finally(() => { planLookups.delete(userId); });
+  planLookups.set(userId, request);
+  return request;
+}
+
 export async function requireRestaurantMapAccess(
   request: Request
 ): Promise<RestaurantMapAccessResult> {
@@ -84,13 +131,9 @@ export async function requireRestaurantMapAccess(
     };
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("tier, team_id, subscription_status, subscription_cancel_at")
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const lookup = await cachedPlanLookup(supabase, user.id);
 
-  if (profileError) {
+  if (lookup === "error") {
     return {
       ok: false,
       response: NextResponse.json(
@@ -100,12 +143,7 @@ export async function requireRestaurantMapAccess(
     };
   }
 
-  const teamId = normalizePlanValue(profile?.team_id);
-  const hasAccess =
-    hasDirectCurrentPlanAccess(profile) ||
-    (teamId ? await hasVerifiedTeamAccess(teamId) : false);
-
-  if (!hasAccess) {
+  if (lookup === "denied") {
     return {
       ok: false,
       response: NextResponse.json(
@@ -120,6 +158,6 @@ export async function requireRestaurantMapAccess(
     token,
     supabase,
     user,
-    tier: normalizePlanValue(profile?.tier),
+    tier: lookup.tier,
   };
 }
