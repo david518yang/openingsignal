@@ -226,6 +226,20 @@
   font-weight: 750;
 }
 
+.mapStateLabel {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 1;
+  color: #16281d;
+  font-size: 13px;
+  font-weight: 750;
+  pointer-events: none;
+  text-shadow:
+    0 0 3px #ffffff,
+    0 0 3px #ffffff;
+}
+
 .controlPanel {
   display: grid;
   grid-template-rows:

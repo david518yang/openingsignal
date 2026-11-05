@@ -17,6 +17,7 @@ import {
   resolvedStateGroups,
   stateGroups,
   stateMetroLines,
+  territoryLabelPoints,
   withExpansionAreas,
 } from "./coverage-groups";
 // Generator and status-check helpers (plain ESM scripts, guarded main()).
@@ -404,5 +405,68 @@ describe("generator merge", () => {
     assert.equal(zipBelongsToState("07030", "36"), false);
     assert.equal(zipBelongsToState("41011", "39"), false);
     assert.equal(zipBelongsToState("70130", "22"), true);
+  });
+});
+
+describe("territoryLabelPoints", () => {
+  const namedTerritories = (area: CoverageArea) =>
+    area.territories.filter((territory) => territory.name !== "Surrounding ZIPs");
+
+  it("labels each major city once and never the catch-all ZIPs", () => {
+    for (const area of coverageAreas) {
+      const points = territoryLabelPoints(area);
+      const names = points.map((point) => point.name);
+      assert.equal(new Set(names).size, names.length, area.name);
+      assert.ok(!names.includes("Surrounding ZIPs"), area.name);
+      assert.equal(
+        points.length,
+        Math.min(8, namedTerritories(area).length),
+        area.name,
+      );
+    }
+  });
+
+  it("keeps the largest cities and ranks them first", () => {
+    const area = coverageAreas.find((candidate) => candidate.id === "ca-los-angeles-county");
+    assert.ok(area);
+    assert.equal(territoryLabelPoints(area)[0].name, "Los Angeles");
+  });
+
+  it("adds a small active city, but not an active catch-all", () => {
+    const area = coverageAreas.find((candidate) => candidate.id === "ca-los-angeles-county");
+    assert.ok(area);
+    const defaults = new Set(territoryLabelPoints(area).map((point) => point.id));
+    const small = area.territories.find((territory) => !defaults.has(territory.id));
+    assert.ok(small);
+    const points = territoryLabelPoints(area, small.id);
+    assert.equal(points.length, 9);
+    assert.ok(points.some((point) => point.id === small.id));
+
+    const phoenix = coverageAreas.find((candidate) => candidate.id === "az-phoenix");
+    assert.ok(phoenix);
+    const remainder = phoenix.territories.find(
+      (territory) => territory.name === "Surrounding ZIPs",
+    );
+    assert.ok(remainder);
+    assert.deepEqual(
+      territoryLabelPoints(phoenix, remainder.id),
+      territoryLabelPoints(phoenix),
+    );
+  });
+
+  it("places each label on one of the city's own ZIP centroids", () => {
+    for (const area of coverageAreas) {
+      for (const point of territoryLabelPoints(area)) {
+        const territory = area.territories.find((candidate) => candidate.id === point.id);
+        assert.ok(territory);
+        const ownZip = area.zipPoints.some(
+          (zip) =>
+            territory.zips.includes(zip.zip) &&
+            zip.lon === point.lon &&
+            zip.lat === point.lat,
+        );
+        assert.ok(ownZip, `${area.name} / ${point.name}`);
+      }
+    }
   });
 });

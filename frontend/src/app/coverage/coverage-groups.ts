@@ -5,6 +5,7 @@ import {
   type ComingSoonMetro,
   type CoverageArea,
   type CoverageStatus,
+  type CoverageTerritory,
   type ExpansionAreaState,
 } from "@/components/landing/coverage-data";
 
@@ -198,6 +199,62 @@ export function resolvedStateGroups(
   return withExpansionAreas(groups, areas, expansionStates)
     .filter((group) => areasForState(group, areas).length > 0)
     .sort((left, right) => compareStates(left.id, right.id));
+}
+
+/** The generator's catch-all territory. It is a list of ZIPs, not a place. */
+const REMAINDER_TERRITORY_NAME = "Surrounding ZIPs";
+const MAX_MAP_CITY_LABELS = 8;
+
+export type TerritoryLabelPoint = {
+  id: string;
+  name: string;
+  /** 1 is the largest city by ZIP count. Lower ranks place first. */
+  rank: number;
+  lon: number;
+  lat: number;
+};
+
+/** The area's ZIP centroid nearest the middle of the city's ZIPs. */
+function labelPosition(area: CoverageArea, territory: CoverageTerritory) {
+  const zips = new Set(territory.zips);
+  const points = area.zipPoints.filter((point) => zips.has(point.zip));
+  if (points.length === 0) {
+    const [west, south, east, north] = territory.bbox;
+    return { lon: (west + east) / 2, lat: (south + north) / 2 };
+  }
+  const lon = points.reduce((sum, point) => sum + point.lon, 0) / points.length;
+  const lat = points.reduce((sum, point) => sum + point.lat, 0) / points.length;
+  const distance = (point: { lon: number; lat: number }) =>
+    (point.lon - lon) ** 2 + (point.lat - lat) ** 2;
+  return points.reduce((nearest, point) =>
+    distance(point) < distance(nearest) ? point : nearest,
+  );
+}
+
+/**
+ * Map labels for an area: one point for each of its largest named cities, and
+ * for the active city if it is not one of them.
+ */
+export function territoryLabelPoints(
+  area: CoverageArea,
+  activeTerritoryId: string | null = null,
+): TerritoryLabelPoint[] {
+  return area.territories
+    .filter((territory) => territory.name !== REMAINDER_TERRITORY_NAME)
+    .sort(
+      (left, right) =>
+        right.zips.length - left.zips.length ||
+        left.name.localeCompare(right.name),
+    )
+    .map((territory, index) => ({ territory, rank: index + 1 }))
+    .filter(
+      ({ territory, rank }) =>
+        rank <= MAX_MAP_CITY_LABELS || territory.id === activeTerritoryId,
+    )
+    .map(({ territory, rank }) => {
+      const { lon, lat } = labelPosition(area, territory);
+      return { id: territory.id, name: territory.name, rank, lon, lat };
+    });
 }
 
 export type ComingSoonState = {
