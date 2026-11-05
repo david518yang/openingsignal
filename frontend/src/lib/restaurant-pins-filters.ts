@@ -22,6 +22,13 @@ export type PinRow = Record<string, unknown> & {
   signal_abc_license?: string | boolean | null;
 };
 
+/** Bound PostgREST URL size. Unusual or broad filters keep the complete scan
+ * and the existing in-memory substring match. Only digits enter raw `or`. */
+export function boundedPinZipScope(zips: readonly string[] = []): string[] {
+  const scope = Array.from(new Set(zips.map(zip => zip.trim()).filter(Boolean))).sort();
+  return scope.length <= 100 && scope.every(zip => /^\d{5}$/.test(zip)) ? scope : [];
+}
+
 /** Newest first, `created_at DESC NULLS LAST, id DESC` — the same order the
  *  list route uses, so pins and list agree on what "newest" means. */
 export function sortNewestFirst<T extends PinRow>(rows: T[]): T[] {

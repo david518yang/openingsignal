@@ -3,6 +3,37 @@ import { test } from "node:test";
 import { createPinRowCache, PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "./pin-row-cache";
 import { visibleLeadRowsForAccess } from "./lead-kind";
 import { filterRowsByZip } from "./restaurant-pins-filters";
+import { boundedPinZipScope } from "./restaurant-pins-filters";
+
+test("territory scopes are canonical and bound raw PostgREST filter input", () => {
+  assert.deepEqual(boundedPinZipScope(["90002", " 90001 ", "90002"]), ["90001", "90002"]);
+  assert.deepEqual(boundedPinZipScope(["90001,90002"]), []);
+  assert.deepEqual(boundedPinZipScope(["90001*),id.gt.0"]), []);
+  assert.deepEqual(boundedPinZipScope(Array.from({ length: 101 }, (_, i) => String(90000 + i))), []);
+});
+
+test("territories have separate complete snapshots and share only identical scopes", async () => {
+  const reads: string[] = [];
+  const cache = createPinRowCache<string>(async (_table, scope) => {
+    reads.push(scope!);
+    return [{ id: scope! }];
+  }, Date.now, scope => scope!);
+  const [a, same, b] = await Promise.all([cache.get(0, undefined, "90001"), cache.get(0, undefined, "90001"), cache.get(0, undefined, "90002")]);
+  assert.deepEqual(reads, ["90001", "90002"]);
+  assert.deepEqual(a, same);
+  assert.equal(b[0].id, "90002");
+});
+
+test("territory cache evicts old snapshots instead of growing without limit", async () => {
+  let reads = 0;
+  const cache = createPinRowCache<string>(async (_table, scope) => {
+    reads++;
+    return [{ id: scope! }];
+  }, Date.now, scope => scope!);
+  for (let i = 0; i < 33; i++) await cache.get(0, undefined, String(i));
+  await cache.get(0, undefined, "0");
+  assert.equal(reads, 34);
+});
 
 test("food-only requests never depend on retail and keep exact territory scope", async () => {
   const requests: string[] = [];
@@ -40,6 +71,21 @@ test("concurrent cold requests share one complete fetch per table", async () => 
   assert.equal(food.length, 1);
   assert.equal(all.length, 2);
   assert.equal(retail.length, 2);
+});
+
+test("refreshes use the current request context without retaining an old session", async () => {
+  let now = 0;
+  const contexts: Array<string | undefined> = [];
+  const cache = createPinRowCache<string>(async (_table, context) => {
+    contexts.push(context);
+    return [{ id: "food" }];
+  }, () => now);
+  await cache.get(now, undefined, "first-session");
+  await cache.get(now, undefined, "second-session");
+  assert.deepEqual(contexts, ["first-session"]);
+  now = PIN_CACHE_STALE_MAX_MS + 1;
+  await cache.get(now, undefined, "third-session");
+  assert.deepEqual(contexts, ["first-session", "third-session"]);
 });
 
 test("failed refresh retains last complete snapshot only inside the stale window", async () => {

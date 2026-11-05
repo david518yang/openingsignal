@@ -134,6 +134,9 @@ export default function RestaurantMapGuard() {
             return { action: "redirect", to: `/sign-in?next=${encodeURIComponent(currentPathRef.current)}` };
           }
 
+          // Download Mapbox while the profile check runs, before the layout mounts.
+          void import("./RestaurantMapView").catch(() => undefined);
+
           // Get user data from profiles table. The territory columns are
           // handed to RestaurantLayout so it does not read the row again.
           const { data: profile, error } = await supabase

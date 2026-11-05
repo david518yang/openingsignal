@@ -61,7 +61,11 @@ const RESTAURANT_DETAIL_EXTRA_COLUMNS = [
   "instagram_handle_verified_at",
 ];
 
-export const RESTAURANT_LIST_COLUMNS = RESTAURANT_BASE_COLUMNS;
+// Opportunities are used only by the detail panel. Keep contacts, signals,
+// display priority and opening dates on every card for filtering and ranking.
+export const RESTAURANT_LIST_COLUMNS = RESTAURANT_BASE_COLUMNS.filter(
+  (column) => column !== "industry_opportunities_json"
+);
 export const RESTAURANT_DETAIL_COLUMNS = [
   ...RESTAURANT_BASE_COLUMNS,
   ...RESTAURANT_DETAIL_EXTRA_COLUMNS,
@@ -78,13 +82,16 @@ export type JsonProjection = {
   /** Column the paths are read from, when it differs from `column`. The
    *  aliases (and so the reassembled field) still use `column`. */
   source?: string;
+  /** Read a compact source once. Reassembly still retains only `paths`. */
+  readWhole?: boolean;
 };
 
 function projectionAlias(column: string, path: readonly string[]): string {
   return `${column}__${path.join("__")}`;
 }
 
-export function projectedJsonSelect({ column, paths, source = column }: JsonProjection): string {
+export function projectedJsonSelect({ column, paths, source = column, readWhole }: JsonProjection): string {
+  if (readWhole) return `${column}:${source}`;
   return paths
     .map((path) => `${projectionAlias(column, path)}:${source}->${path.join("->")}`)
     .join(", ");
@@ -97,11 +104,17 @@ export function reassembleProjectedJson<T extends Record<string, unknown>>(
   projections: readonly JsonProjection[]
 ): T {
   const out: Record<string, unknown> = { ...row };
-  for (const { column, paths } of projections) {
+  for (const { column, paths, readWhole } of projections) {
+    const compact = readWhole ? out[column] : undefined;
     let rebuilt: Record<string, unknown> | null = null;
     for (const path of paths) {
       const alias = projectionAlias(column, path);
-      const value = out[alias];
+      const value = readWhole
+        ? path.reduce<unknown>((node, key) =>
+            node && typeof node === "object"
+              ? (node as Record<string, unknown>)[key]
+              : undefined, compact)
+        : out[alias];
       delete out[alias];
       if (value === null || value === undefined) continue;
       rebuilt ??= {};
@@ -185,29 +198,33 @@ export const LIST_OPENING_ESTIMATE_KEYS = [
 export const OPENING_ESTIMATE_PROJECTION: JsonProjection = {
   column: "opening_estimate_json",
   paths: keyPaths(LIST_OPENING_ESTIMATE_KEYS),
+  // Both prod tables maintain this compact copy with set_pin_estimate().
+  // Reading 13 paths from the large original repeatedly detoasts its JSON.
+  // Keep an opt-out for databases that have not installed the backend migration.
+  source: process.env.PIN_ESTIMATE_COLUMN === "0" ? "opening_estimate_json" : "pin_estimate",
+  readWhole: process.env.PIN_ESTIMATE_COLUMN !== "0",
+};
+
+export const ADDRESS_FILTER_PROJECTION: JsonProjection = {
+  column: "address_details",
+  paths: [
+    ["land_use", "verdict", "site_kind"],
+    ["zoning", "is_residential"],
+    ["zoning", "classification"],
+  ],
 };
 
 export const LIST_JSON_PROJECTIONS: readonly JsonProjection[] = [
   { column: "lead_analysis_json", paths: keyPaths(LIST_LEAD_ANALYSIS_KEYS) },
   OPENING_ESTIMATE_PROJECTION,
+  ADDRESS_FILTER_PROJECTION,
 ];
 
 /** The two fields `isResidentialLead` reads. The full `zoning` and
  *  `land_use` blocks are about 600 bytes per lead. */
 export const PIN_JSON_PROJECTIONS: readonly JsonProjection[] = [
-  // `pin_estimate` (backend migration) holds the same keys in ~317 bytes (vs ~2.8 KB), so
-  // the pin scan skips detoasting the ~2.8 KB `opening_estimate_json`.
-  process.env.PIN_ESTIMATE_COLUMN === "1"
-    ? { ...OPENING_ESTIMATE_PROJECTION, source: "pin_estimate" }
-    : OPENING_ESTIMATE_PROJECTION,
-  {
-    column: "address_details",
-    paths: [
-      ["land_use", "verdict", "site_kind"],
-      ["zoning", "is_residential"],
-      ["zoning", "classification"],
-    ],
-  },
+  OPENING_ESTIMATE_PROJECTION,
+  ADDRESS_FILTER_PROJECTION,
 ];
 
 const PROJECTED_LIST_COLUMNS = new Set(LIST_JSON_PROJECTIONS.map((p) => p.column));

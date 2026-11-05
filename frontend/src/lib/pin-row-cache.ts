@@ -6,55 +6,64 @@ export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
 type Table = "restaurants_prod" | "retail_leads_prod";
 type Entry = { rows: PinRow[]; fetchedAt: number };
 
-/** Cache each complete table independently. A cold retail failure cannot
+/** Cache each complete table and territory independently. A cold retail failure cannot
  * break food-only requests or overwrite a last-good food snapshot.
  * Stale-while-revalidate: past the TTL a request gets the cached rows at once
  * and starts one background refresh; only a missing (or >15 min old) copy
  * blocks. Every table read, background or not, runs one at a time. */
-export function createPinRowCache(load: (table: Table) => Promise<PinRow[]>, clock = Date.now) {
-  const entries = new Map<Table, Entry>();
-  const inflight = new Map<Table, Promise<PinRow[]>>();
+export function createPinRowCache<Context = undefined>(
+  load: (table: Table, context: Context | undefined) => Promise<PinRow[]>,
+  clock = Date.now,
+  scopeOf: (context: Context | undefined) => string = () => "",
+) {
+  const entries = new Map<string, Entry>();
+  const inflight = new Map<string, Promise<PinRow[]>>();
   let tail: Promise<unknown> = Promise.resolve();
-  function refresh(table: Table, entry: Entry | undefined): Promise<PinRow[]> {
-    const pending = inflight.get(table);
+  const cacheKey = (table: Table, context?: Context) => `${table}:${scopeOf(context)}`;
+  function refresh(table: Table, entry: Entry | undefined, context?: Context): Promise<PinRow[]> {
+    const key = cacheKey(table, context);
+    const pending = inflight.get(key);
     if (pending) return pending;
     // Chain on the previous read so a background refresh never runs a second
     // concurrent scan on the Micro DB (2026-09-11 outage).
     const request = tail
-      .then(() => load(table))
+      .then(() => load(table, context))
       .then(rows => {
-        entries.set(table, { rows, fetchedAt: clock() });
+        entries.delete(key);
+        entries.set(key, { rows, fetchedAt: clock() });
+        // Territory keys must not grow without limit on a warm instance.
+        while (entries.size > 32) entries.delete(entries.keys().next().value!);
         return rows;
       })
       .catch(error => {
         if (entry && clock() - entry.fetchedAt < PIN_CACHE_STALE_MAX_MS) return entry.rows;
         throw error;
       })
-      .finally(() => { inflight.delete(table); });
+      .finally(() => { inflight.delete(key); });
     tail = request.catch(() => undefined);
-    inflight.set(table, request);
+    inflight.set(key, request);
     return request;
   }
-  function getTable(table: Table, now: number): Promise<PinRow[]> {
-    const entry = entries.get(table);
+  function getTable(table: Table, now: number, context?: Context): Promise<PinRow[]> {
+    const entry = entries.get(cacheKey(table, context));
     const age = entry ? now - entry.fetchedAt : Infinity;
     if (entry && age < PIN_CACHE_TTL_MS) return Promise.resolve(entry.rows);
     if (entry && age < PIN_CACHE_STALE_MAX_MS) {
       // Next 14 has no `after`/waitUntil; on Vercel this refresh may freeze
       // with the instance and finish on its next request, which is fine.
-      refresh(table, entry).catch(() => undefined);
+      refresh(table, entry, context).catch(() => undefined);
       return Promise.resolve(entry.rows);
     }
-    return refresh(table, entry);
+    return refresh(table, entry, context);
   }
   return {
-    async get(now = clock(), vertical?: string | null): Promise<PinRow[]> {
+    async get(now = clock(), vertical?: string | null, context?: Context): Promise<PinRow[]> {
       // Retail also needs food-table store-format rows and duplicate UUID
       // precedence, so it still reads food. Keep table reads sequential.
-      const food = await getTable("restaurants_prod", now);
+      const food = await getTable("restaurants_prod", now, context);
       const retail = resolveVisibleLeadKind(vertical) === "food"
         ? []
-        : await getTable("retail_leads_prod", now);
+        : await getTable("retail_leads_prod", now, context);
       return mergeNewestLeadRows(food, retail, sortNewestFirst);
     },
     reset() { entries.clear(); inflight.clear(); tail = Promise.resolve(); },
