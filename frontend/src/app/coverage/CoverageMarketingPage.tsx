@@ -25,6 +25,7 @@ import {
   leadCountLine,
   metroLine,
   resolvedStateGroups,
+  territoryLabelPoints,
   type ComingSoonState,
   type StateGroup,
 } from "./coverage-groups";
@@ -426,12 +427,27 @@ function makePointFeatures(area: CoverageArea, activeZips: Set<string>) {
   };
 }
 
-function hideBaseMapCityLabels(map: mapboxgl.Map) {
-  const labelPattern =
-    /(settlement|place-label|neighborhood|locality|postcode)/i;
+function makeTerritoryLabelFeatures(
+  area: CoverageArea,
+  activeTerritoryId: string | null,
+) {
+  return {
+    type: "FeatureCollection" as const,
+    features: territoryLabelPoints(area, activeTerritoryId).map((point) => ({
+      type: "Feature" as const,
+      properties: { id: point.id, label: point.name, rank: point.rank },
+      geometry: {
+        type: "Point" as const,
+        coordinates: [point.lon, point.lat],
+      },
+    })),
+  };
+}
 
+// The only text on this map is ours: one label per major city and the state.
+function hideBaseMapLabels(map: mapboxgl.Map) {
   for (const layer of map.getStyle().layers ?? []) {
-    if (layer.type === "symbol" && labelPattern.test(layer.id)) {
+    if (layer.type === "symbol") {
       map.setLayoutProperty(layer.id, "visibility", "none");
     }
   }
@@ -622,6 +638,9 @@ export default function CoverageMarketingPage({
               onTerritoryClick={focusTerritoryById}
               onTerritoryHover={previewTerritoryById}
             />
+            <span aria-hidden="true" className={styles.mapStateLabel}>
+              {selectedState.label}
+            </span>
           </div>
 
           <aside className={styles.controlPanel}>
@@ -1297,7 +1316,7 @@ function CoverageMap({
       setMapReadyTick((tick) => tick + 1);
 
       created.on("load", () => {
-        hideBaseMapCityLabels(created);
+        hideBaseMapLabels(created);
         created.resize();
 
         created.addSource("coverage-boundaries", {
@@ -1313,6 +1332,10 @@ function CoverageMap({
         created.addSource("zip-centroids", {
           type: "geojson",
           data: makePointFeatures(area, activeZips),
+        });
+        created.addSource("territory-label-points", {
+          type: "geojson",
+          data: makeTerritoryLabelFeatures(area, activeTerritoryId),
         });
 
       created.addLayer({
@@ -1403,8 +1426,8 @@ function CoverageMap({
       created.addLayer({
         id: "territory-label",
         type: "symbol",
-        source: "territory-boundaries",
-        filter: ["==", ["get", "parentId"], area.id],
+        // One point per city. A polygon source would label every polygon part.
+        source: "territory-label-points",
         layout: {
           "text-field": ["get", "label"],
           "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
@@ -1414,8 +1437,8 @@ function CoverageMap({
             12,
             10.5,
           ],
-          // Areas now carry up to 30 cities (LA County); let labels collide
-          // and drop instead of stacking, placing the active city first.
+          // Labels collide and drop instead of stacking. The active city
+          // places first, then the largest cities.
           "text-allow-overlap": false,
           "text-ignore-placement": false,
           "text-padding": 2,
@@ -1423,7 +1446,7 @@ function CoverageMap({
             "case",
             ["==", ["get", "id"], activeTerritoryId ?? ""],
             0,
-            1,
+            ["get", "rank"],
           ],
           "text-offset": [0, 0.1],
         },
@@ -1501,12 +1524,14 @@ function CoverageMap({
       const pointSource = map.getSource("zip-centroids") as
         | mapboxgl.GeoJSONSource
         | undefined;
+      const labelSource = map.getSource("territory-label-points") as
+        | mapboxgl.GeoJSONSource
+        | undefined;
 
       map.setFilter("coverage-fill", ["==", ["get", "id"], area.id]);
       map.setFilter("coverage-line", ["==", ["get", "id"], area.id]);
       map.setFilter("territory-fill", ["==", ["get", "parentId"], area.id]);
       map.setFilter("territory-line", ["==", ["get", "parentId"], area.id]);
-      map.setFilter("territory-label", ["==", ["get", "parentId"], area.id]);
       map.setLayoutProperty("territory-label", "text-size", [
         "case",
         ["==", ["get", "id"], activeTerritoryId ?? ""],
@@ -1517,7 +1542,7 @@ function CoverageMap({
         "case",
         ["==", ["get", "id"], activeTerritoryId ?? ""],
         0,
-        1,
+        ["get", "rank"],
       ]);
       map.setPaintProperty("territory-label", "text-color", [
         "case",
@@ -1556,6 +1581,7 @@ function CoverageMap({
         1,
       ]);
       pointSource?.setData(makePointFeatures(area, activeZips));
+      labelSource?.setData(makeTerritoryLabelFeatures(area, activeTerritoryId));
       map.stop();
       const nextBounds = activeTerritory?.bbox ?? area.bbox;
       pendingFitRef.current = {
