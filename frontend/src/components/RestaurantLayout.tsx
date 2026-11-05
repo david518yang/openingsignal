@@ -663,6 +663,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           ?.then((pinsData) => {
             if (isCancelled) return;
             setPins(pinsData.pins);
+            setRecentlyAddedIds(new Set(pinsData.recently_added.restaurant_ids));
+            setMostRecentDate(pinsData.recently_added.most_recent_date);
             loadedPinsScope.current = pinsScope;
             // Set zip code filter options on initial load
             if (!hasLoadedInitialZipOptions) {
@@ -832,38 +834,6 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       setIsLoadingMore(false);
     }
   };
-
-  // Keep recently-added IDs in the same territory and retail scope.
-  useEffect(() => {
-    let cancelled = false;
-    const loadRecentlyAddedRestaurants = async () => {
-      try {
-        const supabase = getSupabaseClient();
-        const session = supabase
-          ? (await supabase.auth.getSession()).data.session
-          : null;
-        const accessToken = session?.access_token;
-        const headers: HeadersInit = {};
-        if (accessToken) {
-          headers["Authorization"] = `Bearer ${accessToken}`;
-        }
-        const params = new URLSearchParams();
-        if (retailMode) params.set("vertical", "all");
-        selectedFilters.zip_code.forEach((zip) => params.append("zip_code", zip));
-        const response = await fetch(`/api/restaurants/recently-added?${params}`, { headers });
-        if (response.ok && !cancelled) {
-          const data = await response.json();
-          setRecentlyAddedIds(new Set(data.restaurant_ids));
-          setMostRecentDate(data.most_recent_date);
-        }
-      } catch (err) {
-        console.error("[Recently Added] Error:", err);
-      }
-    };
-    loadRecentlyAddedRestaurants();
-    return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [retailMode, JSON.stringify(selectedFilters.zip_code)]);
 
   const handleClearAllFilters = () => {
     setSelectedFilters((prev) => ({

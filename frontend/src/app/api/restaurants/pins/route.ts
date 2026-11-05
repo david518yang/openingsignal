@@ -9,6 +9,7 @@ import {
 } from "@/lib/restaurant-pins";
 import { isRetailFormatRow, resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { computeRecentlyAdded } from "@/lib/recently-added";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -177,5 +178,6 @@ async function handlePinsRequest(
     pins,
     total: normalizedRows.length,
     zip_code_options,
+    recently_added: computeRecentlyAdded(matched),
   });
 }

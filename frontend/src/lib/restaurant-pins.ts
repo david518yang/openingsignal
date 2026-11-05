@@ -57,7 +57,7 @@ export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
  *  opening_estimate_json, tags, signals_*, address_details). Coords are
  *  `latitude`/`longitude`; do not select a `lat`/`lng` column.
  *  `latest_official_filing_date` is food-only. */
-export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, restaurant_type, tags`;
+export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, tags`;
 export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date`;
 export const RETAIL_PIN_CACHE_SELECT = PIN_CACHE_SELECT;
 

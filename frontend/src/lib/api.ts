@@ -363,6 +363,11 @@ export interface RestaurantPin {
 }
 
 export interface RestaurantPinsResponse {
+  recently_added: {
+    count: number;
+    restaurant_ids: string[];
+    most_recent_date: string | null;
+  };
   pins: RestaurantPin[];
   total: number;
   zip_code_options: string[];

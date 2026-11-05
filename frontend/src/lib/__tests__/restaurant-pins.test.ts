@@ -298,7 +298,7 @@ describe("food + retail pin union", () => {
       "location_start_date", "restaurant_type", "latitude", "longitude",
       "business_description", "business_type", "ownership_type", "business_model",
       "operational_status", "opening_detected_at", "address_details", "tags",
-      "opening_estimate_json", "lead_analysis_json", "industry_opportunities_json",
+      "opening_estimate_json", "pin_estimate", "lead_analysis_json", "industry_opportunities_json",
       "analysis_pipeline_version", "analysis_generated_at", "signal_sos",
       "signal_business_license", "signal_health_inspection", "signal_abc_license",
       "signal_building_permit", "signal_grand_opening", "signal_web_presence",
