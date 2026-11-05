@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, access.token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical);
+    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, access.token);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -135,6 +135,7 @@ async function handlePinsRequest(
   conceptType: string[],
   cuisine: string[],
   vertical: string | null | undefined,
+  accessToken: string,
 ) {
   // Eligible rows are cached per table; food requests skip retail. Responses
   // are food-only by default; `vertical=all` includes retail after map access
@@ -142,7 +143,7 @@ async function handlePinsRequest(
   // axis and never widen lead_kind.
   let rows;
   try {
-    rows = await getEligiblePinRows(Date.now(), vertical);
+    rows = await getEligiblePinRows(accessToken, Date.now(), vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Failed to load pins" },

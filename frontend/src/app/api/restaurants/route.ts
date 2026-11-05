@@ -264,7 +264,6 @@ async function fetchListRowsByIds(opts: {
     ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
     : RESTAURANT_LIST_SELECT;
   const foodClient = createServerClient(opts.token);
-  const retailClient = createServiceRoleClient();
 
   const load = async (
     client: ReturnType<typeof createServerClient>,
@@ -296,7 +295,7 @@ async function fetchListRowsByIds(opts: {
       ? load(foodClient, "restaurants_prod", foodSelect, opts.foodIds)
       : Promise.resolve([]),
     opts.retailIds.length
-      ? load(retailClient, "retail_leads_prod", RESTAURANT_LIST_SELECT, opts.retailIds)
+      ? load(createServiceRoleClient(), "retail_leads_prod", RESTAURANT_LIST_SELECT, opts.retailIds)
       : Promise.resolve([]),
   ]);
 
@@ -432,7 +431,7 @@ async function handleRestaurantsRequest(
 
   let pinRows: PinRow[];
   try {
-    pinRows = await getEligiblePinRows(Date.now(), vertical);
+    pinRows = await getEligiblePinRows(token, Date.now(), vertical);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Failed to load restaurants" },

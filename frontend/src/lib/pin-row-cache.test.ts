@@ -42,6 +42,21 @@ test("concurrent cold requests share one complete fetch per table", async () => 
   assert.equal(retail.length, 2);
 });
 
+test("refreshes use the current request context without retaining an old session", async () => {
+  let now = 0;
+  const contexts: Array<string | undefined> = [];
+  const cache = createPinRowCache<string>(async (_table, context) => {
+    contexts.push(context);
+    return [{ id: "food" }];
+  }, () => now);
+  await cache.get(now, undefined, "first-session");
+  await cache.get(now, undefined, "second-session");
+  assert.deepEqual(contexts, ["first-session"]);
+  now = PIN_CACHE_STALE_MAX_MS + 1;
+  await cache.get(now, undefined, "third-session");
+  assert.deepEqual(contexts, ["first-session", "third-session"]);
+});
+
 test("failed refresh retains last complete snapshot only inside the stale window", async () => {
   let now = 0;
   let fail = false;

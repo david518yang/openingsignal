@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     // minute per instance instead of three queries on every map load.
     const params = request.nextUrl.searchParams;
     const rows = filterRowsByZip(
-      visibleLeadRowsForAccess(await getEligiblePinRows(Date.now(), params.get("vertical")), { vertical: params.get("vertical") }),
+      visibleLeadRowsForAccess(await getEligiblePinRows(access.token, Date.now(), params.get("vertical")), { vertical: params.get("vertical") }),
       params.getAll("zip_code")
     );
     return NextResponse.json({

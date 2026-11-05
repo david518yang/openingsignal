@@ -12,7 +12,8 @@
  * Food rows are identical for every signed-in user (the RLS policy on
  * `restaurants_prod` is `authenticated -> true`; the only filter is
  * `display_eligible`). `retail_leads_prod` has no authenticated policy, so
- * this cache reads the needed tables with the service role and tags each row with
+ * this cache reads food with the verified user's JWT and retail with the
+ * service role, and tags each row with
  * `lead_kind`. Routes always narrow the cached union via
  * `resolveVisibleLeadKind`: food-only by default, food + retail for explicit
  * `vertical=all`, retail-only for `vertical=retail`. Store-format food rows
@@ -22,7 +23,7 @@
  * requests share one fetch, and a failed refresh serves the last good copy
  * for a bounded window rather than a 500.
  */
-import { createServiceRoleClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import {
   PIN_JSON_PROJECTIONS,
   RESTAURANT_PIN_SELECT,
@@ -63,9 +64,15 @@ export const RETAIL_PIN_CACHE_SELECT = PIN_CACHE_SELECT;
 
 async function fetchEligibleRowsFrom(
   table: "restaurants_prod" | "retail_leads_prod",
-  select: string
+  select: string,
+  accessToken: string | undefined,
 ): Promise<PinRow[]> {
-  const supabase = createServiceRoleClient();
+  if (!accessToken) throw new Error("A verified map session is required");
+  // Food RLS is authenticated -> true, so every verified user sees the same
+  // eligible set. Only retail needs privileged access. Never cache user state.
+  const supabase = table === "restaurants_prod"
+    ? createServerClient(accessToken)
+    : createServiceRoleClient();
   const rows = await collectPinPagesByIdRange<PinRow>(async (afterId, limit, range) => {
     let query = supabase
       .from(table)
@@ -83,15 +90,17 @@ async function fetchEligibleRowsFrom(
   return rows.map((row) => reassembleProjectedJson(row, PIN_JSON_PROJECTIONS));
 }
 
-const cache = createPinRowCache(table => fetchEligibleRowsFrom(
+const cache = createPinRowCache<string>((table, accessToken) => fetchEligibleRowsFrom(
   table,
   table === "restaurants_prod" ? FOOD_PIN_CACHE_SELECT : RETAIL_PIN_CACHE_SELECT,
+  accessToken,
 ));
 
 /** Read complete eligible tables needed by this vertical. Routes still apply
  * access, vertical, territory, category and ordering rules before returning. */
-export async function getEligiblePinRows(now = Date.now(), vertical?: string | null): Promise<PinRow[]> {
-  return cache.get(now, vertical);
+export async function getEligiblePinRows(accessToken: string, now = Date.now(), vertical?: string | null): Promise<PinRow[]> {
+  if (!accessToken) throw new Error("A verified map session is required");
+  return cache.get(now, vertical, accessToken);
 }
 
 /** Test seam. */
