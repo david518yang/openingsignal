@@ -1,17 +1,19 @@
 /** Read-only comparison against the selectors from a prior revision.
  *
  * git show <base>:frontend/src/lib/restaurant-db.ts > /tmp/restaurant-db-before.ts
- * node --env-file=.env.local --import tsx --import ./test/register.mjs \
+ * PIN_ESTIMATE_COLUMN=1 node --env-file=.env.local --import tsx --import ./test/register.mjs \
  *   scripts/benchmark-restaurantmap-reads.mts /tmp/restaurant-db-before.ts <user-id>
  *
  * Uses the existing service key. Prints timings, byte counts and parity only.
  * Does not print credentials, profiles, contacts or lead payloads.
+ * Match PIN_ESTIMATE_COLUMN to the baseline deployment. Concurrent pipeline
+ * changes can fail snapshot parity; rerun after checking the differing IDs.
  */
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import * as after from "../src/lib/restaurant-db";
-import { collectPinPagesByIdRange } from "../src/lib/pin-pagination";
+import { collectPinPages, collectPinPagesByIdRange } from "../src/lib/pin-pagination";
 import { filterRowsByZip, sortNewestFirst, type PinRow } from "../src/lib/restaurant-pins-filters";
 import { filterRowsByLeadKind } from "../src/lib/lead-kind";
 import { isResidentialLead } from "../src/lib/residential-zoning";
@@ -74,5 +76,27 @@ for (let run = 0; run < 3; run++) {
     measurements.push({ kind: "territory_cards", version, run, ms: Math.round(performance.now() - cardsStarted), rows: cards.length, territoryRows: territory.length, jsonBytes: Buffer.byteLength(JSON.stringify(data)) });
     console.log(JSON.stringify(measurements.slice(-2)));
   }
+}
+for (let run = 0; run < 3; run++) {
+  assert.ok(zips.length <= 100 && zips.every(zip => /^\d{5}$/.test(zip)), "Scoped benchmark needs at most 100 five-digit ZIPs");
+  let requests = 0;
+  let bytes = 0;
+  const started = performance.now();
+  const raw = await collectPinPages<PinRow>(async (afterId, limit) => {
+    let q = db.from("restaurants_prod")
+      .select(`${after.RESTAURANT_PIN_SELECT}, tags, latest_official_filing_date`)
+      .eq("display_eligible", true)
+      .or(zips.map(zip => `zip_code.like.*${zip}*`).join(","))
+      .order("id", { ascending: true }).limit(limit);
+    if (afterId) q = q.gt("id", afterId);
+    const { data, error } = await q;
+    if (error) throw error;
+    requests++;
+    bytes += Buffer.byteLength(JSON.stringify(data));
+    return data as unknown as PinRow[];
+  });
+  const scoped = raw.map(row => after.reassembleProjectedJson(row, after.PIN_JSON_PROJECTIONS));
+  assert.deepEqual(scoped, filterRowsByZip(canonicalPins!, zips), "ZIP-scoped scan must retain every matching pin and ranking/filter field");
+  measurements.push({ kind: "scoped_cold_pin_scan", version: "after", run, ms: Math.round(performance.now() - started), requests, rows: scoped.length, jsonBytes: bytes });
 }
 console.log(JSON.stringify({ parity: "passed", comparedPins: canonicalPins?.length, comparedCards: ids.length, territoryZips: zips.length, measurements }));

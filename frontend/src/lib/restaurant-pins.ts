@@ -17,9 +17,11 @@
  * `lead_kind`. Routes always narrow the cached union via
  * `resolveVisibleLeadKind`: food-only by default, food + retail for explicit
  * `vertical=all`, retail-only for `vertical=retail`. Store-format food rows
- * (`isRetailFormatRow`, e.g. grocery) count as retail, not food. Fetch each
- * eligible set once per warm instance, page by primary key (no sort spill),
- * and do zip, category, ordering, and counting in memory. Concurrent cold
+ * (`isRetailFormatRow`, e.g. grocery) count as retail, not food. Up to 100
+ * valid ZIPs narrow the scan before reading JSON; broader/unusual filters
+ * keep the complete-table scan. Cache each complete territory per table,
+ * page by primary key (no count or recency sort), then apply category,
+ * ordering, and counting in memory. Concurrent cold
  * requests share one fetch, and a failed refresh serves the last good copy
  * for a bounded window rather than a 500.
  */
@@ -30,8 +32,8 @@ import {
   reassembleProjectedJson,
 } from "@/lib/restaurant-db";
 import { createPinRowCache } from "@/lib/pin-row-cache";
-import { collectPinPagesByIdRange } from "@/lib/pin-pagination";
-import { type PinRow } from "@/lib/restaurant-pins-filters";
+import { collectPinPages, collectPinPagesByIdRange } from "@/lib/pin-pagination";
+import { boundedPinZipScope, type PinRow } from "@/lib/restaurant-pins-filters";
 
 export {
   filterRowsByCategory,
@@ -61,19 +63,24 @@ export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
 export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, tags`;
 export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date`;
 export const RETAIL_PIN_CACHE_SELECT = PIN_CACHE_SELECT;
+type PinReadContext = { accessToken: string; zips: string[] };
 
 async function fetchEligibleRowsFrom(
   table: "restaurants_prod" | "retail_leads_prod",
   select: string,
-  accessToken: string | undefined,
+  context: PinReadContext | undefined,
 ): Promise<PinRow[]> {
-  if (!accessToken) throw new Error("A verified map session is required");
+  if (!context?.accessToken) throw new Error("A verified map session is required");
   // Food RLS is authenticated -> true, so every verified user sees the same
   // eligible set. Only retail needs privileged access. Never cache user state.
   const supabase = table === "restaurants_prod"
-    ? createServerClient(accessToken)
+    ? createServerClient(context.accessToken)
     : createServiceRoleClient();
-  const rows = await collectPinPagesByIdRange<PinRow>(async (afterId, limit, range) => {
+  const fetchPage = async (
+    afterId: string | null,
+    limit: number,
+    range: { gte: string | null; lt: string | null } = { gte: null, lt: null },
+  ) => {
     let query = supabase
       .from(table)
       .select(select)
@@ -83,24 +90,32 @@ async function fetchEligibleRowsFrom(
     if (afterId !== null) query = query.gt("id", afterId);
     else if (range.gte !== null) query = query.gte("id", range.gte);
     if (range.lt !== null) query = query.lt("id", range.lt);
+    if (context.zips.length) {
+      // Same substring rule as filterRowsByZip, including comma-separated and
+      // ZIP+4 values. No count or created_at sort: only matching JSON is read.
+      query = query.or(context.zips.map(zip => `zip_code.like.*${zip}*`).join(","));
+    }
     const { data, error } = await query;
     if (error) throw error;
     return (data ?? []) as unknown as PinRow[];
-  });
+  };
+  const rows = context.zips.length
+    ? await collectPinPages(fetchPage)
+    : await collectPinPagesByIdRange(fetchPage);
   return rows.map((row) => reassembleProjectedJson(row, PIN_JSON_PROJECTIONS));
 }
 
-const cache = createPinRowCache<string>((table, accessToken) => fetchEligibleRowsFrom(
+const cache = createPinRowCache<PinReadContext>((table, context) => fetchEligibleRowsFrom(
   table,
   table === "restaurants_prod" ? FOOD_PIN_CACHE_SELECT : RETAIL_PIN_CACHE_SELECT,
-  accessToken,
-));
+  context,
+), Date.now, context => JSON.stringify(context?.zips ?? []));
 
-/** Read complete eligible tables needed by this vertical. Routes still apply
+/** Read the complete eligible territory needed by this vertical. Routes still apply
  * access, vertical, territory, category and ordering rules before returning. */
-export async function getEligiblePinRows(accessToken: string, now = Date.now(), vertical?: string | null): Promise<PinRow[]> {
+export async function getEligiblePinRows(accessToken: string, now = Date.now(), vertical?: string | null, zips?: string[]): Promise<PinRow[]> {
   if (!accessToken) throw new Error("A verified map session is required");
-  return cache.get(now, vertical, accessToken);
+  return cache.get(now, vertical, { accessToken, zips: boundedPinZipScope(zips) });
 }
 
 /** Test seam. */

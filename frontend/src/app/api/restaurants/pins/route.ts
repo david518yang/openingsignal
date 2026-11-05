@@ -143,7 +143,7 @@ async function handlePinsRequest(
   // axis and never widen lead_kind.
   let rows;
   try {
-    rows = await getEligiblePinRows(accessToken, Date.now(), vertical);
+    rows = await getEligiblePinRows(accessToken, Date.now(), vertical, zipCode);
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Failed to load pins" },
