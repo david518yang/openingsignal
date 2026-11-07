@@ -212,6 +212,7 @@ export async function syncProfileFromCheckout({
     billing_cycle: confirmed ? snapshot.billingCycle : null,
     subscription_status: snapshot.subscriptionStatus,
     trial_end_at: snapshot.trialEndAt,
+    ...(confirmed ? { subscription_cancel_at: null } : {}),
     ...(grantUnlimitedZipcodes ? { unlimited_zipcodes: true } : {}),
   };
 
@@ -236,6 +237,17 @@ export async function syncProfileFromCheckout({
       console.error("Error inserting profile from checkout:", insertError);
       throw insertError;
     }
+  }
+
+  // Direct checkout gets the map at once (see onboarding survey). Keep the
+  // first grant time; in-app checkouts stay behind the newsletter gate.
+  if (confirmed && grantUnlimitedZipcodes) {
+    const { error: mapAccessError } = await supabase
+      .from("profiles")
+      .update({ map_access_granted_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .is("map_access_granted_at", null);
+    if (mapAccessError) throw mapAccessError;
   }
 
   if (snapshot.customerId) {

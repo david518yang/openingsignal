@@ -50,6 +50,31 @@ function billingCycleFromSubscription(subscription: Stripe.Subscription | null) 
   return null;
 }
 
+// protect_transferred_billing raises this on purpose; retrying cannot succeed.
+function isMigratedBillingError(error: { message?: string } | null | undefined) {
+  return Boolean(error?.message?.includes("Billing belongs to a migrated account"));
+}
+
+// A downgrade must come from the customer's current subscription. Skip it when
+// the profile already points at another subscription, or when Stripe still
+// lists another live subscription for the customer.
+async function isStaleSubscriptionEvent(
+  stripe: Stripe,
+  customerId: string,
+  subscriptionId: string
+) {
+  const { data, error } = await createServiceRoleClient()
+    .from("profiles")
+    .select("stripe_subscription_id")
+    .eq("stripe_customer_id", customerId);
+  if (error) throw error;
+  if ((data ?? []).some((row) => row.stripe_subscription_id && row.stripe_subscription_id !== subscriptionId)) {
+    return true;
+  }
+  const live = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+  return live.data.some((other) => other.id !== subscriptionId && hasActiveSubscriptionStatus(other.status));
+}
+
 function subscriptionIdFromInvoice(invoice: Stripe.Invoice) {
   const subscription = invoice.parent?.subscription_details?.subscription;
   if (typeof subscription === "string") return subscription;
@@ -67,6 +92,10 @@ async function updateProfileByCustomerId(
     .update(updates)
     .eq("stripe_customer_id", customerId);
 
+  if (isMigratedBillingError(error)) {
+    console.warn(`Webhook: skipped billing for migrated customer ${customerId}`);
+    return;
+  }
   if (error) {
     console.error("Webhook: Error updating profile by customer:", error);
     throw error;
@@ -80,15 +109,21 @@ async function linkOwnerProfileToTeam(
   subscriptionId: string
 ) {
   const supabaseServer = createServiceRoleClient();
-  await supabaseServer
+  const { error } = await supabaseServer
     .from("profiles")
     .update({
       team_id: teamId,
       tier: "team",
       stripe_customer_id: customerId,
       stripe_subscription_id: subscriptionId,
+      subscription_cancel_at: null,
     })
     .eq("user_id", ownerId);
+  if (isMigratedBillingError(error)) {
+    console.warn(`Webhook: skipped team billing for migrated account ${ownerId}`);
+    return;
+  }
+  if (error) throw error;
 }
 
 async function upsertTeamForOwner(
@@ -265,6 +300,16 @@ export async function POST(req: NextRequest) {
         const seatCount =
           tier === "team" ? subscription?.items.data[0]?.quantity || 5 : null;
 
+        if (
+          customerId &&
+          subscriptionId &&
+          !isActiveSubscription &&
+          (await isStaleSubscriptionEvent(stripe, customerId, subscriptionId))
+        ) {
+          console.log(`Webhook: skipped stale checkout downgrade for ${subscriptionId}`);
+          break;
+        }
+
         if (customerId && userId) {
           // First try to update existing profile
           const profileUpdates: Record<string, unknown> = {
@@ -274,6 +319,7 @@ export async function POST(req: NextRequest) {
             billing_cycle: isActiveSubscription ? billingCycle : null,
             stripe_subscription_id: subscriptionId,
             trial_end_at: trialEndAt,
+            ...(isActiveSubscription ? { subscription_cancel_at: null } : {}),
           };
           const { data: updateData, error: updateError } = await supabaseServer
             .from("profiles")
@@ -281,29 +327,30 @@ export async function POST(req: NextRequest) {
             .eq("user_id", userId)
             .select("user_id");
 
+          if (isMigratedBillingError(updateError)) {
+            console.warn(`Webhook: skipped checkout for migrated account ${userId}`);
+            break;
+          }
           if (updateError) {
             console.error("Webhook: Error updating profile:", updateError);
+            throw updateError;
           }
 
           // If no rows updated, try insert
           if (!updateData || updateData.length === 0) {
             const { error: insertError } = await supabaseServer
               .from("profiles")
-              .insert({
-                user_id: userId,
-                tier: profileTier,
-                stripe_customer_id: customerId,
-                stripe_subscription_id: subscriptionId,
-                billing_cycle: isActiveSubscription ? billingCycle : null,
-                subscription_status: subscriptionStatus,
-                trial_end_at: trialEndAt,
-              });
+              .insert({ user_id: userId, ...profileUpdates });
 
+            if (isMigratedBillingError(insertError)) {
+              console.warn(`Webhook: skipped checkout for migrated account ${userId}`);
+              break;
+            }
             if (insertError) {
               console.error("Webhook: Error inserting profile:", insertError);
-            } else {
-              console.log(`Webhook: Inserted new profile with tier=${tier} for ${userId}`);
+              throw insertError;
             }
+            console.log(`Webhook: Inserted new profile with tier=${tier} for ${userId}`);
           } else {
             console.log(`Webhook: Updated existing profile to tier=${tier} for ${userId}`);
           }
@@ -354,12 +401,13 @@ export async function POST(req: NextRequest) {
 
           // Create team for team tier subscriptions
           if (tier === "team" && subscriptionId && customerId) {
-            await upsertTeamForOwner(
+            const team = await upsertTeamForOwner(
               userId,
               subscriptionId,
               customerId,
               seatCount ?? 5
             );
+            if (!team) throw new Error(`Team activation failed for ${subscriptionId}`);
           }
         } else if (customerId) {
           // Guest/direct checkout: persist until the user claims it on /checkout/activate
@@ -374,6 +422,7 @@ export async function POST(req: NextRequest) {
             billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: subscriptionStatus,
             trial_end_at: trialEndAt,
+            ...(isActiveSubscription ? { subscription_cancel_at: null } : {}),
           });
 
           if (mixpanelServer) {
@@ -463,12 +512,18 @@ export async function POST(req: NextRequest) {
               .eq("stripe_subscription_id", sub.id);
           }
 
+          if (!isActiveSubscription && (await isStaleSubscriptionEvent(stripe, customerId, sub.id))) {
+            console.log(`Webhook: skipped stale downgrade for ${sub.id}`);
+            break;
+          }
+
           await updateProfileByCustomerId(customerId, {
             tier: profileTierForSubscription(tier, sub.status),
             billing_cycle: isActiveSubscription ? billingCycle : null,
             subscription_status: sub.status,
             stripe_subscription_id: sub.id,
             trial_end_at: trialEndAt,
+            ...(isActiveSubscription ? { subscription_cancel_at: null } : {}),
           });
 
           // Track Subscription Updated server-side
@@ -493,12 +548,13 @@ export async function POST(req: NextRequest) {
       }
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
-        const tier = sub.metadata?.tier;
+        const tier = tierFromSubscription(sub);
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
 
         if (tier === "team") {
-          // Clear team_id from all members' profiles
+          // Members lose team access only. Their own plan columns stay; the
+          // owner is downgraded below through the customer id.
           const { data: team } = await supabaseServer
             .from("teams")
             .select("id")
@@ -506,16 +562,11 @@ export async function POST(req: NextRequest) {
             .single();
 
           if (team) {
-            await supabaseServer
+            const { error } = await supabaseServer
               .from("profiles")
-              .update({
-                team_id: null,
-                tier: "free",
-                billing_cycle: null,
-                subscription_status: "inactive",
-                stripe_subscription_id: null,
-              })
+              .update({ team_id: null })
               .eq("team_id", team.id);
+            if (error) throw error;
 
             console.log(`Webhook: Cleared team_id for all members of team ${team.id}`);
           }
@@ -540,10 +591,15 @@ export async function POST(req: NextRequest) {
             }
           }
 
+          if (await isStaleSubscriptionEvent(stripe, customerId, sub.id)) {
+            console.log(`Webhook: skipped stale cancellation for ${sub.id}`);
+            break;
+          }
+
           await updateProfileByCustomerId(customerId, {
             tier: "free",
             billing_cycle: null,
-            subscription_status: "inactive",
+            subscription_status: "canceled",
             stripe_subscription_id: null,
           });
         }
@@ -584,6 +640,10 @@ export async function POST(req: NextRequest) {
             invoiceTier,
             invoiceStatus
           );
+        }
+
+        if (hasActiveSubscriptionStatus(invoiceStatus)) {
+          paidInvoiceProfileUpdates.subscription_cancel_at = null;
         }
 
         if (invoiceBillingCycle) {

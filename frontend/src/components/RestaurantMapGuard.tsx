@@ -123,6 +123,7 @@ export default function RestaurantMapGuard() {
       // Race between actual check and timeout
       type AccessResult =
         | { action: "redirect"; to: string }
+        | { action: "error"; message: string }
         | { action: "grant"; userId: string; profile: MapProfileFields };
 
       const result: AccessResult = await Promise.race([
@@ -147,7 +148,9 @@ export default function RestaurantMapGuard() {
 
           if (error) {
             console.error("Error fetching profile:", error);
-            return { action: "redirect", to: "/pricing" };
+            // Only a missing row means no plan; a failed read must not bounce a payer.
+            if (error.code === "PGRST116") return { action: "redirect", to: "/pricing" };
+            return { action: "error", message: "Could not load your account. Please try again." };
           }
 
           const redirect = getPostAuthRedirectResult(profile).destination;
@@ -164,6 +167,9 @@ export default function RestaurantMapGuard() {
 
       if (result.action === "redirect") {
         routerRef.current.push(result.to);
+        setIsLoading(false);
+      } else if (result.action === "error") {
+        setLoadError(result.message);
         setIsLoading(false);
       } else {
         setUserId(result.userId);

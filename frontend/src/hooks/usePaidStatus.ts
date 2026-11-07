@@ -32,6 +32,7 @@ type ProfilePlanOnly = {
   team_id: string | null;
   billing_cycle: "monthly" | "annual" | null;
   subscription_status: string | null;
+  subscription_cancel_at: string | null;
   enrichment_tier: string | null;
 };
 
@@ -74,6 +75,7 @@ async function fetchProfilePlanOnly(
       team_id: (response.data.team_id as string | null) ?? null,
       billing_cycle: (response.data.billing_cycle as "monthly" | "annual" | null) ?? null,
       subscription_status: (response.data.subscription_status as string | null) ?? null,
+      subscription_cancel_at: (response.data.subscription_cancel_at as string | null) ?? null,
       enrichment_tier: (response.data.enrichment_tier as string | null) ?? null,
     };
   }
