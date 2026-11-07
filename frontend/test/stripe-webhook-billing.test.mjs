@@ -76,6 +76,7 @@ beforeEach(() => {
 });
 
 test('a deletion for an older subscription never clears the current one', async () => {
+  listed = [sub('sub_old', 'canceled'), sub('sub_cur', 'active')];
   const res = await quiet(() => send('customer.subscription.deleted', sub('sub_old', 'canceled')));
   assert.equal(res.status, 200);
   assert.deepEqual(profileWrites(), []);
@@ -86,6 +87,14 @@ test('a deletion is skipped while Stripe lists another live subscription', async
   const res = await quiet(() => send('customer.subscription.deleted', sub('sub_cur', 'canceled')));
   assert.equal(res.status, 200);
   assert.deepEqual(profileWrites(), []);
+});
+
+test('a downgrade of the current subscription applies even when the profile still names an old one', async () => {
+  // Stripe, not the profile, decides: a stale profile id must not keep a non-payer's access.
+  profileRows = [{ user_id: 'user-1', stripe_subscription_id: 'sub_old' }];
+  listed = [sub('sub_cur', 'canceled')];
+  await quiet(() => send('customer.subscription.deleted', sub('sub_cur', 'canceled')));
+  assert.equal(profileWrites()[0]?.payload.tier, 'free');
 });
 
 test('a real deletion writes canceled so the customer can buy again', async () => {
@@ -101,6 +110,7 @@ test('a real deletion writes canceled so the customer can buy again', async () =
 
 test('a stale update cannot downgrade the current subscription', async () => {
   subs.sub_old = sub('sub_old', 'canceled');
+  listed = [sub('sub_old', 'canceled'), sub('sub_cur', 'active')];
   await quiet(() => send('customer.subscription.updated', { id: 'sub_old' }));
   assert.deepEqual(profileWrites(), []);
 });

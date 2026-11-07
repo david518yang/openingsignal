@@ -55,22 +55,14 @@ function isMigratedBillingError(error: { message?: string } | null | undefined) 
   return Boolean(error?.message?.includes("Billing belongs to a migrated account"));
 }
 
-// A downgrade must come from the customer's current subscription. Skip it when
-// the profile already points at another subscription, or when Stripe still
-// lists another live subscription for the customer.
+// Skip a downgrade while Stripe still lists another live subscription for the
+// customer. Stripe is the authority: the profile's subscription id can itself be
+// stale, and trusting it would keep a non-payer's access.
 async function isStaleSubscriptionEvent(
   stripe: Stripe,
   customerId: string,
   subscriptionId: string
 ) {
-  const { data, error } = await createServiceRoleClient()
-    .from("profiles")
-    .select("stripe_subscription_id")
-    .eq("stripe_customer_id", customerId);
-  if (error) throw error;
-  if ((data ?? []).some((row) => row.stripe_subscription_id && row.stripe_subscription_id !== subscriptionId)) {
-    return true;
-  }
   const live = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
   return live.data.some((other) => other.id !== subscriptionId && hasActiveSubscriptionStatus(other.status));
 }
