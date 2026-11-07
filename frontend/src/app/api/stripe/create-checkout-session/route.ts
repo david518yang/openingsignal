@@ -191,8 +191,9 @@ export async function POST(req: NextRequest) {
       });
       stripeCustomerId = customer.id;
 
-      // First try to update existing profile
-      const { data: updateResult, error: updateError } = await supabase
+      // stripe_customer_id is a billing column only the service role can set.
+      const serviceClient = createServiceRoleClient();
+      const { data: updateResult, error: updateError } = await serviceClient
         .from("profiles")
         .update({ stripe_customer_id: stripeCustomerId })
         .eq("user_id", userId)
@@ -204,7 +205,7 @@ export async function POST(req: NextRequest) {
 
       // If no profile exists, create one
       if (!updateResult || updateResult.length === 0) {
-        const { error: insertError } = await supabase
+        const { error: insertError } = await serviceClient
           .from("profiles")
           .insert({
             user_id: userId,

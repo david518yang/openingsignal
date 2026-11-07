@@ -264,14 +264,6 @@ export async function POST(req: NextRequest) {
       surveyResponses.service_styles_wanted = serviceStylesWanted;
     }
 
-    // Direct-checkout (payment link) customers get instant map access; every
-    // other subscriber stays gated on /welcome until the team sends their
-    // first newsletter — the admin panel's newsletter sender flips
-    // map_access_granted_at at that point (quality control on their territory).
-    if (existingProfile?.unlimited_zipcodes === true) {
-      updateData.map_access_granted_at = new Date().toISOString();
-    }
-
     // Preserve email if exists
     if (user.email) {
       updateData.email = user.email;
@@ -287,6 +279,23 @@ export async function POST(req: NextRequest) {
 
     if (upsertError) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });
+    }
+
+    // Direct-checkout (payment link) customers get instant map access; every
+    // other subscriber stays gated on /welcome until the team sends their
+    // first newsletter — the admin panel's newsletter sender flips
+    // map_access_granted_at at that point (quality control on their territory).
+    // map_access_granted_at is a billing column only the service role can set.
+    if (existingProfile?.unlimited_zipcodes === true && data) {
+      const mapAccessGrantedAt = new Date().toISOString();
+      const { error: mapAccessError } = await createServiceRoleClient()
+        .from("profiles")
+        .update({ map_access_granted_at: mapAccessGrantedAt })
+        .eq("user_id", user.id);
+      if (mapAccessError) {
+        return NextResponse.json({ error: mapAccessError.message }, { status: 500 });
+      }
+      data.map_access_granted_at = mapAccessGrantedAt;
     }
 
     // What the user sells into, written apart from the main upsert: these

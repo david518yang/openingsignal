@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -56,8 +56,11 @@ export async function DELETE(
       );
     }
 
+    // RLS shows only the caller's own profile; ownership is proven above.
+    const serviceClient = createServiceRoleClient();
+
     // Check if member belongs to this team
-    const { data: memberProfile } = await supabase
+    const { data: memberProfile } = await serviceClient
       .from("profiles")
       .select("user_id, team_id")
       .eq("user_id", memberUserId)
@@ -72,10 +75,11 @@ export async function DELETE(
     }
 
     // Remove member from team
-    const { error: updateError } = await supabase
+    const { error: updateError } = await serviceClient
       .from("profiles")
       .update({ team_id: null })
-      .eq("user_id", memberUserId);
+      .eq("user_id", memberUserId)
+      .eq("team_id", team.id);
 
     if (updateError) {
       console.error("Error removing team member:", updateError);

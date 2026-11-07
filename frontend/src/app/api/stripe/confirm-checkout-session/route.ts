@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient } from "@/lib/supabase-server";
-import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
+import {
+  buildCheckoutSessionSnapshot,
+  syncProfileFromCheckout,
+} from "@/lib/stripe-checkout-sync";
 
 export const runtime = "nodejs";
 
 /**
- * Confirms a Stripe Checkout Session belongs to the signed-in user and (if paid)
- * updates Supabase profile tier immediately, so the UI doesn't have to wait on webhook latency.
+ * Confirms a Stripe Checkout Session belongs to the signed-in user and (if paid
+ * and active) updates Supabase profile tier immediately, so the UI doesn't have to wait on webhook latency.
  *
  * Webhook remains the source of truth for later subscription lifecycle events.
  */
@@ -43,11 +46,16 @@ export async function POST(req: NextRequest) {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("stripe_customer_id")
+      .select("stripe_customer_id, stripe_subscription_id")
       .eq("user_id", user.id)
       .maybeSingle();
 
     const stripeCustomerId = (profile as Record<string, unknown>)?.stripe_customer_id as
+      | string
+      | null
+      | undefined;
+
+    const currentSubscriptionId = (profile as Record<string, unknown>)?.stripe_subscription_id as
       | string
       | null
       | undefined;
@@ -73,84 +81,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const isPaid =
-      session.status === "complete" &&
-      (session.payment_status === "paid" ||
-        session.payment_status === "no_payment_required");
-    let confirmed = false;
-    let tier: string | null = null;
-
-    if (isPaid) {
-      // Read tier from session metadata
-      const requestedTier = session.metadata?.tier || "pro";
-      const metadataBilling =
-        session.metadata?.billing_cycle === "annual"
-          ? "annual"
-          : session.metadata?.billing_cycle === "monthly"
-            ? "monthly"
-            : null;
-      const subscriptionId =
-        typeof session.subscription === "string" ? session.subscription : null;
-      let billingCycle = metadataBilling;
-      let subscriptionStatus: string | null = null;
-
-      if (subscriptionId) {
-        try {
-          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-          subscriptionStatus = subscription.status;
-          const interval = subscription.items.data[0]?.price?.recurring?.interval;
-          if (interval === "year") {
-            billingCycle = "annual";
-          } else if (interval === "month") {
-            billingCycle = "monthly";
-          }
-        } catch (err) {
-          console.error("Failed to fetch Stripe subscription:", err);
-        }
-      }
-      const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
-      confirmed = isPaid && isActiveSubscription;
-      tier = confirmed ? requestedTier : null;
-      const profileUpdates = {
-        tier,
-        stripe_customer_id: sessionCustomerId,
-        stripe_subscription_id: subscriptionId,
-        billing_cycle: confirmed ? billingCycle : null,
-        subscription_status: subscriptionStatus,
-      };
-
-      // First, try to update existing profile
-      const { data: updateData, error: updateError } = await supabase
-        .from("profiles")
-        .update(profileUpdates)
-        .eq("user_id", user.id)
-        .select("user_id");
-
-      if (updateError) {
-        console.error("Error updating profile tier:", updateError);
-      }
-
-      // If no rows were updated (profile doesn't exist), insert it
-      if (!updateData || updateData.length === 0) {
-        const { error: insertError } = await supabase
-          .from("profiles")
-          .insert({
-            user_id: user.id,
-            email: user.email,
-            ...profileUpdates,
-          });
-
-        if (insertError) {
-          console.error("Error inserting profile:", insertError);
-          return NextResponse.json(
-            { error: "Failed to update subscription status" },
-            { status: 500 }
-          );
-        }
-      }
-
-      console.log(`Successfully processed checkout for user ${user.id} confirmed=${confirmed}`);
+    // One writer for checkout grants. Tier comes from the subscription price.
+    const snapshot = await buildCheckoutSessionSnapshot(session);
+    const confirmed = snapshot.isPaid && snapshot.isActiveSubscription;
+    // Never let an older checkout replace the profile's current subscription.
+    const isCurrent =
+      !currentSubscriptionId || currentSubscriptionId === snapshot.subscriptionId;
+    if (!confirmed || !isCurrent) {
+      return NextResponse.json({ confirmed: false, tier: null });
     }
+
+    const { tier } = await syncProfileFromCheckout({
+      userId: user.id,
+      userEmail: user.email,
+      snapshot,
+    });
+    console.log(`Successfully processed checkout for user ${user.id} confirmed=${confirmed}`);
 
     return NextResponse.json({ confirmed, tier });
   } catch (e) {

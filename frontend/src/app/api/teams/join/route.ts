@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { hasDirectCurrentPlanAccess } from "@/lib/plan-access";
 
 export const runtime = "nodejs";
 
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest) {
     // Check if user already has a team or is a team owner
     const { data: profile } = await supabase
       .from("profiles")
-      .select("team_id, tier")
+      .select("team_id, tier, subscription_status, subscription_cancel_at")
       .eq("user_id", userId)
       .single();
 
@@ -51,6 +52,17 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    if (hasDirectCurrentPlanAccess(profile)) {
+      return NextResponse.json(
+        { error: "You already have your own plan" },
+        { status: 400 }
+      );
+    }
+
+    // The joiner is not a member yet, so RLS hides the team; team_id is a
+    // billing column only the service role can set.
+    const serviceClient = createServiceRoleClient();
 
     // Check if user owns a team
     const { data: ownedTeam } = await supabase
@@ -67,7 +79,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Find team by ID
-    const { data: team, error: teamError } = await supabase
+    const { data: team, error: teamError } = await serviceClient
       .from("teams")
       .select("*")
       .eq("id", teamId)
@@ -81,7 +93,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Count current members (excluding owner unless owner_uses_seat)
-    const { count: memberCount } = await supabase
+    const { count: memberCount } = await serviceClient
       .from("profiles")
       .select("*", { count: "exact", head: true })
       .eq("team_id", team.id)
@@ -106,7 +118,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (existingProfile) {
-      const { error: updateError } = await supabase
+      const { error: updateError } = await serviceClient
         .from("profiles")
         .update({ team_id: team.id })
         .eq("user_id", userId);
@@ -119,7 +131,7 @@ export async function POST(req: NextRequest) {
         );
       }
     } else {
-      const { error: insertError } = await supabase
+      const { error: insertError } = await serviceClient
         .from("profiles")
         .insert({
           user_id: userId,
