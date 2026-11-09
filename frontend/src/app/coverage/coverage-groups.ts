@@ -87,9 +87,9 @@ export const stateGroups: StateGroup[] = [
 ];
 
 export const stateMetroLines: Record<string, string> = {
-  CA: "LA, OC, San Diego, Bay Area, Inland Empire, Central Coast, Central Valley, Sacramento",
+  CA: "LA, OC, San Diego, Bay Area, Inland Empire, Central Coast, Bakersfield & Visalia, Sacramento",
   TX: "Dallas, Fort Worth, Houston, Austin, San Antonio",
-  FL: "Miami, Fort Lauderdale, Palm Beach, Tampa Bay, Orlando",
+  FL: "Miami, Fort Lauderdale, Palm Beach, Tampa Bay, Orlando, Jacksonville, Sarasota, Naples",
   NY: "NYC, Long Island, Upstate",
   IL: "Chicago, Evanston, Oak Park, Naperville",
   GA: "Atlanta",
@@ -100,6 +100,8 @@ export const stateMetroLines: Record<string, string> = {
   TN: "Nashville",
   KY: "Louisville",
   OH: "Cincinnati",
+  MN: "Minneapolis, St. Paul",
+  NJ: "Jersey City, Hoboken, Newark, Elizabeth",
   ND: "Early coverage",
   SD: "Early coverage",
 };
@@ -145,7 +147,7 @@ export const coverageStatusCopy: Record<CoverageStatus, string> = {
 export function leadCountLine(area: CoverageArea): string | null {
   if (!area.leads) return null;
   const { visible, new30 } = area.leads;
-  return `${visible.toLocaleString("en-US")} leads · ${new30.toLocaleString("en-US")} new in 30 days`;
+  return `${visible.toLocaleString("en-US")} leads · ${new30.toLocaleString("en-US")} added in 30 days`;
 }
 
 /** Fails closed: an unknown name returns undefined, never another area. */
