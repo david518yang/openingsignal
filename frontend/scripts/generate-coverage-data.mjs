@@ -72,6 +72,8 @@ const stateAbbrByFips = {
   "42": "pa",
   "49": "ut",
   "51": "va",
+  "27": "mn",
+  "34": "nj",
   "41": "or",
   "45": "sc",
   "55": "wi",
@@ -115,6 +117,8 @@ const zipPrefixRangesByStateFips = {
   "41": [["970", "979"]],
   "45": [["290", "299"]],
   "55": [["530", "549"]],
+  "27": [["550", "567"]],
+  "34": [["070", "089"]],
 };
 
 export function zipBelongsToState(zip, stateFips) {
