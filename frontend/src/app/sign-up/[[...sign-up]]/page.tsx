@@ -11,6 +11,8 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
+import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
+import type { Session } from "@supabase/supabase-js";
 import {
   captureSignUpTokensFromWindow,
   captureSignUpUnlockFromWindow,
@@ -108,6 +110,19 @@ function SignUpContent() {
     router.replace(destination);
   };
 
+  const finishSignup = async (session: Session, reason: SignUpUnlockReason | null) => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    await initializeUserProfile(session.user.id, session.user.email, session.access_token);
+    if (teamCode) await attemptJoinTeam(session.access_token);
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select(ONBOARDING_PROFILE_SELECT)
+      .eq("user_id", session.user.id)
+      .single();
+    await handlePostSignupRedirect(profile, reason);
+  };
+
   useEffect(() => {
     const checkSession = async () => {
       const tokens = captureSignUpTokensFromWindow();
@@ -132,17 +147,7 @@ function SignUpContent() {
       } = await supabase.auth.getSession();
 
       if (session) {
-        if (teamCode) {
-          await attemptJoinTeam(session.access_token);
-        }
-
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select(ONBOARDING_PROFILE_SELECT)
-          .eq("user_id", session.user.id)
-          .single();
-
-        await handlePostSignupRedirect(profile, reason);
+        await finishSignup(session, reason);
       } else if (!reason) {
         router.replace("/sign-in");
       } else {
@@ -157,22 +162,13 @@ function SignUpContent() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
         setIsChecking(true);
-
-        if (teamCode) {
-          await attemptJoinTeam(session.access_token);
-        }
-
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select(ONBOARDING_PROFILE_SELECT)
-          .eq("user_id", session.user.id)
-          .single();
-
-        const reason = captureSignUpUnlockFromWindow();
-        await handlePostSignupRedirect(profile, reason);
+        // Profile initialization calls auth APIs; run after the auth lock releases.
+        setTimeout(() => {
+          void finishSignup(session, captureSignUpUnlockFromWindow());
+        }, 0);
       }
     });
 

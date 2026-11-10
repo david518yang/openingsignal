@@ -7,6 +7,7 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import { initMixpanel, identifyUser, trackEvent, setOnceUserProps } from "@/lib/mixpanel";
 import {
   getPostAuthRedirectResult,
+  getCheckoutSuccessReturnPath,
   ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
 import {
@@ -143,7 +144,8 @@ export default function AuthCallbackClient() {
       // Old-account sign-in must return to migration even before map onboarding.
       const returningToMigration = consumeMigrationRecovery() || nextUrl === "/migrate";
       const finalDestination = returningToMigration ? "/migrate"
-        : nextUrl && destination === "/restaurantmap" ? nextUrl : destination;
+        : getCheckoutSuccessReturnPath(nextUrl) ??
+          (nextUrl && destination === "/restaurantmap" ? nextUrl : destination);
       router.replace(finalDestination);
     };
 

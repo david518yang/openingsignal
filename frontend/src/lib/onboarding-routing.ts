@@ -1,9 +1,10 @@
 import {
   hasActiveSubscriptionStatus,
   hasCurrentPlanAccess,
+  hasDirectCurrentPlanAccess,
   normalizePlanValue,
 } from "@/lib/plan-access";
-import { MIGRATION_SIGNUP_UTM_SOURCE } from "@/lib/signup-access";
+import { isDemoSignupUtm, MIGRATION_SIGNUP_UTM_SOURCE } from "@/lib/signup-access";
 
 export interface OnboardingProfileSnapshot {
   tier?: string | null;
@@ -50,7 +51,37 @@ export function hasMapAccess(
 ): boolean {
   if (!profile) return false;
   if (normalizePlanValue(profile.tier) === "admin") return true;
-  return Boolean(profile.map_access_granted_at);
+  return Boolean(profile.map_access_granted_at) || isDemoMaxTrial(profile);
+}
+
+/** Only Matt's Max trials skip the wait for a first newsletter. */
+export function isDemoMaxTrial(
+  profile: OnboardingProfileSnapshot | null | undefined
+): boolean {
+  return Boolean(
+    profile &&
+      isDemoSignupUtm(profile.utm_source) &&
+      normalizePlanValue(profile.tier) === "max" &&
+      normalizePlanValue(profile.subscription_status) === "trialing" &&
+      hasDirectCurrentPlanAccess(profile)
+  );
+}
+
+/** A checkout return may resume before onboarding; the endpoint checks ownership. */
+export function getCheckoutSuccessReturnPath(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value, "https://www.openingsignal.com");
+    const sessionId = url.searchParams.get("session_id");
+    if (
+      url.origin !== "https://www.openingsignal.com" ||
+      url.pathname !== "/checkout/success" ||
+      !sessionId || !/^cs_[a-zA-Z0-9_]+$/.test(sessionId)
+    ) return null;
+    return `${url.pathname}?${new URLSearchParams({ session_id: sessionId })}`;
+  } catch {
+    return null;
+  }
 }
 
 export function isAccountMigrationProfile(
@@ -117,6 +148,10 @@ export function getPostAuthRedirectResult(
   }
 
   if (!hasPaidAccess(profile)) {
+    // Matt's link unlocks signup, then Stripe checkout comes before the survey.
+    if (options?.unlockReason === "demo" || isDemoSignupUtm(profile?.utm_source)) {
+      return { destination: "/pricing", reason: "requires_pricing" };
+    }
     if (!hasCompletedTrialProfile(profile)) {
       return {
         destination: "/onboarding/survey",

@@ -30,6 +30,8 @@ import {
   hasCompletedTrialProfile,
   hasPaidAccess,
   isAccountMigrationProfile,
+  isDemoMaxTrial,
+  ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import {
@@ -277,6 +279,7 @@ function SurveyContent() {
   const [selectedFormats, setSelectedFormats] = useState<string[]>([]);
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [isDirectCheckout, setIsDirectCheckout] = useState(false);
+  const [isDemoTrial, setIsDemoTrial] = useState(false);
 
   const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
   const currentStep = STEPS[stepIndex];
@@ -330,7 +333,6 @@ function SurveyContent() {
     activeSession: Session,
     answers: SurveyAnswers,
     options: {
-      hasAccess: boolean;
       directCheckout: boolean;
     },
   ) => {
@@ -372,6 +374,7 @@ function SurveyContent() {
       throw new Error(payload?.error || "Failed to save survey");
     }
 
+    const payload = await response.json();
     clearSurveyDraft();
 
     trackEvent("Pre Checkout Survey Completed", {
@@ -382,12 +385,7 @@ function SurveyContent() {
       format_count: serviceStylesWanted.length,
     });
 
-    if (options.hasAccess) {
-      router.push(options.directCheckout ? "/restaurantmap" : "/welcome");
-      return;
-    }
-
-    router.push("/pricing");
+    router.push(payload.redirect);
   };
 
   useEffect(() => {
@@ -441,7 +439,7 @@ function SurveyContent() {
           supabase
             .from("profiles")
             .select(
-              "tier, team_id, subscription_status, company_name, industry, lead_timing, zipcodes, unlimited_zipcodes, utm_source",
+              `${ONBOARDING_PROFILE_SELECT}, company_name, lead_timing, unlimited_zipcodes`,
             )
             .eq("user_id", session.user.id)
             .maybeSingle(),
@@ -464,6 +462,12 @@ function SurveyContent() {
 
       setHasActiveAccess(paidAccess);
       setIsDirectCheckout(profile?.unlimited_zipcodes === true);
+      setIsDemoTrial(isDemoMaxTrial(profile));
+
+      if (!paidAccess && getPostAuthRedirect(profile) === "/pricing") {
+        router.replace("/pricing");
+        return;
+      }
 
       if (isAccountMigrationProfile(profile)) {
         router.replace(getPostAuthRedirect(profile));
@@ -566,7 +570,6 @@ function SurveyContent() {
                 formats: normalizeServiceStyles(draft.formats),
               },
               {
-                hasAccess: hasPaidAccess(profile),
                 directCheckout: profile?.unlimited_zipcodes === true,
               },
             );
@@ -673,7 +676,6 @@ function SurveyContent() {
           formats: selectedFormats,
         },
         {
-          hasAccess: hasActiveAccess,
           directCheckout: isDirectCheckout,
         },
       );
@@ -907,7 +909,7 @@ function SurveyContent() {
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : hasActiveAccess ? (
-                  isDirectCheckout ? (
+                  isDirectCheckout || isDemoTrial ? (
                     <>
                       Open RestaurantMap
                       <ArrowRight className="h-4 w-4" />

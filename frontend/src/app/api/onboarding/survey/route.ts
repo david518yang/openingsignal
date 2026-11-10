@@ -5,6 +5,8 @@ import {
 } from "@/lib/supabase-server";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { resolveZipLimit } from "@/lib/zip-limits";
+import { getPostAuthRedirect, hasPaidAccess, isDemoMaxTrial, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
+import { isDemoSignupUtm } from "@/lib/signup-access";
 import {
   isMissingColumnError,
   normalizeLeadTiming,
@@ -162,11 +164,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [{ data: existingProfile }, { data: responseProfile }] =
+    const [{ data: existingProfile, error: profileError }, { data: responseProfile }] =
       await Promise.all([
         supabase
           .from("profiles")
-          .select("email, tier, team_id, subscription_status, unlimited_zipcodes")
+          .select(`email, unlimited_zipcodes, ${ONBOARDING_PROFILE_SELECT}`)
           .eq("user_id", user.id)
           .maybeSingle(),
         supabase
@@ -175,6 +177,13 @@ export async function POST(req: NextRequest) {
           .eq("user_id", user.id)
           .maybeSingle(),
       ]);
+
+    if (profileError || !existingProfile) {
+      return NextResponse.json({ error: "Could not load your account" }, { status: 500 });
+    }
+    if (isDemoSignupUtm(existingProfile.utm_source) && !hasPaidAccess(existingProfile)) {
+      return NextResponse.json({ error: "Choose a plan before completing onboarding" }, { status: 403 });
+    }
 
     const zipLimit = resolveZipLimit({
       tier: existingProfile?.tier,
@@ -281,13 +290,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });
     }
 
-    // Direct-checkout (payment link) customers get instant map access; every
-    // other subscriber stays gated on /welcome until the team sends their
-    // first newsletter — the admin panel's newsletter sender flips
-    // map_access_granted_at at that point (quality control on their territory).
+    // Direct-checkout customers and Matt's Max trials get instant map access.
+    // Other subscribers wait for their first newsletter.
     // map_access_granted_at is a billing column only the service role can set.
-    if (existingProfile?.unlimited_zipcodes === true && data) {
-      const mapAccessGrantedAt = new Date().toISOString();
+    if ((existingProfile.unlimited_zipcodes === true || isDemoMaxTrial(existingProfile)) && data) {
+      const mapAccessGrantedAt = existingProfile.map_access_granted_at ?? new Date().toISOString();
       const { error: mapAccessError } = await createServiceRoleClient()
         .from("profiles")
         .update({ map_access_granted_at: mapAccessGrantedAt })
@@ -369,7 +376,7 @@ export async function POST(req: NextRequest) {
         companyName,
         pagePath: "/onboarding/survey",
         userId: user.id,
-        plan: cleanString(body.plan) ?? "pro",
+        plan: cleanString(existingProfile.tier) ?? cleanString(body.plan) ?? "pro",
         intent: cleanString(body.intent) ?? "trial",
         metadata: {
           survey_responses: surveyResponses,
@@ -392,6 +399,7 @@ export async function POST(req: NextRequest) {
       profile: { ...data, onboarding_survey_responses: surveyResponses },
       response_storage: responseStorage,
       lead_fit_storage: leadFitStorage,
+      redirect: getPostAuthRedirect({ ...existingProfile, ...data }),
     });
   } catch (e) {
     return NextResponse.json(
