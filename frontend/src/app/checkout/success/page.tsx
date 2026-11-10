@@ -1,26 +1,34 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
+import { getCheckoutSuccessReturnPath } from "@/lib/onboarding-routing";
 
 function CheckoutSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
-  const [statusMessage, setStatusMessage] = React.useState("Confirming subscription...");
-  const [isLoaded, setIsLoaded] = React.useState(false);
+  const [statusMessage, setStatusMessage] = useState("Confirming subscription...");
 
-  // Confirm payment before showing the activation page.
-  React.useEffect(() => {
+  // Confirm and save the subscription before continuing to onboarding.
+  useEffect(() => {
     const processSuccess = async () => {
       trackEvent("Checkout Success Page Loaded", { session_id: sessionId });
 
       try {
+        const returnPath = getCheckoutSuccessReturnPath(
+          `/checkout/success?${new URLSearchParams({ session_id: sessionId ?? "" })}`
+        );
+        if (!returnPath) {
+          router.replace("/pricing");
+          return;
+        }
+        const signInHref = `/sign-in?${new URLSearchParams({ next: returnPath })}`;
         const supabase = getSupabaseClient();
         if (!supabase) {
-          router.push("/sign-in");
+          router.replace(signInHref);
           return;
         }
 
@@ -29,14 +37,7 @@ function CheckoutSuccessContent() {
         } = await supabase.auth.getSession();
 
         if (!session) {
-          router.push("/sign-in");
-          return;
-        }
-
-        let confirmedTier: string | null = null;
-        if (!sessionId) {
-          // No session_id means invalid checkout flow
-          router.push("/pricing");
+          router.replace(signInHref);
           return;
         }
 
@@ -60,6 +61,10 @@ function CheckoutSuccessContent() {
               }
             );
 
+            if (confirmRes.status === 401) {
+              router.replace(signInHref);
+              return;
+            }
             if (!confirmRes.ok) {
               const errorText = await confirmRes.text();
               console.error("Checkout confirmation failed:", errorText);
@@ -69,10 +74,10 @@ function CheckoutSuccessContent() {
             }
 
             const confirmData = await confirmRes.json();
-            confirmedTier = confirmData.tier;
             if (confirmData.confirmed) {
-              trackEvent("Checkout Confirmed", { session_id: sessionId, tier: confirmedTier });
-              break;
+              trackEvent("Checkout Confirmed", { session_id: sessionId, tier: confirmData.tier });
+              router.replace(confirmData.redirect);
+              return;
             }
           } catch (e) {
             console.error("Checkout confirmation error:", e);
@@ -84,21 +89,11 @@ function CheckoutSuccessContent() {
           await new Promise((resolve) => setTimeout(resolve, 1500));
         }
 
-        if (!confirmedTier) {
-          router.push("/pricing?error=checkout_pending");
-          return;
-        }
-
-        trackEvent("Checkout Activation Page Shown", {
-          session_id: sessionId,
-          tier: confirmedTier,
-        });
+        router.replace("/pricing?error=checkout_pending");
       } catch (err) {
         console.error("Error processing checkout success:", err);
         trackEvent("Checkout Failed", { session_id: sessionId, error: err instanceof Error ? err.message : "processing_error" });
         router.push("/pricing");
-      } finally {
-        setIsLoaded(true);
       }
     };
 
@@ -106,8 +101,7 @@ function CheckoutSuccessContent() {
   }, [router, sessionId]);
 
   // Just show loading while redirecting
-  if (!isLoaded) {
-    return (
+  return (
       <div className="flex justify-center items-center min-h-screen bg-background">
         <div className="text-center space-y-5 max-w-sm px-4">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50">
@@ -126,21 +120,6 @@ function CheckoutSuccessContent() {
           </div>
         </div>
       </div>
-    );
-  }
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f6f1e9] px-4 py-12 text-[#17211c]">
-      <main className="w-full max-w-xl text-center">
-        <h1 className="text-4xl font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
-          You&apos;re all set
-        </h1>
-        <p className="mx-auto mt-4 max-w-md text-base leading-7 text-[#60675c]">
-          We&apos;ll get back to you with your first newsletter and access to
-          RestaurantMap in the next few days.
-        </p>
-      </main>
-    </div>
   );
 }
 

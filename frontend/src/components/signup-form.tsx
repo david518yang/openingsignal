@@ -49,7 +49,7 @@ export function SignUpForm({
   const [confirmationSent, setConfirmationSent] = useState(false);
   const isMigration = variant === "migration";
   const allowGoogle = variant === "migration" || variant === "demo";
-  const nextHref = isMigration ? "/migrate" : "/onboarding/survey";
+  const nextHref = isMigration ? "/migrate" : variant === "demo" ? "/pricing" : "/onboarding/survey";
 
   // Prefill the email a visitor already gave us in the pre-signup survey.
   useEffect(() => {
@@ -125,7 +125,7 @@ export function SignUpForm({
       }
 
       // If auto-confirm is enabled, we may already have a session.
-      // Create profile and collect pre-checkout context before Stripe.
+      // Persist signup access before continuing to pricing or onboarding.
       if (session) {
         await initializeUserProfile(
           session.user.id,

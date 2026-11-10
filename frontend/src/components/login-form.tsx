@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
-import { getPostAuthRedirect, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
+import { getCheckoutSuccessReturnPath, getPostAuthRedirect, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 
 import Image from "next/image";
@@ -102,7 +102,9 @@ export function LoginForm({
           .single();
 
         router.push(
-          migrationSource ? "/migrate" : getPostAuthRedirect(profile, {
+          migrationSource ? "/migrate" : getCheckoutSuccessReturnPath(
+            new URLSearchParams(window.location.search).get("next")
+          ) ?? getPostAuthRedirect(profile, {
             unlockReason: readReusableSignupUnlockFromClient(),
           })
         );
@@ -140,7 +142,9 @@ export function LoginForm({
             session_id:
               checkoutActivation && checkoutSessionId ? checkoutSessionId : null,
             unlock: readOAuthSignupUnlock(),
-            next: migrationSource ? "/migrate" : null,
+            next: migrationSource ? "/migrate" : getCheckoutSuccessReturnPath(
+              new URLSearchParams(window.location.search).get("next")
+            ),
           })
         : undefined;
       const { error } = await supabase.auth.signInWithOAuth({

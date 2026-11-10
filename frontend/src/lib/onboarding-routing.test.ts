@@ -1,8 +1,37 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getPostAuthRedirect } from "./onboarding-routing";
+import { getCheckoutSuccessReturnPath, getPostAuthRedirect } from "./onboarding-routing";
 
 describe("getPostAuthRedirect", () => {
+  const demoMaxTrial = {
+    utm_source: "demo",
+    tier: "max",
+    subscription_status: "trialing",
+    industry: ["point-of-sale"],
+    zipcodes: ["90025", "10001"],
+  };
+
+  it("sends Matt's signups to pricing before the survey", () => {
+    assert.equal(getPostAuthRedirect({ utm_source: "demo" }), "/pricing");
+    assert.equal(getPostAuthRedirect(null, { unlockReason: "demo" }), "/pricing");
+  });
+
+  it("requires a survey after Max trial checkout, then opens the map", () => {
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, industry: null }), "/onboarding/survey");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, zipcodes: [] }), "/onboarding/survey");
+    assert.equal(getPostAuthRedirect(demoMaxTrial), "/restaurantmap");
+  });
+
+  it("keeps Pro trials, paid Max, and non-demo Max trials behind the newsletter gate", () => {
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro" }), "/welcome");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, subscription_status: "active" }), "/welcome");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, utm_source: "referral" }), "/welcome");
+  });
+
+  it("refuses canceled and expired Max trials even with an earlier map grant", () => {
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, subscription_status: "canceled", map_access_granted_at: "2026-08-01" }), "/pricing");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, subscription_cancel_at: "2020-01-01" }), "/pricing");
+  });
   it("sends unpaid individuals with a complete survey to pricing", () => {
     assert.equal(
       getPostAuthRedirect({
@@ -58,5 +87,14 @@ describe("getPostAuthRedirect", () => {
       }),
       "/restaurantmap"
     );
+  });
+});
+
+describe("checkout sign-in recovery", () => {
+  it("preserves only a valid checkout confirmation return", () => {
+    assert.equal(getCheckoutSuccessReturnPath("/checkout/success?session_id=cs_test_123&other=x"), "/checkout/success?session_id=cs_test_123");
+    for (const path of [null, "/restaurantmap", "//evil.example/checkout/success?session_id=cs_test_123", "/checkout/success", "/checkout/success?session_id=bad"]) {
+      assert.equal(getCheckoutSuccessReturnPath(path), null);
+    }
   });
 });

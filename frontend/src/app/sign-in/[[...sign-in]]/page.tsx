@@ -1,7 +1,7 @@
 "use client";
 
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { getPostAuthRedirectResult, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
+import { getCheckoutSuccessReturnPath, getPostAuthRedirectResult, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
 import { readReusableSignupUnlockFromClient } from "@/lib/signup-access";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 import { useEffect, useState } from "react";
@@ -19,6 +19,8 @@ export default function SignInPage() {
 
   // Resolve the post-auth destination, honouring ?next= for deep links
   const resolveDestination = (defaultDestination: string) => {
+    const checkoutReturn = getCheckoutSuccessReturnPath(nextUrl);
+    if (checkoutReturn) return checkoutReturn;
     // Only allow ?next= to override if the default destination is /restaurantmap
     // (i.e. the user is fully onboarded and paid). This prevents skipping
     // pricing/onboarding steps via a crafted URL.

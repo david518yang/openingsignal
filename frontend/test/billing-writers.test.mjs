@@ -22,7 +22,10 @@ const respond = (q) => {
     if (q.filters['not.user_id'] !== undefined) return { data: null, count: 0, error: null };
     return { data: profile, error: null };
   }
-  if (q.table === 'profiles') return { data: [{ user_id: 'user-1' }], error: null };
+  if (q.table === 'profiles') {
+    Object.assign(profile, q.payload);
+    return { data: q.op === 'upsert' ? { ...profile } : [{ user_id: 'user-1' }], error: null };
+  }
   if (q.table === 'teams' && q.filters.owner_id) {
     return ownsTeam ? { data: { id: 'team-1', owner_id: 'user-1' }, error: null } : { data: null, error: { code: 'PGRST116' } };
   }
@@ -100,7 +103,7 @@ test('create-checkout-session stores the new Stripe customer with the service ro
 
 test('confirm-checkout-session takes the tier from the subscription price, not metadata', async () => {
   const res = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
-  assert.deepEqual(await res.json(), { confirmed: true, tier: 'max' });
+  assert.deepEqual(await res.json(), { confirmed: true, tier: 'max', redirect: '/onboarding/survey' });
   const [write] = profileWrites();
   assert.equal(write.client, 'service');
   assert.equal(write.payload.tier, 'max');
@@ -119,6 +122,61 @@ test('confirm-checkout-session never overwrites a different current subscription
   profile = { ...profile, stripe_subscription_id: 'sub_other' };
   const res = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
   assert.deepEqual(await res.json(), { confirmed: false, tier: null });
+  assert.deepEqual(profileWrites(), []);
+});
+
+test('Matt Max trial saves Stripe billing before the survey, then opens the map with the survey ZIPs', async () => {
+  profile.utm_source = 'demo';
+  subscription = { ...activeSub(), status: 'trialing', trial_end: 1900000000 };
+  checkoutSession.payment_status = 'no_payment_required';
+  const confirmed = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
+  assert.deepEqual(await confirmed.json(), { confirmed: true, tier: 'max', redirect: '/onboarding/survey' });
+  assert.equal(profile.stripe_customer_id, 'cus_1');
+  assert.equal(profile.stripe_subscription_id, 'sub_new');
+  assert.equal(profile.subscription_status, 'trialing');
+  assert.equal(profile.trial_end_at, new Date(1900000000000).toISOString());
+  assert.equal(profile.map_access_granted_at, undefined);
+
+  const saved = await quiet(() => survey(request('/api/onboarding/survey', {
+    company_name: 'Acme', industry: 'hvac', zipcodes: ['02108', '90012', '02108'],
+  })));
+  const body = await saved.json();
+  assert.equal(saved.status, 200);
+  assert.equal(body.redirect, '/restaurantmap');
+  assert.deepEqual(profile.zipcodes, ['02108', '90012']);
+  assert.ok(profile.map_access_granted_at);
+  assert.ok(profileWrites().filter(q => q.payload.map_access_granted_at).every(q => q.client === 'service'));
+});
+
+test('Matt signup cannot complete the survey before Stripe checkout', async () => {
+  profile.utm_source = 'demo';
+  const res = await quiet(() => survey(request('/api/onboarding/survey', {
+    company_name: 'Acme', industry: 'hvac', zipcodes: ['02108'],
+    plan: 'max', subscription_status: 'trialing', source: 'direct_checkout_survey',
+  })));
+  assert.equal(res.status, 403);
+  assert.deepEqual(profileWrites(), []);
+});
+
+test('Pro trials, paid Max and non-demo Max trials keep the newsletter gate after the survey', async () => {
+  for (const state of [
+    { tier: 'pro', subscription_status: 'trialing', utm_source: 'demo' },
+    { tier: 'max', subscription_status: 'active', utm_source: 'demo' },
+    { tier: 'max', subscription_status: 'trialing', utm_source: 'referral' },
+  ]) {
+    log = [];
+    profile = { user_id: 'user-1', ...state };
+    const res = await quiet(() => survey(request('/api/onboarding/survey', { company_name: 'Acme', industry: 'hvac', zipcodes: ['90012'] })));
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).redirect, '/welcome');
+    assert.ok(profileWrites().every(q => !q.payload.map_access_granted_at));
+  }
+});
+
+test('checkout confirmation rejects another user checkout before billing writes', async () => {
+  checkoutSession = { ...checkoutSession, metadata: { supabase_user_id: 'someone-else' }, client_reference_id: 'someone-else' };
+  const res = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
+  assert.equal(res.status, 403);
   assert.deepEqual(profileWrites(), []);
 });
 

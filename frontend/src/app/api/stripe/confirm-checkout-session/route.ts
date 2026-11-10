@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient } from "@/lib/supabase-server";
+import { getPostAuthRedirect, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
 import {
   buildCheckoutSessionSnapshot,
   syncProfileFromCheckout,
@@ -98,7 +99,17 @@ export async function POST(req: NextRequest) {
     });
     console.log(`Successfully processed checkout for user ${user.id} confirmed=${confirmed}`);
 
-    return NextResponse.json({ confirmed, tier });
+    // Read back the saved subscription before deciding whether onboarding is next.
+    const { data: savedProfile, error: profileError } = await supabase
+      .from("profiles")
+      .select(ONBOARDING_PROFILE_SELECT)
+      .eq("user_id", user.id)
+      .single();
+    if (profileError || !savedProfile) {
+      throw profileError ?? new Error("Could not read the saved subscription");
+    }
+
+    return NextResponse.json({ confirmed, tier, redirect: getPostAuthRedirect(savedProfile) });
   } catch (e) {
     const err = e as Error & { raw?: { code?: string; message?: string } };
     console.error("Confirm checkout session error:", {
