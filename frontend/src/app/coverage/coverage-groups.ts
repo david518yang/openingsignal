@@ -102,6 +102,9 @@ export const stateMetroLines: Record<string, string> = {
   OH: "Cincinnati",
   MN: "Minneapolis, St. Paul",
   NJ: "Jersey City, Hoboken, Newark, Elizabeth",
+  OK: "Oklahoma City, Tulsa, Edmond, Broken Arrow",
+  NE: "Omaha, Lincoln, Bellevue",
+  DE: "Wilmington, Newark, Rehoboth Beach, Lewes",
   ND: "Early coverage",
   SD: "Early coverage",
 };

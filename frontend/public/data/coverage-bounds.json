@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-11-09T16:20:18.621Z",
+  "generatedAt": "2026-11-11T15:46:48.863Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -12476,6 +12476,483 @@
         "55110",
         "55127",
         "55445"
+      ]
+    },
+    "ok-oklahoma-city-and-tulsa": {
+      "label": "Oklahoma City & Tulsa",
+      "state": "OK",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -97.674058,
+        35.37686,
+        -95.761545,
+        36.423752
+      ],
+      "mapboxBounds": [
+        [
+          -97.674058,
+          35.37686
+        ],
+        [
+          -95.761545,
+          36.423752
+        ]
+      ],
+      "geoids": [
+        "40109",
+        "40143"
+      ]
+    },
+    "ne-omaha-and-lincoln": {
+      "label": "Omaha & Lincoln",
+      "state": "NE",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -96.91393,
+        40.523013,
+        -95.841611,
+        41.393313
+      ],
+      "mapboxBounds": [
+        [
+          -96.91393,
+          40.523013
+        ],
+        [
+          -95.841611,
+          41.393313
+        ]
+      ],
+      "geoids": [
+        "31055",
+        "31153",
+        "31109"
+      ]
+    },
+    "de-delaware": {
+      "label": "Delaware",
+      "state": "DE",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -75.789023,
+        38.451132,
+        -74.984165,
+        39.839516
+      ],
+      "mapboxBounds": [
+        [
+          -75.789023,
+          38.451132
+        ],
+        [
+          -74.984165,
+          39.839516
+        ]
+      ],
+      "geoids": [
+        "10003",
+        "10005"
+      ]
+    },
+    "ok-oklahoma-city-and-tulsa--oklahoma-city": {
+      "label": "Oklahoma City",
+      "state": "OK",
+      "level": "territory",
+      "parentId": "ok-oklahoma-city-and-tulsa",
+      "bbox": [
+        -97.839827,
+        35.290695,
+        -97.124716,
+        35.674893
+      ],
+      "mapboxBounds": [
+        [
+          -97.839827,
+          35.290695
+        ],
+        [
+          -97.124716,
+          35.674893
+        ]
+      ],
+      "geoids": [
+        "4055000"
+      ]
+    },
+    "ok-oklahoma-city-and-tulsa--tulsa": {
+      "label": "Tulsa",
+      "state": "OK",
+      "level": "territory",
+      "parentId": "ok-oklahoma-city-and-tulsa",
+      "bbox": [
+        -96.073365,
+        35.968348,
+        -95.681701,
+        36.336534
+      ],
+      "mapboxBounds": [
+        [
+          -96.073365,
+          35.968348
+        ],
+        [
+          -95.681701,
+          36.336534
+        ]
+      ],
+      "geoids": [
+        "4075000"
+      ]
+    },
+    "ok-oklahoma-city-and-tulsa--edmond": {
+      "label": "Edmond",
+      "state": "OK",
+      "level": "territory",
+      "parentId": "ok-oklahoma-city-and-tulsa",
+      "bbox": [
+        -97.549648,
+        35.60895,
+        -97.264878,
+        35.725564
+      ],
+      "mapboxBounds": [
+        [
+          -97.549648,
+          35.60895
+        ],
+        [
+          -97.264878,
+          35.725564
+        ]
+      ],
+      "geoids": [
+        "4023200"
+      ]
+    },
+    "ok-oklahoma-city-and-tulsa--broken-arrow": {
+      "label": "Broken Arrow",
+      "state": "OK",
+      "level": "territory",
+      "parentId": "ok-oklahoma-city-and-tulsa",
+      "bbox": [
+        -95.868562,
+        35.918,
+        -95.574093,
+        36.11901
+      ],
+      "mapboxBounds": [
+        [
+          -95.868562,
+          35.918
+        ],
+        [
+          -95.574093,
+          36.11901
+        ]
+      ],
+      "geoids": [
+        "4009050"
+      ]
+    },
+    "ok-oklahoma-city-and-tulsa--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "OK",
+      "level": "territory",
+      "parentId": "ok-oklahoma-city-and-tulsa",
+      "bbox": [
+        -96.336,
+        35.9011,
+        -95.9759,
+        36.2921
+      ],
+      "mapboxBounds": [
+        [
+          -96.336,
+          35.9011
+        ],
+        [
+          -95.9759,
+          36.2921
+        ]
+      ],
+      "geoids": [
+        "74063",
+        "74033"
+      ]
+    },
+    "ne-omaha-and-lincoln--omaha": {
+      "label": "Omaha",
+      "state": "NE",
+      "level": "territory",
+      "parentId": "ne-omaha-and-lincoln",
+      "bbox": [
+        -96.268083,
+        41.190548,
+        -95.871141,
+        41.39317
+      ],
+      "mapboxBounds": [
+        [
+          -96.268083,
+          41.190548
+        ],
+        [
+          -95.871141,
+          41.39317
+        ]
+      ],
+      "geoids": [
+        "3137000"
+      ]
+    },
+    "ne-omaha-and-lincoln--lincoln": {
+      "label": "Lincoln",
+      "state": "NE",
+      "level": "territory",
+      "parentId": "ne-omaha-and-lincoln",
+      "bbox": [
+        -96.80415,
+        40.693767,
+        -96.56765,
+        40.914892
+      ],
+      "mapboxBounds": [
+        [
+          -96.80415,
+          40.693767
+        ],
+        [
+          -96.56765,
+          40.914892
+        ]
+      ],
+      "geoids": [
+        "3128000"
+      ]
+    },
+    "ne-omaha-and-lincoln--bellevue": {
+      "label": "Bellevue",
+      "state": "NE",
+      "level": "territory",
+      "parentId": "ne-omaha-and-lincoln",
+      "bbox": [
+        -96.009134,
+        41.078406,
+        -95.870642,
+        41.190991
+      ],
+      "mapboxBounds": [
+        [
+          -96.009134,
+          41.078406
+        ],
+        [
+          -95.870642,
+          41.190991
+        ]
+      ],
+      "geoids": [
+        "3103950"
+      ]
+    },
+    "ne-omaha-and-lincoln--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "NE",
+      "level": "territory",
+      "parentId": "ne-omaha-and-lincoln",
+      "bbox": [
+        -96.9492,
+        40.4653,
+        -96.0078,
+        41.4005
+      ],
+      "mapboxBounds": [
+        [
+          -96.9492,
+          40.4653
+        ],
+        [
+          -96.0078,
+          41.4005
+        ]
+      ],
+      "geoids": [
+        "68046",
+        "68028",
+        "68339",
+        "68368",
+        "68064",
+        "68372",
+        "68462",
+        "68358",
+        "68419",
+        "68317",
+        "68461",
+        "68428",
+        "68438",
+        "68404",
+        "68059"
+      ]
+    },
+    "de-delaware--wilmington": {
+      "label": "Wilmington",
+      "state": "DE",
+      "level": "territory",
+      "parentId": "de-delaware",
+      "bbox": [
+        -75.588502,
+        39.686519,
+        -75.467696,
+        39.773007
+      ],
+      "mapboxBounds": [
+        [
+          -75.588502,
+          39.686519
+        ],
+        [
+          -75.467696,
+          39.773007
+        ]
+      ],
+      "geoids": [
+        "1077580"
+      ]
+    },
+    "de-delaware--newark": {
+      "label": "Newark",
+      "state": "DE",
+      "level": "territory",
+      "parentId": "de-delaware",
+      "bbox": [
+        -75.789013,
+        39.643264,
+        -75.723165,
+        39.719521
+      ],
+      "mapboxBounds": [
+        [
+          -75.789013,
+          39.643264
+        ],
+        [
+          -75.723165,
+          39.719521
+        ]
+      ],
+      "geoids": [
+        "1050670"
+      ]
+    },
+    "de-delaware--rehoboth-beach": {
+      "label": "Rehoboth Beach",
+      "state": "DE",
+      "level": "territory",
+      "parentId": "de-delaware",
+      "bbox": [
+        -75.111787,
+        38.688843,
+        -75.068812,
+        38.759408
+      ],
+      "mapboxBounds": [
+        [
+          -75.111787,
+          38.688843
+        ],
+        [
+          -75.068812,
+          38.759408
+        ]
+      ],
+      "geoids": [
+        "1060290"
+      ]
+    },
+    "de-delaware--lewes": {
+      "label": "Lewes",
+      "state": "DE",
+      "level": "territory",
+      "parentId": "de-delaware",
+      "bbox": [
+        -75.193157,
+        38.757346,
+        -75.103036,
+        38.807326
+      ],
+      "mapboxBounds": [
+        [
+          -75.193157,
+          38.757346
+        ],
+        [
+          -75.103036,
+          38.807326
+        ]
+      ],
+      "geoids": [
+        "1041830"
+      ]
+    },
+    "de-delaware--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "DE",
+      "level": "territory",
+      "parentId": "de-delaware",
+      "bbox": [
+        -75.7794,
+        38.4512,
+        -75.0466,
+        39.8379
+      ],
+      "mapboxBounds": [
+        [
+          -75.7794,
+          38.4512
+        ],
+        [
+          -75.0466,
+          39.8379
+        ]
+      ],
+      "geoids": [
+        "19731",
+        "19736",
+        "19701",
+        "19735",
+        "19732",
+        "19940",
+        "19810",
+        "19709",
+        "19710",
+        "19963",
+        "19730",
+        "19945",
+        "19970",
+        "19939",
+        "19944",
+        "19706",
+        "19947",
+        "19930",
+        "19951",
+        "19931",
+        "19707",
+        "19960",
+        "19967",
+        "19734",
+        "19950",
+        "19933",
+        "19956",
+        "19941",
+        "19703",
+        "19973",
+        "19975",
+        "19808",
+        "19966",
+        "19733"
       ]
     }
   }
