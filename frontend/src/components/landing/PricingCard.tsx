@@ -85,9 +85,9 @@ const tiers: Record<PricingTier, TierConfig> = {
     kicker: "Most coverage",
     description:
       "For larger territories where speed, contacts, and custom workflows matter.",
-    monthlyPrice: 100,
-    annualBilledTotalUsd: 960,
-    annualDisplayPerMonth: 80,
+    monthlyPrice: 199,
+    annualBilledTotalUsd: 1999,
+    annualDisplayPerMonth: 167,
     details: [
       { label: "ZIPs", value: "100", meter: 78 },
       { label: "Enrichments", value: "30 contacts", meter: 74 },
