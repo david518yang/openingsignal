@@ -163,6 +163,21 @@ const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
   );
 };
 
+// Street-level zoom for a selected or deep-linked lead.
+const SELECTED_ZOOM = 15;
+
+function isMappable(r: Restaurant | RestaurantPin): boolean {
+  return hasMappableLocation({
+    lat: r.lat,
+    lon: r.lon,
+    address: r.address,
+    city: r.city,
+    state: (r as Restaurant).state,
+    zip: r.zip_code,
+    googleMaps: ((r as Restaurant).evidence as any)?.google_maps,
+  });
+}
+
 interface RestaurantMapProps {
   restaurants: (Restaurant | RestaurantPin)[];
   selectedRestaurant?: Restaurant | null;
@@ -210,17 +225,7 @@ export function RestaurantMapView({
 
   // Memoize valid restaurants
   const validRestaurants = useMemo(() => {
-    return restaurants.filter((r) =>
-      hasMappableLocation({
-        lat: r.lat,
-        lon: r.lon,
-        address: r.address,
-        city: r.city,
-        state: (r as Restaurant).state,
-        zip: r.zip_code,
-        googleMaps: ((r as Restaurant).evidence as any)?.google_maps,
-      })
-    );
+    return restaurants.filter(isMappable);
   }, [restaurants]);
 
   // Keep ref updated for event handlers
@@ -256,51 +261,72 @@ export function RestaurantMapView({
       .trim();
   };
 
-  // Memoize GeoJSON data
+  // One GeoJSON point per lead.
+  const toFeature = (r: Restaurant | RestaurantPin, selected: boolean) => {
+    const statusPill = getRestaurantOperationalStatusPill(r);
+    const statusTone = getLeadStatusTone(r, statusPill.status);
+
+    return {
+      type: "Feature" as const,
+      properties: {
+        id: r.id,
+        name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
+        restaurantType: r.restaurant_type || (isRetailDisplay(r) ? "Retail" : ""),
+        // Display only. Store-format food rows get the retail color too.
+        displayKind: isRetailDisplay(r) ? "retail" : "food",
+        openingDate: formatOpeningDate(r),
+        statusTone,
+        statusLabel: statusPill.label,
+        statusColor: isRetailDisplay(r)
+          ? RETAIL_PIN_COLOR
+          : LEAD_STATUS_MAP_COLORS[statusTone],
+        signalSos: hasSignal(r.signal_sos),
+        signalPermit: hasSignal(r.signal_building_permit),
+        signalBusinessLicense: hasSignal(r.signal_business_license),
+        signalAbc: hasSignal(r.signal_abc_license),
+        signalHealth: hasSignal(r.signal_health_inspection),
+        signalWeb: hasSignal(r.signal_web_presence) || hasSignal(r.signal_website),
+        signalSocial:
+          hasSignal(r.signal_instagram) ||
+          hasSignal(r.signal_facebook) ||
+          hasSignal(r.signal_yelp),
+        signalGrandOpening: hasSignal(r.signal_grand_opening),
+        phone: (() => { const p = (r as Restaurant).phone_numbers?.[0]; return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
+        address: normalizeAddress(r.address),
+        selected,
+      },
+      geometry: {
+        type: "Point" as const,
+        coordinates: [r.lon!, r.lat!],
+      },
+    };
+  };
+
+  // Clustered pins. The selected lead is left out: it draws from its own
+  // unclustered source, so a cluster never hides it.
   const geojsonData = useMemo(() => {
+    const selectedId = selectedRestaurant?.id;
     return {
       type: "FeatureCollection" as const,
-      features: validRestaurants.map((r) => {
-        const statusPill = getRestaurantOperationalStatusPill(r);
-        const statusTone = getLeadStatusTone(r, statusPill.status);
-
-        return {
-          type: "Feature" as const,
-          properties: {
-            id: r.id,
-            name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
-            restaurantType: r.restaurant_type || (isRetailDisplay(r) ? "Retail" : ""),
-            // Display only. Store-format food rows get the retail color too.
-            displayKind: isRetailDisplay(r) ? "retail" : "food",
-            openingDate: formatOpeningDate(r),
-            statusTone,
-            statusLabel: statusPill.label,
-            statusColor: isRetailDisplay(r)
-              ? RETAIL_PIN_COLOR
-              : LEAD_STATUS_MAP_COLORS[statusTone],
-            signalSos: hasSignal(r.signal_sos),
-            signalPermit: hasSignal(r.signal_building_permit),
-            signalBusinessLicense: hasSignal(r.signal_business_license),
-            signalAbc: hasSignal(r.signal_abc_license),
-            signalHealth: hasSignal(r.signal_health_inspection),
-            signalWeb: hasSignal(r.signal_web_presence) || hasSignal(r.signal_website),
-            signalSocial:
-              hasSignal(r.signal_instagram) ||
-              hasSignal(r.signal_facebook) ||
-              hasSignal(r.signal_yelp),
-            signalGrandOpening: hasSignal(r.signal_grand_opening),
-            phone: (() => { const p = (r as Restaurant).phone_numbers?.[0]; return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
-            address: normalizeAddress(r.address),
-            selected: selectedRestaurant?.id === r.id,
-          },
-          geometry: {
-            type: "Point" as const,
-            coordinates: [r.lon!, r.lat!],
-          },
-        };
-      }),
+      features: validRestaurants
+        .filter((r) => r.id !== selectedId)
+        .map((r) => toFeature(r, false)),
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [validRestaurants, selectedRestaurant?.id]);
+
+  // The selected lead's pin. A deep-linked lead may be outside the loaded
+  // pins (other territory, filtered out), so build it from the lead itself.
+  const selectedGeojsonData = useMemo(() => {
+    return {
+      type: "FeatureCollection" as const,
+      features:
+        selectedRestaurant && isMappable(selectedRestaurant)
+          ? [toFeature(selectedRestaurant, true)]
+          : [],
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRestaurant]);
 
   // Memoize bounds
   const bounds = useMemo(() => {
@@ -596,16 +622,18 @@ export function RestaurantMapView({
           });
         }
 
+        if (!mapInstance.getSource("selected-restaurant")) {
+          mapInstance.addSource("selected-restaurant", {
+            type: "geojson",
+            data: selectedGeojsonData,
+          });
+        }
+
         if (!mapInstance.getLayer("restaurants-selected")) {
           mapInstance.addLayer({
             id: "restaurants-selected",
             type: "circle",
-            source: "restaurants",
-            filter: [
-              "all",
-              ["!", ["has", "point_count"]],
-              ["==", ["get", "selected"], true],
-            ],
+            source: "selected-restaurant",
             paint: {
               "circle-radius": 12,
               "circle-color": [
@@ -642,7 +670,10 @@ export function RestaurantMapView({
             if (!e.features?.[0]) return;
             const id = e.features[0].properties?.id;
             if (id) {
-              const restaurant = findRestaurantById(id);
+              const selected = selectedRestaurantRef.current;
+              const restaurant =
+                findRestaurantById(id) ??
+                (selected?.id === id ? selected : undefined);
               if (restaurant) onRestaurantSelectRef.current(restaurant);
             }
           };
@@ -878,6 +909,16 @@ export function RestaurantMapView({
     }
   }, [geojsonData, mapReady]);
 
+  useEffect(() => {
+    if (!map.current || !mapReady) return;
+    const source = map.current.getSource(
+      "selected-restaurant"
+    ) as mapboxgl.GeoJSONSource;
+    if (source) {
+      source.setData(selectedGeojsonData);
+    }
+  }, [selectedGeojsonData, mapReady]);
+
   // Fit bounds - only when no restaurant is selected
   useEffect(() => {
     if (!map.current || !mapReady || !bounds) return;
@@ -920,9 +961,10 @@ export function RestaurantMapView({
     // to make the marker appear at the true center of the visible map area
     const detailPanelOffset = isMobileOrTablet ? 0 : -200; // negative = shift view left
 
+    // Zoom in to street level; never zoom out if the user is already closer.
     map.current.flyTo({
       center: [selectedRestaurant.lon, selectedRestaurant.lat],
-      zoom: 14,
+      zoom: Math.max(map.current.getZoom(), SELECTED_ZOOM),
       duration: 500,
       offset: [detailPanelOffset, 0], // [x, y] offset in pixels
     });
