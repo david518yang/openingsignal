@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { trackEvent } from "@/lib/mixpanel";
 
@@ -65,27 +65,6 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
     }
   }
 
-  if (status === "sent") {
-    return (
-      <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-slate-700" role="status">
-        <p className="font-semibold text-slate-900">Request received.</p>
-        <p className="mt-1">
-          We will email a sample list of pre-open leads to {email.trim()}. Want to see the map sooner?
-        </p>
-        <a
-          href={calendlyUrl(email.trim(), industry)}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => void trackEvent("CTA Clicked", { cta_text: "Book a walkthrough", cta_location: `industry_${placement}_success` })}
-          className="mt-3 inline-flex items-center gap-1.5 font-semibold text-emerald-800 underline-offset-4 hover:underline"
-        >
-          Book a 20-minute walkthrough
-          <ArrowRight size={14} aria-hidden />
-        </a>
-      </div>
-    );
-  }
-
   const emailId = `lead-email-${placement}`;
 
   return (
@@ -93,7 +72,7 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
       <label htmlFor={emailId} className="block text-sm font-semibold text-slate-900">
         Get a sample list of leads
       </label>
-      <div className="mt-2.5 flex gap-2">
+      <div className="mt-2.5 flex gap-1.5">
         <input
           id={emailId}
           type="email"
@@ -101,17 +80,40 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
           placeholder="Work email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
+          readOnly={status === "sent"}
           className="h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15"
         />
         <button
           type="submit"
-          disabled={status === "sending"}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-600 disabled:opacity-60"
+          disabled={status === "sending" || status === "sent"}
+          aria-label={status === "sent" ? "Sent" : "Get a sample list of leads"}
+          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white transition-colors ${
+            status === "sent" ? "bg-emerald-600" : "bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60"
+          }`}
         >
-          {status === "sending" ? "Sending…" : "Enter"}
-          {status !== "sending" && <ArrowRight size={14} aria-hidden />}
+          {status === "sent" ? (
+            <Check size={18} strokeWidth={2.5} aria-hidden />
+          ) : status === "sending" ? (
+            <Loader2 size={18} className="animate-spin" aria-hidden />
+          ) : (
+            <ArrowRight size={18} aria-hidden />
+          )}
         </button>
       </div>
+      {status === "sent" && (
+        <p className="mt-2 text-xs text-slate-600" role="status">
+          Sent. We will email a sample list to {email.trim()}.{" "}
+          <a
+            href={calendlyUrl(email.trim(), industry)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => void trackEvent("CTA Clicked", { cta_text: "Book a walkthrough", cta_location: `industry_${placement}_success` })}
+            className="font-medium text-emerald-700 underline-offset-4 hover:underline"
+          >
+            Book a walkthrough
+          </a>
+        </p>
+      )}
       {error && (
         <p className="mt-2 text-xs text-red-700" role="alert">
           {error}
