@@ -128,7 +128,7 @@ export default function IndustryPage({
       <main className="flex-1 px-4 pb-16 pt-24 sm:px-6 lg:px-8">
         {/* Core: one container, text left, lead right, fits one viewport on desktop */}
         <section className="mx-auto grid max-w-7xl items-center gap-10 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:px-12 lg:py-10">
-          <div className="flex h-full flex-col justify-between gap-10">
+          <div>
             <div>
               <div className="relative mb-7 h-28 max-w-xl overflow-hidden rounded-2xl bg-slate-100 sm:h-32">
                 <Image
@@ -176,13 +176,13 @@ export default function IndustryPage({
               </div>
             </div>
 
-            <div className="max-w-xl border-t border-slate-200 pt-6">
-              <Timeline industry={industry} />
-            </div>
           </div>
 
-          <div className="lg:justify-self-end lg:w-full lg:max-w-[30rem]">
+          <div className="flex flex-col gap-5 lg:w-full lg:max-w-[30rem] lg:justify-self-end">
             <ExampleLeadCard industry={industry} />
+            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4">
+              <Timeline industry={industry} />
+            </div>
           </div>
         </section>
 
