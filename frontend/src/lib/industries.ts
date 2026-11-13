@@ -57,7 +57,7 @@ const SHARED_FAQS: IndustryFaq[] = [
   },
 ];
 
-export const INDUSTRIES: Industry[] = [
+const INDUSTRY_RECORDS: Industry[] = [
   {
     slug: "point-of-sale",
     label: "Point of Sale",
@@ -455,10 +455,31 @@ export const INDUSTRIES: Industry[] = [
   },
 ];
 
+/** Display order for nav, footer, hub and sitemap. */
+const ORDER = [
+  "food-distributors",
+  "alcohol-distribution",
+  "equipment",
+  "point-of-sale",
+  "online-ordering",
+  "payroll",
+  "loyalty",
+] as const;
+
+export const INDUSTRIES: Industry[] = ORDER.map((slug) => {
+  const industry = INDUSTRY_RECORDS.find((record) => record.slug === slug);
+  if (!industry) throw new Error(`industries.ts: no record for ${slug}`);
+  return industry;
+});
+
 export function getIndustry(slug: string): Industry | undefined {
   return INDUSTRIES.find((industry) => industry.slug === slug);
 }
 
 export function industryPath(slug: string): string {
   return `/industry/${slug}`;
+}
+
+export function industryIcon(slug: string): string {
+  return `/icons/industries/${slug}.webp`;
 }
