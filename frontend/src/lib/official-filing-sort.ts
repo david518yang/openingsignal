@@ -11,6 +11,22 @@ export function officialFilingTimestamp(value: string | null | undefined): numbe
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** True when the lead's latest official filing is dated within the last
+ *  `days` calendar days (UTC, today included). Filing dates are date-only
+ *  strings, so compare whole days. Undated and future-dated filings fail. */
+export function isFiledWithinDays(
+  value: string | null | undefined,
+  days: number,
+  now: number = Date.now()
+): boolean {
+  const filed = officialFilingTimestamp(value);
+  if (filed === null) return false;
+  const todayStart = Math.floor(now / DAY_MS) * DAY_MS;
+  return filed >= todayStart - days * DAY_MS && filed <= now;
+}
+
 /** Enforce the same newest-first, undated-last order as the database on every render. */
 export function compareOfficialFilings(a: DatedLead, b: DatedLead): number {
   const aDate = officialFilingTimestamp(a.latest_official_filing_date);
