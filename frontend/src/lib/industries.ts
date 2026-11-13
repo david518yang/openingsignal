@@ -395,7 +395,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "Reach restaurant owners before they start hiring and pick a payroll provider. Pre-opening leads from permits and business filings, updated daily.",
     h1: "Restaurant leads for payroll and HR providers",
-    lede: "New restaurants set up payroll when they start hiring, about 3 to 6 weeks before opening. OpeningSignal finds them earlier, from business filings and building permits, so you can reach the owner before they default to their accountant's pick or a POS bundle.",
+    lede: "New restaurants set up payroll when they start hiring, about 4 to 8 weeks before opening. OpeningSignal finds them earlier, from business filings and building permits, so you can reach the owner before they default to their accountant's pick or a POS bundle.",
     window: { label: "Best window", timing: "4-8 weeks before opening" },
     timeline: [
       { stage: "Permits filed", timing: "~5 months out", note: "New business and address confirmed." },
