@@ -45,7 +45,7 @@ export interface Industry {
     opening: string;
     /** Fields this vendor category cares about most. */
     fields: [string, string][];
-    owner: { name: string; role: string };
+    owner: string;
     phone: string;
     email: string;
     /** The record that makes this lead worth a call now. */
@@ -120,7 +120,7 @@ const INDUSTRY_RECORDS: Industry[] = [
         ["POS listed", "None on permit or website"],
         ["Prior tenant", "Café, closed 2025"],
       ],
-      owner: { name: "Nok Phanit", role: "Managing member" },
+      owner: "Nok Phanit",
       phone: "(415) 902-••••",
       email: "n•••@baansuanthai.com",
       signal: {
@@ -180,7 +180,7 @@ const INDUSTRY_RECORDS: Industry[] = [
         ["Executive chef", "Daniel Reyes"],
         ["Menu", "Not published yet"],
       ],
-      owner: { name: "Carla Benedetti", role: "Owner" },
+      owner: "Carla Benedetti",
       phone: "(562) 437-••••",
       email: "c•••@osteriafina.com",
       signal: {
@@ -241,7 +241,7 @@ const INDUSTRY_RECORDS: Industry[] = [
         ["Contractor", "Halvorsen Builders"],
         ["Size", "3,200 sq ft, 96 seats"],
       ],
-      owner: { name: "Marco Ferrante", role: "Managing member" },
+      owner: "Marco Ferrante",
       phone: "(714) 668-••••",
       email: "m•••@fornorossopizza.com",
       signal: {
@@ -298,10 +298,10 @@ const INDUSTRY_RECORDS: Industry[] = [
       fields: [
         ["Format", "Counter service, 32 seats"],
         ["Cuisine", "Tonkotsu ramen and tsukemen"],
-        ["Opened", "Sep 30, 2026"],
+        ["Neighborhood", "Downtown Berkeley, near campus"],
         ["Hours", "Lunch and dinner, 7 days"],
       ],
-      owner: { name: "Kenji Watanabe", role: "Owner" },
+      owner: "Kenji Watanabe",
       phone: "(510) 845-••••",
       email: "k•••@menyakotetsu.com",
       signal: {
@@ -362,7 +362,7 @@ const INDUSTRY_RECORDS: Industry[] = [
         ["Concept", "Wine bar, 40 seats"],
         ["Draft lines", "8 planned"],
       ],
-      owner: { name: "Jess Molina", role: "Owner and wine director" },
+      owner: "Jess Molina",
       phone: "(562) 591-••••",
       email: "j•••@thelanternroomlb.com",
       signal: {
@@ -423,7 +423,7 @@ const INDUSTRY_RECORDS: Industry[] = [
         ["Entity", "Ember & Oak Hospitality LLC"],
         ["Formed", "Aug 2026"],
       ],
-      owner: { name: "Daniel Kessler", role: "Managing member" },
+      owner: "Daniel Kessler",
       phone: "(626) 793-••••",
       email: "d•••@emberandoak.com",
       signal: {
@@ -482,9 +482,9 @@ const INDUSTRY_RECORDS: Industry[] = [
         ["Format", "Fast casual, 24 seats"],
         ["Cuisine", "Hawaiian poke bowls"],
         ["Operator", "Haus Hospitality Group"],
-        ["Opened", "Aug 30, 2026"],
+        ["Neighborhood", "La Jolla Village, beach traffic"],
       ],
-      owner: { name: "Kai Nakamura", role: "Founder" },
+      owner: "Kai Nakamura",
       phone: "(858) 454-••••",
       email: "k•••@pokehaus.co",
       signal: {

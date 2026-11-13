@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronDown, FileText, Mail, Phone, UserRound } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
 import Footer from "@/components/landing/Footer";
 import IndustryHeader from "./IndustryHeader";
 import LeadCaptureForm from "./LeadCaptureForm";
+import ExampleLeadCard from "./ExampleLeadCard";
 import JsonLd from "./JsonLd";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { industryPath, type Industry } from "@/lib/industries";
@@ -47,74 +48,6 @@ function structuredData(industry: Industry) {
       })),
     },
   ];
-}
-
-function ExampleLead({ industry }: { industry: Industry }) {
-  const lead = industry.example;
-  const { signal } = lead;
-  return (
-    <figure className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Example lead</p>
-          <h2 className="mt-1 text-lg font-semibold text-slate-900">{lead.name}</h2>
-          <p className="text-sm text-slate-500">{lead.address}</p>
-        </div>
-        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-          {lead.opening}
-        </span>
-      </div>
-
-      <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-            <FileText size={13} aria-hidden />
-            {signal.kind}
-            <span className="font-normal text-slate-400">· {signal.source}</span>
-          </span>
-          <span className="shrink-0">{signal.date}</span>
-        </div>
-        <p className="mt-2 text-sm font-medium text-slate-900">{signal.title}</p>
-        <dl className="mt-2 space-y-1">
-          {signal.lines.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-[5.5rem_1fr] gap-3 text-xs">
-              <dt className="text-slate-400">{label}</dt>
-              <dd className="text-slate-700">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3">
-        {lead.fields.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-[11px] text-slate-400">{label}</dt>
-            <dd className="text-sm text-slate-800">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="mt-auto pt-5">
-        <div className="space-y-1.5 border-t border-slate-100 pt-4 text-sm text-slate-700">
-          <p className="flex items-center gap-2">
-            <UserRound size={14} className="shrink-0 text-slate-400" aria-hidden />
-            <span className="font-medium text-slate-900">{lead.owner.name}</span>
-            <span className="text-slate-500">· {lead.owner.role}</span>
-          </p>
-          <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-            <span className="inline-flex items-center gap-2">
-              <Phone size={14} className="shrink-0 text-slate-400" aria-hidden />
-              {lead.phone}
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <Mail size={14} className="shrink-0 text-slate-400" aria-hidden />
-              {lead.email}
-            </span>
-          </p>
-        </div>
-      </div>
-    </figure>
-  );
 }
 
 function Timeline({ industry }: { industry: Industry }) {
@@ -224,7 +157,7 @@ export default function IndustryPage({
           {/* Example lead + timing */}
           <section className="grid gap-6 lg:grid-cols-5">
             <div className="lg:col-span-3">
-              <ExampleLead industry={industry} />
+              <ExampleLeadCard industry={industry} />
             </div>
             <div className="lg:col-span-2">
               <Timeline industry={industry} />
