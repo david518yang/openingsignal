@@ -200,7 +200,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const [sortBy, setSortBy] = useState<string>("lead_priority");
   const sortOptions = [
     { value: "lead_priority", label: "Best leads" },
-    { value: "stage_order", label: "By stage (urgent → radar)" },
+    { value: "added_this_week", label: "Added this week" },
     { value: "opening_soonest", label: "Opening soonest" },
     { value: "strongest_signal", label: "Strongest signal" },
     { value: "recently_added", label: "Recently added" },
@@ -1336,6 +1336,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     }
   };
 
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
   // Helper to get created_at timestamp for sorting
   const getCreatedTimestamp = (restaurant: Restaurant): number => {
     if (!restaurant.created_at) return 0;
@@ -1400,6 +1402,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     // Apply quick filters - Primary
     if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
+    // "Added this week": leads created in the last 7 days, best leads first.
+    if (sortBy === "added_this_week" && getCreatedTimestamp(restaurant) < Date.now() - WEEK_MS) return false;
     if (quickFilters.notOpenYet) {
       // Same pill as the list card: pre_open, opening_soon, emerging, unsure.
       if (!matchesNotOpenQuickFilter(restaurant)) {
@@ -1446,6 +1450,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
       switch (sortBy) {
         case "lead_priority":
+        case "added_this_week":
           // Prefer the DB-computed display_priority (lower = first); fall back to legacy score
           {
             const aPri = typeof a.display_priority === "number" ? a.display_priority : null;
@@ -1458,22 +1463,6 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               comparison = 1;
             } else {
               comparison = getLeadPriorityScore(b) - getLeadPriorityScore(a);
-            }
-          }
-          break;
-        case "stage_order":
-          // Sort by display_tier bucket then display_priority
-          {
-            const TIER_RANK: Record<string, number> = {
-              urgent: 1, soon: 2, in_progress: 3, name_pending: 4, early: 5, radar: 6,
-            };
-            const aRank = TIER_RANK[a.display_tier || ""] || 7;
-            const bRank = TIER_RANK[b.display_tier || ""] || 7;
-            if (aRank !== bRank) { comparison = aRank - bRank; }
-            else {
-              const aPri = typeof a.display_priority === "number" ? a.display_priority : 99;
-              const bPri = typeof b.display_priority === "number" ? b.display_priority : 99;
-              comparison = aPri - bPri;
             }
           }
           break;
@@ -1535,6 +1524,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const hasClientSideLeadFilters =
     searchTerm.trim().length > 0 ||
     showRecentlyAdded ||
+    sortBy === "added_this_week" ||
     hasActiveQuickFilters ||
     hasCategoryFilters ||
     excludeResidential;
@@ -1573,7 +1563,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     hasActiveQuickFilters ||
     hasCategoryFilters ||
     showRecentlyAdded ||
-    sortBy === "opening_soonest";
+    sortBy === "opening_soonest" ||
+    sortBy === "added_this_week";
   const mapPins = hasActiveClientFilters
     ? (() => {
         const filteredIds = new Set(
