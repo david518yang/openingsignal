@@ -15,7 +15,6 @@ import {
   MapPin,
   Phone,
   Store,
-  UserRound,
   UtensilsCrossed,
   Wine,
 } from "lucide-react";
@@ -57,6 +56,12 @@ export default function ExampleLeadCard({ industry }: { industry: Industry }) {
   const opened = lead.opened === true;
   const SignalIcon = SIGNAL_ICONS[signal.kind] ?? FileCheck2;
   const [street, ...rest] = lead.address.split(", ");
+  const initials = lead.owner
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 
   return (
     <figure className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
@@ -104,25 +109,28 @@ export default function ExampleLeadCard({ industry }: { industry: Industry }) {
         </div>
 
         {/* Contact */}
-        <section className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-              <UserRound className="h-3.5 w-3.5" aria-hidden />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-xs font-semibold text-slate-900">{lead.owner}</span>
-              <span className="block text-[11px] text-slate-500">Owner</span>
-            </span>
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-blue-600">
-              <Phone className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
-              <span className="truncate tabular-nums">{lead.phone}</span>
-            </span>
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-blue-600">
-              <Mail className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
-              <span className="truncate">{lead.email}</span>
-            </span>
+        <section className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+          <span
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 ring-1 ring-blue-100"
+            aria-hidden
+          >
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-xs font-semibold text-slate-900">{lead.owner}</span>
+              <span className="rounded bg-slate-100 px-1.5 py-px text-[10px] font-medium text-slate-600">Owner</span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-blue-600">
+              <span className="inline-flex items-center gap-1">
+                <Phone className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
+                <span className="tabular-nums">{lead.phone}</span>
+              </span>
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <Mail className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
+                <span className="truncate">{lead.email}</span>
+              </span>
+            </div>
           </div>
         </section>
 
