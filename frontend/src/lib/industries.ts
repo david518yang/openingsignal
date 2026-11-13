@@ -33,6 +33,8 @@ export interface Industry {
   h1: string;
   /** Answer-first summary, 40-70 words. */
   lede: string;
+  /** Three short proof points under the lede. */
+  valuePoints: [string, string, string];
   window: { label: string; timing: string };
   timeline: IndustryStage[];
   /** Index into timeline of the best stage to reach out. */
@@ -98,6 +100,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       "Find restaurants in your territory during buildout, before they pick a POS. Daily pre-opening leads from permits, filings and liquor licenses.",
     h1: "Pre-open leads for POS sales teams",
     lede: "Owners pick a POS during buildout. We find them from permits and filings, before a bundled processor does.",
+    valuePoints: ["High-LTV accounts", "Reach during buying decision", "Owner contact info"],
     window: { label: "Best window", timing: "6-10 weeks before opening" },
     timeline: [
       { stage: "Business filed", timing: "~6 months out", note: "LLC or DBA registered. Concept often unclear." },
@@ -159,6 +162,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       "Reach new restaurants while the chef is still building the menu and choosing suppliers. Pre-opening leads from permits and filings, updated daily.",
     h1: "Pre-open leads for food and beverage distributors",
     lede: "Chefs pick suppliers while they build the menu. Reach them in time to bring samples to the tasting.",
+    valuePoints: ["High-LTV accounts", "Reach during menu testing", "Chef and owner contacts"],
     window: { label: "Best window", timing: "2-4 months before opening" },
     timeline: [
       { stage: "Lease signed", timing: "~7 months out", note: "Concept and address are set." },
@@ -218,6 +222,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       "Find restaurants during kitchen design, before the equipment package is locked. Leads from building permits and plan checks, updated daily.",
     h1: "Pre-open leads for equipment and supply sales",
     lede: "The equipment package is set during kitchen design. Reach the owner while hoods and lines are still specced.",
+    valuePoints: ["Building permit signals", "Active and pending developments", "Owner and contractor contacts"],
     window: { label: "Best window", timing: "3-5 months before opening" },
     timeline: [
       { stage: "Permits filed", timing: "~6 months out", note: "Address and scope of work become public." },
@@ -279,6 +284,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       "Reach restaurants before opening and in the first months after. Pre-open and newly open leads for ordering and delivery sales teams.",
     h1: "Pre-open and newly open leads for online ordering platforms",
     lede: "Many open without online ordering. Reach them before launch or in the first weeks after.",
+    valuePoints: ["High-LTV accounts", "Reach newly operational restaurants", "Owner contact info"],
     window: { label: "Best window", timing: "Pre-opening to 3 months after" },
     timeline: [
       { stage: "Permits filed", timing: "~5 months out", note: "Restaurant is confirmed at an address." },
@@ -339,6 +345,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       "See new liquor license applications matched to restaurant and bar openings. Reach venues while they build the drink menu, 2-5 months before opening.",
     h1: "Pre-open leads for alcohol distributors",
     lede: "Liquor license applications land months before opening. Reach the owner while the drink list is still open.",
+    valuePoints: ["High-LTV accounts", "Liquor license filing signals", "Owner contact info"],
     window: { label: "Best window", timing: "2-5 months before opening" },
     timeline: [
       { stage: "Lease signed", timing: "~7 months out", note: "Concept and address are set." },
@@ -399,6 +406,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       "Reach restaurant owners before they start hiring and pick a payroll provider. Pre-opening leads from permits and business filings, updated daily.",
     h1: "Pre-open leads for payroll and HR providers",
     lede: "Payroll gets set up when hiring starts. Reach the owner before they default to a bundle.",
+    valuePoints: ["High-LTV accounts", "Hiring and job posting signals", "Owner contact info"],
     window: { label: "Best window", timing: "4-8 weeks before opening" },
     timeline: [
       { stage: "Permits filed", timing: "~5 months out", note: "New business and address confirmed." },
@@ -461,6 +469,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       "Find newly opened restaurants when owners start thinking about repeat guests. Opening dates and concept data for loyalty and marketing sales teams.",
     h1: "Newly open leads for loyalty and marketing platforms",
     lede: "Owners buy loyalty tools after opening, once repeat guests matter. Reach them when the need is real.",
+    valuePoints: ["High-LTV accounts", "Reach newly operational restaurants", "Owner contact info"],
     window: { label: "Best window", timing: "2-6 months after opening" },
     timeline: [
       { stage: "Permits filed", timing: "~5 months out", note: "Restaurant is confirmed." },

@@ -12,8 +12,6 @@ import { absoluteUrl, SITE_NAME } from "@/lib/site-metadata";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
-const VALUE_POINTS = ["High-LTV accounts", "Reach while deciding", "Owner contact info"];
-
 /** The original industry photos, shown whole. Sizes are the files' real pixels. */
 const PHOTOS: Record<string, { alt: string; width: number; height: number }> = {
   "point-of-sale": { alt: "Countertop POS terminal taking a tap payment", width: 1200, height: 655 },
@@ -146,7 +144,7 @@ export default function IndustryPage({
               <p className="mt-3 max-w-md text-base leading-relaxed text-slate-600">{industry.lede}</p>
 
               <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
-                {VALUE_POINTS.map((point) => (
+                {industry.valuePoints.map((point) => (
                   <li key={point} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden />
                     {point}
