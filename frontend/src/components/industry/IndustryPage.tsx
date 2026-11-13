@@ -53,30 +53,45 @@ function structuredData(industry: Industry) {
 function Timeline({ industry }: { industry: Industry }) {
   const { timeline, engageAt } = industry;
   return (
-    <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6">
-      <h2 className="text-sm font-semibold text-slate-900">When to reach out</h2>
-      <ol className="relative mt-4 flex flex-1 flex-col justify-between before:absolute before:bottom-5 before:left-[17px] before:top-5 before:w-px before:bg-slate-200">
+    <div>
+      <h2 className="text-xs font-semibold text-slate-900">When to reach out</h2>
+      <ol className="mt-4 flex items-start">
         {timeline.map((step, index) => {
           const active = index === engageAt;
           return (
-            <li
-              key={step.stage}
-              className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 ${active ? "bg-emerald-50" : ""}`}
-            >
-              <span className="relative flex h-2.5 w-2.5 shrink-0">
-                {active && (
-                  <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:animate-none" />
-                )}
-                <span
-                  className={`relative h-2.5 w-2.5 rounded-full ${
-                    active ? "bg-emerald-500" : index < engageAt ? "bg-emerald-300" : "bg-slate-300"
+            <li key={step.stage} className="flex flex-1 flex-col items-center">
+              <div className="flex w-full items-center" aria-hidden>
+                <div
+                  className={`h-0.5 flex-1 ${
+                    index === 0 ? "bg-transparent" : index <= engageAt ? "bg-emerald-400" : "bg-slate-200"
                   }`}
                 />
-              </span>
-              <span className={`flex-1 text-sm ${active ? "font-semibold text-emerald-800" : "text-slate-700"}`}>
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  {active && (
+                    <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:animate-none" />
+                  )}
+                  <span
+                    className={`relative h-2.5 w-2.5 rounded-full ${
+                      active ? "bg-emerald-500" : index < engageAt ? "bg-emerald-400" : "bg-slate-300"
+                    }`}
+                  />
+                </span>
+                <div
+                  className={`h-0.5 flex-1 ${
+                    index === timeline.length - 1 ? "bg-transparent" : index < engageAt ? "bg-emerald-400" : "bg-slate-200"
+                  }`}
+                />
+              </div>
+              <span
+                className={`mt-2 text-center text-[11px] leading-tight ${
+                  active ? "font-semibold text-emerald-700" : "text-slate-600"
+                }`}
+              >
                 {step.stage}
               </span>
-              <span className={`text-xs ${active ? "text-emerald-700" : "text-slate-400"}`}>{step.timing}</span>
+              <span className={`mt-0.5 text-center text-[10px] ${active ? "text-emerald-600" : "text-slate-400"}`}>
+                {step.timing}
+              </span>
             </li>
           );
         })}
@@ -99,73 +114,75 @@ export default function IndustryPage({
       <JsonLd data={structuredData(industry)} />
       <IndustryHeader />
 
-      <main className="flex-1 px-4 pb-16 pt-28 sm:px-6">
-        {/* Hero */}
-        <section className="mx-auto max-w-3xl text-center">
-          <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
-            <ol className="flex items-center justify-center gap-1.5">
-              <li><Link href="/" className="hover:text-slate-900">Home</Link></li>
-              <li aria-hidden>/</li>
-              <li><Link href="/industry" className="hover:text-slate-900">Industries</Link></li>
-              <li aria-hidden>/</li>
-              <li aria-current="page" className="text-slate-700">{industry.label}</li>
-            </ol>
-          </nav>
-          <p className="mt-5 inline-flex items-center gap-2 text-xs">
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-medium text-emerald-700">
-              {industry.window.label}
-            </span>
-            <span className="text-slate-500">{industry.window.timing}</span>
-          </p>
-          <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight [text-wrap:balance] text-slate-900 sm:text-4xl lg:text-[2.75rem]">
-            {industry.h1}
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600">{industry.lede}</p>
+      <main className="flex-1 px-4 pb-16 pt-24 sm:px-6 lg:px-8">
+        {/* Core: one container, text left, lead right, fits one viewport on desktop */}
+        <section className="mx-auto grid max-w-7xl items-center gap-10 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:p-12">
+          <div className="flex h-full flex-col justify-between gap-10">
+            <div>
+              <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
+                <ol className="flex items-center gap-1.5">
+                  <li><Link href="/" className="hover:text-slate-900">Home</Link></li>
+                  <li aria-hidden>/</li>
+                  <li><Link href="/industry" className="hover:text-slate-900">Industries</Link></li>
+                  <li aria-hidden>/</li>
+                  <li aria-current="page" className="text-slate-700">{industry.label}</li>
+                </ol>
+              </nav>
+              <p className="mt-6 flex items-center gap-2 text-xs">
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-medium text-emerald-700">
+                  {industry.window.label}
+                </span>
+                <span className="text-slate-500">{industry.window.timing}</span>
+              </p>
+              <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
+                {industry.h1}
+              </h1>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">{industry.lede}</p>
 
-          <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-            {VALUE_POINTS.map((point) => (
-              <li key={point} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden />
-                {point}
-              </li>
-            ))}
-          </ul>
+              <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+                {VALUE_POINTS.map((point) => (
+                  <li key={point} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden />
+                    {point}
+                  </li>
+                ))}
+              </ul>
 
-          <div className="mx-auto mt-8 max-w-xl text-left">
-            <LeadCaptureForm industry={industry.slug} placement="hero" />
+              <div className="mt-7 max-w-xl">
+                <LeadCaptureForm industry={industry.slug} placement="hero" />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <a
+                  href={CALENDLY_DEMO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Or book a demo
+                  <ArrowRight size={14} aria-hidden />
+                </a>
+                {shouldShowProof(proof) && (
+                  <span className="text-xs text-slate-500">
+                    {numberFormat.format(proof.reps)} reps · {numberFormat.format(proof.conversations)} restaurants
+                    contacted · {numberFormat.format(proof.won)} deals won
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="max-w-xl border-t border-slate-200 pt-6">
+              <Timeline industry={industry} />
+            </div>
           </div>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
-            <a
-              href={CALENDLY_DEMO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
-            >
-              Or book a demo
-              <ArrowRight size={14} aria-hidden />
-            </a>
-            {shouldShowProof(proof) && (
-              <span className="text-xs text-slate-500">
-                {numberFormat.format(proof.reps)} reps · {numberFormat.format(proof.conversations)} restaurants
-                contacted · {numberFormat.format(proof.won)} deals won
-              </span>
-            )}
+
+          <div className="lg:justify-self-end lg:w-full lg:max-w-[30rem]">
+            <ExampleLeadCard industry={industry} />
           </div>
         </section>
 
-        <div className="mx-auto mt-14 max-w-5xl space-y-6">
-          {/* Example lead + timing */}
-          <section className="grid gap-6 lg:grid-cols-5">
-            <div className="lg:col-span-3">
-              <ExampleLeadCard industry={industry} />
-            </div>
-            <div className="lg:col-span-2">
-              <Timeline industry={industry} />
-            </div>
-          </section>
-
+        <div className="mx-auto mt-6 max-w-7xl space-y-6">
           {testimonial && (
-            <figure className="rounded-xl border border-slate-200 p-6 text-center">
+            <figure className="rounded-3xl border border-slate-200 p-8">
               <blockquote className="text-base leading-relaxed text-slate-800">&ldquo;{testimonial.quote}&rdquo;</blockquote>
               <figcaption className="mt-3 text-sm text-slate-500">
                 <span className="font-semibold text-slate-900">{testimonial.name}</span>, {testimonial.role},{" "}
@@ -175,9 +192,9 @@ export default function IndustryPage({
           )}
 
           {/* FAQ */}
-          <section className="rounded-xl border border-slate-200 p-6">
+          <section className="rounded-3xl border border-slate-200 p-6 sm:p-10 lg:px-12">
             <h2 className="text-sm font-semibold text-slate-900">FAQ</h2>
-            <div className="mt-2 grid gap-x-10 md:grid-cols-2">
+            <div className="mt-3 grid gap-x-14 md:grid-cols-2">
               {industry.faqs.map((faq) => (
                 <details
                   key={faq.question}
