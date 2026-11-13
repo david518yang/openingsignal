@@ -73,7 +73,7 @@ export default function ExampleLeadCard({ industry }: { industry: Industry }) {
 
   return (
     <figure className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-      <div className="relative aspect-[2/1] w-full bg-slate-100">
+      <div className="relative aspect-[2/1] w-full bg-slate-100 lg:aspect-[10/3]">
         <Image
           src={`/images/industry/${industry.slug}.webp`}
           alt={PHOTO_ALTS[industry.slug] ?? industry.label}

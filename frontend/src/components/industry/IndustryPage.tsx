@@ -115,7 +115,7 @@ export default function IndustryPage({
 
       <main className="flex-1 px-4 pb-16 pt-24 sm:px-6 lg:px-8">
         {/* Core: one container, text left, lead right, fits one viewport on desktop */}
-        <section className="mx-auto grid max-w-7xl items-center gap-10 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:p-12">
+        <section className="mx-auto grid max-w-7xl items-center gap-10 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:px-12 lg:py-10">
           <div className="flex h-full flex-col justify-between gap-10">
             <div>
               <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
