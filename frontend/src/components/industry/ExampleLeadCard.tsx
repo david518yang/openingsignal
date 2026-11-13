@@ -1,4 +1,3 @@
-import Image from "next/image";
 import type { LucideIcon } from "lucide-react";
 import {
   Briefcase,
@@ -53,17 +52,6 @@ const SIGNAL_ICONS: Record<string, LucideIcon> = {
   "Website check": Globe,
 };
 
-/** The original industry photos, restored from the first version of these pages. */
-const PHOTO_ALTS: Record<string, string> = {
-  "point-of-sale": "Countertop POS terminal taking a tap payment",
-  "food-distributors": "Chefs prepping fresh produce in a restaurant kitchen",
-  equipment: "Technician installing stainless kitchen equipment",
-  "online-ordering": "Phones showing restaurant ordering apps",
-  "alcohol-distribution": "Sommelier choosing a bottle from a wine wall",
-  payroll: "Restaurant owners reviewing paperwork at the counter",
-  loyalty: "Customer paying by phone at a restaurant counter",
-};
-
 export default function ExampleLeadCard({ industry }: { industry: Industry }) {
   const lead = industry.example;
   const { signal } = lead;
@@ -73,21 +61,6 @@ export default function ExampleLeadCard({ industry }: { industry: Industry }) {
 
   return (
     <figure className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.08)]">
-      <div className="relative aspect-[2/1] w-full bg-slate-100 lg:aspect-[10/3]">
-        <Image
-          src={`/images/industry/${industry.slug}.webp`}
-          alt={PHOTO_ALTS[industry.slug] ?? industry.label}
-          fill
-          priority
-          sizes="(min-width: 1024px) 30rem, 100vw"
-          className="object-cover"
-        />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" aria-hidden />
-        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/20 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-          <SignalIcon className="h-3 w-3" aria-hidden />
-          {signal.kind}
-        </span>
-      </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">

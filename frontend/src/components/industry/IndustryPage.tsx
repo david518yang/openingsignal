@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
 import Footer from "@/components/landing/Footer";
 import IndustryHeader from "./IndustryHeader";
@@ -13,6 +14,17 @@ import { absoluteUrl, SITE_NAME } from "@/lib/site-metadata";
 const numberFormat = new Intl.NumberFormat("en-US");
 
 const VALUE_POINTS = ["High-LTV accounts", "Reached while deciding", "Owner contact info"];
+
+/** The original industry photos, restored from the first version of these pages. */
+const PHOTO_ALTS: Record<string, string> = {
+  "point-of-sale": "Countertop POS terminal taking a tap payment",
+  "food-distributors": "Chefs prepping fresh produce in a restaurant kitchen",
+  equipment: "Technician installing stainless kitchen equipment",
+  "online-ordering": "Phones showing restaurant ordering apps",
+  "alcohol-distribution": "Sommelier choosing a bottle from a wine wall",
+  payroll: "Restaurant owners reviewing paperwork at the counter",
+  loyalty: "Customer paying by phone at a restaurant counter",
+};
 
 function structuredData(industry: Industry) {
   const url = absoluteUrl(industryPath(industry.slug));
@@ -118,6 +130,16 @@ export default function IndustryPage({
         <section className="mx-auto grid max-w-7xl items-center gap-10 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:px-12 lg:py-10">
           <div className="flex h-full flex-col justify-between gap-10">
             <div>
+              <div className="relative mb-7 h-28 max-w-xl overflow-hidden rounded-2xl bg-slate-100 sm:h-32">
+                <Image
+                  src={`/images/industry/${industry.slug}.webp`}
+                  alt={PHOTO_ALTS[industry.slug] ?? industry.label}
+                  fill
+                  priority
+                  sizes="(min-width: 640px) 36rem, 100vw"
+                  className="object-cover"
+                />
+              </div>
               <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
                 {industry.h1}
               </h1>
