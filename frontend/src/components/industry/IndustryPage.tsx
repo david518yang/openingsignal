@@ -1,11 +1,10 @@
 import Image from "next/image";
-import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
+import { CheckCircle2, ChevronDown } from "lucide-react";
 import Footer from "@/components/landing/Footer";
 import IndustryHeader from "./IndustryHeader";
 import LeadCaptureForm from "./LeadCaptureForm";
 import ExampleLeadCard from "./ExampleLeadCard";
 import JsonLd from "./JsonLd";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { industryPath, type Industry } from "@/lib/industries";
 import { shouldShowProof, type PipelineProof } from "@/lib/pipeline-proof";
 import { testimonialsFor } from "@/lib/testimonials";
@@ -163,25 +162,14 @@ export default function IndustryPage({
 
           <div className="flex flex-col gap-5 lg:w-full lg:max-w-[30rem] lg:justify-self-end">
             <ExampleLeadCard industry={industry} />
-            <div>
+            <div className="w-full px-1 pt-3 lg:max-w-sm lg:self-end">
               <LeadCaptureForm industry={industry.slug} placement="hero" />
-              <div className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
-                <a
-                  href={CALENDLY_DEMO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
-                >
-                  Or book a demo
-                  <ArrowRight size={14} aria-hidden />
-                </a>
-                {shouldShowProof(proof) && (
-                  <span className="text-xs text-slate-500">
-                    {numberFormat.format(proof.reps)} reps · {numberFormat.format(proof.conversations)} restaurants
-                    contacted · {numberFormat.format(proof.won)} deals won
-                  </span>
-                )}
-              </div>
+              {shouldShowProof(proof) && (
+                <p className="mt-3 text-xs text-slate-500">
+                  {numberFormat.format(proof.reps)} reps · {numberFormat.format(proof.conversations)} restaurants
+                  contacted · {numberFormat.format(proof.won)} deals won
+                </p>
+              )}
             </div>
           </div>
         </section>
