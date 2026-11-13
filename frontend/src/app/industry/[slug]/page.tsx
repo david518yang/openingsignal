@@ -5,8 +5,9 @@ import { getIndustry, INDUSTRIES, industryPath } from "@/lib/industries";
 import { loadPipelineProof } from "@/lib/pipeline-proof-server";
 import { createPageMetadata } from "@/lib/site-metadata";
 
-// Proof counts come from prod once a day; copy is static.
-export const revalidate = 86400;
+// Proof counts come from prod. The build has no service key, so the first
+// render after a deploy has no counts; an hourly refresh fills them in.
+export const revalidate = 3600;
 export const dynamicParams = false;
 
 type Params = { params: { slug: string } };

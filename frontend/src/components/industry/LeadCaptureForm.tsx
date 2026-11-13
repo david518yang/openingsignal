@@ -107,7 +107,7 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
           placeholder="Work email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="h-11 min-w-0 flex-[2] rounded-lg border border-[#d8cfbf] bg-white px-3.5 text-sm text-[#17211c] placeholder:text-[#8a8478] focus:border-[#17211c] focus:outline-none focus:ring-2 focus:ring-[#17211c]/10"
+          className="h-11 w-full min-w-0 rounded-lg sm:flex-[2] border border-[#d8cfbf] bg-white px-3.5 text-sm text-[#17211c] placeholder:text-[#8a8478] focus:border-[#17211c] focus:outline-none focus:ring-2 focus:ring-[#17211c]/10"
         />
         <label htmlFor={zipId} className="sr-only">Territory ZIP code</label>
         <input
@@ -115,10 +115,10 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
           inputMode="numeric"
           autoComplete="postal-code"
           maxLength={5}
-          placeholder="Territory ZIP"
+          placeholder="ZIP code"
           value={zip}
           onChange={(event) => setZip(event.target.value.replace(/\D/g, ""))}
-          className="h-11 min-w-0 flex-1 rounded-lg border border-[#d8cfbf] bg-white px-3.5 text-sm text-[#17211c] placeholder:text-[#8a8478] focus:border-[#17211c] focus:outline-none focus:ring-2 focus:ring-[#17211c]/10 sm:max-w-[9.5rem]"
+          className="h-11 w-full min-w-0 rounded-lg sm:flex-1 border border-[#d8cfbf] bg-white px-3.5 text-sm text-[#17211c] placeholder:text-[#8a8478] focus:border-[#17211c] focus:outline-none focus:ring-2 focus:ring-[#17211c]/10 sm:max-w-[9.5rem]"
         />
         <button
           type="submit"

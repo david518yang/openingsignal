@@ -115,7 +115,7 @@ function ProofStrip({ proof }: { proof: PipelineProof }) {
           ))}
         </dl>
         <p className="mt-5 text-xs text-[#8a8478]">
-          Leads customers tracked in OpeningSignal&rsquo;s pipeline, self-reported. Updated daily, as of {proof.asOf}.
+          Leads customers tracked in OpeningSignal&rsquo;s pipeline, self-reported. Updated hourly, as of {proof.asOf}.
         </p>
       </div>
     </section>
