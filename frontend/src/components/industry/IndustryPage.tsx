@@ -155,10 +155,17 @@ export default function IndustryPage({
                 ))}
               </ul>
 
-              <div className="mt-6 max-w-xl">
-                <LeadCaptureForm industry={industry.slug} placement="hero" />
+              <div className="mt-8 max-w-xl border-t border-slate-200 pt-6">
+                <Timeline industry={industry} />
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-5 lg:w-full lg:max-w-[30rem] lg:justify-self-end">
+            <ExampleLeadCard industry={industry} />
+            <div>
+              <LeadCaptureForm industry={industry.slug} placement="hero" />
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm">
                 <a
                   href={CALENDLY_DEMO_URL}
                   target="_blank"
@@ -175,14 +182,6 @@ export default function IndustryPage({
                   </span>
                 )}
               </div>
-            </div>
-
-          </div>
-
-          <div className="flex flex-col gap-5 lg:w-full lg:max-w-[30rem] lg:justify-self-end">
-            <ExampleLeadCard industry={industry} />
-            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4">
-              <Timeline industry={industry} />
             </div>
           </div>
         </section>
