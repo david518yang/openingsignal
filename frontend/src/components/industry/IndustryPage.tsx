@@ -95,20 +95,22 @@ function ExampleLead({ industry }: { industry: Industry }) {
       </dl>
 
       <div className="mt-auto pt-5">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-4 text-sm text-slate-700">
-          <span className="inline-flex items-center gap-1.5">
-            <UserRound size={14} className="text-slate-400" aria-hidden />
+        <div className="space-y-1.5 border-t border-slate-100 pt-4 text-sm text-slate-700">
+          <p className="flex items-center gap-2">
+            <UserRound size={14} className="shrink-0 text-slate-400" aria-hidden />
             <span className="font-medium text-slate-900">{lead.owner.name}</span>
-            <span className="text-slate-500">{lead.owner.role}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Phone size={14} className="text-slate-400" aria-hidden />
-            {lead.phone}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Mail size={14} className="text-slate-400" aria-hidden />
-            {lead.email}
-          </span>
+            <span className="text-slate-500">· {lead.owner.role}</span>
+          </p>
+          <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+            <span className="inline-flex items-center gap-2">
+              <Phone size={14} className="shrink-0 text-slate-400" aria-hidden />
+              {lead.phone}
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <Mail size={14} className="shrink-0 text-slate-400" aria-hidden />
+              {lead.email}
+            </span>
+          </p>
         </div>
       </div>
     </figure>
@@ -182,7 +184,7 @@ export default function IndustryPage({
             </span>
             <span className="text-slate-500">{industry.window.timing}</span>
           </p>
-          <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-[2.75rem]">
+          <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight [text-wrap:balance] text-slate-900 sm:text-4xl lg:text-[2.75rem]">
             {industry.h1}
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600">{industry.lede}</p>
