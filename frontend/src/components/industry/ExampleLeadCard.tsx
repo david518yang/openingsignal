@@ -14,7 +14,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  Sparkles,
   Store,
   UserRound,
   UtensilsCrossed,
@@ -88,29 +87,21 @@ export default function ExampleLeadCard({ industry }: { industry: Industry }) {
             </span>
           </div>
         </div>
-
-        {/* Analysis */}
-        <section className="rounded-lg border border-slate-200 bg-white p-3">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-violet-500" aria-hidden />
-            <span className="text-xs font-semibold text-slate-800">Analysis</span>
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {lead.fields.map(([label, value]) => {
-              const Icon = FIELD_ICONS[label] ?? Info;
-              return (
-                <span
-                  key={label}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1 text-[11px]"
-                >
-                  <Icon className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
-                  <span className="text-slate-500">{label}</span>
-                  <span className="truncate font-medium text-slate-800">{value}</span>
-                </span>
-              );
-            })}
-          </div>
-        </section>
+        <div className="-mt-1 flex flex-wrap gap-1.5">
+          {lead.fields.map(([label, value]) => {
+            const Icon = FIELD_ICONS[label] ?? Info;
+            return (
+              <span
+                key={label}
+                className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1 text-[11px]"
+              >
+                <Icon className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />
+                <span className="text-slate-500">{label}</span>
+                <span className="truncate font-medium text-slate-800">{value}</span>
+              </span>
+            );
+          })}
+        </div>
 
         {/* Contact */}
         <section className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
