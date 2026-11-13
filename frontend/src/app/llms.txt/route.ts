@@ -1,0 +1,34 @@
+import { INDUSTRIES, industryPath } from "@/lib/industries";
+import { absoluteUrl, DEFAULT_SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-metadata";
+
+export const dynamic = "force-static";
+
+/** llms.txt: a plain summary for AI assistants and answer engines. */
+export function GET() {
+  const lines = [
+    `# ${SITE_NAME}`,
+    "",
+    `> ${DEFAULT_SITE_DESCRIPTION}`,
+    "",
+    "OpeningSignal is a lead source for companies that sell to restaurants: POS, payments, food and beverage distribution, equipment, alcohol, payroll, online ordering and loyalty.",
+    "It reads public records every day (business registrations, building and planning permits, health plan checks, liquor license applications) plus local press, websites and social posts.",
+    "It matches records about the same business and address into one lead with an opening stage, an estimated opening window, evidence links and, where public, owner contacts.",
+    "Sales reps use it to reach restaurants during buildout, before vendors are chosen, and push leads to Salesforce or HubSpot.",
+    "",
+    "## Pages",
+    `- [Coverage by market](${absoluteUrl("/coverage")}): metros and ZIP codes covered, with live lead counts`,
+    `- [Pricing](${absoluteUrl("/pricing")})`,
+    `- [Leads by industry](${absoluteUrl("/industry")}): when each vendor type should reach out`,
+    "",
+    "## Industries",
+    ...INDUSTRIES.map(
+      (industry) =>
+        `- [${industry.h1}](${absoluteUrl(industryPath(industry.slug))}): ${industry.window.label.toLowerCase()} ${industry.window.timing}. ${industry.lede}`,
+    ),
+    "",
+  ];
+
+  return new Response(lines.join("\n"), {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}

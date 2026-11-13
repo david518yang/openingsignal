@@ -2,17 +2,13 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { INDUSTRIES, industryPath } from "@/lib/industries";
 import { ChevronDown } from "lucide-react";
 
-const industries = [
-  { label: "Food Distribution", route: "/industry/food-distributors" },
-  { label: "Alcohol Distribution", route: "/industry/alcohol-distribution" },
-  { label: "Equipment & Supplies", route: "/industry/equipment" },
-  { label: "Point of Sale", route: "/industry/point-of-sale" },
-  { label: "Online Ordering & Delivery", route: "/industry/online-ordering" },
-  { label: "Payroll", route: "/industry/payroll" },
-  { label: "Loyalty", route: "/industry/loyalty" },
-];
+const industries = INDUSTRIES.map((industry) => ({
+  label: industry.label,
+  route: industryPath(industry.slug),
+}));
 
 export default function IndustriesDropdown() {
   const [isOpen, setIsOpen] = useState(false);
@@ -72,6 +68,14 @@ export default function IndustriesDropdown() {
               {industry.label}
             </Link>
           ))}
+          <Link
+            href="/industry"
+            role="menuitem"
+            className="mt-1 flex w-full items-center border-t border-slate-100 px-3 pb-1 pt-2.5 text-sm font-medium text-slate-900 hover:bg-slate-50"
+            onClick={() => setIsOpen(false)}
+          >
+            All industries
+          </Link>
         </div>
       )}
     </div>
