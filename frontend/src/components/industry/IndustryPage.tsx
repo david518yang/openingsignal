@@ -6,11 +6,8 @@ import LeadCaptureForm from "./LeadCaptureForm";
 import ExampleLeadCard from "./ExampleLeadCard";
 import JsonLd from "./JsonLd";
 import { industryPath, type Industry } from "@/lib/industries";
-import { shouldShowProof, type PipelineProof } from "@/lib/pipeline-proof";
 import { testimonialsFor } from "@/lib/testimonials";
 import { absoluteUrl, SITE_NAME } from "@/lib/site-metadata";
-
-const numberFormat = new Intl.NumberFormat("en-US");
 
 /** The original industry photos, shown whole. Sizes are the files' real pixels. */
 const PHOTOS: Record<string, { alt: string; width: number; height: number }> = {
@@ -108,13 +105,7 @@ function Timeline({ industry }: { industry: Industry }) {
   );
 }
 
-export default function IndustryPage({
-  industry,
-  proof,
-}: {
-  industry: Industry;
-  proof?: PipelineProof;
-}) {
+export default function IndustryPage({ industry }: { industry: Industry }) {
   const testimonial = testimonialsFor(industry.slug)[0];
 
   return (
@@ -162,12 +153,6 @@ export default function IndustryPage({
             <ExampleLeadCard industry={industry} />
             <div className="w-full px-1 pt-3 lg:max-w-sm lg:self-end">
               <LeadCaptureForm industry={industry.slug} placement="hero" />
-              {shouldShowProof(proof) && (
-                <p className="mt-3 text-xs text-slate-500">
-                  {numberFormat.format(proof.reps)} reps · {numberFormat.format(proof.conversations)} restaurants
-                  contacted · {numberFormat.format(proof.won)} deals won
-                </p>
-              )}
             </div>
           </div>
         </section>
