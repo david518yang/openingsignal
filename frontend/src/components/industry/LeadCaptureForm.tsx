@@ -128,9 +128,11 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
           {status === "sending" ? "Sending…" : "Get sample leads"}
         </button>
       </div>
-      <p className={`mt-2 text-xs ${error ? "text-red-700" : "text-slate-500"}`} aria-live="polite">
-        {error ?? "Free. We reply with real pre-opening leads near your ZIP."}
-      </p>
+      {error && (
+        <p className="mt-2 text-xs text-red-700" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

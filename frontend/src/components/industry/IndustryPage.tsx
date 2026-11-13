@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, FileText, Mail, Phone, UserRound } from "lucide-react";
 import Footer from "@/components/landing/Footer";
 import IndustryHeader from "./IndustryHeader";
 import LeadCaptureForm from "./LeadCaptureForm";
@@ -12,20 +12,7 @@ import { absoluteUrl, SITE_NAME } from "@/lib/site-metadata";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
-const VALUE_POINTS = [
-  {
-    title: "High-LTV customers, found first",
-    body: "New restaurants choose vendors once and keep them for years.",
-  },
-  {
-    title: "Still deciding",
-    body: "Each lead shows its stage, so you call while vendors are being chosen.",
-  },
-  {
-    title: "Owner contact info",
-    body: "Owner and operator names, with phone and email when public records list them.",
-  },
-];
+const VALUE_POINTS = ["High-LTV accounts", "Reached while deciding", "Owner contact info"];
 
 function structuredData(industry: Industry) {
   const url = absoluteUrl(industryPath(industry.slug));
@@ -63,31 +50,67 @@ function structuredData(industry: Industry) {
 }
 
 function ExampleLead({ industry }: { industry: Industry }) {
-  const rows: [string, string][] = [
-    ["Concept", industry.example.concept],
-    ["Stage", industry.example.stage],
-    ["Opening", industry.example.opening],
-    ["Owner", "M. Ortega, managing member"],
-    ["Contact", "(415) •••-•••• · m•••@•••.com"],
-  ];
+  const lead = industry.example;
+  const { signal } = lead;
   return (
-    <figure className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <figcaption className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <span className="text-xs font-semibold text-slate-900">Example lead</span>
-        <span className="text-[11px] text-slate-400">Illustrative</span>
-      </figcaption>
-      <dl className="divide-y divide-slate-100">
-        {rows.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-[4.5rem_1fr] gap-3 py-2 text-sm">
-            <dt className="text-xs leading-5 text-slate-500">{label}</dt>
-            <dd className="text-slate-800">{value}</dd>
+    <figure className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Example lead</p>
+          <h2 className="mt-1 text-lg font-semibold text-slate-900">{lead.name}</h2>
+          <p className="text-sm text-slate-500">{lead.address}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+          {lead.opening}
+        </span>
+      </div>
+
+      <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+            <FileText size={13} aria-hidden />
+            {signal.kind}
+            <span className="font-normal text-slate-400">· {signal.source}</span>
+          </span>
+          <span className="shrink-0">{signal.date}</span>
+        </div>
+        <p className="mt-2 text-sm font-medium text-slate-900">{signal.title}</p>
+        <dl className="mt-2 space-y-1">
+          {signal.lines.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-[5.5rem_1fr] gap-3 text-xs">
+              <dt className="text-slate-400">{label}</dt>
+              <dd className="text-slate-700">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3">
+        {lead.fields.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-[11px] text-slate-400">{label}</dt>
+            <dd className="text-sm text-slate-800">{value}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs leading-relaxed text-emerald-900">
-        <span className="font-semibold">Why now: </span>
-        {industry.example.whyNow}
-      </p>
+
+      <div className="mt-auto pt-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-4 text-sm text-slate-700">
+          <span className="inline-flex items-center gap-1.5">
+            <UserRound size={14} className="text-slate-400" aria-hidden />
+            <span className="font-medium text-slate-900">{lead.owner.name}</span>
+            <span className="text-slate-500">{lead.owner.role}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Phone size={14} className="text-slate-400" aria-hidden />
+            {lead.phone}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Mail size={14} className="text-slate-400" aria-hidden />
+            {lead.email}
+          </span>
+        </div>
+      </div>
     </figure>
   );
 }
@@ -95,52 +118,34 @@ function ExampleLead({ industry }: { industry: Industry }) {
 function Timeline({ industry }: { industry: Industry }) {
   const { timeline, engageAt } = industry;
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 md:col-span-2">
-      <h2 className="mb-4 text-sm font-semibold text-slate-900">When to reach out</h2>
-      <ol className="flex items-start">
+    <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6">
+      <h2 className="text-sm font-semibold text-slate-900">When to reach out</h2>
+      <ol className="relative mt-4 flex flex-1 flex-col justify-between before:absolute before:bottom-5 before:left-[17px] before:top-5 before:w-px before:bg-slate-200">
         {timeline.map((step, index) => {
           const active = index === engageAt;
           return (
-            <li key={step.stage} className="flex flex-1 flex-col items-center">
-              <span
-                className={`mb-2 text-center text-[10px] leading-tight sm:text-xs ${
-                  active ? "font-semibold text-emerald-700" : "text-slate-600"
-                }`}
-              >
+            <li
+              key={step.stage}
+              className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 ${active ? "bg-emerald-50" : ""}`}
+            >
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                {active && (
+                  <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:animate-none" />
+                )}
+                <span
+                  className={`relative h-2.5 w-2.5 rounded-full ${
+                    active ? "bg-emerald-500" : index < engageAt ? "bg-emerald-300" : "bg-slate-300"
+                  }`}
+                />
+              </span>
+              <span className={`flex-1 text-sm ${active ? "font-semibold text-emerald-800" : "text-slate-700"}`}>
                 {step.stage}
               </span>
-              <div className="flex w-full items-center" aria-hidden>
-                <div
-                  className={`h-0.5 flex-1 ${
-                    index === 0 ? "bg-transparent" : index <= engageAt ? "bg-emerald-400" : "bg-slate-200"
-                  }`}
-                />
-                <div className="relative shrink-0">
-                  {active && (
-                    <div className="absolute inset-0 h-2.5 w-2.5 animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:animate-none" />
-                  )}
-                  <div
-                    className={`relative h-2.5 w-2.5 rounded-full ${
-                      active ? "bg-emerald-500" : index < engageAt ? "bg-emerald-400" : "bg-slate-300"
-                    }`}
-                  />
-                </div>
-                <div
-                  className={`h-0.5 flex-1 ${
-                    index === timeline.length - 1
-                      ? "bg-transparent"
-                      : index < engageAt
-                        ? "bg-emerald-400"
-                        : "bg-slate-200"
-                  }`}
-                />
-              </div>
-              <span className="mt-1 text-center text-[10px] text-slate-400 sm:text-xs">{step.timing}</span>
+              <span className={`text-xs ${active ? "text-emerald-700" : "text-slate-400"}`}>{step.timing}</span>
             </li>
           );
         })}
       </ol>
-      <p className="mt-3 text-right text-[10px] text-slate-400">Typical timing. It varies by city.</p>
     </div>
   );
 }
@@ -159,82 +164,75 @@ export default function IndustryPage({
       <JsonLd data={structuredData(industry)} />
       <IndustryHeader />
 
-      <main className="flex-1 px-4 pb-10 pt-24 sm:px-6">
-        <div className="mx-auto max-w-5xl space-y-4">
-          {/* Hero */}
-          <section className="grid items-center gap-8 pb-4 lg:grid-cols-5">
+      <main className="flex-1 px-4 pb-16 pt-28 sm:px-6">
+        {/* Hero */}
+        <section className="mx-auto max-w-3xl text-center">
+          <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
+            <ol className="flex items-center justify-center gap-1.5">
+              <li><Link href="/" className="hover:text-slate-900">Home</Link></li>
+              <li aria-hidden>/</li>
+              <li><Link href="/industry" className="hover:text-slate-900">Industries</Link></li>
+              <li aria-hidden>/</li>
+              <li aria-current="page" className="text-slate-700">{industry.label}</li>
+            </ol>
+          </nav>
+          <p className="mt-5 inline-flex items-center gap-2 text-xs">
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-medium text-emerald-700">
+              {industry.window.label}
+            </span>
+            <span className="text-slate-500">{industry.window.timing}</span>
+          </p>
+          <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-[2.75rem]">
+            {industry.h1}
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600">{industry.lede}</p>
+
+          <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            {VALUE_POINTS.map((point) => (
+              <li key={point} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden />
+                {point}
+              </li>
+            ))}
+          </ul>
+
+          <div className="mx-auto mt-8 max-w-xl text-left">
+            <LeadCaptureForm industry={industry.slug} placement="hero" />
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
+            <a
+              href={CALENDLY_DEMO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
+            >
+              Or book a demo
+              <ArrowRight size={14} aria-hidden />
+            </a>
+            {shouldShowProof(proof) && (
+              <span className="text-xs text-slate-500">
+                {numberFormat.format(proof.reps)} reps · {numberFormat.format(proof.conversations)} restaurants
+                contacted · {numberFormat.format(proof.won)} deals won
+              </span>
+            )}
+          </div>
+        </section>
+
+        <div className="mx-auto mt-14 max-w-5xl space-y-6">
+          {/* Example lead + timing */}
+          <section className="grid gap-6 lg:grid-cols-5">
             <div className="lg:col-span-3">
-              <nav aria-label="Breadcrumb" className="mb-3 text-xs text-slate-500">
-                <ol className="flex items-center gap-1.5">
-                  <li><Link href="/" className="hover:text-slate-900">Home</Link></li>
-                  <li aria-hidden>/</li>
-                  <li><Link href="/industry" className="hover:text-slate-900">Industries</Link></li>
-                  <li aria-hidden>/</li>
-                  <li aria-current="page" className="text-slate-700">{industry.label}</li>
-                </ol>
-              </nav>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                  {industry.window.label}
-                </span>
-                <span className="text-xs text-slate-500">{industry.window.timing}</span>
-              </div>
-              <h1 className="text-2xl font-bold leading-snug text-slate-900 sm:text-3xl lg:text-4xl">
-                {industry.h1}
-              </h1>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">{industry.lede}</p>
-
-              <ul className="mt-4 space-y-1.5">
-                {VALUE_POINTS.map((point) => (
-                  <li key={point.title} className="flex gap-2 text-sm">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-hidden />
-                    <span className="text-slate-600">
-                      <span className="font-semibold text-slate-900">{point.title}.</span> {point.body}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-5 max-w-xl">
-                <LeadCaptureForm industry={industry.slug} placement="hero" />
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <a
-                  href={CALENDLY_DEMO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
-                >
-                  Or book a demo
-                  <ArrowRight size={14} aria-hidden />
-                </a>
-                {shouldShowProof(proof) && (
-                  <span className="text-xs text-slate-500">
-                    {numberFormat.format(proof.reps)} reps · {numberFormat.format(proof.conversations)} restaurants
-                    contacted · {numberFormat.format(proof.won)} deals won
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="lg:col-span-2">
               <ExampleLead industry={industry} />
             </div>
-          </section>
-
-          {/* Timeline + why early wins */}
-          <section className="grid gap-4 md:grid-cols-3">
-            <Timeline industry={industry} />
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-5">
-              <h2 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Why early wins</h2>
-              <p className="text-sm leading-relaxed text-slate-700">{industry.insight}</p>
+            <div className="lg:col-span-2">
+              <Timeline industry={industry} />
             </div>
           </section>
 
           {testimonial && (
-            <figure className="rounded-xl border border-slate-200 p-5">
-              <blockquote className="text-sm leading-relaxed text-slate-800">&ldquo;{testimonial.quote}&rdquo;</blockquote>
-              <figcaption className="mt-2 text-xs text-slate-500">
+            <figure className="rounded-xl border border-slate-200 p-6 text-center">
+              <blockquote className="text-base leading-relaxed text-slate-800">&ldquo;{testimonial.quote}&rdquo;</blockquote>
+              <figcaption className="mt-3 text-sm text-slate-500">
                 <span className="font-semibold text-slate-900">{testimonial.name}</span>, {testimonial.role},{" "}
                 {testimonial.company}
               </figcaption>
@@ -242,11 +240,14 @@ export default function IndustryPage({
           )}
 
           {/* FAQ */}
-          <section className="rounded-xl border border-slate-200 p-5">
-            <h2 className="mb-1 text-xs font-semibold text-slate-900">FAQ</h2>
-            <div className="grid gap-x-8 md:grid-cols-2">
+          <section className="rounded-xl border border-slate-200 p-6">
+            <h2 className="text-sm font-semibold text-slate-900">FAQ</h2>
+            <div className="mt-2 grid gap-x-10 md:grid-cols-2">
               {industry.faqs.map((faq) => (
-                <details key={faq.question} className="group border-b border-slate-100 py-2.5">
+                <details
+                  key={faq.question}
+                  className="group border-t border-slate-100 py-3 first:border-t-0 md:[&:nth-child(2)]:border-t-0"
+                >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                     <h3 className="text-sm font-medium text-slate-700">{faq.question}</h3>
                     <ChevronDown
@@ -255,7 +256,7 @@ export default function IndustryPage({
                       aria-hidden
                     />
                   </summary>
-                  <p className="mt-1.5 text-sm leading-relaxed text-slate-500">{faq.answer}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500">{faq.answer}</p>
                 </details>
               ))}
             </div>

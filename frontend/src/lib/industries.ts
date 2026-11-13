@@ -38,9 +38,25 @@ export interface Industry {
   /** Index into timeline of the best stage to reach out. */
   engageAt: number;
   signals: IndustrySignal[];
-  example: { concept: string; stage: string; opening: string; whyNow: string };
-  /** Why an early win is worth more: account lifetime, not price. */
-  insight: string;
+  /** Made-up but realistic lead. Contact details are masked on the page. */
+  example: {
+    name: string;
+    address: string;
+    opening: string;
+    /** Fields this vendor category cares about most. */
+    fields: [string, string][];
+    owner: { name: string; role: string };
+    phone: string;
+    email: string;
+    /** The record that makes this lead worth a call now. */
+    signal: {
+      kind: string;
+      source: string;
+      date: string;
+      title: string;
+      lines: [string, string][];
+    };
+  };
   faqs: IndustryFaq[];
 }
 
@@ -54,6 +70,16 @@ const SHARED_FAQS: IndustryFaq[] = [
     question: "How is this different from a bought lead list?",
     answer:
       "Lead lists are built once and age fast. OpeningSignal checks sources every day and updates each lead as new filings appear, so you see the opening stage and the evidence behind it, not just a name and address.",
+  },
+  {
+    question: "Does OpeningSignal work with Salesforce and HubSpot?",
+    answer:
+      "Yes. You can push leads to Salesforce or HubSpot and track each one through contacted, meeting set, won or lost in OpeningSignal.",
+  },
+  {
+    question: "Which markets do you cover?",
+    answer:
+      "We cover a growing list of US metros. The coverage page lists each market and how many open leads it has right now.",
   },
 ];
 
@@ -85,13 +111,26 @@ const INDUSTRY_RECORDS: Industry[] = [
       { name: "Press and social", detail: "Coming-soon posts and local news that confirm timing." },
     ],
     example: {
-      concept: "Full-service Thai, 2,400 sq ft",
-      stage: "Tenant improvement permit issued",
-      opening: "Est. 10-14 weeks",
-      whyNow: "Buildout is active and no POS is listed on the permit or website.",
+      name: "Baan Suan Thai Kitchen",
+      address: "1847 Divisadero St, San Francisco, CA",
+      opening: "Est. late January",
+      fields: [
+        ["Service", "Full service, 68 seats"],
+        ["Bar", "Type 41 beer & wine, pending"],
+        ["POS listed", "None on permit or website"],
+        ["Prior tenant", "Café, closed 2025"],
+      ],
+      owner: { name: "Nok Phanit", role: "Managing member" },
+      phone: "(415) 902-••••",
+      email: "n•••@baansuanthai.com",
+      signal: {
+        kind: "Building permit",
+        source: "sf.gov · DBI",
+        date: "Issued Nov 3, 2026",
+        title: "Tenant improvement: full-service restaurant with bar",
+        lines: [["Permit", "202611038842"], ["Scope", "Interior remodel, new bar, 2,400 sq ft"], ["Status", "Issued"]],
+      },
     },
-    insight:
-      "A restaurant keeps its POS for years and adds payments, terminals and add-ons as it grows. The rep who demos during buildout wins the account for its life.",
     faqs: [
       {
         question: "When do restaurants choose a POS system?",
@@ -102,11 +141,6 @@ const INDUSTRY_RECORDS: Industry[] = [
         question: "Can I see who the owner is?",
         answer:
           "Often, yes. We pull owner and manager names from business registrations, permits and licenses, and add a phone or email when a public source lists one. Coverage varies by city and record type.",
-      },
-      {
-        question: "Does OpeningSignal work with Salesforce and HubSpot?",
-        answer:
-          "Yes. You can push leads to Salesforce or HubSpot and track each one through contacted, meeting set, won or lost in OpeningSignal.",
       },
       ...SHARED_FAQS,
     ],
@@ -137,13 +171,26 @@ const INDUSTRY_RECORDS: Industry[] = [
       { name: "Multi-unit operators", detail: "Known groups opening another location." },
     ],
     example: {
-      concept: "Fast-casual Mediterranean, second location",
-      stage: "Health plan check submitted",
-      opening: "Est. 8-12 weeks",
-      whyNow: "Menu is being finalized and the operator already runs one store.",
+      name: "Osteria Fina",
+      address: "412 E 4th St, Long Beach, CA",
+      opening: "Est. February",
+      fields: [
+        ["Cuisine", "Coastal Italian, house pasta"],
+        ["Seats", "84 plus a 20-seat patio"],
+        ["Executive chef", "Daniel Reyes"],
+        ["Menu", "Not published yet"],
+      ],
+      owner: { name: "Carla Benedetti", role: "Owner" },
+      phone: "(562) 437-••••",
+      email: "c•••@osteriafina.com",
+      signal: {
+        kind: "Health plan check",
+        source: "Long Beach Health Dept.",
+        date: "Approved Oct 29, 2026",
+        title: "Food facility plan review: full-service restaurant",
+        lines: [["Plan", "PR-26-0412"], ["Kitchen", "Walk-in cooler, 8-burner range, pasta station"], ["Status", "Approved"]],
+      },
     },
-    insight:
-      "A new restaurant orders every week for as long as it is open. The distributor whose products are on the opening menu keeps the account.",
     faqs: [
       {
         question: "When do new restaurants choose their food suppliers?",
@@ -185,13 +232,26 @@ const INDUSTRY_RECORDS: Industry[] = [
       { name: "Business registrations", detail: "New owners behind the build." },
     ],
     example: {
-      concept: "Pizzeria with bar, new construction",
-      stage: "Hood and TI permits filed",
-      opening: "Est. 4-5 months",
-      whyNow: "Kitchen plans are in review. The equipment list is not final.",
+      name: "Forno Rosso Pizzeria",
+      address: "3150 S Bristol St, Costa Mesa, CA",
+      opening: "Est. April",
+      fields: [
+        ["Kitchen", "1,100 sq ft, wood-fired oven"],
+        ["Building", "New construction pad"],
+        ["Contractor", "Halvorsen Builders"],
+        ["Size", "3,200 sq ft, 96 seats"],
+      ],
+      owner: { name: "Marco Ferrante", role: "Managing member" },
+      phone: "(714) 668-••••",
+      email: "m•••@fornorossopizza.com",
+      signal: {
+        kind: "Building permit",
+        source: "Costa Mesa Building Division",
+        date: "Filed Oct 14, 2026",
+        title: "Type I hood and grease interceptor",
+        lines: [["Permit", "BC26-01187"], ["Scope", "Hood, 1,500 gal interceptor, gas line"], ["Status", "In plan review"]],
+      },
     },
-    insight:
-      "The first equipment package is the largest order a restaurant makes. The dealer who wins it also gets the service, parts and replacement work after.",
     faqs: [
       {
         question: "How early do you see building permits?",
@@ -232,13 +292,26 @@ const INDUSTRY_RECORDS: Industry[] = [
       { name: "Building permits", detail: "The earliest signal, for pre-launch bundles." },
     ],
     example: {
-      concept: "Counter-service ramen, 1,200 sq ft",
-      stage: "Opened 6 weeks ago",
-      opening: "Opened",
-      whyNow: "No online ordering link on the website or Instagram yet.",
+      name: "Menya Kotetsu",
+      address: "2140 Shattuck Ave, Berkeley, CA",
+      opening: "Opened Sep 30",
+      fields: [
+        ["Format", "Counter service, 32 seats"],
+        ["Cuisine", "Tonkotsu ramen and tsukemen"],
+        ["Opened", "Sep 30, 2026"],
+        ["Hours", "Lunch and dinner, 7 days"],
+      ],
+      owner: { name: "Kenji Watanabe", role: "Owner" },
+      phone: "(510) 845-••••",
+      email: "k•••@menyakotetsu.com",
+      signal: {
+        kind: "Website check",
+        source: "menyakotetsu.com",
+        date: "Checked Nov 12, 2026",
+        title: "No online ordering link found",
+        lines: [["Website", "Menu and hours only"], ["Instagram", "\"Now open! Dine-in 11–9\" · Sep 30"], ["Delivery apps", "Not listed"]],
+      },
     },
-    insight:
-      "An ordering platform earns on every order for the life of the restaurant. Reach the owner while the channel plan is still open.",
     faqs: [
       {
         question: "When do new restaurants add online ordering?",
@@ -280,13 +353,26 @@ const INDUSTRY_RECORDS: Industry[] = [
       { name: "Press and social", detail: "Bar manager hires and opening announcements." },
     ],
     example: {
-      concept: "Neighborhood wine bar, 40 seats",
-      stage: "On-sale beer and wine license filed",
-      opening: "Est. 3-4 months",
-      whyNow: "License is pending and the wine list has not been announced.",
+      name: "The Lantern Room",
+      address: "2209 E 4th St, Long Beach, CA",
+      opening: "Est. March",
+      fields: [
+        ["Kitchen", "Small plates, no fryer"],
+        ["Patio", "16 seats"],
+        ["Concept", "Wine bar, 40 seats"],
+        ["Draft lines", "8 planned"],
+      ],
+      owner: { name: "Jess Molina", role: "Owner and wine director" },
+      phone: "(562) 591-••••",
+      email: "j•••@thelanternroomlb.com",
+      signal: {
+        kind: "Liquor license",
+        source: "California ABC",
+        date: "Filed Sep 22, 2026",
+        title: "Type 41 · On-sale beer and wine, eating place",
+        lines: [["License", "2026-0841173"], ["Applicant", "Lantern Room LLC"], ["Status", "Pending"]],
+      },
     },
-    insight:
-      "A spot on the opening list can last for years. Venues build the list once, before they open, and rarely start over.",
     faqs: [
       {
         question: "Which liquor license types do you track?",
@@ -328,13 +414,26 @@ const INDUSTRY_RECORDS: Industry[] = [
       { name: "Multi-unit operators", detail: "Groups adding locations to an existing payroll." },
     ],
     example: {
-      concept: "Full-service steakhouse with bar",
-      stage: "Buildout, hiring posts live",
-      opening: "Est. 6-8 weeks",
-      whyNow: "Hiring has started and the owner's entity is two months old.",
+      name: "Ember & Oak",
+      address: "455 S Lake Ave, Pasadena, CA",
+      opening: "Est. mid-January",
+      fields: [
+        ["Service", "Steakhouse, full bar, 140 seats"],
+        ["Size", "6,800 sq ft"],
+        ["Entity", "Ember & Oak Hospitality LLC"],
+        ["Formed", "Aug 2026"],
+      ],
+      owner: { name: "Daniel Kessler", role: "Managing member" },
+      phone: "(626) 793-••••",
+      email: "d•••@emberandoak.com",
+      signal: {
+        kind: "Job posts",
+        source: "culinaryagents.com",
+        date: "Posted Nov 4, 2026",
+        title: "Ember & Oak is hiring for its opening team",
+        lines: [["Roles", "Line cook, sous chef, server, host, bartender"], ["Openings", "6 posts"], ["Note", "\"Opening January 2027\""]],
+      },
     },
-    insight:
-      "Restaurants seldom switch payroll after the first pay run. The provider set up before hiring keeps the account as the team grows.",
     faqs: [
       {
         question: "How early can I reach a new restaurant about payroll?",
@@ -376,13 +475,26 @@ const INDUSTRY_RECORDS: Industry[] = [
       { name: "Pre-opening permits", detail: "Build a list now and contact it after launch." },
     ],
     example: {
-      concept: "Fast-casual poke, third location",
-      stage: "Opened 10 weeks ago",
-      opening: "Opened",
-      whyNow: "No loyalty program or gift cards on the website.",
+      name: "Poke Haus",
+      address: "7720 Girard Ave, La Jolla, CA",
+      opening: "Opened Aug 30",
+      fields: [
+        ["Format", "Fast casual, 24 seats"],
+        ["Cuisine", "Hawaiian poke bowls"],
+        ["Operator", "Haus Hospitality Group"],
+        ["Opened", "Aug 30, 2026"],
+      ],
+      owner: { name: "Kai Nakamura", role: "Founder" },
+      phone: "(858) 454-••••",
+      email: "k•••@pokehaus.co",
+      signal: {
+        kind: "Website check",
+        source: "pokehaus.co",
+        date: "Checked Nov 12, 2026",
+        title: "No loyalty program or gift cards",
+        lines: [["Locations", "3, newest opened Aug 30"], ["Online", "Menu and ordering only"], ["Rewards", "None found"]],
+      },
     },
-    insight:
-      "A program launched early grows with the guest list. Once guests sign up, owners rarely move them to another platform.",
     faqs: [
       {
         question: "When do restaurants add loyalty programs or gift cards?",
