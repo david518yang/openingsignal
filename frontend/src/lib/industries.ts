@@ -232,7 +232,7 @@ const INDUSTRY_RECORDS: Industry[] = [
   },
   {
     slug: "online-ordering",
-    label: "Online Ordering & Delivery",
+    label: "Online Ordering",
     audience: "online ordering and delivery platforms",
     metaTitle: "Restaurant Leads for Online Ordering & Delivery Platforms | OpeningSignal",
     metaDescription:

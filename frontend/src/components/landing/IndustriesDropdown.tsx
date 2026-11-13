@@ -67,7 +67,7 @@ export default function IndustriesDropdown({
           className={
             inline
               ? "mt-3"
-              : "absolute left-1/2 top-full z-50 w-[38rem] -translate-x-1/2 pt-3"
+              : "absolute left-1/2 top-full z-50 w-[44rem] -translate-x-1/2 pt-3"
           }
         >
           <div
@@ -106,7 +106,7 @@ export default function IndustriesDropdown({
                     className={
                       inline
                         ? "leading-tight"
-                        : "mt-2 flex min-h-[2.5rem] items-start text-[13px] font-medium leading-5 text-slate-700 group-hover:text-slate-900"
+                        : "mt-2.5 whitespace-nowrap text-[13px] font-medium leading-5 text-slate-700 group-hover:text-slate-900"
                     }
                   >
                     {industry.label}
