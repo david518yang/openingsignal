@@ -29,7 +29,7 @@ const structuredData = {
 
 export default function IndustryHubPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#f6f1e9] text-slate-900">
       <JsonLd data={structuredData} />
       <IndustryHeader />
       <main className="flex-1 px-4 pb-16 pt-28 sm:px-6">

@@ -118,13 +118,13 @@ export default function IndustryPage({
   const testimonial = testimonialsFor(industry.slug)[0];
 
   return (
-    <div className="flex min-h-screen flex-col bg-white">
+    <div className="flex min-h-screen flex-col bg-[#f6f1e9]">
       <JsonLd data={structuredData(industry)} />
       <IndustryHeader />
 
       <main className="flex-1 px-4 pb-16 pt-24 sm:px-6 lg:px-8">
         {/* Core: one container, text left, lead right, fits one viewport on desktop */}
-        <section className="mx-auto grid max-w-7xl items-center gap-10 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:px-12 lg:py-10">
+        <section className="mx-auto grid max-w-7xl items-center gap-10 py-6 sm:px-6 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:px-12">
           <div>
             <div>
               {PHOTOS[industry.slug] && (
@@ -174,7 +174,7 @@ export default function IndustryPage({
 
         <div className="mx-auto mt-6 max-w-7xl space-y-6">
           {testimonial && (
-            <figure className="rounded-3xl border border-slate-200 p-8">
+            <figure className="rounded-3xl border border-black/10 bg-white/60 p-8">
               <blockquote className="text-base leading-relaxed text-slate-800">&ldquo;{testimonial.quote}&rdquo;</blockquote>
               <figcaption className="mt-3 text-sm text-slate-500">
                 <span className="font-semibold text-slate-900">{testimonial.name}</span>, {testimonial.role},{" "}
@@ -184,7 +184,7 @@ export default function IndustryPage({
           )}
 
           {/* FAQ */}
-          <section className="rounded-3xl border border-slate-200 p-6 sm:p-10 lg:px-12">
+          <section className="rounded-3xl border border-black/10 bg-white/60 p-6 sm:p-10 lg:px-12">
             <h2 className="text-sm font-semibold text-slate-900">FAQ</h2>
             <div className="mt-3 grid gap-x-14 md:grid-cols-2">
               {industry.faqs.map((faq) => (
