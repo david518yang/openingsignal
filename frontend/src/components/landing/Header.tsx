@@ -170,7 +170,7 @@ export default function Header({
               <SheetDescription>Browse OpeningSignal pages</SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-4">
-              <IndustriesDropdown />
+              <IndustriesDropdown variant="inline" onNavigate={() => setMobileMenuOpen(false)} />
               <Link
                 href="/coverage"
                 className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"

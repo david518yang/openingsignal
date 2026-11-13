@@ -1,16 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { INDUSTRIES, industryPath } from "@/lib/industries";
 
-const industries = [
-  { label: "Point of Sale", route: "/industry/point-of-sale" },
-  { label: "Food Distribution", route: "/industry/food-distributors" },
-  { label: "Equipment & Supplies", route: "/industry/equipment" },
-  { label: "Online Ordering", route: "/industry/online-ordering" },
-  { label: "Alcohol Distribution", route: "/industry/alcohol-distribution" },
-  { label: "Payroll", route: "/industry/payroll" },
-  { label: "Loyalty", route: "/industry/loyalty" },
-];
+const industries = INDUSTRIES.map((industry) => ({
+  label: industry.label,
+  route: industryPath(industry.slug),
+}));
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -28,7 +24,7 @@ export default function Footer() {
               OpeningSignal
             </Link>
             <p className="text-xs text-slate-500">
-              Early restaurant leads for sales teams
+              Pre-open leads for sales teams
             </p>
           </div>
 
