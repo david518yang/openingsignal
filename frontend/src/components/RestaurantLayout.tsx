@@ -4,7 +4,7 @@ import { contactQuality } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
-import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
+import { compareOfficialFilings, isFiledWithinDays, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { isResidentialLead } from "../lib/residential-zoning";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
 import { PipelineStage } from "@/types/pipeline";
@@ -211,7 +211,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   const usesOfficialFilingSort =
     isOfficialFilingSort(sortBy);
-  const serverSort = usesOfficialFilingSort ? "recently_updated" : undefined;
+  // "Added this week" also asks the server for newest-filing-first rows, so
+  // this week's filings arrive in the first pages with their filing dates.
+  const serverSort =
+    usesOfficialFilingSort || sortBy === "added_this_week" ? "recently_updated" : undefined;
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
 
@@ -1336,8 +1339,6 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     }
   };
 
-  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
   // Helper to get created_at timestamp for sorting
   const getCreatedTimestamp = (restaurant: Restaurant): number => {
     if (!restaurant.created_at) return 0;
@@ -1402,8 +1403,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     // Apply quick filters - Primary
     if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
-    // "Added this week": leads created in the last 7 days, best leads first.
-    if (sortBy === "added_this_week" && getCreatedTimestamp(restaurant) < Date.now() - WEEK_MS) return false;
+    // "Added this week": latest official filing dated in the last 7 days.
+    if (sortBy === "added_this_week" && !isFiledWithinDays(restaurant.latest_official_filing_date, 7)) return false;
     if (quickFilters.notOpenYet) {
       // Same pill as the list card: pre_open, opening_soon, emerging, unsure.
       if (!matchesNotOpenQuickFilter(restaurant)) {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   compareOfficialFilings,
+  isFiledWithinDays,
   isOfficialFilingSort,
   officialFilingLabel,
 } from "@/lib/official-filing-sort";
@@ -31,4 +32,14 @@ test("Recently Updated is the official filing sort; Latest permit date remains a
   assert.equal(isOfficialFilingSort("recently_updated"), true);
   assert.equal(isOfficialFilingSort("latest_permit_date"), true);
   assert.equal(isOfficialFilingSort("lead_priority"), false);
+});
+
+test("Added this week keeps filings dated in the last 7 days only", () => {
+  const now = Date.parse("2026-11-13T15:00:00Z");
+  assert.equal(isFiledWithinDays("2026-11-13", 7, now), true);
+  assert.equal(isFiledWithinDays("2026-11-06", 7, now), true);
+  assert.equal(isFiledWithinDays("2026-11-05", 7, now), false);
+  assert.equal(isFiledWithinDays("2026-11-14", 7, now), false);
+  assert.equal(isFiledWithinDays(null, 7, now), false);
+  assert.equal(isFiledWithinDays("invalid", 7, now), false);
 });
