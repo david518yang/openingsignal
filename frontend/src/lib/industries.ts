@@ -42,7 +42,9 @@ export interface Industry {
   example: {
     name: string;
     address: string;
+    /** Month and year: estimated opening, or the open date when `opened`. */
     opening: string;
+    opened?: boolean;
     /** Fields this vendor category cares about most. */
     fields: [string, string][];
     owner: string;
@@ -113,7 +115,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     example: {
       name: "Baan Suan Thai Kitchen",
       address: "1847 Divisadero St, San Francisco, CA",
-      opening: "Est. late January",
+      opening: "Jan 2027",
       fields: [
         ["Service", "Full service, 68 seats"],
         ["Bar", "Type 41 beer & wine, pending"],
@@ -173,7 +175,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     example: {
       name: "Osteria Fina",
       address: "412 E 4th St, Long Beach, CA",
-      opening: "Est. February",
+      opening: "Feb 2027",
       fields: [
         ["Cuisine", "Coastal Italian, house pasta"],
         ["Seats", "84 plus a 20-seat patio"],
@@ -234,7 +236,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     example: {
       name: "Forno Rosso Pizzeria",
       address: "3150 S Bristol St, Costa Mesa, CA",
-      opening: "Est. April",
+      opening: "Apr 2027",
       fields: [
         ["Kitchen", "1,100 sq ft, wood-fired oven"],
         ["Building", "New construction pad"],
@@ -294,7 +296,8 @@ const INDUSTRY_RECORDS: Industry[] = [
     example: {
       name: "Menya Kotetsu",
       address: "2140 Shattuck Ave, Berkeley, CA",
-      opening: "Opened Sep 30",
+      opening: "Sep 2026",
+      opened: true,
       fields: [
         ["Format", "Counter service, 32 seats"],
         ["Cuisine", "Tonkotsu ramen and tsukemen"],
@@ -355,7 +358,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     example: {
       name: "The Lantern Room",
       address: "2209 E 4th St, Long Beach, CA",
-      opening: "Est. March",
+      opening: "Mar 2027",
       fields: [
         ["Kitchen", "Small plates, no fryer"],
         ["Patio", "16 seats"],
@@ -416,7 +419,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     example: {
       name: "Ember & Oak",
       address: "455 S Lake Ave, Pasadena, CA",
-      opening: "Est. mid-January",
+      opening: "Jan 2027",
       fields: [
         ["Service", "Steakhouse, full bar, 140 seats"],
         ["Size", "6,800 sq ft"],
@@ -477,7 +480,8 @@ const INDUSTRY_RECORDS: Industry[] = [
     example: {
       name: "Poke Haus",
       address: "7720 Girard Ave, La Jolla, CA",
-      opening: "Opened Aug 30",
+      opening: "Aug 2026",
+      opened: true,
       fields: [
         ["Format", "Fast casual, 24 seats"],
         ["Cuisine", "Hawaiian poke bowls"],
