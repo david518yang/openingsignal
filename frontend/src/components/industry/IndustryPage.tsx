@@ -138,13 +138,13 @@ export default function IndustryPage({
                   height={PHOTOS[industry.slug].height}
                   priority
                   sizes="320px"
-                  className="mb-7 h-36 w-auto rounded-2xl sm:h-40"
+                  className="mb-6 h-32 w-auto rounded-2xl sm:h-36"
                 />
               )}
               <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
                 {industry.h1}
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">{industry.lede}</p>
+              <p className="mt-3 max-w-md text-base leading-relaxed text-slate-600">{industry.lede}</p>
 
               <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
                 {VALUE_POINTS.map((point) => (
@@ -155,7 +155,7 @@ export default function IndustryPage({
                 ))}
               </ul>
 
-              <div className="mt-7 max-w-xl">
+              <div className="mt-6 max-w-xl">
                 <LeadCaptureForm industry={industry.slug} placement="hero" />
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

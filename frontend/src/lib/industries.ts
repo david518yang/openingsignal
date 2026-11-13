@@ -97,7 +97,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "Find restaurants in your territory during buildout, before they pick a POS. Daily pre-opening leads from permits, filings and liquor licenses.",
     h1: "Pre-open leads for POS sales teams",
-    lede: "Most restaurants choose a POS during buildout, about 6 to 10 weeks before opening. OpeningSignal finds restaurants in your territory from business filings, building permits, health plan checks and liquor applications, so you can start the conversation before a competitor or a bundled processor does.",
+    lede: "Owners pick a POS during buildout. We find them from permits and filings, before a bundled processor does.",
     window: { label: "Best window", timing: "6-10 weeks before opening" },
     timeline: [
       { stage: "Business filed", timing: "~6 months out", note: "LLC or DBA registered. Concept often unclear." },
@@ -158,7 +158,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "Reach new restaurants while the chef is still building the menu and choosing suppliers. Pre-opening leads from permits and filings, updated daily.",
     h1: "Pre-open leads for food and beverage distributors",
-    lede: "Chefs choose suppliers while they build the menu, usually 2 to 4 months before opening. OpeningSignal finds those restaurants from permits, health plan checks and business filings, so your rep can bring samples to the tasting instead of asking a chef to rewrite a menu after launch.",
+    lede: "Chefs pick suppliers while they build the menu. Reach them in time to bring samples to the tasting.",
     window: { label: "Best window", timing: "2-4 months before opening" },
     timeline: [
       { stage: "Lease signed", timing: "~7 months out", note: "Concept and address are set." },
@@ -217,7 +217,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "Find restaurants during kitchen design, before the equipment package is locked. Leads from building permits and plan checks, updated daily.",
     h1: "Pre-open leads for equipment and supply sales",
-    lede: "The equipment package is set when the kitchen is designed, often 3 to 5 months before opening. OpeningSignal finds restaurants as building permits and health plan checks are filed, so you can reach the owner or designer while hoods, refrigeration and cooking lines are still being specced.",
+    lede: "The equipment package is set during kitchen design. Reach the owner while hoods and lines are still specced.",
     window: { label: "Best window", timing: "3-5 months before opening" },
     timeline: [
       { stage: "Permits filed", timing: "~6 months out", note: "Address and scope of work become public." },
@@ -278,7 +278,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "Reach restaurants before opening and in the first months after. Pre-open and newly open leads for ordering and delivery sales teams.",
     h1: "Pre-open and newly open leads for online ordering platforms",
-    lede: "Many restaurants open without online ordering and add it 1 to 3 months later, once operations settle. OpeningSignal tracks restaurants from first permit through opening, so you can pitch before launch or time your outreach to the weeks after opening when owners look for more sales.",
+    lede: "Many open without online ordering. Reach them before launch or in the first weeks after.",
     window: { label: "Best window", timing: "Pre-opening to 3 months after" },
     timeline: [
       { stage: "Permits filed", timing: "~5 months out", note: "Restaurant is confirmed at an address." },
@@ -338,7 +338,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "See new liquor license applications matched to restaurant and bar openings. Reach venues while they build the drink menu, 2-5 months before opening.",
     h1: "Pre-open leads for alcohol distributors",
-    lede: "A new venue files its liquor license application months before opening and builds its drink menu soon after. OpeningSignal matches license applications to permits and filings at the same address, so beer, wine and spirits reps can reach the owner or bar manager while the list is still open.",
+    lede: "Liquor license applications land months before opening. Reach the owner while the drink list is still open.",
     window: { label: "Best window", timing: "2-5 months before opening" },
     timeline: [
       { stage: "Lease signed", timing: "~7 months out", note: "Concept and address are set." },
@@ -398,7 +398,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "Reach restaurant owners before they start hiring and pick a payroll provider. Pre-opening leads from permits and business filings, updated daily.",
     h1: "Pre-open leads for payroll and HR providers",
-    lede: "New restaurants set up payroll when they start hiring, about 4 to 8 weeks before opening. OpeningSignal finds them earlier, from business filings and building permits, so you can reach the owner before they default to their accountant's pick or a POS bundle.",
+    lede: "Payroll gets set up when hiring starts. Reach the owner before they default to a bundle.",
     window: { label: "Best window", timing: "4-8 weeks before opening" },
     timeline: [
       { stage: "Permits filed", timing: "~5 months out", note: "New business and address confirmed." },
@@ -460,7 +460,7 @@ const INDUSTRY_RECORDS: Industry[] = [
     metaDescription:
       "Find newly opened restaurants when owners start thinking about repeat guests. Opening dates and concept data for loyalty and marketing sales teams.",
     h1: "Newly open leads for loyalty and marketing platforms",
-    lede: "Restaurant owners rarely buy loyalty or marketing tools before opening. They buy 2 to 6 months after, once early traffic levels off and repeat guests matter. OpeningSignal tracks each restaurant through opening, so you can reach it when the need is real.",
+    lede: "Owners buy loyalty tools after opening, once repeat guests matter. Reach them when the need is real.",
     window: { label: "Best window", timing: "2-6 months after opening" },
     timeline: [
       { stage: "Permits filed", timing: "~5 months out", note: "Restaurant is confirmed." },
