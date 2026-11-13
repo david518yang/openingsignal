@@ -74,8 +74,8 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
 
   if (status === "sent") {
     return (
-      <div className="rounded-xl border border-[#d9e4dc] bg-[#f3f8f4] p-4 text-sm text-[#2c3a31]" role="status">
-        <p className="font-semibold text-[#17211c]">Request received.</p>
+      <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-slate-700" role="status">
+        <p className="font-semibold text-slate-900">Request received.</p>
         <p className="mt-1">
           We will email recent leads near {zip} to {email.trim()}. Want to see the map sooner?
         </p>
@@ -107,7 +107,7 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
           placeholder="Work email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          className="h-11 w-full min-w-0 rounded-lg sm:flex-[2] border border-[#d8cfbf] bg-white px-3.5 text-sm text-[#17211c] placeholder:text-[#8a8478] focus:border-[#17211c] focus:outline-none focus:ring-2 focus:ring-[#17211c]/10"
+          className="h-11 w-full min-w-0 rounded-lg sm:flex-[2] border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15"
         />
         <label htmlFor={zipId} className="sr-only">Territory ZIP code</label>
         <input
@@ -118,17 +118,17 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
           placeholder="ZIP code"
           value={zip}
           onChange={(event) => setZip(event.target.value.replace(/\D/g, ""))}
-          className="h-11 w-full min-w-0 rounded-lg sm:flex-1 border border-[#d8cfbf] bg-white px-3.5 text-sm text-[#17211c] placeholder:text-[#8a8478] focus:border-[#17211c] focus:outline-none focus:ring-2 focus:ring-[#17211c]/10 sm:max-w-[9.5rem]"
+          className="h-11 w-full min-w-0 rounded-lg sm:flex-1 border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 sm:max-w-[9.5rem]"
         />
         <button
           type="submit"
           disabled={status === "sending"}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#17211c] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#2a3830] disabled:opacity-60"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-600 disabled:opacity-60"
         >
           {status === "sending" ? "Sending…" : "Get sample leads"}
         </button>
       </div>
-      <p className={`mt-2 text-xs ${error ? "text-red-700" : "text-[#756f63]"}`} aria-live="polite">
+      <p className={`mt-2 text-xs ${error ? "text-red-700" : "text-slate-500"}`} aria-live="polite">
         {error ?? "Free. We reply with real pre-opening leads near your ZIP."}
       </p>
     </form>

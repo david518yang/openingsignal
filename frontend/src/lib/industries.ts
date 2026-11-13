@@ -39,8 +39,8 @@ export interface Industry {
   engageAt: number;
   signals: IndustrySignal[];
   example: { concept: string; stage: string; opening: string; whyNow: string };
-  workflows: { title: string; body: string }[];
-  economics: { label: string; value: string }[];
+  /** Why an early win is worth more: account lifetime, not price. */
+  insight: string;
   faqs: IndustryFaq[];
 }
 
@@ -90,16 +90,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Est. 10-14 weeks",
       whyNow: "Buildout is active and no POS is listed on the permit or website.",
     },
-    workflows: [
-      { title: "Morning territory check", body: "Review new leads in your ZIP codes each day. Sort by opening stage, not by date found." },
-      { title: "Time your first call", body: "Reach out when buildout starts. Follow up when the health plan check clears." },
-      { title: "Push to your CRM", body: "Send leads to Salesforce or HubSpot with the evidence attached, so your notes start with context." },
-    ],
-    economics: [
-      { label: "Typical commission per deal", value: "$400-$1,500+" },
-      { label: "Deals needed to cover a seat", value: "1" },
-      { label: "Prospecting time saved", value: "5-10 hrs/week" },
-    ],
+    insight:
+      "A restaurant keeps its POS for years and adds payments, terminals and add-ons as it grows. The rep who demos during buildout wins the account for its life.",
     faqs: [
       {
         question: "When do restaurants choose a POS system?",
@@ -150,16 +142,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Est. 8-12 weeks",
       whyNow: "Menu is being finalized and the operator already runs one store.",
     },
-    workflows: [
-      { title: "Route-based prospecting", body: "Filter by ZIP and stage to add new kitchens to existing delivery routes." },
-      { title: "Segment by concept", body: "Focus on the cuisines and formats your catalog serves best." },
-      { title: "Hand off to specialists", body: "Share a lead with protein, produce or beverage reps when the menu fits." },
-    ],
-    economics: [
-      { label: "First-year account value", value: "$30-80K" },
-      { label: "Typical gross margin", value: "15-25%" },
-      { label: "Accounts needed to cover a seat", value: "1" },
-    ],
+    insight:
+      "A new restaurant orders every week for as long as it is open. The distributor whose products are on the opening menu keeps the account.",
     faqs: [
       {
         question: "When do new restaurants choose their food suppliers?",
@@ -206,16 +190,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Est. 4-5 months",
       whyNow: "Kitchen plans are in review. The equipment list is not final.",
     },
-    workflows: [
-      { title: "Catch projects at permit", body: "See new kitchen permits within days of filing in your territory." },
-      { title: "Work with designers", body: "Use contractor and designer names to find projects already in your network." },
-      { title: "Plan smallwares follow-up", body: "Return near opening for smallwares, supplies and service contracts." },
-    ],
-    economics: [
-      { label: "Equipment package per opening", value: "$50-200K" },
-      { label: "Typical commission", value: "5-15%" },
-      { label: "Packages needed to cover a seat", value: "1" },
-    ],
+    insight:
+      "The first equipment package is the largest order a restaurant makes. The dealer who wins it also gets the service, parts and replacement work after.",
     faqs: [
       {
         question: "How early do you see building permits?",
@@ -261,16 +237,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Opened",
       whyNow: "No online ordering link on the website or Instagram yet.",
     },
-    workflows: [
-      { title: "Two-touch cadence", body: "Make one pre-launch call and one 60 days after opening." },
-      { title: "Filter for fit", body: "Focus on takeout-friendly formats and concepts without an ordering link." },
-      { title: "Bundle with POS partners", body: "Share early leads with POS partners who sell your integration." },
-    ],
-    economics: [
-      { label: "Opening-stage leads", value: "Pre-open and newly opened" },
-      { label: "Lead refresh", value: "Daily" },
-      { label: "Deals needed to cover a seat", value: "1-2" },
-    ],
+    insight:
+      "An ordering platform earns on every order for the life of the restaurant. Reach the owner while the channel plan is still open.",
     faqs: [
       {
         question: "When do new restaurants add online ordering?",
@@ -317,16 +285,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Est. 3-4 months",
       whyNow: "License is pending and the wine list has not been announced.",
     },
-    workflows: [
-      { title: "Weekly license review", body: "See new applications in your territory, already matched to the venue." },
-      { title: "Bring a tasting", body: "Reach out during menu planning with samples that fit the concept." },
-      { title: "Cover transfers", body: "Treat ownership transfers as new accounts before the new owner resets the list." },
-    ],
-    economics: [
-      { label: "Lead source", value: "License applications" },
-      { label: "License refresh", value: "Daily where published" },
-      { label: "Accounts needed to cover a seat", value: "1" },
-    ],
+    insight:
+      "A spot on the opening list can last for years. Venues build the list once, before they open, and rarely start over.",
     faqs: [
       {
         question: "Which liquor license types do you track?",
@@ -373,16 +333,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Est. 6-8 weeks",
       whyNow: "Hiring has started and the owner's entity is two months old.",
     },
-    workflows: [
-      { title: "Reach owners first", body: "Use officer names from business filings to contact the decision maker." },
-      { title: "Prioritize by headcount", body: "Use service style to find larger teams first." },
-      { title: "Partner with accountants", body: "Share leads with CPA partners who advise new owners." },
-    ],
-    economics: [
-      { label: "Customer lifetime value", value: "$2-10K+" },
-      { label: "Lead refresh", value: "Daily" },
-      { label: "Deals needed to cover a seat", value: "1" },
-    ],
+    insight:
+      "Restaurants seldom switch payroll after the first pay run. The provider set up before hiring keeps the account as the team grows.",
     faqs: [
       {
         question: "How early can I reach a new restaurant about payroll?",
@@ -429,16 +381,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Opened",
       whyNow: "No loyalty program or gift cards on the website.",
     },
-    workflows: [
-      { title: "Build a post-launch list", body: "Save pre-opening leads and contact them 60 days after opening." },
-      { title: "Lead with data", body: "Use concept and format to open with the right program." },
-      { title: "Sell across locations", body: "Find operators opening their second or third unit." },
-    ],
-    economics: [
-      { label: "Customer lifetime value", value: "$1.5-12K+" },
-      { label: "Lead refresh", value: "Daily" },
-      { label: "Deals needed to cover a seat", value: "1-2" },
-    ],
+    insight:
+      "A program launched early grows with the guest list. Once guests sign up, owners rarely move them to another platform.",
     faqs: [
       {
         question: "When do restaurants add loyalty programs or gift cards?",
