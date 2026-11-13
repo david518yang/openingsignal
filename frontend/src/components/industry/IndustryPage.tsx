@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
 import Footer from "@/components/landing/Footer";
 import IndustryHeader from "./IndustryHeader";
@@ -119,22 +118,7 @@ export default function IndustryPage({
         <section className="mx-auto grid max-w-7xl items-center gap-10 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-10 lg:min-h-[calc(100svh-8rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14 lg:p-12">
           <div className="flex h-full flex-col justify-between gap-10">
             <div>
-              <nav aria-label="Breadcrumb" className="text-xs text-slate-500">
-                <ol className="flex items-center gap-1.5">
-                  <li><Link href="/" className="hover:text-slate-900">Home</Link></li>
-                  <li aria-hidden>/</li>
-                  <li><Link href="/industry" className="hover:text-slate-900">Industries</Link></li>
-                  <li aria-hidden>/</li>
-                  <li aria-current="page" className="text-slate-700">{industry.label}</li>
-                </ol>
-              </nav>
-              <p className="mt-6 flex items-center gap-2 text-xs">
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-medium text-emerald-700">
-                  {industry.window.label}
-                </span>
-                <span className="text-slate-500">{industry.window.timing}</span>
-              </p>
-              <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
+              <h1 className="text-3xl font-bold leading-tight tracking-tight text-slate-900 [text-wrap:balance] sm:text-4xl lg:text-[2.6rem]">
                 {industry.h1}
               </h1>
               <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">{industry.lede}</p>
