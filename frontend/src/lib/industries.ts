@@ -45,7 +45,7 @@ export interface Industry {
     /** Month and year: estimated opening, or the open date when `opened`. */
     opening: string;
     opened?: boolean;
-    /** Fields this vendor category cares about most. */
+    /** Facts a filing or permit would show. Keep to what we can back up. */
     fields: [string, string][];
     owner: string;
     phone: string;
@@ -56,7 +56,10 @@ export interface Industry {
       source: string;
       date: string;
       title: string;
+      status: { label: string; tone: "green" | "amber" | "blue" | "red" };
       lines: [string, string][];
+      /** Optional tags, such as the roles in a job post. */
+      chips?: string[];
     };
   };
   faqs: IndustryFaq[];
@@ -90,10 +93,10 @@ const INDUSTRY_RECORDS: Industry[] = [
     slug: "point-of-sale",
     label: "Point of Sale",
     audience: "POS sales teams",
-    metaTitle: "New Restaurant Leads for POS Sales Reps | OpeningSignal",
+    metaTitle: "Pre-Open Leads for POS Sales Teams | OpeningSignal",
     metaDescription:
       "Find restaurants in your territory during buildout, before they pick a POS. Daily pre-opening leads from permits, filings and liquor licenses.",
-    h1: "New restaurant leads for POS sales teams",
+    h1: "Pre-open leads for POS sales teams",
     lede: "Most restaurants choose a POS during buildout, about 6 to 10 weeks before opening. OpeningSignal finds restaurants in your territory from business filings, building permits, health plan checks and liquor applications, so you can start the conversation before a competitor or a bundled processor does.",
     window: { label: "Best window", timing: "6-10 weeks before opening" },
     timeline: [
@@ -117,10 +120,9 @@ const INDUSTRY_RECORDS: Industry[] = [
       address: "1847 Divisadero St, San Francisco, CA",
       opening: "Jan 2027",
       fields: [
-        ["Service", "Full service, 68 seats"],
-        ["Bar", "Type 41 beer & wine, pending"],
-        ["POS listed", "None on permit or website"],
-        ["Prior tenant", "Café, closed 2025"],
+        ["Concept", "Thai, full service"],
+        ["Liquor license", "Type 41, pending"],
+        ["Prior use", "Caf\u00e9"],
       ],
       owner: "Nok Phanit",
       phone: "(415) 902-••••",
@@ -130,7 +132,8 @@ const INDUSTRY_RECORDS: Industry[] = [
         source: "sf.gov · DBI",
         date: "Issued Nov 3, 2026",
         title: "Tenant improvement: full-service restaurant with bar",
-        lines: [["Permit", "202611038842"], ["Scope", "Interior remodel, new bar, 2,400 sq ft"], ["Status", "Issued"]],
+        status: { label: "Issued", tone: "green" },
+        lines: [["Permit", "202611038842"], ["Scope", "Interior remodel, new bar, 2,400 sq ft"]],
       },
     },
     faqs: [
@@ -151,10 +154,10 @@ const INDUSTRY_RECORDS: Industry[] = [
     slug: "food-distributors",
     label: "Food Distribution",
     audience: "food and beverage distributors",
-    metaTitle: "New Restaurant Leads for Food & Beverage Distributors | OpeningSignal",
+    metaTitle: "Pre-Open Leads for Food & Beverage Distributors | OpeningSignal",
     metaDescription:
       "Reach new restaurants while the chef is still building the menu and choosing suppliers. Pre-opening leads from permits and filings, updated daily.",
-    h1: "New restaurant leads for food and beverage distributors",
+    h1: "Pre-open leads for food and beverage distributors",
     lede: "Chefs choose suppliers while they build the menu, usually 2 to 4 months before opening. OpeningSignal finds those restaurants from permits, health plan checks and business filings, so your rep can bring samples to the tasting instead of asking a chef to rewrite a menu after launch.",
     window: { label: "Best window", timing: "2-4 months before opening" },
     timeline: [
@@ -177,10 +180,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       address: "412 E 4th St, Long Beach, CA",
       opening: "Feb 2027",
       fields: [
-        ["Cuisine", "Coastal Italian, house pasta"],
-        ["Seats", "84 plus a 20-seat patio"],
-        ["Executive chef", "Daniel Reyes"],
-        ["Menu", "Not published yet"],
+        ["Concept", "Italian, full service"],
+        ["Facility", "New food facility"],
       ],
       owner: "Carla Benedetti",
       phone: "(562) 437-••••",
@@ -189,8 +190,9 @@ const INDUSTRY_RECORDS: Industry[] = [
         kind: "Health plan check",
         source: "Long Beach Health Dept.",
         date: "Approved Oct 29, 2026",
-        title: "Food facility plan review: full-service restaurant",
-        lines: [["Plan", "PR-26-0412"], ["Kitchen", "Walk-in cooler, 8-burner range, pasta station"], ["Status", "Approved"]],
+        title: "Food facility plan review",
+        status: { label: "Approved", tone: "green" },
+        lines: [["Plan", "PR-26-0412"], ["Type", "Full-service restaurant"]],
       },
     },
     faqs: [
@@ -211,10 +213,10 @@ const INDUSTRY_RECORDS: Industry[] = [
     slug: "equipment",
     label: "Equipment & Supplies",
     audience: "restaurant equipment and supply sales teams",
-    metaTitle: "Restaurant Leads for Equipment & Supply Sales | OpeningSignal",
+    metaTitle: "Pre-Open Leads for Equipment & Supply Sales | OpeningSignal",
     metaDescription:
       "Find restaurants during kitchen design, before the equipment package is locked. Leads from building permits and plan checks, updated daily.",
-    h1: "Restaurant leads for equipment and supply sales",
+    h1: "Pre-open leads for equipment and supply sales",
     lede: "The equipment package is set when the kitchen is designed, often 3 to 5 months before opening. OpeningSignal finds restaurants as building permits and health plan checks are filed, so you can reach the owner or designer while hoods, refrigeration and cooking lines are still being specced.",
     window: { label: "Best window", timing: "3-5 months before opening" },
     timeline: [
@@ -238,10 +240,9 @@ const INDUSTRY_RECORDS: Industry[] = [
       address: "3150 S Bristol St, Costa Mesa, CA",
       opening: "Apr 2027",
       fields: [
-        ["Kitchen", "1,100 sq ft, wood-fired oven"],
-        ["Building", "New construction pad"],
+        ["Concept", "Pizzeria"],
+        ["Project", "New construction"],
         ["Contractor", "Halvorsen Builders"],
-        ["Size", "3,200 sq ft, 96 seats"],
       ],
       owner: "Marco Ferrante",
       phone: "(714) 668-••••",
@@ -251,7 +252,8 @@ const INDUSTRY_RECORDS: Industry[] = [
         source: "Costa Mesa Building Division",
         date: "Filed Oct 14, 2026",
         title: "Type I hood and grease interceptor",
-        lines: [["Permit", "BC26-01187"], ["Scope", "Hood, 1,500 gal interceptor, gas line"], ["Status", "In plan review"]],
+        status: { label: "In plan review", tone: "amber" },
+        lines: [["Permit", "BC26-01187"], ["Scope", "Type I hood, grease interceptor"]],
       },
     },
     faqs: [
@@ -272,10 +274,10 @@ const INDUSTRY_RECORDS: Industry[] = [
     slug: "online-ordering",
     label: "Online Ordering",
     audience: "online ordering and delivery platforms",
-    metaTitle: "Restaurant Leads for Online Ordering & Delivery Platforms | OpeningSignal",
+    metaTitle: "Pre-Open and Newly Open Leads for Online Ordering | OpeningSignal",
     metaDescription:
-      "Reach restaurants before opening and in the first months after. Pre-opening and newly opened restaurant leads for ordering and delivery sales teams.",
-    h1: "Restaurant leads for online ordering and delivery platforms",
+      "Reach restaurants before opening and in the first months after. Pre-open and newly open leads for ordering and delivery sales teams.",
+    h1: "Pre-open and newly open leads for online ordering platforms",
     lede: "Many restaurants open without online ordering and add it 1 to 3 months later, once operations settle. OpeningSignal tracks restaurants from first permit through opening, so you can pitch before launch or time your outreach to the weeks after opening when owners look for more sales.",
     window: { label: "Best window", timing: "Pre-opening to 3 months after" },
     timeline: [
@@ -299,10 +301,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Sep 2026",
       opened: true,
       fields: [
-        ["Format", "Counter service, 32 seats"],
-        ["Cuisine", "Tonkotsu ramen and tsukemen"],
-        ["Neighborhood", "Downtown Berkeley, near campus"],
-        ["Hours", "Lunch and dinner, 7 days"],
+        ["Concept", "Ramen"],
+        ["Service", "Counter service"],
       ],
       owner: "Kenji Watanabe",
       phone: "(510) 845-••••",
@@ -311,8 +311,9 @@ const INDUSTRY_RECORDS: Industry[] = [
         kind: "Website check",
         source: "menyakotetsu.com",
         date: "Checked Nov 12, 2026",
-        title: "No online ordering link found",
-        lines: [["Website", "Menu and hours only"], ["Instagram", "\"Now open! Dine-in 11–9\" · Sep 30"], ["Delivery apps", "Not listed"]],
+        title: "Website, Instagram and delivery apps",
+        status: { label: "No ordering link", tone: "red" },
+        lines: [["Website", "Menu and hours only"], ["Instagram", "\"Now open! Dine-in 11–9\""]],
       },
     },
     faqs: [
@@ -333,10 +334,10 @@ const INDUSTRY_RECORDS: Industry[] = [
     slug: "alcohol-distribution",
     label: "Alcohol Distribution",
     audience: "beer, wine and spirits distributors",
-    metaTitle: "New Restaurant & Bar Leads for Alcohol Distributors | OpeningSignal",
+    metaTitle: "Pre-Open Leads for Alcohol Distributors | OpeningSignal",
     metaDescription:
       "See new liquor license applications matched to restaurant and bar openings. Reach venues while they build the drink menu, 2-5 months before opening.",
-    h1: "New restaurant and bar leads for alcohol distributors",
+    h1: "Pre-open leads for alcohol distributors",
     lede: "A new venue files its liquor license application months before opening and builds its drink menu soon after. OpeningSignal matches license applications to permits and filings at the same address, so beer, wine and spirits reps can reach the owner or bar manager while the list is still open.",
     window: { label: "Best window", timing: "2-5 months before opening" },
     timeline: [
@@ -360,10 +361,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       address: "2209 E 4th St, Long Beach, CA",
       opening: "Mar 2027",
       fields: [
-        ["Kitchen", "Small plates, no fryer"],
-        ["Patio", "16 seats"],
-        ["Concept", "Wine bar, 40 seats"],
-        ["Draft lines", "8 planned"],
+        ["Concept", "Wine bar"],
+        ["Prior use", "Retail"],
       ],
       owner: "Jess Molina",
       phone: "(562) 591-••••",
@@ -373,7 +372,8 @@ const INDUSTRY_RECORDS: Industry[] = [
         source: "California ABC",
         date: "Filed Sep 22, 2026",
         title: "Type 41 · On-sale beer and wine, eating place",
-        lines: [["License", "2026-0841173"], ["Applicant", "Lantern Room LLC"], ["Status", "Pending"]],
+        status: { label: "Pending", tone: "amber" },
+        lines: [["License", "2026-0841173"], ["Applicant", "Lantern Room LLC"]],
       },
     },
     faqs: [
@@ -394,10 +394,10 @@ const INDUSTRY_RECORDS: Industry[] = [
     slug: "payroll",
     label: "Payroll",
     audience: "payroll and HR providers",
-    metaTitle: "Restaurant Leads for Payroll & HR Providers | OpeningSignal",
+    metaTitle: "Pre-Open Leads for Payroll & HR Providers | OpeningSignal",
     metaDescription:
       "Reach restaurant owners before they start hiring and pick a payroll provider. Pre-opening leads from permits and business filings, updated daily.",
-    h1: "Restaurant leads for payroll and HR providers",
+    h1: "Pre-open leads for payroll and HR providers",
     lede: "New restaurants set up payroll when they start hiring, about 4 to 8 weeks before opening. OpeningSignal finds them earlier, from business filings and building permits, so you can reach the owner before they default to their accountant's pick or a POS bundle.",
     window: { label: "Best window", timing: "4-8 weeks before opening" },
     timeline: [
@@ -421,8 +421,7 @@ const INDUSTRY_RECORDS: Industry[] = [
       address: "455 S Lake Ave, Pasadena, CA",
       opening: "Jan 2027",
       fields: [
-        ["Service", "Steakhouse, full bar, 140 seats"],
-        ["Size", "6,800 sq ft"],
+        ["Concept", "Steakhouse"],
         ["Entity", "Ember & Oak Hospitality LLC"],
         ["Formed", "Aug 2026"],
       ],
@@ -434,7 +433,9 @@ const INDUSTRY_RECORDS: Industry[] = [
         source: "culinaryagents.com",
         date: "Posted Nov 4, 2026",
         title: "Ember & Oak is hiring for its opening team",
-        lines: [["Roles", "Line cook, sous chef, server, host, bartender"], ["Openings", "6 posts"], ["Note", "\"Opening January 2027\""]],
+        status: { label: "6 open roles", tone: "blue" },
+        lines: [["Post says", "\"Opening January 2027\""]],
+        chips: ["Line cook", "Sous chef", "Server", "Host", "Bartender"],
       },
     },
     faqs: [
@@ -455,10 +456,10 @@ const INDUSTRY_RECORDS: Industry[] = [
     slug: "loyalty",
     label: "Loyalty & Marketing",
     audience: "loyalty, gift card and marketing platforms",
-    metaTitle: "Restaurant Leads for Loyalty & Marketing Platforms | OpeningSignal",
+    metaTitle: "Newly Open Leads for Loyalty & Marketing Platforms | OpeningSignal",
     metaDescription:
       "Find newly opened restaurants when owners start thinking about repeat guests. Opening dates and concept data for loyalty and marketing sales teams.",
-    h1: "Restaurant leads for loyalty and marketing platforms",
+    h1: "Newly open leads for loyalty and marketing platforms",
     lede: "Restaurant owners rarely buy loyalty or marketing tools before opening. They buy 2 to 6 months after, once early traffic levels off and repeat guests matter. OpeningSignal tracks each restaurant through opening, so you can reach it when the need is real.",
     window: { label: "Best window", timing: "2-6 months after opening" },
     timeline: [
@@ -483,10 +484,8 @@ const INDUSTRY_RECORDS: Industry[] = [
       opening: "Aug 2026",
       opened: true,
       fields: [
-        ["Format", "Fast casual, 24 seats"],
-        ["Cuisine", "Hawaiian poke bowls"],
+        ["Concept", "Poke, fast casual"],
         ["Operator", "Haus Hospitality Group"],
-        ["Neighborhood", "La Jolla Village, beach traffic"],
       ],
       owner: "Kai Nakamura",
       phone: "(858) 454-••••",
@@ -495,8 +494,9 @@ const INDUSTRY_RECORDS: Industry[] = [
         kind: "Website check",
         source: "pokehaus.co",
         date: "Checked Nov 12, 2026",
-        title: "No loyalty program or gift cards",
-        lines: [["Locations", "3, newest opened Aug 30"], ["Online", "Menu and ordering only"], ["Rewards", "None found"]],
+        title: "Website and ordering app",
+        status: { label: "No rewards program", tone: "red" },
+        lines: [["Locations", "3, newest opened Aug 30"], ["Gift cards", "Not offered"]],
       },
     },
     faqs: [

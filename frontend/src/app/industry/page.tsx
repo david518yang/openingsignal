@@ -8,17 +8,17 @@ import { INDUSTRIES, industryPath } from "@/lib/industries";
 import { absoluteUrl, createPageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "New Restaurant Leads by Industry | OpeningSignal",
+  title: "Pre-Open Leads by Industry | OpeningSignal",
   description:
-    "Pre-opening restaurant leads for POS, food distribution, equipment, alcohol, payroll, online ordering and loyalty sales teams. See when each vendor should reach out.",
+    "Pre-open leads for POS, food distribution, equipment, alcohol, payroll, online ordering and loyalty sales teams. See when each vendor should reach out.",
   path: "/industry",
-  openGraphTitle: "New restaurant leads by industry",
+  openGraphTitle: "Pre-open leads by industry",
 });
 
 const structuredData = {
   "@context": "https://schema.org",
   "@type": "ItemList",
-  name: "Restaurant leads by industry",
+  name: "Pre-open leads by industry",
   itemListElement: INDUSTRIES.map((industry, index) => ({
     "@type": "ListItem",
     position: index + 1,
@@ -35,7 +35,7 @@ export default function IndustryHubPage() {
       <main className="flex-1 px-4 pb-16 pt-28 sm:px-6">
         <div className="mx-auto max-w-5xl">
           <h1 className="text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.6rem]">
-            New restaurant leads by industry
+            Pre-open leads by industry
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
             Every vendor has a different window. POS and payroll decisions happen weeks before opening.

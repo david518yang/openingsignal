@@ -11,7 +11,7 @@ export function generateStaticParams() {
 
 export default function OpenGraphImage({ params }: { params: { slug: string } }) {
   const industry = getIndustry(params.slug);
-  const title = industry?.h1 ?? "New restaurant leads for sales teams";
+  const title = industry?.h1 ?? "Pre-open leads for sales teams";
   const timing = industry ? `${industry.window.label}: ${industry.window.timing}` : "";
 
   return new ImageResponse(
@@ -35,7 +35,7 @@ export default function OpenGraphImage({ params }: { params: { slug: string } })
           <div style={{ display: "flex", fontSize: 66, fontWeight: 700, lineHeight: 1.08, maxWidth: 1000 }}>{title}</div>
         </div>
         <div style={{ display: "flex", fontSize: 26, color: "#4e584f" }}>
-          Pre-opening restaurant leads from permits, filings and liquor licenses
+          Pre-open leads from permits, filings and liquor licenses
         </div>
       </div>
     ),

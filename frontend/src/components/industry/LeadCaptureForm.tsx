@@ -77,7 +77,7 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
       <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-slate-700" role="status">
         <p className="font-semibold text-slate-900">Request received.</p>
         <p className="mt-1">
-          We will email recent leads near {zip} to {email.trim()}. Want to see the map sooner?
+          We will email pre-open leads near {zip} to {email.trim()}. Want to see the map sooner?
         </p>
         <a
           href={calendlyUrl(email.trim(), industry)}
