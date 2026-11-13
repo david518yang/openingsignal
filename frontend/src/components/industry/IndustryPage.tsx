@@ -12,7 +12,7 @@ import { absoluteUrl, SITE_NAME } from "@/lib/site-metadata";
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
-const VALUE_POINTS = ["High-LTV accounts", "Reached while deciding", "Owner contact info"];
+const VALUE_POINTS = ["High-LTV accounts", "Reach while deciding", "Owner contact info"];
 
 /** The original industry photos, shown whole. Sizes are the files' real pixels. */
 const PHOTOS: Record<string, { alt: string; width: number; height: number }> = {
