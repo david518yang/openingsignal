@@ -69,7 +69,7 @@ function Timeline({ industry }: { industry: Industry }) {
         {timeline.map((step, index) => {
           const active = index === engageAt;
           return (
-            <li key={step.stage} className="flex flex-1 flex-col items-center">
+            <li key={step.stage} className="flex min-w-0 flex-1 flex-col items-center px-0.5">
               <div className="flex w-full items-center" aria-hidden>
                 <div
                   className={`h-0.5 flex-1 ${

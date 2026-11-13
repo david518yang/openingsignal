@@ -24,7 +24,7 @@ export default function Footer() {
               OpeningSignal
             </Link>
             <p className="text-xs text-slate-500">
-              Early restaurant leads for sales teams
+              Pre-open leads for sales teams
             </p>
           </div>
 
