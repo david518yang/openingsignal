@@ -7,8 +7,22 @@
  * and of the product.
  */
 
+import type { GuidePhotoId } from "./guide-photos";
+
+export interface GuidePhotoRef {
+  id: GuidePhotoId;
+  /** Say what the photo shows and why it matters to a rep. */
+  caption: string;
+}
+
 export interface GuideSection {
   heading: string;
+  /** Real photo shown after the paragraphs. */
+  photo?: GuidePhotoRef;
+  /** Show the records-vs-decisions chart. Labels to emphasize, or [] for all. */
+  buyingWindow?: string[];
+  /** Industry slug whose sample lead to show with notes. */
+  leadExample?: string;
   paragraphs?: string[];
   bullets?: string[];
   /** Two-column table: first row is the header. */
@@ -29,6 +43,8 @@ export interface Guide {
   h1: string;
   /** Direct answer, 40-70 words. Shown first. */
   answer: string;
+  /** Photo under the intro. */
+  hero?: GuidePhotoRef;
   sections: GuideSection[];
   faqs: GuideFaq[];
   /** ISO date the content was last reviewed. */
@@ -45,12 +61,23 @@ export const GUIDES: Guide[] = [
     h1: "Pre-opening restaurant leads",
     answer:
       "A pre-opening restaurant lead is a restaurant that has filed for permits, a business name or a liquor license but has not opened yet. Owners pick most vendors during buildout. A rep who calls then competes with fewer vendors than one who walks in after opening day.",
+    hero: {
+      id: "liquorNotice",
+      caption:
+        "A liquor license notice in a window in Sonoma, California, July 2023. It names the applicant, the license type and the address, and it stays posted for 30 days. It is a public record of a buying decision that has not happened yet.",
+    },
     sections: [
       {
         heading: "Where the signals come from",
         paragraphs: [
           "No single record says a restaurant is coming. Each public record shows one step. A good lead joins several of them for the same business and address.",
+          "The early records are the quiet ones. A fictitious business name sits in a county index. A plan check sits in a health department queue. By the time a sign goes up on the street, most of the vendor decisions are made.",
         ],
+        photo: {
+          id: "comingSoon",
+          caption:
+            "Trep's, New Orleans: a new building, a fresh patio and a coming-soon sign. This is the stage most reps notice. The permits for this building were filed months before the sign.",
+        },
         table: [
           ["Record", "What it tells you"],
           ["Business registration (LLC, DBA or fictitious business name)", "A new business and often the owner's name. Earliest signal, weakest proof of a storefront."],
@@ -65,6 +92,7 @@ export const GUIDES: Guide[] = [
         paragraphs: [
           "Timing depends on what you sell. Equipment and food distribution decisions come early, during kitchen design and menu tests. POS and payroll get chosen 4 to 10 weeks before opening. Loyalty and marketing tools sell after launch.",
         ],
+        buyingWindow: [],
         bullets: [
           "3-5 months before: equipment, hoods and smallwares",
           "2-4 months before: food and beverage distributors",
@@ -93,6 +121,7 @@ export const GUIDES: Guide[] = [
           "OpeningSignal reads business registrations, building and planning permits, health plan checks, liquor license applications, local press, websites and social posts every day. It matches records about the same business and address into one lead with an opening stage, an estimated opening window and evidence links. An AI brief on each lead covers the concept, the operator's track record and the timing call, and contact enrichment finds the owner's direct phone and email.",
           "Plans are a flat monthly price for a set of ZIP codes. Every lead in your ZIPs is included. Leads also arrive in a weekly email and can be pushed to Salesforce or HubSpot.",
         ],
+        leadExample: "point-of-sale",
       },
     ],
     faqs: [
@@ -123,13 +152,23 @@ export const GUIDES: Guide[] = [
     h1: "How to find new restaurants before they open",
     answer:
       "Check four public records for your territory every week: new liquor license applications, new DBA or fictitious business name filings, building permits for restaurant tenant improvements, and health department plan checks. Match them by address, then call the owner while the space is still under construction.",
+    hero: {
+      id: "comingSoon",
+      caption:
+        "A coming-soon sign at a new build in New Orleans. If you find a restaurant here, so does every other rep who drives by. The records below find it earlier.",
+    },
     sections: [
       {
         heading: "1. Liquor license applications",
         paragraphs: [
           "Most states post new applications on the alcohol regulator's website, such as California ABC, Texas TABC, the New York SLA and Florida DBPR. Search by city or ZIP and filter to new original applications. Skip renewals and transfers at an existing address unless the business name changed.",
-          "Applications name the applicant and the premises address. They usually land 2 to 4 months before opening.",
+          "Applications name the applicant and the premises address. They usually land 2 to 4 months before opening. In California the applicant must also post a notice at the premises for 30 days, so the same record is on the window and in the database.",
         ],
+        photo: {
+          id: "liquorNotice",
+          caption:
+            "The window notice for a California ABC application. Read the license type: a type 41 is beer and wine at a restaurant, and a type 47 is a full bar at a restaurant. Both mean a kitchen is coming.",
+        },
       },
       {
         heading: "2. DBA and fictitious business name filings",
@@ -154,7 +193,13 @@ export const GUIDES: Guide[] = [
         heading: "5. Press and social posts",
         paragraphs: [
           "Local food press, Instagram coming-soon posts and landlord announcements give the brand name, the concept and a target date. They also tell you who is talking publicly, which makes a first message easier.",
+          "Hiring posts come last. When a new restaurant posts for every role at once, it is weeks from opening. For POS, payroll and distribution, that is late. For uniforms, staffing and online ordering, it is on time.",
         ],
+        photo: {
+          id: "nowHiring",
+          caption:
+            "\"Now hiring all positions\" on a restaurant sign. A full hiring push usually starts 4 to 8 weeks before opening, after the big vendor contracts are signed.",
+        },
       },
       {
         heading: "Doing it by hand vs. using a tool",
@@ -163,7 +208,8 @@ export const GUIDES: Guide[] = [
           ["Check 4+ portals per city every week", "All sources read daily for your ZIPs"],
           ["Match records by address yourself", "One lead per restaurant, with every record attached"],
           ["Guess how close it is to opening", "Opening stage and estimated window"],
-          ["Look up the owner separately", "Owner contacts where public"],
+          ["Look up the owner separately", "Owner's direct phone and email where public"],
+          ["Read every filing to judge it", "AI brief on the concept, operator and timing"],
           ["Keep a spreadsheet", "Map, weekly email, Salesforce and HubSpot push"],
         ],
       },
@@ -196,6 +242,11 @@ export const GUIDES: Guide[] = [
     h1: "How to sell to new restaurants before they open",
     answer:
       "Reach the owner during buildout, before the vendor decision is made. Open with a specific fact about their project, such as the permit or the license filing. Offer to help with their opening date, not a demo. Follow up as the opening gets closer.",
+    hero: {
+      id: "distributorDelivery",
+      caption:
+        "A distributor's pallet on the curb. By the first delivery, the account was won months earlier, during menu tests. The rep who won it called before the building had a sign.",
+    },
     sections: [
       {
         heading: "Who makes the decision",
@@ -217,13 +268,16 @@ export const GUIDES: Guide[] = [
           ["Online ordering", "Before launch to 3 months after"],
           ["Loyalty and marketing", "2-6 months after opening"],
         ],
+        buyingWindow: ["POS and payments", "Food distribution", "Kitchen equipment"],
       },
       {
         heading: "The first message",
         paragraphs: [
           "Lead with what you know: \"I saw the liquor license filing for your space on Main Street.\" It shows you did the work, and it is true. Then make one offer tied to their opening, such as hardware delivered before soft open, or a tasting before the menu is final.",
           "Keep it short. Owners in buildout are busy with contractors and inspections.",
+          "A message that works: \"Saw the plan check go through for your kitchen on Divisadero. Congrats. We set up POS for three Thai places in NoPa and the Haight last year, hardware in by soft open. Worth 10 minutes before you pick?\" It names the record, shows you know the neighborhood and asks for one small thing.",
         ],
+        leadExample: "point-of-sale",
       },
       {
         heading: "Follow-up cadence",
@@ -232,6 +286,11 @@ export const GUIDES: Guide[] = [
           "Follow up when a new signal appears, such as a health inspection or a hiring post. Each one is a reason to call.",
           "If they already chose a vendor, ask when the contract ends and note their next location.",
         ],
+        photo: {
+          id: "grandOpening",
+          caption:
+            "A grand opening banner in Eugene, Oregon. If this is when you first see a restaurant, the POS and distributor were picked 2 to 4 months ago. Log it for loyalty and marketing, and for the owner's next location.",
+        },
       },
     ],
     faqs: [

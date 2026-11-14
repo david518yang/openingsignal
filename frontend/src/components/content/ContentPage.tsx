@@ -35,7 +35,7 @@ export function SimpleTable({ rows, caption }: { rows: string[][]; caption?: str
     <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
         {caption ? <caption className="sr-only">{caption}</caption> : null}
-        <thead className="border-b border-slate-200 text-xs uppercase tracking-[0.08em] text-slate-500">
+        <thead className="border-b border-slate-200 text-[13px] text-slate-500">
           <tr>
             {head.map((cell) => (
               <th key={cell} scope="col" className="px-4 py-3 font-medium">{cell}</th>
@@ -110,7 +110,7 @@ export function EndCta() {
 export function RelatedLinks({ links }: { links: { href: string; label: string }[] }) {
   return (
     <nav aria-label="Related" className="mt-10">
-      <p className="text-xs font-medium uppercase tracking-[0.08em] text-slate-500">Related</p>
+      <p className="text-sm font-medium text-slate-500">Related</p>
       <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
         {links.map((link) => (
           <li key={link.href}>
