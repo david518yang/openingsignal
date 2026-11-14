@@ -1,4 +1,4 @@
-import { daysBetween, eventDate, getDeal, medianDaysLeadToWon, WON_DEALS, type DealEventKind, type WonDeal } from "@/lib/won-deals";
+import { daysBetween, eventDate, getDeal, isLive, medianDaysLeadToWon, WON_DEALS, type DealEventKind, type WonDeal } from "@/lib/won-deals";
 
 const fullDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const monthOnly = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -7,12 +7,45 @@ function formatDate(value: string): string {
   return value.length === 7 ? monthOnly.format(new Date(`${value}-15`)) : fullDate.format(new Date(value));
 }
 
-/** A dark bar where the restaurant name would be. */
-function Redacted({ width = "w-24" }: { width?: string }) {
+/** The vendor's logo. Toast is its wordmark; Square is its mark plus the name. */
+function VendorLogo({ vendor, className = "" }: { vendor: WonDeal["vendor"]; className?: string }) {
+  if (vendor === "Toast") {
+    return (
+      <svg role="img" aria-label="Toast" viewBox="0 0 17.99 4.753" fill="#ff4c00" className={`h-[18px] w-auto ${className}`}>
+      <path d="m6.443 4.322c-.499 0-.769-.254-.769-.728v-1.39h-.174c-.083-.001-.163-.035-.221-.094s-.09-.138-.088-.22c.004-.165.141-.297.309-.298h.174v-.414c.015-.184.171-.327.359-.327s.345.142.359.327v.414h.28a.31.31 0 0 1 .301.306.31.31 0 0 1 -.301.306h-.28v1.202c0 .21.135.292.247.292h.062c.202 0 .315.132.315.304s-.107.32-.573.32z" fillRule="evenodd" />
+      <path d="m8.688 4.322c-.892 0-1.431-.64-1.431-1.401 0-.755.54-1.395 1.431-1.395.898 0 1.437.64 1.437 1.395a1.36 1.36 0 0 1 -1.437 1.401zm0-2.173c-.444 0-.69.358-.69.772s.247.779.69.779.696-.358.696-.779c0-.414-.253-.772-.696-.772zm3.956 2.14h-.056c-.056 0-.309-.044-.309-.309-.185.215-.504.342-.858.342-.432 0-.943-.287-.943-.883 0-.623.511-.86.943-.86.36 0 .679.116.858.325v-.359c0-.27-.236-.447-.595-.447a1.08 1.08 0 0 0 -.606.171.27.27 0 0 1 -.129.039c-.15-.002-.27-.123-.27-.27a.28.28 0 0 1 .039-.138c.168-.265.774-.375 1.088-.375.617 0 1.184.243 1.184 1.009v1.407c.001.19-.154.346-.348.347zm-.365-1.004c-.118-.154-.342-.232-.572-.232-.281 0-.511.142-.511.403 0 .248.23.392.511.392.23 0 .454-.077.572-.232z" />
+      <path d="m14.676 4.322c-.353 0-.92-.116-1.088-.354-.033-.043-.051-.095-.05-.149a.3.3 0 0 1 .297-.292c.052 0 .102.014.146.041.213.121.494.215.729.215.309 0 .455-.121.455-.287 0-.441-1.611-.083-1.611-1.131 0-.447.399-.838 1.111-.838.353 0 .836.111.988.325a.23.23 0 0 1 .045.136c-.005.148-.129.266-.28.265a.29.29 0 0 1 -.135-.033 1.26 1.26 0 0 0 -.613-.16c-.258 0-.426.116-.426.265 0 .397 1.605.066 1.605 1.141 0 .486-.421.855-1.173.855zm2.609 0c-.499 0-.769-.254-.769-.728v-1.39h-.174c-.083-.001-.163-.035-.221-.094s-.09-.138-.088-.22c.004-.165.141-.297.309-.298h.174v-.414a.36.36 0 0 1 .359-.327c.188 0 .345.142.359.327v.414h.281a.31.31 0 0 1 .301.306.31.31 0 0 1 -.301.306h-.281v1.202c0 .21.135.292.247.292h.062c.202 0 .314.132.314.304s-.106.32-.573.32z" fillRule="evenodd" />
+      <path d="m4.734 3.226c.004-.295-.009-.59-.039-.883-.022-.198-.089-.452-.304-.504a.15.15 0 0 0 .084-.003c.249-.13.23-.451.142-.683-.116-.304-.391-.52-.664-.663a3.39 3.39 0 0 0 -3.237.115c-.247.152-.531.449-.406.78a.67.67 0 0 0 .147.22l.094.098c-.127.172-.22.328-.28.537-.18.63-.15 1.035-.101 1.541.031.313.134.779.495.831.294.041.613-.056.907-.091.324-.038.651-.098.979-.089.462.012.92.121 1.383.126.244.002.65.026.723-.296.069-.306.072-.624.072-.936.004-.033.004-.067.004-.099zm-.528.529c-.115.259-.44.23-.667.211l-1.015-.121c-.302-.009-.601.048-.895.113-.22.048-.527.175-.726.006-.221-.187-.26-.506-.263-.775a4.44 4.44 0 0 1 .072-.724c.027-.148.071-.292.129-.43.079-.2.196-.321.202-.315-.059-.061-.13-.094-.17-.177-.151-.315.226-.582.432-.673.721-.322 1.729-.29 2.41.123.212.129.624.572.239.793.237.112.298.45.324.69a4.19 4.19 0 0 1 -.036 1.157.5.5 0 0 1 -.037.122z" />
+      </svg>
+    );
+  }
   return (
-    <span className="inline-flex items-center gap-1.5 align-middle">
-      <span aria-hidden className={`inline-block h-[0.95em] ${width} rounded-[3px] bg-[#17211c]`} />
-      <span className="sr-only">Restaurant name hidden</span>
+    <span role="img" aria-label="Square" className={`inline-flex items-center gap-1.5 text-[15px] font-semibold tracking-tight text-black ${className}`}>
+      <svg aria-hidden viewBox="0 0 24 24" fill="currentColor" className="h-[17px] w-[17px]">
+        <path d="M4.01 0A4.01 4.01 0 000 4.01v15.98c0 2.21 1.8 4 4.01 4.01h15.98C22.2 24 24 22.2 24 19.99V4A4.01 4.01 0 0019.99 0H4zm1.62 4.36h12.74c.7 0 1.26.57 1.26 1.27v12.74c0 .7-.56 1.27-1.26 1.27H5.63c-.7 0-1.26-.57-1.26-1.27V5.63a1.27 1.27 0 011.26-1.27zm3.83 4.35a.73.73 0 00-.73.73v5.09c0 .4.32.72.72.72h5.1a.73.73 0 00.73-.72V9.44a.73.73 0 00-.73-.73h-5.1Z" />
+      </svg>
+      Square
+    </span>
+  );
+}
+
+/** Live with a pulsing green dot once the restaurant opens; otherwise pre-open. */
+function DealStatus({ deal }: { deal: WonDeal }) {
+  if (isLive(deal)) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-inset ring-emerald-200">
+        <span className="relative flex h-2 w-2">
+          <span aria-hidden className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+        </span>
+        Live
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f6f1e9] px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-[#e2d9ca]">
+      <span aria-hidden className="h-2 w-2 rounded-full border border-slate-400" />
+      Pre-open
     </span>
   );
 }
@@ -21,7 +54,7 @@ const DOT: Record<DealEventKind, string> = {
   record: "border-slate-400 bg-[#fffdf8]",
   lead: "border-emerald-600 bg-emerald-500",
   won: "border-[#17211c] bg-[#17211c]",
-  open: "border-slate-500 bg-slate-200",
+  open: "border-emerald-600 bg-emerald-200",
 };
 
 /** One real won deal, told as dated events. */
@@ -30,12 +63,13 @@ export function DealCaseFile({ id }: { id: string }) {
   if (!deal) return null;
   return (
     <figure className="mt-6 rounded-xl border border-[#e2d9ca] bg-[#fffdf8] px-4 py-4 sm:px-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-sm font-semibold text-slate-900">Won by {deal.vendor}</p>
-        <p className="text-xs text-slate-500">First record: {deal.firstSignal}</p>
+      <div className="flex items-center justify-between gap-4">
+        <VendorLogo vendor={deal.vendor} />
+        <DealStatus deal={deal} />
       </div>
-      <p className="mt-1.5 text-[15px] text-slate-800">
-        <Redacted /> <span className="ml-1">{deal.concept}, {deal.place}</span>
+      <p className="mt-3 text-[17px] font-semibold tracking-tight text-slate-900">{deal.name}</p>
+      <p className="text-sm text-slate-600">
+        {deal.concept}, {deal.place}. First record: {deal.firstSignal.toLowerCase()}.
       </p>
       <ol className="mt-4 space-y-2.5 border-l border-[#e2d9ca] pl-4">
         {deal.events.map((event) => (
@@ -55,61 +89,54 @@ export function DealCaseFile({ id }: { id: string }) {
   );
 }
 
-function openedLabel(deal: WonDeal): string {
-  const opened = eventDate(deal, "open");
-  return opened ? formatDate(opened) : "Not yet";
-}
-
-/** Every won deal in one table, with the numbers that matter to a rep. */
+/** Every won deal as a list, with the dates that matter to a rep. */
 export function DealLedger() {
   const fromPlanReview = WON_DEALS.filter((deal) => /plan (review|check)/i.test(deal.firstSignal)).length;
   return (
-    <figure className="mt-6 lg:-mx-12">
+    <figure className="mt-6">
       <p className="text-[15px] leading-relaxed text-slate-800">
         Median <strong className="font-semibold">{medianDaysLeadToWon()} days</strong> from lead to won.{" "}
         {fromPlanReview} of {WON_DEALS.length} started from a health plan review or plan check. None started from a liquor license.
       </p>
-      <div className="mt-3 overflow-x-auto rounded-xl border border-[#e2d9ca] bg-[#fffdf8]">
-        <table className="w-full min-w-[44rem] text-left text-sm">
-          <caption className="sr-only">Deals customers marked won from OpeningSignal leads</caption>
-          <thead className="border-b border-[#e2d9ca] text-[13px] text-slate-500">
-            <tr>
-              <th scope="col" className="px-4 py-2.5 font-medium">Won by</th>
-              <th scope="col" className="px-4 py-2.5 font-medium">Restaurant</th>
-              <th scope="col" className="px-4 py-2.5 font-medium">First record</th>
-              <th scope="col" className="px-4 py-2.5 font-medium">Lead added</th>
-              <th scope="col" className="px-4 py-2.5 font-medium">Marked won</th>
-              <th scope="col" className="px-4 py-2.5 font-medium">Opened</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#ece5d8] align-top">
-            {WON_DEALS.map((deal) => {
-              const lead = eventDate(deal, "lead")!;
-              const won = eventDate(deal, "won")!;
-              return (
-                <tr key={deal.id}>
-                  <td className="px-4 py-3 font-semibold text-slate-900">{deal.vendor}</td>
-                  <td className="px-4 py-3 text-slate-700">
-                    <Redacted width="w-16" />
-                    <span className="mt-1 block leading-snug">{deal.concept}</span>
-                    <span className="block text-xs text-slate-500">{deal.place}</span>
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">{deal.firstSignal}</td>
-                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{formatDate(lead)}</td>
-                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-900">
-                    {formatDate(won)}
-                    <span className="block text-xs text-slate-500">{daysBetween(lead, won)} days later</span>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{openedLabel(deal)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <ul className="mt-4 divide-y divide-[#ece5d8] rounded-xl border border-[#e2d9ca] bg-[#fffdf8]">
+        {WON_DEALS.map((deal) => {
+          const lead = eventDate(deal, "lead")!;
+          const won = eventDate(deal, "won")!;
+          const opened = eventDate(deal, "open");
+          return (
+            <li key={deal.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[5.5rem_1fr_auto] sm:items-start sm:gap-5 sm:px-5">
+              <div className="flex items-center justify-between sm:block sm:pt-1">
+                <VendorLogo vendor={deal.vendor} />
+                <span className="sm:hidden">
+                  <DealStatus deal={deal} />
+                </span>
+              </div>
+              <div className="min-w-0">
+                <p className="text-base font-semibold tracking-tight text-slate-900">{deal.name}</p>
+                <p className="text-sm text-slate-600">
+                  {deal.concept}, {deal.place}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                  <span className="text-slate-500">First record:</span> {deal.firstSignal}
+                </p>
+                <p className="mt-0.5 text-sm tabular-nums leading-relaxed text-slate-700">
+                  Lead added {formatDate(lead)}.{" "}
+                  <span className="font-semibold text-slate-900">
+                    Won {formatDate(won)}, {daysBetween(lead, won)} days later.
+                  </span>
+                  {opened ? ` Opened ${formatDate(opened)}.` : null}
+                </p>
+              </div>
+              <span className="hidden sm:block sm:pt-1">
+                <DealStatus deal={deal} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
       <figcaption className="mt-2 text-xs leading-relaxed text-slate-500">
-        Real deals that Toast and Square reps marked won in OpeningSignal, from our data on Nov 14, 2026. Restaurant names,
-        addresses and rep names are hidden. &quot;Marked won&quot; is when the rep updated the lead, not a contract date.
+        Real deals that Toast and Square reps won from OpeningSignal leads, from our data on Nov 14, 2026. &quot;Won&quot; is
+        the day the rep marked the lead won, not a contract date.
       </figcaption>
     </figure>
   );

@@ -55,58 +55,52 @@ export const GUIDES: Guide[] = [
     metaDescription:
       "Pre-opening restaurant leads come from plan reviews, permits, filings and liquor licenses before a restaurant opens. Which records win deals, with real examples from Toast and Square reps.",
     h1: "Pre-opening restaurant leads",
-    answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. Owners pick most vendors during buildout. In ${DEALS} real deals from OpeningSignal, Toast and Square reps marked the account won a median ${MEDIAN} days after the lead appeared, every one before opening day.`,
+    answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. Owners pick most vendors during buildout. In ${DEALS} real deals from OpeningSignal, Toast and Square reps won the account a median ${MEDIAN} days after the lead appeared, every one before opening day.`,
     sections: [
       {
         heading: `${DEALS} deals, start to finish`,
         paragraphs: [
-          "These are real leads that customers marked won in OpeningSignal. We hid the restaurant names and addresses. Read the first-record column: the records that win deals are mostly the dull ones nobody else is watching.",
+          "These are real leads that Toast and Square reps won from OpeningSignal. Look at the first record on each one: the records that win deals are mostly the dull ones nobody else is watching.",
         ],
         ledger: true,
       },
       {
         heading: "The records that matter",
         paragraphs: [
-          "No single record says a restaurant is coming. Each one shows a step, and each one is public somewhere. A good lead joins all of them for the same business and address.",
+          "No single record says a restaurant is coming. Each one shows a step. A good lead joins all of them for the same business and address.",
         ],
         table: [
-          ["Record", "What it tells you", "Where to find it"],
+          ["Record", "What it tells you"],
           [
             "Health plan review or plan check",
             "A food facility is being built to code. The strongest early proof, and the filing often lists the applicant's phone and email.",
-            "Florida DBPR plan reviews, San Diego County DEH, LA County Public Health",
           ],
           [
             "Building and planning permits",
             "Tenant improvement at a real address. Planning cases can show alcohol plans months ahead.",
-            "City permit portals; Los Angeles Restaurant Beverage Program clearances",
           ],
           [
             "Business registration",
             "A new company and often the owner's name. The earliest record, and the weakest proof of a storefront.",
-            "Secretary of State filings, county fictitious business names",
           ],
           [
             "Liquor license application",
             "The applicant and license type, 2 to 4 months before opening. Misses most coffee, bakery and fast casual openings.",
-            "California ABC, Texas TABC, New York SLA, Florida DBPR",
           ],
           [
             "City \"coming soon\" lists",
             "New businesses a city knows are on the way.",
-            "Economic development pages, such as the City of Burbank's",
           ],
           [
             "Press, Instagram and job posts",
             "The concept, the brand and a target date, usually from the owner.",
-            "Local food press, \"coming soon\" bios, hospitality job boards",
           ],
         ],
       },
       {
         heading: "One plan check, two accounts",
         paragraphs: [
-          "The longest deal in the table is also the best one. The lead sat in OpeningSignal for five months while the owners waited on permits. The rep stayed on it and closed the shop and its sister concept next door on the same day.",
+          "The longest deal on the list is also the best one. The lead sat in OpeningSignal for five months while the owners waited on permits. The rep stayed on it and closed the shop and its sister concept next door on the same day.",
         ],
         deals: ["la-mesa-ice-cream"],
       },
@@ -132,7 +126,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "How OpeningSignal builds these leads",
         paragraphs: [
-          `OpeningSignal reads ${PROOF.sourceFeeds} source feeds every day, from state plan reviews and city permit portals to local press and Instagram. Records about the same business and address become one lead with an opening stage, an estimated window and links to every record. Today that is ${PROOF.leads} leads in ${PROOF.states} states, with ${PROOF.newLast30Days} added in the last 30 days.`,
+          `OpeningSignal reads ${PROOF.sourceFeeds} source feeds every day, from plan reviews and permits to local press and social posts. Records about the same business and address become one lead with an opening stage, an estimated window and links to every record. Today that is ${PROOF.leads} leads in ${PROOF.states} states, with ${PROOF.newLast30Days} added in the last 30 days.`,
           `AI research agents write a brief on each lead: the concept, the operator's other locations, the alcohol program, the build size and why the opening estimate is what it is. They also re-check leads against live sources and remove the ones that are closed, long open, non-food or refiled.`,
           "Plans are a flat monthly price for a set of ZIP codes, and every lead in them is included. Leads also arrive in a weekly email and can be exported to Salesforce or HubSpot.",
         ],
@@ -141,7 +135,7 @@ export const GUIDES: Guide[] = [
     faqs: [
       {
         question: "Do pre-opening restaurant leads actually close?",
-        answer: `Yes. In ${DEALS} deals that Toast and Square reps marked won in OpeningSignal, the median time from lead to won was ${MEDIAN} days, and every deal was won before the restaurant opened.`,
+        answer: `Yes. In ${DEALS} deals that Toast and Square reps won from OpeningSignal leads, the median time from lead to won was ${MEDIAN} days, and every deal was won before the restaurant opened.`,
       },
       {
         question: "How early can you find a restaurant before it opens?",
@@ -166,7 +160,7 @@ export const GUIDES: Guide[] = [
     label: "Find new restaurants before they open",
     metaTitle: "How to Find New Restaurants Before They Open (Sales Rep Guide) | OpeningSignal",
     metaDescription:
-      "Where reps find restaurants before they open: Florida DBPR plan reviews, county plan checks, building permits, liquor licenses, business filings and city coming-soon lists. With real deals each record started.",
+      "The records that reveal restaurants before they open: health plan reviews, building permits, liquor licenses, business filings, coming-soon lists and owner posts. With real deals each record started.",
     h1: "How to find new restaurants before they open",
     answer:
       "Watch the records a restaurant must file before it opens: health plan reviews, building permits, liquor license applications and business registrations. Add city coming-soon lists and owner posts. Match them by address, then call the owner while the space is still being built. Plan reviews are the most underused of these.",
@@ -175,36 +169,36 @@ export const GUIDES: Guide[] = [
         heading: "1. Health plan reviews and plan checks",
         paragraphs: [
           "Before a kitchen can be built, the health department reviews its plans. That review is the best early record a rep can watch. It proves a food business is going into a real space, and it lands months before the sign goes up.",
-          "Florida's DBPR publishes a statewide file of food service plan reviews that anyone can download. Elsewhere it is county by county: San Diego County's Department of Environmental Health and LA County Public Health both list plan checks. Filter for new applications and skip remodels at restaurants you already know.",
+          "Only new applications count. Remodels at restaurants that already operate look the same in raw data, so they have to be filtered out.",
         ],
         deals: ["delray-beach-bar"],
       },
       {
         heading: "2. Building and planning permits",
         paragraphs: [
-          "City permit portals list tenant improvement permits. Search for restaurant, food service, hood, grease interceptor or change of use. A permit with a hood or grease trap at a retail address is a strong buildout signal. A permit that has just been finaled means the space is nearly done, which is late for equipment and right on time for POS.",
-          "Planning cases come even earlier. In Los Angeles, a Restaurant Beverage Program clearance means a restaurant plans to serve alcohol, often before the liquor license is filed.",
+          "Tenant improvement permits show a space being built out. Look for restaurant, food service, hood, grease interceptor or change of use. A permit with a hood or grease trap at a retail address is a strong buildout signal. A permit that has just been finaled means the space is nearly done, which is late for equipment and right on time for POS.",
+          "Planning cases come even earlier. An alcohol clearance on a planning case means a restaurant plans to serve drinks, often before the liquor license is filed.",
         ],
         deals: ["sherman-oaks-sushi"],
       },
       {
         heading: "3. Liquor license applications",
         paragraphs: [
-          "Most states post new applications on the alcohol regulator's site, such as California ABC, Texas TABC, the New York SLA and Florida DBPR. Filter to new original applications. Skip renewals and transfers at an existing address unless the business name changed.",
-          "Read the license type. In California, a type 41 is beer and wine at a restaurant and a type 47 is a full bar at a restaurant. Both mean a kitchen is coming. Applications land 2 to 4 months before opening, but coffee shops, bakeries and fast casual places often never file one.",
+          "Only new original applications count. Renewals and transfers at an existing address are not new restaurants unless the business name changed.",
+          "Read the license type. A beer and wine or full bar license for an eating place means a kitchen is coming. Applications land 2 to 4 months before opening, but coffee shops, bakeries and fast casual places often never file one.",
         ],
       },
       {
         heading: "4. Business name filings",
         paragraphs: [
-          "Secretary of State filings and county fictitious business name indexes show new companies, often with the owner's name. Search for words like grill, kitchen, cafe, taqueria, pizza, bakery or bar.",
+          "New company and fictitious business name filings show new businesses, often with the owner's name. Names with words like grill, kitchen, cafe, taqueria, pizza, bakery or bar stand out.",
           "This is the earliest record and the noisiest. Many filings never become a storefront. Treat it as a lead to confirm, not a lead to call.",
         ],
       },
       {
         heading: "5. City \"coming soon\" lists",
         paragraphs: [
-          "A few cities post new businesses on their economic development site. Burbank keeps a coming-soon list with names and addresses. It is short, current and ignored by most reps. Check whether the cities in your territory have one.",
+          "A few cities keep a coming-soon list of new businesses with names and addresses. These lists are short, current and ignored by most reps.",
         ],
         deals: ["burbank-cafe"],
       },
@@ -220,7 +214,7 @@ export const GUIDES: Guide[] = [
         heading: "Doing it by hand vs. using a tool",
         table: [
           ["By hand", "With OpeningSignal"],
-          ["Check a portal per agency per city every week", `${PROOF.sourceFeeds} source feeds read daily for your ZIPs`],
+          ["Check every agency in every city each week", `${PROOF.sourceFeeds} source feeds read daily for your ZIPs`],
           ["Match records by address yourself", "One lead per restaurant, with every record linked"],
           ["Guess which filings are real openings", `AI agents remove closed, established and refiled ones`],
           ["Guess how close it is to opening", "Opening stage and estimated window"],
@@ -232,14 +226,14 @@ export const GUIDES: Guide[] = [
     ],
     faqs: [
       {
-        question: "Where can I find health plan reviews for new restaurants?",
+        question: "Why are health plan reviews good restaurant leads?",
         answer:
-          "Florida's DBPR publishes a statewide file of food service plan reviews. In other states, check the county environmental health or public health department, such as San Diego County DEH or LA County Public Health. Look for new applications, not remodels.",
+          "A plan review means a food facility is being built to code at a real address. It lands 2 to 5 months before opening, and some filings list the applicant's phone and email. In OpeningSignal's won deals, plan reviews started more deals than any other record.",
       },
       {
-        question: "Where can I look up new liquor license applications?",
+        question: "Are liquor license applications enough to find new restaurants?",
         answer:
-          "On your state's alcohol regulator site: California ABC, Texas TABC, the New York SLA or Florida DBPR. Filter for new or original applications in your cities.",
+          "No. They land 2 to 4 months before opening, but coffee shops, bakeries and fast casual places often never file one. In OpeningSignal's won deals, none started from a liquor license.",
       },
       {
         question: "Is a DBA or fictitious business name filing a real restaurant lead?",
@@ -249,7 +243,7 @@ export const GUIDES: Guide[] = [
       {
         question: "How much time does manual prospecting take?",
         answer:
-          "For one metro, expect several hours a week to check each portal, match records and find owners. It grows with every city and county in your territory, which is why most teams use a lead source.",
+          "For one metro, expect several hours a week to check each agency, match records and find owners. It grows with every city and county in your territory, which is why most teams use a lead source.",
       },
     ],
     updated: "2026-11-14",
@@ -261,7 +255,7 @@ export const GUIDES: Guide[] = [
     metaDescription:
       "How POS, payments, distribution and equipment reps win new restaurants: who decides, when they decide, what to say first, and how fast real Toast and Square deals moved.",
     h1: "How to sell to new restaurants before they open",
-    answer: `Reach the owner during buildout, before the vendor decision is made. Open with a specific fact about their project, such as the plan review or permit. Move fast: in ${DEALS} real deals from OpeningSignal, reps marked the account won a median ${MEDIAN} days after the lead appeared.`,
+    answer: `Reach the owner during buildout, before the vendor decision is made. Open with a specific fact about their project, such as the plan review or permit. Move fast: in ${DEALS} real deals from OpeningSignal, reps won the account a median ${MEDIAN} days after the lead appeared.`,
     sections: [
       {
         heading: "Who makes the decision",
@@ -314,7 +308,7 @@ export const GUIDES: Guide[] = [
       {
         question: "What is the best time to sell POS to a new restaurant?",
         answer:
-          "Usually 6 to 10 weeks before opening, while the owner is in buildout and before a processor bundles a POS into the merchant account. In real OpeningSignal deals, POS reps were often marked won 3 to 6 weeks after the lead appeared.",
+          "Usually 6 to 10 weeks before opening, while the owner is in buildout and before a processor bundles a POS into the merchant account. In real OpeningSignal deals, POS reps often won the account 3 to 6 weeks after the lead appeared.",
       },
       {
         question: "How do I find the owner of a restaurant that is not open yet?",
