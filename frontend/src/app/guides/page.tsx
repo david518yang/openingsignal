@@ -17,7 +17,7 @@ export default function GuidesHubPage() {
     <ContentShell>
       <PageIntro
         h1="Guides for reps who sell to new restaurants"
-        answer="Where new restaurants show up first, when each vendor gets picked, and real Toast and Square deals from first record to won."
+        answer="Where new restaurants show up first, when each vendor gets picked, and real deals our users won from first record to close."
       />
       <ul className="mt-8 divide-y divide-slate-200 border-y border-slate-200">
         {GUIDES.map((guide) => (

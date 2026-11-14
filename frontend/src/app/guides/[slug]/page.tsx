@@ -33,8 +33,6 @@ export function generateMetadata({ params }: Params): Metadata {
   });
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-
 export default function GuidePage({ params }: Params) {
   const guide = getGuide(params.slug);
   if (!guide) notFound();
@@ -63,7 +61,7 @@ export default function GuidePage({ params }: Params) {
 
   return (
     <ContentShell structuredData={structuredData}>
-      <PageIntro h1={guide.h1} answer={guide.answer} meta={`Updated ${dateFormat.format(new Date(guide.updated))}`} />
+      <PageIntro h1={guide.h1} answer={guide.answer} />
       {guide.sections.map((section) => (
         <section key={section.heading} className="mt-12 flow-root">
           <h2 className="text-[1.375rem] font-semibold tracking-tight">{section.heading}</h2>

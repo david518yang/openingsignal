@@ -10,7 +10,6 @@
  */
 
 import { PROOF } from "./competitors";
-import { medianDaysLeadToWon, WON_DEALS } from "./won-deals";
 
 export interface GuideSection {
   heading: string;
@@ -44,8 +43,6 @@ export interface Guide {
   updated: string;
 }
 
-const MEDIAN = medianDaysLeadToWon();
-const DEALS = WON_DEALS.length;
 
 export const GUIDES: Guide[] = [
   {
@@ -53,9 +50,9 @@ export const GUIDES: Guide[] = [
     label: "Pre-opening restaurant leads",
     metaTitle: "Pre-Opening Restaurant Leads: What They Are and How They Close | OpeningSignal",
     metaDescription:
-      "What a pre-opening restaurant lead is, how fast Toast and Square reps close them, and one real deal from first record to won.",
+      "What a pre-opening restaurant lead is, how our users close them before opening day, and one real deal from first record to won.",
     h1: "Pre-opening restaurant leads",
-    answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. In ${DEALS} OpeningSignal deals, Toast and Square reps won the account a median ${MEDIAN} days after the lead appeared. Every one was won before opening day.`,
+    answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. Among OpeningSignal users, reps often win the account within weeks of the lead appearing, before the restaurant opens its doors.`,
     sections: [
       {
         heading: "One plan check, two accounts",
@@ -73,7 +70,7 @@ export const GUIDES: Guide[] = [
     faqs: [
       {
         question: "Do pre-opening restaurant leads actually close?",
-        answer: `Yes. In ${DEALS} deals Toast and Square reps won from OpeningSignal leads, the median time from lead to won was ${MEDIAN} days. Every deal was won before the restaurant opened.`,
+        answer: "Yes. Among OpeningSignal users, reps often win the account within weeks of the lead appearing, and close before opening day.",
       },
       {
         question: "How early can you find a restaurant before it opens?",
@@ -158,12 +155,12 @@ export const GUIDES: Guide[] = [
       {
         question: "Why are health plan reviews good restaurant leads?",
         answer:
-          "They prove a kitchen is going into a real address, 2 to 5 months before opening, and some list the applicant's phone and email. They started 4 of the 7 OpeningSignal won deals we studied.",
+          "They prove a kitchen is going into a real address, 2 to 5 months before opening, and some list the applicant's phone and email. Among our users' won deals, they started more than any other record.",
       },
       {
         question: "Are liquor license applications enough to find new restaurants?",
         answer:
-          "No. Coffee shops, bakeries and fast casual places often never file one. None of the 7 OpeningSignal won deals we studied started from a liquor license.",
+          "No. Coffee shops, bakeries and fast casual places often never file one. Among our users' won deals, few started from one.",
       },
       {
         question: "Is a DBA or fictitious business name filing a real restaurant lead?",
@@ -183,9 +180,9 @@ export const GUIDES: Guide[] = [
     label: "Sell to new restaurants before they open",
     metaTitle: "How to Sell to New Restaurants Before They Open | OpeningSignal",
     metaDescription:
-      "How POS, payments, distribution and equipment reps win new restaurants: who decides, when they decide, what to say first, and how fast real Toast and Square deals moved.",
+      "How POS, payments, distribution and equipment reps win new restaurants: who decides, when they decide, what to say first, and how fast our users' deals moved.",
     h1: "How to sell to new restaurants before they open",
-    answer: `Reach the owner during buildout, before the vendor decision. Open with a fact about their project, such as the plan review or permit. In ${DEALS} OpeningSignal deals, reps won the account a median ${MEDIAN} days after the lead appeared.`,
+    answer: `Reach the owner during buildout, before the vendor decision. Open with a fact about their project, such as the plan review or permit. Among OpeningSignal users, reps often win the account within weeks, before opening day.`,
     sections: [
       {
         heading: "Who decides",
