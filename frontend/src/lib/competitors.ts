@@ -54,7 +54,7 @@ const US_SOURCES = `${PROOF.sourceFeeds} source feeds: state and county business
 const US_ACCURACY = `AI agents check each new record against the lead before it attaches, re-verify pre-opens that go quiet, and remove leads that turn out closed, established, non-food or refiled, with the evidence logged.`;
 const US_PRICE =
   "Flat monthly price. Pro is $50/month for 30 ZIP codes, Max is $199/month for 100. Every lead in your ZIPs is included.";
-const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot push.";
+const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot export.";
 const US_ANALYSIS =
   "AI research agents read every record, search the web and social posts, and write a brief on every lead: the concept, the operator's other locations, alcohol program, build size, what the space used to be, and which record drives the opening estimate.";
 const US_CONTACTS =
@@ -147,7 +147,7 @@ export const COMPETITORS: Competitor[] = [
       ACCURACY_REASON,
       AI_REASON,
       ENRICH_REASON,
-      { title: "Built for a sales team", detail: "Weekly email by territory, saved leads with pipeline stages, and Salesforce and HubSpot push." },
+      { title: "Built for a sales team", detail: "Weekly email by territory, saved leads with pipeline stages, and Salesforce and HubSpot export." },
     ],
     faqs: [
       {

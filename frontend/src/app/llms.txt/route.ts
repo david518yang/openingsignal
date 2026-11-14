@@ -15,7 +15,7 @@ export function GET() {
     "OpeningSignal is a lead source for companies that sell to restaurants: POS, payments, food and beverage distribution, equipment, alcohol, payroll, online ordering and loyalty.",
     "It reads public records every day (business registrations, building and planning permits, health plan checks, liquor license applications) plus local press, websites and social posts.",
     "It matches records about the same business and address into one lead with an opening stage, an estimated opening window, evidence links and, where public, owner contacts.",
-    "Sales reps use it to reach restaurants during buildout, before vendors are chosen, and push leads to Salesforce or HubSpot.",
+    "Sales reps use it to reach restaurants during buildout, before vendors are chosen, and export leads to Salesforce or HubSpot.",
     `Coverage as of ${PROOF.asOf}: ${PROOF.leads} leads (${PROOF.preOpen} pre-open) in ${PROOF.states} states and ${PROOF.cities} cities, ${PROOF.newLast30Days} added in the last 30 days, from ${PROOF.sourceFeeds} source feeds.`,
     `AI research agents write a brief on every lead (concept, operator track record, alcohol program, build size, prior use, opening estimate) and check leads against live sources. Leads that turn out closed, established, non-food or refiled are removed.`,
     "",

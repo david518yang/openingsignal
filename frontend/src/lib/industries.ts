@@ -81,7 +81,7 @@ const SHARED_FAQS: IndustryFaq[] = [
   {
     question: "Does OpeningSignal work with Salesforce and HubSpot?",
     answer:
-      "Yes. You can push leads to Salesforce or HubSpot and track each one through contacted, meeting set, won or lost in OpeningSignal.",
+      "Yes. You can export leads to Salesforce or HubSpot and track each one through contacted, meeting set, won or lost in OpeningSignal.",
   },
   {
     question: "Which markets do you cover?",

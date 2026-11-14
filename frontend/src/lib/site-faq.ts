@@ -65,7 +65,7 @@ export const SITE_FAQS: SiteFaq[] = [
   {
     question: "Can I send leads to my CRM?",
     answer:
-      "Yes. Leads can be pushed to Salesforce or HubSpot. Every plan also includes the map, daily updates and a weekly email of new leads in your territory.",
+      "Yes. Leads can be exported to Salesforce or HubSpot. Every plan also includes the map, daily updates and a weekly email of new leads in your territory.",
   },
   {
     question: "Who uses OpeningSignal?",
