@@ -19,8 +19,6 @@ export interface WonDeal {
   id: string;
   /** Restaurant name as it appears on its own signage and socials. */
   name: string;
-  /** Company whose rep marked the deal won. */
-  vendor: "Toast" | "Square";
   concept: string;
   place: string;
   events: DealEvent[];
@@ -30,7 +28,6 @@ export const WON_DEALS: WonDeal[] = [
   {
     id: "la-mesa-ice-cream",
     name: "Stella Jean's Ice Cream",
-    vendor: "Toast",
     concept: "Ice cream shop, seventh location of a local chain",
     place: "La Mesa, CA",
     events: [
@@ -44,7 +41,6 @@ export const WON_DEALS: WonDeal[] = [
   {
     id: "burbank-cafe",
     name: "Last Sip Café",
-    vendor: "Toast",
     concept: "Café",
     place: "Burbank, CA",
     events: [
@@ -59,12 +55,11 @@ export const WON_DEALS: WonDeal[] = [
   {
     id: "burbank-patisserie",
     name: "Saint Honoré Patisserie",
-    vendor: "Toast",
     concept: "Patisserie from an executive pastry chef",
     place: "Burbank, CA",
     events: [
       { date: "2026-08-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
-      { date: "2026-08-18", kind: "record", text: "Instagram bio reads \"coming soon\" and names the chef and the street." },
+      { date: "2026-08-18", kind: "record", text: "Social bio reads \"coming soon\" and names the chef and the street." },
       { date: "2026-09-15", kind: "won", text: "Won by our user." },
       { date: "2026-09-28", kind: "record", text: "City lists it as coming soon. No date given." },
       { date: "2026-10", kind: "open", text: "Opens." },
@@ -73,7 +68,6 @@ export const WON_DEALS: WonDeal[] = [
   {
     id: "sherman-oaks-sushi",
     name: "Sumi Sushi",
-    vendor: "Toast",
     concept: "Sushi restaurant",
     place: "Sherman Oaks, Los Angeles",
     events: [
@@ -87,7 +81,6 @@ export const WON_DEALS: WonDeal[] = [
   {
     id: "delray-beach-bar",
     name: "Pale Flower",
-    vendor: "Square",
     concept: "Bar",
     place: "Delray Beach, FL",
     events: [
@@ -99,7 +92,6 @@ export const WON_DEALS: WonDeal[] = [
   {
     id: "miami-burgers",
     name: "Big Moes Burger",
-    vendor: "Square",
     concept: "Burger restaurant",
     place: "Miami, FL",
     events: [
@@ -111,7 +103,6 @@ export const WON_DEALS: WonDeal[] = [
   {
     id: "jupiter-farm-cafe",
     name: "Fabricant Farms",
-    vendor: "Square",
     concept: "Farm café in a former café space",
     place: "Jupiter, FL",
     events: [
