@@ -64,36 +64,8 @@ export const GUIDES: Guide[] = [
         ledger: true,
       },
       {
-        heading: "The records that matter",
-        table: [
-          ["Record", "What it tells you"],
-          ["Health plan review", "A kitchen is being built to code. Often lists the applicant's phone and email."],
-          ["Building or planning permit", "A buildout at a real address. Planning cases can show alcohol plans early."],
-          ["Business registration", "A new company and often the owner. Earliest, and the weakest proof of a storefront."],
-          ["Liquor license application", "Lands 2 to 4 months out. Misses most coffee, bakery and fast casual openings."],
-          ["City coming-soon list", "New businesses the city knows are on the way."],
-          ["Press, social and job posts", "The concept, the brand and a target date."],
-        ],
-      },
-      {
         heading: "One plan check, two accounts",
         deals: ["la-mesa-ice-cream"],
-      },
-      {
-        heading: "When to reach out",
-        buyingWindow: [],
-      },
-      {
-        heading: "How to judge a lead source",
-        bullets: [
-          "Does it read health plan reviews? They started 4 of our 7 won deals.",
-          "One lead per restaurant, not one per filing.",
-          "Renewals, transfers and established restaurants removed.",
-          "An opening stage and estimated window.",
-          "Links to every record behind the lead.",
-          "The owner's direct phone and email, not info@.",
-          "A flat price, so reps never ration leads.",
-        ],
       },
       {
         heading: "How OpeningSignal builds these leads",
@@ -231,17 +203,7 @@ export const GUIDES: Guide[] = [
         ],
       },
       {
-        heading: "Timing by product",
-        table: [
-          ["Product", "When the decision happens"],
-          ["Kitchen equipment", "3-5 months before opening"],
-          ["Food and beverage distribution", "2-4 months before"],
-          ["Alcohol", "2-5 months before"],
-          ["POS and payments", "6-10 weeks before"],
-          ["Payroll and HR", "4-8 weeks before"],
-          ["Online ordering", "Launch to 3 months after"],
-          ["Loyalty and marketing", "2-6 months after"],
-        ],
+        heading: "When each vendor gets picked",
         buyingWindow: ["POS and payments", "Food distribution", "Kitchen equipment"],
       },
       {
