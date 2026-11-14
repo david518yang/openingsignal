@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { ContentShell, PageIntro } from "@/components/content/ContentPage";
-import { GUIDE_PHOTOS } from "@/lib/guide-photos";
 import { GUIDES, guidePath } from "@/lib/guides";
 import { createPageMetadata } from "@/lib/site-metadata";
 
@@ -19,30 +17,15 @@ export default function GuidesHubPage() {
     <ContentShell>
       <PageIntro
         h1="Guides for reps who sell to new restaurants"
-        answer="How to find restaurants before they open, which public records to watch, and when to reach out for each product."
+        answer="Which public records find restaurants before they open, when each vendor gets picked, and how real Toast and Square deals from OpeningSignal leads moved from first record to won."
       />
       <ul className="mt-8 divide-y divide-slate-200 border-y border-slate-200">
-        {GUIDES.map((guide) => {
-          const photo = guide.hero ? GUIDE_PHOTOS[guide.hero.id] : null;
-          return (
-            <li key={guide.slug} className="flex gap-4 py-5">
-              {photo ? (
-                <Image
-                  src={photo.src}
-                  width={photo.width}
-                  height={photo.height}
-                  alt=""
-                  sizes="112px"
-                  className="h-20 w-28 shrink-0 rounded-lg object-cover"
-                />
-              ) : null}
-              <div className="min-w-0">
-                <Link href={guidePath(guide.slug)} className="font-semibold hover:underline">{guide.h1}</Link>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">{guide.metaDescription}</p>
-              </div>
-            </li>
-          );
-        })}
+        {GUIDES.map((guide) => (
+          <li key={guide.slug} className="py-5">
+            <Link href={guidePath(guide.slug)} className="font-semibold hover:underline">{guide.h1}</Link>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{guide.metaDescription}</p>
+          </li>
+        ))}
       </ul>
     </ContentShell>
   );

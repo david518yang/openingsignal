@@ -1,37 +1,115 @@
-import Image from "next/image";
-import ExampleLeadCard from "@/components/industry/ExampleLeadCard";
-import { GUIDE_PHOTOS, licenseUrl, type GuidePhoto, type GuidePhotoId } from "@/lib/guide-photos";
-import { getIndustry } from "@/lib/industries";
+import { daysBetween, eventDate, getDeal, medianDaysLeadToWon, WON_DEALS, type DealEventKind, type WonDeal } from "@/lib/won-deals";
 
-/** A real street photo, wider than the text column, with credit under it. */
-export function FieldPhoto({ id, caption, priority = false }: { id: GuidePhotoId; caption: string; priority?: boolean }) {
-  const photo: GuidePhoto = GUIDE_PHOTOS[id];
-  const portrait = photo.height > photo.width;
+const fullDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const monthOnly = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
+function formatDate(value: string): string {
+  return value.length === 7 ? monthOnly.format(new Date(`${value}-15`)) : fullDate.format(new Date(value));
+}
+
+/** A dark bar where the restaurant name would be. */
+function Redacted({ width = "w-24" }: { width?: string }) {
   return (
-    <figure className={portrait ? "mt-6 w-[15rem] max-w-full sm:float-right sm:mb-4 sm:ml-8 sm:mt-1 sm:w-[17rem]" : "mt-6 lg:-mx-12"}>
-      <Image
-        src={photo.src}
-        width={photo.width}
-        height={photo.height}
-        alt={photo.alt}
-        priority={priority}
-        sizes={portrait ? "272px" : "(min-width: 1024px) 864px, 100vw"}
-        style={portrait ? undefined : { objectPosition: photo.focus ?? "50% 50%" }}
-        className={`w-full rounded-xl bg-[#e9e2d6] ${portrait ? "" : "aspect-[16/10] object-cover"}`}
-      />
-      <figcaption className="mt-2.5 text-sm leading-relaxed text-slate-700">
-        {caption}
-        <span className="mt-1 block text-xs text-slate-500">
-          Photo:{" "}
-          <a href={photo.source} className="underline decoration-slate-300 underline-offset-2 hover:text-slate-700" rel="noopener">
-            {photo.author}
-          </a>
-          ,{" "}
-          <a href={licenseUrl(photo)} className="underline decoration-slate-300 underline-offset-2 hover:text-slate-700" rel="noopener license">
-            {photo.license}
-          </a>
-          , resized.
-        </span>
+    <span className="inline-flex items-center gap-1.5 align-middle">
+      <span aria-hidden className={`inline-block h-[0.95em] ${width} rounded-[3px] bg-[#17211c]`} />
+      <span className="sr-only">Restaurant name hidden</span>
+    </span>
+  );
+}
+
+const DOT: Record<DealEventKind, string> = {
+  record: "border-slate-400 bg-[#fffdf8]",
+  lead: "border-emerald-600 bg-emerald-500",
+  won: "border-[#17211c] bg-[#17211c]",
+  open: "border-slate-500 bg-slate-200",
+};
+
+/** One real won deal, told as dated events. */
+export function DealCaseFile({ id }: { id: string }) {
+  const deal = getDeal(id);
+  if (!deal) return null;
+  return (
+    <figure className="mt-6 rounded-xl border border-[#e2d9ca] bg-[#fffdf8] px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-sm font-semibold text-slate-900">Won by {deal.vendor}</p>
+        <p className="text-xs text-slate-500">First record: {deal.firstSignal}</p>
+      </div>
+      <p className="mt-1.5 text-[15px] text-slate-800">
+        <Redacted /> <span className="ml-1">{deal.concept}, {deal.place}</span>
+      </p>
+      <ol className="mt-4 space-y-2.5 border-l border-[#e2d9ca] pl-4">
+        {deal.events.map((event) => (
+          <li key={`${event.date}-${event.text}`} className="relative grid gap-0.5 sm:grid-cols-[6.5rem_1fr] sm:gap-3">
+            <span aria-hidden className={`absolute -left-[21.5px] top-[5px] h-2.5 w-2.5 rounded-full border-2 ${DOT[event.kind]}`} />
+            <span className="text-xs tabular-nums text-slate-500 sm:pt-px">{formatDate(event.date)}</span>
+            <span className={`text-sm leading-snug ${event.kind === "won" ? "font-semibold text-slate-900" : "text-slate-700"}`}>
+              {event.text}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <figcaption className="mt-4 border-t border-[#e2d9ca] pt-3 text-sm font-medium leading-relaxed text-slate-900">
+        {deal.takeaway}
+      </figcaption>
+    </figure>
+  );
+}
+
+function openedLabel(deal: WonDeal): string {
+  const opened = eventDate(deal, "open");
+  return opened ? formatDate(opened) : "Not yet";
+}
+
+/** Every won deal in one table, with the numbers that matter to a rep. */
+export function DealLedger() {
+  const fromPlanReview = WON_DEALS.filter((deal) => /plan (review|check)/i.test(deal.firstSignal)).length;
+  return (
+    <figure className="mt-6 lg:-mx-12">
+      <p className="text-[15px] leading-relaxed text-slate-800">
+        Median <strong className="font-semibold">{medianDaysLeadToWon()} days</strong> from lead to won.{" "}
+        {fromPlanReview} of {WON_DEALS.length} started from a health plan review or plan check. None started from a liquor license.
+      </p>
+      <div className="mt-3 overflow-x-auto rounded-xl border border-[#e2d9ca] bg-[#fffdf8]">
+        <table className="w-full min-w-[44rem] text-left text-sm">
+          <caption className="sr-only">Deals customers marked won from OpeningSignal leads</caption>
+          <thead className="border-b border-[#e2d9ca] text-[13px] text-slate-500">
+            <tr>
+              <th scope="col" className="px-4 py-2.5 font-medium">Won by</th>
+              <th scope="col" className="px-4 py-2.5 font-medium">Restaurant</th>
+              <th scope="col" className="px-4 py-2.5 font-medium">First record</th>
+              <th scope="col" className="px-4 py-2.5 font-medium">Lead added</th>
+              <th scope="col" className="px-4 py-2.5 font-medium">Marked won</th>
+              <th scope="col" className="px-4 py-2.5 font-medium">Opened</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#ece5d8] align-top">
+            {WON_DEALS.map((deal) => {
+              const lead = eventDate(deal, "lead")!;
+              const won = eventDate(deal, "won")!;
+              return (
+                <tr key={deal.id}>
+                  <td className="px-4 py-3 font-semibold text-slate-900">{deal.vendor}</td>
+                  <td className="px-4 py-3 text-slate-700">
+                    <Redacted width="w-16" />
+                    <span className="mt-1 block leading-snug">{deal.concept}</span>
+                    <span className="block text-xs text-slate-500">{deal.place}</span>
+                  </td>
+                  <td className="px-4 py-3 text-slate-700">{deal.firstSignal}</td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{formatDate(lead)}</td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-900">
+                    {formatDate(won)}
+                    <span className="block text-xs text-slate-500">{daysBetween(lead, won)} days later</span>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{openedLabel(deal)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <figcaption className="mt-2 text-xs leading-relaxed text-slate-500">
+        Real deals that Toast and Square reps marked won in OpeningSignal, from our data on Nov 14, 2026. Restaurant names,
+        addresses and rep names are hidden. &quot;Marked won&quot; is when the rep updated the lead, not a contract date.
       </figcaption>
     </figure>
   );
@@ -126,47 +204,6 @@ export function BuyingWindow({ highlight = [] }: { highlight?: string[] }) {
       <figcaption className="mt-4 border-t border-[#e2d9ca] pt-3 text-sm leading-relaxed text-slate-600">
         Typical ranges for independent restaurants. Chains and fast builds compress them. OpeningSignal reads these records
         every day and adds each one to the lead when it lands, so you see the project while your decision is still open.
-      </figcaption>
-    </figure>
-  );
-}
-
-const ANATOMY: { title: string; body: string }[] = [
-  {
-    title: "Opening stage and window",
-    body: "Pre-open with an estimated month. It tells you whether this is a call this week or a reminder for next quarter.",
-  },
-  {
-    title: "The owner by name",
-    body: "Filings name the owner. Enrichment adds a direct phone and email when one is public, so you skip the info@ inbox.",
-  },
-  {
-    title: "The record behind it",
-    body: "Each permit, plan check or license links to the source. That record is your first line: you open with a fact, not a pitch.",
-  },
-  {
-    title: "AI brief, in the app",
-    body: "A short read on the concept, the operator's other locations and why the opening estimate is what it is.",
-  },
-];
-
-/** A sample lead with notes on what each part does for a rep. */
-export function LeadAnatomy({ industrySlug }: { industrySlug: string }) {
-  const industry = getIndustry(industrySlug);
-  if (!industry) return null;
-  return (
-    <figure className="mt-6 grid gap-6 lg:-mx-12 lg:grid-cols-[minmax(0,23rem)_1fr] lg:items-start">
-      <ExampleLeadCard industry={industry} />
-      <figcaption>
-        <p className="text-sm text-slate-500">A sample lead. The business and owner are made up, and contact details are masked here.</p>
-        <dl className="mt-3 space-y-4">
-          {ANATOMY.map((item) => (
-            <div key={item.title} className="border-l-2 border-emerald-500 pl-3">
-              <dt className="text-sm font-semibold text-slate-900">{item.title}</dt>
-              <dd className="mt-0.5 text-sm leading-relaxed text-slate-600">{item.body}</dd>
-            </div>
-          ))}
-        </dl>
       </figcaption>
     </figure>
   );

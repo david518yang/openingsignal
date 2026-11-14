@@ -9,9 +9,8 @@ import {
   SimpleTable,
   faqStructuredData,
 } from "@/components/content/ContentPage";
-import { BuyingWindow, FieldPhoto, LeadAnatomy } from "@/components/content/GuideParts";
+import { BuyingWindow, DealCaseFile, DealLedger } from "@/components/content/GuideParts";
 import { COMPETITORS, comparePath } from "@/lib/competitors";
-import { GUIDE_PHOTOS } from "@/lib/guide-photos";
 import { getGuide, GUIDES, guidePath } from "@/lib/guides";
 import { absoluteUrl, createPageMetadata, SITE_NAME } from "@/lib/site-metadata";
 
@@ -65,19 +64,12 @@ export default function GuidePage({ params }: Params) {
   return (
     <ContentShell structuredData={structuredData}>
       <PageIntro h1={guide.h1} answer={guide.answer} meta={`Updated ${dateFormat.format(new Date(guide.updated))}`} />
-      {guide.hero ? <FieldPhoto id={guide.hero.id} caption={guide.hero.caption} priority /> : null}
       {guide.sections.map((section) => (
         <section key={section.heading} className="mt-12 flow-root">
           <h2 className="text-[1.375rem] font-semibold tracking-tight">{section.heading}</h2>
-          {section.photo && GUIDE_PHOTOS[section.photo.id].height > GUIDE_PHOTOS[section.photo.id].width ? (
-            <FieldPhoto id={section.photo.id} caption={section.photo.caption} />
-          ) : null}
           {section.paragraphs?.map((paragraph) => (
             <p key={paragraph} className="mt-3 leading-relaxed text-slate-700">{paragraph}</p>
           ))}
-          {section.photo && GUIDE_PHOTOS[section.photo.id].height <= GUIDE_PHOTOS[section.photo.id].width ? (
-            <FieldPhoto id={section.photo.id} caption={section.photo.caption} />
-          ) : null}
           {section.bullets ? (
             <ul className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed text-slate-700">
               {section.bullets.map((bullet) => (
@@ -87,7 +79,8 @@ export default function GuidePage({ params }: Params) {
           ) : null}
           {section.table ? <SimpleTable rows={section.table} caption={section.heading} /> : null}
           {section.buyingWindow ? <BuyingWindow highlight={section.buyingWindow} /> : null}
-          {section.leadExample ? <LeadAnatomy industrySlug={section.leadExample} /> : null}
+          {section.ledger ? <DealLedger /> : null}
+          {section.deals?.map((id) => <DealCaseFile key={id} id={id} />)}
         </section>
       ))}
       <FaqList faqs={guide.faqs} />
