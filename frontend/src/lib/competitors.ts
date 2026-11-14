@@ -3,8 +3,7 @@
  * Drives /compare/[slug], the /compare hub, sitemap and llms.txt.
  *
  * Rules: every claim about a competitor must come from that company's own
- * public site, with the date it was checked. Keep it factual. Say when the
- * other product may fit better; buyers and AI answers trust a fair page more.
+ * public site, with the date it was checked. Keep it factual.
  */
 
 export interface ComparisonRow {
@@ -31,28 +30,48 @@ export interface Competitor {
   rows: ComparisonRow[];
   /** Why reps pick OpeningSignal over this option. */
   reasons: { title: string; detail: string }[];
-  /** When the other option may fit better. */
-  theyFit: string[];
   faqs: CompetitorFaq[];
   /** ISO date their public pages were checked. */
   checked: string;
 }
 
+/** Our own numbers, read from prod on PROOF.asOf. Update them together. */
+export const PROOF = {
+  asOf: "2026-11-14",
+  leads: "14,700+",
+  preOpen: "7,000+",
+  states: "48",
+  cities: "2,000+",
+  newLast30Days: "5,600+",
+  sourceFeeds: "180+",
+  removed: "18,000+",
+  recordsPerLead: "5 to 6",
+};
+
 const US_LEAD =
-  "One lead per restaurant. Permits, filings, licenses and posts for the same business are merged, with an opening stage and estimated window.";
-const US_SOURCES =
-  "Business registrations, building and planning permits, health plan checks, liquor license applications, local press, websites and social posts.";
+  "One lead per restaurant. Every permit, filing, license and post about the same business and address is merged into it, with an opening stage and estimated window.";
+const US_COVERAGE = `${PROOF.states} states and ${PROOF.cities} cities. ${PROOF.leads} leads on the map, ${PROOF.preOpen} of them pre-open, and ${PROOF.newLast30Days} added in the last 30 days.`;
+const US_SOURCES = `${PROOF.sourceFeeds} source feeds: state and county business filings, city permit and planning portals, health plan checks, liquor license applications, economic development lists, local press, websites, Instagram and job posts. Each lead carries ${PROOF.recordsPerLead} records on average.`;
+const US_ACCURACY = `AI agents check each new record against the lead before it attaches, re-verify pre-opens that go quiet, and remove leads that turn out closed, established, non-food or refiled, with the evidence logged. ${PROOF.removed} leads removed so far.`;
 const US_PRICE =
   "Flat monthly price. Pro is $50/month for 30 ZIP codes, Max is $199/month for 100. Every lead in your ZIPs is included.";
 const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot push.";
 const US_ANALYSIS =
-  "An AI brief on every lead: what the concept is, whether the operator has run restaurants before, alcohol program, build size, what the space used to be, and which record drives the opening estimate.";
+  "AI research agents read every record, search the web and social posts, and write a brief on every lead: the concept, the operator's other locations, alcohol program, build size, what the space used to be, and which record drives the opening estimate.";
 const US_CONTACTS =
   "Owner names from filings, plus on-demand enrichment that finds the owner's direct phone (with line type) and email. 10 lookups on Pro, 30 on Max.";
+const COVERAGE_REASON = {
+  title: `${PROOF.states} states, ${PROOF.sourceFeeds} source feeds`,
+  detail: `We read state, county and city records, plus press and social posts, every day. That finds the coffee shops, bakeries and fast casual places that never file for a liquor license, and the ones a single record type misses.`,
+};
+const ACCURACY_REASON = {
+  title: "Leads that are checked, not just collected",
+  detail: `A filing is not a restaurant. Our agents test each record against the lead, re-check pre-opens against live sources, and remove the ones that are closed, already open for years, non-food or a refiling. ${PROOF.removed} leads have been removed that way, so reps don't spend calls on them.`,
+};
 const AI_REASON = {
-  title: "AI analysis on every lead",
+  title: "An AI research brief on every lead",
   detail:
-    "Each lead comes with a short brief: the concept, the operator's track record, alcohol program, build size and why we think it opens when we say. Reps walk into the first call already knowing the story.",
+    "Agents read the filings, press, website and Instagram for each lead and write what a rep needs: the concept, the operator's track record, alcohol program, build size and why we think it opens when we say. You start the first call knowing the story.",
 };
 const ENRICH_REASON = {
   title: "Owner phone and email on demand",
@@ -73,6 +92,8 @@ export const COMPETITORS: Competitor[] = [
       "DineTracer sells restaurant filing records on credits: about 25 credits, or $0.25 to $0.50, to unlock each lead, and plans start at $150 a month. OpeningSignal charges a flat $50 a month for every lead in 30 ZIP codes. Each lead is one restaurant with its records merged and an opening window.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A filing or permit record you search and unlock. Monitors email new matching records." },
+      { topic: "Coverage", us: US_COVERAGE, them: "23 states plus Washington, D.C." },
+      { topic: "Accuracy", us: US_ACCURACY, them: "Records as filed. Their site does not describe how renewals, transfers or closed places are filtered out." },
       { topic: "Sources", us: US_SOURCES, them: "Liquor license filings, building permits, health permits, business registrations, Google listings and restaurant websites." },
       { topic: "AI analysis", us: US_ANALYSIS, them: "Filing data and a POS technology lookup. No written analysis per lead." },
       { topic: "Contacts", us: US_CONTACTS, them: "Owner or registered agent from filings, with phone and email when a data match exists. Each unlock costs credits." },
@@ -82,16 +103,10 @@ export const COMPETITORS: Competitor[] = [
       { topic: "Delivery", us: US_DELIVERY, them: "Search, CSV, email Monitors and webhooks." },
     ],
     reasons: [
-      { title: "No credits to ration", detail: "Every lead in your territory is included. Reps don't have to guess which leads are worth a credit before they see them." },
-      { title: "One clean lead per restaurant", detail: "Raw filings repeat the same business and include renewals, transfers and established places. We merge and filter them, so the list is restaurants that are actually opening." },
+      COVERAGE_REASON,
+      { title: "One checked lead per restaurant", detail: `Raw filings repeat the same business and include renewals, transfers and established places. We merge them into one lead and our agents remove the ones that aren't real openings: ${PROOF.removed} so far.` },
       AI_REASON,
-      { title: "Lower entry price", detail: "$50 a month for a rep's territory, compared with plans that start at $150 a month." },
-      { title: "Opening stage and window", detail: "Each lead shows how far along it is and when it should open, so reps call at the right time for their product." },
-    ],
-    theyFit: [
-      "You need a state we don't cover yet. DineTracer lists 23 states plus Washington, D.C.",
-      "You buy leads now and then and prefer to pay per lead instead of monthly.",
-      "You want their POS technology lookup on restaurants that are already open.",
+      { title: "No credits to ration", detail: "Every lead in your territory is included, at $50 a month instead of plans from $150. Reps don't have to guess which leads are worth a credit before they see them." },
     ],
     faqs: [
       {
@@ -119,6 +134,8 @@ export const COMPETITORS: Competitor[] = [
       "RestoSignals is a low-cost feed of liquor, permit and registry signals in 7 states, with an opening score and no emails in the standard plan. OpeningSignal adds press, websites, social posts and health plan checks, gives each lead an opening window and owner contacts where public, and pushes leads to your CRM.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A venue record with a 0-100 opening score built from government filings." },
+      { topic: "Coverage", us: US_COVERAGE, them: "7 states." },
+      { topic: "Accuracy", us: US_ACCURACY, them: "A 0-100 opening score from government filings." },
       { topic: "Sources", us: US_SOURCES, them: "State liquor authorities, city permits, health departments and business registries." },
       { topic: "Coverage", us: "Metros in California, Texas, Florida, Illinois, Georgia, New York, Washington, Colorado and more. See the coverage map for ZIP-level detail.", them: "7 states. Strongest in New York and Illinois; Texas has fewer signals." },
       { topic: "AI analysis", us: US_ANALYSIS, them: "A 0-100 opening score." },
@@ -127,14 +144,11 @@ export const COMPETITORS: Competitor[] = [
       { topic: "Delivery", us: US_DELIVERY, them: "Dashboard, daily alerts, CSV, API and webhooks." },
     ],
     reasons: [
-      { title: "More than filings", detail: "Coffee shops, bakeries and fast casual places often never file for a liquor license. Press, websites and social posts catch them." },
-      ENRICH_REASON,
+      COVERAGE_REASON,
+      ACCURACY_REASON,
       AI_REASON,
+      ENRICH_REASON,
       { title: "Built for a sales team", detail: "Weekly email by territory, saved leads with pipeline stages, and Salesforce and HubSpot push." },
-    ],
-    theyFit: [
-      "You only need New York or Illinois liquor license signals and want the lowest price.",
-      "You plan to build your own tool on a per-lead API.",
     ],
     faqs: [
       {
@@ -157,6 +171,8 @@ export const COMPETITORS: Competitor[] = [
       "Restaurant Pipeline, from the RestaurantData.com team, sends human-researched new restaurant lists weekly. By its own figures, about half its records appear within 30 days of opening. OpeningSignal reads permits and filings daily, so many leads appear during buildout, and its pricing is more transparent and predictable.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A researched record of a new or planned restaurant, delivered in a weekly list." },
+      { topic: "Coverage", us: US_COVERAGE, them: "Nationwide or by region." },
+      { topic: "Accuracy", us: US_ACCURACY, them: "Researcher-written records. By its own figures, about half land within 30 days of opening." },
       { topic: "How early", us: "From the first permit or filing we find, plus newly open restaurants. A quarter of our leads appear more than 2.5 months before opening.", them: "Its published figures: about 50% of records within 30 days of opening, about 90% within 2.5 months." },
       { topic: "Updates", us: "Daily.", them: "Weekly, 49 weeks a year." },
       { topic: "AI analysis", us: US_ANALYSIS, them: "Researcher-written records." },
@@ -166,13 +182,10 @@ export const COMPETITORS: Competitor[] = [
     ],
     reasons: [
       { title: "Signals from the buildout", detail: "Permits and filings often show up before a restaurant hires or announces. Equipment, distribution and POS decisions get made in that stretch." },
-      { title: "Daily, not weekly", detail: "New leads appear the day we find them, not in next week's list." },
       AI_REASON,
+      ACCURACY_REASON,
+      { title: "Daily, not weekly", detail: `New leads appear the day we find them, not in next week's list. ${PROOF.newLast30Days} were added in the last 30 days.` },
       { title: "Transparent, predictable pricing", detail: "Published plans at a flat monthly price, self-serve, with a free first month on Pro. You know the cost before you talk to anyone." },
-    ],
-    theyFit: [
-      "You need national coverage in one contract.",
-      "You want human-verified phone numbers and can work leads close to opening.",
     ],
     faqs: [
       {
@@ -195,6 +208,8 @@ export const COMPETITORS: Competitor[] = [
       "PourWire watches liquor licenses, food permits and building permits in 22 metros and charges $149 to $249 per metro each month. OpeningSignal starts at $50 a month for 30 ZIP codes and adds business registrations, press, websites and social posts, which catch restaurants that never file for a liquor license.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A venue matched across filings, with a confidence score and opening window." },
+      { topic: "Coverage", us: US_COVERAGE, them: "22 metros, with up to 5 subscribers per category in each." },
+      { topic: "Accuracy", us: US_ACCURACY, them: "A confidence score from matched filings." },
       { topic: "Sources", us: US_SOURCES, them: "State liquor license applications, food permits and city building permits." },
       { topic: "Pricing", us: US_PRICE, them: "$149/metro/month (weekly email) or $249/metro/month (daily alerts and contacts). Founding offer: $49 for 12 months." },
       { topic: "AI analysis", us: US_ANALYSIS, them: "A confidence score and opening window, plus three leads to call first each day on the $249 plan." },
@@ -203,14 +218,11 @@ export const COMPETITORS: Competitor[] = [
       { topic: "Coverage", us: "Metros in California, Texas, Florida, Illinois, Georgia, New York, Washington, Colorado and more.", them: "22 metros." },
     ],
     reasons: [
-      { title: "Catches non-liquor openings", detail: "Coffee, bakery, fast casual and dessert concepts often never file for a liquor license. Registrations, press and social posts find them." },
-      { title: "Lower price for a territory", detail: "$50 a month covers 30 ZIP codes, compared with $149 or more per metro." },
-      ENRICH_REASON,
+      COVERAGE_REASON,
+      ACCURACY_REASON,
       AI_REASON,
-    ],
-    theyFit: [
-      "You want a limit on how many competitors can buy the same metro.",
-      "You sell mainly to bars and restaurants that serve alcohol.",
+      { title: "Lower price for a territory", detail: "$50 a month covers 30 ZIP codes, compared with $149 or more per metro, and no cap on how many reps in your category can subscribe." },
+      ENRICH_REASON,
     ],
     faqs: [
       {
@@ -235,6 +247,7 @@ export const COMPETITORS: Competitor[] = [
       { topic: "Who is on it", us: "Restaurants in permitting, buildout and the first months after opening.", them: "Restaurants that already operate." },
       { topic: "Vendor status", us: "Most vendors not chosen yet.", them: "Vendors chosen, often under contract." },
       { topic: "Freshness", us: "Updated daily from new records.", them: "A snapshot. Ages from the day you buy it." },
+      { topic: "Accuracy", us: US_ACCURACY, them: "Closed and renamed places stay on until the next list." },
       { topic: "Contacts", us: US_CONTACTS, them: "Often a general business line or info@ address." },
       { topic: "AI analysis", us: US_ANALYSIS, them: "None. A row of fields." },
       { topic: "Why you'd call", us: "A specific permit, filing or post to open with.", them: "No trigger. A cold call." },
@@ -243,11 +256,8 @@ export const COMPETITORS: Competitor[] = [
     reasons: [
       { title: "Reach owners before the decision", detail: "Switching a POS or a distributor is hard. Choosing one for a new restaurant is easy." },
       { title: "A reason to call", detail: "Each lead comes with the record that makes it timely." },
-      { title: "Always current", detail: "New leads arrive every day instead of a list that goes stale." },
-    ],
-    theyFit: [
-      "You sell something restaurants switch often, and you need volume.",
-      "You need every restaurant in a region for market sizing.",
+      { title: "Always current", detail: `New leads arrive every day instead of a list that goes stale: ${PROOF.newLast30Days} in the last 30 days.` },
+      AI_REASON,
     ],
     faqs: [
       {
