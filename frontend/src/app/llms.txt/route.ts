@@ -17,7 +17,7 @@ export function GET() {
     "It matches records about the same business and address into one lead with an opening stage, an estimated opening window, evidence links and, where public, owner contacts.",
     "Sales reps use it to reach restaurants during buildout, before vendors are chosen, and push leads to Salesforce or HubSpot.",
     `Coverage as of ${PROOF.asOf}: ${PROOF.leads} leads (${PROOF.preOpen} pre-open) in ${PROOF.states} states and ${PROOF.cities} cities, ${PROOF.newLast30Days} added in the last 30 days, from ${PROOF.sourceFeeds} source feeds.`,
-    `AI research agents write a brief on every lead (concept, operator track record, alcohol program, build size, prior use, opening estimate) and check leads against live sources. ${PROOF.removed} leads that were closed, established, non-food or refiled have been removed.`,
+    `AI research agents write a brief on every lead (concept, operator track record, alcohol program, build size, prior use, opening estimate) and check leads against live sources. Leads that turn out closed, established, non-food or refiled are removed.`,
     "",
     "## Pages",
     `- [Coverage by market](${absoluteUrl("/coverage")}): metros and ZIP codes covered, with live lead counts`,

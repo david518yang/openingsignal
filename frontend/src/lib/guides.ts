@@ -133,7 +133,7 @@ export const GUIDES: Guide[] = [
         heading: "How OpeningSignal builds these leads",
         paragraphs: [
           `OpeningSignal reads ${PROOF.sourceFeeds} source feeds every day, from state plan reviews and city permit portals to local press and Instagram. Records about the same business and address become one lead with an opening stage, an estimated window and links to every record. Today that is ${PROOF.leads} leads in ${PROOF.states} states, with ${PROOF.newLast30Days} added in the last 30 days.`,
-          `AI research agents write a brief on each lead: the concept, the operator's other locations, the alcohol program, the build size and why the opening estimate is what it is. They also re-check leads against live sources and remove the ones that are closed, long open, non-food or refiled. ${PROOF.removed} have been removed that way.`,
+          `AI research agents write a brief on each lead: the concept, the operator's other locations, the alcohol program, the build size and why the opening estimate is what it is. They also re-check leads against live sources and remove the ones that are closed, long open, non-food or refiled.`,
           "Plans are a flat monthly price for a set of ZIP codes, and every lead in them is included. Leads also arrive in a weekly email and can be pushed to Salesforce or HubSpot.",
         ],
       },
@@ -222,7 +222,7 @@ export const GUIDES: Guide[] = [
           ["By hand", "With OpeningSignal"],
           ["Check a portal per agency per city every week", `${PROOF.sourceFeeds} source feeds read daily for your ZIPs`],
           ["Match records by address yourself", "One lead per restaurant, with every record linked"],
-          ["Guess which filings are real openings", `AI agents remove closed, established and refiled ones (${PROOF.removed} so far)`],
+          ["Guess which filings are real openings", `AI agents remove closed, established and refiled ones`],
           ["Guess how close it is to opening", "Opening stage and estimated window"],
           ["Look up the owner separately", "Owner's direct phone and email where public"],
           ["Read every filing to judge it", "AI brief on the concept, operator and timing"],

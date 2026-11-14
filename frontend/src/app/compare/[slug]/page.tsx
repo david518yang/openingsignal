@@ -57,12 +57,11 @@ export default function ComparePage({ params }: Params) {
       <PageIntro h1={competitor.h1} answer={competitor.answer} />
 
       <section aria-label="OpeningSignal coverage" className="mt-8 border-y border-slate-200 py-5">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
           {[
             [PROOF.leads, "leads on the map"],
             [`${PROOF.states} states`, `${PROOF.cities} cities`],
             [PROOF.sourceFeeds, "source feeds read daily"],
-            [PROOF.removed, "non-openings removed by our agents"],
           ].map(([value, label]) => (
             <div key={label}>
               <dt className="sr-only">{label}</dt>

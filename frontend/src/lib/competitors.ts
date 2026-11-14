@@ -44,7 +44,6 @@ export const PROOF = {
   cities: "2,000+",
   newLast30Days: "5,600+",
   sourceFeeds: "180+",
-  removed: "18,000+",
   recordsPerLead: "5 to 6",
 };
 
@@ -52,7 +51,7 @@ const US_LEAD =
   "One lead per restaurant. Every permit, filing, license and post about the same business and address is merged into it, with an opening stage and estimated window.";
 const US_COVERAGE = `${PROOF.states} states and ${PROOF.cities} cities. ${PROOF.leads} leads on the map, ${PROOF.preOpen} of them pre-open, and ${PROOF.newLast30Days} added in the last 30 days.`;
 const US_SOURCES = `${PROOF.sourceFeeds} source feeds: state and county business filings, city permit and planning portals, health plan checks, liquor license applications, economic development lists, local press, websites, Instagram and job posts. Each lead carries ${PROOF.recordsPerLead} records on average.`;
-const US_ACCURACY = `AI agents check each new record against the lead before it attaches, re-verify pre-opens that go quiet, and remove leads that turn out closed, established, non-food or refiled, with the evidence logged. ${PROOF.removed} leads removed so far.`;
+const US_ACCURACY = `AI agents check each new record against the lead before it attaches, re-verify pre-opens that go quiet, and remove leads that turn out closed, established, non-food or refiled, with the evidence logged.`;
 const US_PRICE =
   "Flat monthly price. Pro is $50/month for 30 ZIP codes, Max is $199/month for 100. Every lead in your ZIPs is included.";
 const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot push.";
@@ -66,7 +65,7 @@ const COVERAGE_REASON = {
 };
 const ACCURACY_REASON = {
   title: "Leads that are checked, not just collected",
-  detail: `A filing is not a restaurant. Our agents test each record against the lead, re-check pre-opens against live sources, and remove the ones that are closed, already open for years, non-food or a refiling. ${PROOF.removed} leads have been removed that way, so reps don't spend calls on them.`,
+  detail: `A filing is not a restaurant. Our agents test each record against the lead, re-check pre-opens against live sources, and remove the ones that are closed, already open for years, non-food or a refiling. Reps don't spend calls on them.`,
 };
 const AI_REASON = {
   title: "An AI research brief on every lead",
@@ -104,7 +103,7 @@ export const COMPETITORS: Competitor[] = [
     ],
     reasons: [
       COVERAGE_REASON,
-      { title: "One checked lead per restaurant", detail: `Raw filings repeat the same business and include renewals, transfers and established places. We merge them into one lead and our agents remove the ones that aren't real openings: ${PROOF.removed} so far.` },
+      { title: "One checked lead per restaurant", detail: `Raw filings repeat the same business and include renewals, transfers and established places. We merge them into one lead and our agents remove the ones that aren't real openings.` },
       AI_REASON,
       { title: "No credits to ration", detail: "Every lead in your territory is included, at $50 a month instead of plans from $150. Reps don't have to guess which leads are worth a credit before they see them." },
     ],
