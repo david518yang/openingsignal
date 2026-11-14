@@ -53,9 +53,9 @@ export const GUIDES: Guide[] = [
   {
     slug: "pre-opening-restaurant-leads",
     label: "Pre-opening restaurant leads",
-    metaTitle: "Pre-Opening Restaurant Leads: Sources, Timing and Real Won Deals | OpeningSignal",
+    metaTitle: "Pre-Opening Restaurant Leads: Real Won Deals, Start to Finish | OpeningSignal",
     metaDescription:
-      "Pre-opening restaurant leads come from plan reviews, permits, filings and liquor licenses before a restaurant opens. Which records win deals, with real examples from Toast and Square reps.",
+      "What a pre-opening restaurant lead is, and 7 real Toast and Square deals from first record to won, all closed before opening day.",
     h1: "Pre-opening restaurant leads",
     answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. In ${DEALS} OpeningSignal deals, Toast and Square reps won the account a median ${MEDIAN} days after the lead appeared. Every one was won before opening day.`,
     sections: [
