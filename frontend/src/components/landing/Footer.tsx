@@ -65,6 +65,24 @@ export default function Footer() {
                 Pricing
               </Link>
               <Link
+                href="/guides"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Guides
+              </Link>
+              <Link
+                href="/compare"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Compare
+              </Link>
+              <Link
+                href="/faq"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                FAQ
+              </Link>
+              <Link
                 href="/privacy-policy"
                 className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
               >

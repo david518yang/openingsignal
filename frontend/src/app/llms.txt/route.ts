@@ -1,3 +1,5 @@
+import { COMPETITORS, comparePath } from "@/lib/competitors";
+import { GUIDES, guidePath } from "@/lib/guides";
 import { INDUSTRIES, industryPath } from "@/lib/industries";
 import { absoluteUrl, DEFAULT_SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-metadata";
 
@@ -19,11 +21,20 @@ export function GET() {
     `- [Coverage by market](${absoluteUrl("/coverage")}): metros and ZIP codes covered, with live lead counts`,
     `- [Pricing](${absoluteUrl("/pricing")})`,
     `- [Leads by industry](${absoluteUrl("/industry")}): when each vendor type should reach out`,
+    `- [FAQ](${absoluteUrl("/faq")}): sources, what a lead includes, coverage, pricing, CRM push`,
     "",
     "## Industries",
     ...INDUSTRIES.map(
       (industry) =>
         `- [${industry.h1}](${absoluteUrl(industryPath(industry.slug))}): ${industry.window.label.toLowerCase()} ${industry.window.timing}. ${industry.lede}`,
+    ),
+    "",
+    "## Guides for sales reps",
+    ...GUIDES.map((guide) => `- [${guide.h1}](${absoluteUrl(guidePath(guide.slug))}): ${guide.answer}`),
+    "",
+    "## Comparisons",
+    ...COMPETITORS.map(
+      (competitor) => `- [${competitor.h1}](${absoluteUrl(comparePath(competitor.slug))}): ${competitor.answer}`,
     ),
     "",
   ];

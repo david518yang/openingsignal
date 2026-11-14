@@ -2,24 +2,9 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { LANDING_FAQS } from "@/lib/site-faq";
 
-const faqs = [
-  {
-    question: "How often is data updated?",
-    answer:
-      "Our data is updated daily. We monitor public records across supported markets, including business filings, health permits, liquor licenses, and building permits, to surface new restaurant leads as soon as they appear.",
-  },
-  {
-    question: "What geographies do you cover?",
-    answer:
-      "Live coverage includes Los Angeles, Orange County, San Diego, the Bay Area, the Inland Empire, Dallas-Fort Worth, Houston, Austin, San Antonio, South Florida, Tampa Bay, Orlando, Chicago, Atlanta, New York City, Seattle and Denver. Nashville, Colorado Springs, Boulder and Fort Collins, the Chicago suburbs and other markets are expanding. Open Coverage for the ZIP-level map, each area's status and the markets coming next.",
-  },
-  {
-    question: "Can I try it before committing?",
-    answer:
-      "Absolutely. Pro includes a free first month. After a demo, Max includes a 14-day trial so you can see the quality of leads in your territory before committing.",
-  },
-];
+const faqs = LANDING_FAQS;
 
 export default function FAQSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);

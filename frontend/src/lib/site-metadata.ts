@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { COMPETITORS, comparePath } from "./competitors";
+import { GUIDES, guidePath } from "./guides";
 import { INDUSTRIES, industryPath } from "./industries";
 
 export const SITE_URL = "https://www.openingsignal.com";
@@ -15,6 +17,11 @@ export const PUBLIC_STATIC_PATHS: readonly string[] = [
   "/privacy-policy",
   "/industry",
   ...INDUSTRIES.map((industry) => industryPath(industry.slug)),
+  "/faq",
+  "/guides",
+  ...GUIDES.map((guide) => guidePath(guide.slug)),
+  "/compare",
+  ...COMPETITORS.map((competitor) => comparePath(competitor.slug)),
 ];
 
 export function absoluteUrl(path: string): string {
