@@ -1,22 +1,23 @@
 import Image from "next/image";
 import ExampleLeadCard from "@/components/industry/ExampleLeadCard";
-import { GUIDE_PHOTOS, licenseUrl, type GuidePhotoId } from "@/lib/guide-photos";
+import { GUIDE_PHOTOS, licenseUrl, type GuidePhoto, type GuidePhotoId } from "@/lib/guide-photos";
 import { getIndustry } from "@/lib/industries";
 
 /** A real street photo, wider than the text column, with credit under it. */
 export function FieldPhoto({ id, caption, priority = false }: { id: GuidePhotoId; caption: string; priority?: boolean }) {
-  const photo = GUIDE_PHOTOS[id];
+  const photo: GuidePhoto = GUIDE_PHOTOS[id];
   const portrait = photo.height > photo.width;
   return (
-    <figure className={portrait ? "mt-6 sm:float-right sm:mb-4 sm:ml-8 sm:mt-1 sm:w-[17rem]" : "mt-6 lg:-mx-12"}>
+    <figure className={portrait ? "mt-6 w-[15rem] max-w-full sm:float-right sm:mb-4 sm:ml-8 sm:mt-1 sm:w-[17rem]" : "mt-6 lg:-mx-12"}>
       <Image
         src={photo.src}
         width={photo.width}
         height={photo.height}
         alt={photo.alt}
         priority={priority}
-        sizes={portrait ? "(min-width: 640px) 272px, 100vw" : "(min-width: 1024px) 864px, 100vw"}
-        className="w-full rounded-xl bg-[#e9e2d6]"
+        sizes={portrait ? "272px" : "(min-width: 1024px) 864px, 100vw"}
+        style={portrait ? undefined : { objectPosition: photo.focus ?? "50% 50%" }}
+        className={`w-full rounded-xl bg-[#e9e2d6] ${portrait ? "" : "aspect-[16/10] object-cover"}`}
       />
       <figcaption className="mt-2.5 text-sm leading-relaxed text-slate-700">
         {caption}

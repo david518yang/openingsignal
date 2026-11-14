@@ -12,6 +12,8 @@ export interface GuidePhoto {
   author: string;
   license: "CC BY 2.0" | "CC BY 4.0";
   source: string;
+  /** CSS object-position for the 16:10 crop of landscape photos. */
+  focus?: string;
 }
 
 const LICENSE_URLS: Record<GuidePhoto["license"], string> = {
@@ -37,6 +39,7 @@ export const GUIDE_PHOTOS = {
     src: "/images/guides/coming-soon-new-build.webp",
     width: 1200,
     height: 900,
+    focus: "50% 80%",
     alt: "A Coming Soon sign for Trep's on a post in front of a new single-story building with a fresh concrete patio in New Orleans.",
     author: "Bart Everson",
     license: "CC BY 2.0",
