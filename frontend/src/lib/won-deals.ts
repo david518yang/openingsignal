@@ -59,7 +59,7 @@ export const WON_DEALS: WonDeal[] = [
     place: "Burbank, CA",
     events: [
       { date: "2026-08-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
-      { date: "2026-08-18", kind: "record", text: "Social bio reads \"coming soon\" and names the chef and the street." },
+      { date: "2026-08-18", kind: "record", text: "Instagram bio reads \"coming soon\" and names the chef and the street." },
       { date: "2026-09-15", kind: "won", text: "Won by our user." },
       { date: "2026-09-28", kind: "record", text: "City lists it as coming soon. No date given." },
       { date: "2026-10", kind: "open", text: "Opens." },
