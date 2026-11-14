@@ -1,4 +1,4 @@
-import { daysBetween, eventDate, getDeal, isLive, medianDaysLeadToWon, WON_DEALS, type DealEventKind, type WonDeal } from "@/lib/won-deals";
+import { getDeal, isLive, type DealEventKind, type WonDeal } from "@/lib/won-deals";
 
 const fullDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const monthOnly = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -82,59 +82,6 @@ export function DealCaseFile({ id }: { id: string }) {
           </li>
         ))}
       </ol>
-    </figure>
-  );
-}
-
-/** Every won deal as a list, with the dates that matter to a rep. */
-export function DealLedger() {
-  const fromPlanReview = WON_DEALS.filter((deal) => /plan (review|check)/i.test(deal.firstSignal)).length;
-  return (
-    <figure className="mt-6">
-      <p className="text-[15px] leading-relaxed text-slate-800">
-        Median <strong className="font-semibold">{medianDaysLeadToWon()} days</strong> from lead to won.{" "}
-        {fromPlanReview} of {WON_DEALS.length} started from a health plan review or plan check. None started from a liquor license.
-      </p>
-      <ul className="mt-4 divide-y divide-[#ece5d8] rounded-xl border border-[#e2d9ca] bg-[#fffdf8]">
-        {WON_DEALS.map((deal) => {
-          const lead = eventDate(deal, "lead")!;
-          const won = eventDate(deal, "won")!;
-          const opened = eventDate(deal, "open");
-          return (
-            <li key={deal.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[5.5rem_1fr_auto] sm:items-start sm:gap-5 sm:px-5">
-              <div className="flex items-center justify-between sm:block sm:pt-1">
-                <VendorLogo vendor={deal.vendor} />
-                <span className="sm:hidden">
-                  <DealStatus deal={deal} />
-                </span>
-              </div>
-              <div className="min-w-0">
-                <p className="text-base font-semibold tracking-tight text-slate-900">{deal.name}</p>
-                <p className="text-sm text-slate-600">
-                  {deal.concept}, {deal.place}
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                  <span className="text-slate-500">First record:</span> {deal.firstSignal}
-                </p>
-                <p className="mt-0.5 text-sm tabular-nums leading-relaxed text-slate-700">
-                  Lead added {formatDate(lead)}.{" "}
-                  <span className="font-semibold text-slate-900">
-                    Won {formatDate(won)}, {daysBetween(lead, won)} days later.
-                  </span>
-                  {opened ? ` Opened ${formatDate(opened)}.` : null}
-                </p>
-              </div>
-              <span className="hidden sm:block sm:pt-1">
-                <DealStatus deal={deal} />
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <figcaption className="mt-2 text-xs leading-relaxed text-slate-500">
-        Toast and Square deals won from OpeningSignal leads, as of Nov 14, 2026. &quot;Won&quot; is the day the rep marked
-        it won.
-      </figcaption>
     </figure>
   );
 }

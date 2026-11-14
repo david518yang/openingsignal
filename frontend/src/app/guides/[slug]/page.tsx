@@ -9,7 +9,7 @@ import {
   SimpleTable,
   faqStructuredData,
 } from "@/components/content/ContentPage";
-import { BuyingWindow, DealCaseFile, DealLedger } from "@/components/content/GuideParts";
+import { BuyingWindow, DealCaseFile } from "@/components/content/GuideParts";
 import { COMPETITORS, comparePath } from "@/lib/competitors";
 import { getGuide, GUIDES, guidePath } from "@/lib/guides";
 import { absoluteUrl, createPageMetadata, SITE_NAME } from "@/lib/site-metadata";
@@ -79,7 +79,6 @@ export default function GuidePage({ params }: Params) {
           ) : null}
           {section.table ? <SimpleTable rows={section.table} caption={section.heading} /> : null}
           {section.buyingWindow ? <BuyingWindow highlight={section.buyingWindow} /> : null}
-          {section.ledger ? <DealLedger /> : null}
           {section.deals?.map((id) => <DealCaseFile key={id} id={id} />)}
         </section>
       ))}

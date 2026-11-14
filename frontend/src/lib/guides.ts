@@ -20,8 +20,6 @@ export interface GuideSection {
   table?: string[][];
   /** Show the records-vs-decisions chart. Labels to emphasize, or [] for all. */
   buyingWindow?: string[];
-  /** Show the list of real won deals. */
-  ledger?: boolean;
   /** Ids from won-deals.ts to tell start to finish. */
   deals?: string[];
 }
@@ -53,16 +51,12 @@ export const GUIDES: Guide[] = [
   {
     slug: "pre-opening-restaurant-leads",
     label: "Pre-opening restaurant leads",
-    metaTitle: "Pre-Opening Restaurant Leads: Real Won Deals, Start to Finish | OpeningSignal",
+    metaTitle: "Pre-Opening Restaurant Leads: What They Are and How They Close | OpeningSignal",
     metaDescription:
-      "What a pre-opening restaurant lead is, and 7 real Toast and Square deals from first record to won, all closed before opening day.",
+      "What a pre-opening restaurant lead is, how fast Toast and Square reps close them, and one real deal from first record to won.",
     h1: "Pre-opening restaurant leads",
     answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. In ${DEALS} OpeningSignal deals, Toast and Square reps won the account a median ${MEDIAN} days after the lead appeared. Every one was won before opening day.`,
     sections: [
-      {
-        heading: `${DEALS} deals, start to finish`,
-        ledger: true,
-      },
       {
         heading: "One plan check, two accounts",
         deals: ["la-mesa-ice-cream"],
@@ -164,12 +158,12 @@ export const GUIDES: Guide[] = [
       {
         question: "Why are health plan reviews good restaurant leads?",
         answer:
-          "They prove a kitchen is going into a real address, 2 to 5 months before opening, and some list the applicant's phone and email. They started 4 of OpeningSignal's 7 published won deals.",
+          "They prove a kitchen is going into a real address, 2 to 5 months before opening, and some list the applicant's phone and email. They started 4 of the 7 OpeningSignal won deals we studied.",
       },
       {
         question: "Are liquor license applications enough to find new restaurants?",
         answer:
-          "No. Coffee shops, bakeries and fast casual places often never file one. None of OpeningSignal's 7 published won deals started from a liquor license.",
+          "No. Coffee shops, bakeries and fast casual places often never file one. None of the 7 OpeningSignal won deals we studied started from a liquor license.",
       },
       {
         question: "Is a DBA or fictitious business name filing a real restaurant lead?",

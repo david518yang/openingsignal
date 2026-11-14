@@ -23,8 +23,6 @@ export interface WonDeal {
   vendor: "Toast" | "Square";
   concept: string;
   place: string;
-  /** The record that first put this restaurant on the map. */
-  firstSignal: string;
   events: DealEvent[];
 }
 
@@ -35,7 +33,6 @@ export const WON_DEALS: WonDeal[] = [
     vendor: "Toast",
     concept: "Ice cream shop, seventh location of a local chain",
     place: "La Mesa, CA",
-    firstSignal: "Health plan check",
     events: [
       { date: "2026-05-04", kind: "record", text: "Health plan check opened for the food facility. Pending inspection." },
       { date: "2026-05-05", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
@@ -50,7 +47,6 @@ export const WON_DEALS: WonDeal[] = [
     vendor: "Toast",
     concept: "Café",
     place: "Burbank, CA",
-    firstSignal: "New company filing",
     events: [
       { date: "2026-05-19", kind: "record", text: "New company registered." },
       { date: "2026-08-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
@@ -66,7 +62,6 @@ export const WON_DEALS: WonDeal[] = [
     vendor: "Toast",
     concept: "Patisserie from an executive pastry chef",
     place: "Burbank, CA",
-    firstSignal: "\"Coming soon\" social profile",
     events: [
       { date: "2026-08-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
       { date: "2026-08-18", kind: "record", text: "Instagram bio reads \"coming soon\" and names the chef and the street." },
@@ -81,7 +76,6 @@ export const WON_DEALS: WonDeal[] = [
     vendor: "Toast",
     concept: "Sushi restaurant",
     place: "Sherman Oaks, Los Angeles",
-    firstSignal: "Building permit",
     events: [
       { date: "2023-09-14", kind: "record", text: "Operating company formed." },
       { date: "2026-02-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
@@ -96,7 +90,6 @@ export const WON_DEALS: WonDeal[] = [
     vendor: "Square",
     concept: "Bar",
     place: "Delray Beach, FL",
-    firstSignal: "Health plan review",
     events: [
       { date: "2026-08-04", kind: "record", text: "Health plan review filed. New application, in process." },
       { date: "2026-08-08", kind: "lead", text: "Lead added to OpeningSignal, with the applicant's email and phone from the filing." },
@@ -109,7 +102,6 @@ export const WON_DEALS: WonDeal[] = [
     vendor: "Square",
     concept: "Burger restaurant",
     place: "Miami, FL",
-    firstSignal: "Health plan review",
     events: [
       { date: "2026-07-31", kind: "record", text: "Health plan review filed." },
       { date: "2026-08-04", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
@@ -122,7 +114,6 @@ export const WON_DEALS: WonDeal[] = [
     vendor: "Square",
     concept: "Farm café in a former café space",
     place: "Jupiter, FL",
-    firstSignal: "Health plan review",
     events: [
       { date: "2026-08-25", kind: "record", text: "Health plan review filed. In process." },
       { date: "2026-08-26", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
