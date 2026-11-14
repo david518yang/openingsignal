@@ -52,7 +52,7 @@ export const GUIDES: Guide[] = [
     metaDescription:
       "What a pre-opening restaurant lead is, how our users close them before opening day, and one real deal from first record to won.",
     h1: "Pre-opening restaurant leads",
-    answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. Among OpeningSignal users, reps often win the account within weeks of the lead appearing, before the restaurant opens its doors.`,
+    answer: `A pre-opening restaurant lead is a restaurant that has filed a plan review, permit, business registration or liquor license but has not opened. OpeningSignal users find out about leads weeks before opening and win accounts before restaurants open their doors.`,
     sections: [
       {
         heading: "One plan check, two accounts",
@@ -70,7 +70,7 @@ export const GUIDES: Guide[] = [
     faqs: [
       {
         question: "Do pre-opening restaurant leads actually close?",
-        answer: "Yes. Among OpeningSignal users, reps often win the account within weeks of the lead appearing, and close before opening day.",
+        answer: "Yes. OpeningSignal users find out about leads weeks before opening and win accounts before restaurants open their doors.",
       },
       {
         question: "How early can you find a restaurant before it opens?",
@@ -182,7 +182,7 @@ export const GUIDES: Guide[] = [
     metaDescription:
       "How POS, payments, distribution and equipment reps win new restaurants: who decides, when they decide, what to say first, and how fast our users' deals moved.",
     h1: "How to sell to new restaurants before they open",
-    answer: `Reach the owner during buildout, before the vendor decision. Open with a fact about their project, such as the plan review or permit. Among OpeningSignal users, reps often win the account within weeks, before opening day.`,
+    answer: `Reach the owner during buildout, before the vendor decision. Open with a fact about their project, such as the plan review or permit. OpeningSignal users find out about leads weeks before opening and win accounts before restaurants open their doors.`,
     sections: [
       {
         heading: "Who decides",
