@@ -39,7 +39,17 @@ export const SITE_FAQS: SiteFaq[] = [
   {
     question: "What does a lead include?",
     answer:
-      "The restaurant name and address, an opening stage, an estimated opening window, links to every record we found, and owner contacts where they are public. Leads that already opened are marked newly open.",
+      "The restaurant name and address, an opening stage, an estimated opening window, an AI brief on the project and operator, links to every record we found, and owner contacts. Leads that already opened are marked newly open.",
+  },
+  {
+    question: "What does the AI analysis on each lead tell me?",
+    answer:
+      "Each lead has a short brief: what the concept is, whether the operator has run restaurants before, the alcohol program, the build size, what the space used to be, and which record drives the opening estimate. It gives reps context for the first call.",
+  },
+  {
+    question: "Can I get the owner's phone number and email?",
+    answer:
+      "Yes. Filings usually name the owner. Contact enrichment then looks up the owner's direct phone, with line type, and email. Pro includes 10 lookups and Max includes 30.",
   },
   {
     question: "Do you find restaurants that don't serve alcohol?",

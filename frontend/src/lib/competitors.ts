@@ -45,6 +45,20 @@ const US_SOURCES =
 const US_PRICE =
   "Flat monthly price. Pro is $50/month for 30 ZIP codes, Max is $199/month for 100. Every lead in your ZIPs is included.";
 const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot push.";
+const US_ANALYSIS =
+  "An AI brief on every lead: what the concept is, whether the operator has run restaurants before, alcohol program, build size, what the space used to be, and which record drives the opening estimate.";
+const US_CONTACTS =
+  "Owner names from filings, plus on-demand enrichment that finds the owner's direct phone (with line type) and email. 10 lookups on Pro, 30 on Max.";
+const AI_REASON = {
+  title: "AI analysis on every lead",
+  detail:
+    "Each lead comes with a short brief: the concept, the operator's track record, alcohol program, build size and why we think it opens when we say. Reps walk into the first call already knowing the story.",
+};
+const ENRICH_REASON = {
+  title: "Owner phone and email on demand",
+  detail:
+    "Filings name the owner but rarely give a way to reach them. Enrichment finds the owner's direct phone and email, so a name turns into a call.",
+};
 
 export const COMPETITORS: Competitor[] = [
   {
@@ -60,6 +74,8 @@ export const COMPETITORS: Competitor[] = [
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A filing or permit record you search and unlock. Monitors email new matching records." },
       { topic: "Sources", us: US_SOURCES, them: "Liquor license filings, building permits, health permits, business registrations, Google listings and restaurant websites." },
+      { topic: "AI analysis", us: US_ANALYSIS, them: "Filing data and a POS technology lookup. No written analysis per lead." },
+      { topic: "Contacts", us: US_CONTACTS, them: "Owner or registered agent from filings, with phone and email when a data match exists. Each unlock costs credits." },
       { topic: "Pricing", us: US_PRICE, them: "Credits. Unlocking a restaurant costs 25 credits. Each lead a Monitor delivers costs 25 credits. Plans from $150/month for 10,000 credits; subscription credits reset monthly." },
       { topic: "Cost per lead", us: "None. Open every lead in your ZIPs as often as you like.", them: "About $0.25 to $0.50 per unlocked lead, depending on plan." },
       { topic: "Free start", us: "Pro includes a free first month.", them: "50 free credits, enough for 2 unlocks." },
@@ -68,6 +84,7 @@ export const COMPETITORS: Competitor[] = [
     reasons: [
       { title: "No credits to ration", detail: "Every lead in your territory is included. Reps don't have to guess which leads are worth a credit before they see them." },
       { title: "One clean lead per restaurant", detail: "Raw filings repeat the same business and include renewals, transfers and established places. We merge and filter them, so the list is restaurants that are actually opening." },
+      AI_REASON,
       { title: "Lower entry price", detail: "$50 a month for a rep's territory, compared with plans that start at $150 a month." },
       { title: "Opening stage and window", detail: "Each lead shows how far along it is and when it should open, so reps call at the right time for their product." },
     ],
@@ -104,13 +121,15 @@ export const COMPETITORS: Competitor[] = [
       { topic: "What a lead is", us: US_LEAD, them: "A venue record with a 0-100 opening score built from government filings." },
       { topic: "Sources", us: US_SOURCES, them: "State liquor authorities, city permits, health departments and business registries." },
       { topic: "Coverage", us: "Metros in California, Texas, Florida, Illinois, Georgia, New York, Washington, Colorado and more. See the coverage map for ZIP-level detail.", them: "7 states. Strongest in New York and Illinois; Texas has fewer signals." },
-      { topic: "Contacts", us: "Owner names, plus phone and email where public, with contact enrichment.", them: "Owner or entity name. Phone in some areas. Email not in the standard plan." },
+      { topic: "AI analysis", us: US_ANALYSIS, them: "A 0-100 opening score." },
+      { topic: "Contacts", us: US_CONTACTS, them: "Owner or entity name. Phone mainly in New York City. Email not in the standard plan." },
       { topic: "Pricing", us: US_PRICE, them: "$29/month, or a free preview of 100 leads with contacts locked. API at $0.004 per lead." },
       { topic: "Delivery", us: US_DELIVERY, them: "Dashboard, daily alerts, CSV, API and webhooks." },
     ],
     reasons: [
       { title: "More than filings", detail: "Coffee shops, bakeries and fast casual places often never file for a liquor license. Press, websites and social posts catch them." },
-      { title: "Owner contacts", detail: "Leads include owner phone and email where public, so reps can call, not just look up a name." },
+      ENRICH_REASON,
+      AI_REASON,
       { title: "Built for a sales team", detail: "Weekly email by territory, saved leads with pipeline stages, and Salesforce and HubSpot push." },
     ],
     theyFit: [
@@ -135,18 +154,21 @@ export const COMPETITORS: Competitor[] = [
       "OpeningSignal vs Restaurant Pipeline and RestaurantData.com for new restaurant leads: how early leads appear, daily vs weekly updates, and pricing.",
     h1: "OpeningSignal vs Restaurant Pipeline",
     answer:
-      "Restaurant Pipeline, from the RestaurantData.com team, sends human-researched new restaurant lists weekly. By its own figures, about half its records appear within 30 days of opening. OpeningSignal reads permits and filings daily, so many leads appear during buildout, and it costs a flat $50 a month instead of a custom quote.",
+      "Restaurant Pipeline, from the RestaurantData.com team, sends human-researched new restaurant lists weekly. By its own figures, about half its records appear within 30 days of opening. OpeningSignal reads permits and filings daily, so many leads appear during buildout, and its pricing is more transparent and predictable.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A researched record of a new or planned restaurant, delivered in a weekly list." },
       { topic: "How early", us: "From the first permit or filing we find, plus newly open restaurants. A quarter of our leads appear more than 2.5 months before opening.", them: "Its published figures: about 50% of records within 30 days of opening, about 90% within 2.5 months." },
       { topic: "Updates", us: "Daily.", them: "Weekly, 49 weeks a year." },
-      { topic: "Pricing", us: US_PRICE, them: "Not published. Quote by region or nationwide." },
+      { topic: "AI analysis", us: US_ANALYSIS, them: "Researcher-written records." },
+      { topic: "Contacts", us: US_CONTACTS, them: "By its own figures, at least two-thirds of pre-opening records include a direct phone or email." },
+      { topic: "Pricing", us: US_PRICE, them: "Quote by region or nationwide." },
       { topic: "Coverage", us: "Metros in California, Texas, Florida, Illinois, Georgia, New York, Washington, Colorado and more.", them: "73 reporting regions, nationwide." },
     ],
     reasons: [
       { title: "Signals from the buildout", detail: "Permits and filings often show up before a restaurant hires or announces. Equipment, distribution and POS decisions get made in that stretch." },
       { title: "Daily, not weekly", detail: "New leads appear the day we find them, not in next week's list." },
-      { title: "Price you can see", detail: "$50 or $199 a month, self-serve, with a free first month on Pro." },
+      AI_REASON,
+      { title: "Transparent, predictable pricing", detail: "Published plans at a flat monthly price, self-serve, with a free first month on Pro. You know the cost before you talk to anyone." },
     ],
     theyFit: [
       "You need national coverage in one contract.",
@@ -175,13 +197,16 @@ export const COMPETITORS: Competitor[] = [
       { topic: "What a lead is", us: US_LEAD, them: "A venue matched across filings, with a confidence score and opening window." },
       { topic: "Sources", us: US_SOURCES, them: "State liquor license applications, food permits and city building permits." },
       { topic: "Pricing", us: US_PRICE, them: "$149/metro/month (weekly email) or $249/metro/month (daily alerts and contacts). Founding offer: $49 for 12 months." },
+      { topic: "AI analysis", us: US_ANALYSIS, them: "A confidence score and opening window, plus three leads to call first each day on the $249 plan." },
+      { topic: "Contacts", us: US_CONTACTS, them: "Owner names on every plan. Business contact details only on the $249 plan; an owner mailing address when no phone is found." },
       { topic: "Seat limits", us: "No cap on how many teams can buy a market.", them: "At most 5 subscribers per sales category per metro." },
       { topic: "Coverage", us: "Metros in California, Texas, Florida, Illinois, Georgia, New York, Washington, Colorado and more.", them: "22 metros." },
     ],
     reasons: [
       { title: "Catches non-liquor openings", detail: "Coffee, bakery, fast casual and dessert concepts often never file for a liquor license. Registrations, press and social posts find them." },
       { title: "Lower price for a territory", detail: "$50 a month covers 30 ZIP codes, compared with $149 or more per metro." },
-      { title: "Contacts on every plan", detail: "Owner contacts where public, plus contact enrichment, on Pro and Max." },
+      ENRICH_REASON,
+      AI_REASON,
     ],
     theyFit: [
       "You want a limit on how many competitors can buy the same metro.",
@@ -210,6 +235,8 @@ export const COMPETITORS: Competitor[] = [
       { topic: "Who is on it", us: "Restaurants in permitting, buildout and the first months after opening.", them: "Restaurants that already operate." },
       { topic: "Vendor status", us: "Most vendors not chosen yet.", them: "Vendors chosen, often under contract." },
       { topic: "Freshness", us: "Updated daily from new records.", them: "A snapshot. Ages from the day you buy it." },
+      { topic: "Contacts", us: US_CONTACTS, them: "Often a general business line or info@ address." },
+      { topic: "AI analysis", us: US_ANALYSIS, them: "None. A row of fields." },
       { topic: "Why you'd call", us: "A specific permit, filing or post to open with.", them: "No trigger. A cold call." },
       { topic: "Pricing", us: US_PRICE, them: "Per record or per list." },
     ],

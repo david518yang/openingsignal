@@ -81,7 +81,8 @@ export const GUIDES: Guide[] = [
           "New openings only. Renewals, ownership transfers and permits at established restaurants look like new leads in raw data.",
           "An opening stage and estimated window, so you know whether to call this week or next quarter.",
           "Evidence links you can check, so you can open a call with a fact.",
-          "Owner contacts where they are public, not a generic info@ address.",
+          "The owner's direct phone and email, not a generic info@ address. Filings name the owner; a good source finds how to reach them.",
+          "Context on each lead: who the operator is, what they are building and why the opening estimate is what it is.",
           "Sources beyond liquor licenses. Coffee shops, bakeries and fast casual places often never file one.",
           "Pricing you can predict. Per-lead credits make reps ration which leads they open.",
         ],
@@ -89,7 +90,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "How OpeningSignal builds these leads",
         paragraphs: [
-          "OpeningSignal reads business registrations, building and planning permits, health plan checks, liquor license applications, local press, websites and social posts every day. It matches records about the same business and address into one lead with an opening stage, an estimated opening window, evidence links and, where public, owner contacts.",
+          "OpeningSignal reads business registrations, building and planning permits, health plan checks, liquor license applications, local press, websites and social posts every day. It matches records about the same business and address into one lead with an opening stage, an estimated opening window and evidence links. An AI brief on each lead covers the concept, the operator's track record and the timing call, and contact enrichment finds the owner's direct phone and email.",
           "Plans are a flat monthly price for a set of ZIP codes. Every lead in your ZIPs is included. Leads also arrive in a weekly email and can be pushed to Salesforce or HubSpot.",
         ],
       },
