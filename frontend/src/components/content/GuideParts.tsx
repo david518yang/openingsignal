@@ -69,7 +69,7 @@ export function DealCaseFile({ id }: { id: string }) {
       </div>
       <p className="mt-3 text-[17px] font-semibold tracking-tight text-slate-900">{deal.name}</p>
       <p className="text-sm text-slate-600">
-        {deal.concept}, {deal.place}. First record: {deal.firstSignal.toLowerCase()}.
+        {deal.concept}, {deal.place}
       </p>
       <ol className="mt-4 space-y-2.5 border-l border-[#e2d9ca] pl-4">
         {deal.events.map((event) => (
@@ -82,9 +82,6 @@ export function DealCaseFile({ id }: { id: string }) {
           </li>
         ))}
       </ol>
-      <figcaption className="mt-4 border-t border-[#e2d9ca] pt-3 text-sm font-medium leading-relaxed text-slate-900">
-        {deal.takeaway}
-      </figcaption>
     </figure>
   );
 }
@@ -135,8 +132,8 @@ export function DealLedger() {
         })}
       </ul>
       <figcaption className="mt-2 text-xs leading-relaxed text-slate-500">
-        Real deals that Toast and Square reps won from OpeningSignal leads, from our data on Nov 14, 2026. &quot;Won&quot; is
-        the day the rep marked the lead won, not a contract date.
+        Toast and Square deals won from OpeningSignal leads, as of Nov 14, 2026. &quot;Won&quot; is the day the rep marked
+        it won.
       </figcaption>
     </figure>
   );
@@ -228,9 +225,8 @@ export function BuyingWindow({ highlight = [] }: { highlight?: string[] }) {
           </div>
         </div>
       </div>
-      <figcaption className="mt-4 border-t border-[#e2d9ca] pt-3 text-sm leading-relaxed text-slate-600">
-        Typical ranges for independent restaurants. Chains and fast builds compress them. OpeningSignal reads these records
-        every day and adds each one to the lead when it lands, so you see the project while your decision is still open.
+      <figcaption className="mt-4 border-t border-[#e2d9ca] pt-3 text-xs leading-relaxed text-slate-500">
+        Typical ranges for independent restaurants. Chains and fast builds run shorter.
       </figcaption>
     </figure>
   );

@@ -26,8 +26,6 @@ export interface WonDeal {
   /** The record that first put this restaurant on the map. */
   firstSignal: string;
   events: DealEvent[];
-  /** One line on why this deal is worth reading. */
-  takeaway: string;
 }
 
 export const WON_DEALS: WonDeal[] = [
@@ -45,7 +43,6 @@ export const WON_DEALS: WonDeal[] = [
       { date: "2026-10-21", kind: "won", text: "Won by Toast. The same rep won the sister concept, Pop Pie Co., the same day." },
       { date: "2026-11-05", kind: "record", text: "Owner posts that permits are in and construction has started." },
     ],
-    takeaway: "Two accounts from one plan check, closed while the space was still being built.",
   },
   {
     id: "burbank-cafe",
@@ -62,7 +59,6 @@ export const WON_DEALS: WonDeal[] = [
       { date: "2026-08-28", kind: "record", text: "Health inspection." },
       { date: "2026-09-20", kind: "open", text: "Posts that it is open." },
     ],
-    takeaway: "Four days from lead to won, a month before opening day.",
   },
   {
     id: "burbank-patisserie",
@@ -78,7 +74,6 @@ export const WON_DEALS: WonDeal[] = [
       { date: "2026-09-28", kind: "record", text: "City lists it as coming soon. No date given." },
       { date: "2026-10", kind: "open", text: "Opens." },
     ],
-    takeaway: "No permit, no liquor license. A social profile and a city list were enough.",
   },
   {
     id: "sherman-oaks-sushi",
@@ -94,7 +89,6 @@ export const WON_DEALS: WonDeal[] = [
       { date: "2026-03-23", kind: "won", text: "Won by Toast." },
       { date: "2026-08", kind: "open", text: "Opens." },
     ],
-    takeaway: "Won about four months before opening, right after the buildout permit closed.",
   },
   {
     id: "delray-beach-bar",
@@ -108,7 +102,6 @@ export const WON_DEALS: WonDeal[] = [
       { date: "2026-08-08", kind: "lead", text: "Lead added to OpeningSignal, with the applicant's email and phone from the filing." },
       { date: "2026-09-01", kind: "won", text: "Won by Square." },
     ],
-    takeaway: "The filing itself carried a direct contact. Won while the plan review was still in process.",
   },
   {
     id: "miami-burgers",
@@ -122,7 +115,6 @@ export const WON_DEALS: WonDeal[] = [
       { date: "2026-08-04", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
       { date: "2026-09-04", kind: "won", text: "Won by Square." },
     ],
-    takeaway: "A month from plan review to won.",
   },
   {
     id: "jupiter-farm-cafe",
@@ -137,7 +129,6 @@ export const WON_DEALS: WonDeal[] = [
       { date: "2026-09-03", kind: "record", text: "Local press: coming soon to the former café space." },
       { date: "2026-09-14", kind: "won", text: "Won by Square." },
     ],
-    takeaway: "Won 20 days after the plan review was filed.",
   },
 ];
 
