@@ -89,7 +89,7 @@ export const COMPETITORS: Competitor[] = [
       "OpeningSignal vs DineTracer for restaurant sales reps: flat pricing vs per-lead credits, merged leads vs filing records, sources, coverage and contacts.",
     h1: "OpeningSignal vs DineTracer",
     answer:
-      "DineTracer sells restaurant filing records on credits: about 25 credits, or $0.25 to $0.50, to unlock each lead, and plans start at $150 a month. OpeningSignal charges a flat $50 a month for every lead in 30 ZIP codes. Each lead is one restaurant with its records merged and an opening window.",
+      "DineTracer sells restaurant filing records on credits: about 25 credits, or $0.25 to $0.50, to unlock each lead, and plans start at $150 a month. OpeningSignal covers 48 states to their 23, charges a flat $50 a month for every lead in 30 ZIP codes, and has AI agents check and brief every lead.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A filing or permit record you search and unlock. Monitors email new matching records." },
       { topic: "Coverage", us: US_COVERAGE, them: "23 states plus Washington, D.C." },
