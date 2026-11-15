@@ -8,6 +8,7 @@ const HELD = '3e24b97c-9500-429f-8309-62d0bf8cdd27';
 const MERGED = '882ddc89-95ce-4e92-b499-60eaed2a7a5f';
 const MERGED_TO_HIDDEN = 'f75851d3-b6d9-483d-bec4-9b6eed28d456';
 const MISSING = '0b0b0b0b-0000-4000-8000-000000000000';
+const RETAIL = '7c3aed00-1111-4222-8333-444444444444';
 
 // restaurants_prod as the service role sees it (hidden rows included).
 const prodRows = [
@@ -63,9 +64,13 @@ mock.module('@/lib/server-plan-access', { namedExports: {
 } });
 // Viewer hydration only ever returns display-eligible prod rows.
 mock.module('@/lib/restaurant-evidence-server', { namedExports: {
-  hydrateRestaurantById: async ({ id }) => {
+  // With a retail client (vertical=retail|all), a missing food id falls back
+  // to retail_leads_prod, as the real hydrateRestaurantsByIds does.
+  hydrateRestaurantById: async ({ id, retailSupabase }) => {
     const row = prodRows.find((r) => r.id === String(id) && r.display_eligible === true);
-    return row ? { id: row.id, name: row.name } : null;
+    if (row) return { id: row.id, name: row.name };
+    if (retailSupabase && String(id) === RETAIL) return { id: RETAIL, name: 'Corner Boutique', lead_kind: 'retail' };
+    return null;
   },
 } });
 
@@ -108,4 +113,18 @@ test('a duplicate whose survivor is hidden says it was merged', async () => {
 
 test('retail lookups skip the restaurant prod notice', async () => {
   assert.equal((await get(RETIRED, '?vertical=retail')).status, 404);
+});
+
+test('a deep link (vertical=all) opens a retail lead', async () => {
+  assert.deepEqual(await get(RETAIL, '?vertical=all'), {
+    status: 200,
+    body: { id: RETAIL, name: 'Corner Boutique', lead_kind: 'retail' },
+  });
+  assert.equal((await get(RETAIL)).status, 404);
+});
+
+test('a deep link (vertical=all) keeps the food merge and 410 notices', async () => {
+  assert.deepEqual(await get(LIVE, '?vertical=all'), { status: 200, body: { id: LIVE, name: 'Live Taqueria' } });
+  assert.deepEqual(await get(MERGED, '?vertical=all'), { status: 200, body: { id: LIVE, name: 'Live Taqueria' } });
+  assert.equal((await get(RETIRED, '?vertical=all')).status, 410);
 });

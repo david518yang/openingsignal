@@ -759,9 +759,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           : null;
         const accessToken = session?.access_token;
 
-        // Food detail, as before: retail pins only exist in retail mode,
-        // which is off at mount.
-        const hydrated = await api.getRestaurant(deepLinkId, accessToken);
+        // vertical=all: food first, then retail_leads_prod. A retail link
+        // opens even with the retail toggle off; the map draws the selected
+        // lead's pin from the lead itself, not from the loaded pins.
+        const hydrated = await api.getRestaurant(deepLinkId, accessToken, "all");
         // The user picked another lead while this loaded: leave it.
         if (detailPanelIdRef.current !== null) return;
         // A merged-away id resolves to its surviving lead server-side; select
