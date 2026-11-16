@@ -1,7 +1,6 @@
 "use client";
 
-import { RetailLeadToggle } from "@/components/shared/RetailLeadToggle";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { ChevronDown, X, Filter, Plus } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -16,6 +15,7 @@ import {
   SheetTitle,
 } from "./ui/sheet";
 import { useMobile } from "@/hooks/useMobile";
+import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { CategoryPillRow } from "@/components/CategoryPillRow";
@@ -31,15 +31,17 @@ import {
   type ZipLimitTier,
 } from "@/lib/zip-limits";
 
-const SELECTED_ZIP_GRID_CLASS = "grid grid-cols-5 gap-1.5";
-const SELECTED_ZIP_EXPANDED_SCROLL_CLASS =
-  "max-h-[13.5rem] overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]";
+/** Chips size to the ZIP, so the popover fits ~7 per row and a phone ~5. */
+const SELECTED_ZIP_GRID_CLASS =
+  "grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1";
 const SELECTED_ZIP_CHIP_CLASS =
-  "grid w-full grid-cols-[1fr_auto_1fr_auto_1fr] items-center rounded-md bg-blue-100 py-1 text-[11px] leading-5 text-blue-700";
+  "flex items-center justify-center gap-0.5 rounded bg-blue-100 py-0.5 pl-1 pr-0.5 text-[11px] leading-5 tabular-nums text-blue-700";
 const SELECTED_ZIP_REMOVE_CLASS =
-  "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-/** Two full rows of the 5-column grid. More than this collapses. */
-const SELECTED_ZIP_COLLAPSED_COUNT = 10;
+  "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Collapse only when there are more than this many ZIPs and they overflow two rows. */
+const SELECTED_ZIP_COLLAPSE_THRESHOLD = 10;
+/** Two chip rows (24px each) plus one 4px gap. */
+const SELECTED_ZIP_TWO_ROWS_PX = 52;
 
 interface ControlPanelProps {
   isOpen: boolean;
@@ -58,6 +60,10 @@ interface ControlPanelProps {
   unlimitedZipcodes?: boolean;
   /** Lifetime set of unique ZIPs the user has ever added (profiles.total_zips). */
   totalZips?: string[];
+  /** Admin only: the Restaurants / Retail lead type buttons. */
+  showLeadTypeToggle?: boolean;
+  showRestaurantLeads?: boolean;
+  onShowRestaurantLeadsChange?: (value: boolean) => void;
   showRetailLeads?: boolean;
   onShowRetailLeadsChange?: (value: boolean) => void;
   excludeResidential?: boolean;
@@ -104,14 +110,14 @@ function ZipCodeBadge({
 }) {
   return (
     <div className={SELECTED_ZIP_CHIP_CLASS}>
-      <span className="col-start-2 shrink-0">{zip}</span>
+      <span>{zip}</span>
       <button
         type="button"
         onClick={onRemove}
         className={SELECTED_ZIP_REMOVE_CLASS}
         aria-label={`Remove ${zip}`}
       >
-        <X className="h-3 w-3" />
+        <X className="h-2.5 w-2.5" />
       </button>
     </div>
   );
@@ -125,35 +131,47 @@ function SelectedZipCodeGrid({
   onZipCodeChange: (values: string[]) => void;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const canCollapse = zipCode.length > SELECTED_ZIP_COLLAPSED_COUNT;
-  const showAll = !canCollapse || isExpanded;
-  const visible = showAll
-    ? zipCode
-    : zipCode.slice(0, SELECTED_ZIP_COLLAPSED_COUNT);
-  const hiddenCount = zipCode.length - visible.length;
+  const [overflowsTwoRows, setOverflowsTwoRows] = useState(false);
+  const gridRef = useRef<HTMLDivElement>(null);
 
-  const grid = (
-    <div className={SELECTED_ZIP_GRID_CLASS}>
-      {visible.map((z) => (
-        <ZipCodeBadge
-          key={z}
-          zip={z}
-          onRemove={() => onZipCodeChange(zipCode.filter((zc) => zc !== z))}
-        />
-      ))}
-    </div>
-  );
+  // Column count depends on width, so measure instead of counting chips.
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const measure = () =>
+      setOverflowsTwoRows(grid.scrollHeight > SELECTED_ZIP_TWO_ROWS_PX + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [zipCode.length]);
+
+  const canCollapse =
+    zipCode.length > SELECTED_ZIP_COLLAPSE_THRESHOLD && overflowsTwoRows;
 
   return (
     <div
       className={canCollapse ? "relative pb-3" : undefined}
       aria-label="Selected zip codes"
     >
-      {canCollapse && isExpanded ? (
-        <div className={`${SELECTED_ZIP_EXPANDED_SCROLL_CLASS} pb-2`}>{grid}</div>
-      ) : (
-        grid
-      )}
+      <div
+        className={cn(
+          canCollapse &&
+            (isExpanded
+              ? "max-h-[13.5rem] overflow-y-auto overscroll-contain pb-2 pr-1 [scrollbar-gutter:stable]"
+              : "max-h-[52px] overflow-hidden"),
+        )}
+      >
+        <div ref={gridRef} className={SELECTED_ZIP_GRID_CLASS}>
+          {zipCode.map((z) => (
+            <ZipCodeBadge
+              key={z}
+              zip={z}
+              onRemove={() => onZipCodeChange(zipCode.filter((zc) => zc !== z))}
+            />
+          ))}
+        </div>
+      </div>
       {canCollapse && (
         <button
           type="button"
@@ -162,9 +180,6 @@ function SelectedZipCodeGrid({
           className="absolute bottom-0 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium leading-5 text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {isExpanded ? "Show less" : `Show all ${zipCode.length}`}
-          {!isExpanded && hiddenCount > 0 ? (
-            <span className="text-muted-foreground">(+{hiddenCount})</span>
-          ) : null}
           <ChevronDown
             className={`h-3 w-3 transition-transform ${
               isExpanded ? "rotate-180" : ""
@@ -415,6 +430,55 @@ function FilterToggleRow({
   );
 }
 
+function LeadTypeButtons({
+  showRestaurants,
+  onShowRestaurantsChange,
+  showRetail,
+  onShowRetailChange,
+}: {
+  showRestaurants: boolean;
+  onShowRestaurantsChange: (value: boolean) => void;
+  showRetail: boolean;
+  onShowRetailChange: (value: boolean) => void;
+}) {
+  const buttons = [
+    {
+      label: "Restaurants",
+      active: showRestaurants,
+      // Keep at least one lead type on.
+      onClick: () => (showRetail || !showRestaurants) && onShowRestaurantsChange(!showRestaurants),
+    },
+    {
+      label: "Retail",
+      active: showRetail,
+      onClick: () => (showRestaurants || !showRetail) && onShowRetailChange(!showRetail),
+    },
+  ];
+  return (
+    <div className="space-y-1.5">
+      <h3 className="text-sm font-semibold text-foreground">Leads</h3>
+      <div className="flex gap-1.5" role="group" aria-label="Lead types">
+        {buttons.map((button) => (
+          <button
+            key={button.label}
+            type="button"
+            aria-pressed={button.active}
+            onClick={button.onClick}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              button.active
+                ? "border-primary/30 bg-primary/10 text-primary"
+                : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            {button.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function formatRecentDate(date: string): string {
   return new Date(date).toLocaleDateString("en-US", {
     year: "numeric",
@@ -439,6 +503,9 @@ export function ControlPanel({
   userEmail,
   unlimitedZipcodes = false,
   totalZips = [],
+  showLeadTypeToggle = false,
+  showRestaurantLeads = true,
+  onShowRestaurantLeadsChange,
   showRetailLeads = false,
   onShowRetailLeadsChange,
   excludeResidential = true,
@@ -513,17 +580,23 @@ export function ControlPanel({
 
   const showRecentToggle = recentlyAddedCount > 0 && Boolean(mostRecentDate);
   const toggleRows = [
+    ...(showLeadTypeToggle
+      ? [
+          <LeadTypeButtons
+            key="lead-types"
+            showRestaurants={showRestaurantLeads}
+            onShowRestaurantsChange={(value) => onShowRestaurantLeadsChange?.(value)}
+            showRetail={showRetailLeads}
+            onShowRetailChange={(value) => onShowRetailLeadsChange?.(value)}
+          />,
+        ]
+      : []),
     <FilterToggleRow
       key="residential"
       checked={excludeResidential}
       onCheckedChange={(checked) => onExcludeResidentialChange?.(checked)}
       title="Exclude residential"
       description="Hide leads at residential addresses"
-    />,
-    <RetailLeadToggle
-      key="retail"
-      checked={showRetailLeads}
-      onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)}
     />,
     ...(showRecentToggle && mostRecentDate
       ? [
