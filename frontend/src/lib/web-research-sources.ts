@@ -1,6 +1,6 @@
 /** Accept the backend's reviewed links alongside older web research shapes. */
 export function webResearchSourceRows(payload: Record<string, unknown>): Record<string, unknown>[] {
-  const rows = [payload.sources, payload.signals, payload.results, payload.links]
+  const rows = [payload.sources, payload.signals, payload.results, payload.links, payload.items]
     .find((value) => Array.isArray(value) && value.length > 0);
   if (!Array.isArray(rows)) return [];
   return rows.flatMap((value) => {
@@ -10,7 +10,7 @@ export function webResearchSourceRows(payload: Record<string, unknown>): Record<
     if (row.revoked_at || row.rejected_as_irrelevant || relevance?.mentions_lead === false) return [];
     const kind = row.kind;
     const sourceType = row.source_type ?? row.sourceType ??
-      (kind === "operator_site" ? "Website" : kind === "press" ? "Press" : kind === "social" ? "Social" : undefined);
+      (kind === "operator_site" || kind === "official" ? "Website" : kind === "press" ? "Press" : kind === "social" ? "Social" : undefined);
     return [{ ...row, source_type: sourceType }];
   });
 }

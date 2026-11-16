@@ -17,7 +17,7 @@ import {
 import { collectHeldPersonContacts, collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { unwrapEvidenceEnvelopes } from "@/lib/evidence-envelope";
 import { flattenObjectArrayField } from "@/lib/evidence-flatten";
-import { attachEvidenceRecord, EVIDENCE_DETAIL_SELECT, type EvidenceRecordMetadata } from "@/lib/evidence-record";
+import { attachEvidenceRecord, EVIDENCE_DETAIL_SELECT, RETAIL_EVIDENCE_DETAIL_SELECT, type EvidenceRecordMetadata } from "@/lib/evidence-record";
 import { dropPrivatePressPayload, isPrivatePressUrl } from "@/lib/private-press";
 import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
@@ -1339,7 +1339,7 @@ export async function hydrateRestaurantsByIds(options: {
     retailIds.length && retailClient
       ? retailClient
           .from("retail_evidence_prod")
-          .select(EVIDENCE_DETAIL_SELECT)
+          .select(RETAIL_EVIDENCE_DETAIL_SELECT)
           .in("restaurant_id", retailIds)
           .is("raw_data->>revoked_at", null)
           .order("collected_at", { ascending: false, nullsFirst: false })
