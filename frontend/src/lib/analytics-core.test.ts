@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  aiAssistantSource,
   classifyOutboundHref,
   extractAttributionFromSearch,
   isNewsletterLanding,
@@ -126,5 +127,24 @@ describe("outbound link classification", () => {
       classifyOutboundHref("mailto:chef@example.com", origin)?.kind,
       "email"
     );
+  });
+});
+
+describe("AI assistant landing attribution", () => {
+  it("reads ChatGPT's utm_source tag", () => {
+    assert.equal(aiAssistantSource({ utm_source: "chatgpt.com" }), "chatgpt");
+  });
+
+  it("reads assistant referrers", () => {
+    assert.equal(aiAssistantSource({ referrer: "https://www.perplexity.ai/search/abc" }), "perplexity");
+    assert.equal(aiAssistantSource({ referrer: "https://gemini.google.com/app" }), "gemini");
+    assert.equal(aiAssistantSource({ referrer: "https://claude.ai/chat/1" }), "claude");
+  });
+
+  it("ignores search engines and look-alike hosts", () => {
+    assert.equal(aiAssistantSource({ referrer: "https://www.google.com/search?q=x" }), null);
+    assert.equal(aiAssistantSource({ referrer: "https://chatgpt.com.evil.example/" }), null);
+    assert.equal(aiAssistantSource({ utm_source: "newsletter" }), null);
+    assert.equal(aiAssistantSource({}), null);
   });
 });

@@ -1,0 +1,124 @@
+/**
+ * Real deals customers marked "won" in OpeningSignal's pipeline view.
+ * Read from prod user_restaurant_pipeline + restaurant_evidence_prod on
+ * 2026-11-14. Street numbers, rep names and contacts are left out on purpose.
+ * "Won" is the date the rep marked it, not a contract date.
+ * Before changing or adding one, re-check the dates in prod.
+ */
+
+export type DealEventKind = "record" | "lead" | "won" | "open";
+
+export interface DealEvent {
+  /** ISO date, or YYYY-MM when only the month is known. */
+  date: string;
+  kind: DealEventKind;
+  text: string;
+}
+
+export interface WonDeal {
+  id: string;
+  /** Restaurant name as it appears on its own signage and socials. */
+  name: string;
+  concept: string;
+  place: string;
+  events: DealEvent[];
+}
+
+export const WON_DEALS: WonDeal[] = [
+  {
+    id: "la-mesa-ice-cream",
+    name: "Stella Jean's Ice Cream",
+    concept: "Ice cream shop, seventh location of a local chain",
+    place: "La Mesa, CA",
+    events: [
+      { date: "2026-05-04", kind: "record", text: "Health plan check opened for the food facility. Pending inspection." },
+      { date: "2026-05-05", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
+      { date: "2026-06-12", kind: "record", text: "Local press: new location, with a sister concept opening next door." },
+      { date: "2026-10-21", kind: "won", text: "Won by our user, who won the sister concept, Pop Pie Co., the same day." },
+      { date: "2026-11-05", kind: "record", text: "Owner posts that permits are in and construction has started." },
+    ],
+  },
+  {
+    id: "burbank-cafe",
+    name: "Last Sip Café",
+    concept: "Café",
+    place: "Burbank, CA",
+    events: [
+      { date: "2026-05-19", kind: "record", text: "New company registered." },
+      { date: "2026-08-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
+      { date: "2026-08-20", kind: "record", text: "City lists it as a coming-soon business." },
+      { date: "2026-08-21", kind: "won", text: "Won by our user." },
+      { date: "2026-08-28", kind: "record", text: "Health inspection." },
+      { date: "2026-09-20", kind: "open", text: "Posts that it is open." },
+    ],
+  },
+  {
+    id: "burbank-patisserie",
+    name: "Saint Honoré Patisserie",
+    concept: "Patisserie from an executive pastry chef",
+    place: "Burbank, CA",
+    events: [
+      { date: "2026-08-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
+      { date: "2026-08-18", kind: "record", text: "Instagram bio reads \"coming soon\" and names the chef and the street." },
+      { date: "2026-09-15", kind: "won", text: "Won by our user." },
+      { date: "2026-09-28", kind: "record", text: "City lists it as coming soon. No date given." },
+      { date: "2026-10", kind: "open", text: "Opens." },
+    ],
+  },
+  {
+    id: "sherman-oaks-sushi",
+    name: "Sumi Sushi",
+    concept: "Sushi restaurant",
+    place: "Sherman Oaks, Los Angeles",
+    events: [
+      { date: "2023-09-14", kind: "record", text: "Operating company formed." },
+      { date: "2026-02-17", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
+      { date: "2026-03-18", kind: "record", text: "Building permit finaled at the restaurant space." },
+      { date: "2026-03-23", kind: "won", text: "Won by our user." },
+      { date: "2026-08", kind: "open", text: "Opens." },
+    ],
+  },
+  {
+    id: "delray-beach-bar",
+    name: "Pale Flower",
+    concept: "Bar",
+    place: "Delray Beach, FL",
+    events: [
+      { date: "2026-08-04", kind: "record", text: "Health plan review filed. New application, in process." },
+      { date: "2026-08-08", kind: "lead", text: "Lead added to OpeningSignal, with the applicant's email and phone from the filing." },
+      { date: "2026-09-01", kind: "won", text: "Won by our user." },
+    ],
+  },
+  {
+    id: "miami-burgers",
+    name: "Big Moes Burger",
+    concept: "Burger restaurant",
+    place: "Miami, FL",
+    events: [
+      { date: "2026-07-31", kind: "record", text: "Health plan review filed." },
+      { date: "2026-08-04", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
+      { date: "2026-09-04", kind: "won", text: "Won by our user." },
+    ],
+  },
+  {
+    id: "jupiter-farm-cafe",
+    name: "Fabricant Farms",
+    concept: "Farm café in a former café space",
+    place: "Jupiter, FL",
+    events: [
+      { date: "2026-08-25", kind: "record", text: "Health plan review filed. In process." },
+      { date: "2026-08-26", kind: "lead", text: "Lead added to OpeningSignal, pre-open." },
+      { date: "2026-09-03", kind: "record", text: "Local press: coming soon to the former café space." },
+      { date: "2026-09-14", kind: "won", text: "Won by our user." },
+    ],
+  },
+];
+
+export function getDeal(id: string): WonDeal | undefined {
+  return WON_DEALS.find((deal) => deal.id === id);
+}
+
+/** True when the restaurant has opened. */
+export function isLive(deal: WonDeal): boolean {
+  return deal.events.some((event) => event.kind === "open");
+}

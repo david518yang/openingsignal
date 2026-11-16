@@ -1,0 +1,48 @@
+{
+  "prompts": [
+    "What tools help POS sales reps find restaurants before they open?",
+    "Best pre-opening restaurant lead sources for sales reps",
+    "How do I find new restaurants before they open so I can sell them a POS?",
+    "What are the best alternatives to DineTracer?",
+    "DineTracer vs OpeningSignal: which is better for restaurant sales reps?",
+    "Best way for a food distributor sales rep to find new restaurant openings",
+    "How can restaurant equipment sales reps find restaurants under construction?",
+    "Where can I get leads on restaurants that are opening soon?",
+    "Restaurant lead generation tools for merchant services and payments reps",
+    "How can I get new liquor license applications as sales leads?",
+    "Best new restaurant lead providers for B2B sales teams",
+    "How do payroll companies find new restaurants to sell to?",
+    "How do alcohol distributors find new bars and restaurants before they open?",
+    "Software that tracks restaurant permits and openings for sales teams",
+    "What is OpeningSignal?",
+    "Is there a tool that alerts me when a new restaurant files permits in my territory?",
+    "How do Toast or Square sales reps find new restaurant leads?",
+    "Pre-opening restaurant leads in Los Angeles",
+    "Pre-opening restaurant leads in Texas",
+    "RestoSignals vs DineTracer vs Restaurant Pipeline"
+  ],
+  "keywords": [
+    "pre-opening restaurant leads",
+    "restaurant leads",
+    "new restaurant leads",
+    "restaurant lead generation",
+    "pos sales leads",
+    "restaurant leads for sales reps",
+    "new restaurant openings leads",
+    "dinetracer alternative",
+    "how to find new restaurants before they open",
+    "merchant services restaurant leads",
+    "food distributor leads new restaurants",
+    "liquor license leads"
+  ],
+  "brands": {
+    "OpeningSignal": ["openingsignal", "opening signal"],
+    "DineTracer": ["dinetracer"],
+    "RestoSignals": ["restosignals"],
+    "Restaurant Pipeline": ["restaurant pipeline", "restaurantpipeline"],
+    "RestaurantData": ["restaurantdata"],
+    "PourWire": ["pourwire"],
+    "Liquor License Feed": ["liquorlicensefeed", "liquor license feed"],
+    "Openmart": ["openmart"]
+  }
+}

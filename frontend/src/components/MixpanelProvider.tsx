@@ -14,6 +14,7 @@ import {
   extractAttributionFromSearch,
   isNewsletterLanding,
   isOrganicGoogleLanding,
+  aiAssistantSource,
   isPaidGoogleLanding,
 } from "@/lib/analytics-core";
 import {
@@ -66,6 +67,11 @@ export default function MixpanelProvider() {
       trackEvent("Google Ads Landing Opened", landingProps);
     } else if (isOrganicGoogleLanding(landingProps)) {
       trackEvent("Organic Search Landing Opened", landingProps);
+    }
+
+    const aiAssistant = aiAssistantSource(landingProps);
+    if (aiAssistant) {
+      trackEvent("AI Assistant Landing Opened", { ...landingProps, ai_assistant: aiAssistant });
     }
 
     if (isNewsletterLanding(landingProps)) {

@@ -40,6 +40,7 @@ export const PERSISTED_EVENT_NAMES = new Set([
   "Restaurant Deep Link Opened",
   "Google Ads Landing Opened",
   "Organic Search Landing Opened",
+  "AI Assistant Landing Opened",
   "Lead Viewed",
   "Lead View Ended",
   "Outbound Link Clicked",
@@ -122,6 +123,38 @@ export function isOrganicGoogleLanding(props: Record<string, unknown>) {
     const host = new URL(String(props.referrer)).hostname;
     return /^(www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(host) && !props.utm_source;
   } catch { return false; }
+}
+
+const AI_ASSISTANT_HOSTS: [RegExp, string][] = [
+  [/(^|\.)chatgpt\.com$|(^|\.)openai\.com$/, "chatgpt"],
+  [/(^|\.)perplexity\.ai$/, "perplexity"],
+  [/(^|\.)gemini\.google\.com$|(^|\.)bard\.google\.com$/, "gemini"],
+  [/(^|\.)copilot\.microsoft\.com$/, "copilot"],
+  [/(^|\.)claude\.ai$/, "claude"],
+  [/(^|\.)you\.com$/, "you"],
+  [/(^|\.)meta\.ai$/, "meta_ai"],
+  [/(^|\.)grok\.com$/, "grok"],
+];
+
+function aiAssistantFromHost(host: string): string | null {
+  for (const [pattern, name] of AI_ASSISTANT_HOSTS) {
+    if (pattern.test(host)) return name;
+  }
+  return null;
+}
+
+/** Name of the AI assistant that sent this visit (utm_source or referrer), or null. */
+export function aiAssistantSource(props: Record<string, unknown>): string | null {
+  const source = normalized(props.utm_source);
+  if (source) {
+    const fromUtm = aiAssistantFromHost(source.replace(/^https?:\/\//, "").split("/")[0]);
+    if (fromUtm) return fromUtm;
+  }
+  try {
+    return aiAssistantFromHost(new URL(String(props.referrer)).hostname.toLowerCase());
+  } catch {
+    return null;
+  }
 }
 
 export function hasCampaignAttribution(props: Record<string, unknown>) {
