@@ -274,8 +274,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const zipcodeSaveRequestVersionRef = useRef(0);
 
   // Plan/tier info for zip code limits
-  const { userTier, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
-  const isAdmin = userTier === "admin";
+  const { userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
   // Non-admins always get the default food feed.
   const leadVertical: string | undefined =
     isAdmin && showRetailLeads ? (showRestaurantLeads ? "all" : "retail") : undefined;

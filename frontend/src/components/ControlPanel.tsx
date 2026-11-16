@@ -1,10 +1,21 @@
 "use client";
 
 import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
-import { ChevronDown, X, Filter, Plus } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Filter,
+  Home,
+  Plus,
+  ShoppingBag,
+  Sparkles,
+  UtensilsCrossed,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
 import {
@@ -177,14 +188,17 @@ function SelectedZipCodeGrid({
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
-          className="absolute bottom-0 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium leading-5 text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={
+            isExpanded ? "Collapse zip codes" : `Show all ${zipCode.length} zip codes`
+          }
+          title={isExpanded ? "Collapse" : `Show all ${zipCode.length}`}
+          className="absolute bottom-0 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {isExpanded ? "Show less" : `Show all ${zipCode.length}`}
-          <ChevronDown
-            className={`h-3 w-3 transition-transform ${
-              isExpanded ? "rotate-180" : ""
-            }`}
-          />
+          {isExpanded ? (
+            <ChevronUp className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" />
+          )}
         </button>
       )}
     </div>
@@ -404,77 +418,39 @@ function ZipCodeSection({
   );
 }
 
-function FilterToggleRow({
-  checked,
-  onCheckedChange,
-  title,
-  description,
-}: {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  title: string;
-  description: string;
-}) {
-  return (
-    <label className="flex cursor-pointer items-start gap-3">
-      <Checkbox
-        checked={checked}
-        onCheckedChange={(value) => onCheckedChange(value === true)}
-        className="mt-0.5"
-      />
-      <div>
-        <span className="text-sm font-semibold text-foreground">{title}</span>
-        <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-      </div>
-    </label>
-  );
-}
+type ToggleButtonSpec = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  onClick: () => void;
+  title?: string;
+};
 
-function LeadTypeButtons({
-  showRestaurants,
-  onShowRestaurantsChange,
-  showRetail,
-  onShowRetailChange,
-}: {
-  showRestaurants: boolean;
-  onShowRestaurantsChange: (value: boolean) => void;
-  showRetail: boolean;
-  onShowRetailChange: (value: boolean) => void;
-}) {
-  const buttons = [
-    {
-      label: "Restaurants",
-      active: showRestaurants,
-      // Keep at least one lead type on.
-      onClick: () => (showRetail || !showRestaurants) && onShowRestaurantsChange(!showRestaurants),
-    },
-    {
-      label: "Retail",
-      active: showRetail,
-      onClick: () => (showRestaurants || !showRetail) && onShowRetailChange(!showRetail),
-    },
-  ];
+/** Equal-width toggle buttons, two per row, centered. */
+function ToggleButtonRow({ buttons, label }: { buttons: ToggleButtonSpec[]; label: string }) {
+  if (buttons.length === 0) return null;
   return (
-    <div className="space-y-1.5">
-      <h3 className="text-sm font-semibold text-foreground">Leads</h3>
-      <div className="flex gap-1.5" role="group" aria-label="Lead types">
-        {buttons.map((button) => (
-          <button
-            key={button.label}
-            type="button"
-            aria-pressed={button.active}
-            onClick={button.onClick}
-            className={cn(
-              "rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              button.active
-                ? "border-primary/30 bg-primary/10 text-primary"
-                : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {button.label}
-          </button>
-        ))}
-      </div>
+    <div className="grid grid-cols-2 gap-2" role="group" aria-label={label}>
+      {buttons.map(({ key, label: text, icon: Icon, active, onClick, title }) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={active}
+          title={title}
+          onClick={onClick}
+          className={cn(
+            "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            buttons.length === 1 && "col-span-2",
+            active
+              ? "border-primary/40 bg-primary/10 text-primary"
+              : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          {active ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+          <span className="truncate">{text}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -578,38 +554,61 @@ export function ControlPanel({
     </>
   );
 
-  const showRecentToggle = recentlyAddedCount > 0 && Boolean(mostRecentDate);
-  const toggleRows = [
-    ...(showLeadTypeToggle
+  const leadTypeButtons: ToggleButtonSpec[] = showLeadTypeToggle
+    ? [
+        {
+          key: "restaurants",
+          label: "Restaurants",
+          icon: UtensilsCrossed,
+          active: showRestaurantLeads,
+          // Keep at least one lead type on.
+          onClick: () => {
+            if (showRetailLeads || !showRestaurantLeads) {
+              onShowRestaurantLeadsChange?.(!showRestaurantLeads);
+            }
+          },
+        },
+        {
+          key: "retail",
+          label: "Retail",
+          icon: ShoppingBag,
+          active: showRetailLeads,
+          onClick: () => {
+            if (showRestaurantLeads || !showRetailLeads) {
+              onShowRetailLeadsChange?.(!showRetailLeads);
+            }
+          },
+        },
+      ]
+    : [];
+  const optionButtons: ToggleButtonSpec[] = [
+    {
+      key: "residential",
+      label: "Exclude residential",
+      icon: Home,
+      active: excludeResidential,
+      onClick: () => onExcludeResidentialChange?.(!excludeResidential),
+      title: "Hide leads at residential addresses",
+    },
+    ...(recentlyAddedCount > 0 && mostRecentDate
       ? [
-          <LeadTypeButtons
-            key="lead-types"
-            showRestaurants={showRestaurantLeads}
-            onShowRestaurantsChange={(value) => onShowRestaurantLeadsChange?.(value)}
-            showRetail={showRetailLeads}
-            onShowRetailChange={(value) => onShowRetailLeadsChange?.(value)}
-          />,
-        ]
-      : []),
-    <FilterToggleRow
-      key="residential"
-      checked={excludeResidential}
-      onCheckedChange={(checked) => onExcludeResidentialChange?.(checked)}
-      title="Exclude residential"
-      description="Hide leads at residential addresses"
-    />,
-    ...(showRecentToggle && mostRecentDate
-      ? [
-          <FilterToggleRow
-            key="recent"
-            checked={showRecentlyAdded}
-            onCheckedChange={(checked) => onRecentlyAddedChange?.(checked)}
-            title="Recently added"
-            description={`${recentlyAddedCount} restaurants added on ${formatRecentDate(mostRecentDate)}`}
-          />,
+          {
+            key: "recent",
+            label: `Recently added (${recentlyAddedCount})`,
+            icon: Sparkles,
+            active: showRecentlyAdded,
+            onClick: () => onRecentlyAddedChange?.(!showRecentlyAdded),
+            title: `${recentlyAddedCount} restaurants added on ${formatRecentDate(mostRecentDate)}`,
+          },
         ]
       : []),
   ];
+  const toggleButtons = (
+    <>
+      <ToggleButtonRow label="Lead types" buttons={leadTypeButtons} />
+      <ToggleButtonRow label="Options" buttons={optionButtons} />
+    </>
+  );
 
   return (
     <div className="relative">
@@ -722,15 +721,8 @@ export function ControlPanel({
                 {categoryRows("picker")}
               </div>
 
-              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-                {toggleRows.map((row) => (
-                  <div
-                    key={row.key}
-                    className="p-3 transition-colors hover:bg-muted/50"
-                  >
-                    {row}
-                  </div>
-                ))}
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                {toggleButtons}
               </div>
             </div>
           </ScrollArea>
@@ -763,7 +755,7 @@ export function ControlPanel({
 
           <section className="space-y-3">{categoryRows("menu")}</section>
 
-          <section className="space-y-3">{toggleRows}</section>
+          <section className="space-y-2">{toggleButtons}</section>
 
           {hasActiveFilters && (
             <div className="flex justify-end">

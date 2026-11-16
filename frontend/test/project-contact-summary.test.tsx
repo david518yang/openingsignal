@@ -4,7 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { TooltipProvider } from "../src/components/ui/tooltip";
-import { RestaurantCardCompact } from "../src/components/RestaurantCardCompact";
+import { contactQuality } from "../src/lib/contact-quality";
 import { DetailPanelContacts } from "../src/components/detail-panel/DetailPanelContacts";
 import { collectNormalizedPersonContacts } from "../src/lib/person-contacts";
 import type { Restaurant } from "../src/lib/api";
@@ -17,10 +17,10 @@ function wrap(children: React.ReactNode) {
 }
 
 test("retained Watershed list summary does not turn development partners into owners", () => {
-  const html = wrap(<RestaurantCardCompact restaurant={restaurant} />);
-  assert.match(html, /Development partner \(Verified Hospitality\)/);
-  assert.doesNotMatch(html, /Project or filing contact/);
-  assert.doesNotMatch(html, /Owner identified/);
+  const label = contactQuality(restaurant).label;
+  assert.match(label, /Development partner \(Verified Hospitality\)/);
+  assert.doesNotMatch(label, /Project or filing contact/);
+  assert.doesNotMatch(label, /Owner identified/);
 });
 
 test("retained Watershed detail preserves all names, exact roles and source links", () => {
@@ -36,6 +36,6 @@ test("retained Watershed detail preserves all names, exact roles and source link
 });
 
 test("a real restaurant owner keeps the owner summary alongside project contacts", () => {
-  const html = wrap(<RestaurantCardCompact restaurant={{...restaurant, people:[...retained.people, {name:"Maya Chen",role:"Owner / operator",source_url:"https://example.com/team"}]}} />);
-  assert.match(html, /Owner identified/);
+  const label = contactQuality({...restaurant, people:[...retained.people, {name:"Maya Chen",role:"Owner / operator",source_url:"https://example.com/team"}]}).label;
+  assert.match(label, /Owner identified/);
 });

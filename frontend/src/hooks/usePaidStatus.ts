@@ -104,6 +104,8 @@ async function fetchLookupCount(
 export function usePaidStatus() {
   const [isPaid, setIsPaid] = useState(false);
   const [userTier, setUserTier] = useState<Tier>(null);
+  // From the profile tier itself: team membership overrides userTier to "team".
+  const [isAdmin, setIsAdmin] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -176,6 +178,7 @@ export function usePaidStatus() {
         ]);
         if (!profile) {
           setUserTier(null);
+          setIsAdmin(false);
           setBillingCycle(null);
           setSubscriptionStatus(null);
           setLookupCount(0);
@@ -189,6 +192,7 @@ export function usePaidStatus() {
         const hasTeam = !!profile?.team_id;
         const effectiveTier = resolveEffectiveTier(tier, hasTeam);
         setUserTier(effectiveTier);
+        setIsAdmin(tier === "admin");
         setBillingCycle(profile?.billing_cycle ?? null);
         setSubscriptionStatus(profile?.subscription_status ?? null);
         setLookupCount(lookupCount_);
@@ -225,6 +229,7 @@ export function usePaidStatus() {
         setUserId(null);
         setIsPaid(false);
         setUserTier(null);
+        setIsAdmin(false);
         setTeamInfo(null);
         setBillingCycle(null);
         setSubscriptionStatus(null);
@@ -259,6 +264,7 @@ export function usePaidStatus() {
           const hasTeam = !!payload.new?.team_id;
           const effectiveTier = resolveEffectiveTier(tier, hasTeam);
           setUserTier(effectiveTier);
+          setIsAdmin(tier === "admin");
           setBillingCycle(
             (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null
           );
@@ -324,6 +330,7 @@ export function usePaidStatus() {
   return {
     isPaid,
     userTier,
+    isAdmin,
     isLoaded,
     user,
     billingCycle,

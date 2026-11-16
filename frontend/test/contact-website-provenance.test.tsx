@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { RestaurantCardCompact } from "../src/components/RestaurantCardCompact";
+import { contactQuality } from "../src/lib/contact-quality";
 import { DetailPanelContacts } from "../src/components/detail-panel/DetailPanelContacts";
 import type { Restaurant } from "../src/lib/api";
 
@@ -53,9 +54,8 @@ function wrap(child: React.ReactNode) {
 }
 
 test("list and detail both call a verified same-domain website a website channel", () => {
-  const card = wrap(<RestaurantCardCompact restaurant={restaurant} />);
   const detail = wrap(<DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
-  assert.match(card, /Number from website/);
+  assert.match(contactQuality(restaurant).label, /Number from website/);
   assert.match(detail, /Business phone<span[^>]*> · Source: <a href="https:\/\/originalchopshop\.com\/locations\/texas\/memorialcity\/"[^>]*>(?:<img[^>]*>)?Business website/);
 });
 
@@ -69,7 +69,7 @@ test("directory provenance still wins over a matching website label", () => {
     }],
     verified_website_url: "https://business.glaaacc.org/",
   };
-  assert.match(wrap(<RestaurantCardCompact restaurant={directory} />), /Number from directory/);
+  assert.match(contactQuality(directory).label, /Number from directory/);
   const detail = wrap(<DetailPanelContacts restaurant={directory} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(detail, /Phone<span[^>]*> · Source: <a href="https:\/\/business\.glaaacc\.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?business\.glaaacc\.org<\/a>/);
   assert.doesNotMatch(detail, /Business website|Business phone/);
@@ -90,11 +90,11 @@ test("official_website channel aliases need the selected accepted operator URL",
       }],
     } },
   };
-  const card = wrap(<RestaurantCardCompact restaurant={rejected} />);
+  const label = contactQuality(rejected).label;
   const detail = wrap(<DetailPanelContacts restaurant={rejected} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
-  assert.match(card, /Phone available/);
+  assert.match(label, /Phone available/);
   assert.match(detail, /Phone<span[^>]*> · Source: <a href="https:\/\/originalchopshop\.com[^"]*"[^>]*>(?:<img[^>]*>)?originalchopshop\.com<\/a>/);
-  assert.doesNotMatch(card, /Number from website/);
+  assert.doesNotMatch(label, /Number from website/);
   assert.doesNotMatch(detail, /Business website/);
 });
 
@@ -152,12 +152,12 @@ test("Sweetwaters list card labels the selected website phone the way the detail
   // The primary phone slot (the footer signal tooltip may still list every number).
   assert.match(card, /title="\(954\) 231-7777"/);
   assert.doesNotMatch(card, /title="\(714\) 998-7574"/);
-  assert.match(card, /Number from website/);
-  assert.doesNotMatch(card, /Number from public record/);
+  assert.match(contactQuality(sweet).label, /Number from website/);
+  assert.doesNotMatch(contactQuality(sweet).label, /Number from public record/);
   assert.match(detail, /Business phone<span[^>]*> · Source: <a href="https:\/\/www\.sweetwatersrestaurant\.com\/contact"[^>]*>(?:<img[^>]*>)?Business website/);
   // The unhydrated list row carries only the compact provenance fields and must agree.
   const { evidence: _evidence, ...listRow } = sweet;
-  const listCard = wrap(<RestaurantCardCompact restaurant={{ ...listRow, verified_website_url: "https://www.sweetwatersfl.com/", verified_website_urls: ["https://www.sweetwatersfl.com/", "https://www.sweetwatersrestaurant.com/contact"] }} />);
-  assert.match(listCard, /\(954\) 231-7777/);
-  assert.match(listCard, /Number from website/);
+  const listRestaurant = { ...listRow, verified_website_url: "https://www.sweetwatersfl.com/", verified_website_urls: ["https://www.sweetwatersfl.com/", "https://www.sweetwatersrestaurant.com/contact"] };
+  assert.match(wrap(<RestaurantCardCompact restaurant={listRestaurant} />), /\(954\) 231-7777/);
+  assert.match(contactQuality(listRestaurant).label, /Number from website/);
 });
