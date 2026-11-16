@@ -31,14 +31,15 @@ import {
   type ZipLimitTier,
 } from "@/lib/zip-limits";
 
-const SELECTED_ZIP_GRID_CLASS =
-  "grid grid-cols-5 gap-1.5 min-[420px]:grid-cols-6";
-const SELECTED_ZIP_SCROLL_CLASS =
-  "max-h-[10.25rem] overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]";
+const SELECTED_ZIP_GRID_CLASS = "grid grid-cols-5 gap-1.5";
+const SELECTED_ZIP_EXPANDED_SCROLL_CLASS =
+  "max-h-[13.5rem] overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]";
 const SELECTED_ZIP_CHIP_CLASS =
   "grid w-full grid-cols-[1fr_auto_1fr_auto_1fr] items-center rounded-md bg-blue-100 py-1 text-[11px] leading-5 text-blue-700";
 const SELECTED_ZIP_REMOVE_CLASS =
   "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Two full rows of the 5-column grid. More than this collapses. */
+const SELECTED_ZIP_COLLAPSED_COUNT = 10;
 
 interface ControlPanelProps {
   isOpen: boolean;
@@ -123,17 +124,54 @@ function SelectedZipCodeGrid({
   zipCode: string[];
   onZipCodeChange: (values: string[]) => void;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const canCollapse = zipCode.length > SELECTED_ZIP_COLLAPSED_COUNT;
+  const showAll = !canCollapse || isExpanded;
+  const visible = showAll
+    ? zipCode
+    : zipCode.slice(0, SELECTED_ZIP_COLLAPSED_COUNT);
+  const hiddenCount = zipCode.length - visible.length;
+
+  const grid = (
+    <div className={SELECTED_ZIP_GRID_CLASS}>
+      {visible.map((z) => (
+        <ZipCodeBadge
+          key={z}
+          zip={z}
+          onRemove={() => onZipCodeChange(zipCode.filter((zc) => zc !== z))}
+        />
+      ))}
+    </div>
+  );
+
   return (
-    <div className={SELECTED_ZIP_SCROLL_CLASS} aria-label="Selected zip codes">
-      <div className={SELECTED_ZIP_GRID_CLASS}>
-        {zipCode.map((z) => (
-          <ZipCodeBadge
-            key={z}
-            zip={z}
-            onRemove={() => onZipCodeChange(zipCode.filter((zc) => zc !== z))}
+    <div
+      className={canCollapse ? "relative pb-3" : undefined}
+      aria-label="Selected zip codes"
+    >
+      {canCollapse && isExpanded ? (
+        <div className={`${SELECTED_ZIP_EXPANDED_SCROLL_CLASS} pb-2`}>{grid}</div>
+      ) : (
+        grid
+      )}
+      {canCollapse && (
+        <button
+          type="button"
+          onClick={() => setIsExpanded((prev) => !prev)}
+          aria-expanded={isExpanded}
+          className="absolute bottom-0 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium leading-5 text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {isExpanded ? "Show less" : `Show all ${zipCode.length}`}
+          {!isExpanded && hiddenCount > 0 ? (
+            <span className="text-muted-foreground">(+{hiddenCount})</span>
+          ) : null}
+          <ChevronDown
+            className={`h-3 w-3 transition-transform ${
+              isExpanded ? "rotate-180" : ""
+            }`}
           />
-        ))}
-      </div>
+        </button>
+      )}
     </div>
   );
 }
@@ -351,6 +389,40 @@ function ZipCodeSection({
   );
 }
 
+function FilterToggleRow({
+  checked,
+  onCheckedChange,
+  title,
+  description,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  title: string;
+  description: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3">
+      <Checkbox
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+        className="mt-0.5"
+      />
+      <div>
+        <span className="text-sm font-semibold text-foreground">{title}</span>
+        <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+      </div>
+    </label>
+  );
+}
+
+function formatRecentDate(date: string): string {
+  return new Date(date).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export function ControlPanel({
   isOpen,
   onToggle,
@@ -411,6 +483,60 @@ export function ControlPanel({
     : effectiveTier && ZIP_LIMIT_BASIS[effectiveTier] === "current"
       ? `${zipCode.length}/${zipLimit} selected`
       : `${zipCode.length} selected · ${uniqueZipCount}/${zipLimit} unique`;
+
+  const categoryRows = (layout: "menu" | "picker") => (
+    <>
+      <CategoryPillRow
+        title="Concept"
+        layout={layout}
+        options={TYPE_FILTER_OPTIONS}
+        selected={conceptType}
+        onChange={(values) => onConceptTypeChange?.(values)}
+      />
+      <CategoryPillRow
+        title="Cuisine"
+        layout={layout}
+        options={CUISINE_FILTER_OPTIONS}
+        selected={cuisine}
+        onChange={(values) => onCuisineChange?.(values)}
+      />
+      <CategoryPillRow
+        title="Operator"
+        layout={layout}
+        singleRow
+        options={OPERATOR_FILTER_OPTIONS}
+        selected={operator}
+        onChange={(values) => onOperatorChange?.(values)}
+      />
+    </>
+  );
+
+  const showRecentToggle = recentlyAddedCount > 0 && Boolean(mostRecentDate);
+  const toggleRows = [
+    <FilterToggleRow
+      key="residential"
+      checked={excludeResidential}
+      onCheckedChange={(checked) => onExcludeResidentialChange?.(checked)}
+      title="Exclude residential"
+      description="Hide leads at residential addresses"
+    />,
+    <RetailLeadToggle
+      key="retail"
+      checked={showRetailLeads}
+      onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)}
+    />,
+    ...(showRecentToggle && mostRecentDate
+      ? [
+          <FilterToggleRow
+            key="recent"
+            checked={showRecentlyAdded}
+            onCheckedChange={(checked) => onRecentlyAddedChange?.(checked)}
+            title="Recently added"
+            description={`${recentlyAddedCount} restaurants added on ${formatRecentDate(mostRecentDate)}`}
+          />,
+        ]
+      : []),
+  ];
 
   return (
     <div className="relative">
@@ -519,197 +645,65 @@ export function ControlPanel({
                 )}
               </div>
 
-              <div className="space-y-3 rounded-lg border border-border p-3">
-                <CategoryPillRow
-                  title="Concept Type"
-                  layout="picker"
-                  options={TYPE_FILTER_OPTIONS}
-                  selected={conceptType}
-                  onChange={(values) => onConceptTypeChange?.(values)}
-                />
-                <CategoryPillRow
-                  title="Cuisine"
-                  layout="picker"
-                  options={CUISINE_FILTER_OPTIONS}
-                  selected={cuisine}
-                  onChange={(values) => onCuisineChange?.(values)}
-                />
-                <CategoryPillRow
-                  title="Operator"
-                  layout="picker"
-                  options={OPERATOR_FILTER_OPTIONS}
-                  selected={operator}
-                  onChange={(values) => onOperatorChange?.(values)}
-                />
+              <div className="space-y-4 rounded-lg border border-border p-3">
+                {categoryRows("picker")}
               </div>
 
-              {/* Exclude Residential Filter - Mobile */}
-              <div className="overflow-hidden rounded-lg border border-border">
-                <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
-                  <Checkbox
-                    checked={excludeResidential}
-                    onCheckedChange={(checked) =>
-                      onExcludeResidentialChange?.(checked === true)
-                    }
-                  />
-                  <div className="flex-1">
-                    <span className="text-sm font-semibold text-foreground">
-                      Exclude Residential
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      Hide leads at residential addresses
-                    </span>
+              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                {toggleRows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="p-3 transition-colors hover:bg-muted/50"
+                  >
+                    {row}
                   </div>
-                </label>
+                ))}
               </div>
-
-              <div className="overflow-hidden rounded-lg border border-border bg-muted/50 p-3">
-                <RetailLeadToggle checked={showRetailLeads} onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)} />
-              </div>
-
-              {/* Recently Added Filter Section - Mobile */}
-              {recentlyAddedCount > 0 && mostRecentDate && (
-                <div className="overflow-hidden rounded-lg border border-border">
-                  <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
-                    <Checkbox
-                      checked={showRecentlyAdded}
-                      onCheckedChange={(checked) =>
-                        onRecentlyAddedChange?.(checked === true)
-                      }
-                    />
-                    <div className="flex-1">
-                      <span className="text-sm font-semibold text-foreground">
-                        Recently Added
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {recentlyAddedCount} restaurants added on{" "}
-                        {new Date(mostRecentDate).toLocaleDateString("en-US", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              )}
             </div>
           </ScrollArea>
         </SheetContent>
       </Sheet>
 
-      {/* Desktop Collapsible Control Panel */}
+      {/* Desktop popover body */}
       {isOpen && !isSheet && (
-        <div className="bg-white">
-          <div className="space-y-4">
-            {/* Zip Code Filter Section */}
-            <div className="space-y-1.5">
-              <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
-                <span className="shrink-0">Zip codes</span>
-                <Badge
-                  variant="secondary"
-                  className="truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-primary hover:bg-primary/10"
-                >
-                  {zipCountLabel}
-                </Badge>
+        <div className="divide-y divide-border bg-white [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*]:py-3">
+          <section className="space-y-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="shrink-0 text-sm font-semibold text-foreground">
+                Zip codes
               </h3>
-              <ZipCodeSection
-                zipCode={zipCode}
-                onZipCodeChange={onZipCodeChange}
-                effectiveTier={effectiveTier}
-                zipLimit={zipLimit}
-                totalZips={totalZips}
-              />
+              <Badge
+                variant="secondary"
+                className="truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-primary hover:bg-primary/10"
+              >
+                {zipCountLabel}
+              </Badge>
             </div>
+            <ZipCodeSection
+              zipCode={zipCode}
+              onZipCodeChange={onZipCodeChange}
+              effectiveTier={effectiveTier}
+              zipLimit={zipLimit}
+              totalZips={totalZips}
+            />
+          </section>
 
-            <div className="space-y-3 border-t border-border pt-3">
-              <CategoryPillRow
-                title="Concept Type"
-                options={TYPE_FILTER_OPTIONS}
-                selected={conceptType}
-                onChange={(values) => onConceptTypeChange?.(values)}
-              />
-              <CategoryPillRow
-                title="Cuisine"
-                options={CUISINE_FILTER_OPTIONS}
-                selected={cuisine}
-                onChange={(values) => onCuisineChange?.(values)}
-              />
-              <CategoryPillRow
-                title="Operator"
-                options={OPERATOR_FILTER_OPTIONS}
-                selected={operator}
-                onChange={(values) => onOperatorChange?.(values)}
-              />
+          <section className="space-y-3">{categoryRows("menu")}</section>
+
+          <section className="space-y-3">{toggleRows}</section>
+
+          {hasActiveFilters && (
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClearAll}
+                className="h-7 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+              >
+                Clear all filters
+              </Button>
             </div>
-
-            {/* Exclude Residential Filter */}
-            <div className="space-y-2 border-t border-border pt-3">
-              <label className="flex cursor-pointer items-start gap-3">
-                <Checkbox
-                  checked={excludeResidential}
-                  onCheckedChange={(checked) =>
-                    onExcludeResidentialChange?.(checked === true)
-                  }
-                  className="mt-0.5"
-                />
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Exclude Residential
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Hide leads at residential addresses
-                  </p>
-                </div>
-              </label>
-            </div>
-
-            <div className="space-y-2 border-t border-border pt-3">
-              <RetailLeadToggle checked={showRetailLeads} onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)} />
-            </div>
-
-            {/* Recently Added Filter Section */}
-            {recentlyAddedCount > 0 && mostRecentDate && (
-              <div className="space-y-2 border-t border-border pt-3">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <Checkbox
-                    checked={showRecentlyAdded}
-                    onCheckedChange={(checked) =>
-                      onRecentlyAddedChange?.(checked === true)
-                    }
-                    className="mt-0.5"
-                  />
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">
-                      Recently Added
-                    </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {recentlyAddedCount} restaurants added on{" "}
-                      {new Date(mostRecentDate).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </p>
-                  </div>
-                </label>
-              </div>
-            )}
-
-            {/* Clear All Button */}
-            {hasActiveFilters && (
-              <div className="pt-3 border-t border-gray-200">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onClearAll}
-                  className="w-full text-xs text-red-600 hover:bg-red-50"
-                >
-                  Clear All Filters
-                </Button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
     </div>

@@ -20,11 +20,13 @@ function CategoryPill({
   active,
   onClick,
   size = "menu",
+  className,
 }: {
   option: CategoryOption;
   active: boolean;
   onClick: () => void;
   size?: "menu" | "picker";
+  className?: string;
 }) {
   return (
     <button
@@ -39,7 +41,8 @@ function CategoryPill({
           : "w-max shrink-0 py-1 pl-1.5 pr-2 text-[11px]",
         active
           ? "border-primary/30 bg-primary/10 text-primary"
-          : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+          : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+        className,
       )}
     >
       <span aria-hidden="true" className="text-[13px] leading-none">
@@ -76,12 +79,22 @@ export function CategoryPillRow({
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={title}>
+        <div
+          className={cn(
+            "flex gap-1.5",
+            singleRow
+              ? "-mx-0.5 overflow-x-auto px-0.5 pb-0.5 [scrollbar-width:none]"
+              : "flex-wrap",
+          )}
+          role="group"
+          aria-label={title}
+        >
           {options.map((option) => (
             <CategoryPill
               key={option.value}
               option={option}
               size="picker"
+              className={singleRow ? "shrink-0" : undefined}
               active={selected.includes(option.value)}
               onClick={() => onChange(toggleCategoryValue(selected, option.value))}
             />
