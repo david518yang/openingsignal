@@ -193,8 +193,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // Track if we've loaded initial zip options (don't overwrite with filtered results)
   const [hasLoadedInitialZipOptions, setHasLoadedInitialZipOptions] = useState(false);
 
-  // Retail is opt-in and always uses the selected ZIP codes.
-  const [retailMode, setRetailMode] = useState(false);
+  // Admin-only lead type switch. Restaurants are on by default; retail is opt-in.
+  const [showRestaurantLeads, setShowRestaurantLeads] = useState(true);
+  const [showRetailLeads, setShowRetailLeads] = useState(false);
 
   // Sort state - default to best leads for sales reps
   const [sortBy, setSortBy] = useState<string>("lead_priority");
@@ -273,7 +274,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const zipcodeSaveRequestVersionRef = useRef(0);
 
   // Plan/tier info for zip code limits
-  const { userTier, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
+  const { userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
+  // Non-admins always get the default food feed.
+  const leadVertical: string | undefined =
+    isAdmin && showRetailLeads ? (showRestaurantLeads ? "all" : "retail") : undefined;
+  const retailMode = leadVertical !== undefined;
   const [showLookupBanner, setShowLookupBanner] = useState(false);
 
   // Analytics refs
@@ -621,7 +626,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   useEffect(() => {
     let isCancelled = false;
     requestGeneration.current += 1;
-    const pinsScope = JSON.stringify({ zip: selectedFilters.zip_code, retail: retailMode });
+    const pinsScope = JSON.stringify({ zip: selectedFilters.zip_code, vertical: leadVertical ?? "food" });
     const refreshPins = loadedPinsScope.current !== pinsScope;
 
     const fetchData = async () => {
@@ -653,7 +658,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
         const accessToken = session?.access_token;
         const zipFilters = selectedFilters.zip_code;
-        const vertical = retailMode ? "all" : undefined;
+        const vertical = leadVertical;
 
         // Pins and the first page of cards load in parallel, but neither
         // waits for the other: cards render as soon as they arrive, and the
@@ -743,7 +748,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, retailMode, serverSort]);
+  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, leadVertical, serverSort]);
 
   // Deep-link: auto-select restaurant from ?id= query param. The detail
   // request starts at mount, in parallel with the list and pins.
@@ -814,7 +819,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           per_page: LEADS_PER_PAGE,
           zip_code: selectedFilters.zip_code,
           sort_by: serverSort,
-          vertical: retailMode ? "all" : undefined,
+          vertical: leadVertical,
         },
         accessToken
       );
@@ -857,7 +862,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       nowOpen: false,
     });
     setSortBy("lead_priority");
-    setRetailMode(false);
+    setShowRestaurantLeads(true);
+    setShowRetailLeads(false);
     setShowRecentlyAdded(false);
     setExcludeResidential(false);
   };
@@ -1020,7 +1026,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         const { restaurants: hydrated } = await api.hydrateRestaurants(
           batch,
           session?.access_token,
-          retailMode ? "all" : undefined
+          leadVertical
         );
         didFetch = true;
         applyHydratedRestaurants(hydrated);
@@ -1042,7 +1048,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         });
       }
     },
-    [applyHydratedRestaurants, retailMode]
+    [applyHydratedRestaurants, leadVertical]
   );
 
   // Hover or focus on a card for 150 ms prefetches its detail through the
@@ -1733,8 +1739,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           totalZips={totalZips}
           excludeResidential={excludeResidential}
           onExcludeResidentialChange={setExcludeResidential}
-          showRetailLeads={retailMode}
-          onShowRetailLeadsChange={setRetailMode}
+          showLeadTypeToggle={isAdmin}
+          showRestaurantLeads={showRestaurantLeads}
+          onShowRestaurantLeadsChange={setShowRestaurantLeads}
+          showRetailLeads={showRetailLeads}
+          onShowRetailLeadsChange={setShowRetailLeads}
           showMobileFloatingTrigger={false}
         />
 
@@ -2133,8 +2142,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                       totalZips={totalZips}
                       excludeResidential={excludeResidential}
                       onExcludeResidentialChange={setExcludeResidential}
-                      showRetailLeads={retailMode}
-                      onShowRetailLeadsChange={setRetailMode}
+                      showLeadTypeToggle={isAdmin}
+                      showRestaurantLeads={showRestaurantLeads}
+                      onShowRestaurantLeadsChange={setShowRestaurantLeads}
+                      showRetailLeads={showRetailLeads}
+                      onShowRetailLeadsChange={setShowRetailLeads}
                       showMobileFloatingTrigger={false}
                     />
                   </PopoverContent>

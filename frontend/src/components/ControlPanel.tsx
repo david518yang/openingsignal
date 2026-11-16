@@ -1,11 +1,21 @@
 "use client";
 
-import { RetailLeadToggle } from "@/components/shared/RetailLeadToggle";
-import { useMemo, useState, useEffect } from "react";
-import { ChevronDown, X, Filter, Plus } from "lucide-react";
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Filter,
+  Home,
+  Plus,
+  ShoppingBag,
+  Sparkles,
+  UtensilsCrossed,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { ScrollArea } from "./ui/scroll-area";
 import {
@@ -16,6 +26,7 @@ import {
   SheetTitle,
 } from "./ui/sheet";
 import { useMobile } from "@/hooks/useMobile";
+import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { CategoryPillRow } from "@/components/CategoryPillRow";
@@ -31,14 +42,17 @@ import {
   type ZipLimitTier,
 } from "@/lib/zip-limits";
 
+/** Chips size to the ZIP, so the popover fits ~7 per row and a phone ~5. */
 const SELECTED_ZIP_GRID_CLASS =
-  "grid grid-cols-5 gap-1.5 min-[420px]:grid-cols-6";
-const SELECTED_ZIP_SCROLL_CLASS =
-  "max-h-[10.25rem] overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]";
+  "grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1";
 const SELECTED_ZIP_CHIP_CLASS =
-  "grid w-full grid-cols-[1fr_auto_1fr_auto_1fr] items-center rounded-md bg-blue-100 py-1 text-[11px] leading-5 text-blue-700";
+  "flex items-center justify-center gap-0.5 rounded bg-blue-100 py-0.5 pl-1 pr-0.5 text-[11px] leading-5 tabular-nums text-blue-700";
 const SELECTED_ZIP_REMOVE_CLASS =
-  "col-start-4 flex h-3.5 w-3.5 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Collapse only when there are more than this many ZIPs and they overflow two rows. */
+const SELECTED_ZIP_COLLAPSE_THRESHOLD = 10;
+/** Two chip rows (24px each) plus one 4px gap. */
+const SELECTED_ZIP_TWO_ROWS_PX = 52;
 
 interface ControlPanelProps {
   isOpen: boolean;
@@ -57,6 +71,10 @@ interface ControlPanelProps {
   unlimitedZipcodes?: boolean;
   /** Lifetime set of unique ZIPs the user has ever added (profiles.total_zips). */
   totalZips?: string[];
+  /** Admin only: the Restaurants / Retail lead type buttons. */
+  showLeadTypeToggle?: boolean;
+  showRestaurantLeads?: boolean;
+  onShowRestaurantLeadsChange?: (value: boolean) => void;
   showRetailLeads?: boolean;
   onShowRetailLeadsChange?: (value: boolean) => void;
   excludeResidential?: boolean;
@@ -103,14 +121,14 @@ function ZipCodeBadge({
 }) {
   return (
     <div className={SELECTED_ZIP_CHIP_CLASS}>
-      <span className="col-start-2 shrink-0">{zip}</span>
+      <span>{zip}</span>
       <button
         type="button"
         onClick={onRemove}
         className={SELECTED_ZIP_REMOVE_CLASS}
         aria-label={`Remove ${zip}`}
       >
-        <X className="h-3 w-3" />
+        <X className="h-2.5 w-2.5" />
       </button>
     </div>
   );
@@ -123,17 +141,66 @@ function SelectedZipCodeGrid({
   zipCode: string[];
   onZipCodeChange: (values: string[]) => void;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [overflowsTwoRows, setOverflowsTwoRows] = useState(false);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  // Column count depends on width, so measure instead of counting chips.
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const measure = () =>
+      setOverflowsTwoRows(grid.scrollHeight > SELECTED_ZIP_TWO_ROWS_PX + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [zipCode.length]);
+
+  const canCollapse =
+    zipCode.length > SELECTED_ZIP_COLLAPSE_THRESHOLD && overflowsTwoRows;
+
   return (
-    <div className={SELECTED_ZIP_SCROLL_CLASS} aria-label="Selected zip codes">
-      <div className={SELECTED_ZIP_GRID_CLASS}>
-        {zipCode.map((z) => (
-          <ZipCodeBadge
-            key={z}
-            zip={z}
-            onRemove={() => onZipCodeChange(zipCode.filter((zc) => zc !== z))}
-          />
-        ))}
+    <div
+      className={canCollapse ? "relative pb-3" : undefined}
+      aria-label="Selected zip codes"
+    >
+      <div
+        className={cn(
+          canCollapse &&
+            (isExpanded
+              ? "max-h-[13.5rem] overflow-y-auto overscroll-contain pb-2 pr-1 [scrollbar-gutter:stable]"
+              : "max-h-[52px] overflow-hidden"),
+        )}
+      >
+        <div ref={gridRef} className={SELECTED_ZIP_GRID_CLASS}>
+          {zipCode.map((z) => (
+            <ZipCodeBadge
+              key={z}
+              zip={z}
+              onRemove={() => onZipCodeChange(zipCode.filter((zc) => zc !== z))}
+            />
+          ))}
+        </div>
       </div>
+      {canCollapse && (
+        <button
+          type="button"
+          onClick={() => setIsExpanded((prev) => !prev)}
+          aria-expanded={isExpanded}
+          aria-label={
+            isExpanded ? "Collapse zip codes" : `Show all ${zipCode.length} zip codes`
+          }
+          title={isExpanded ? "Collapse" : `Show all ${zipCode.length}`}
+          className="absolute bottom-0 left-1/2 z-10 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {isExpanded ? (
+            <ChevronUp className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" />
+          )}
+        </button>
+      )}
     </div>
   );
 }
@@ -351,6 +418,51 @@ function ZipCodeSection({
   );
 }
 
+type ToggleButtonSpec = {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  onClick: () => void;
+  title?: string;
+};
+
+/** Equal-width toggle buttons, two per row, centered. */
+function ToggleButtonRow({ buttons, label }: { buttons: ToggleButtonSpec[]; label: string }) {
+  if (buttons.length === 0) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2" role="group" aria-label={label}>
+      {buttons.map(({ key, label: text, icon: Icon, active, onClick, title }) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={active}
+          title={title}
+          onClick={onClick}
+          className={cn(
+            "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            buttons.length === 1 && "col-span-2",
+            active
+              ? "border-primary/40 bg-primary/10 text-primary"
+              : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+        >
+          {active ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+          <span className="truncate">{text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function formatRecentDate(date: string): string {
+  return new Date(date).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export function ControlPanel({
   isOpen,
   onToggle,
@@ -367,6 +479,9 @@ export function ControlPanel({
   userEmail,
   unlimitedZipcodes = false,
   totalZips = [],
+  showLeadTypeToggle = false,
+  showRestaurantLeads = true,
+  onShowRestaurantLeadsChange,
   showRetailLeads = false,
   onShowRetailLeadsChange,
   excludeResidential = true,
@@ -411,6 +526,89 @@ export function ControlPanel({
     : effectiveTier && ZIP_LIMIT_BASIS[effectiveTier] === "current"
       ? `${zipCode.length}/${zipLimit} selected`
       : `${zipCode.length} selected · ${uniqueZipCount}/${zipLimit} unique`;
+
+  const categoryRows = (layout: "menu" | "picker") => (
+    <>
+      <CategoryPillRow
+        title="Concept"
+        layout={layout}
+        options={TYPE_FILTER_OPTIONS}
+        selected={conceptType}
+        onChange={(values) => onConceptTypeChange?.(values)}
+      />
+      <CategoryPillRow
+        title="Cuisine"
+        layout={layout}
+        options={CUISINE_FILTER_OPTIONS}
+        selected={cuisine}
+        onChange={(values) => onCuisineChange?.(values)}
+      />
+      <CategoryPillRow
+        title="Operator"
+        layout={layout}
+        singleRow
+        options={OPERATOR_FILTER_OPTIONS}
+        selected={operator}
+        onChange={(values) => onOperatorChange?.(values)}
+      />
+    </>
+  );
+
+  const leadTypeButtons: ToggleButtonSpec[] = showLeadTypeToggle
+    ? [
+        {
+          key: "restaurants",
+          label: "Restaurants",
+          icon: UtensilsCrossed,
+          active: showRestaurantLeads,
+          // Keep at least one lead type on.
+          onClick: () => {
+            if (showRetailLeads || !showRestaurantLeads) {
+              onShowRestaurantLeadsChange?.(!showRestaurantLeads);
+            }
+          },
+        },
+        {
+          key: "retail",
+          label: "Retail",
+          icon: ShoppingBag,
+          active: showRetailLeads,
+          onClick: () => {
+            if (showRestaurantLeads || !showRetailLeads) {
+              onShowRetailLeadsChange?.(!showRetailLeads);
+            }
+          },
+        },
+      ]
+    : [];
+  const optionButtons: ToggleButtonSpec[] = [
+    {
+      key: "residential",
+      label: "Exclude residential",
+      icon: Home,
+      active: excludeResidential,
+      onClick: () => onExcludeResidentialChange?.(!excludeResidential),
+      title: "Hide leads at residential addresses",
+    },
+    ...(recentlyAddedCount > 0 && mostRecentDate
+      ? [
+          {
+            key: "recent",
+            label: `Recently added (${recentlyAddedCount})`,
+            icon: Sparkles,
+            active: showRecentlyAdded,
+            onClick: () => onRecentlyAddedChange?.(!showRecentlyAdded),
+            title: `${recentlyAddedCount} restaurants added on ${formatRecentDate(mostRecentDate)}`,
+          },
+        ]
+      : []),
+  ];
+  const toggleButtons = (
+    <>
+      <ToggleButtonRow label="Lead types" buttons={leadTypeButtons} />
+      <ToggleButtonRow label="Options" buttons={optionButtons} />
+    </>
+  );
 
   return (
     <div className="relative">
@@ -519,197 +717,58 @@ export function ControlPanel({
                 )}
               </div>
 
-              <div className="space-y-3 rounded-lg border border-border p-3">
-                <CategoryPillRow
-                  title="Concept Type"
-                  layout="picker"
-                  options={TYPE_FILTER_OPTIONS}
-                  selected={conceptType}
-                  onChange={(values) => onConceptTypeChange?.(values)}
-                />
-                <CategoryPillRow
-                  title="Cuisine"
-                  layout="picker"
-                  options={CUISINE_FILTER_OPTIONS}
-                  selected={cuisine}
-                  onChange={(values) => onCuisineChange?.(values)}
-                />
-                <CategoryPillRow
-                  title="Operator"
-                  layout="picker"
-                  options={OPERATOR_FILTER_OPTIONS}
-                  selected={operator}
-                  onChange={(values) => onOperatorChange?.(values)}
-                />
+              <div className="space-y-4 rounded-lg border border-border p-3">
+                {categoryRows("picker")}
               </div>
 
-              {/* Exclude Residential Filter - Mobile */}
-              <div className="overflow-hidden rounded-lg border border-border">
-                <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
-                  <Checkbox
-                    checked={excludeResidential}
-                    onCheckedChange={(checked) =>
-                      onExcludeResidentialChange?.(checked === true)
-                    }
-                  />
-                  <div className="flex-1">
-                    <span className="text-sm font-semibold text-foreground">
-                      Exclude Residential
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      Hide leads at residential addresses
-                    </span>
-                  </div>
-                </label>
+              <div className="space-y-2 rounded-lg border border-border p-3">
+                {toggleButtons}
               </div>
-
-              <div className="overflow-hidden rounded-lg border border-border bg-muted/50 p-3">
-                <RetailLeadToggle checked={showRetailLeads} onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)} />
-              </div>
-
-              {/* Recently Added Filter Section - Mobile */}
-              {recentlyAddedCount > 0 && mostRecentDate && (
-                <div className="overflow-hidden rounded-lg border border-border">
-                  <label className="flex w-full cursor-pointer items-center gap-3 bg-muted/50 p-3 transition-colors hover:bg-muted">
-                    <Checkbox
-                      checked={showRecentlyAdded}
-                      onCheckedChange={(checked) =>
-                        onRecentlyAddedChange?.(checked === true)
-                      }
-                    />
-                    <div className="flex-1">
-                      <span className="text-sm font-semibold text-foreground">
-                        Recently Added
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {recentlyAddedCount} restaurants added on{" "}
-                        {new Date(mostRecentDate).toLocaleDateString("en-US", {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </span>
-                    </div>
-                  </label>
-                </div>
-              )}
             </div>
           </ScrollArea>
         </SheetContent>
       </Sheet>
 
-      {/* Desktop Collapsible Control Panel */}
+      {/* Desktop popover body */}
       {isOpen && !isSheet && (
-        <div className="bg-white">
-          <div className="space-y-4">
-            {/* Zip Code Filter Section */}
-            <div className="space-y-1.5">
-              <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
-                <span className="shrink-0">Zip codes</span>
-                <Badge
-                  variant="secondary"
-                  className="truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-primary hover:bg-primary/10"
-                >
-                  {zipCountLabel}
-                </Badge>
+        <div className="divide-y divide-border bg-white [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*]:py-3">
+          <section className="space-y-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="shrink-0 text-sm font-semibold text-foreground">
+                Zip codes
               </h3>
-              <ZipCodeSection
-                zipCode={zipCode}
-                onZipCodeChange={onZipCodeChange}
-                effectiveTier={effectiveTier}
-                zipLimit={zipLimit}
-                totalZips={totalZips}
-              />
+              <Badge
+                variant="secondary"
+                className="truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-primary hover:bg-primary/10"
+              >
+                {zipCountLabel}
+              </Badge>
             </div>
+            <ZipCodeSection
+              zipCode={zipCode}
+              onZipCodeChange={onZipCodeChange}
+              effectiveTier={effectiveTier}
+              zipLimit={zipLimit}
+              totalZips={totalZips}
+            />
+          </section>
 
-            <div className="space-y-3 border-t border-border pt-3">
-              <CategoryPillRow
-                title="Concept Type"
-                options={TYPE_FILTER_OPTIONS}
-                selected={conceptType}
-                onChange={(values) => onConceptTypeChange?.(values)}
-              />
-              <CategoryPillRow
-                title="Cuisine"
-                options={CUISINE_FILTER_OPTIONS}
-                selected={cuisine}
-                onChange={(values) => onCuisineChange?.(values)}
-              />
-              <CategoryPillRow
-                title="Operator"
-                options={OPERATOR_FILTER_OPTIONS}
-                selected={operator}
-                onChange={(values) => onOperatorChange?.(values)}
-              />
+          <section className="space-y-3">{categoryRows("menu")}</section>
+
+          <section className="space-y-2">{toggleButtons}</section>
+
+          {hasActiveFilters && (
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClearAll}
+                className="h-7 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+              >
+                Clear all filters
+              </Button>
             </div>
-
-            {/* Exclude Residential Filter */}
-            <div className="space-y-2 border-t border-border pt-3">
-              <label className="flex cursor-pointer items-start gap-3">
-                <Checkbox
-                  checked={excludeResidential}
-                  onCheckedChange={(checked) =>
-                    onExcludeResidentialChange?.(checked === true)
-                  }
-                  className="mt-0.5"
-                />
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Exclude Residential
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Hide leads at residential addresses
-                  </p>
-                </div>
-              </label>
-            </div>
-
-            <div className="space-y-2 border-t border-border pt-3">
-              <RetailLeadToggle checked={showRetailLeads} onCheckedChange={(checked) => onShowRetailLeadsChange?.(checked)} />
-            </div>
-
-            {/* Recently Added Filter Section */}
-            {recentlyAddedCount > 0 && mostRecentDate && (
-              <div className="space-y-2 border-t border-border pt-3">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <Checkbox
-                    checked={showRecentlyAdded}
-                    onCheckedChange={(checked) =>
-                      onRecentlyAddedChange?.(checked === true)
-                    }
-                    className="mt-0.5"
-                  />
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">
-                      Recently Added
-                    </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {recentlyAddedCount} restaurants added on{" "}
-                      {new Date(mostRecentDate).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </p>
-                  </div>
-                </label>
-              </div>
-            )}
-
-            {/* Clear All Button */}
-            {hasActiveFilters && (
-              <div className="pt-3 border-t border-gray-200">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onClearAll}
-                  className="w-full text-xs text-red-600 hover:bg-red-50"
-                >
-                  Clear All Filters
-                </Button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       )}
     </div>
