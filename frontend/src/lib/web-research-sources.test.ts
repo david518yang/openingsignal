@@ -19,3 +19,22 @@ test("withdrawn and unrelated links do not render", () => {
 test("existing source classifications and priority are preserved", () => {
   assert.deepEqual(webResearchSourceRows({ sources: [{ title: "Project", source_type: "project_broker_announcement" }], links: [{ title: "Other" }] }), [{ title: "Project", source_type: "project_broker_announcement" }]);
 });
+
+import { RETAIL_EVIDENCE_DETAIL_SELECT } from "@/lib/evidence-record";
+
+test("lead_ops retail add-evidence items render as web research rows", () => {
+  const rows = webResearchSourceRows({
+    url: "https://ryleeandcru.com/",
+    items: [
+      { url: "https://ryleeandcru.com/", kind: "official", title: "Official website" },
+      { url: "https://canopygreatpark.com/shop/rylee-cru", kind: "directory", title: "Canopy tenant page" },
+    ],
+  });
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].source_type, "Website");
+});
+
+test("retail evidence select only names columns retail_evidence_prod has", () => {
+  // retail_evidence_prod has no event_* columns; asking for one fails the whole query.
+  assert.doesNotMatch(RETAIL_EVIDENCE_DETAIL_SELECT, /event_/);
+});

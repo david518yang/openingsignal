@@ -12,6 +12,9 @@ export interface EvidenceRecordMetadata {
 export const EVIDENCE_DETAIL_SELECT =
   "id, restaurant_id, source, raw_data, collected_at, event_date, event_type, event_date_certainty";
 
+/** retail_evidence_prod has no event_* columns; selecting them fails the whole query. */
+export const RETAIL_EVIDENCE_DETAIL_SELECT = "id, restaurant_id, source, raw_data, collected_at";
+
 export function attachEvidenceRecord(payload: unknown, row: EvidenceRecordMetadata): unknown {
   if (Array.isArray(payload)) {
     return payload.map((item) => attachEvidenceRecord(item, { ...row, event_date: null, event_type: null, event_date_certainty: null }));
