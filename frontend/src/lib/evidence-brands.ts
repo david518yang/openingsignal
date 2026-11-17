@@ -34,6 +34,7 @@ const SOURCE_BRANDS: Record<string, EvidenceBrand> = {
   abc_licenses: { iconSrc: "/icons/caabc.png", label: "CA ABC" },
   ca_sos: { iconSrc: "/icons/california-sos-seal.png", label: "CA Secretary of State" },
   fbn_filing: { iconSrc: "/icons/california-sos-seal.png", label: "County Clerk" },
+  la_county_fbn: { iconSrc: "/icons/la-county-seal.svg", label: "LA County Clerk" },
   google_maps: { iconSrc: "/icons/google-maps.png", label: "Google Maps" },
   google_maps_reviews_tenure: { iconSrc: "/icons/google-maps.png", label: "Google Maps" },
   instagram: { iconSrc: "/icons/Instagram_icon.webp", label: "Instagram" },
