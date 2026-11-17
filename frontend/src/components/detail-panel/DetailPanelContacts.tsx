@@ -620,7 +620,7 @@ export function DetailPanelContacts({
     if (contactEnrichmentTier === "free" || !contactEnrichmentTier) {
       toast({
         title: "Upgrade required",
-        description: "Contact enrichment is available on Pro and Team plans.",
+        description: "Contact enrichment is available on Pro, Max and Team plans.",
         actionLabel: "Upgrade plan",
         onAction: () => router.push("/pricing"),
       });
@@ -645,6 +645,7 @@ export function DetailPanelContacts({
         {
           restaurantId: restaurant.id,
           personName: person.name,
+          leadKind: restaurant.lead_kind ?? null,
         },
         accessToken
       );
@@ -696,7 +697,7 @@ export function DetailPanelContacts({
       if (err instanceof ContactEnrichmentUpgradeRequiredError) {
         toast({
           title: "Upgrade required",
-          description: "Contact enrichment is available on Pro and Team plans.",
+          description: "Contact enrichment is available on Pro, Max and Team plans.",
           actionLabel: "Upgrade plan",
           onAction: () => router.push("/pricing"),
         });

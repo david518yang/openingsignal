@@ -3,7 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
-import { hasUnlimitedEnrichmentTier } from "@/lib/plan-access";
+import {
+  hasCurrentPlanAccess,
+  hasPlanExpired,
+  hasUnlimitedEnrichmentTier,
+} from "@/lib/plan-access";
 import { contactEnrichmentRefusal, getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
 import {
   collectNormalizedPersonContacts,
@@ -74,6 +78,7 @@ type EnrichmentAccessProfile = {
   team_id?: string | null;
   subscription_status?: string | null;
   enrichment_tier?: string | null;
+  subscription_cancel_at?: string | null;
 } | null;
 
 const ADMIN_LOOKUP_LIMIT = Number.MAX_SAFE_INTEGER;
@@ -322,15 +327,76 @@ function normalizeTier(value: unknown): EnrichmentAccessTier {
   return null;
 }
 
+// Pro, Max and Team with a live subscription, team members, and admins.
+// Same rule as the rest of the app (plan-access.ts); legacy "basic" and
+// "trial" tiers keep access while their subscription is live.
 function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
   if (!profile) return false;
-  if (profile.team_id) return true;
-
+  if (hasCurrentPlanAccess(profile)) return true;
   const tier = normalizeTier(profile.tier);
-  if (tier === "admin") return true;
-  if (tier !== "basic" && tier !== "pro" && tier !== "max" && tier !== "team" && tier !== "trial") return false;
+  return (
+    (tier === "basic" || tier === "trial") &&
+    hasActiveSubscriptionStatus(profile.subscription_status) &&
+    !hasPlanExpired(profile.subscription_cancel_at)
+  );
+}
 
-  return hasActiveSubscriptionStatus(profile.subscription_status);
+const LEAD_SELECT =
+  "people, phone_numbers, emails, restaurant_name, business_entity_name, address, city, state, zip_code, latitude, longitude";
+
+type LeadRow = {
+  people?: unknown;
+  phone_numbers?: unknown;
+  emails?: unknown;
+  restaurant_name?: string | null;
+  business_entity_name?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip_code?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+};
+
+export type LeadKind = "food" | "retail";
+
+export function readLeadKind(value: unknown): LeadKind | null {
+  return value === "food" || value === "retail" ? value : null;
+}
+
+/**
+ * The visible lead the user clicked. Food leads are in restaurants_prod (read
+ * as the user); retail leads are in retail_leads_prod (read with the service
+ * role, like the lead list). The client sends the kind it shows, because a few
+ * ids exist in both tables with different people. Old clients send no kind:
+ * food first, then retail.
+ */
+async function loadLead(
+  supabase: SupabaseClient,
+  createServiceClient: () => SupabaseClient,
+  leadId: string,
+  kind: LeadKind | null
+): Promise<{ lead: LeadRow; kind: LeadKind } | null> {
+  if (kind !== "retail") {
+    const { data: food } = await supabase
+      .from("restaurants_prod")
+      // Only the fields this handler reads; the full row carries ~9 KB of analysis JSON.
+      .select(LEAD_SELECT)
+      .eq("id", leadId)
+      .eq("display_eligible", true)
+      .maybeSingle();
+    if (food) return { lead: food as LeadRow, kind: "food" };
+    if (kind === "food") return null;
+  }
+  const client = serviceClientOrNull(createServiceClient);
+  if (!client) return null;
+  const { data: retail } = await client
+    .from("retail_leads_prod")
+    .select(LEAD_SELECT)
+    .eq("id", leadId)
+    .eq("display_eligible", true)
+    .maybeSingle();
+  return retail ? { lead: retail as LeadRow, kind: "retail" } : null;
 }
 
 function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
@@ -1103,14 +1169,14 @@ export function createEnrichmentPostHandler(
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("tier, team_id, subscription_status, enrichment_tier")
+      .select("tier, team_id, subscription_status, subscription_cancel_at, enrichment_tier")
       .eq("user_id", user.id)
       .maybeSingle();
 
     if (!hasContactEnrichmentAccess(profile as EnrichmentAccessProfile)) {
       return NextResponse.json(
         {
-          error: "Contact enrichment requires Pro",
+          error: "Contact enrichment requires an active Pro, Max or Team plan",
           code: "CONTACT_ENRICHMENT_REQUIRES_PRO",
         },
         { status: 403 }
@@ -1119,6 +1185,7 @@ export function createEnrichmentPostHandler(
 
     const body = await request.json();
     const { restaurantId, personName } = body;
+    const requestedLeadKind = readLeadKind(body.leadKind);
     if (!restaurantId || !personName) {
       return NextResponse.json(
         { error: "restaurantId and personName are required" },
@@ -1126,17 +1193,18 @@ export function createEnrichmentPostHandler(
       );
     }
 
-    const { data: restaurant, error: fetchError } = await supabase
-      .from("restaurants_prod")
-      // Only the fields this handler reads; the full row carries ~9 KB of analysis JSON.
-      .select(
-        "people, phone_numbers, emails, restaurant_name, business_entity_name, address, city, state, zip_code, latitude, longitude"
-      )
-      .eq("id", restaurantId)
-      .eq("display_eligible", true)
-      .single();
+    // Food leads are in restaurants_prod; retail leads are in retail_leads_prod,
+    // which (like the lead list) is read with the service role.
+    const loaded = await loadLead(
+      supabase,
+      routeCreateServiceRoleClient,
+      String(restaurantId),
+      requestedLeadKind
+    );
+    const restaurant = loaded?.lead ?? null;
+    const leadKind = loaded?.kind ?? null;
 
-    if (fetchError || !restaurant) {
+    if (!restaurant) {
       return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
     }
 
@@ -1934,6 +2002,12 @@ export function createEnrichmentPostHandler(
       });
     }
 
+    for (const row of usageRows) {
+      const summary = row.response_summary && typeof row.response_summary === "object"
+        ? (row.response_summary as JsonRecord)
+        : {};
+      row.response_summary = { ...summary, lead_kind: leadKind };
+    }
     await insertUsageLogs(supabase, usageRows, serviceClient);
 
     // A failed provider call is not "no contact found". Say so, so the user
@@ -2019,6 +2093,7 @@ export function createEnrichmentPostHandler(
     // The person fields a later lookup reveals from the stored result.
     const lookupPatch: JsonRecord = {
       retrieved_at: lookedUpAt,
+      lead_kind: leadKind,
       ...(contactMatch ? { contact_match: contactMatch } : {}),
       ...(searchbugAssessment?.candidateIndex != null
         ? { searchbug_contacts: { status: searchbugAssessment.status, ...searchbugContacts } }
